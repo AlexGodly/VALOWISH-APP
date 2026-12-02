@@ -16,7 +16,7 @@ class CloudSync extends ChangeNotifier {
   CloudSync(this.data);
   final AppData data;
 
-  static Future<void> init() => Supabase.initialize(url: kSupabaseUrl, anonKey: kSupabaseKey);
+  static Future<void> init() => Supabase.initialize(url: kSupabaseUrl, publishableKey: kSupabaseKey);
   SupabaseClient get _c => Supabase.instance.client;
 
   User? user;

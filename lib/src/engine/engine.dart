@@ -96,7 +96,7 @@ String fmt(num v) {
 num? _toNum(dynamic v) {
   if (v is num) return v;
   if (v is bool) return v ? 1 : 0;
-  if (v == null) return 0;
+  if (v == null) return null; // a missing value falls back to the default, like JavaScript's undefined
   if (v is String) {
     final t = v.trim();
     if (t.isEmpty) return 0;
@@ -118,7 +118,7 @@ String _str(dynamic v, [String d = '']) => v is String ? v : d;
 List<String> _list(dynamic v) => v is List ? v.whereType<String>().toList() : <String>[];
 Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 String _slice(String s, int n) => s.length > n ? s.substring(0, n) : s;
-/// JSON-shaped copy with Map<String, dynamic> everywhere (editable, null-safe).
+/// JSON-shaped copy with `Map<String, dynamic>` everywhere (editable, null-safe).
 Map<String, dynamic> _json(Map v) => deepCopy(v) as Map<String, dynamic>;
 dynamic deepCopy(dynamic v) {
   if (v is Map) return <String, dynamic>{for (final e in v.entries) e.key.toString(): deepCopy(e.value)};

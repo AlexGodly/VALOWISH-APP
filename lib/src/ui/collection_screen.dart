@@ -148,7 +148,7 @@ class _PriorityList extends StatelessWidget {
     return ReorderableListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       itemCount: ids.length,
-      onReorder: (from, to) => d.reorderPriority(from, to > from ? to - 1 : to),
+      onReorderItem: (from, to) => d.reorderPriority(from, to),
       itemBuilder: (c, i) {
         final it = s.catalog.item(ids[i]);
         return Padding(
