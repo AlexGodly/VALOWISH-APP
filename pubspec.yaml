@@ -1,0 +1,28 @@
+name: valowish
+description: VALOWISH by Alex Godly — VALORANT cosmetics wishlist, daily store decisions and planning for Android, iOS, Windows, Mac and Linux.
+publish_to: none
+
+# MAJOR.FEATURE.FIX+BUILD. The full label (with the website version) lives in lib/src/config.dart.
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.8.0
+  shared_preferences: ^2.3.2
+  http: ^1.2.2
+  path_provider: ^2.1.4
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/branding/valowish-icon-1024.png

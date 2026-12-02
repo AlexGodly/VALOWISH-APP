@@ -1,0 +1,8357 @@
+{
+ "generated_from": "VALOWISH website assets/engine.js",
+ "now": 1796212800000,
+ "skins": {
+  "v1": {
+   "id": "v1",
+   "name": "Reaver Vandal",
+   "weapon": "Vandal",
+   "priceKnown": true,
+   "price": 1775,
+   "known": true,
+   "edition": "Premium",
+   "collection": "Reaver"
+  },
+  "v2": {
+   "id": "v2",
+   "name": "Prime Vandal",
+   "weapon": "Vandal",
+   "priceKnown": true,
+   "price": 1775,
+   "known": true,
+   "edition": "Premium",
+   "collection": "Prime"
+  },
+  "v3": {
+   "id": "v3",
+   "name": "Phaseguard Vandal",
+   "weapon": "Vandal",
+   "priceKnown": true,
+   "price": 1775,
+   "known": true,
+   "edition": "Premium",
+   "collection": "Phaseguard"
+  },
+  "s1": {
+   "id": "s1",
+   "name": "Ion Sheriff",
+   "weapon": "Sheriff",
+   "priceKnown": true,
+   "price": 1775,
+   "known": true,
+   "edition": "Premium",
+   "collection": "Ion"
+  },
+  "s2": {
+   "id": "s2",
+   "name": "Sovereign Sheriff",
+   "weapon": "Sheriff",
+   "priceKnown": true,
+   "price": 1275,
+   "known": true,
+   "edition": "Premium",
+   "collection": "Sovereign"
+  },
+  "sp1": {
+   "id": "sp1",
+   "name": "Glitchpop Spectre",
+   "weapon": "Spectre",
+   "priceKnown": true,
+   "price": 1775,
+   "known": true,
+   "edition": "Premium",
+   "collection": "Glitchpop"
+  },
+  "av": {
+   "id": "av",
+   "name": "Avalanche Vandal",
+   "weapon": "Vandal",
+   "priceKnown": true,
+   "price": 875,
+   "known": true,
+   "edition": "Select",
+   "collection": "Avalanche"
+  },
+  "bp": {
+   "id": "bp",
+   "name": "Blades of Primordia",
+   "weapon": "Melee",
+   "priceKnown": true,
+   "price": 4350,
+   "known": true,
+   "edition": "Exclusive",
+   "collection": ""
+  },
+  "pg": {
+   "id": "pg",
+   "name": "Phaseguard Ghost",
+   "weapon": "Ghost",
+   "priceKnown": true,
+   "price": 1275,
+   "known": true,
+   "edition": "Premium",
+   "collection": "Phaseguard"
+  },
+  "o1": {
+   "id": "o1",
+   "name": "Oni Phantom",
+   "weapon": "Phantom",
+   "priceKnown": true,
+   "price": 1775,
+   "known": true,
+   "edition": "Premium",
+   "collection": "Oni"
+  },
+  "np": {
+   "id": "np",
+   "name": "Mystery Skin",
+   "weapon": "",
+   "priceKnown": false,
+   "price": 0,
+   "known": false,
+   "edition": "",
+   "collection": ""
+  }
+ },
+ "weaponTypes": {
+  "Vandal": "rifles",
+  "Phantom": "rifles",
+  "Sheriff": "sidearms",
+  "Ghost": "sidearms",
+  "Spectre": "smgs",
+  "Melee": "melee"
+ },
+ "scenarios": [
+  {
+   "name": "vandal phase 1",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1",
+     "av",
+     "o1",
+     "pg"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1775,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 5,000 VP → 3,225 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "av",
+      "verdict": "notwish",
+      "reasons": [
+       "Not on your wishlist or priority list."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 875,
+      "rules": []
+     },
+     {
+      "id": "o1",
+      "verdict": "notwish",
+      "reasons": [
+       "Not on your wishlist or priority list."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "pg",
+      "verdict": "notwish",
+      "reasons": [
+       "Not on your wishlist or priority list.",
+       "Only Phaseguard Vandal from this collection is on your lists — a different weapon."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 1275,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "av",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ],
+      [
+       "o1",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ],
+      [
+       "pg",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "av",
+     "price": 875,
+     "vpBefore": 5000,
+     "vpAfter": 4125,
+     "wantedLeft0": 6,
+     "wantedLeft1": 6,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "v1",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ],
+      [
+       "o1",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ],
+      [
+       "pg",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "sheriff phase 1",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "s1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1775,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "s1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Sheriff among skins you still want (#4 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Sheriff is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 5,000 VP → 3,225 VP after buying."
+      ],
+      "rank": 4,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "s1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "both affordable",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1",
+     "s1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 3550,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 5,000 VP → 3,225 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "s1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Sheriff among skins you still want (#4 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Sheriff is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 5,000 VP → 3,225 VP after buying."
+      ],
+      "rank": 4,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "s1",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "s1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "v1",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "only one affordable",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1",
+     "s1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 2000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1775,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 2,000 VP → 225 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "s1",
+      "verdict": "consider",
+      "reasons": [
+       "Ranked #1 for Sheriff among skins you still want (#4 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Sheriff is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 2,000 VP → 225 VP after buying.",
+       "Not enough VP for this and Reaver Vandal together — those rank higher, so this drops to CONSIDER."
+      ],
+      "rank": 4,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 2000,
+     "vpAfter": 225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       false
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       false
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       false
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       false
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "s1",
+       "CONSIDER",
+       "SAVE VP",
+       true
+      ]
+     ]
+    },
+    {
+     "id": "s1",
+     "price": 1775,
+     "vpBefore": 2000,
+     "vpAfter": 225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       false
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       false
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       false
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       false
+      ]
+     ],
+     "higherLost": [
+      "v1",
+      "v2",
+      "v3"
+     ],
+     "others": [
+      [
+       "v1",
+       "BUY NOW",
+       "SAVE VP",
+       true
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "owned",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "owned": [
+     "v1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "skip",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "owned",
+      "reasons": [
+       "You already own this skin."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": []
+  },
+  {
+   "name": "cannot afford",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 1000
+   },
+   "expected": {
+    "day": "save",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "save",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "You need 775 more VP."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 1000,
+     "vpAfter": 0,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       false,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       false,
+       false
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       false,
+       false
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "outside phase",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "skip",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "skip",
+      "reasons": [
+       "Ranked #1 for Spectre among skins you still want (#6 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Outside your active phase “Phase 1 · Vandal & Sheriff” (5 targets left there)."
+      ],
+      "rank": 6,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "phase 2 spec example",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1",
+     "av",
+     "bp",
+     "pg"
+    ],
+    "wanted": [
+     "sp1"
+    ],
+    "owned": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1775,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-2",
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Spectre among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Affordable: 5,000 VP → 3,225 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "av",
+      "verdict": "notwish",
+      "reasons": [
+       "Not on your wishlist or priority list."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 875,
+      "rules": []
+     },
+     {
+      "id": "bp",
+      "verdict": "notwish",
+      "reasons": [
+       "Not on your wishlist or priority list."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 4350,
+      "rules": []
+     },
+     {
+      "id": "pg",
+      "verdict": "notwish",
+      "reasons": [
+       "Not on your wishlist or priority list."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 1275,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 1,
+     "wantedLeft1": 0,
+     "phaseBefore": "phase-2",
+     "phaseAfter": "phase-2",
+     "targets": [],
+     "higherLost": [],
+     "others": [
+      [
+       "av",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ],
+      [
+       "bp",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ],
+      [
+       "pg",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "av",
+     "price": 875,
+     "vpBefore": 5000,
+     "vpAfter": 4125,
+     "wantedLeft0": 1,
+     "wantedLeft1": 1,
+     "phaseBefore": "phase-2",
+     "phaseAfter": "phase-2",
+     "targets": [
+      [
+       "sp1",
+       1,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "sp1",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ],
+      [
+       "bp",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ],
+      [
+       "pg",
+       "NOT ON WISHLIST",
+       "NOT ON WISHLIST",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "variant explained",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "pg"
+    ],
+    "wanted": [
+     "v3",
+     "v1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "skip",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "pg",
+      "verdict": "notwish",
+      "reasons": [
+       "Not on your wishlist or priority list.",
+       "Only Phaseguard Vandal from this collection is on your lists — a different weapon."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 1275,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "pg",
+     "price": 1275,
+     "vpBefore": 5000,
+     "vpAfter": 3725,
+     "wantedLeft0": 2,
+     "wantedLeft1": 2,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v3",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v1",
+       2,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "vp unset",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1",
+     "s2"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 0
+   },
+   "expected": {
+    "day": "buy",
+    "total": 3050,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Your VP balance is 0 / not set, so affordability isn't checked."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "s2",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #2 for Sheriff among skins you still want (#5 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Sheriff is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Your VP balance is 0 / not set, so affordability isn't checked."
+      ],
+      "rank": 5,
+      "weaponRank": 2,
+      "price": 1275,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 0,
+     "vpAfter": 0,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       false,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       false,
+       false
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       false,
+       false
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "s2",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "s2",
+     "price": 1275,
+     "vpBefore": 0,
+     "vpAfter": 0,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       false,
+       false
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       false,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       false,
+       false
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       false,
+       false
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "v1",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "manual phase 2",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": false,
+     "activeId": "phase-2",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1775,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-2",
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Spectre among skins you still want (#6 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Affordable: 5,000 VP → 3,225 VP after buying."
+      ],
+      "rank": 6,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": false,
+      "activeId": "phase-2",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-2",
+     "phaseAfter": "phase-2",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "delay higher",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "overall",
+     "buy": 1,
+     "high": 2,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": false,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 2500
+   },
+   "expected": {
+    "day": "save",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": null,
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "save",
+      "reasons": [
+       "Ranked #6 overall among skins you still want.",
+       "Inside your CONSIDER range, outside HIGH PRIORITY (top 2).",
+       "Buying this leaves 725 VP; you couldn't afford Reaver Vandal (1,775 VP), which ranks higher."
+      ],
+      "rank": 6,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "overall",
+      "buy": 1,
+      "high": 2,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": false,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 2500,
+     "vpAfter": 725,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": null,
+     "phaseAfter": null,
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       false
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       false
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       false
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       false
+      ]
+     ],
+     "higherLost": [
+      "v1",
+      "v2",
+      "v3",
+      "s1",
+      "s2"
+     ],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "allow delay",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "overall",
+     "buy": 1,
+     "high": 2,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": true
+    },
+    "phases": {
+     "enabled": false,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 2500
+   },
+   "expected": {
+    "day": "consider",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": null,
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "consider",
+      "reasons": [
+       "Ranked #6 overall among skins you still want.",
+       "Inside your CONSIDER range, outside HIGH PRIORITY (top 2).",
+       "Heads-up: this delays Reaver Vandal (1,775 VP), which ranks higher.",
+       "Affordable: 2,500 VP → 725 VP after buying."
+      ],
+      "rank": 6,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "overall",
+      "buy": 1,
+      "high": 2,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": true
+     },
+     "phases": {
+      "enabled": false,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 2500,
+     "vpAfter": 725,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": null,
+     "phaseAfter": null,
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       false
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       false
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       false
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       false
+      ]
+     ],
+     "higherLost": [
+      "v1",
+      "v2",
+      "v3",
+      "s1",
+      "s2"
+     ],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "no lower priority",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "overall",
+     "buy": 1,
+     "high": 2,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": false,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": false,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1",
+     "v1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 9000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1775,
+    "spent": 0,
+    "warnings": [],
+    "phase": null,
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "save",
+      "reasons": [
+       "Ranked #6 overall among skins you still want.",
+       "Inside your CONSIDER range, outside HIGH PRIORITY (top 2).",
+       "Lower-priority purchases are off and Prime Vandal ranks higher."
+      ],
+      "rank": 6,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "v1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 overall among skins you still want.",
+       "Inside your BUY NOW limit (top 1).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Affordable: 9,000 VP → 7,225 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "overall",
+      "buy": 1,
+      "high": 2,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": false,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": false,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": null,
+     "phaseAfter": null,
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "v1",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": null,
+     "phaseAfter": null,
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "sp1",
+       "SAVE VP",
+       "SAVE VP",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rules first wins",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [
+     {
+      "id": "a",
+      "name": "Cheap skip",
+      "enabled": true,
+      "match": "all",
+      "conditions": [
+       {
+        "field": "price",
+        "op": "lte",
+        "value": "1775"
+       }
+      ],
+      "action": {
+       "type": "skip"
+      }
+     },
+     {
+      "id": "b",
+      "name": "Vandal buy",
+      "enabled": true,
+      "match": "all",
+      "conditions": [
+       {
+        "field": "weapon",
+        "op": "is",
+        "value": "Vandal"
+       }
+      ],
+      "action": {
+       "type": "buy"
+      }
+     }
+    ],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v2"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "skip",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v2",
+      "verdict": "skip",
+      "reasons": [
+       "Ranked #2 for Vandal among skins you still want (#2 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Rule “Cheap skip” sets SKIP. (2 rules matched; the highest rule in your list wins.)"
+      ],
+      "rank": 2,
+      "weaponRank": 2,
+      "price": 1775,
+      "rules": [
+       "Cheap skip",
+       "Vandal buy"
+      ]
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [
+      {
+       "id": "a",
+       "name": "Cheap skip",
+       "enabled": true,
+       "match": "all",
+       "conditions": [
+        {
+         "field": "price",
+         "op": "lte",
+         "value": "1775"
+        }
+       ],
+       "action": {
+        "type": "skip",
+        "amount": 1
+       }
+      },
+      {
+       "id": "b",
+       "name": "Vandal buy",
+       "enabled": true,
+       "match": "all",
+       "conditions": [
+        {
+         "field": "weapon",
+         "op": "is",
+         "value": "Vandal"
+        }
+       ],
+       "action": {
+        "type": "buy",
+        "amount": 1
+       }
+      }
+     ],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v2",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "rules strictest",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [
+     {
+      "id": "b",
+      "name": "Vandal buy",
+      "enabled": true,
+      "match": "all",
+      "conditions": [
+       {
+        "field": "weapon",
+        "op": "is",
+        "value": "Vandal"
+       }
+      ],
+      "action": {
+       "type": "buy"
+      }
+     },
+     {
+      "id": "a",
+      "name": "Cheap skip",
+      "enabled": true,
+      "match": "all",
+      "conditions": [
+       {
+        "field": "price",
+        "op": "lte",
+        "value": "1775"
+       }
+      ],
+      "action": {
+       "type": "skip"
+      }
+     }
+    ],
+    "conflict": "strictest"
+   },
+   "input": {
+    "store": [
+     "v2"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "skip",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v2",
+      "verdict": "skip",
+      "reasons": [
+       "Ranked #2 for Vandal among skins you still want (#2 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Rule “Cheap skip” sets SKIP. (2 rules matched; the strictest result wins.)"
+      ],
+      "rank": 2,
+      "weaponRank": 2,
+      "price": 1775,
+      "rules": [
+       "Vandal buy",
+       "Cheap skip"
+      ]
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [
+      {
+       "id": "b",
+       "name": "Vandal buy",
+       "enabled": true,
+       "match": "all",
+       "conditions": [
+        {
+         "field": "weapon",
+         "op": "is",
+         "value": "Vandal"
+        }
+       ],
+       "action": {
+        "type": "buy",
+        "amount": 1
+       }
+      },
+      {
+       "id": "a",
+       "name": "Cheap skip",
+       "enabled": true,
+       "match": "all",
+       "conditions": [
+        {
+         "field": "price",
+         "op": "lte",
+         "value": "1775"
+        }
+       ],
+       "action": {
+        "type": "skip",
+        "amount": 1
+       }
+      }
+     ],
+     "conflict": "strictest"
+    }
+   },
+   "sims": [
+    {
+     "id": "v2",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "exclude rule",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [
+     {
+      "id": "x",
+      "name": "No Spectre",
+      "enabled": true,
+      "match": "any",
+      "conditions": [
+       {
+        "field": "weapon",
+        "op": "in",
+        "value": "Spectre, Odin"
+       }
+      ],
+      "action": {
+       "type": "exclude"
+      }
+     }
+    ],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1"
+    ],
+    "wanted": [
+     "sp1"
+    ],
+    "owned": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "skip",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-2",
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "skip",
+      "reasons": [
+       "Ranked #1 for Spectre among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Excluded by rule “No Spectre”."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": [
+       "No Spectre"
+      ]
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [
+      {
+       "id": "x",
+       "name": "No Spectre",
+       "enabled": true,
+       "match": "any",
+       "conditions": [
+        {
+         "field": "weapon",
+         "op": "in",
+         "value": "Spectre, Odin"
+        }
+       ],
+       "action": {
+        "type": "exclude",
+        "amount": 1
+       }
+      }
+     ],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 1,
+     "wantedLeft1": 0,
+     "phaseBefore": "phase-2",
+     "phaseAfter": "phase-2",
+     "targets": [],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "absolute group",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "absolute",
+     "step": 3,
+     "groups": [
+      {
+       "id": "g",
+       "name": "SMG",
+       "weapons": [
+        "Spectre"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "overall",
+     "buy": 1,
+     "high": 3,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": false,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1",
+     "v1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 9000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 3550,
+    "spent": 0,
+    "warnings": [],
+    "phase": null,
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 overall among skins you still want.",
+       "Inside your BUY NOW limit (top 1).",
+       "Spectre is in your weapon group “SMG” (level 1, absolute).",
+       "Affordable: 9,000 VP → 7,225 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "v1",
+      "verdict": "high",
+      "reasons": [
+       "Ranked #2 overall among skins you still want.",
+       "Inside your HIGH PRIORITY limit (top 3), outside BUY NOW (top 1).",
+       "Affordable: 9,000 VP → 7,225 VP after buying."
+      ],
+      "rank": 2,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "absolute",
+      "step": 3,
+      "groups": [
+       {
+        "id": "g",
+        "name": "SMG",
+        "weapons": [
+         "Spectre"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "overall",
+      "buy": 1,
+      "high": 3,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": false,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": null,
+     "phaseAfter": null,
+     "targets": [
+      [
+       "v1",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       5,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       6,
+       1275,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "v1",
+       "HIGH PRIORITY",
+       "BUY NOW",
+       true
+      ]
+     ]
+    },
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": null,
+     "phaseAfter": null,
+     "targets": [
+      [
+       "sp1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       5,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       6,
+       1275,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "sp1",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "boost rule",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 1,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [
+     {
+      "id": "x",
+      "name": "Love Sovereign",
+      "enabled": true,
+      "match": "all",
+      "conditions": [
+       {
+        "field": "weapon",
+        "op": "is",
+        "value": "Sheriff"
+       },
+       {
+        "field": "price",
+        "op": "lte",
+        "value": "1275"
+       }
+      ],
+      "action": {
+       "type": "boost",
+       "amount": 5
+      }
+     }
+    ],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "s2",
+     "s1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 9000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 3050,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "s2",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Sheriff among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 1).",
+       "Sheriff is in your weapon group “Core” (level 1, relative).",
+       "Moved up 5 ranks by “Love Sovereign”.",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 9,000 VP → 7,725 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1275,
+      "rules": []
+     },
+     {
+      "id": "s1",
+      "verdict": "high",
+      "reasons": [
+       "Ranked #2 for Sheriff among skins you still want (#5 overall).",
+       "Inside your HIGH PRIORITY limit (top 6), outside BUY NOW (top 1).",
+       "Sheriff is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 9,000 VP → 7,225 VP after buying."
+      ],
+      "rank": 5,
+      "weaponRank": 2,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 1,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [
+      {
+       "id": "x",
+       "name": "Love Sovereign",
+       "enabled": true,
+       "match": "all",
+       "conditions": [
+        {
+         "field": "weapon",
+         "op": "is",
+         "value": "Sheriff"
+        },
+        {
+         "field": "price",
+         "op": "lte",
+         "value": "1275"
+        }
+       ],
+       "action": {
+        "type": "boost",
+        "amount": 5
+       }
+      }
+     ],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "s2",
+     "price": 1275,
+     "vpBefore": 9000,
+     "vpAfter": 7725,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       5,
+       1775,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "s1",
+       "HIGH PRIORITY",
+       "BUY NOW",
+       true
+      ]
+     ]
+    },
+    {
+     "id": "s1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "s2",
+       1,
+       1275,
+       true,
+       true
+      ],
+      [
+       "v1",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "s2",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "invalid rule + warnings",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 5,
+     "high": 2,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 9000,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [
+     {
+      "name": "bad",
+      "enabled": true,
+      "conditions": [
+       {
+        "field": "price",
+        "op": "lte",
+        "value": "abc"
+       }
+      ],
+      "action": {
+       "type": "skip"
+      }
+     }
+    ],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "save",
+    "total": 0,
+    "spent": 0,
+    "warnings": [
+     "HIGH PRIORITY rank limit is lower than BUY NOW, so nothing can be HIGH PRIORITY.",
+     "Your VP reserve (9,000 VP) is at or above your balance (5,000 VP), so nothing is affordable.",
+     "Rule 1 “bad”: Skin price (VP) needs a number. It is ignored."
+    ],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "save",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 5).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "You need 1,775 more VP (keeping your 9,000 VP reserve)."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 5,
+      "high": 2,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 9000,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [
+      {
+       "id": "02fw7nwr7q9z",
+       "name": "bad",
+       "enabled": true,
+       "match": "all",
+       "conditions": [
+        {
+         "field": "price",
+         "op": "lte",
+         "value": "abc"
+        }
+       ],
+       "action": {
+        "type": "skip",
+        "amount": 1
+       }
+      }
+     ],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       false,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       false,
+       false
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       false,
+       false
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "period cap",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 2000,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000,
+    "purchases": [
+     {
+      "price": 1000,
+      "date": "2026-11-30T10:00:00.000Z"
+     },
+     {
+      "price": 999,
+      "date": "2026-09-01T10:00:00.000Z"
+     }
+    ]
+   },
+   "expected": {
+    "day": "save",
+    "total": 0,
+    "spent": 1000,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "save",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "You've spent 1,000 VP in the last 30 days; this would pass your 2,000 VP limit."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 2000,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "per purchase cap",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 1500,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1",
+     "s2"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1275,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "skip",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "1,775 VP is over your per-purchase limit of 1,500 VP."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "s2",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #2 for Sheriff among skins you still want (#5 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Sheriff is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 5,000 VP → 3,725 VP after buying."
+      ],
+      "rank": 5,
+      "weaponRank": 2,
+      "price": 1275,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 1500,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "s2",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "s2",
+     "price": 1275,
+     "vpBefore": 5000,
+     "vpAfter": 3725,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "v1",
+       "SKIP",
+       "SKIP",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "reserve",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 4000,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "save",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v1",
+      "verdict": "save",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "You need 775 more VP (keeping your 4,000 VP reserve)."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 4000,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       false,
+       false
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       false,
+       false
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       false,
+       false
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       false,
+       false
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "tiers must/low",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v3",
+     "v1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3"
+    ],
+    "vp": 9000,
+    "tiers": {
+     "v1": "low",
+     "v3": "must"
+    }
+   },
+   "expected": {
+    "day": "buy",
+    "total": 3550,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v3",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #3 for Vandal among skins you still want (#3 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 9,000 VP → 7,225 VP after buying."
+      ],
+      "rank": 3,
+      "weaponRank": 3,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "v1",
+      "verdict": "high",
+      "reasons": [
+       "Ranked #1 for Vandal among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Lowered one level: you marked it LOW in Priority.",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 9,000 VP → 7,225 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v3",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 3,
+     "wantedLeft1": 2,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "v1",
+       "HIGH PRIORITY",
+       "HIGH PRIORITY",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "v1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 3,
+     "wantedLeft1": 2,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "v3",
+       "BUY NOW",
+       "BUY NOW",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "consider cap",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "overall",
+     "buy": 1,
+     "high": 3,
+     "consider": 4
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "consider"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1",
+     "o1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1",
+     "o1"
+    ],
+    "vp": 9000
+   },
+   "expected": {
+    "day": "skip",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "skip",
+      "reasons": [
+       "Ranked #6 overall among skins you still want.",
+       "Below your CONSIDER limit (top 4)."
+      ],
+      "rank": 6,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     },
+     {
+      "id": "o1",
+      "verdict": "skip",
+      "reasons": [
+       "Ranked #7 overall among skins you still want.",
+       "Below your CONSIDER limit (top 4)."
+      ],
+      "rank": 7,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "overall",
+      "buy": 1,
+      "high": 3,
+      "consider": 4
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "consider"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 7,
+     "wantedLeft1": 6,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "o1",
+       7,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "o1",
+       "SKIP",
+       "SKIP",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "o1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 7,
+     "wantedLeft1": 6,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "sp1",
+       "SKIP",
+       "SKIP",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "count phase",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "count",
+       "count": 2,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "sp1"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "owned": [
+     "v1",
+     "o1",
+     "s2"
+    ],
+    "vp": 9000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1775,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-2",
+    "results": [
+     {
+      "id": "sp1",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Spectre among skins you still want (#4 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Affordable: 9,000 VP → 7,225 VP after buying."
+      ],
+      "rank": 4,
+      "weaponRank": 1,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "count",
+        "count": 2,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "sp1",
+     "price": 1775,
+     "vpBefore": 9000,
+     "vpAfter": 7225,
+     "wantedLeft0": 4,
+     "wantedLeft1": 3,
+     "phaseBefore": "phase-2",
+     "phaseAfter": "phase-2",
+     "targets": [
+      [
+       "v2",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       3,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "not wishlist-only",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": false,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [
+     {
+      "id": "r",
+      "name": "Cheap Vandals",
+      "enabled": true,
+      "match": "all",
+      "conditions": [
+       {
+        "field": "weapon",
+        "op": "is",
+        "value": "Vandal"
+       },
+       {
+        "field": "price",
+        "op": "lt",
+        "value": "1000"
+       }
+      ],
+      "action": {
+       "type": "consider"
+      }
+     }
+    ],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "av",
+     "pg"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "consider",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "av",
+      "verdict": "consider",
+      "reasons": [
+       "Not on your lists — only your custom rules can recommend it.",
+       "Rule “Cheap Vandals” sets CONSIDER.",
+       "Affordable: 5,000 VP → 4,125 VP after buying."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 875,
+      "rules": [
+       "Cheap Vandals"
+      ]
+     },
+     {
+      "id": "pg",
+      "verdict": "skip",
+      "reasons": [
+       "Not on your lists — only your custom rules can recommend it.",
+       "Your lists have Phaseguard Vandal from this collection, not this weapon."
+      ],
+      "rank": null,
+      "weaponRank": null,
+      "price": 1275,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": false,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [
+      {
+       "id": "r",
+       "name": "Cheap Vandals",
+       "enabled": true,
+       "match": "all",
+       "conditions": [
+        {
+         "field": "weapon",
+         "op": "is",
+         "value": "Vandal"
+        },
+        {
+         "field": "price",
+         "op": "lt",
+         "value": "1000"
+        }
+       ],
+       "action": {
+        "type": "consider",
+        "amount": 1
+       }
+      }
+     ],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "av",
+     "price": 875,
+     "vpBefore": 5000,
+     "vpAfter": 4125,
+     "wantedLeft0": 6,
+     "wantedLeft1": 6,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "pg",
+       "SKIP",
+       "SKIP",
+       false
+      ]
+     ]
+    },
+    {
+     "id": "pg",
+     "price": 1275,
+     "vpBefore": 5000,
+     "vpAfter": 3725,
+     "wantedLeft0": 6,
+     "wantedLeft1": 6,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v2",
+       2,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": [
+      [
+       "av",
+       "CONSIDER",
+       "CONSIDER",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unknown price",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "np"
+    ],
+    "wanted": [
+     "np"
+    ],
+    "vp": 5000
+   },
+   "expected": {
+    "day": "buy",
+    "total": 0,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-2",
+    "results": [
+     {
+      "id": "np",
+      "verdict": "buy",
+      "reasons": [
+       "Catalog details for this skin are not loaded, so weapon and price may be missing.",
+       "Ranked #1 for its weapon among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Price unknown — set it on the skin to include budget checks."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": null,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "np",
+     "price": 0,
+     "vpBefore": 5000,
+     "vpAfter": 5000,
+     "wantedLeft0": 1,
+     "wantedLeft1": 0,
+     "phaseBefore": "phase-2",
+     "phaseAfter": "phase-2",
+     "targets": [],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "weapon order view",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "v2"
+    ],
+    "wanted": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2",
+     "sp1"
+    ],
+    "vp": 5000,
+    "weaponOrder": {
+     "Vandal": [
+      "v3",
+      "v2",
+      "v1"
+     ]
+    }
+   },
+   "expected": {
+    "day": "buy",
+    "total": 1775,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-1",
+    "results": [
+     {
+      "id": "v2",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #2 for Vandal among skins you still want (#2 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Vandal is in your weapon group “Core” (level 1, relative).",
+       "Part of your active phase “Phase 1 · Vandal & Sheriff”.",
+       "Affordable: 5,000 VP → 3,225 VP after buying."
+      ],
+      "rank": 2,
+      "weaponRank": 2,
+      "price": 1775,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 0,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "v2",
+     "price": 1775,
+     "vpBefore": 5000,
+     "vpAfter": 3225,
+     "wantedLeft0": 6,
+     "wantedLeft1": 5,
+     "phaseBefore": "phase-1",
+     "phaseAfter": "phase-1",
+     "targets": [
+      [
+       "v1",
+       1,
+       1775,
+       true,
+       true
+      ],
+      [
+       "v3",
+       3,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s1",
+       4,
+       1775,
+       true,
+       true
+      ],
+      [
+       "s2",
+       5,
+       1275,
+       true,
+       true
+      ],
+      [
+       "sp1",
+       6,
+       1775,
+       true,
+       true
+      ]
+     ],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  },
+  {
+   "name": "big numbers",
+   "preset": {
+    "id": "wf",
+    "name": "Wishlist First",
+    "template": "wishlist-first",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 3,
+     "groups": [
+      {
+       "id": "core",
+       "name": "Core",
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 12345.5,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "phase-1",
+       "name": "Phase 1 · Vandal & Sheriff",
+       "enabled": true,
+       "weapons": [
+        "Vandal",
+        "Sheriff"
+       ],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "skip"
+      },
+      {
+       "id": "phase-2",
+       "name": "Phase 2 · Every weapon",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "manual",
+       "count": 1,
+       "outside": "allow"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   },
+   "input": {
+    "store": [
+     "bp"
+    ],
+    "wanted": [
+     "bp"
+    ],
+    "owned": [
+     "v1",
+     "v2",
+     "v3",
+     "s1",
+     "s2"
+    ],
+    "vp": 1234567
+   },
+   "expected": {
+    "day": "buy",
+    "total": 4350,
+    "spent": 0,
+    "warnings": [],
+    "phase": "phase-2",
+    "results": [
+     {
+      "id": "bp",
+      "verdict": "buy",
+      "reasons": [
+       "Ranked #1 for Melee among skins you still want (#1 overall).",
+       "Inside your BUY NOW limit (top 3).",
+       "Affordable: 1,234,567 VP → 1,230,217 VP after buying."
+      ],
+      "rank": 1,
+      "weaponRank": 1,
+      "price": 4350,
+      "rules": []
+     }
+    ],
+    "cleaned": {
+     "id": "wf",
+     "name": "Wishlist First",
+     "template": "wishlist-first",
+     "wishlistOnly": true,
+     "skipOwned": true,
+     "useTierLevels": true,
+     "weapons": {
+      "enabled": true,
+      "mode": "relative",
+      "step": 3,
+      "groups": [
+       {
+        "id": "core",
+        "name": "Core",
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ]
+       }
+      ]
+     },
+     "thresholds": {
+      "scope": "weapon",
+      "buy": 3,
+      "high": 6,
+      "consider": 0
+     },
+     "budget": {
+      "reserve": 12345.5,
+      "maxPerPurchase": 0,
+      "maxPerPeriod": 0,
+      "periodDays": 30,
+      "saveForHigher": true,
+      "allowLowerPriority": true,
+      "allowDelay": false
+     },
+     "phases": {
+      "enabled": true,
+      "autoAdvance": true,
+      "activeId": "",
+      "list": [
+       {
+        "id": "phase-1",
+        "name": "Phase 1 · Vandal & Sheriff",
+        "enabled": true,
+        "weapons": [
+         "Vandal",
+         "Sheriff"
+        ],
+        "skins": [],
+        "condition": "all",
+        "count": 1,
+        "outside": "skip"
+       },
+       {
+        "id": "phase-2",
+        "name": "Phase 2 · Every weapon",
+        "enabled": true,
+        "weapons": [],
+        "skins": [],
+        "condition": "manual",
+        "count": 1,
+        "outside": "allow"
+       }
+      ]
+     },
+     "rules": [],
+     "conflict": "first"
+    }
+   },
+   "sims": [
+    {
+     "id": "bp",
+     "price": 4350,
+     "vpBefore": 1234567,
+     "vpAfter": 1230217,
+     "wantedLeft0": 1,
+     "wantedLeft1": 0,
+     "phaseBefore": "phase-2",
+     "phaseAfter": "phase-2",
+     "targets": [],
+     "higherLost": [],
+     "others": []
+    }
+   ]
+  }
+ ],
+ "cleanCases": [
+  {
+   "input": {
+    "id": "z",
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "rules": "nope",
+    "thresholds": {
+     "buy": "2.6",
+     "high": -3,
+     "consider": "abc"
+    },
+    "budget": {
+     "reserve": "150",
+     "periodDays": 999,
+     "saveForHigher": "true"
+    },
+    "weapons": {
+     "enabled": "true",
+     "mode": "other",
+     "step": 99,
+     "groups": [
+      {
+       "id": "g",
+       "name": "G",
+       "weapons": [
+        "Vandal",
+        5
+       ]
+      }
+     ]
+    },
+    "phases": {
+     "enabled": true,
+     "list": [
+      {
+       "id": "p",
+       "name": "P",
+       "condition": "weird",
+       "count": 0,
+       "outside": "consider"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "id": "z",
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "template": "blank",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": true,
+     "mode": "relative",
+     "step": 50,
+     "groups": [
+      {
+       "id": "g",
+       "name": "G",
+       "weapons": [
+        "Vandal"
+       ]
+      }
+     ]
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 0,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 150,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 365,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": true,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": [
+      {
+       "id": "p",
+       "name": "P",
+       "enabled": true,
+       "weapons": [],
+       "skins": [],
+       "condition": "all",
+       "count": 1,
+       "outside": "consider"
+      }
+     ]
+    },
+    "rules": [],
+    "conflict": "first"
+   }
+  },
+  {
+   "input": {
+    "id": "y",
+    "rules": [
+     {
+      "id": "r",
+      "name": "R",
+      "conditions": [
+       {
+        "field": "nope",
+        "op": "gt",
+        "value": 7
+       },
+       {
+        "field": "price",
+        "value": null
+       }
+      ],
+      "action": {
+       "type": "boost",
+       "amount": 9999
+      }
+     }
+    ]
+   },
+   "expected": {
+    "id": "y",
+    "name": "Strategy",
+    "template": "blank",
+    "wishlistOnly": true,
+    "skipOwned": true,
+    "useTierLevels": true,
+    "weapons": {
+     "enabled": false,
+     "mode": "relative",
+     "step": 3,
+     "groups": []
+    },
+    "thresholds": {
+     "scope": "weapon",
+     "buy": 3,
+     "high": 6,
+     "consider": 0
+    },
+    "budget": {
+     "reserve": 0,
+     "maxPerPurchase": 0,
+     "maxPerPeriod": 0,
+     "periodDays": 30,
+     "saveForHigher": true,
+     "allowLowerPriority": true,
+     "allowDelay": false
+    },
+    "phases": {
+     "enabled": false,
+     "autoAdvance": true,
+     "activeId": "",
+     "list": []
+    },
+    "rules": [
+     {
+      "id": "r",
+      "name": "R",
+      "enabled": true,
+      "match": "all",
+      "conditions": [
+       {
+        "field": "rank",
+        "op": "gt",
+        "value": "7"
+       },
+       {
+        "field": "price",
+        "op": "lte",
+        "value": ""
+       }
+      ],
+      "action": {
+       "type": "boost",
+       "amount": 500
+      }
+     }
+    ],
+    "conflict": "first"
+   }
+  }
+ ]
+}

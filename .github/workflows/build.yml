@@ -1,0 +1,341 @@
+name: Build VALOWISH (Flutter)
+
+# Reusable: tests, then Android, Windows, iOS, Mac and Linux builds in parallel.
+# Called by ci.yml (branches / pull requests) and release.yml (main).
+on:
+  workflow_call:
+    inputs:
+      app_version:
+        description: Version label used in file names, e.g. 1.0.0
+        required: true
+        type: string
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        description: Permanent VALOWISH Android signing key (base64 .jks). Optional.
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        description: Password of that key store and key. Optional.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Static analysis
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > analyze.log 2>&1
+          code=$?
+          cat analyze.log
+          python tool/ci_annotate.py analyze analyze.log
+          exit $code
+      - name: Unit, golden (website parity) and widget tests
+        # Run even when analysis reports problems, so both show up in one run.
+        if: success() || failure()
+        env:
+          TZ: UTC
+        run: |
+          set +e
+          flutter test --reporter expanded > test.log 2>&1
+          code=$?
+          cat test.log
+          [ $code -eq 0 ] || python tool/ci_annotate.py test test.log
+          exit $code
+      - name: Release contract
+        run: python tool/release_guard.py
+
+  android:
+    name: Android APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # Current Android lint (via Flutter stable) needs Java 21: on 17 it
+          # crashes analysing plugins (List.removeLast).
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and brand the Android project
+        run: |
+          flutter create --platforms=android --org com.alexgodly --project-name valowish .
+          git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
+          python -m pip install pillow
+          python tool/prepare_platforms.py android
+      - name: Use the permanent signing key (when the repository has it)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/valowish-release.jks
+            printf 'storeFile=valowish-release.jks\nstorePassword=%s\nkeyAlias=valowish\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            echo "Signing with the permanent VALOWISH key"
+          else
+            echo "::warning title=Android signing::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD are not set; this APK uses a temporary debug key and will not install over earlier builds."
+          fi
+      - name: Build release APK
+        run: |
+          set +e
+          flutter build apk --release > build.log 2>&1
+          code=$?
+          cat build.log
+          [ $code -eq 0 ] || python tool/ci_annotate.py build build.log
+          [ $code -eq 0 ] || exit $code
+          # Universal APK staged before the per-ABI build reuses the folder.
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/VALOWISH-${{ inputs.app_version }}-Android.apk"
+      - name: Build per-ABI APKs
+        run: |
+          set +e
+          flutter build apk --release --split-per-abi > build-abi.log 2>&1
+          code=$?
+          cat build-abi.log
+          [ $code -eq 0 ] || python tool/ci_annotate.py build build-abi.log
+          exit $code
+      - name: Stage APKs
+        run: |
+          v="${{ inputs.app_version }}"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "build/app/outputs/flutter-apk/app-${abi}-release.apk" "dist/VALOWISH-${v}-Android-${abi}.apk"
+          done
+          ls -la dist
+          # App info shows the full label (not pubspec's three numbers).
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          name=$("$aapt2" dump badging "dist/VALOWISH-${v}-Android.apk" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          label=$(sed -n "s/.*kAppVersionLabel = '\([0-9.]*\)'.*/\1/p" lib/src/config.dart)
+          [ "$name" = "$label" ] || { echo "::error::APK versionName is '$name', expected $label"; exit 1; }
+          # Each phone type's APK holds only its own libraries.
+          unzip -l "dist/VALOWISH-${v}-Android-arm64-v8a.apk" | grep -q 'lib/armeabi-v7a/' && { echo "::error::arm64 APK is not split"; exit 1; } || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows app
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and brand the Windows project
+        shell: bash
+        run: |
+          flutter create --platforms=windows --org com.alexgodly --project-name valowish .
+          git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
+          python -m pip install pillow
+          python tool/prepare_platforms.py windows
+      - name: Build Windows release
+        shell: bash
+        run: |
+          set +e
+          flutter build windows --release > build.log 2>&1
+          code=$?
+          cat build.log
+          [ $code -eq 0 ] || python tool/ci_annotate.py build build.log
+          exit $code
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $release = "build\windows\x64\runner\Release"
+          if (-not (Test-Path "$release\VALOWISH.exe")) { Get-ChildItem $release; throw "VALOWISH.exe not built" }
+          $pv = (Get-Item "$release\VALOWISH.exe").VersionInfo.ProductVersion
+          $label = ([regex]::Match((Get-Content lib\src\config.dart -Raw), "kAppVersionLabel = '([0-9.]+)'")).Groups[1].Value
+          if ($pv -ne $label) { throw "VALOWISH.exe product version is '$pv', expected $label" }
+          Compress-Archive -Path "$release\*" -DestinationPath "dist\VALOWISH-${{ inputs.app_version }}-Windows-x64-portable.zip"
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Null }
+          & $iscc /Qp "/DAppVersion=${{ inputs.app_version }}" "/DSourceDir=$PWD\build\windows\x64\runner\Release" "/DOutputDir=$PWD\dist" "/DIconFile=$PWD\windows\runner\resources\app_icon.ico" tool\windows_installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  ios:
+    name: iOS app (unsigned)
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate and brand the iOS project
+        run: |
+          flutter create --platforms=ios --org com.alexgodly --project-name valowish .
+          git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
+          python3 -m pip install --break-system-packages pillow || python3 -m pip install pillow
+          python3 tool/prepare_platforms.py ios
+      - name: Build (no code signing)
+        run: |
+          set +e
+          flutter build ios --release --no-codesign > build.log 2>&1
+          code=$?
+          cat build.log
+          [ $code -eq 0 ] || python3 tool/ci_annotate.py build build.log
+          exit $code
+      - name: Package IPA
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          test -d "$APP"
+          mkdir -p dist ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry "../dist/VALOWISH-${{ inputs.app_version }}-iOS-unsigned.ipa" Payload)
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: Mac app (unsigned)
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate and brand the macOS project
+        run: |
+          flutter create --platforms=macos --org com.alexgodly --project-name valowish .
+          git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
+          python3 -m pip install --break-system-packages pillow || python3 -m pip install pillow
+          python3 tool/prepare_platforms.py macos
+      - name: Build Mac release
+        run: |
+          set +e
+          flutter build macos --release > build.log 2>&1
+          code=$?
+          cat build.log
+          [ $code -eq 0 ] || python3 tool/ci_annotate.py build build.log
+          exit $code
+      - name: Package (.dmg and .zip)
+        run: |
+          v="${{ inputs.app_version }}"
+          APP="build/macos/Build/Products/Release/VALOWISH.app"
+          test -d "$APP" || { ls build/macos/Build/Products/Release; echo "::error::VALOWISH.app not built"; exit 1; }
+          # Unsigned for distribution: ad-hoc signature so it runs on Apple silicon.
+          codesign --force --deep --sign - "$APP"
+          short=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")
+          label=$(sed -n "s/.*kAppVersionLabel = '\([0-9.]*\)'.*/\1/p" lib/src/config.dart)
+          [ "${label#${short}.}" != "$label" ] || { echo "::error::Mac app version is '$short', expected the start of $label"; exit 1; }
+          lipo -info "$APP/Contents/MacOS/VALOWISH"
+          mkdir -p dist dmg
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/VALOWISH-${v}-macOS.zip"
+          cp -R "$APP" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "VALOWISH" -srcfolder dmg -ov -format UDZO "dist/VALOWISH-${v}-macOS.dmg"
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux app
+    needs: test
+    # The oldest supported runner, so the app runs on older distributions too.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build tools and libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev libfuse2 file desktop-file-utils
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and brand the Linux project
+        run: |
+          flutter create --platforms=linux --org com.alexgodly --project-name valowish .
+          git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
+          python -m pip install pillow
+          python tool/prepare_platforms.py linux
+      - name: Build Linux release
+        run: |
+          set +e
+          flutter build linux --release > build.log 2>&1
+          code=$?
+          cat build.log
+          [ $code -eq 0 ] || python tool/ci_annotate.py build build.log
+          exit $code
+      - name: Package (AppImage and .tar.gz)
+        run: |
+          v="${{ inputs.app_version }}"
+          B=build/linux/x64/release/bundle
+          test -x "$B/valowish" || { ls "$B"; echo "::error::valowish not built"; exit 1; }
+          mkdir -p dist
+          tar -C build/linux/x64/release -czf "dist/VALOWISH-${v}-Linux-x86_64.tar.gz" --transform 's/^bundle/VALOWISH/' bundle
+          # AppImage: the bundle in usr/bin, a launcher, the icon and a .desktop entry.
+          A=AppDir
+          mkdir -p "$A/usr/bin" "$A/usr/share/icons/hicolor/256x256/apps" "$A/usr/share/applications"
+          cp -a "$B/." "$A/usr/bin/"
+          cp linux/valowish.png "$A/valowish.png"
+          cp linux/valowish.png "$A/usr/share/icons/hicolor/256x256/apps/valowish.png"
+          printf '[Desktop Entry]\nType=Application\nName=VALOWISH\nComment=VALORANT cosmetics wishlist and daily store decisions\nExec=valowish\nIcon=valowish\nCategories=Game;Utility;\nStartupWMClass=valowish\n' > "$A/valowish.desktop"
+          cp "$A/valowish.desktop" "$A/usr/share/applications/"
+          desktop-file-validate "$A/valowish.desktop"
+          printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/valowish" "$@"\n' > "$A/AppRun"
+          chmod +x "$A/AppRun"
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --no-appstream "$A" "dist/VALOWISH-${v}-Linux-x86_64.AppImage"
+          file "dist/VALOWISH-${v}-Linux-x86_64.AppImage"
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error

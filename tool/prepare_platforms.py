@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Brand the platform folders that `flutter create` generates in CI.
+
+Run after:  flutter create --platforms=<platform> --org com.alexgodly --project-name valowish .
+Sets the app name to "VALOWISH", the full version label, Android's INTERNET
+permission and the VALOWISH icon everywhere. Fails loudly if a template file it
+expects has changed shape.
+"""
+import pathlib
+import re
+import sys
+
+from PIL import Image
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+BRAND = ROOT / "assets/branding"
+NAME = "VALOWISH"
+BG = "#080B10"
+
+
+def app_label():
+    m = re.search(r"kAppVersionLabel = '([0-9.]+)'", (ROOT / "lib/src/config.dart").read_text(encoding="utf-8"))
+    if not m:
+        sys.exit("kAppVersionLabel not found in lib/src/config.dart")
+    return m.group(1)
+
+
+def edit(path, fn, required=True):
+    p = ROOT / path
+    if not p.exists():
+        if required:
+            sys.exit(f"Missing generated file: {path}")
+        return
+    before = p.read_text(encoding="utf-8")
+    after = fn(before)
+    if after != before:
+        p.write_text(after, encoding="utf-8")
+
+
+# ---- Android ----
+
+def android_manifest(text):
+    if "android.permission.INTERNET" not in text:
+        text = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', text, count=1)
+    text, n = re.subn(r'android:label="[^"]*"', f'android:label="{NAME}"', text, count=1)
+    if n != 1:
+        sys.exit("AndroidManifest.xml has no android:label to set")
+    return text
+
+
+SIGNING_PROPS = """
+val valowishKeystoreProperties = Properties()
+val valowishKeystoreFile = rootProject.file("key.properties")
+if (valowishKeystoreFile.exists()) {
+    FileInputStream(valowishKeystoreFile).use { valowishKeystoreProperties.load(it) }
+}
+"""
+
+SIGNING_CONFIG = """
+    signingConfigs {
+        create("valowishRelease") {
+            if (valowishKeystoreFile.exists()) {
+                keyAlias = valowishKeystoreProperties.getProperty("keyAlias")
+                keyPassword = valowishKeystoreProperties.getProperty("keyPassword")
+                storeFile = file(valowishKeystoreProperties.getProperty("storeFile"))
+                storePassword = valowishKeystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+"""
+
+
+def android_gradle(text):
+    """Full version label in App info; the permanent signing key when CI has it."""
+    label = app_label()
+    text, n = re.subn(r"versionName\s*=\s*flutter\.versionName", f'versionName = "{label}"', text)
+    if n == 0 and f'versionName = "{label}"' not in text:
+        sys.exit("android/app/build.gradle.kts has no versionName")
+    if "valowishRelease" in text:
+        return text
+    m = re.search(r"^plugins\s*\{.*?^\}\s*$", text, re.S | re.M)
+    if not m:
+        sys.exit("android/app/build.gradle.kts has no plugins block")
+    text = text[:m.end()] + "\n" + SIGNING_PROPS + text[m.end():]
+    text = "import java.io.FileInputStream\nimport java.util.Properties\n\n" + text
+    text, n = re.subn(r"^android\s*\{\s*$", "android {" + SIGNING_CONFIG.rstrip("\n"), text, count=1, flags=re.M)
+    if n != 1:
+        sys.exit("android/app/build.gradle.kts has no android block")
+    text, n = re.subn(
+        r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+        'signingConfig = if (valowishKeystoreFile.exists()) signingConfigs.getByName("valowishRelease") '
+        'else signingConfigs.getByName("debug")',
+        text, count=1)
+    if n != 1:
+        sys.exit("android/app/build.gradle.kts release buildType has no debug signingConfig to replace")
+    return text
+
+
+# ---- iOS / Mac ----
+
+def ios_plist(text):
+    for key in ("CFBundleDisplayName", "CFBundleName"):
+        text, n = re.subn(rf"(<key>{key}</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{NAME}\g<2>", text, count=1)
+        if n != 1:
+            sys.exit(f"Info.plist has no {key}")
+    return text
+
+
+def macos_appinfo(text):
+    text, n = re.subn(r"^PRODUCT_NAME = .*$", f"PRODUCT_NAME = {NAME}", text, count=1, flags=re.M)
+    if n != 1:
+        sys.exit("macos AppInfo.xcconfig has no PRODUCT_NAME")
+    return re.sub(r"^PRODUCT_COPYRIGHT = .*$", "PRODUCT_COPYRIGHT = Copyright © Alex Godly", text, flags=re.M)
+
+
+def macos_entitlements(text):
+    """Not a Mac App Store app: network access for the catalog and cloud sync."""
+    if "com.apple.security.network.client" not in text:
+        text, n = re.subn(r"(</dict>\s*</plist>)", "\t<key>com.apple.security.network.client</key>\n\t<true/>\n\\1", text, count=1)
+        if n != 1:
+            sys.exit("macos entitlements: no closing dict")
+    return text
+
+
+# ---- Windows / Linux ----
+
+def windows_cmake(text):
+    text, n = re.subn(r'set\(BINARY_NAME "[^"]*"\)', f'set(BINARY_NAME "{NAME}")', text, count=1)
+    if n != 1:
+        sys.exit("windows/CMakeLists.txt has no BINARY_NAME")
+    return text
+
+
+def windows_main(text):
+    text, n = re.subn(r'window\.Create\(L"[^"]*"', f'window.Create(L"{NAME}"', text, count=1)
+    if n != 1:
+        sys.exit("windows/runner/main.cpp has no window title")
+    return text
+
+
+def windows_rc(text):
+    label = app_label()
+    numbers = ",".join(str(int(p)) for p in (label.split(".") + ["0"] * 4)[:4])
+    text = re.sub(r'(VALUE "(?:ProductVersion|FileVersion)", )[^\n]*', rf'\g<1>"{label}"', text)
+    text = re.sub(r"^(\s*(?:FILEVERSION|PRODUCTVERSION)\s+).*$", rf"\g<1>{numbers}", text, flags=re.M)
+    for field in ("FileDescription", "InternalName", "ProductName"):
+        text = re.sub(rf'(VALUE "{field}", )"[^"]*"', rf'\1"{NAME}"', text)
+    text = re.sub(r'(VALUE "OriginalFilename", )"[^"]*"', rf'\1"{NAME}.exe"', text)
+    text = re.sub(r'(VALUE "CompanyName", )"[^"]*"', r'\1"Alex Godly"', text)
+    text = re.sub(r'(VALUE "LegalCopyright", )"[^"]*"', r'\1"Copyright (C) Alex Godly"', text)
+    return text
+
+
+def linux_cmake(text):
+    text, n = re.subn(r'set\(BINARY_NAME "[^"]*"\)', 'set(BINARY_NAME "valowish")', text, count=1)
+    if n != 1:
+        sys.exit("linux/CMakeLists.txt has no BINARY_NAME")
+    return re.sub(r'set\(APPLICATION_ID "[^"]*"\)', 'set(APPLICATION_ID "com.alexgodly.valowish")', text, count=1)
+
+
+def linux_window(text):
+    text, n = re.subn(r'(gtk_(?:header_bar|window)_set_title\([^,]+,\s*)"[^"]*"', rf'\1"{NAME}"', text)
+    if n < 1:
+        sys.exit("linux my_application.cc has no window title")
+    return text
+
+
+# ---- Icons ----
+
+def icons():
+    logo = Image.open(BRAND / "valowish-icon-1024.png").convert("RGBA")
+    square = Image.open(BRAND / "valowish-square-1024.png").convert("RGB")
+    foreground = Image.open(BRAND / "valowish-adaptive-foreground-432.png").convert("RGBA")
+    rounded = Image.new("RGBA", logo.size, BG)
+    rounded.alpha_composite(logo)
+    res = ROOT / "android/app/src/main/res"
+    for density, size in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
+        out = res / f"mipmap-{density}/ic_launcher.png"
+        if out.parent.exists():
+            rounded.resize((size, size), Image.Resampling.LANCZOS).save(out)
+            fg_size = round(size * 108 / 48)
+            foreground.resize((fg_size, fg_size), Image.Resampling.LANCZOS).save(res / f"mipmap-{density}/ic_launcher_foreground.png")
+    if res.exists():
+        (res / "mipmap-anydpi-v26").mkdir(parents=True, exist_ok=True)
+        (res / "mipmap-anydpi-v26/ic_launcher.xml").write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '    <background android:drawable="@color/ic_launcher_background" />\n'
+            '    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n'
+            '</adaptive-icon>\n', encoding="utf-8")
+        (res / "values").mkdir(parents=True, exist_ok=True)
+        (res / "values/ic_launcher_background.xml").write_text(
+            f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">{BG}</color>\n</resources>\n',
+            encoding="utf-8")
+    for folder, img in (("ios/Runner/Assets.xcassets/AppIcon.appiconset", square),
+                        ("macos/Runner/Assets.xcassets/AppIcon.appiconset", rounded)):
+        p = ROOT / folder
+        if p.exists():
+            for png in p.glob("*.png"):
+                img.resize(Image.open(png).size, Image.Resampling.LANCZOS).save(png)
+    if (ROOT / "linux").exists():
+        rounded.resize((256, 256), Image.Resampling.LANCZOS).save(ROOT / "linux/valowish.png")
+    ico = ROOT / "windows/runner/resources/app_icon.ico"
+    if ico.parent.exists():
+        rounded.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+
+def main():
+    platforms = set(sys.argv[1:])
+    if not platforms:
+        sys.exit("usage: prepare_platforms.py android|ios|windows|macos|linux ...")
+    if "android" in platforms:
+        edit("android/app/src/main/AndroidManifest.xml", android_manifest)
+        edit("android/app/build.gradle.kts", android_gradle)
+    if "ios" in platforms:
+        edit("ios/Runner/Info.plist", ios_plist)
+    if "windows" in platforms:
+        edit("windows/CMakeLists.txt", windows_cmake)
+        edit("windows/runner/main.cpp", windows_main)
+        edit("windows/runner/Runner.rc", windows_rc, required=False)
+    if "macos" in platforms:
+        edit("macos/Runner/Configs/AppInfo.xcconfig", macos_appinfo)
+        edit("macos/Runner/DebugProfile.entitlements", macos_entitlements)
+        edit("macos/Runner/Release.entitlements", macos_entitlements)
+    if "linux" in platforms:
+        edit("linux/CMakeLists.txt", linux_cmake)
+        cc = "linux/runner/my_application.cc" if (ROOT / "linux/runner/my_application.cc").exists() else "linux/my_application.cc"
+        edit(cc, linux_window)
+    icons()
+    print("Platform folders branded as", NAME, "for", ", ".join(sorted(platforms)))
+
+
+if __name__ == "__main__":
+    main()

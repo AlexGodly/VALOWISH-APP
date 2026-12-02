@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+
+import '../data/cloud.dart';
+import '../engine/engine.dart' show fmt;
+import 'theme.dart';
+import 'widgets.dart';
+
+/// Your name, stats, purchases and the VALOWISH cloud account (same as the website).
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Live(builder: (context, s) {
+      final d = s.data;
+      Widget stat(String label, String value) => Expanded(
+            child: Panel(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+              Muted(label, size: 10),
+            ])),
+          );
+      final purchases = d.purchases;
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+        const Eyebrow('profile'),
+        const SizedBox(height: 4),
+        Row(children: [
+          Expanded(child: Heading(d.name.isEmpty ? 'Player' : d.name, size: 28)),
+          IconButton(tooltip: 'Edit name', icon: const Icon(Icons.edit), onPressed: () async {
+            final v = await askText(context, title: 'YOUR NAME', initial: d.name);
+            if (v != null) d.setName(v);
+          }),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [stat('OWNED', fmt(d.owned.length)), const SizedBox(width: 8), stat('WISHLIST', fmt(d.wishlist.length)), const SizedBox(width: 8), stat('VP', fmt(d.vp))]),
+        const SizedBox(height: 16),
+        CloudCard(),
+        const SizedBox(height: 16),
+        const Eyebrow('purchase history'),
+        const SizedBox(height: 6),
+        if (purchases.isEmpty) const Muted('Purchases you confirm in the Daily Store show up here.'),
+        for (final r in purchases.take(50))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Panel(
+              padding: const EdgeInsets.all(10),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${r['name'] ?? s.catalog.item('${r['itemId']}').name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Muted([
+                    (DateTime.tryParse('${r['date']}')?.toLocal().toString().substring(0, 10)) ?? '',
+                    vpText(r['price'] as num?),
+                    if ('${r['storeDate'] ?? ''}'.isNotEmpty) 'from store ${r['storeDate']}',
+                    if (r['logged'] == true) 'logged (VP unchanged)',
+                    if (!d.owned.contains(r['itemId'])) 'no longer in Locker',
+                  ].join(' · '), size: 11),
+                ])),
+                PopupMenuButton<String>(
+                  onSelected: (v) async {
+                    if (v == 'undo') {
+                      final ok = await confirm(context, title: 'UNDO THIS PURCHASE?', ok: 'UNDO PURCHASE',
+                          message: 'Takes it out of your Locker, adds the VP back and puts it back on the lists it was on.');
+                      if (ok) d.revertPurchase('${r['id']}');
+                    } else {
+                      final ok = await confirm(context, title: 'DELETE THIS RECORD?', ok: 'DELETE',
+                          message: 'Only the history entry is removed. Your Locker and VP stay as they are.');
+                      if (ok) d.deletePurchaseRecord('${r['id']}');
+                    }
+                  },
+                  itemBuilder: (_) => const [PopupMenuItem(value: 'undo', child: Text('Undo purchase')), PopupMenuItem(value: 'delete', child: Text('Delete record'))],
+                ),
+              ]),
+            ),
+          ),
+      ]);
+    });
+  }
+}
+
+class CloudCard extends StatefulWidget {
+  const CloudCard({super.key});
+  @override
+  State<CloudCard> createState() => _CloudCardState();
+}
+
+class _CloudCardState extends State<CloudCard> {
+  final email = TextEditingController(), password = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<String?> Function() fn) async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final e = await fn();
+    if (mounted) {
+      setState(() {
+        busy = false;
+        error = e;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final c = s.cloud;
+    if (!s.cloudAvailable) {
+      return const Panel(child: Muted('Cloud sync is unavailable right now. Your data is saved on this device.'));
+    }
+    final color = switch (c.status) {
+      'synced' => const Color(0xFF6FD27C),
+      'conflict' || 'offline' => const Color(0xFFE6A817),
+      _ => VColors.muted,
+    };
+    return Panel(
+      accent: c.user != null ? color : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Eyebrow('valowish cloud'),
+        const SizedBox(height: 4),
+        if (c.user != null) ...[
+          Text(c.user!.email ?? 'Signed in', style: const TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(c.message, style: TextStyle(color: color, fontSize: 12)),
+          const Muted('Same account as the website: your lists, store checks, rules and purchases sync both ways.', size: 11),
+          const SizedBox(height: 10),
+          if (c.status == 'conflict') ...[
+            FilledButton(onPressed: () => c.resolveConflict(keepDevice: false), child: const Text('USE THE CLOUD COPY')),
+            const SizedBox(height: 6),
+            OutlinedButton(onPressed: () async {
+              final ok = await confirm(context, title: 'KEEP THIS DEVICE\'S COPY?', ok: 'KEEP DEVICE COPY',
+                  message: 'This device\'s data replaces the cloud copy, removing the items it doesn\'t have.');
+              if (ok) c.resolveConflict(keepDevice: true);
+            }, child: const Text('KEEP THIS DEVICE\'S COPY')),
+            const SizedBox(height: 6),
+          ],
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: c.status == 'checking' ? null : () => c.syncNow(), child: const Text('SYNC NOW'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(onPressed: () => c.signOut(), child: const Text('LOG OUT'))),
+          ]),
+        ] else ...[
+          const Text('LOG IN TO SYNC', style: TextStyle(fontWeight: FontWeight.w900)),
+          const Muted('Use your VALOWISH website account to keep everything in sync. Optional.', size: 11),
+          const SizedBox(height: 10),
+          TextField(controller: email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'Email', isDense: true)),
+          const SizedBox(height: 8),
+          TextField(controller: password, obscureText: true, autofillHints: const [AutofillHints.password], decoration: const InputDecoration(labelText: 'Password', isDense: true)),
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Color(0xFFFF7B84), fontSize: 12))),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: FilledButton(onPressed: busy ? null : () => _run(() => c.signIn(email.text, password.text)), child: const Text('LOG IN'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(onPressed: busy ? null : () => _run(() => c.signUp(email.text, password.text)), child: const Text('CREATE ACCOUNT'))),
+          ]),
+        ],
+      ]),
+    );
+  }
+}
+
+String syncLabel(CloudSync c) => c.user == null ? 'LOCAL' : c.status.toUpperCase();

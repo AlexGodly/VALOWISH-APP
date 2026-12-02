@@ -1,0 +1,320 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../engine/engine.dart' as eng;
+import '../engine/engine.dart' show FirstOrNone;
+import 'json_util.dart';
+
+/// The website's blank() — the shape every saved VALOWISH copy has.
+Map<String, dynamic> blankData() => <String, dynamic>{
+      'wishlist': <dynamic>[], 'owned': <dynamic>[], 'priority': <dynamic>[], 'favorites': <dynamic>[],
+      'prices': <String, dynamic>{}, 'tiers': <String, dynamic>{}, 'name': '', 'vp': 0,
+      'rarityPrices': <String, dynamic>{'Select': 875, 'Deluxe': 1275, 'Premium': 1775, 'Exclusive': 2175, 'Ultra': 2475},
+      'history': <dynamic>[], 'notes': <String, dynamic>{}, 'tags': <String, dynamic>{}, 'acquired': <String, dynamic>{},
+      'loadouts': <dynamic>[], 'goals': <dynamic>[], 'buyingPlans': <dynamic>[], 'priorityViews': <String, dynamic>{},
+      'bundleContents': <String, dynamic>{}, 'tierLists': <dynamic>[], 'bundleReserve': <dynamic>[], 'purchases': <dynamic>[],
+      'storeDecisionRules': <String, dynamic>{'skipOwned': true, 'flagWishlist': true, 'flagPriority': true, 'flagPlan': true, 'vpThreshold': 0},
+      'preferences': <String, dynamic>{'density': 'comfortable', 'reducedMotion': false, 'pageSize': 18, 'view': 'grid'},
+      'strategy': eng.defaultStrategy(),
+    };
+
+/// Fill in anything missing without touching fields this app doesn't know about,
+/// so data written by the website always survives a round trip through the app.
+Map<String, dynamic> ensureShape(dynamic raw) {
+  final a = raw is Map ? Map<String, dynamic>.from(eng.deepCopy(raw) as Map) : <String, dynamic>{};
+  final b = blankData();
+  final out = <String, dynamic>{...b, ...a};
+  for (final k in ['wishlist', 'owned', 'priority', 'favorites']) {
+    out[k] = asIds(a[k]);
+  }
+  for (final k in ['prices', 'tiers', 'notes', 'tags', 'acquired', 'priorityViews', 'bundleContents']) {
+    out[k] = a[k] is Map ? asMap(a[k]) : <String, dynamic>{};
+  }
+  for (final k in ['history', 'loadouts', 'goals', 'buyingPlans', 'tierLists', 'bundleReserve', 'purchases']) {
+    out[k] = a[k] is List ? List<dynamic>.from(a[k] as List) : <dynamic>[];
+  }
+  out['rarityPrices'] = {...(b['rarityPrices'] as Map<String, dynamic>), ...asMap(a['rarityPrices'])};
+  out['preferences'] = {...(b['preferences'] as Map<String, dynamic>), ...asMap(a['preferences'])};
+  final vp = a['vp'];
+  out['vp'] = vp is num && vp.isFinite ? math.max<num>(0, vp) : (num.tryParse('${vp ?? ''}') ?? 0);
+  out['name'] = a['name'] is String ? a['name'] : '';
+  out['strategy'] = eng.cleanStrategy(a['strategy'], a['storeDecisionRules']);
+  out.remove('undoStack');
+  out.remove('redoStack');
+  return tidyJson(out) as Map<String, dynamic>;
+}
+
+/// What goes to the cloud: the same as the website's payloadOf().
+Map<String, dynamic> payloadOf(Map<String, dynamic> db) => ensureShape(db);
+
+String todayUtc([DateTime? t]) => (t ?? DateTime.now()).toUtc().toIso8601String().substring(0, 10);
+
+class AppData extends ChangeNotifier {
+  static const String storageKey = 'valowish_app_data_v1';
+  static const String editClockKey = 'valowish_app_edit_clock_v1';
+  SharedPreferences? _prefs;
+  Map<String, dynamic> db = ensureShape(null);
+  String lastLocalEdit = '';
+
+  /// Set by the cloud layer: called after every local change.
+  VoidCallback? onLocalChange;
+
+  Future<void> load() async {
+    _prefs = await SharedPreferences.getInstance();
+    final raw = _prefs!.getString(storageKey);
+    if (raw != null) {
+      try {
+        db = ensureShape(jsonDecode(raw));
+      } catch (_) {
+        await _prefs!.setString('${storageKey}_unreadable_${DateTime.now().millisecondsSinceEpoch}', raw);
+        db = ensureShape(null);
+      }
+    }
+    lastLocalEdit = _prefs!.getString(editClockKey) ?? '';
+    notifyListeners();
+  }
+
+  SharedPreferences? get prefs => _prefs;
+
+  Future<void> _persist() async {
+    final p = _prefs ?? await SharedPreferences.getInstance();
+    _prefs = p;
+    await p.setString(storageKey, jsonEncode(db));
+  }
+
+  /// Replace everything (cloud restore / merge). Does not count as a local edit.
+  void replace(Map<String, dynamic> next) {
+    db = ensureShape(next);
+    _persist();
+    notifyListeners();
+  }
+
+  void save({bool edit = true}) {
+    db = ensureShape(db);
+    if (edit) {
+      lastLocalEdit = DateTime.now().toUtc().toIso8601String();
+      _prefs?.setString(editClockKey, lastLocalEdit);
+    }
+    _persist();
+    notifyListeners();
+    if (edit) onLocalChange?.call();
+  }
+
+  void _history(String label, String type, String itemId) {
+    final entry = {
+      'id': DateTime.now().millisecondsSinceEpoch + math.Random().nextDouble(),
+      'type': type, 'skinId': itemId, 'label': label, 'time': DateTime.now().toUtc().toIso8601String(),
+    };
+    db['history'] = [entry, ...(db['history'] as List)].take(500).toList();
+  }
+
+  // ---- Reads ----
+  List<String> ids(String key) => asIds(db[key]);
+  List<String> get wishlist => ids('wishlist');
+  List<String> get owned => ids('owned');
+  List<String> get priority => ids('priority');
+  List<String> get favorites => ids('favorites');
+  num get vp => (db['vp'] as num?) ?? 0;
+  String get name => (db['name'] as String?) ?? '';
+  Map<String, dynamic> get prices => asMap(db['prices']);
+  Map<String, dynamic> get rarityPrices => asMap(db['rarityPrices']);
+  Map<String, String> get tiers => {for (final e in asMap(db['tiers']).entries) if (e.value is String) e.key: e.value as String};
+  Map<String, dynamic> get priorityViews => asMap(db['priorityViews']);
+  List<Map<String, dynamic>> get purchases => (db['purchases'] as List).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+  List<Map<String, dynamic>> get history => (db['history'] as List).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+  Map<String, dynamic> get strategy => db['strategy'] as Map<String, dynamic>;
+  List<Map<String, dynamic>> get presets => (strategy['presets'] as List).cast<Map<String, dynamic>>();
+  Map<String, dynamic> get activePreset => presets.firstWhere((p) => p['id'] == strategy['activeId'], orElse: () => presets.first);
+
+  List<Map<String, dynamic>> get storeChecks {
+    final list = asMap(db['preferences'])['storeChecks'];
+    return list is List ? list.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList() : <Map<String, dynamic>>[];
+  }
+
+  Map<String, dynamic>? get todayCheck {
+    final d = todayUtc();
+    for (final c in storeChecks) {
+      if (c['date'] == d) return c;
+    }
+    return null;
+  }
+
+  /// Today's offers: 4 slots by default, any number up to 8.
+  List<String> get storeSlots {
+    final t = todayCheck;
+    final items = t == null ? const [] : (t['items'] is List ? t['items'] as List : const []);
+    final slots = (t?['slots'] is num) ? (t!['slots'] as num).toInt().clamp(1, 8) : 4;
+    final n = math.max(math.max(1, slots), items.length);
+    return List.generate(n, (i) => i < items.length && items[i] is String ? items[i] as String : '');
+  }
+
+  /// Priority order for one weapon (the website's priorityItems('weapon:X')).
+  List<String> priorityForWeapon(String weapon, String Function(String id) weaponOf) {
+    final active = priority.where((i) => weaponOf(i) == weapon).toList();
+    final fixed = asIds(priorityViews['weapon:$weapon']).where(active.contains).toList();
+    return [...fixed, ...active.where((i) => !fixed.contains(i))];
+  }
+
+  Map<String, dynamic> _cleanViews(List<String> prio) {
+    final out = <String, dynamic>{};
+    for (final e in priorityViews.entries) {
+      out[e.key] = asIds(e.value).where(prio.contains).toList();
+    }
+    return out;
+  }
+
+  // ---- Writes ----
+  void toggle(String bucket, String id) {
+    final list = ids(bucket);
+    final exists = list.contains(id);
+    db[bucket] = exists ? list.where((x) => x != id).toList() : [id, ...list];
+    if (bucket == 'wishlist' && exists) {
+      final p = priority.where((x) => x != id).toList();
+      db['priority'] = p;
+      db['priorityViews'] = _cleanViews(p);
+    }
+    _history('${exists ? 'Removed from' : 'Added to'} $bucket', bucket, id);
+    save();
+  }
+
+  void reorderPriority(int from, int to) {
+    final p = priority;
+    if (from < 0 || from >= p.length) return;
+    final id = p.removeAt(from);
+    p.insert(to.clamp(0, p.length), id);
+    db['priority'] = p;
+    _history('Priority reordered', 'priority', id);
+    save();
+  }
+
+  void setName(String v) {
+    db['name'] = v.trim().length > 40 ? v.trim().substring(0, 40) : v.trim();
+    save();
+  }
+
+  void setVp(num v) {
+    db['vp'] = math.max<num>(0, v);
+    save();
+  }
+
+  void _updateToday(Map<String, dynamic> patch) {
+    final day = todayUtc();
+    final cur = todayCheck ?? {'date': day, 'items': <String>[]};
+    final rest = storeChecks.where((c) => c['date'] != day).toList();
+    final next = {...cur, ...patch};
+    final items = (next['items'] as List?) ?? const [];
+    final keep = items.any((x) => x is String && x.isNotEmpty) || (next['slots'] != null && next['slots'] != 4);
+    final prefs = asMap(db['preferences']);
+    prefs['storeChecks'] = keep ? [next, ...rest].take(120).toList() : rest;
+    db['preferences'] = prefs;
+    save();
+  }
+
+  void setTodayItems(List<String> items) => _updateToday({'items': items, 'slots': items.length, 'reviewed': null});
+
+  void markReviewed(Map<String, String> recs, String presetName) {
+    final t = todayCheck;
+    if (t?['reviewed'] != null) {
+      _updateToday({'reviewed': null});
+      return;
+    }
+    final keep = <String, dynamic>{};
+    final old = asMap(t?['recs']);
+    for (final e in old.entries) {
+      if (purchases.any((r) => r['itemId'] == e.key && r['storeDate'] == todayUtc())) keep[e.key] = e.value;
+    }
+    _updateToday({'reviewed': DateTime.now().toUtc().toIso8601String(), 'recs': {...recs, ...keep}, 'preset': presetName});
+  }
+
+  /// Marks owned, updates lists and VP, and keeps a record you can undo later.
+  void confirmPurchase(String id, String name, num price, {String storeDate = '', Map<String, String>? recsBefore}) {
+    if (owned.contains(id)) return;
+    if (storeDate.isNotEmpty && storeDate == todayUtc() && recsBefore != null && todayCheck != null) {
+      final prefs = asMap(db['preferences']);
+      final checks = storeChecks;
+      for (final c in checks) {
+        if (c['date'] == storeDate) {
+          c['recs'] = {...recsBefore, ...asMap(c['recs'])};
+          c['preset'] ??= activePreset['name'];
+        }
+      }
+      prefs['storeChecks'] = checks;
+      db['preferences'] = prefs;
+    }
+    final now = DateTime.now().toUtc().toIso8601String();
+    final rec = {
+      'id': eng.uid(), 'itemId': id, 'name': name, 'price': price, 'date': now, 'storeDate': storeDate,
+      'prev': {'wish': wishlist.contains(id), 'prio': priority.indexOf(id)}, 'logged': false,
+    };
+    final p = priority.where((x) => x != id).toList();
+    db['owned'] = [id, ...owned];
+    db['wishlist'] = wishlist.where((x) => x != id).toList();
+    db['priority'] = p;
+    db['priorityViews'] = _cleanViews(p);
+    db['vp'] = math.max<num>(0, vp - price);
+    db['acquired'] = {...asMap(db['acquired']), id: now};
+    db['purchases'] = [rec, ...(db['purchases'] as List)];
+    _history('Purchased $name', 'bought', id);
+    save();
+  }
+
+  void logOwnedPurchase(String id, String name, num price, String storeDate) {
+    db['purchases'] = [
+      {'id': eng.uid(), 'itemId': id, 'name': name, 'price': price, 'date': DateTime.now().toUtc().toIso8601String(),
+        'storeDate': storeDate, 'prev': null, 'logged': true},
+      ...(db['purchases'] as List),
+    ];
+    save();
+  }
+
+  /// Undo: back out of the Locker, VP refunded, restored to the lists it was on.
+  void revertPurchase(String purchaseId) {
+    final r = purchases.where((x) => x['id'] == purchaseId).firstOrNone;
+    if (r == null) return;
+    final id = r['itemId'] as String;
+    db['purchases'] = purchases.where((x) => x['id'] != purchaseId).toList();
+    if (r['logged'] == true || !owned.contains(id)) {
+      save();
+      return;
+    }
+    final prev = asMap(r['prev']);
+    var p = priority;
+    final at = prev['prio'] is num ? (prev['prio'] as num).toInt() : -1;
+    if (at >= 0 && !p.contains(id)) {
+      p = [...p]..insert(math.min(at, p.length), id);
+    }
+    final acq = asMap(db['acquired'])..remove(id);
+    db['owned'] = owned.where((x) => x != id).toList();
+    if (prev['wish'] == true && !wishlist.contains(id)) db['wishlist'] = [...wishlist, id];
+    db['priority'] = p;
+    db['priorityViews'] = _cleanViews(p);
+    db['vp'] = vp + ((r['price'] as num?) ?? 0);
+    db['acquired'] = acq;
+    _history('Purchase undone: ${r['name']}', 'change', id);
+    save();
+  }
+
+  void deletePurchaseRecord(String purchaseId) {
+    db['purchases'] = purchases.where((x) => x['id'] != purchaseId).toList();
+    save();
+  }
+
+  void setActivePreset(String id) {
+    strategy['activeId'] = id;
+    save();
+  }
+
+  /// Edit the active preset; the result is repaired by cleanPreset like on the website.
+  void editPreset(void Function(Map<String, dynamic> p) fn) {
+    final list = presets;
+    final i = list.indexWhere((p) => p['id'] == activePreset['id']);
+    final copy = eng.deepCopy(list[i]) as Map<String, dynamic>;
+    fn(copy);
+    list[i] = eng.cleanPreset(copy);
+    strategy['presets'] = list;
+    save();
+  }
+}
