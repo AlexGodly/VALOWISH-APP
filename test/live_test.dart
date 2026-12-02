@@ -55,9 +55,8 @@ void main() {
         PastMatch(t(11), {'a': 'p2', 'b': 'p3'}),
         PastMatch(t(10), {'x': 'q', 'y': 'q', 'z': 'q'}),
       ]);
-      final sets = g.map((e) => e.members.toSet()).toList();
-      expect(sets, contains({'a', 'b'}));
-      expect(sets, contains({'x', 'y', 'z'}));
+      final sets = g.map((e) => ([...e.members]..sort()).join(',')).toList();
+      expect(sets, unorderedEquals(['a,b', 'x,y,z']));
       final ab = g.firstWhere((e) => e.members.contains('a'));
       expect(ab.exact, isFalse);
       expect(ab.together, 1);
