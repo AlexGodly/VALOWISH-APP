@@ -274,6 +274,16 @@ class ScreenTitle extends StatelessWidget {
       );
 }
 
+/// The app's root navigator and messenger, for work that outlives the screen that started it.
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<ScaffoldMessengerState> appMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
+void showAppToast(String msg, {int seconds = 3}) {
+  appMessengerKey.currentState
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(msg), duration: Duration(seconds: seconds)));
+}
+
 void toast(BuildContext context, String msg) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

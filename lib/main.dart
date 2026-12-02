@@ -66,6 +66,8 @@ class ValowishApp extends StatelessWidget {
       content: content,
       child: MaterialApp(
         title: 'VALOWISH',
+        navigatorKey: appNavigatorKey,
+        scaffoldMessengerKey: appMessengerKey,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: const HomeShell(),

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -20,58 +21,161 @@ String _left(int seconds) {
   return h >= 24 ? '${h ~/ 24}d ${h % 24}h' : '${h}h ${m}m';
 }
 
+const _kSignedIn = '#signed-in';
+
 /// Signs in to a Riot account (in the app where possible, otherwise in your browser).
+/// Works from the app's root, so it keeps going even if the button that started
+/// it (a sheet, a menu) is already closed.
 Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
   final s = AppScope.of(context);
-  String? url;
+  final root = appNavigatorKey.currentContext ?? context;
   if (inAppRiotLogin) {
-    url = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => RiotLoginPage(clearCookies: newAccount)));
+    final url = await Navigator.of(root).push<String>(MaterialPageRoute(builder: (_) => RiotLoginPage(clearCookies: newAccount)));
+    if (url == null || url.isEmpty) return;
+    if (url != _kSignedIn) {
+      showAppToast('Signing in…');
+      final err = await s.riot.addFromRedirect(url);
+      if (err != null) {
+        showAppToast(err);
+        return;
+      }
+    }
   } else {
-    url = await _pasteDialog(context);
-  }
-  if (url == null || url.isEmpty) return;
-  final err = await s.riot.addFromRedirect(url);
-  if (!context.mounted) return;
-  if (err != null) {
-    toast(context, err);
-    return;
+    final ok = await showDialog<bool>(context: root, barrierDismissible: false, builder: (_) => _PasteSignIn(scope: s));
+    if (ok != true) return;
   }
   final a = s.riot.active!;
-  toast(context, 'Signed in as ${a.riotId} — switched to its profile');
   s.data.ensureRiotProfile(a.puuid, a.riotId, a.region);
   await activateProfile(s, a.puuid);
+  showAppToast('Signed in as ${a.riotId} — switched to its profile');
 }
 
-Future<String?> _pasteDialog(BuildContext context) {
-  final ctl = TextEditingController();
-  return showDialog<String>(
-    context: context,
-    builder: (c) => AlertDialog(
+/// Sign-in on Windows, Linux and the web: sign in on Riot's page in your browser,
+/// then paste the address it lands on. The page itself says 404; that is normal.
+class _PasteSignIn extends StatefulWidget {
+  const _PasteSignIn({required this.scope});
+  final AppScope scope;
+  @override
+  State<_PasteSignIn> createState() => _PasteSignInState();
+}
+
+class _PasteSignInState extends State<_PasteSignIn> {
+  final _ctl = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  bool get _valid => RiotClient.tokensFromRedirect(_ctl.text) != null;
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _paste() async {
+    final d = await Clipboard.getData(Clipboard.kTextPlain);
+    final t = d?.text?.trim() ?? '';
+    if (t.isEmpty) {
+      setState(() => _error = 'Your clipboard is empty. Copy the address from your browser first.');
+      return;
+    }
+    _ctl.text = t;
+    setState(() => _error = null);
+    if (_valid) await _signIn();
+  }
+
+  Future<void> _signIn() async {
+    if (_busy) return;
+    if (_ctl.text.trim().isEmpty) {
+      setState(() => _error = 'Paste the address first.');
+      return;
+    }
+    if (!_valid) {
+      setState(() => _error = 'That address has no Riot login in it. After signing in, copy the whole address from the address bar: it starts with https://playvalorant.com and contains access_token.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final err = await widget.scope.riot.addFromRedirect(_ctl.text.trim());
+    if (!mounted) return;
+    if (err == null) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = err;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = _valid;
+    return AlertDialog(
       backgroundColor: VColors.panel,
-      title: const Text('SIGN IN WITH RIOT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
-      content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('1. Open Riot\'s login page and sign in.\n'
-              '2. You land on a playvalorant.com page. Copy the whole address from the address bar (it is long and has access_token in it).\n'
-              '3. Paste it here.', style: TextStyle(fontSize: 13, height: 1.5)),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () => launchUrl(Uri.parse(kRiotLoginUrl), mode: LaunchMode.externalApplication),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: const Text('OPEN RIOT LOGIN'),
-          ),
-          const SizedBox(height: 10),
-          TextField(controller: ctl, maxLines: 3, decoration: const InputDecoration(hintText: 'https://playvalorant.com/opt_in#access_token=…')),
-          const SizedBox(height: 8),
-          const Muted('If you are already signed in to a different Riot account in your browser, sign out on Riot\'s page first.', size: 11),
-        ]),
+      shape: cutShape(cut: 14, side: const BorderSide(color: VColors.line)),
+      title: Text('SIGN IN WITH RIOT', style: VText.d(26, weight: FontWeight.w900)),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _step('1', 'Open Riot\'s login page and sign in.'),
+            _step('2', 'You land on a playvalorant.com page that says 404 PAGE NOT FOUND. That is normal: the login is in the address.'),
+            _step('3', 'Copy the whole address from the address bar (click it, Ctrl+A, Ctrl+C), then press PASTE & SIGN IN.'),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => launchUrl(Uri.parse(kRiotLoginUrl), mode: LaunchMode.externalApplication),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('OPEN RIOT LOGIN'),
+              ),
+              FilledButton.icon(
+                onPressed: _busy ? null : _paste,
+                icon: const Icon(Icons.content_paste, size: 18),
+                label: const Text('PASTE & SIGN IN'),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ctl,
+              enabled: !_busy,
+              maxLines: 3,
+              onChanged: (_) => setState(() => _error = null),
+              style: VText.m(11, color: VColors.text),
+              decoration: const InputDecoration(hintText: 'https://playvalorant.com/…/opt_in/#access_token=…'),
+            ),
+            const SizedBox(height: 8),
+            if (_busy)
+              Row(children: [
+                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Text('SIGNING IN…', style: VText.m(11, color: VColors.text)),
+              ])
+            else if (_error != null)
+              Text(_error!, style: VText.b(12, color: VColors.amber))
+            else if (_ctl.text.trim().isNotEmpty)
+              Text(valid ? 'LOGIN FOUND · PRESS SIGN IN' : 'NO LOGIN IN THIS ADDRESS YET', style: VText.m(11, color: valid ? VColors.green : VColors.amber)),
+            const SizedBox(height: 8),
+            const Muted('To add a different account, sign out on Riot\'s page first. The login lasts about an hour; after that, sign in again the same way.', size: 11),
+          ]),
+        ),
       ),
       actions: [
-        OutlinedButton(onPressed: () => Navigator.pop(c), child: const Text('CANCEL')),
-        FilledButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('SIGN IN')),
+        OutlinedButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('CANCEL')),
+        FilledButton(onPressed: _busy ? null : _signIn, child: const Text('SIGN IN')),
       ],
-    ),
-  );
+    );
+  }
+
+  Widget _step(String n, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 20, child: Text(n, style: VText.d(16, color: VColors.red, weight: FontWeight.w900))),
+          Expanded(child: Text(text, style: VText.b(13))),
+        ]),
+      );
 }
 
 /// Riot's own login page inside the app. VALOWISH never sees your password:
@@ -130,7 +234,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
   }
 
   bool _check(String url) {
-    if (_done || !url.startsWith(kRiotRedirectPrefix) || !url.contains('access_token')) return false;
+    if (_done || !url.contains('playvalorant.com') || !url.contains('access_token=')) return false;
     _done = true;
     if (mounted) Navigator.of(context).pop(url);
     return true;
@@ -156,10 +260,10 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
           top: false,
           child: TextButton(
             onPressed: () async {
-              final url = await _pasteDialog(context);
-              if (url != null && url.isNotEmpty && context.mounted && !_done) {
+              final ok = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _PasteSignIn(scope: AppScope.of(context)));
+              if (ok == true && context.mounted && !_done) {
                 _done = true;
-                Navigator.of(context).pop(url);
+                Navigator.of(context).pop(_kSignedIn);
               }
             },
             child: const Text('PAGE NOT SHOWING? USE MY BROWSER INSTEAD'),

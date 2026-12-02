@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'battlepass_screen.dart';
 import 'collection_screen.dart';
 import 'icons.dart';
+import 'live_screen.dart';
 import 'plan_screen.dart';
 import 'profile_screen.dart';
 import 'profiles.dart';
@@ -12,7 +13,7 @@ import 'store_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Store · Battle Pass · Collection · Plan · Profile, with Settings top right.
+/// Store · Live · Battle Pass · Collection · Plan · Profile, with Settings top right.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
   @override
@@ -24,12 +25,13 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _tabs = [
     (VGlyph.store, 'Store'),
+    (VGlyph.live, 'Live'),
     (VGlyph.battlepass, 'Battle Pass'),
     (VGlyph.collection, 'Collection'),
     (VGlyph.plan, 'Plan'),
     (VGlyph.profile, 'Profile'),
   ];
-  static const _pages = [StoreScreen(), BattlePassScreen(), CollectionScreen(), PlanScreen(), ProfileScreen()];
+  List<Widget> get _pages => [const StoreScreen(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const PlanScreen(), const ProfileScreen()];
 
   void _go(int i) => setState(() => index = i);
 

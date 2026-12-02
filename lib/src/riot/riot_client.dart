@@ -19,7 +19,7 @@ const String kRadianiteCurrency = 'e59aa87c-4cbf-517a-5983-6e81511be9b7';
 const String kKingdomCurrency = '85ca954a-41f2-ce94-9b45-8ca3dd39a00d';
 const String kSkinLevelType = 'e7c63390-eda7-46e0-bb7a-a6abdacd2433';
 
-final String _clientPlatform = base64.encode(utf8.encode(jsonEncode({
+final String kRiotClientPlatform = base64.encode(utf8.encode(jsonEncode({
   'platformType': 'PC',
   'platformOS': 'Windows',
   'platformOSVersion': '10.0.19042.1.256.64bit',
@@ -77,16 +77,37 @@ class Wallet {
   final int vp, radianite, kingdom;
 }
 
+/// Gives up on a Riot request after [limit] so the app never waits forever.
+class _TimeoutClient extends http.BaseClient {
+  _TimeoutClient(this._inner, this.limit);
+  final http.Client _inner;
+  final Duration limit;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => _inner.send(request).timeout(limit,
+      onTimeout: () => throw RiotException('Riot did not answer in time. Check your connection and try again.'));
+}
+
 class RiotClient {
-  RiotClient({http.Client? client}) : _http = client ?? http.Client();
+  RiotClient({http.Client? client}) : _http = client ?? _TimeoutClient(http.Client(), const Duration(seconds: 25));
   final http.Client _http;
+  http.Client get httpClient => _http;
   String? _clientVersion;
 
   /// Reads the tokens from the address Riot sends you back to after signing in.
+  /// Accepts the whole address (any playvalorant.com language page), or just the part after #.
   static ({String access, String id, int expiresIn})? tokensFromRedirect(String url) {
-    final i = url.indexOf('#');
-    if (i < 0) return null;
-    final q = Uri.splitQueryString(url.substring(i + 1));
+    final clean = url.replaceAll(RegExp(r'\s+'), '');
+    final at = clean.indexOf('access_token=');
+    if (at < 0) return null;
+    final hash = clean.lastIndexOf('#', at);
+    final query = clean.lastIndexOf('?', at);
+    final start = hash >= 0 ? hash + 1 : (query >= 0 ? query + 1 : at);
+    final Map<String, String> q;
+    try {
+      q = Uri.splitQueryString(clean.substring(start));
+    } catch (_) {
+      return null;
+    }
     final access = q['access_token'] ?? '', id = q['id_token'] ?? '';
     if (access.isEmpty) return null;
     return (access: access, id: id, expiresIn: int.tryParse(q['expires_in'] ?? '') ?? 3600);
@@ -126,7 +147,7 @@ class RiotClient {
     );
   }
 
-  Future<String> _version() async {
+  Future<String> clientVersion() async {
     if (_clientVersion != null) return _clientVersion!;
     try {
       final r = await _http.get(Uri.parse('https://valorant-api.com/v1/version')).timeout(const Duration(seconds: 15));
@@ -142,8 +163,8 @@ class RiotClient {
     return {
       'Authorization': 'Bearer ${a.accessToken}',
       'X-Riot-Entitlements-JWT': a.entitlementsToken,
-      'X-Riot-ClientPlatform': _clientPlatform,
-      'X-Riot-ClientVersion': await _version(),
+      'X-Riot-ClientPlatform': kRiotClientPlatform,
+      'X-Riot-ClientVersion': await clientVersion(),
       'Content-Type': 'application/json',
     };
   }

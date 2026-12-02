@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// VALOWISH's own tab icons: sharp, angular shapes in VALORANT's style,
 /// drawn on a 24×24 grid. [active] fills them.
-enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot }
+enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot, live }
 
 class VIcon extends StatelessWidget {
   const VIcon(this.glyph, {super.key, this.size = 24, this.color, this.active = false});
@@ -105,6 +105,17 @@ class _GlyphPainter extends CustomPainter {
         for (final p in [const Offset(8, 6), const Offset(15, 12), const Offset(10, 18)]) {
           canvas.drawPath(poly([p.dx, p.dy - 2.6, p.dx + 2.6, p.dy, p.dx, p.dy + 2.6, p.dx - 2.6, p.dy]), fill);
         }
+      case VGlyph.live:
+        // Crosshair: four arms with a gap, a center dot, and a pulse ring when active.
+        for (final l in [
+          [12.0, 2.5, 12.0, 8.0], [12.0, 16.0, 12.0, 21.5], [2.5, 12.0, 8.0, 12.0], [16.0, 12.0, 21.5, 12.0]
+        ]) {
+          canvas.drawLine(Offset(l[0], l[1]), Offset(l[2], l[3]), stroke);
+        }
+        final ring = poly([12, 5.5, 18.5, 12, 12, 18.5, 5.5, 12]);
+        canvas.drawPath(ring, active ? soft : (Paint()..color = color.withValues(alpha: 0)));
+        if (active) canvas.drawPath(ring, stroke);
+        canvas.drawRect(const Rect.fromLTWH(10.5, 10.5, 3, 3), fill);
       case VGlyph.riot:
         final fist = poly([5, 6, 18, 3, 20, 16, 7, 20]);
         canvas.drawPath(fist, active ? fill : stroke);
