@@ -31,12 +31,11 @@ class StoreScreen extends StatelessWidget {
       final byId = {for (final r in ev.results) r.id: r};
       final today = d.todayCheck;
       final reviewed = today?['reviewed'] != null;
-      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        Eyebrow('today · ${todayUtc()}${reviewed ? ' · ✓ reviewed' : ''}'),
-        const SizedBox(height: 4),
-        const Heading('Your daily store', size: 26),
-        const SizedBox(height: 4),
-        Muted('Resets at 00:00 UTC · in ${resetCountdown()}. Add the offers from your in-game store.'),
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+        ScreenTitle('Store', eyebrow: 'today · ${todayUtc()}${reviewed ? ' · reviewed' : ''}', trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('RESETS IN', style: VText.m(10)),
+          Text(resetCountdown(), style: VText.d(22, color: VColors.red, weight: FontWeight.w800)),
+        ])),
         const SizedBox(height: 12),
         const RiotStorePanel(),
         const SizedBox(height: 12),
@@ -145,16 +144,16 @@ class _Slot extends StatelessWidget {
     final d = s.data;
     if (id.isEmpty) {
       return SizedBox(
-        height: 150,
+        height: 120,
         child: Stack(children: [
           Positioned.fill(
             child: InkWell(
               onTap: () => _pick(context),
-              child: const Panel(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.add, color: VColors.red, size: 30),
-                SizedBox(height: 4),
-                Text('ADD OFFER', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                Muted('Pick it from the catalog', size: 11),
+              child: Panel(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.add, color: VColors.red, size: 28),
+                const SizedBox(height: 4),
+                Text('ADD OFFER ${index + 1}', style: VText.d(18, weight: FontWeight.w800, spacing: 1.2)),
+                Text('PICK IT FROM THE CATALOG', style: VText.m(10)),
               ]))),
             ),
           ),
@@ -169,47 +168,48 @@ class _Slot extends StatelessWidget {
     final it = s.catalog.item(id);
     final price = priceOf(d, it);
     final owned = d.owned.contains(id);
-    return Panel(
-      accent: rec != null && (rec!.verdict == 'buy' || rec!.verdict == 'high') ? Color(rec!.color) : null,
-      padding: const EdgeInsets.all(10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Stack(children: [
-          InkWell(onTap: () => showSkin(context, id), child: Art(it, height: 80)),
-          if (rec != null) Positioned(left: 0, top: 0, child: Badge2(rec!.label, Color(rec!.color), small: true)),
-        ]),
-        const SizedBox(height: 8),
-        Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-        Muted([it.weapon, if (it.edition.isNotEmpty) it.edition, vpText(price), if (rec?.rank != null) 'RANK #${rec!.rank}'].join(' · '), size: 11),
-        const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          if (!owned) ...[
-            _SmallBtn(d.wishlist.contains(id) ? '♥ WISHLISTED' : '♡ WISHLIST', () => d.toggle('wishlist', id)),
-            _SmallBtn('⇄ SIMULATE', () => showSimulation(context, id)),
-            _SmallBtn('✓ BOUGHT', () => buyFromStore(context, id)),
-          ],
-          _SmallBtn('CHANGE', () => _pick(context)),
-          _SmallBtn('✕', () {
-            final items = d.storeSlots;
-            items[index] = '';
-            d.setTodayItems(items);
-          }),
-        ]),
+    final wished = d.wishlist.contains(id);
+    Widget act(IconData icon, String tip, VoidCallback onTap, {Color? color}) => IconButton(
+          tooltip: tip,
+          visualDensity: VisualDensity.compact,
+          onPressed: onTap,
+          icon: Icon(icon, size: 19, color: color ?? VColors.muted),
+        );
+    return SkinCard(
+      item: it,
+      price: price == null ? null : vpText(price),
+      badge: rec == null ? null : Badge2(rec!.label, Color(rec!.color), small: true),
+      wanted: wished || d.priority.contains(id),
+      owned: owned,
+      onTap: () => showSkin(context, id),
+      footer: Row(children: [
+        Expanded(child: Text(
+          [it.weapon, if (it.edition.isNotEmpty) it.edition, if (rec?.rank != null) 'RANK #${rec!.rank}'].join(' · ').toUpperCase(),
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10),
+        )),
+        if (!owned) ...[
+          act(wished ? Icons.favorite : Icons.favorite_border, wished ? 'Remove from wishlist' : 'Add to wishlist', () => d.toggle('wishlist', id),
+              color: wished ? VColors.red : null),
+          act(Icons.compare_arrows, 'Simulate buy vs. skip', () => showSimulation(context, id)),
+          act(Icons.shopping_bag_outlined, 'I bought this', () => buyFromStore(context, id)),
+        ],
+        PopupMenuButton<String>(
+          tooltip: 'More',
+          icon: const Icon(Icons.more_vert, size: 19, color: VColors.muted),
+          onSelected: (v) {
+            if (v == 'change') {
+              _pick(context);
+            } else {
+              final items = d.storeSlots;
+              items[index] = '';
+              d.setTodayItems(items);
+            }
+          },
+          itemBuilder: (_) => const [PopupMenuItem(value: 'change', child: Text('Change offer')), PopupMenuItem(value: 'clear', child: Text('Remove offer'))],
+        ),
       ]),
     );
   }
-}
-
-class _SmallBtn extends StatelessWidget {
-  const _SmallBtn(this.label, this.onTap);
-  final String label;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => OutlinedButton(
-        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), minimumSize: const Size(0, 32),
-            textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
-        onPressed: onTap,
-        child: Text(label),
-      );
 }
 
 /// Records a purchase from today's store (with the recommendations at that moment).

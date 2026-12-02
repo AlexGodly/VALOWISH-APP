@@ -1,0 +1,226 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+/// A name and picture for something in the game (agent, map, reward, rank…).
+class Named {
+  const Named(this.name, [this.icon = '', this.extra = '']);
+  final String name, icon, extra;
+}
+
+class RankTier {
+  const RankTier(this.tier, this.name, this.icon, this.color);
+  final int tier;
+  final String name, icon;
+  final int color;
+}
+
+class ContractLevel {
+  const ContractLevel(this.type, this.uuid, this.amount, this.xp, this.epilogue, this.free);
+  final String type, uuid;
+  final int amount, xp;
+  final bool epilogue, free;
+}
+
+class ContractDef {
+  const ContractDef(this.uuid, this.name, this.relationType, this.relationUuid, this.levels);
+  final String uuid, name, relationType, relationUuid;
+  final List<ContractLevel> levels;
+}
+
+class MissionDef {
+  const MissionDef(this.uuid, this.title, this.type, this.xp, this.target);
+  final String uuid, title, type;
+  final int xp, target;
+}
+
+/// Game data from valorant-api.com (unofficial, public), cached on the device for 18 hours.
+class GameContent extends ChangeNotifier {
+  static const _base = 'https://valorant-api.com/v1';
+  final Map<String, Map<String, Named>> _named = {};
+  List<RankTier> ranks = [];
+  List<ContractDef> contracts = [];
+  Map<String, MissionDef> missions = {};
+  final Set<String> _loading = {};
+
+  Future<File> _file(String k) async => File('${(await getApplicationSupportDirectory()).path}/content_v1_$k.json');
+
+  Future<dynamic> _cached(String k, String path, dynamic Function(dynamic data) trim) async {
+    final f = await _file(k);
+    try {
+      if (await f.exists()) {
+        final j = jsonDecode(await f.readAsString()) as Map;
+        final t = DateTime.tryParse('${j['time']}');
+        if (t != null && DateTime.now().difference(t) < const Duration(hours: 18)) return j['data'];
+      }
+    } catch (_) {}
+    try {
+      final r = await http.get(Uri.parse('$_base/$path')).timeout(const Duration(seconds: 30));
+      if (r.statusCode != 200) throw HttpException('HTTP ${r.statusCode}');
+      final data = trim((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data']);
+      await f.writeAsString(jsonEncode({'time': DateTime.now().toIso8601String(), 'data': data}));
+      return data;
+    } catch (e) {
+      debugPrint('Game content $k: $e');
+      if (await f.exists()) return (jsonDecode(await f.readAsString()) as Map)['data'];
+      return null;
+    }
+  }
+
+  Future<void> _named2(String k, String path, Map<String, List<String>> Function(Map x) entries) async {
+    if (_named.containsKey(k) || !_loading.add(k)) return;
+    final data = await _cached(k, path, (d) {
+      final out = <String, List<String>>{};
+      for (final x in (d as List).whereType<Map>()) {
+        out.addAll(entries(x));
+      }
+      return out;
+    });
+    _named[k] = {
+      if (data is Map)
+        for (final e in data.entries)
+          '${e.key}'.toLowerCase(): Named('${(e.value as List)[0]}', '${(e.value as List).length > 1 ? (e.value as List)[1] : ''}', '${(e.value as List).length > 2 ? (e.value as List)[2] : ''}'),
+    };
+    _loading.remove(k);
+    notifyListeners();
+  }
+
+  Named? named(String kind, String id) => _named[kind]?[id.toLowerCase()];
+
+  Future<void> ensureMatchData() => Future.wait([
+        ensureRanks(),
+        _named2('maps', 'maps', (x) => {'${x['mapUrl']}': ['${x['displayName']}', '${x['listViewIcon'] ?? ''}', '${x['splash'] ?? ''}']}),
+        _named2('agents', 'agents?isPlayableCharacter=true', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['displayIconSmall'] ?? x['displayIcon'] ?? ''}']}),
+      ]);
+
+  Future<void> ensureRanks() async {
+    if (ranks.isNotEmpty || !_loading.add('ranks')) return;
+    final data = await _cached('ranks', 'competitivetiers', (d) {
+      final last = (d as List).last as Map;
+      return [
+        for (final t in (last['tiers'] as List).whereType<Map>())
+          {'tier': t['tier'], 'name': '${t['tierName']}', 'icon': '${t['largeIcon'] ?? t['smallIcon'] ?? ''}', 'color': '${t['color'] ?? 'ffffffff'}'}
+      ];
+    });
+    ranks = [
+      if (data is List)
+        for (final t in data.whereType<Map>())
+          RankTier((t['tier'] as num).toInt(), '${t['name']}', '${t['icon']}', _color('${t['color']}'))
+    ];
+    _loading.remove('ranks');
+    notifyListeners();
+  }
+
+  static int _color(String hex) {
+    final h = hex.length >= 6 ? hex.substring(0, 6) : 'ffffff';
+    return 0xFF000000 | (int.tryParse(h, radix: 16) ?? 0xFFFFFF);
+  }
+
+  RankTier? rank(int tier) {
+    for (final r in ranks) {
+      if (r.tier == tier) return r;
+    }
+    return null;
+  }
+
+  Future<void> ensureBattlePassData() => Future.wait([
+        _ensureContracts(),
+        _ensureMissions(),
+        _named2('buddies', 'buddies', (x) => {for (final l in (x['levels'] as List? ?? const []).whereType<Map>()) '${l['uuid']}': ['${x['displayName']}', '${x['displayIcon'] ?? ''}', 'Gun Buddy']}),
+        _named2('cards', 'playercards', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['smallArt'] ?? x['displayIcon'] ?? ''}', 'Player Card']}),
+        _named2('sprays', 'sprays', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['displayIcon'] ?? ''}', 'Spray']}),
+        _named2('titles', 'playertitles', (x) => {'${x['uuid']}': ['${x['titleText'] ?? x['displayName'] ?? 'Title'}', '', 'Player Title']}),
+        _named2('currencies', 'currencies', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['displayIcon'] ?? ''}', 'Currency']}),
+        _named2('agents', 'agents?isPlayableCharacter=true', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['displayIconSmall'] ?? x['displayIcon'] ?? ''}']}),
+      ]);
+
+  Future<void> _ensureContracts() async {
+    if (contracts.isNotEmpty || !_loading.add('contracts')) return;
+    final data = await _cached('contracts', 'contracts', (d) => [
+          for (final c in (d as List).whereType<Map>())
+            {
+              'uuid': c['uuid'],
+              'name': '${c['displayName']}',
+              'rt': '${(c['content'] as Map?)?['relationType'] ?? ''}',
+              'ru': '${(c['content'] as Map?)?['relationUuid'] ?? ''}',
+              'levels': [
+                for (final ch in ((c['content'] as Map?)?['chapters'] as List? ?? const []).whereType<Map>()) ...[
+                  for (final l in (ch['levels'] as List? ?? const []).whereType<Map>())
+                    [
+                      '${(l['reward'] as Map?)?['type'] ?? ''}',
+                      '${(l['reward'] as Map?)?['uuid'] ?? ''}',
+                      (l['reward'] as Map?)?['amount'] ?? 1,
+                      l['xp'] ?? 0,
+                      ch['isEpilogue'] == true,
+                      false,
+                    ],
+                ],
+              ],
+            }
+        ]);
+    contracts = [
+      if (data is List)
+        for (final c in data.whereType<Map>())
+          ContractDef('${c['uuid']}', '${c['name']}', '${c['rt']}', '${c['ru']}', [
+            for (final l in (c['levels'] as List).whereType<List>())
+              ContractLevel('${l[0]}', '${l[1]}', (l[2] as num?)?.toInt() ?? 1, (l[3] as num?)?.toInt() ?? 0, l[4] == true, l[5] == true),
+          ]),
+    ];
+    _loading.remove('contracts');
+    notifyListeners();
+  }
+
+  Future<void> _ensureMissions() async {
+    if (missions.isNotEmpty || !_loading.add('missions')) return;
+    final data = await _cached('missions', 'missions', (d) => [
+          for (final m in (d as List).whereType<Map>())
+            ['${m['uuid']}', '${m['title'] ?? m['displayName'] ?? 'Mission'}', '${m['type'] ?? ''}', m['xpGrant'] ?? 0, m['progressToComplete'] ?? 0]
+        ]);
+    missions = {
+      if (data is List)
+        for (final m in data.whereType<List>())
+          '${m[0]}'.toLowerCase(): MissionDef('${m[0]}', '${m[1]}', '${m[2]}', (m[3] as num?)?.toInt() ?? 0, (m[4] as num?)?.toInt() ?? 0),
+    };
+    _loading.remove('missions');
+    notifyListeners();
+  }
+
+  ContractDef? contractForAct(String actId) {
+    for (final c in contracts) {
+      if (c.relationType == 'Season' && c.relationUuid.toLowerCase() == actId.toLowerCase()) return c;
+    }
+    return null;
+  }
+
+  ContractDef? contract(String id) {
+    for (final c in contracts) {
+      if (c.uuid.toLowerCase() == id.toLowerCase()) return c;
+    }
+    return null;
+  }
+
+  /// Name, picture and kind of a contract reward.
+  Named reward(String type, String uuid, {String Function(String levelId)? skinName, String Function(String levelId)? skinIcon}) {
+    switch (type) {
+      case 'EquippableSkinLevel':
+        return Named(skinName?.call(uuid) ?? 'Weapon skin', skinIcon?.call(uuid) ?? '', 'Weapon Skin');
+      case 'EquippableCharmLevel':
+        return named('buddies', uuid) ?? const Named('Gun Buddy', '', 'Gun Buddy');
+      case 'PlayerCard':
+        return named('cards', uuid) ?? const Named('Player Card', '', 'Player Card');
+      case 'Spray':
+        return named('sprays', uuid) ?? const Named('Spray', '', 'Spray');
+      case 'Title':
+        return named('titles', uuid) ?? const Named('Player Title', '', 'Player Title');
+      case 'Currency':
+        return named('currencies', uuid) ?? const Named('Currency', '', 'Currency');
+      case 'Character':
+        final a = named('agents', uuid);
+        return Named(a?.name ?? 'Agent', a?.icon ?? '', 'Agent');
+    }
+    return Named(type.isEmpty ? 'Reward' : type, '', 'Reward');
+  }
+}

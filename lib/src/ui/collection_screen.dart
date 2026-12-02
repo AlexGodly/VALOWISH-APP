@@ -32,6 +32,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
           ? s.catalog.kind('skins').where((x) => !x.isDefault && match(x)).toList()
           : d.ids(tab).where((i) => !i.contains(':')).map(s.catalog.item).where(match).toList();
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: ScreenTitle('Collection', eyebrow: 'your skins')),
         SizedBox(
           height: 46,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
@@ -73,8 +74,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
                               : 'Nothing here yet. Use BROWSE to find skins.',
                     )))
                   : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisExtent: 150, crossAxisSpacing: 8, mainAxisSpacing: 8),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 280, mainAxisExtent: 128, crossAxisSpacing: 8, mainAxisSpacing: 8),
                       itemCount: tab == 'browse' ? items.length.clamp(0, 300) : items.length,
                       itemBuilder: (c, i) => _Tile(item: items[i]),
                     ),
@@ -90,21 +91,13 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = AppScope.of(context).data;
-    final owned = d.owned.contains(item.id), wish = d.wishlist.contains(item.id);
-    return InkWell(
+    return SkinCard(
+      item: item,
+      height: 92,
+      price: null,
+      wanted: d.wishlist.contains(item.id),
+      owned: d.owned.contains(item.id),
       onTap: () => showSkin(context, item.id),
-      child: Panel(
-        padding: const EdgeInsets.all(8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Center(child: Art(item, height: 70))),
-          Row(children: [
-            Expanded(child: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
-            if (wish) const Icon(Icons.favorite, size: 14, color: VColors.red),
-            if (owned) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check_circle, size: 14, color: Color(0xFF508A87))),
-          ]),
-          Muted('${item.weapon}${item.edition.isNotEmpty ? ' · ${item.edition}' : ''}', size: 11),
-        ]),
-      ),
     );
   }
 }
@@ -146,7 +139,7 @@ class _PriorityList extends StatelessWidget {
     final ids = d.priority;
     if (ids.isEmpty) return const Center(child: Muted('Add skins to Priority from their details to rank them.'));
     return ReorderableListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
       itemCount: ids.length,
       onReorderItem: (from, to) => d.reorderPriority(from, to),
       itemBuilder: (c, i) {

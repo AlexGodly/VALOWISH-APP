@@ -199,3 +199,169 @@ class RiotClient {
     return [for (final e in (j['Entitlements'] as List? ?? const []).whereType<Map>()) '${e['ItemID']}'];
   }
 }
+
+// ---- Rank, matches and Battle Pass ----
+
+class RankInfo {
+  RankInfo({required this.tier, required this.rr, required this.peakTier, required this.wins, required this.games, required this.lastChange});
+  final int tier, rr, peakTier, wins, games;
+  final int? lastChange;
+}
+
+class MatchPlayer {
+  MatchPlayer({required this.puuid, required this.name, required this.tag, required this.team, required this.party, required this.agent,
+      required this.kills, required this.deaths, required this.assists, required this.score, required this.rounds, required this.tier});
+  final String puuid, name, tag, team, party, agent;
+  final int kills, deaths, assists, score, rounds, tier;
+  String get riotId => tag.isEmpty ? name : '$name#$tag';
+  double get acs => rounds == 0 ? 0 : score / rounds;
+}
+
+class MatchDetail {
+  MatchDetail({required this.id, required this.map, required this.queue, required this.start, required this.lengthMs, required this.players,
+      required this.teamRounds, required this.teamWon});
+  final String id, map, queue;
+  final DateTime start;
+  final int lengthMs;
+  final List<MatchPlayer> players;
+  final Map<String, int> teamRounds;
+  final Map<String, bool> teamWon;
+
+  MatchPlayer? player(String puuid) {
+    for (final p in players) {
+      if (p.puuid == puuid) return p;
+    }
+    return null;
+  }
+
+  /// Parties of two or more players, keyed by party id.
+  Map<String, List<MatchPlayer>> get parties {
+    final out = <String, List<MatchPlayer>>{};
+    for (final p in players) {
+      if (p.party.isNotEmpty) out.putIfAbsent(p.party, () => []).add(p);
+    }
+    out.removeWhere((_, v) => v.length < 2);
+    return out;
+  }
+
+  static MatchDetail fromJson(Map j) {
+    final info = (j['matchInfo'] as Map?) ?? const {};
+    final teams = (j['teams'] as List? ?? const []).whereType<Map>();
+    return MatchDetail(
+      id: '${info['matchId'] ?? ''}',
+      map: '${info['mapId'] ?? ''}',
+      queue: '${info['queueID'] ?? ''}',
+      start: DateTime.fromMillisecondsSinceEpoch((info['gameStartMillis'] as num?)?.toInt() ?? 0),
+      lengthMs: (info['gameLengthMillis'] as num?)?.toInt() ?? 0,
+      players: [
+        for (final p in (j['players'] as List? ?? const []).whereType<Map>())
+          MatchPlayer(
+            puuid: '${p['subject']}',
+            name: '${p['gameName'] ?? ''}',
+            tag: '${p['tagLine'] ?? ''}',
+            team: '${p['teamId'] ?? ''}',
+            party: '${p['partyId'] ?? ''}',
+            agent: '${p['characterId'] ?? ''}',
+            kills: ((p['stats'] as Map?)?['kills'] as num?)?.toInt() ?? 0,
+            deaths: ((p['stats'] as Map?)?['deaths'] as num?)?.toInt() ?? 0,
+            assists: ((p['stats'] as Map?)?['assists'] as num?)?.toInt() ?? 0,
+            score: ((p['stats'] as Map?)?['score'] as num?)?.toInt() ?? 0,
+            rounds: ((p['stats'] as Map?)?['roundsPlayed'] as num?)?.toInt() ?? 0,
+            tier: (p['competitiveTier'] as num?)?.toInt() ?? 0,
+          ),
+      ],
+      teamRounds: {for (final t in teams) '${t['teamId']}': (t['roundsWon'] as num?)?.toInt() ?? 0},
+      teamWon: {for (final t in teams) '${t['teamId']}': t['won'] == true},
+    );
+  }
+}
+
+class ContractProgress {
+  ContractProgress(this.contractId, this.level, this.xpTowardNext);
+  final String contractId;
+  final int level, xpTowardNext;
+}
+
+class MissionProgress {
+  MissionProgress(this.id, this.progress, this.complete, this.expires);
+  final String id;
+  final int progress;
+  final bool complete;
+  final DateTime? expires;
+}
+
+class ContractsState {
+  ContractsState(this.contracts, this.missions, this.weeklyRefill);
+  final List<ContractProgress> contracts;
+  final List<MissionProgress> missions;
+  final DateTime? weeklyRefill;
+}
+
+extension RiotGameData on RiotClient {
+  String _shared(RiotAccount a) => 'https://shared.${a.shard}.a.pvp.net';
+
+  Future<Map> _get(RiotAccount a, String url, String what) async =>
+      await _json(await _http.get(Uri.parse(url), headers: await _headers(a)), what) as Map;
+
+  /// The current act (for the Battle Pass and this act's rank).
+  Future<({String actId, String actName, DateTime? actEnd})> currentAct(RiotAccount a) async {
+    final j = await _get(a, '${_shared(a)}/content-service/v3/content', 'the current act');
+    for (final s in (j['Seasons'] as List? ?? const []).whereType<Map>()) {
+      if (s['IsActive'] == true && '${s['Type']}'.toLowerCase() == 'act') {
+        return (actId: '${s['ID']}', actName: '${s['Name'] ?? ''}', actEnd: DateTime.tryParse('${s['EndTime'] ?? ''}'));
+      }
+    }
+    return (actId: '', actName: '', actEnd: null);
+  }
+
+  Future<RankInfo> rank(RiotAccount a, String actId) async {
+    final j = await _get(a, '${a.pd}/mmr/v1/players/${a.puuid}', 'your rank');
+    final comp = ((j['QueueSkills'] as Map?)?['competitive'] as Map?) ?? const {};
+    final seasons = (comp['SeasonalInfoBySeasonID'] as Map?) ?? const {};
+    final latest = (j['LatestCompetitiveUpdate'] as Map?) ?? const {};
+    var peak = 0;
+    for (final s in seasons.values.whereType<Map>()) {
+      for (final k in ((s['WinsByTier'] as Map?) ?? const {}).keys) {
+        final t = int.tryParse('$k') ?? 0;
+        if (t > peak) peak = t;
+      }
+      final ct = (s['CompetitiveTier'] as num?)?.toInt() ?? 0;
+      if (ct > peak) peak = ct;
+    }
+    final cur = (seasons[actId] as Map?) ?? const {};
+    final tier = (cur['CompetitiveTier'] as num?)?.toInt() ?? (latest['TierAfterUpdate'] as num?)?.toInt() ?? 0;
+    return RankInfo(
+      tier: tier,
+      rr: (cur['RankedRating'] as num?)?.toInt() ?? (latest['RankedRatingAfterUpdate'] as num?)?.toInt() ?? 0,
+      peakTier: peak,
+      wins: (cur['NumberOfWins'] as num?)?.toInt() ?? 0,
+      games: (cur['NumberOfGames'] as num?)?.toInt() ?? 0,
+      lastChange: (latest['RankedRatingEarned'] as num?)?.toInt(),
+    );
+  }
+
+  Future<List<String>> matchIds(RiotAccount a, {int count = 12}) async {
+    final j = await _get(a, '${a.pd}/match-history/v1/history/${a.puuid}?startIndex=0&endIndex=$count', 'your match history');
+    return [for (final h in (j['History'] as List? ?? const []).whereType<Map>()) '${h['MatchID']}'];
+  }
+
+  Future<Map> matchJson(RiotAccount a, String id) => _get(a, '${a.pd}/match-details/v1/matches/$id', 'a match');
+
+  Future<ContractsState> contracts(RiotAccount a) async {
+    final j = await _get(a, '${a.pd}/contracts/v1/contracts/${a.puuid}', 'your Battle Pass');
+    final meta = (j['MissionMetadata'] as Map?) ?? const {};
+    return ContractsState(
+      [
+        for (final c in (j['Contracts'] as List? ?? const []).whereType<Map>())
+          ContractProgress('${c['ContractDefinitionID']}', (c['ProgressionLevelReached'] as num?)?.toInt() ?? 0,
+              (c['ProgressionTowardsNextLevel'] as num?)?.toInt() ?? 0),
+      ],
+      [
+        for (final m in (j['Missions'] as List? ?? const []).whereType<Map>())
+          MissionProgress('${m['ID']}', ((m['Objectives'] as Map?)?.values.whereType<num>().fold<num>(0, (a, b) => a + b) ?? 0).toInt(),
+              m['Complete'] == true, DateTime.tryParse('${m['ExpirationTime'] ?? ''}')),
+      ],
+      DateTime.tryParse('${meta['WeeklyRefillTime'] ?? ''}'),
+    );
+  }
+}

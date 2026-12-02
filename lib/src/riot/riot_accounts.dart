@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
 import '../data/catalog.dart';
+import '../data/game_content.dart';
 import 'riot_client.dart';
 
 /// Your Riot accounts on this device (as many as you like). Tokens stay here and
@@ -75,6 +76,7 @@ class RiotAccounts extends ChangeNotifier {
       final a = await client.finishLogin(url.trim());
       accounts = [a, ...accounts.where((x) => x.puuid != a.puuid)];
       activeId = a.puuid;
+      profileFor = '';
       store = null;
       wallet = null;
       await _persist();
@@ -90,6 +92,7 @@ class RiotAccounts extends ChangeNotifier {
 
   Future<void> switchTo(String puuid) async {
     activeId = puuid;
+    profileFor = '';
     store = null;
     wallet = null;
     error = null;
@@ -151,6 +154,103 @@ class RiotAccounts extends ChangeNotifier {
       return error;
     } finally {
       busy = false;
+      notifyListeners();
+    }
+  }
+
+  // ---- Rank, matches and Battle Pass (kept in memory for this session) ----
+  String profileFor = '';
+  RankInfo? rankInfo;
+  List<MatchDetail> matches = [];
+  ContractsState? contractsState;
+  ({String actId, String actName, DateTime? actEnd})? act;
+  bool profileBusy = false, passBusy = false;
+  String? profileError, passError;
+  final Map<String, MatchDetail> _matchCache = {};
+
+  Future<void> _ensureAct(RiotAccount a) async {
+    if (act != null && profileFor == a.puuid) return;
+    act = await client.currentAct(a);
+  }
+
+  void _resetFor(RiotAccount a) {
+    if (profileFor == a.puuid) return;
+    profileFor = a.puuid;
+    rankInfo = null;
+    matches = [];
+    contractsState = null;
+    act = null;
+    profileError = null;
+    passError = null;
+  }
+
+  /// Rank and the last matches (with every player's party) for the active account.
+  Future<void> loadProfile(GameContent content, {bool force = false}) async {
+    final a = active;
+    if (a == null || profileBusy) return;
+    _resetFor(a);
+    if (!force && rankInfo != null && matches.isNotEmpty) return;
+    if (a.expired) {
+      profileError = 'Your Riot login for ${a.riotId} expired. Sign in again.';
+      notifyListeners();
+      return;
+    }
+    profileBusy = true;
+    profileError = null;
+    notifyListeners();
+    try {
+      await content.ensureMatchData();
+      await _ensureAct(a);
+      rankInfo = await client.rank(a, act?.actId ?? '');
+      notifyListeners();
+      final ids = await client.matchIds(a);
+      final list = <MatchDetail>[];
+      for (final id in ids) {
+        var m = _matchCache[id];
+        if (m == null) {
+          try {
+            m = MatchDetail.fromJson(await client.matchJson(a, id));
+            _matchCache[id] = m;
+          } catch (_) {
+            continue;
+          }
+        }
+        list.add(m);
+        matches = List.of(list);
+        notifyListeners();
+      }
+    } on RiotException catch (e) {
+      profileError = e.message;
+    } catch (e) {
+      profileError = 'Could not load your profile: $e';
+    } finally {
+      profileBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadBattlePass(GameContent content, {bool force = false}) async {
+    final a = active;
+    if (a == null || passBusy) return;
+    _resetFor(a);
+    if (!force && contractsState != null) return;
+    if (a.expired) {
+      passError = 'Your Riot login for ${a.riotId} expired. Sign in again.';
+      notifyListeners();
+      return;
+    }
+    passBusy = true;
+    passError = null;
+    notifyListeners();
+    try {
+      await Future.wait([content.ensureBattlePassData(), _ensureAct(a)]);
+      contractsState = await client.contracts(a);
+    } on RiotException catch (e) {
+      passError = e.message;
+    } catch (e) {
+      passError = 'Could not load your Battle Pass: $e';
+    } finally {
+      passBusy = false;
       notifyListeners();
     }
   }

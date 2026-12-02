@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'src/data/app_data.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
+import 'src/data/game_content.dart';
 import 'src/platform/notifications.dart';
 import 'src/platform/updater.dart';
 import 'src/riot/riot_accounts.dart';
@@ -27,7 +28,8 @@ Future<void> main() async {
   final riot = RiotAccounts();
   await riot.load();
   final updater = Updater();
-  runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater));
+  final content = GameContent();
+  runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   await AppNotifications.instance.init();
   updater.startup();
   await catalog.ensure('skins');
@@ -38,13 +40,14 @@ Future<void> main() async {
 
 class ValowishApp extends StatelessWidget {
   const ValowishApp({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable,
-      required this.riot, required this.updater});
+      required this.riot, required this.updater, required this.content});
   final AppData data;
   final Catalog catalog;
   final CloudSync cloud;
   final bool cloudAvailable;
   final RiotAccounts riot;
   final Updater updater;
+  final GameContent content;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +58,7 @@ class ValowishApp extends StatelessWidget {
       cloudAvailable: cloudAvailable,
       riot: riot,
       updater: updater,
+      content: content,
       child: MaterialApp(
         title: 'VALOWISH',
         debugShowCheckedModeBanner: false,

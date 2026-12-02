@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'battlepass_screen.dart';
 import 'collection_screen.dart';
+import 'icons.dart';
 import 'plan_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
@@ -10,7 +11,7 @@ import 'store_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Store · Battle Pass · Collection · Plan · Profile, plus Settings.
+/// Store · Battle Pass · Collection · Plan · Profile, with Settings top right.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
   @override
@@ -21,78 +22,176 @@ class _HomeShellState extends State<HomeShell> {
   int index = 0;
 
   static const _tabs = [
-    (Icons.storefront_outlined, Icons.storefront, 'STORE'),
-    (Icons.military_tech_outlined, Icons.military_tech, 'BATTLE PASS'),
-    (Icons.grid_view_outlined, Icons.grid_view, 'COLLECTION'),
-    (Icons.track_changes_outlined, Icons.track_changes, 'PLAN'),
-    (Icons.person_outline, Icons.person, 'PROFILE'),
+    (VGlyph.store, 'Store'),
+    (VGlyph.battlepass, 'Battle Pass'),
+    (VGlyph.collection, 'Collection'),
+    (VGlyph.plan, 'Plan'),
+    (VGlyph.profile, 'Profile'),
   ];
   static const _pages = [StoreScreen(), BattlePassScreen(), CollectionScreen(), PlanScreen(), ProfileScreen()];
+
+  void _go(int i) => setState(() => index = i);
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 840;
-    final appBar = AppBar(
-      title: Row(children: [
-        Image.asset('assets/branding/valowish-mark-256.png', height: 26, filterQuality: FilterQuality.medium),
-        const SizedBox(width: 8),
-        Image.asset('assets/branding/valowish-wordmark.png', height: 22, filterQuality: FilterQuality.medium),
-        const SizedBox(width: 10),
-        Text(_tabs[index].$3, style: const TextStyle(color: VColors.muted, fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w600)),
-      ]),
-      actions: [
-        Live(builder: (context, s) => Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Center(child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(border: Border.all(color: const Color(0xFF55422C))),
-                child: Text('◆ ${vpText(s.data.vp)}', style: const TextStyle(color: VColors.gold, fontWeight: FontWeight.w800, fontSize: 12)),
+    final header = SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+        child: Row(children: [
+          Image.asset('assets/branding/valowish-mark-256.png', height: 24, filterQuality: FilterQuality.medium),
+          const SizedBox(width: 8),
+          Image.asset('assets/branding/valowish-wordmark.png', height: 20, filterQuality: FilterQuality.medium),
+          const Spacer(),
+          Live(builder: (context, s) => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: Color(0xFF4A3A28))), color: const Color(0x1AE6C599)),
+                child: VpText(vpText(s.data.vp), size: 15, color: VColors.gold),
               )),
-            )),
-        IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-      ],
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+            icon: const VIcon(VGlyph.settings, size: 22, color: VColors.text),
+          ),
+        ]),
+      ),
     );
-    final body = Column(children: [
+    final pages = Column(children: [
       Live(builder: (context, s) {
         final u = s.updater;
         if (!u.bannerVisible) return const SizedBox.shrink();
-        return Container(
-          width: double.infinity,
-          color: const Color(0x22FF4655),
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          child: Row(children: [
-            const Icon(Icons.system_update, color: VColors.red, size: 20),
-            const SizedBox(width: 10),
-            Expanded(child: Text('${u.latestName} is out', style: const TextStyle(fontWeight: FontWeight.w800))),
-            TextButton(onPressed: () => launchUrl(Uri.parse(u.url), mode: LaunchMode.externalApplication), child: const Text('DOWNLOAD')),
-            TextButton(onPressed: u.dismiss, child: const Text('LATER')),
-          ]),
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+          child: Panel(
+            accent: VColors.red,
+            padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('UPDATE AVAILABLE', style: VText.m(10, color: VColors.red)),
+                Text(u.latestName.toUpperCase(), style: VText.d(17, weight: FontWeight.w800)),
+              ])),
+              TextButton(onPressed: () => launchUrl(Uri.parse(u.url), mode: LaunchMode.externalApplication), child: const Text('DOWNLOAD')),
+              TextButton(onPressed: u.dismiss, child: Text('LATER', style: VText.d(14, color: VColors.muted, weight: FontWeight.w700))),
+            ]),
+          ),
         );
       }),
       Expanded(child: IndexedStack(index: index, children: _pages)),
     ]);
     if (wide) {
       return Scaffold(
-        appBar: appBar,
-        body: Row(children: [
-          NavigationRail(
-            selectedIndex: index,
-            labelType: NavigationRailLabelType.all,
-            onDestinationSelected: (i) => setState(() => index = i),
-            destinations: [for (final t in _tabs) NavigationRailDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: Text(t.$3))],
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: body))),
-        ]),
+        backgroundColor: Colors.transparent,
+        body: VBackground(
+          child: Row(children: [
+            _Rail(index: index, onTap: _go, tabs: _tabs),
+            Expanded(child: Column(children: [
+              header,
+              Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1180), child: pages))),
+            ])),
+          ]),
+        ),
       );
     }
     return Scaffold(
-      appBar: appBar,
-      body: body,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => setState(() => index = i),
-        destinations: [for (final t in _tabs) NavigationDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: t.$3)],
+      backgroundColor: Colors.transparent,
+      extendBody: true,
+      body: VBackground(child: Column(children: [header, Expanded(child: pages)])),
+      bottomNavigationBar: _Dock(index: index, onTap: _go, tabs: _tabs),
+    );
+  }
+}
+
+/// Floating, icon-only dock. The active tab sits on a cut-corner red block.
+class _Dock extends StatelessWidget {
+  const _Dock({required this.index, required this.onTap, required this.tabs});
+  final int index;
+  final ValueChanged<int> onTap;
+  final List<(VGlyph, String)> tabs;
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 14, side: const BorderSide(color: VColors.lineHi)),
+            color: const Color(0xF20D1218),
+            shadows: const [BoxShadow(color: Color(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
+          ),
+          child: SizedBox(
+            height: 64,
+            child: Row(children: [
+              for (var i = 0; i < tabs.length; i++)
+                Expanded(child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockItem extends StatelessWidget {
+  const _DockItem({required this.glyph, required this.label, required this.active, required this.onTap});
+  final VGlyph glyph;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: onTap,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              width: active ? 54 : 44,
+              height: 42,
+              decoration: ShapeDecoration(
+                shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomLeft: Radius.circular(10))),
+                color: active ? VColors.red : Colors.transparent,
+                shadows: active ? [BoxShadow(color: VColors.red.withValues(alpha: 0.45), blurRadius: 16)] : const [],
+              ),
+              child: Center(child: VIcon(glyph, size: 24, active: active, color: active ? Colors.white : VColors.muted)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Desktop: the same icons down the left edge.
+class _Rail extends StatelessWidget {
+  const _Rail({required this.index, required this.onTap, required this.tabs});
+  final int index;
+  final ValueChanged<int> onTap;
+  final List<(VGlyph, String)> tabs;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 84,
+      decoration: const BoxDecoration(color: Color(0xF20B1015), border: Border(right: BorderSide(color: VColors.line))),
+      child: SafeArea(
+        right: false,
+        child: Column(children: [
+          const SizedBox(height: 18),
+          Image.asset('assets/branding/valowish-mark-256.png', height: 30),
+          const SizedBox(height: 26),
+          for (var i = 0; i < tabs.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SizedBox(height: 56, child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i))),
+            ),
+        ]),
       ),
     );
   }

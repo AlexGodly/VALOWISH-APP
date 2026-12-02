@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/catalog.dart';
 import '../data/cloud.dart';
+import '../data/game_content.dart';
 import '../platform/updater.dart';
 import '../riot/riot_accounts.dart';
 import '../engine/engine.dart' show fmt;
@@ -11,12 +12,13 @@ import 'theme.dart';
 /// Gives every screen the app's data, catalog and cloud sync.
 class AppScope extends InheritedWidget {
   const AppScope({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable,
-      required this.riot, required this.updater, required super.child});
+      required this.riot, required this.updater, required this.content, required super.child});
   final AppData data;
   final Catalog catalog;
   final CloudSync cloud;
   final RiotAccounts riot;
   final Updater updater;
+  final GameContent content;
   final bool cloudAvailable;
 
   static AppScope of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!;
@@ -31,39 +33,48 @@ class Live extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return ListenableBuilder(listenable: Listenable.merge([s.data, s.catalog, s.cloud, s.riot, s.updater]), builder: (c, _) => builder(c, s));
+    return ListenableBuilder(listenable: Listenable.merge([s.data, s.catalog, s.cloud, s.riot, s.updater, s.content]), builder: (c, _) => builder(c, s));
   }
 }
 
 String vpText(num? v) => v == null ? '? VP' : '${fmt(v)} VP';
 
 class Eyebrow extends StatelessWidget {
-  const Eyebrow(this.text, {super.key});
+  const Eyebrow(this.text, {super.key, this.color = VColors.red});
   final String text;
+  final Color color;
   @override
-  Widget build(BuildContext context) =>
-      Text('// ${text.toUpperCase()}', style: const TextStyle(color: VColors.red, fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w600));
+  Widget build(BuildContext context) => Text('// ${text.toUpperCase()}', style: VText.m(11, color: color, spacing: 2));
 }
 
+/// A VALORANT-style panel: dark, with a cut corner and an optional colored edge.
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.accent});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.accent, this.tint, this.cut = 12});
   final Widget child;
   final EdgeInsets padding;
-  final Color? accent;
+  final Color? accent, tint;
+  final double cut;
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: VColors.panel,
-          border: Border(
-            left: BorderSide(color: accent ?? VColors.line, width: accent != null ? 3 : 1),
-            top: const BorderSide(color: VColors.line),
-            right: const BorderSide(color: VColors.line),
-            bottom: const BorderSide(color: VColors.line),
-          ),
+  Widget build(BuildContext context) {
+    final edge = accent ?? VColors.line;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: cutShape(cut: cut, side: BorderSide(color: accent != null ? edge.withValues(alpha: 0.55) : VColors.line)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend((tint ?? accent ?? VColors.panel).withValues(alpha: tint != null || accent != null ? 0.10 : 0), VColors.panel),
+            VColors.panel2,
+          ],
         ),
-        padding: padding,
-        child: child,
-      );
+      ),
+      child: Stack(children: [
+        if (accent != null) Positioned(left: 0, top: cut, bottom: 0, child: Container(width: 3, color: accent)),
+        Padding(padding: padding, child: child),
+      ]),
+    );
+  }
 }
 
 class Heading extends StatelessWidget {
@@ -72,8 +83,8 @@ class Heading extends StatelessWidget {
   final double size;
   final Color? color;
   @override
-  Widget build(BuildContext context) => Text(text.toUpperCase(),
-      style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 1.2, height: 1.05, color: color ?? VColors.text));
+  Widget build(BuildContext context) =>
+      Text(text.toUpperCase(), style: VText.d(size, color: color ?? VColors.text, weight: FontWeight.w900, spacing: size > 24 ? 1.0 : 0.8));
 }
 
 class Muted extends StatelessWidget {
@@ -81,20 +92,38 @@ class Muted extends StatelessWidget {
   final String text;
   final double size;
   @override
-  Widget build(BuildContext context) => Text(text, style: TextStyle(color: VColors.muted, fontSize: size, height: 1.4));
+  Widget build(BuildContext context) => Text(text, style: VText.b(size, color: VColors.muted));
 }
 
+/// A label chip with VALORANT's slanted edge.
 class Badge2 extends StatelessWidget {
   const Badge2(this.label, this.color, {super.key, this.small = false});
   final String label;
   final Color color;
   final bool small;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.symmetric(horizontal: small ? 6 : 10, vertical: small ? 3 : 5),
-        color: color,
-        child: Text(label, style: TextStyle(color: const Color(0xFF0B0F14), fontWeight: FontWeight.w900, fontSize: small ? 10 : 12, letterSpacing: 1)),
+  Widget build(BuildContext context) => ClipPath(
+        clipper: _SlantClipper(small ? 5 : 7),
+        child: Container(
+          padding: EdgeInsets.fromLTRB(small ? 7 : 10, small ? 3 : 4, small ? 9 : 13, small ? 3 : 4),
+          color: color,
+          child: Text(label, style: VText.d(small ? 12 : 14, color: const Color(0xFF0A0D12), weight: FontWeight.w900, spacing: 1)),
+        ),
       );
+}
+
+class _SlantClipper extends CustomClipper<Path> {
+  _SlantClipper(this.slant);
+  final double slant;
+  @override
+  Path getClip(Size s) => Path()
+    ..moveTo(0, 0)
+    ..lineTo(s.width, 0)
+    ..lineTo(s.width - slant, s.height)
+    ..lineTo(0, s.height)
+    ..close();
+  @override
+  bool shouldReclip(_SlantClipper old) => old.slant != slant;
 }
 
 class Art extends StatelessWidget {
@@ -104,14 +133,145 @@ class Art extends StatelessWidget {
   final BoxFit fit;
   @override
   Widget build(BuildContext context) {
-    final fallback = SizedBox(height: height, child: const Center(child: Text('ARTWORK UNAVAILABLE', style: TextStyle(color: VColors.muted, fontSize: 10, letterSpacing: 1))));
+    final fallback = SizedBox(height: height, child: Center(child: Text('NO ARTWORK', style: VText.m(10, color: VColors.dim))));
     if (item.icon.isEmpty) return fallback;
     return SizedBox(
       height: height,
-      child: Image.network(item.icon, fit: fit, errorBuilder: (_, __, ___) => fallback,
-          loadingBuilder: (c, child, p) => p == null ? child : SizedBox(height: height, child: const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))))),
+      child: Image.network(item.icon, fit: fit, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => fallback,
+          loadingBuilder: (c, child, p) => p == null ? child : SizedBox(height: height, child: const Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))))),
     );
   }
+}
+
+/// The background behind every screen: near-black with a faint red glow and VALORANT's diagonal hatching.
+class VBackground extends StatelessWidget {
+  const VBackground({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _BgPainter(), child: child);
+}
+
+class _BgPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.drawRect(r, Paint()..color = VColors.bg);
+    canvas.drawRect(r, Paint()..shader = RadialGradient(center: const Alignment(1.1, -1.1), radius: 1.1,
+        colors: [VColors.red.withValues(alpha: 0.13), Colors.transparent]).createShader(r));
+    final hatch = Paint()..color = Colors.white.withValues(alpha: 0.018)..strokeWidth = 1;
+    for (double x = -size.height; x < size.width; x += 22) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), hatch);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BgPainter old) => false;
+}
+
+/// A skin offer card, tinted with its edition color (like the in-game store).
+class SkinCard extends StatelessWidget {
+  const SkinCard({super.key, required this.item, this.price, this.badge, this.onTap, this.footer, this.height = 150, this.wanted = false, this.owned = false});
+  final Item item;
+  final String? price;
+  final Widget? badge, footer;
+  final VoidCallback? onTap;
+  final double height;
+  final bool wanted, owned;
+  @override
+  Widget build(BuildContext context) {
+    final c = editionColor(item.edition);
+    return Material(
+      color: Colors.transparent,
+      shape: cutShape(cut: 14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Ink(
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 14, side: BorderSide(color: c.withValues(alpha: 0.35))),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color.alphaBlend(c.withValues(alpha: 0.30), VColors.panel), Color.alphaBlend(c.withValues(alpha: 0.06), VColors.panel2)]),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              height: height,
+              child: Stack(children: [
+                Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(18, 26, 18, 10), child: Art(item, height: height - 36))),
+                if (badge != null) Positioned(left: 0, top: 10, child: badge!),
+                Positioned(right: 10, top: 10, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (wanted) const Icon(Icons.favorite, color: VColors.red, size: 16),
+                  if (owned) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check_circle, color: VColors.green, size: 16)),
+                ])),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: Row(children: [
+                Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 8), decoration: ShapeDecoration(color: c, shape: const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))))),
+                Expanded(child: Text(item.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w800))),
+                if (price != null) ...[const SizedBox(width: 8), VpText(price!)],
+              ]),
+            ),
+            if (footer != null) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 10), child: footer!),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A VP amount with the VP mark.
+class VpText extends StatelessWidget {
+  const VpText(this.text, {super.key, this.size = 16, this.color = VColors.text});
+  final String text;
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: size * 0.62,
+          height: size * 0.62,
+          margin: const EdgeInsets.only(right: 4),
+          decoration: ShapeDecoration(shape: BeveledRectangleBorder(side: BorderSide(color: color, width: 1.4), borderRadius: BorderRadius.circular(size * 0.31))),
+        ),
+        Text(text.replaceAll(' VP', ''), style: VText.d(size, color: color, weight: FontWeight.w700)),
+      ]);
+}
+
+/// A big number with a mono label (stats).
+class StatTile extends StatelessWidget {
+  const StatTile(this.value, this.label, {super.key, this.color = VColors.text});
+  final String value, label;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Panel(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        cut: 8,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(value, style: VText.d(30, color: color, weight: FontWeight.w900)),
+          const SizedBox(height: 2),
+          Text(label.toUpperCase(), style: VText.m(10)),
+        ]),
+      );
+}
+
+/// A screen title in the big VALORANT style.
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle(this.title, {super.key, this.eyebrow, this.trailing});
+  final String title;
+  final String? eyebrow;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (eyebrow != null) ...[Eyebrow(eyebrow!), const SizedBox(height: 2)],
+            Text(title.toUpperCase(), style: VText.d(40, weight: FontWeight.w900, spacing: 0.5, height: 0.95)),
+          ])),
+          if (trailing != null) trailing!,
+        ]),
+      );
 }
 
 void toast(BuildContext context, String msg) {

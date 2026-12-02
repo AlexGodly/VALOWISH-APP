@@ -1,0 +1,117 @@
+import 'package:flutter/material.dart';
+
+/// VALOWISH's own tab icons: sharp, angular shapes in VALORANT's style,
+/// drawn on a 24×24 grid. [active] fills them.
+enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot }
+
+class VIcon extends StatelessWidget {
+  const VIcon(this.glyph, {super.key, this.size = 24, this.color, this.active = false});
+  final VGlyph glyph;
+  final double size;
+  final Color? color;
+  final bool active;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: Size.square(size),
+        painter: _GlyphPainter(glyph, color ?? IconTheme.of(context).color ?? Colors.white, active),
+      );
+}
+
+class _GlyphPainter extends CustomPainter {
+  _GlyphPainter(this.glyph, this.color, this.active);
+  final VGlyph glyph;
+  final Color color;
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 24;
+    canvas.scale(k, k);
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9
+      ..strokeJoin = StrokeJoin.miter
+      ..strokeCap = StrokeCap.square;
+    final fill = Paint()..color = color;
+    final soft = Paint()..color = color.withValues(alpha: 0.28);
+    Path poly(List<double> p) {
+      final path = Path()..moveTo(p[0], p[1]);
+      for (var i = 2; i < p.length; i += 2) {
+        path.lineTo(p[i], p[i + 1]);
+      }
+      return path..close();
+    }
+
+    switch (glyph) {
+      case VGlyph.store:
+        final bag = poly([4, 8, 20, 8, 18.5, 21, 5.5, 21]);
+        if (active) canvas.drawPath(bag, fill);
+        canvas.drawPath(bag, stroke);
+        canvas.drawPath(Path()..moveTo(8.5, 8)..lineTo(8.5, 5.5)..lineTo(10.5, 3)..lineTo(13.5, 3)..lineTo(15.5, 5.5)..lineTo(15.5, 8), stroke);
+        canvas.drawPath(poly([10, 12, 14, 12, 12, 16]), active ? (Paint()..color = const Color(0xFF080B10)) : fill);
+      case VGlyph.battlepass:
+        final top = poly([4, 3, 20, 3, 20, 9, 12, 14, 4, 9]);
+        final bottom = Path()..moveTo(4, 13)..lineTo(12, 18)..lineTo(20, 13)..lineTo(20, 16)..lineTo(12, 21)..lineTo(4, 16)..close();
+        if (active) {
+          canvas.drawPath(top, fill);
+          canvas.drawPath(bottom, fill);
+        } else {
+          canvas.drawPath(top, stroke);
+          canvas.drawPath(bottom, soft);
+          canvas.drawPath(bottom, stroke);
+        }
+      case VGlyph.collection:
+        Path diamond(double cx, double cy, double r) => poly([cx, cy - r, cx + r, cy, cx, cy + r, cx - r, cy]);
+        final tiles = [diamond(12, 5.4, 3.7), diamond(5.4, 12, 3.7), diamond(18.6, 12, 3.7), diamond(12, 18.6, 3.7)];
+        for (var i = 0; i < tiles.length; i++) {
+          canvas.drawPath(tiles[i], (active && (i == 0 || i == 3)) ? fill : stroke);
+        }
+      case VGlyph.plan:
+        final ring = poly([9, 3.5, 15, 3.5, 20.5, 9, 20.5, 15, 15, 20.5, 9, 20.5, 3.5, 15, 3.5, 9]);
+        if (active) canvas.drawPath(ring, soft);
+        canvas.drawPath(ring, stroke);
+        for (final l in [
+          [12.0, 1.0, 12.0, 7.0], [12.0, 17.0, 12.0, 23.0], [1.0, 12.0, 7.0, 12.0], [17.0, 12.0, 23.0, 12.0]
+        ]) {
+          canvas.drawLine(Offset(l[0], l[1]), Offset(l[2], l[3]), stroke);
+        }
+        canvas.drawRect(const Rect.fromLTWH(10.6, 10.6, 2.8, 2.8), fill);
+      case VGlyph.profile:
+        final head = poly([8, 4, 16, 4, 17.5, 8.5, 15, 12.5, 9, 12.5, 6.5, 8.5]);
+        final body = poly([3.5, 21, 6, 15.5, 18, 15.5, 20.5, 21]);
+        if (active) {
+          canvas.drawPath(head, fill);
+          canvas.drawPath(body, fill);
+        } else {
+          canvas.drawPath(head, stroke);
+          canvas.drawPath(body, stroke);
+        }
+        canvas.drawLine(const Offset(9.5, 8.5), const Offset(14.5, 8.5),
+            stroke..color = active ? const Color(0xFF080B10) : color);
+      case VGlyph.settings:
+        final hex = poly([12, 2.5, 20.2, 7.25, 20.2, 16.75, 12, 21.5, 3.8, 16.75, 3.8, 7.25]);
+        if (active) canvas.drawPath(hex, soft);
+        canvas.drawPath(hex, stroke);
+        canvas.drawPath(poly([12, 8.3, 15.7, 12, 12, 15.7, 8.3, 12]), active ? fill : stroke);
+      case VGlyph.history:
+        final clock = poly([9, 3.5, 15, 3.5, 20.5, 9, 20.5, 15, 15, 20.5, 9, 20.5, 3.5, 15, 3.5, 9]);
+        canvas.drawPath(clock, stroke);
+        canvas.drawPath(Path()..moveTo(12, 7)..lineTo(12, 12)..lineTo(16, 14.5), stroke);
+      case VGlyph.rules:
+        for (final y in [6.0, 12.0, 18.0]) {
+          canvas.drawLine(Offset(3, y), Offset(21, y), stroke);
+        }
+        for (final p in [const Offset(8, 6), const Offset(15, 12), const Offset(10, 18)]) {
+          canvas.drawPath(poly([p.dx, p.dy - 2.6, p.dx + 2.6, p.dy, p.dx, p.dy + 2.6, p.dx - 2.6, p.dy]), fill);
+        }
+      case VGlyph.riot:
+        final fist = poly([5, 6, 18, 3, 20, 16, 7, 20]);
+        canvas.drawPath(fist, active ? fill : stroke);
+        canvas.drawLine(const Offset(9, 9), const Offset(16, 7.5), stroke..color = active ? const Color(0xFF080B10) : color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GlyphPainter old) => old.glyph != glyph || old.color != color || old.active != active;
+}

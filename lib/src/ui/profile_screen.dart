@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
+import 'match_screen.dart';
 import 'riot_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -14,25 +15,20 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final d = s.data;
-      Widget stat(String label, String value) => Expanded(
-            child: Panel(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-              Muted(label, size: 10),
-            ])),
-          );
+      Widget stat(String label, String value) => Expanded(child: StatTile(value, label));
       final purchases = d.purchases;
-      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        const Eyebrow('profile'),
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(child: Heading(d.name.isEmpty ? 'Player' : d.name, size: 28)),
-          IconButton(tooltip: 'Edit name', icon: const Icon(Icons.edit), onPressed: () async {
-            final v = await askText(context, title: 'YOUR NAME', initial: d.name);
-            if (v != null) d.setName(v);
-          }),
-        ]),
-        const SizedBox(height: 12),
+      final riot = s.riot.active;
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+        ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
+            trailing: IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {
+              final v = await askText(context, title: 'YOUR NAME', initial: d.name);
+              if (v != null) d.setName(v);
+            })),
         Row(children: [stat('OWNED', fmt(d.owned.length)), const SizedBox(width: 8), stat('WISHLIST', fmt(d.wishlist.length)), const SizedBox(width: 8), stat('VP', fmt(d.vp))]),
+        if (riot != null) ...[
+          const SizedBox(height: 16),
+          const RiotProfileSection(),
+        ],
         const SizedBox(height: 16),
         CloudCard(),
         const SizedBox(height: 12),

@@ -45,16 +45,13 @@ class PlanScreen extends StatelessWidget {
           ));
         }
       }
-      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        const Eyebrow('purchase planner'),
-        const SizedBox(height: 4),
-        const Heading('Your VP plan', size: 26),
-        const SizedBox(height: 12),
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+        const ScreenTitle('Plan', eyebrow: 'purchase planner'),
         Panel(
           child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Muted('TRACKED BALANCE', size: 10),
-              Text(vpText(d.vp), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: VColors.gold)),
+              VpText(vpText(d.vp), size: 38, color: VColors.gold),
               Muted(d.vp <= 0
                   ? 'Enter your VP to see what you can afford.'
                   : affordable == 0
