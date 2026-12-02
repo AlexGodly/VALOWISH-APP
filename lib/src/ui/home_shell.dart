@@ -33,7 +33,9 @@ class _HomeShellState extends State<HomeShell> {
     final wide = MediaQuery.of(context).size.width >= 840;
     final appBar = AppBar(
       title: Row(children: [
-        const Text('VALOWISH'),
+        Image.asset('assets/branding/valowish-mark-256.png', height: 26, filterQuality: FilterQuality.medium),
+        const SizedBox(width: 8),
+        Image.asset('assets/branding/valowish-wordmark.png', height: 22, filterQuality: FilterQuality.medium),
         const SizedBox(width: 10),
         Text(_tabs[index].$3, style: const TextStyle(color: VColors.muted, fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w600)),
       ]),

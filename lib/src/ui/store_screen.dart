@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../engine/engine.dart';
+import 'history_screen.dart';
 import 'skin_sheets.dart';
+import 'strategy_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -36,6 +38,23 @@ class StoreScreen extends StatelessWidget {
         Muted('Resets at 00:00 UTC · in ${resetCountdown()}. Add the offers from your in-game store.'),
         const SizedBox(height: 12),
         _PresetPicker(),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StrategyScreen())),
+            icon: const Icon(Icons.tune, size: 18),
+            label: const Text('PURCHASE RULES'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StrategyScreen(initialTab: 4))),
+            icon: const Icon(Icons.flag_outlined, size: 18),
+            label: const Text('PHASES'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoreHistoryScreen())),
+            icon: const Icon(Icons.history, size: 18),
+            label: const Text('HISTORY'),
+          ),
+        ]),
         const SizedBox(height: 12),
         LayoutBuilder(builder: (c, box) {
           final cols = box.maxWidth > 900 ? 4 : box.maxWidth > 560 ? 2 : 1;
@@ -214,7 +233,10 @@ class _Recommendations extends StatelessWidget {
     final act = ev.phase.active;
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Eyebrow('recommendations · ${ev.preset['name']}'),
+        Row(children: [
+          Expanded(child: Eyebrow('recommendations · ${ev.preset['name']}')),
+          TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StrategyScreen())), child: const Text('TUNE RULES')),
+        ]),
         const SizedBox(height: 4),
         Heading(ev.day.label, size: 34, color: Color(ev.day.color)),
         const SizedBox(height: 4),

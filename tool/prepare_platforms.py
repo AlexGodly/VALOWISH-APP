@@ -15,7 +15,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BRAND = ROOT / "assets/branding"
 NAME = "VALOWISH"
-BG = "#080B10"
+BG = "#080B12"
 
 
 def app_label():
@@ -168,11 +168,10 @@ def linux_window(text):
 # ---- Icons ----
 
 def icons():
-    logo = Image.open(BRAND / "valowish-icon-1024.png").convert("RGBA")
+    # The website's own logo: favicon.svg (rounded tile) and valowish-mark.svg (the V insignia).
+    rounded = Image.open(BRAND / "valowish-icon-1024.png").convert("RGBA")
     square = Image.open(BRAND / "valowish-square-1024.png").convert("RGB")
     foreground = Image.open(BRAND / "valowish-adaptive-foreground-432.png").convert("RGBA")
-    rounded = Image.new("RGBA", logo.size, BG)
-    rounded.alpha_composite(logo)
     res = ROOT / "android/app/src/main/res"
     for density, size in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
         out = res / f"mipmap-{density}/ic_launcher.png"

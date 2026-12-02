@@ -302,6 +302,57 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  String uniquePresetName(String base) {
+    final names = presets.map((p) => p['name']).toSet();
+    if (!names.contains(base)) return base;
+    var k = 2;
+    while (names.contains('$base ($k)')) {
+      k++;
+    }
+    return '$base ($k)';
+  }
+
+  /// Adds a preset (new, duplicated or imported) and makes it active.
+  void addPreset(Map<String, dynamic> raw) {
+    final p = eng.cleanPreset(raw);
+    if (presets.any((x) => x['id'] == p['id'])) p['id'] = eng.uid();
+    strategy['presets'] = [...presets, p];
+    strategy['activeId'] = p['id'];
+    save();
+  }
+
+  void deleteActivePreset() {
+    if (presets.length < 2) return;
+    final id = activePreset['id'];
+    final rest = presets.where((p) => p['id'] != id).toList();
+    strategy['presets'] = rest;
+    strategy['activeId'] = rest.first['id'];
+    save();
+  }
+
+  /// Sets one value in the active preset by path, e.g. `budget.reserve` or `rules.0.conditions.1.op`.
+  void setPresetPath(String path, dynamic value) {
+    editPreset((p) {
+      final seg = path.split('.');
+      dynamic o = p;
+      for (var k = 0; k < seg.length - 1; k++) {
+        o = o is List ? o[int.parse(seg[k])] : (o as Map)[seg[k]];
+        if (o == null) return;
+      }
+      final last = seg.last;
+      if (o is List) {
+        o[int.parse(last)] = value;
+      } else if (o is Map) {
+        o[last] = value;
+        if (last == 'field') {
+          final t = eng.kFields[value]?.type;
+          if (t != null && !eng.kOps[t]!.any((x) => x[0] == o['op'])) o['op'] = eng.kOps[t]![0][0];
+          if (t == 'bool') o['value'] = '';
+        }
+      }
+    });
+  }
+
   void setActivePreset(String id) {
     strategy['activeId'] = id;
     save();
