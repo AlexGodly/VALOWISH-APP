@@ -1,0 +1,201 @@
+// Optional Riot account access, the way VALORANT companion apps do it: you sign
+// in on Riot's own login page, VALOWISH keeps the short-lived token it returns
+// (on this device only, never synced) and reads your account with Riot's
+// unofficial game endpoints. Riot can change these at any time.
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+const String kRiotLoginUrl = 'https://auth.riotgames.com/authorize'
+    '?redirect_uri=https%3A%2F%2Fplayvalorant.com%2Fopt_in'
+    '&client_id=play-valorant-web-prod'
+    '&response_type=token%20id_token'
+    '&nonce=1'
+    '&scope=account%20openid';
+const String kRiotRedirectPrefix = 'https://playvalorant.com/opt_in';
+
+const String kVpCurrency = '85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741';
+const String kRadianiteCurrency = 'e59aa87c-4cbf-517a-5983-6e81511be9b7';
+const String kKingdomCurrency = '85ca954a-41f2-ce94-9b45-8ca3dd39a00d';
+const String kSkinLevelType = 'e7c63390-eda7-46e0-bb7a-a6abdacd2433';
+
+final String _clientPlatform = base64.encode(utf8.encode(jsonEncode({
+  'platformType': 'PC',
+  'platformOS': 'Windows',
+  'platformOSVersion': '10.0.19042.1.256.64bit',
+  'platformChipset': 'Unknown',
+})));
+
+class RiotException implements Exception {
+  RiotException(this.message, {this.expired = false});
+  final String message;
+  final bool expired;
+  @override
+  String toString() => message;
+}
+
+/// One signed-in Riot account on this device.
+class RiotAccount {
+  RiotAccount({required this.puuid, required this.gameName, required this.tagLine, required this.region,
+      required this.accessToken, required this.idToken, required this.entitlementsToken, required this.expiresAt});
+  final String puuid, region, accessToken, idToken, entitlementsToken;
+  final String gameName, tagLine;
+  final int expiresAt;
+
+  String get riotId => tagLine.isEmpty ? gameName : '$gameName#$tagLine';
+  bool get expired => DateTime.now().millisecondsSinceEpoch > expiresAt - 60000;
+
+  /// Game servers: NA, LATAM and BR share the NA shard.
+  String get shard => const {'latam': 'na', 'br': 'na'}[region] ?? region;
+  String get pd => 'https://pd.$shard.a.pvp.net';
+
+  Map<String, dynamic> toJson() => {'puuid': puuid, 'gameName': gameName, 'tagLine': tagLine, 'region': region,
+        'accessToken': accessToken, 'idToken': idToken, 'entitlementsToken': entitlementsToken, 'expiresAt': expiresAt};
+  factory RiotAccount.fromJson(Map j) => RiotAccount(puuid: '${j['puuid']}', gameName: '${j['gameName'] ?? ''}',
+      tagLine: '${j['tagLine'] ?? ''}', region: '${j['region'] ?? 'eu'}', accessToken: '${j['accessToken'] ?? ''}',
+      idToken: '${j['idToken'] ?? ''}', entitlementsToken: '${j['entitlementsToken'] ?? ''}',
+      expiresAt: (j['expiresAt'] as num?)?.toInt() ?? 0);
+}
+
+class StoreOffer {
+  StoreOffer(this.itemId, this.cost, {this.discountedCost, this.discountPercent});
+  final String itemId; // skin level uuid
+  final int cost;
+  final int? discountedCost, discountPercent;
+}
+
+class Storefront {
+  Storefront(this.daily, this.dailySecondsLeft, this.nightMarket, this.nightMarketSecondsLeft, this.fetchedAt);
+  final List<StoreOffer> daily, nightMarket;
+  final int dailySecondsLeft;
+  final int? nightMarketSecondsLeft;
+  final DateTime fetchedAt;
+}
+
+class Wallet {
+  Wallet(this.vp, this.radianite, this.kingdom);
+  final int vp, radianite, kingdom;
+}
+
+class RiotClient {
+  RiotClient({http.Client? client}) : _http = client ?? http.Client();
+  final http.Client _http;
+  String? _clientVersion;
+
+  /// Reads the tokens from the address Riot sends you back to after signing in.
+  static ({String access, String id, int expiresIn})? tokensFromRedirect(String url) {
+    final i = url.indexOf('#');
+    if (i < 0) return null;
+    final q = Uri.splitQueryString(url.substring(i + 1));
+    final access = q['access_token'] ?? '', id = q['id_token'] ?? '';
+    if (access.isEmpty) return null;
+    return (access: access, id: id, expiresIn: int.tryParse(q['expires_in'] ?? '') ?? 3600);
+  }
+
+  Future<dynamic> _json(http.Response r, String what) async {
+    if (r.statusCode == 400 || r.statusCode == 401 || r.statusCode == 403) {
+      throw RiotException('Riot rejected the login for $what. Sign in again.', expired: true);
+    }
+    if (r.statusCode < 200 || r.statusCode >= 300) throw RiotException('Riot answered ${r.statusCode} for $what.');
+    return r.body.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
+  /// Completes a sign-in: entitlement token, Riot ID and region.
+  Future<RiotAccount> finishLogin(String redirectUrl) async {
+    final t = tokensFromRedirect(redirectUrl);
+    if (t == null) throw RiotException('That address has no Riot login in it. Copy the whole address after signing in.');
+    final auth = {'Authorization': 'Bearer ${t.access}', 'Content-Type': 'application/json'};
+    final ent = await _json(await _http.post(Uri.parse('https://entitlements.auth.riotgames.com/api/token/v1'), headers: auth, body: '{}'), 'your entitlements') as Map;
+    final info = await _json(await _http.get(Uri.parse('https://auth.riotgames.com/userinfo'), headers: auth), 'your account') as Map;
+    var region = 'eu';
+    try {
+      final geo = await _json(await _http.put(Uri.parse('https://riot-geo.pas.si.riotgames.com/pas/v1/product/valorant'),
+          headers: auth, body: jsonEncode({'id_token': t.id})), 'your region') as Map;
+      region = '${(geo['affinities'] as Map?)?['live'] ?? 'eu'}';
+    } catch (_) {}
+    final acct = (info['acct'] as Map?) ?? const {};
+    return RiotAccount(
+      puuid: '${info['sub']}',
+      gameName: '${acct['game_name'] ?? 'Riot account'}',
+      tagLine: '${acct['tag_line'] ?? ''}',
+      region: region,
+      accessToken: t.access,
+      idToken: t.id,
+      entitlementsToken: '${ent['entitlements_token'] ?? ''}',
+      expiresAt: DateTime.now().millisecondsSinceEpoch + t.expiresIn * 1000,
+    );
+  }
+
+  Future<String> _version() async {
+    if (_clientVersion != null) return _clientVersion!;
+    try {
+      final r = await _http.get(Uri.parse('https://valorant-api.com/v1/version')).timeout(const Duration(seconds: 15));
+      _clientVersion = '${((jsonDecode(r.body) as Map)['data'] as Map)['riotClientVersion']}';
+    } catch (_) {
+      _clientVersion = 'release-10.00-shipping-1-0000000';
+    }
+    return _clientVersion!;
+  }
+
+  Future<Map<String, String>> _headers(RiotAccount a) async {
+    if (a.expired) throw RiotException('Your Riot login for ${a.riotId} expired. Sign in again.', expired: true);
+    return {
+      'Authorization': 'Bearer ${a.accessToken}',
+      'X-Riot-Entitlements-JWT': a.entitlementsToken,
+      'X-Riot-ClientPlatform': _clientPlatform,
+      'X-Riot-ClientVersion': await _version(),
+      'Content-Type': 'application/json',
+    };
+  }
+
+  static int _cost(dynamic cost) => cost is Map ? ((cost[kVpCurrency] as num?)?.toInt() ?? 0) : 0;
+  static String _rewardItem(Map offer) {
+    final rewards = offer['Rewards'] as List? ?? const [];
+    for (final r in rewards) {
+      if (r is Map && (r['ItemTypeID'] == kSkinLevelType || rewards.length == 1)) return '${r['ItemID']}';
+    }
+    return '${offer['OfferID'] ?? ''}';
+  }
+
+  Future<Storefront> storefront(RiotAccount a) async {
+    final h = await _headers(a);
+    var r = await _http.post(Uri.parse('${a.pd}/store/v3/storefront/${a.puuid}'), headers: h, body: '{}');
+    if (r.statusCode == 404 || r.statusCode == 405) r = await _http.get(Uri.parse('${a.pd}/store/v2/storefront/${a.puuid}'), headers: h);
+    final j = await _json(r, 'your store') as Map;
+    final panel = (j['SkinsPanelLayout'] as Map?) ?? const {};
+    final daily = <StoreOffer>[];
+    final offers = panel['SingleItemStoreOffers'];
+    if (offers is List && offers.isNotEmpty) {
+      for (final o in offers.whereType<Map>()) {
+        daily.add(StoreOffer(_rewardItem(o), _cost(o['Cost'])));
+      }
+    } else {
+      for (final id in (panel['SingleItemOffers'] as List? ?? const [])) {
+        daily.add(StoreOffer('$id', 0));
+      }
+    }
+    final bonus = j['BonusStore'] as Map?;
+    final night = <StoreOffer>[];
+    for (final b in (bonus?['BonusStoreOffers'] as List? ?? const []).whereType<Map>()) {
+      final offer = (b['Offer'] as Map?) ?? const {};
+      night.add(StoreOffer(_rewardItem(offer), _cost(offer['Cost']),
+          discountedCost: _cost(b['DiscountCosts']), discountPercent: (b['DiscountPercent'] as num?)?.toInt()));
+    }
+    return Storefront(daily, (panel['SingleItemOffersRemainingDurationInSeconds'] as num?)?.toInt() ?? 0, night,
+        (bonus?['BonusStoreRemainingDurationInSeconds'] as num?)?.toInt(), DateTime.now());
+  }
+
+  Future<Wallet> wallet(RiotAccount a) async {
+    final j = await _json(await _http.get(Uri.parse('${a.pd}/store/v1/wallet/${a.puuid}'), headers: await _headers(a)), 'your wallet') as Map;
+    final b = (j['Balances'] as Map?) ?? const {};
+    int v(String k) => (b[k] as num?)?.toInt() ?? 0;
+    return Wallet(v(kVpCurrency), v(kRadianiteCurrency), v(kKingdomCurrency));
+  }
+
+  /// Skin levels you own (map them to skins with the catalog).
+  Future<List<String>> ownedSkinLevels(RiotAccount a) async {
+    final j = await _json(await _http.get(Uri.parse('${a.pd}/store/v1/entitlements/${a.puuid}/$kSkinLevelType'), headers: await _headers(a)),
+        'your skins') as Map;
+    return [for (final e in (j['Entitlements'] as List? ?? const []).whereType<Map>()) '${e['ItemID']}'];
+  }
+}

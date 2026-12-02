@@ -3,16 +3,20 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/catalog.dart';
 import '../data/cloud.dart';
+import '../platform/updater.dart';
+import '../riot/riot_accounts.dart';
 import '../engine/engine.dart' show fmt;
 import 'theme.dart';
 
 /// Gives every screen the app's data, catalog and cloud sync.
 class AppScope extends InheritedWidget {
   const AppScope({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable,
-      required super.child});
+      required this.riot, required this.updater, required super.child});
   final AppData data;
   final Catalog catalog;
   final CloudSync cloud;
+  final RiotAccounts riot;
+  final Updater updater;
   final bool cloudAvailable;
 
   static AppScope of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!;
@@ -27,7 +31,7 @@ class Live extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return ListenableBuilder(listenable: Listenable.merge([s.data, s.catalog, s.cloud]), builder: (c, _) => builder(c, s));
+    return ListenableBuilder(listenable: Listenable.merge([s.data, s.catalog, s.cloud, s.riot, s.updater]), builder: (c, _) => builder(c, s));
   }
 }
 

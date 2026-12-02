@@ -1,0 +1,179 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/app_data.dart';
+import '../data/catalog.dart';
+import 'riot_client.dart';
+
+/// Your Riot accounts on this device (as many as you like). Tokens stay here and
+/// are never synced to the VALOWISH cloud.
+class RiotAccounts extends ChangeNotifier {
+  RiotAccounts({RiotClient? client}) : client = client ?? RiotClient();
+  final RiotClient client;
+  static const _key = 'valowish_riot_accounts_v1', _activeKey = 'valowish_riot_active_v1', _optionsKey = 'valowish_riot_options_v1';
+
+  SharedPreferences? _prefs;
+  List<RiotAccount> accounts = [];
+  String activeId = '';
+  bool busy = false;
+  String? error;
+  Storefront? store;
+  Wallet? wallet;
+  String storeFor = '';
+
+  /// Load your store automatically when you open the app (if the login is still valid).
+  bool autoLoad = true;
+  /// Replace the tracked VP balance with the real one.
+  bool useRealVp = true;
+
+  RiotAccount? get active {
+    for (final a in accounts) {
+      if (a.puuid == activeId) return a;
+    }
+    return accounts.isEmpty ? null : accounts.first;
+  }
+
+  Future<void> load() async {
+    _prefs = await SharedPreferences.getInstance();
+    try {
+      final raw = jsonDecode(_prefs!.getString(_key) ?? '[]') as List;
+      accounts = [for (final j in raw.whereType<Map>()) RiotAccount.fromJson(j)];
+    } catch (_) {
+      accounts = [];
+    }
+    activeId = _prefs!.getString(_activeKey) ?? (accounts.isEmpty ? '' : accounts.first.puuid);
+    try {
+      final o = jsonDecode(_prefs!.getString(_optionsKey) ?? '{}') as Map;
+      autoLoad = o['autoLoad'] != false;
+      useRealVp = o['useRealVp'] != false;
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  Future<void> _persist() async {
+    _prefs ??= await SharedPreferences.getInstance();
+    await _prefs!.setString(_key, jsonEncode([for (final a in accounts) a.toJson()]));
+    await _prefs!.setString(_activeKey, activeId);
+    await _prefs!.setString(_optionsKey, jsonEncode({'autoLoad': autoLoad, 'useRealVp': useRealVp}));
+  }
+
+  Future<void> setOptions({bool? autoLoad, bool? useRealVp}) async {
+    if (autoLoad != null) this.autoLoad = autoLoad;
+    if (useRealVp != null) this.useRealVp = useRealVp;
+    await _persist();
+    notifyListeners();
+  }
+
+  /// Finishes a sign-in from Riot's redirect address; adds or refreshes that account.
+  Future<String?> addFromRedirect(String url) async {
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      final a = await client.finishLogin(url.trim());
+      accounts = [a, ...accounts.where((x) => x.puuid != a.puuid)];
+      activeId = a.puuid;
+      store = null;
+      wallet = null;
+      await _persist();
+      return null;
+    } catch (e) {
+      error = '$e';
+      return error;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> switchTo(String puuid) async {
+    activeId = puuid;
+    store = null;
+    wallet = null;
+    error = null;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> remove(String puuid) async {
+    accounts = accounts.where((a) => a.puuid != puuid).toList();
+    if (activeId == puuid) activeId = accounts.isEmpty ? '' : accounts.first.puuid;
+    store = null;
+    wallet = null;
+    await _persist();
+    notifyListeners();
+  }
+
+  /// Reads the active account's store and wallet and fills today's offers in VALOWISH.
+  Future<String?> loadStore(AppData data, Catalog catalog) async {
+    final a = active;
+    if (a == null) return 'Add a Riot account first.';
+    if (a.expired) {
+      error = 'Your Riot login for ${a.riotId} expired. Sign in again.';
+      notifyListeners();
+      return error;
+    }
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await catalog.ensure('skins');
+      final s = await client.storefront(a);
+      store = s;
+      storeFor = a.puuid;
+      try {
+        wallet = await client.wallet(a);
+      } catch (_) {
+        wallet = null;
+      }
+      final ids = <String>[];
+      final prices = <String, num>{};
+      for (final o in s.daily) {
+        final skin = catalog.skinForLevel(o.itemId);
+        if (skin == null) continue;
+        ids.add(skin);
+        if (o.cost > 0) prices[skin] = o.cost;
+      }
+      if (ids.isNotEmpty) {
+        final changed = prices.entries.where((e) => data.prices[e.key] != e.value);
+        if (changed.isNotEmpty) data.setPrices(Map.fromEntries(changed));
+        if (!listEquals(ids, data.storeSlots.where((x) => x.isNotEmpty).toList())) data.setTodayItems(ids);
+      }
+      if (useRealVp && wallet != null && data.vp != wallet!.vp) data.setVp(wallet!.vp);
+      return ids.isEmpty ? 'Riot returned your store, but the skin catalog doesn\'t know these offers yet. Refresh the catalog in Settings.' : null;
+    } on RiotException catch (e) {
+      error = e.message;
+      return error;
+    } catch (e) {
+      error = 'Could not load your store: $e';
+      return error;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Adds every skin you own in VALORANT to your Locker.
+  Future<String> importOwned(AppData data, Catalog catalog) async {
+    final a = active;
+    if (a == null) return 'Add a Riot account first.';
+    busy = true;
+    notifyListeners();
+    try {
+      await catalog.ensure('skins');
+      final levels = await client.ownedSkinLevels(a);
+      final skins = {for (final l in levels) catalog.skinForLevel(l)}.whereType<String>().toList();
+      final added = data.addOwned(skins);
+      return added == 0 ? 'Your Locker already has all ${skins.length} skins you own.' : 'Added $added owned skin${added == 1 ? '' : 's'} to your Locker.';
+    } on RiotException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Could not read your skins: $e';
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+}

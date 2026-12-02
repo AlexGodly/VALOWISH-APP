@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'battlepass_screen.dart';
 import 'collection_screen.dart';
@@ -51,7 +52,25 @@ class _HomeShellState extends State<HomeShell> {
         IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
       ],
     );
-    final body = IndexedStack(index: index, children: _pages);
+    final body = Column(children: [
+      Live(builder: (context, s) {
+        final u = s.updater;
+        if (!u.bannerVisible) return const SizedBox.shrink();
+        return Container(
+          width: double.infinity,
+          color: const Color(0x22FF4655),
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(children: [
+            const Icon(Icons.system_update, color: VColors.red, size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Text('${u.latestName} is out', style: const TextStyle(fontWeight: FontWeight.w800))),
+            TextButton(onPressed: () => launchUrl(Uri.parse(u.url), mode: LaunchMode.externalApplication), child: const Text('DOWNLOAD')),
+            TextButton(onPressed: u.dismiss, child: const Text('LATER')),
+          ]),
+        );
+      }),
+      Expanded(child: IndexedStack(index: index, children: _pages)),
+    ]);
     if (wide) {
       return Scaffold(
         appBar: appBar,

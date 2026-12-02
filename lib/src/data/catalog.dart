@@ -10,17 +10,20 @@ import 'package:path_provider/path_provider.dart';
 class Item {
   final String id, kind, name, weapon, tierName, icon, hero;
   final bool isDefault;
+  /// Skin level uuids (the Riot store and inventory use these, not the skin id).
+  final List<String> levels;
   const Item({required this.id, required this.kind, required this.name, this.weapon = '', this.tierName = '',
-      this.icon = '', this.hero = '', this.isDefault = false});
+      this.icon = '', this.hero = '', this.isDefault = false, this.levels = const []});
 
   bool get known => !name.startsWith('Saved cosmetic');
   String get edition => tierName.replaceFirst(RegExp(r'\s+Edition$', caseSensitive: false), '').trim();
 
   Map<String, dynamic> toJson() => {'id': id, 'kind': kind, 'name': name, 'weapon': weapon, 'tierName': tierName,
-        'icon': icon, 'hero': hero, 'isDefault': isDefault};
+        'icon': icon, 'hero': hero, 'isDefault': isDefault, 'levels': levels};
   factory Item.fromJson(Map<String, dynamic> j) => Item(id: '${j['id']}', kind: '${j['kind']}', name: '${j['name']}',
       weapon: '${j['weapon'] ?? ''}', tierName: '${j['tierName'] ?? ''}', icon: '${j['icon'] ?? ''}',
-      hero: '${j['hero'] ?? ''}', isDefault: j['isDefault'] == true);
+      hero: '${j['hero'] ?? ''}', isDefault: j['isDefault'] == true,
+      levels: [for (final l in (j['levels'] as List? ?? const [])) '$l']);
 
   /// Placeholder for an id the catalog doesn't have (yet): saved data is kept as is.
   factory Item.unknown(String id) {
@@ -56,6 +59,7 @@ class Catalog extends ChangeNotifier {
   static const _maxAge = Duration(hours: 18);
   final Map<String, List<Item>> _kinds = {};
   final Map<String, Item> _byId = {};
+  final Map<String, String> _skinByLevel = {};
   final Set<String> _loading = {};
   String? error;
 
@@ -63,6 +67,9 @@ class Catalog extends ChangeNotifier {
   bool has(String k) => _kinds.containsKey(k);
   bool isLoading(String k) => _loading.contains(k);
   Item item(String id) => _byId[id] ?? Item.unknown(id);
+
+  /// The skin a Riot skin-level uuid belongs to (null until the catalog is loaded).
+  String? skinForLevel(String levelId) => _skinByLevel[levelId.toLowerCase()] ?? (_byId.containsKey(levelId) ? levelId : null);
   List<String> get weapons {
     final names = <String>{for (final g in kWeaponGroups) ...g.$3};
     for (final s in kind('skins')) {
@@ -73,7 +80,7 @@ class Catalog extends ChangeNotifier {
 
   Future<File> _cacheFile(String k) async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/catalog_v1_$k.json');
+    return File('${dir.path}/catalog_v2_$k.json');
   }
 
   Future<void> ensure(String k, {bool force = false}) async {
@@ -110,6 +117,9 @@ class Catalog extends ChangeNotifier {
     _kinds[k] = items;
     for (final i in items) {
       _byId[i.id] = i;
+      for (final l in i.levels) {
+        _skinByLevel[l.toLowerCase()] = i.id;
+      }
     }
   }
 
@@ -139,7 +149,8 @@ class Catalog extends ChangeNotifier {
           final chromas = x['chromas'] as List? ?? const [], levels = x['levels'] as List? ?? const [];
           final icon = x['displayIcon'] ?? (chromas.isNotEmpty ? chromas[0]['fullRender'] : null) ?? (levels.isNotEmpty ? levels[0]['displayIcon'] : null) ?? '';
           out.add(Item(id: uuid, kind: 'skins', name: name, weapon: weapon, tierName: tiers['${x['contentTierUuid']}'] ?? '',
-              icon: '$icon', isDefault: isDefault));
+              icon: '$icon', isDefault: isDefault,
+              levels: [for (final l in levels) if (l is Map && l['uuid'] != null) '${l['uuid']}']));
         }
       }
     } else if (k == 'bundles') {

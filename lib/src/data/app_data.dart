@@ -195,6 +195,24 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// Real prices from your Riot store.
+  void setPrices(Map<String, num> prices) {
+    if (prices.isEmpty) return;
+    db['prices'] = {...asMap(db['prices']), ...prices};
+    save();
+  }
+
+  /// Adds skins you own in VALORANT to the Locker (never removes anything).
+  int addOwned(Iterable<String> ids) {
+    final have = owned.toSet();
+    final fresh = ids.where((i) => i.isNotEmpty && !have.contains(i)).toSet().toList();
+    if (fresh.isEmpty) return 0;
+    db['owned'] = [...fresh, ...owned];
+    _history('Imported ${fresh.length} owned skin${fresh.length == 1 ? '' : 's'} from Riot', 'owned', fresh.first);
+    save();
+    return fresh.length;
+  }
+
   void setVp(num v) {
     db['vp'] = math.max<num>(0, v);
     save();

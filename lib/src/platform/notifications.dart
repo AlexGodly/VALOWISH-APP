@@ -1,0 +1,128 @@
+// VALOWISH notifications, each switchable on this device (Settings):
+//   update   a new VALOWISH version is out
+//   reset    your VALORANT store resets (00:00 UTC every day)
+// Android and iOS schedule the store reset with the system; Windows shows it
+// while VALOWISH is open. Settings are per device, nothing is synced.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+class AppNotifications extends ChangeNotifier {
+  AppNotifications._();
+  static final AppNotifications instance = AppNotifications._();
+
+  final _plugin = FlutterLocalNotificationsPlugin();
+  bool _ready = false;
+  Timer? _desktopReset;
+  SharedPreferences? _prefs;
+
+  static const _ids = {'update': 40, 'reset': 41, 'test': 99};
+  static const _defaults = {'update': true, 'reset': false};
+
+  bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isWindows);
+
+  bool isOn(String key) => _prefs?.getBool('notif.$key') ?? _defaults[key] ?? false;
+
+  Future<void> setOn(String key, bool on) async {
+    _prefs ??= await SharedPreferences.getInstance();
+    await _prefs!.setBool('notif.$key', on);
+    if (on) await requestPermission();
+    await scheduleStoreReset();
+    notifyListeners();
+  }
+
+  Future<void> init() async {
+    _prefs ??= await SharedPreferences.getInstance();
+    if (_ready || !supported) return;
+    try {
+      tzdata.initializeTimeZones();
+      await _plugin.initialize(const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+        windows: WindowsInitializationSettings(
+          appName: 'VALOWISH',
+          appUserModelId: 'AlexGodly.VALOWISH',
+          guid: '3b9e6c41-7d2a-4f85-b1c6-5e0a9d8f2c37',
+        ),
+      ));
+      _ready = true;
+    } catch (_) {
+      _ready = false;
+    }
+    await scheduleStoreReset();
+  }
+
+  /// Asks for permission to show notifications (Android 13+, iOS).
+  Future<bool> requestPermission() async {
+    await init();
+    try {
+      if (Platform.isAndroid) {
+        final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+        return await android?.requestNotificationsPermission() ?? true;
+      }
+      if (Platform.isIOS) {
+        final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+        return await ios?.requestPermissions(alert: true, sound: true, badge: false) ?? false;
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  NotificationDetails _details(String key) {
+    final channel = key == 'update' ? 'Updates' : key == 'reset' ? 'Store reset' : 'Test';
+    return NotificationDetails(
+      android: AndroidNotificationDetails(key, channel, channelDescription: channel, importance: Importance.defaultImportance),
+      iOS: const DarwinNotificationDetails(),
+      windows: const WindowsNotificationDetails(),
+    );
+  }
+
+  Future<void> show(String key, String title, String body, {bool force = false}) async {
+    if (!supported || (!force && !isOn(key))) return;
+    await init();
+    if (!_ready) return;
+    try {
+      await _plugin.show(_ids[key] ?? 0, title, body, _details(key));
+    } catch (_) {}
+  }
+
+  Future<void> test() async {
+    await requestPermission();
+    await show('test', 'VALOWISH', 'Notifications work on this device ✓', force: true);
+  }
+
+  /// "Your store has reset" every day at 00:00 UTC (the VALORANT store rotation).
+  Future<void> scheduleStoreReset() async {
+    if (!supported || !_ready) return;
+    _desktopReset?.cancel();
+    try {
+      await _plugin.cancel(_ids['reset']!);
+    } catch (_) {}
+    if (!isOn('reset')) return;
+    final now = DateTime.now().toUtc();
+    final next = DateTime.utc(now.year, now.month, now.day + 1, 0, 1);
+    if (Platform.isWindows) {
+      _desktopReset = Timer(next.difference(now), () async {
+        await show('reset', 'VALORANT store reset', 'Your daily store has new offers. Open VALOWISH to check them.');
+        await scheduleStoreReset();
+      });
+      return;
+    }
+    try {
+      await _plugin.zonedSchedule(
+        _ids['reset']!,
+        'VALORANT store reset',
+        'Your daily store has new offers. Open VALOWISH to check them.',
+        tz.TZDateTime.from(next, tz.UTC),
+        _details('reset'),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    } catch (_) {}
+  }
+}

@@ -28,15 +28,13 @@ class BattlePassScreen extends StatelessWidget {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
       const Eyebrow('battle pass'),
       const SizedBox(height: 4),
-      const Heading('Coming with Riot login', size: 26),
+      const Heading('Coming next', size: 26),
       const SizedBox(height: 8),
-      const Muted('These need your Riot account. Login will be optional and off by default; everything else in VALOWISH works without it.'),
+      const Muted('These use your Riot account (Profile → Riot accounts). Signing in is optional; everything else in VALOWISH works without it.'),
       const SizedBox(height: 16),
       line(Icons.military_tech, 'BATTLE PASS & EVENT PASS', 'Your tier, XP to the next tier and what\'s left to unlock.'),
-      line(Icons.storefront, 'AUTOMATIC STORE', 'Your daily offers and Night Market filled in for you, with a reminder when the store resets.'),
       line(Icons.history, 'MATCH HISTORY & RANK', 'Recent matches, rank and peak rank, with party markers.'),
       line(Icons.groups, 'PARTY DETECTOR', 'Live during agent select and in-game: parties worked out from players\' recent games together, then confirmed after the match.'),
-      line(Icons.switch_account, 'MULTIPLE RIOT ACCOUNTS', 'As many accounts as you want, switched in two taps.'),
     ]);
   }
 }

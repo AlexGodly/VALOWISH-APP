@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'src/data/app_data.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
+import 'src/platform/notifications.dart';
+import 'src/platform/updater.dart';
+import 'src/riot/riot_accounts.dart';
 import 'src/ui/home_shell.dart';
 import 'src/ui/theme.dart';
 import 'src/ui/widgets.dart';
@@ -21,16 +24,27 @@ Future<void> main() async {
   }
   final cloud = CloudSync(data);
   if (cloudAvailable) cloud.attach();
-  runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable));
-  catalog.ensure('skins');
+  final riot = RiotAccounts();
+  await riot.load();
+  final updater = Updater();
+  runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater));
+  await AppNotifications.instance.init();
+  updater.startup();
+  await catalog.ensure('skins');
+  // Your real store, if a Riot account is signed in and its login is still valid.
+  final a = riot.active;
+  if (a != null && !a.expired && riot.autoLoad) await riot.loadStore(data, catalog);
 }
 
 class ValowishApp extends StatelessWidget {
-  const ValowishApp({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable});
+  const ValowishApp({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable,
+      required this.riot, required this.updater});
   final AppData data;
   final Catalog catalog;
   final CloudSync cloud;
   final bool cloudAvailable;
+  final RiotAccounts riot;
+  final Updater updater;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +53,8 @@ class ValowishApp extends StatelessWidget {
       catalog: catalog,
       cloud: cloud,
       cloudAvailable: cloudAvailable,
+      riot: riot,
+      updater: updater,
       child: MaterialApp(
         title: 'VALOWISH',
         debugShowCheckedModeBanner: false,

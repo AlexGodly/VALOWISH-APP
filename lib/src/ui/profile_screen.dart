@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
+import 'riot_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -34,6 +35,19 @@ class ProfileScreen extends StatelessWidget {
         Row(children: [stat('OWNED', fmt(d.owned.length)), const SizedBox(width: 8), stat('WISHLIST', fmt(d.wishlist.length)), const SizedBox(width: 8), stat('VP', fmt(d.vp))]),
         const SizedBox(height: 16),
         CloudCard(),
+        const SizedBox(height: 12),
+        Panel(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            const Icon(Icons.sports_esports, color: VColors.red),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('RIOT ACCOUNTS', style: TextStyle(fontWeight: FontWeight.w900)),
+              Muted(s.riot.accounts.isEmpty ? 'Optional · fill in your store automatically' : s.riot.accounts.map((a) => a.riotId).join(' · '), size: 11),
+            ])),
+            TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen())), child: const Text('OPEN')),
+          ]),
+        ),
         const SizedBox(height: 16),
         const Eyebrow('purchase history'),
         const SizedBox(height: 6),

@@ -4,6 +4,7 @@ import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../engine/engine.dart';
 import 'history_screen.dart';
+import 'riot_screens.dart';
 import 'skin_sheets.dart';
 import 'strategy_screen.dart';
 import 'theme.dart';
@@ -36,6 +37,8 @@ class StoreScreen extends StatelessWidget {
         const Heading('Your daily store', size: 26),
         const SizedBox(height: 4),
         Muted('Resets at 00:00 UTC · in ${resetCountdown()}. Add the offers from your in-game store.'),
+        const SizedBox(height: 12),
+        const RiotStorePanel(),
         const SizedBox(height: 12),
         _PresetPicker(),
         Wrap(spacing: 8, runSpacing: 8, children: [
