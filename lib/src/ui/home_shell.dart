@@ -6,6 +6,7 @@ import 'collection_screen.dart';
 import 'icons.dart';
 import 'plan_screen.dart';
 import 'profile_screen.dart';
+import 'profiles.dart';
 import 'settings_screen.dart';
 import 'store_screen.dart';
 import 'theme.dart';
@@ -44,6 +45,8 @@ class _HomeShellState extends State<HomeShell> {
           const SizedBox(width: 8),
           Image.asset('assets/branding/valowish-wordmark.png', height: 20, filterQuality: FilterQuality.medium),
           const Spacer(),
+          const ProfileChip(),
+          const SizedBox(width: 6),
           Live(builder: (context, s) => Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: Color(0xFF4A3A28))), color: const Color(0x1AE6C599)),

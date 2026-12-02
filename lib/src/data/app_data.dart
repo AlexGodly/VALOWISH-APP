@@ -24,7 +24,25 @@ Map<String, dynamic> blankData() => <String, dynamic>{
 /// Fill in anything missing without touching fields this app doesn't know about,
 /// so data written by the website always survives a round trip through the app.
 Map<String, dynamic> ensureShape(dynamic raw) {
+  final out = _shapeProfile(raw);
+  final rp = raw is Map ? raw['riotProfiles'] : null;
+  final profiles = <String, dynamic>{};
+  if (rp is Map) {
+    for (final e in rp.entries) {
+      final v = e.value;
+      if (v is! Map) continue;
+      profiles['${e.key}'] = {...Map<String, dynamic>.from(v), 'data': _shapeProfile(v['data'])};
+    }
+  }
+  out.remove('riotProfiles');
+  if (profiles.isNotEmpty) out['riotProfiles'] = tidyJson(profiles);
+  return out;
+}
+
+/// One profile's data (the VALOWISH profile or a Riot profile).
+Map<String, dynamic> _shapeProfile(dynamic raw) {
   final a = raw is Map ? Map<String, dynamic>.from(eng.deepCopy(raw) as Map) : <String, dynamic>{};
+  a.remove('riotProfiles');
   final b = blankData();
   final out = <String, dynamic>{...b, ...a};
   for (final k in ['wishlist', 'owned', 'priority', 'favorites']) {
@@ -56,8 +74,159 @@ class AppData extends ChangeNotifier {
   static const String storageKey = 'valowish_app_data_v1';
   static const String editClockKey = 'valowish_app_edit_clock_v1';
   SharedPreferences? _prefs;
-  Map<String, dynamic> db = ensureShape(null);
+  static const String profileKey = 'valowish_active_profile_v1';
+
+  /// Everything that syncs: the VALOWISH profile plus `riotProfiles`.
+  Map<String, dynamic> root = ensureShape(null);
+
+  /// '' = the VALOWISH profile, otherwise a Riot account's puuid.
+  String profileId = '';
   String lastLocalEdit = '';
+
+  Map<String, dynamic> get riotProfiles => asMap(root['riotProfiles']);
+
+  /// The active profile's data. Every list, rule and purchase reads and writes here.
+  Map<String, dynamic> get db {
+    if (profileId.isEmpty) return root;
+    final p = root['riotProfiles'] is Map ? (root['riotProfiles'] as Map)[profileId] : null;
+    if (p is Map && p['data'] is Map) return p['data'] as Map<String, dynamic>;
+    return root;
+  }
+
+  set db(Map<String, dynamic> v) {
+    if (profileId.isEmpty || !riotProfiles.containsKey(profileId)) {
+      final rp = root['riotProfiles'];
+      root = v;
+      if (rp != null) root['riotProfiles'] = rp;
+    } else {
+      ((root['riotProfiles'] as Map)[profileId] as Map)['data'] = v;
+    }
+  }
+
+  bool get isRiotProfile => profileId.isNotEmpty && riotProfiles.containsKey(profileId);
+  String get profileName => isRiotProfile ? '${asMap(riotProfiles[profileId])['riotId'] ?? 'Riot account'}' : 'VALOWISH';
+
+  /// Makes sure a Riot account has its own profile (Locker, wishlist, rules…).
+  void ensureRiotProfile(String puuid, String riotId, String region) {
+    final rp = riotProfiles;
+    final cur = asMap(rp[puuid]);
+    if (cur.isNotEmpty && cur['riotId'] == riotId && cur['region'] == region) return;
+    rp[puuid] = {...cur, 'riotId': riotId, 'region': region, 'createdAt': cur['createdAt'] ?? DateTime.now().toUtc().toIso8601String(), 'data': cur['data'] ?? blankData()};
+    root['riotProfiles'] = rp;
+    root = ensureShape(root);
+    _persist();
+    notifyListeners();
+    onLocalChange?.call();
+  }
+
+  void switchProfile(String id) {
+    profileId = id.isEmpty || riotProfiles.containsKey(id) ? id : '';
+    _prefs?.setString(profileKey, profileId);
+    notifyListeners();
+  }
+
+  /// Removes a Riot profile and its data (from every device, after sync).
+  void deleteRiotProfile(String puuid) {
+    final rp = riotProfiles..remove(puuid);
+    if (rp.isEmpty) {
+      root.remove('riotProfiles');
+    } else {
+      root['riotProfiles'] = rp;
+    }
+    if (profileId == puuid) switchProfile('');
+    save();
+  }
+
+  Map<String, dynamic> profileData(String id) {
+    if (id.isEmpty) return root;
+    return asMap(asMap(riotProfiles[id])['data']);
+  }
+
+  /// Copies lists between profiles. [replace] overwrites, otherwise it adds what's missing.
+  int copyBetween(String from, String to, Set<String> parts, {bool replace = false}) {
+    if (from == to) return 0;
+    final src = eng.deepCopy(profileData(from)) as Map<String, dynamic>;
+    final dst = eng.deepCopy(profileData(to)) as Map<String, dynamic>;
+    var n = 0;
+    void ids(String k) {
+      final a = asIds(src[k]), b = asIds(dst[k]);
+      final merged = replace ? a : [...b, ...a.where((x) => !b.contains(x))];
+      n += merged.length - (replace ? 0 : b.length);
+      dst[k] = merged;
+    }
+    void byId(String k) {
+      final a = (src[k] as List? ?? const []).whereType<Map>().toList();
+      final b = (dst[k] as List? ?? const []).whereType<Map>().toList();
+      final have = b.map((x) => '${x['id']}').toSet();
+      final add = a.where((x) => replace || !have.contains('${x['id']}')).toList();
+      n += add.length;
+      dst[k] = replace ? add : [...b, ...add];
+    }
+    void obj(String k) {
+      final a = asMap(src[k]), b = asMap(dst[k]);
+      n += a.length;
+      dst[k] = replace ? a : {...a, ...b};
+    }
+    for (final part in parts) {
+      switch (part) {
+        case 'wishlist':
+          ids('wishlist');
+        case 'priority':
+          ids('priority');
+          obj('priorityViews');
+          obj('tiers');
+        case 'favorites':
+          ids('favorites');
+        case 'owned':
+          ids('owned');
+        case 'tierLists':
+          byId('tierLists');
+        case 'buyingPlans':
+          byId('buyingPlans');
+        case 'loadouts':
+          byId('loadouts');
+        case 'goals':
+          byId('goals');
+        case 'bundleReserve':
+          byId('bundleReserve');
+        case 'notes':
+          obj('notes');
+          obj('tags');
+        case 'prices':
+          obj('prices');
+        case 'strategy':
+          final sp = (asMap(src['strategy'])['presets'] as List? ?? const []).whereType<Map>().toList();
+          final ds = asMap(dst['strategy']);
+          final dp = (ds['presets'] as List? ?? const []).whereType<Map>().toList();
+          final have = dp.map((x) => '${x['id']}').toSet();
+          final add = sp.where((x) => replace || !have.contains('${x['id']}')).toList();
+          n += add.length;
+          ds['presets'] = replace ? add : [...dp, ...add];
+          if (replace) ds['activeId'] = asMap(src['strategy'])['activeId'];
+          dst['strategy'] = ds;
+      }
+    }
+    if (to.isEmpty) {
+      final rp = root['riotProfiles'];
+      root = dst;
+      if (rp != null) root['riotProfiles'] = rp;
+    } else {
+      final rp = riotProfiles;
+      rp[to] = {...asMap(rp[to]), 'data': dst};
+      root['riotProfiles'] = rp;
+    }
+    save();
+    return n;
+  }
+
+  /// A Riot profile's Locker follows the skins the account owns (other kinds stay as you set them).
+  void setOwnedSkins(List<String> skins) {
+    final keep = owned.where((i) => i.contains(':')).toList();
+    final next = [...skins, ...keep];
+    if (listEquals(next.toSet().toList()..sort(), owned.toSet().toList()..sort())) return;
+    db['owned'] = next;
+    save();
+  }
 
   /// Set by the cloud layer: called after every local change.
   VoidCallback? onLocalChange;
@@ -67,12 +236,14 @@ class AppData extends ChangeNotifier {
     final raw = _prefs!.getString(storageKey);
     if (raw != null) {
       try {
-        db = ensureShape(jsonDecode(raw));
+        root = ensureShape(jsonDecode(raw));
       } catch (_) {
         await _prefs!.setString('${storageKey}_unreadable_${DateTime.now().millisecondsSinceEpoch}', raw);
-        db = ensureShape(null);
+        root = ensureShape(null);
       }
     }
+    profileId = _prefs!.getString(profileKey) ?? '';
+    if (!riotProfiles.containsKey(profileId)) profileId = '';
     lastLocalEdit = _prefs!.getString(editClockKey) ?? '';
     notifyListeners();
   }
@@ -82,18 +253,19 @@ class AppData extends ChangeNotifier {
   Future<void> _persist() async {
     final p = _prefs ?? await SharedPreferences.getInstance();
     _prefs = p;
-    await p.setString(storageKey, jsonEncode(db));
+    await p.setString(storageKey, jsonEncode(root));
   }
 
   /// Replace everything (cloud restore / merge). Does not count as a local edit.
   void replace(Map<String, dynamic> next) {
-    db = ensureShape(next);
+    root = ensureShape(next);
+    if (!riotProfiles.containsKey(profileId)) profileId = '';
     _persist();
     notifyListeners();
   }
 
   void save({bool edit = true}) {
-    db = ensureShape(db);
+    root = ensureShape(root);
     if (edit) {
       lastLocalEdit = DateTime.now().toUtc().toIso8601String();
       _prefs?.setString(editClockKey, lastLocalEdit);

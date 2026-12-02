@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
 import 'match_screen.dart';
+import 'profiles.dart';
 import 'riot_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -17,7 +18,7 @@ class ProfileScreen extends StatelessWidget {
       final d = s.data;
       Widget stat(String label, String value) => Expanded(child: StatTile(value, label));
       final purchases = d.purchases;
-      final riot = s.riot.active;
+      final riot = riotLive(s) ? s.riot.active : null;
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
         ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
             trailing: IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {

@@ -100,7 +100,7 @@ class CloudSync extends ChangeNotifier {
     if (p == null) return;
     final previous = p.getString(_activeAccountKey);
     if (previous != null && previous != u.id) {
-      p.setString('$_accountPrefix$previous', jsonEncode(data.db));
+      p.setString('$_accountPrefix$previous', jsonEncode(data.root));
       final saved = p.getString('$_accountPrefix${u.id}');
       data.replace(saved != null ? jsonDecode(saved) as Map<String, dynamic> : blankData());
     }
@@ -185,6 +185,7 @@ class CloudSync extends ChangeNotifier {
 
   static bool hasContent(Map<String, dynamic> v) {
     final x = payloadOf(v), b = payloadOf(blankData());
+    if (x['riotProfiles'] is Map && (x['riotProfiles'] as Map).isNotEmpty) return true;
     for (final k in ['wishlist', 'owned', 'priority', 'favorites', 'history', 'loadouts', 'goals', 'buyingPlans']) {
       if ((x[k] as List).isNotEmpty) return true;
     }
@@ -220,7 +221,7 @@ class CloudSync extends ChangeNotifier {
     if (user?.id != u.id) return; // An account switch must never write another account's data.
     final remote = row?['data'] is Map ? payloadOf(Map<String, dynamic>.from(row!['data'] as Map)) : null;
     final stamp = row?['updated_at'] as String?;
-    final local = payloadOf(data.db);
+    final local = payloadOf(data.root);
 
     if (remote == null) {
       final written = await _writeRow(u.id, null, local);
@@ -246,7 +247,7 @@ class CloudSync extends ChangeNotifier {
           (DateTime.tryParse(stamp ?? '') == null || DateTime.parse(data.lastLocalEdit).isAfter(DateTime.parse(stamp!)));
       final merged = merge3(base ?? payloadOf(blankData()), local, remote, '', preferLocal ? 'local' : 'remote');
       desired = payloadOf(merged.value as Map<String, dynamic>);
-      if (!sameData(payloadOf(data.db), desired)) data.replace(desired);
+      if (!sameData(payloadOf(data.root), desired)) data.replace(desired);
     } else if (base == null && !hasContent(local)) {
       data.replace(remote);
       _saveBaseline(u.id, remote, stamp!);
@@ -266,7 +267,7 @@ class CloudSync extends ChangeNotifier {
     final written = await _writeRow(u.id, stamp, desired);
     if (written == null) return _roundTrip(depth + 1);
     _saveBaseline(u.id, desired, written);
-    _done(sameData(payloadOf(data.db), desired) ? 'All changes saved' : 'More changes are waiting to save');
+    _done(sameData(payloadOf(data.root), desired) ? 'All changes saved' : 'More changes are waiting to save');
   }
 
   void _done(String msg) {

@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../riot/riot_client.dart';
+import 'profiles.dart';
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -34,11 +36,10 @@ Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
     toast(context, err);
     return;
   }
-  toast(context, 'Signed in as ${s.riot.active?.riotId}');
-  if (s.riot.autoLoad) {
-    final e = await s.riot.loadStore(s.data, s.catalog);
-    if (context.mounted && e != null) toast(context, e);
-  }
+  final a = s.riot.active!;
+  toast(context, 'Signed in as ${a.riotId} — switched to its profile');
+  s.data.ensureRiotProfile(a.puuid, a.riotId, a.region);
+  await activateProfile(s, a.puuid);
 }
 
 Future<String?> _pasteDialog(BuildContext context) {
@@ -100,6 +101,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
     }
     final c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.white)
       ..setNavigationDelegate(NavigationDelegate(
         onNavigationRequest: (req) {
           if (_check(req.url)) return NavigationDecision.prevent;
@@ -114,6 +116,17 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
       ))
       ..loadRequest(Uri.parse(kRiotLoginUrl));
     if (mounted) setState(() => _c = c);
+  }
+
+  /// Android: hybrid composition draws the page reliably (the default mode shows
+  /// a black page on some phones).
+  Widget _view(WebViewController c) {
+    if (c.platform is AndroidWebViewController) {
+      return WebViewWidget.fromPlatformCreationParams(
+        params: AndroidWebViewWidgetCreationParams(controller: c.platform, displayWithHybridComposition: true),
+      );
+    }
+    return WebViewWidget(controller: c);
   }
 
   bool _check(String url) {
@@ -138,7 +151,20 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
           child: const Text('This is Riot\'s own sign-in page. VALOWISH never sees your password.',
               style: TextStyle(fontSize: 12, color: VColors.muted)),
         ),
-        Expanded(child: _c == null ? const Center(child: CircularProgressIndicator()) : WebViewWidget(controller: _c!)),
+        Expanded(child: _c == null ? const Center(child: CircularProgressIndicator()) : _view(_c!)),
+        SafeArea(
+          top: false,
+          child: TextButton(
+            onPressed: () async {
+              final url = await _pasteDialog(context);
+              if (url != null && url.isNotEmpty && context.mounted && !_done) {
+                _done = true;
+                Navigator.of(context).pop(url);
+              }
+            },
+            child: const Text('PAGE NOT SHOWING? USE MY BROWSER INSTEAD'),
+          ),
+        ),
       ]),
     );
   }
@@ -170,10 +196,10 @@ class RiotAccountsScreen extends StatelessWidget {
                 IconButton(
                   tooltip: 'Use this account',
                   icon: Icon(a.puuid == r.active?.puuid ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: VColors.red),
-                  onPressed: () => r.switchTo(a.puuid),
+                  onPressed: () => activateProfile(s, a.puuid),
                 ),
                 Expanded(child: InkWell(
-                  onTap: () => r.switchTo(a.puuid),
+                  onTap: () => activateProfile(s, a.puuid),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(a.riotId, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                     Muted('${a.region.toUpperCase()} · ${a.expired ? 'login expired' : 'signed in'}', size: 11),
@@ -245,7 +271,26 @@ class RiotStorePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final r = s.riot;
-    final a = r.active;
+    final a = riotLive(s) ? r.active : null;
+    if (a == null && s.data.isRiotProfile) {
+      return Panel(
+        accent: VColors.red,
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          Expanded(child: Text('${s.data.profileName} isn\'t signed in on this device.', style: VText.b(13))),
+          FilledButton(onPressed: () => riotSignIn(context, newAccount: true), child: const Text('SIGN IN')),
+        ]),
+      );
+    }
+    if (a == null && r.accounts.isNotEmpty) {
+      return Panel(
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          Expanded(child: Text('VALOWISH profile: your own lists, store entered by hand. Switch to a Riot profile for your real store.', style: VText.b(12, color: VColors.muted))),
+          TextButton(onPressed: () => showProfileSwitcher(context), child: const Text('SWITCH')),
+        ]),
+      );
+    }
     if (a == null) {
       return Panel(
         padding: const EdgeInsets.all(12),
@@ -277,10 +322,7 @@ class RiotStorePanel extends StatelessWidget {
             PopupMenuButton<String>(
               tooltip: 'Switch Riot account',
               icon: const Icon(Icons.switch_account),
-              onSelected: (v) async {
-                await r.switchTo(v);
-                if (context.mounted && r.active != null && !r.active!.expired) await r.loadStore(s.data, s.catalog);
-              },
+              onSelected: (v) => activateProfile(s, v),
               itemBuilder: (_) => [for (final x in r.accounts) PopupMenuItem(value: x.puuid, child: Text(x.riotId))],
             ),
         ]),

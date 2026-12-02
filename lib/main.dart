@@ -27,6 +27,11 @@ Future<void> main() async {
   if (cloudAvailable) cloud.attach();
   final riot = RiotAccounts();
   await riot.load();
+  // Every Riot account signed in on this device has its own profile; the active profile picks the account.
+  for (final a in riot.accounts) {
+    data.ensureRiotProfile(a.puuid, a.riotId, a.region);
+  }
+  if (data.isRiotProfile && riot.accounts.any((a) => a.puuid == data.profileId)) await riot.switchTo(data.profileId);
   final updater = Updater();
   final content = GameContent();
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
@@ -35,7 +40,7 @@ Future<void> main() async {
   await catalog.ensure('skins');
   // Your real store, if a Riot account is signed in and its login is still valid.
   final a = riot.active;
-  if (a != null && !a.expired && riot.autoLoad) await riot.loadStore(data, catalog);
+  if (data.isRiotProfile && a != null && a.puuid == data.profileId && !a.expired && riot.autoLoad) await riot.loadStore(data, catalog);
 }
 
 class ValowishApp extends StatelessWidget {

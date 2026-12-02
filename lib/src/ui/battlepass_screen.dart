@@ -4,6 +4,7 @@ import '../data/game_content.dart';
 import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
 import 'icons.dart';
+import 'profiles.dart';
 import 'riot_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -23,11 +24,15 @@ class BattlePassScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final r = s.riot;
-      final a = r.active;
+      final a = riotLive(s) ? r.active : null;
       if (a == null) {
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: const [
-          ScreenTitle('Battle Pass', eyebrow: 'season progress'),
-          _SignInCard(text: 'Sign in with Riot to see your Battle Pass level, the next rewards and your weekly missions.'),
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+          const ScreenTitle('Battle Pass', eyebrow: 'season progress'),
+          s.data.isRiotProfile
+              ? _SignInCard(text: '${s.data.profileName} isn\'t signed in on this device. Sign in to see its Battle Pass.')
+              : r.accounts.isEmpty
+                  ? const _SignInCard(text: 'Sign in with Riot to see your Battle Pass level, the next rewards and your weekly missions.')
+                  : const _SignInCard(text: 'The Battle Pass belongs to a Riot profile. Switch to one to see it.', switchProfile: true),
         ]);
       }
       if (r.contractsState == null && !r.passBusy && r.passError == null && !a.expired) {
@@ -82,9 +87,9 @@ class BattlePassScreen extends StatelessWidget {
 }
 
 class _SignInCard extends StatelessWidget {
-  const _SignInCard({required this.text, this.again = false});
+  const _SignInCard({required this.text, this.again = false, this.switchProfile = false});
   final String text;
-  final bool again;
+  final bool again, switchProfile;
   @override
   Widget build(BuildContext context) => Panel(
         accent: VColors.red,
@@ -94,7 +99,9 @@ class _SignInCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(text, style: VText.b(14)),
           const SizedBox(height: 12),
-          FilledButton(onPressed: () => riotSignIn(context), child: Text(again ? 'SIGN IN AGAIN' : 'SIGN IN WITH RIOT')),
+          switchProfile
+              ? FilledButton(onPressed: () => showProfileSwitcher(context), child: const Text('SWITCH PROFILE'))
+              : FilledButton(onPressed: () => riotSignIn(context, newAccount: !again), child: Text(again ? 'SIGN IN AGAIN' : 'SIGN IN WITH RIOT')),
         ]),
       );
 }

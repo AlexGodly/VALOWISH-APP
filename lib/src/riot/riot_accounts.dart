@@ -145,6 +145,13 @@ class RiotAccounts extends ChangeNotifier {
         if (!listEquals(ids, data.storeSlots.where((x) => x.isNotEmpty).toList())) data.setTodayItems(ids);
       }
       if (useRealVp && wallet != null && data.vp != wallet!.vp) data.setVp(wallet!.vp);
+      // A Riot profile's Locker is automatic: it follows the skins this account owns.
+      if (data.profileId == a.puuid) {
+        try {
+          final levels = await client.ownedSkinLevels(a);
+          data.setOwnedSkins({for (final l in levels) catalog.skinForLevel(l)}.whereType<String>().toList());
+        } catch (_) {}
+      }
       return ids.isEmpty ? 'Riot returned your store, but the skin catalog doesn\'t know these offers yet. Refresh the catalog in Settings.' : null;
     } on RiotException catch (e) {
       error = e.message;
