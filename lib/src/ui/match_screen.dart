@@ -223,7 +223,9 @@ class _TeamBlock extends StatelessWidget {
         ]),
         const SizedBox(height: 6),
         for (final pl in players)
-          Container(
+          InkWell(
+            onTap: pl.name.isEmpty || pl.puuid == me ? null : () => openTracker(pl.name, pl.tag),
+            child: Container(
             margin: const EdgeInsets.only(bottom: 4),
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
             color: pl.puuid == me ? VColors.red.withValues(alpha: 0.10) : Colors.transparent,
@@ -249,7 +251,7 @@ class _TeamBlock extends StatelessWidget {
               SizedBox(width: 64, child: Text('${pl.kills}/${pl.deaths}/${pl.assists}', textAlign: TextAlign.right, style: VText.d(15, weight: FontWeight.w700))),
               SizedBox(width: 44, child: Text('${pl.acs.round()}', textAlign: TextAlign.right, style: VText.m(11))),
             ]),
-          ),
+          )),
       ]),
     );
   }

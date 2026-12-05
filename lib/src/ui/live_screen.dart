@@ -339,7 +339,10 @@ class _PlayerRow extends StatelessWidget {
       if (player.level > 0 && !player.hideLevel) 'LVL ${player.level}',
     ].join(' · ');
     final g = group;
-    return Container(
+    final canTrack = !me && !hidden && player.name.isNotEmpty;
+    return InkWell(
+      onTap: canTrack ? () => openTracker(player.name, player.tag) : null,
+      child: Container(
       height: 62,
       decoration: ShapeDecoration(
         shape: cutShape(cut: 9, side: BorderSide(color: (color ?? VColors.line).withValues(alpha: color == null ? 1 : 0.6))),
@@ -382,7 +385,7 @@ class _PlayerRow extends StatelessWidget {
         ),
         const SizedBox(width: 6),
       ]),
-    );
+    ));
   }
 }
 

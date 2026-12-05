@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/app_data.dart';
 import '../data/catalog.dart';
@@ -325,4 +326,11 @@ Future<String?> askText(BuildContext context, {required String title, String ini
     ),
   );
   return r;
+}
+
+/// Opens a player's tracker.gg page in the browser (VALOWISH doesn't read tracker.gg itself).
+Future<void> openTracker(String name, String tag) async {
+  if (name.isEmpty) return;
+  final id = Uri.encodeComponent(tag.isEmpty ? name : '$name#$tag');
+  await launchUrl(Uri.parse('https://tracker.gg/valorant/profile/riot/$id/overview'), mode: LaunchMode.externalApplication);
 }
