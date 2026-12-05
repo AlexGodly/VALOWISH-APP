@@ -90,7 +90,10 @@ class RiotAccounts extends ChangeNotifier {
   Future<RiotAccount> fresh(RiotAccount a) {
     final cur = byId(a.puuid) ?? a;
     if (!cur.expired || !cur.staysSignedIn) return Future.value(cur);
-    return _renewing[cur.puuid] ??= _renew(cur).whenComplete(() => _renewing.remove(cur.puuid));
+    // (The callback must not return the removed future: whenComplete would wait for itself.)
+    return _renewing[cur.puuid] ??= _renew(cur).whenComplete(() {
+      _renewing.remove(cur.puuid);
+    });
   }
 
   Future<RiotAccount> _renew(RiotAccount a) async {
