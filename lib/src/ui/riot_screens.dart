@@ -1,20 +1,17 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../riot/riot_client.dart';
+import '../riot/riot_web_auth.dart';
 import 'profiles.dart';
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Riot's login page can be shown inside the app on Android, iOS and Mac.
-bool get inAppRiotLogin => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+/// Riot's login page can be shown inside the app on Android, iOS, Mac and Windows.
+bool get inAppRiotLogin => riotWebViewSupported;
 
 String _left(int seconds) {
   final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60;
@@ -34,7 +31,7 @@ Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
     if (url == null || url.isEmpty) return;
     if (url != _kSignedIn) {
       showAppToast('Signing in…');
-      final err = await s.riot.addFromRedirect(url);
+      final err = await s.riot.addFromRedirect(url, cookies: await readRiotCookies());
       if (err != null) {
         showAppToast(err);
         return;
@@ -188,8 +185,7 @@ class RiotLoginPage extends StatefulWidget {
 }
 
 class _RiotLoginPageState extends State<RiotLoginPage> {
-  WebViewController? _c;
-  bool _done = false, _loading = true;
+  bool _done = false, _loading = true, _ready = false;
 
   @override
   void initState() {
@@ -198,43 +194,31 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
   }
 
   Future<void> _start() async {
-    if (widget.clearCookies) {
-      try {
-        await WebViewCookieManager().clearCookies();
-      } catch (_) {}
-    }
-    final c = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.white)
-      ..setNavigationDelegate(NavigationDelegate(
-        onNavigationRequest: (req) {
-          if (_check(req.url)) return NavigationDecision.prevent;
-          return NavigationDecision.navigate;
-        },
-        onUrlChange: (ch) => _check(ch.url ?? ''),
-        onPageStarted: (u) => _check(u),
-        onPageFinished: (u) {
-          _check(u);
+    if (widget.clearCookies) await clearRiotCookies();
+    if (mounted) setState(() => _ready = true);
+  }
+
+  Widget _view() => InAppWebView(
+        initialUrlRequest: URLRequest(url: WebUri(kRiotLoginUrl)),
+        initialSettings: InAppWebViewSettings(
+          javaScriptEnabled: true,
+          useShouldOverrideUrlLoading: true,
+          transparentBackground: false,
+          // Android: hybrid composition draws the page reliably (others show black on some phones).
+          useHybridComposition: true,
+        ),
+        shouldOverrideUrlLoading: (c, action) async =>
+            _check(action.request.url?.toString() ?? '') ? NavigationActionPolicy.CANCEL : NavigationActionPolicy.ALLOW,
+        onLoadStart: (c, u) => _check(u?.toString() ?? ''),
+        onUpdateVisitedHistory: (c, u, _) => _check(u?.toString() ?? ''),
+        onLoadStop: (c, u) {
+          _check(u?.toString() ?? '');
           if (mounted) setState(() => _loading = false);
         },
-      ))
-      ..loadRequest(Uri.parse(kRiotLoginUrl));
-    if (mounted) setState(() => _c = c);
-  }
-
-  /// Android: hybrid composition draws the page reliably (the default mode shows
-  /// a black page on some phones).
-  Widget _view(WebViewController c) {
-    if (c.platform is AndroidWebViewController) {
-      return WebViewWidget.fromPlatformCreationParams(
-        params: AndroidWebViewWidgetCreationParams(controller: c.platform, displayWithHybridComposition: true),
       );
-    }
-    return WebViewWidget(controller: c);
-  }
 
   bool _check(String url) {
-    if (_done || !url.contains('playvalorant.com') || !url.contains('access_token=')) return false;
+    if (_done || !isRiotRedirect(url)) return false;
     _done = true;
     if (mounted) Navigator.of(context).pop(url);
     return true;
@@ -252,10 +236,11 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
           width: double.infinity,
           color: VColors.panel2,
           padding: const EdgeInsets.all(10),
-          child: const Text('This is Riot\'s own sign-in page. VALOWISH never sees your password.',
+          child: const Text('This is Riot\'s own sign-in page. VALOWISH never sees your password. '
+              'Tick STAY SIGNED IN on it and VALOWISH keeps you signed in from now on.',
               style: TextStyle(fontSize: 12, color: VColors.muted)),
         ),
-        Expanded(child: _c == null ? const Center(child: CircularProgressIndicator()) : _view(_c!)),
+        Expanded(child: _ready ? _view() : const Center(child: CircularProgressIndicator())),
         SafeArea(
           top: false,
           child: TextButton(
@@ -288,7 +273,8 @@ class RiotAccountsScreen extends StatelessWidget {
           const Panel(child: Muted(
             'Optional. Signing in lets VALOWISH fill in your daily store and Night Market, read your real VP and import the skins you own. '
             'It uses Riot\'s unofficial game endpoints (like other VALORANT companion apps), which Riot can change at any time. '
-            'Your Riot login stays on this device and is never synced. Logins last about an hour; after that, sign in again.',
+            'Your Riot login stays on this device and is never synced. Sign in once: VALOWISH renews the login by itself '
+            '(tick STAY SIGNED IN on Riot\'s page), until you remove the account or sign out of Riot everywhere.',
             size: 12,
           )),
           const SizedBox(height: 12),
@@ -306,10 +292,13 @@ class RiotAccountsScreen extends StatelessWidget {
                   onTap: () => activateProfile(s, a.puuid),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(a.riotId, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                    Muted('${a.region.toUpperCase()} · ${a.expired ? 'login expired' : 'signed in'}', size: 11),
+                    Muted('${a.region.toUpperCase()} · ${a.needsSignIn ? 'login expired' : a.staysSignedIn ? 'stays signed in' : 'signed in for now'}', size: 11),
                   ]),
                 )),
-                if (a.expired) TextButton(onPressed: () => riotSignIn(context), child: const Text('SIGN IN AGAIN')),
+                if (a.needsSignIn)
+                  TextButton(onPressed: () => riotSignIn(context), child: const Text('SIGN IN AGAIN'))
+                else if (!a.staysSignedIn && inAppRiotLogin)
+                  TextButton(onPressed: () => riotSignIn(context), child: const Text('KEEP ME SIGNED IN')),
                 IconButton(
                   tooltip: 'Remove from this device',
                   icon: const Icon(Icons.delete_outline, color: VColors.red),
@@ -419,7 +408,7 @@ class RiotStorePanel extends StatelessWidget {
             Muted([
               if (store != null) 'Store loaded · resets in ${_left(store.dailySecondsLeft - DateTime.now().difference(store.fetchedAt).inSeconds)}',
               if (r.wallet != null) '${vpText(r.wallet!.vp)} · ${r.wallet!.radianite} RP',
-              if (a.expired) 'Login expired',
+              if (a.needsSignIn) 'Login expired',
             ].join(' · '), size: 11),
           ])),
           if (r.accounts.length > 1)
@@ -432,7 +421,7 @@ class RiotStorePanel extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (a.expired)
+          if (a.needsSignIn)
             FilledButton(onPressed: r.busy ? null : () => riotSignIn(context), child: const Text('SIGN IN AGAIN'))
           else
             FilledButton.icon(

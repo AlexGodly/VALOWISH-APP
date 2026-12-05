@@ -32,7 +32,7 @@ class RiotProfileSection extends StatelessWidget {
     final s = AppScope.of(context);
     final r = s.riot;
     final a = r.active!;
-    if (r.rankInfo == null && !r.profileBusy && r.profileError == null && !a.expired) {
+    if (r.rankInfo == null && !r.profileBusy && r.profileError == null && !a.needsSignIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) => r.loadProfile(s.content));
     }
     final rank = r.profileFor == a.puuid ? r.rankInfo : null;
@@ -130,7 +130,7 @@ class _MatchRow extends StatelessWidget {
           height: 84,
           decoration: ShapeDecoration(
             shape: cutShape(cut: 10, side: BorderSide(color: color.withValues(alpha: 0.4))),
-            image: map != null && map.icon.isNotEmpty ? DecorationImage(image: NetworkImage(map.icon), fit: BoxFit.cover, opacity: 0.22) : null,
+            image: map != null && map.icon.isNotEmpty ? DecorationImage(image: ResizeImage(NetworkImage(map.icon), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.22) : null,
             gradient: LinearGradient(colors: [color.withValues(alpha: 0.22), VColors.panel2.withValues(alpha: 0.9)]),
           ),
           child: Row(children: [
@@ -184,7 +184,7 @@ class MatchScreen extends StatelessWidget {
         if (map != null && map.extra.isNotEmpty)
           ClipPath(
             clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
-            child: SizedBox(height: 140, child: Image.network(map.extra, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            child: SizedBox(height: 140, child: Image.network(map.extra, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
           ),
         const SizedBox(height: 12),
         Text('${queueName(match.queue)} · ${match.start.toLocal().toString().substring(0, 16)} · ${(match.lengthMs / 60000).round()} MIN', style: VText.m(11)),

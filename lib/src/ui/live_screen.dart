@@ -53,7 +53,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     final t = _t;
     if (t == null) return;
     final s = AppScope.of(context);
-    final on = widget.visible && _foreground && riotLive(s) && !(s.riot.active?.expired ?? true);
+    final on = widget.visible && _foreground && riotLive(s) && !(s.riot.active?.needsSignIn ?? true);
     if (on) {
       t.start();
     } else {
@@ -104,12 +104,12 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             child: ListView(padding: pad, children: [
               ScreenTitle('Live', eyebrow: 'party detector · ${a.riotId}', trailing: IconButton(
                 tooltip: 'Check now',
-                onPressed: a.expired ? null : t.refresh,
+                onPressed: a.needsSignIn ? null : t.refresh,
                 icon: const Icon(Icons.refresh, color: VColors.muted),
               )),
-              _StatusBar(tracker: t, expired: a.expired),
+              _StatusBar(tracker: t, expired: a.needsSignIn),
               const SizedBox(height: 12),
-              if (a.expired)
+              if (a.needsSignIn)
                 Panel(
                   accent: VColors.amber,
                   child: Row(children: [
@@ -120,7 +120,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                 )
               else if (t.error != null)
                 Panel(accent: VColors.amber, padding: const EdgeInsets.all(12), child: Text(t.error!, style: VText.b(13, color: VColors.amber))),
-              if (m == null && !a.expired) ...[
+              if (m == null && !a.needsSignIn) ...[
                 if (t.finishedMatchId.isNotEmpty) ...[
                   _Finished(id: t.finishedMatchId, me: a.puuid),
                   const SizedBox(height: 12),
@@ -284,7 +284,7 @@ class _MapBanner extends StatelessWidget {
         height: 96,
         decoration: ShapeDecoration(
           shape: cutShape(cut: 14, side: const BorderSide(color: VColors.line)),
-          image: image.isEmpty ? null : DecorationImage(image: NetworkImage(image), fit: BoxFit.cover, opacity: 0.45),
+          image: image.isEmpty ? null : DecorationImage(image: ResizeImage(NetworkImage(image), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.45),
           gradient: const LinearGradient(colors: [VColors.panel, VColors.panel2]),
         ),
         padding: const EdgeInsets.all(14),

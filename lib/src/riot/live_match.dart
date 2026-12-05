@@ -118,17 +118,19 @@ class RiotBusyException implements Exception {
 extension RiotLive on RiotClient {
   String _glz(RiotAccount a) => 'https://glz-${a.region}-1.${a.shard}.a.pvp.net';
 
-  Future<Map<String, String>> _liveHeaders(RiotAccount a) async => {
-        'Authorization': 'Bearer ${a.accessToken}',
+  Future<Map<String, String>> _liveHeaders(RiotAccount a) async {
+    a = await fresh(a);
+    return {
+      'Authorization': 'Bearer ${a.accessToken}',
         'X-Riot-Entitlements-JWT': a.entitlementsToken,
         'X-Riot-ClientPlatform': kRiotClientPlatform,
         'X-Riot-ClientVersion': await clientVersion(),
         'Content-Type': 'application/json',
-      };
+    };
+  }
 
   /// GET that answers null for 404 (not in a match / no party).
   Future<dynamic> _maybe(RiotAccount a, String url) async {
-    if (a.expired) throw RiotException('Your Riot login for ${a.riotId} expired. Sign in again.', expired: true);
     final r = await httpClient.get(Uri.parse(url), headers: await _liveHeaders(a));
     if (r.statusCode == 404) return null;
     if (r.statusCode == 429) throw RiotBusyException();
@@ -276,7 +278,7 @@ class LiveTracker extends ChangeNotifier {
     if (_tick) return;
     final a = riot.active;
     if (a == null) return;
-    if (a.expired) {
+    if (a.needsSignIn) {
       error = 'Your Riot login for ${a.riotId} expired. Sign in again to follow your games.';
       notifyListeners();
       return;

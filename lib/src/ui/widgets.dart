@@ -137,7 +137,9 @@ class Art extends StatelessWidget {
     if (item.icon.isEmpty) return fallback;
     return SizedBox(
       height: height,
+      // Decoded at the size it's shown, not the full artwork: long lists stay light on memory.
       child: Image.network(item.icon, fit: fit, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => fallback,
+          cacheHeight: (height * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 1024),
           loadingBuilder: (c, child, p) => p == null ? child : SizedBox(height: height, child: const Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))))),
     );
   }

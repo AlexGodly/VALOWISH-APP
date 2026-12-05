@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../platform/crash_log.dart';
+
 import 'battlepass_screen.dart';
 import 'collection_screen.dart';
 import 'icons.dart';
@@ -33,7 +35,23 @@ class _HomeShellState extends State<HomeShell> {
   ];
   List<Widget> get _pages => [const StoreScreen(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const PlanScreen(), const ProfileScreen()];
 
-  void _go(int i) => setState(() => index = i);
+  void _go(int i) {
+    CrashLog.instance.setScreen(_tabs[i].$2);
+    setState(() => index = i);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    CrashLog.instance.setScreen(_tabs[index].$2);
+    final crash = CrashLog.instance.lastSessionCrash;
+    if (crash != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        showAppToast('VALOWISH closed unexpectedly last time. A crash report is saved in Settings → Crash reports.');
+        CrashLog.instance.lastSessionCrash = null;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

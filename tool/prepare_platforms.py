@@ -208,7 +208,7 @@ def linux_window(text):
 # ---- Icons ----
 
 def icons():
-    # The website's own logo: favicon.svg (rounded tile) and valowish-mark.svg (the V insignia).
+    # The website's own logo: favicon.svg (rounded tile) and valowish-mark.svg (the W insignia).
     rounded = Image.open(BRAND / "valowish-icon-1024.png").convert("RGBA")
     square = Image.open(BRAND / "valowish-square-1024.png").convert("RGB")
     foreground = Image.open(BRAND / "valowish-adaptive-foreground-432.png").convert("RGBA")

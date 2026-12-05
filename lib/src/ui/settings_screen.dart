@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../platform/crash_log.dart';
 import '../platform/notifications.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -80,6 +82,25 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 16),
+          const Eyebrow('crash reports'),
+          const SizedBox(height: 6),
+          ListenableBuilder(
+            listenable: CrashLog.instance,
+            builder: (context, _) {
+              final n = CrashLog.instance.entries.length;
+              return Panel(child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(n == 0 ? 'No crashes recorded' : '$n report${n == 1 ? '' : 's'} on this device', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const Muted('Kept only on this device. Copy one into a bug report if VALOWISH misbehaves.', size: 11),
+                ])),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CrashReportsScreen())),
+                  child: const Text('VIEW'),
+                ),
+              ]));
+            },
+          ),
+          const SizedBox(height: 16),
           const Eyebrow('about'),
           const SizedBox(height: 6),
           Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -99,6 +120,75 @@ class SettingsScreen extends StatelessWidget {
           const Center(child: Text('ALEX GODLY', style: TextStyle(color: VColors.muted, fontSize: 10, letterSpacing: 3))),
         ]);
       }),
+    );
+  }
+}
+
+class CrashReportsScreen extends StatelessWidget {
+  const CrashReportsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: CrashLog.instance,
+      builder: (context, _) {
+        final log = CrashLog.instance;
+        return Scaffold(
+          appBar: AppBar(title: const Text('CRASH REPORTS'), actions: [
+            if (log.entries.isNotEmpty)
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: log.entries.map((e) => e.report()).join('\n\n────────\n\n')));
+                  if (context.mounted) toast(context, 'All reports copied');
+                },
+                child: const Text('COPY ALL'),
+              ),
+            if (log.entries.isNotEmpty)
+              IconButton(
+                tooltip: 'Clear',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  if (await confirm(context, title: 'CLEAR CRASH REPORTS?', ok: 'CLEAR', message: 'Deletes every saved report on this device.')) log.clear();
+                },
+              ),
+          ]),
+          body: log.entries.isEmpty
+              ? const Center(child: Muted('Nothing here. VALOWISH has not crashed on this device since 1.5.'))
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  itemCount: log.entries.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, i) {
+                    final e = log.entries[i];
+                    return Panel(
+                      accent: e.closed ? VColors.red : VColors.amber,
+                      child: Theme(
+                        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          title: Text(e.closed ? 'CLOSED UNEXPECTEDLY' : 'ERROR', style: VText.d(16, weight: FontWeight.w900, color: e.closed ? VColors.red : VColors.amber)),
+                          subtitle: Muted('${e.at.toLocal().toString().substring(0, 16)} · ${e.version}${e.screen.isEmpty ? '' : ' · ${e.screen}'}\n${e.message}', size: 11),
+                          children: [
+                            Align(alignment: Alignment.centerLeft, child: SelectableText(e.report(), style: VText.m(10, color: VColors.text))),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: () async {
+                                  await Clipboard.setData(ClipboardData(text: e.report()));
+                                  if (context.mounted) toast(context, 'Report copied');
+                                },
+                                icon: const Icon(Icons.copy, size: 16),
+                                label: const Text('COPY'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        );
+      },
     );
   }
 }

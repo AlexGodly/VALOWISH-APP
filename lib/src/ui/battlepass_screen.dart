@@ -35,7 +35,7 @@ class BattlePassScreen extends StatelessWidget {
                   : const _SignInCard(text: 'The Battle Pass belongs to a Riot profile. Switch to one to see it.', switchProfile: true),
         ]);
       }
-      if (r.contractsState == null && !r.passBusy && r.passError == null && !a.expired) {
+      if (r.contractsState == null && !r.passBusy && r.passError == null && !a.needsSignIn) {
         WidgetsBinding.instance.addPostFrameCallback((_) => r.loadBattlePass(s.content));
       }
       final st = r.profileFor == a.puuid ? r.contractsState : null;
@@ -62,7 +62,7 @@ class BattlePassScreen extends StatelessWidget {
                   Text('ACT ENDS IN', style: VText.m(10)),
                   Text(_timeLeft(act!.actEnd), style: VText.d(22, color: VColors.red, weight: FontWeight.w800)),
                 ])),
-          if (a.expired)
+          if (a.needsSignIn)
             _SignInCard(text: 'Your Riot login for ${a.riotId} expired.', again: true)
           else if (r.passError != null)
             Panel(accent: VColors.amber, child: Text(r.passError!, style: VText.b(13, color: VColors.amber)))

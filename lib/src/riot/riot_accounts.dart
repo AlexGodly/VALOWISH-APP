@@ -10,9 +10,20 @@ import 'riot_client.dart';
 
 /// Your Riot accounts on this device (as many as you like). Tokens stay here and
 /// are never synced to the VALOWISH cloud.
+/// Renews a login in a hidden copy of Riot's login page (where the platform has one).
+/// Answers Riot's redirect address and the cookies after it, or null.
+typedef RiotWebReauth = Future<({String url, String cookies})?> Function(String cookies);
+
 class RiotAccounts extends ChangeNotifier {
-  RiotAccounts({RiotClient? client}) : client = client ?? RiotClient();
+  RiotAccounts({RiotClient? client}) : client = client ?? RiotClient() {
+    this.client.refresher = fresh;
+  }
   final RiotClient client;
+
+  /// Set by the app on platforms with an embedded browser; the fallback when
+  /// renewing over plain HTTP doesn't work.
+  RiotWebReauth? webReauth;
+  final Map<String, Future<RiotAccount>> _renewing = {};
   static const _key = 'valowish_riot_accounts_v1', _activeKey = 'valowish_riot_active_v1', _optionsKey = 'valowish_riot_options_v1';
 
   SharedPreferences? _prefs;
@@ -67,13 +78,68 @@ class RiotAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
+  RiotAccount? byId(String puuid) {
+    for (final a in accounts) {
+      if (a.puuid == puuid) return a;
+    }
+    return null;
+  }
+
+  /// The account with a token that is still good, renewing it with Riot's
+  /// sign-in cookies when its hour is up. Several callers share one renewal.
+  Future<RiotAccount> fresh(RiotAccount a) {
+    final cur = byId(a.puuid) ?? a;
+    if (!cur.expired || !cur.staysSignedIn) return Future.value(cur);
+    return _renewing[cur.puuid] ??= _renew(cur).whenComplete(() => _renewing.remove(cur.puuid));
+  }
+
+  Future<RiotAccount> _renew(RiotAccount a) async {
+    RiotAccount? next;
+    var signedOut = false;
+    try {
+      next = await client.reauth(a);
+    } on RiotException catch (e) {
+      signedOut = e.expired;
+    } catch (_) {}
+    final web = webReauth;
+    if (next == null && web != null) {
+      try {
+        final r = await web(a.cookies);
+        if (r != null) {
+          next = await client.withTokens(a, r.url, r.cookies);
+          signedOut = false;
+        }
+      } catch (_) {}
+    }
+    if (next == null) {
+      // Riot ended this session (signed out elsewhere, password changed, a month unused).
+      if (signedOut) _replace(a.copyWith(cookies: ''));
+      return byId(a.puuid) ?? a;
+    }
+    _replace(next);
+    return next;
+  }
+
+  void _replace(RiotAccount a) {
+    accounts = [for (final x in accounts) x.puuid == a.puuid ? a : x];
+    _persist();
+    notifyListeners();
+  }
+
+  /// Renews the active login now if it can (used when the app opens).
+  Future<void> renewActive() async {
+    final a = active;
+    if (a != null && a.expired && a.staysSignedIn) await fresh(a);
+  }
+
   /// Finishes a sign-in from Riot's redirect address; adds or refreshes that account.
-  Future<String?> addFromRedirect(String url) async {
+  /// [cookies]: Riot's sign-in cookies when the app could read them, so the login lasts.
+  Future<String?> addFromRedirect(String url, {String cookies = ''}) async {
     busy = true;
     error = null;
     notifyListeners();
     try {
-      final a = await client.finishLogin(url.trim());
+      final a = await client.finishLogin(url.trim(), cookies: cookies);
       accounts = [a, ...accounts.where((x) => x.puuid != a.puuid)];
       activeId = a.puuid;
       profileFor = '';
@@ -113,7 +179,7 @@ class RiotAccounts extends ChangeNotifier {
   Future<String?> loadStore(AppData data, Catalog catalog) async {
     final a = active;
     if (a == null) return 'Add a Riot account first.';
-    if (a.expired) {
+    if (a.needsSignIn) {
       error = 'Your Riot login for ${a.riotId} expired. Sign in again.';
       notifyListeners();
       return error;
@@ -197,7 +263,7 @@ class RiotAccounts extends ChangeNotifier {
     if (a == null || profileBusy) return;
     _resetFor(a);
     if (!force && rankInfo != null && matches.isNotEmpty) return;
-    if (a.expired) {
+    if (a.needsSignIn) {
       profileError = 'Your Riot login for ${a.riotId} expired. Sign in again.';
       notifyListeners();
       return;
@@ -241,7 +307,7 @@ class RiotAccounts extends ChangeNotifier {
     if (a == null || passBusy) return;
     _resetFor(a);
     if (!force && contractsState != null) return;
-    if (a.expired) {
+    if (a.needsSignIn) {
       passError = 'Your Riot login for ${a.riotId} expired. Sign in again.';
       notifyListeners();
       return;

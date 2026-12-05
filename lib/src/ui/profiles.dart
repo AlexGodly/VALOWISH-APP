@@ -13,7 +13,7 @@ Future<void> activateProfile(AppScope s, String id) async {
   if (s.riot.accounts.any((a) => a.puuid == id)) {
     await s.riot.switchTo(id);
     final a = s.riot.active;
-    if (a != null && !a.expired && s.riot.autoLoad) await s.riot.loadStore(s.data, s.catalog);
+    if (a != null && !a.needsSignIn && s.riot.autoLoad) await s.riot.loadStore(s.data, s.catalog);
   }
 }
 

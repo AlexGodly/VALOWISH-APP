@@ -4,15 +4,21 @@ import 'src/data/app_data.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
+import 'src/platform/crash_log.dart';
 import 'src/platform/notifications.dart';
 import 'src/platform/updater.dart';
 import 'src/riot/riot_accounts.dart';
+import 'src/riot/riot_web_auth.dart';
 import 'src/ui/home_shell.dart';
 import 'src/ui/theme.dart';
 import 'src/ui/widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  CrashLog.instance.install();
+  await CrashLog.instance.init();
+  // Decoded artwork stays in memory; keep that bounded on phones with little RAM.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20;
   final data = AppData();
   await data.load();
   final catalog = Catalog();
@@ -26,6 +32,7 @@ Future<void> main() async {
   final cloud = CloudSync(data);
   if (cloudAvailable) cloud.attach();
   final riot = RiotAccounts();
+  if (riotWebViewSupported) riot.webReauth = webReauth;
   await riot.load();
   // Every Riot account signed in on this device has its own profile; the active profile picks the account.
   for (final a in riot.accounts) {
@@ -39,8 +46,9 @@ Future<void> main() async {
   updater.startup();
   await catalog.ensure('skins');
   // Your real store, if a Riot account is signed in and its login is still valid.
+  await riot.renewActive();
   final a = riot.active;
-  if (data.isRiotProfile && a != null && a.puuid == data.profileId && !a.expired && riot.autoLoad) await riot.loadStore(data, catalog);
+  if (data.isRiotProfile && a != null && a.puuid == data.profileId && !a.needsSignIn && riot.autoLoad) await riot.loadStore(data, catalog);
 }
 
 class ValowishApp extends StatelessWidget {
@@ -67,6 +75,7 @@ class ValowishApp extends StatelessWidget {
       child: MaterialApp(
         title: 'VALOWISH',
         navigatorKey: appNavigatorKey,
+        navigatorObservers: [CrashRouteObserver()],
         scaffoldMessengerKey: appMessengerKey,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),

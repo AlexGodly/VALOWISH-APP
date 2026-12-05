@@ -1,0 +1,196 @@
+// Crash recorder: keeps the last errors on this device (never uploaded) so a
+// crash can be looked at and sent along with a bug report.
+//
+// Two kinds of entries:
+//  * errors Dart sees (a screen failing to build, a request throwing);
+//  * "closed unexpectedly": the app was open in the foreground and the next
+//    launch finds it never got to close or go to the background. That is
+//    what a hard crash (or the system killing it for memory) looks like.
+// Each entry has the version, platform, the screen you were on and the last
+// things you did (breadcrumbs).
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config.dart';
+
+class CrashEntry {
+  CrashEntry({required this.at, required this.kind, required this.message, required this.stack, required this.screen,
+      required this.trail, required this.version, required this.platform});
+  final DateTime at;
+  final String kind; // 'error' | 'closed'
+  final String message, stack, screen, version, platform;
+  final List<String> trail;
+
+  bool get closed => kind == 'closed';
+
+  Map<String, dynamic> toJson() => {'at': at.toIso8601String(), 'kind': kind, 'message': message, 'stack': stack,
+        'screen': screen, 'trail': trail, 'version': version, 'platform': platform};
+  factory CrashEntry.fromJson(Map j) => CrashEntry(
+        at: DateTime.tryParse('${j['at']}') ?? DateTime.now(),
+        kind: '${j['kind'] ?? 'error'}',
+        message: '${j['message'] ?? ''}',
+        stack: '${j['stack'] ?? ''}',
+        screen: '${j['screen'] ?? ''}',
+        trail: [for (final t in (j['trail'] as List? ?? const [])) '$t'],
+        version: '${j['version'] ?? ''}',
+        platform: '${j['platform'] ?? ''}',
+      );
+
+  /// Plain text for a bug report.
+  String report() => [
+        'VALOWISH $version · $platform',
+        '${at.toLocal()}',
+        closed ? 'The app closed unexpectedly' : 'Error',
+        if (screen.isNotEmpty) 'Screen: $screen',
+        message,
+        if (stack.isNotEmpty) '\n$stack',
+        if (trail.isNotEmpty) '\nLast actions:\n${trail.map((t) => '  $t').join('\n')}',
+      ].join('\n');
+}
+
+class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
+  CrashLog._();
+  static final CrashLog instance = CrashLog._();
+
+  static const _key = 'valowish_crash_log_v1', _openKey = 'valowish_open_session_v1', _max = 30;
+  SharedPreferences? _prefs;
+  List<CrashEntry> entries = [];
+  final List<String> _trail = [];
+  String screen = '';
+
+  /// Set when the last session ended in a crash; the app mentions it once.
+  CrashEntry? lastSessionCrash;
+
+  String get _platform => kIsWeb ? 'web' : '${Platform.operatingSystem} ${Platform.operatingSystemVersion}';
+
+  Future<void> init() async {
+    _prefs = await SharedPreferences.getInstance();
+    try {
+      entries = [for (final j in (jsonDecode(_prefs!.getString(_key) ?? '[]') as List).whereType<Map>()) CrashEntry.fromJson(j)];
+    } catch (_) {
+      entries = [];
+    }
+    // The last session was still open in the foreground: it never closed normally.
+    final open = _prefs!.getString(_openKey);
+    if (open != null) {
+      try {
+        final j = jsonDecode(open) as Map;
+        final e = CrashEntry(
+          at: DateTime.tryParse('${j['at']}') ?? DateTime.now(),
+          kind: 'closed',
+          message: 'VALOWISH closed while it was open (a crash, or the system ended it).',
+          stack: '',
+          screen: '${j['screen'] ?? ''}',
+          trail: [for (final t in (j['trail'] as List? ?? const [])) '$t'],
+          version: '${j['version'] ?? kAppVersionLabel}',
+          platform: '${j['platform'] ?? _platform}',
+        );
+        _add(e);
+        lastSessionCrash = e;
+      } catch (_) {}
+    }
+    WidgetsBinding.instance.addObserver(this);
+    _markOpen(true);
+  }
+
+  /// Records what you're doing, so a crash report shows the steps before it.
+  void breadcrumb(String what) {
+    _trail.add('${_time(DateTime.now())} $what');
+    if (_trail.length > 25) _trail.removeAt(0);
+    _markOpen(true);
+  }
+
+  void setScreen(String name) {
+    if (screen == name) return;
+    screen = name;
+    breadcrumb('opened $name');
+  }
+
+  static String _time(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+
+  void _markOpen(bool open) {
+    final p = _prefs;
+    if (p == null) return;
+    if (open) {
+      p.setString(_openKey, jsonEncode({'at': DateTime.now().toIso8601String(), 'screen': screen, 'trail': _trail,
+          'version': kAppVersionLabel, 'platform': _platform}));
+    } else {
+      p.remove(_openKey);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // In the background the system may end the app at any time: that's not a crash.
+    _markOpen(state == AppLifecycleState.resumed);
+  }
+
+  void record(Object error, StackTrace? stack, {String? context}) {
+    final msg = '$error';
+    // Images that fail to download are expected (shown as "no artwork").
+    if (msg.contains('NetworkImageLoadException') || msg.contains('HttpException: Invalid statusCode')) return;
+    _add(CrashEntry(
+      at: DateTime.now(),
+      kind: 'error',
+      message: context == null ? msg : '$context: $msg',
+      stack: _shortStack(stack),
+      screen: screen,
+      trail: List.of(_trail),
+      version: kAppVersionLabel,
+      platform: _platform,
+    ));
+  }
+
+  static String _shortStack(StackTrace? s) {
+    if (s == null) return '';
+    final lines = '$s'.split('\n').where((l) => l.trim().isNotEmpty).toList();
+    return lines.take(18).join('\n');
+  }
+
+  void _add(CrashEntry e) {
+    // The same error over and over (e.g. every frame) is kept once.
+    if (entries.isNotEmpty && entries.first.message == e.message && e.at.difference(entries.first.at).inSeconds.abs() < 30) return;
+    entries = [e, ...entries].take(_max).toList();
+    _prefs?.setString(_key, jsonEncode([for (final x in entries) x.toJson()]));
+    notifyListeners();
+  }
+
+  void clear() {
+    entries = [];
+    lastSessionCrash = null;
+    _prefs?.remove(_key);
+    notifyListeners();
+  }
+
+  /// Hooks into Flutter so every uncaught error is recorded (and still printed).
+  void install() {
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) {
+      record(details.exception, details.stack, context: details.context?.toDescription());
+      if (previous != null) {
+        previous(details);
+      } else {
+        FlutterError.presentError(details);
+      }
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      record(error, stack);
+      return true; // handled: keep the app running
+    };
+  }
+}
+
+/// Follows which screen you're on (for crash reports).
+class CrashRouteObserver extends NavigatorObserver {
+  String _name(Route r) => r.settings.name ?? r.runtimeType.toString().replaceAll(RegExp(r'<.*>'), '');
+  @override
+  void didPush(Route route, Route? previousRoute) => CrashLog.instance.breadcrumb('open ${_name(route)}');
+  @override
+  void didPop(Route route, Route? previousRoute) => CrashLog.instance.breadcrumb('close ${_name(route)}');
+}

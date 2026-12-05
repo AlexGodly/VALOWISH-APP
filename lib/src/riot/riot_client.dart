@@ -37,24 +37,76 @@ class RiotException implements Exception {
 /// One signed-in Riot account on this device.
 class RiotAccount {
   RiotAccount({required this.puuid, required this.gameName, required this.tagLine, required this.region,
-      required this.accessToken, required this.idToken, required this.entitlementsToken, required this.expiresAt});
+      required this.accessToken, required this.idToken, required this.entitlementsToken, required this.expiresAt, this.cookies = ''});
   final String puuid, region, accessToken, idToken, entitlementsToken;
   final String gameName, tagLine;
   final int expiresAt;
 
+  /// Riot's sign-in cookies (ssid and friends) for auth.riotgames.com, as a Cookie header.
+  /// With them VALOWISH renews the hour-long login by itself, like Riot's own client.
+  final String cookies;
+
   String get riotId => tagLine.isEmpty ? gameName : '$gameName#$tagLine';
+
+  /// The current access token has run out (or will in the next minute).
   bool get expired => DateTime.now().millisecondsSinceEpoch > expiresAt - 60000;
+
+  /// VALOWISH can renew this login on its own.
+  bool get staysSignedIn => cookies.contains('ssid=');
+
+  /// Only a new sign-in helps: the token ran out and there is nothing to renew it with.
+  bool get needsSignIn => expired && !staysSignedIn;
 
   /// Game servers: NA, LATAM and BR share the NA shard.
   String get shard => const {'latam': 'na', 'br': 'na'}[region] ?? region;
   String get pd => 'https://pd.$shard.a.pvp.net';
 
+  RiotAccount copyWith({String? accessToken, String? idToken, String? entitlementsToken, int? expiresAt, String? cookies,
+          String? gameName, String? tagLine}) =>
+      RiotAccount(puuid: puuid, gameName: gameName ?? this.gameName, tagLine: tagLine ?? this.tagLine, region: region,
+          accessToken: accessToken ?? this.accessToken, idToken: idToken ?? this.idToken,
+          entitlementsToken: entitlementsToken ?? this.entitlementsToken, expiresAt: expiresAt ?? this.expiresAt,
+          cookies: cookies ?? this.cookies);
+
   Map<String, dynamic> toJson() => {'puuid': puuid, 'gameName': gameName, 'tagLine': tagLine, 'region': region,
-        'accessToken': accessToken, 'idToken': idToken, 'entitlementsToken': entitlementsToken, 'expiresAt': expiresAt};
+        'accessToken': accessToken, 'idToken': idToken, 'entitlementsToken': entitlementsToken, 'expiresAt': expiresAt,
+        'cookies': cookies};
   factory RiotAccount.fromJson(Map j) => RiotAccount(puuid: '${j['puuid']}', gameName: '${j['gameName'] ?? ''}',
       tagLine: '${j['tagLine'] ?? ''}', region: '${j['region'] ?? 'eu'}', accessToken: '${j['accessToken'] ?? ''}',
       idToken: '${j['idToken'] ?? ''}', entitlementsToken: '${j['entitlementsToken'] ?? ''}',
-      expiresAt: (j['expiresAt'] as num?)?.toInt() ?? 0);
+      expiresAt: (j['expiresAt'] as num?)?.toInt() ?? 0, cookies: '${j['cookies'] ?? ''}');
+}
+
+/// Cookie jar helpers for Riot's sign-in cookies ("a=1; b=2" strings).
+class RiotCookies {
+  static Map<String, String> parse(String jar) {
+    final out = <String, String>{};
+    for (final part in jar.split(';')) {
+      final i = part.indexOf('=');
+      if (i <= 0) continue;
+      final k = part.substring(0, i).trim(), v = part.substring(i + 1).trim();
+      if (k.isNotEmpty) out[k] = v;
+    }
+    return out;
+  }
+
+  static String join(Map<String, String> m) => [for (final e in m.entries) '${e.key}=${e.value}'].join('; ');
+
+  /// Applies Set-Cookie headers (one string, as package:http joins them) to a jar.
+  /// Expires dates hold commas, so cookies are found by "name=" at the start of each one.
+  static String merge(String jar, String? setCookie) {
+    if (setCookie == null || setCookie.isEmpty) return jar;
+    final m = parse(jar);
+    for (final c in RegExp(r'(?:^|,\s*)([A-Za-z0-9_\-]+)=([^;,]*)').allMatches(setCookie)) {
+      final k = c.group(1)!, v = c.group(2)!.trim();
+      if (v.isEmpty) {
+        m.remove(k);
+      } else {
+        m[k] = v;
+      }
+    }
+    return join(m);
+  }
 }
 
 class StoreOffer {
@@ -93,6 +145,18 @@ class RiotClient {
   http.Client get httpClient => _http;
   String? _clientVersion;
 
+  /// Renews a login whose hour is up (set by RiotAccounts). Answers the account with fresh tokens.
+  Future<RiotAccount> Function(RiotAccount)? refresher;
+
+  /// [a], or the same account with a fresh token when its hour is up and it can be renewed.
+  Future<RiotAccount> fresh(RiotAccount a) async {
+    if (!a.expired) return a;
+    if (refresher != null && a.staysSignedIn) a = await refresher!(a);
+    if (!a.expired) return a;
+    if (a.staysSignedIn) throw RiotException('Could not renew your Riot login for ${a.riotId}. Check your connection and try again.');
+    throw RiotException('Your Riot login for ${a.riotId} expired. Sign in again.', expired: true);
+  }
+
   /// Reads the tokens from the address Riot sends you back to after signing in.
   /// Accepts the whole address (any playvalorant.com language page), or just the part after #.
   static ({String access, String id, int expiresIn})? tokensFromRedirect(String url) {
@@ -121,12 +185,53 @@ class RiotClient {
     return r.body.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
   }
 
+  Future<String> _entitlements(String access) async {
+    final ent = await _json(await _http.post(Uri.parse('https://entitlements.auth.riotgames.com/api/token/v1'),
+        headers: {'Authorization': 'Bearer $access', 'Content-Type': 'application/json'}, body: '{}'), 'your entitlements') as Map;
+    return '${ent['entitlements_token'] ?? ''}';
+  }
+
+  /// Renews a login with Riot's sign-in cookies, the way Riot's own client does:
+  /// Riot answers the login page with a redirect that carries a new token.
+  /// Throws RiotException(expired: true) when Riot wants a real sign-in again.
+  Future<RiotAccount> reauth(RiotAccount a) async {
+    final req = http.Request('GET', Uri.parse(kRiotLoginUrl))
+      ..followRedirects = false
+      ..headers.addAll({
+        'Cookie': a.cookies,
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml',
+      });
+    final r = await _http.send(req);
+    await r.stream.drain<void>();
+    final location = r.headers['location'] ?? '';
+    final jar = RiotCookies.merge(a.cookies, r.headers['set-cookie']);
+    if (tokensFromRedirect(location) == null) {
+      if (r.statusCode >= 500 || r.statusCode == 429) throw RiotException('Riot answered ${r.statusCode} while renewing your login.');
+      throw RiotException('Riot wants you to sign in to ${a.riotId} again.', expired: true);
+    }
+    return withTokens(a, location, jar);
+  }
+
+  /// [a] with the tokens from a Riot redirect address (and its cookies, when known).
+  Future<RiotAccount> withTokens(RiotAccount a, String redirectUrl, String cookies) async {
+    final t = tokensFromRedirect(redirectUrl)!;
+    return a.copyWith(
+      accessToken: t.access,
+      idToken: t.id.isEmpty ? a.idToken : t.id,
+      entitlementsToken: await _entitlements(t.access),
+      expiresAt: DateTime.now().millisecondsSinceEpoch + t.expiresIn * 1000,
+      cookies: cookies.isEmpty ? a.cookies : cookies,
+    );
+  }
+
   /// Completes a sign-in: entitlement token, Riot ID and region.
-  Future<RiotAccount> finishLogin(String redirectUrl) async {
+  /// [cookies] are Riot's sign-in cookies, when the app could read them (so it stays signed in).
+  Future<RiotAccount> finishLogin(String redirectUrl, {String cookies = ''}) async {
     final t = tokensFromRedirect(redirectUrl);
     if (t == null) throw RiotException('That address has no Riot login in it. Copy the whole address after signing in.');
     final auth = {'Authorization': 'Bearer ${t.access}', 'Content-Type': 'application/json'};
-    final ent = await _json(await _http.post(Uri.parse('https://entitlements.auth.riotgames.com/api/token/v1'), headers: auth, body: '{}'), 'your entitlements') as Map;
+    final entitlements = await _entitlements(t.access);
     final info = await _json(await _http.get(Uri.parse('https://auth.riotgames.com/userinfo'), headers: auth), 'your account') as Map;
     var region = 'eu';
     try {
@@ -142,8 +247,9 @@ class RiotClient {
       region: region,
       accessToken: t.access,
       idToken: t.id,
-      entitlementsToken: '${ent['entitlements_token'] ?? ''}',
+      entitlementsToken: entitlements,
       expiresAt: DateTime.now().millisecondsSinceEpoch + t.expiresIn * 1000,
+      cookies: cookies,
     );
   }
 
@@ -159,7 +265,7 @@ class RiotClient {
   }
 
   Future<Map<String, String>> _headers(RiotAccount a) async {
-    if (a.expired) throw RiotException('Your Riot login for ${a.riotId} expired. Sign in again.', expired: true);
+    a = await fresh(a);
     return {
       'Authorization': 'Bearer ${a.accessToken}',
       'X-Riot-Entitlements-JWT': a.entitlementsToken,
