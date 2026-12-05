@@ -68,7 +68,7 @@ class _SkinPickerState extends State<_SkinPicker> {
                               const SizedBox(width: 12),
                               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(x.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                                Muted('${x.weapon} · ${x.edition.isEmpty ? '—' : x.edition} · ${vpText(priceOf(s.data, x))}', size: 11),
+                                Muted('${x.weapon} · ${x.edition.isEmpty ? '—' : x.edition} · ${priceLabel(s.data, x)}', size: 11),
                               ])),
                               if (wanted) const Icon(Icons.favorite, color: VColors.red, size: 18),
                               if (s.data.owned.contains(x.id)) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.check_circle, color: Color(0xFF508A87), size: 18)),

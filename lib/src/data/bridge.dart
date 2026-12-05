@@ -1,17 +1,24 @@
 import '../engine/engine.dart';
 import 'app_data.dart';
 import 'catalog.dart';
+import 'prices.dart';
 
-/// The website's simPrice(): your own price first, then the edition price, then 1,275 VP.
-num? priceOf(AppData d, Item it) {
+/// Your own price for [it], if you set one.
+num? customPriceOf(AppData d, Item it) {
   final custom = d.prices[it.id];
   final n = custom is num ? custom : num.tryParse('${custom ?? ''}');
-  if (custom != null && n != null && n.isFinite && n >= 0) return n;
-  if (it.kind == 'skins') {
-    final r = d.rarityPrices[it.edition];
-    return r is num ? r : 1275;
-  }
-  return null;
+  return custom != null && n != null && n.isFinite && n >= 0 ? n : null;
+}
+
+/// The real price: your own, then Riot's, then op.gg's. Null when nobody knows
+/// it (shown as "Price unknown" and left out of totals) — never a guess.
+num? priceOf(AppData d, Item it) => customPriceOf(d, it) ?? PriceBook.instance.price(it.id);
+
+/// Price text for a card: "1,775 VP", "Not sold" or "Price unknown".
+String priceLabel(AppData d, Item it) {
+  final p = priceOf(d, it);
+  if (p != null) return '${fmt(p)} VP';
+  return PriceBook.instance.state(it) == PriceState.notSold ? 'Not sold' : 'Price unknown';
 }
 
 String skinCollection(Item it) {

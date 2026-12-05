@@ -155,7 +155,7 @@ class _PriorityList extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                Muted('${it.weapon} · ${vpText(priceOf(d, it))}${d.tiers[ids[i]] != null ? ' · ${d.tiers[ids[i]]!.toUpperCase()}' : ''}', size: 11),
+                Muted('${it.weapon} · ${priceLabel(d, it)}${d.tiers[ids[i]] != null ? ' · ${d.tiers[ids[i]]!.toUpperCase()}' : ''}', size: 11),
               ])),
               const Icon(Icons.drag_handle, color: VColors.muted),
             ])),

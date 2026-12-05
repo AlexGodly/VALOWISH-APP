@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/app_data.dart';
 import '../data/catalog.dart';
 import '../data/game_content.dart';
+import '../data/prices.dart';
 import 'riot_client.dart';
 
 /// Your Riot accounts on this device (as many as you like). Tokens stay here and
@@ -194,6 +195,7 @@ class RiotAccounts extends ChangeNotifier {
       await catalog.ensure('skins');
       final s = await client.storefront(a);
       store = s;
+      await refreshPrices(catalog);
       storeFor = a.puuid;
       try {
         wallet = await client.wallet(a);
@@ -201,16 +203,16 @@ class RiotAccounts extends ChangeNotifier {
         wallet = null;
       }
       final ids = <String>[];
-      final prices = <String, num>{};
       for (final o in s.daily) {
         final skin = catalog.skinForLevel(o.itemId);
         if (skin == null) continue;
         ids.add(skin);
-        if (o.cost > 0) prices[skin] = o.cost;
+        // Today's offers are Riot's prices too (a skin new since the last price list).
+        if (o.cost > 0 && PriceBook.instance.riot[skin] != o.cost) {
+          PriceBook.instance.setRiot({...PriceBook.instance.riot, skin: o.cost}, {...PriceBook.instance.rotation, skin});
+        }
       }
       if (ids.isNotEmpty) {
-        final changed = prices.entries.where((e) => data.prices[e.key] != e.value);
-        if (changed.isNotEmpty) data.setPrices(Map.fromEntries(changed));
         if (!listEquals(ids, data.storeSlots.where((x) => x.isNotEmpty).toList())) data.setTodayItems(ids);
       }
       if (useRealVp && wallet != null && data.vp != wallet!.vp) data.setVp(wallet!.vp);
@@ -231,6 +233,35 @@ class RiotAccounts extends ChangeNotifier {
     } finally {
       busy = false;
       notifyListeners();
+    }
+  }
+
+  /// Riot's price list (once a day, with any signed-in account): real prices and
+  /// which skins the daily store can sell.
+  Future<void> refreshPrices(Catalog catalog, {bool force = false}) async {
+    final a = active;
+    final book = PriceBook.instance;
+    await book.load();
+    if (a == null || a.needsSignIn || (!force && !book.riotStale)) return;
+    try {
+      await catalog.ensure('skins');
+      final list = await client.offers(a);
+      final prices = <String, int>{};
+      final rotation = <String>{};
+      for (final o in list) {
+        if (o.cost <= 0) continue;
+        if (o.kind == 'skins') {
+          final skin = catalog.skinForLevel(o.item);
+          if (skin == null) continue;
+          prices[skin] = o.cost;
+          rotation.add(skin);
+        } else if (o.kind.isNotEmpty) {
+          prices['${o.kind}:${o.item}'] = o.cost;
+        }
+      }
+      book.setRiot(prices, rotation);
+    } catch (e) {
+      debugPrint('Riot price list unavailable: $e');
     }
   }
 

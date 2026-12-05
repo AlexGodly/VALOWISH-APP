@@ -18,6 +18,25 @@ const String kVpCurrency = '85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741';
 const String kRadianiteCurrency = 'e59aa87c-4cbf-517a-5983-6e81511be9b7';
 const String kKingdomCurrency = '85ca954a-41f2-ce94-9b45-8ca3dd39a00d';
 const String kSkinLevelType = 'e7c63390-eda7-46e0-bb7a-a6abdacd2433';
+const String kSkinChromaType = '3ad1b2b2-acdb-4524-852f-954a76ddae0a';
+
+/// Riot item types → VALOWISH id prefixes (same as the website).
+const Map<String, String> kRiotItemKinds = {
+  kSkinLevelType: 'skins',
+  'dd3bf334-87f3-40bd-b043-682a57a8dc3a': 'buddies',
+  'd5f120f8-ff8c-4aac-92ea-f2b5acbe9475': 'sprays',
+  '3f296c07-64c3-494c-923b-fe692a4fa1bd': 'playercards',
+  'de7caa6b-adf7-4588-bbd1-143831e786c6': 'playertitles',
+  '03a572de-4234-31ed-d344-ababa488f981': 'flex',
+};
+
+/// One thing Riot sells: what it is and its VP price.
+class RiotOffer {
+  RiotOffer(this.type, this.item, this.cost);
+  final String type, item;
+  final int cost;
+  String get kind => kRiotItemKinds[type] ?? '';
+}
 
 final String kRiotClientPlatform = base64.encode(utf8.encode(jsonEncode({
   'platformType': 'PC',
@@ -317,6 +336,17 @@ class RiotClient {
     final b = (j['Balances'] as Map?) ?? const {};
     int v(String k) => (b[k] as num?)?.toInt() ?? 0;
     return Wallet(v(kVpCurrency), v(kRadianiteCurrency), v(kKingdomCurrency));
+  }
+
+  /// Everything the store can sell, with Riot's real prices. The skins in it are
+  /// the ones the daily store rotates through.
+  Future<List<RiotOffer>> offers(RiotAccount a) async {
+    final j = await _json(await _http.get(Uri.parse('${a.pd}/store/v1/offers/'), headers: await _headers(a)), 'the price list') as Map;
+    return [
+      for (final o in (j['Offers'] as List? ?? const []).whereType<Map>())
+        for (final r in (o['Rewards'] as List? ?? const []).whereType<Map>().take(1))
+          RiotOffer('${r['ItemTypeID']}'.toLowerCase(), '${r['ItemID']}'.toLowerCase(), _cost(o['Cost'])),
+    ];
   }
 
   /// Skin levels you own (map them to skins with the catalog).

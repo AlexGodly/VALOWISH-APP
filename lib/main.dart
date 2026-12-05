@@ -4,6 +4,7 @@ import 'src/data/app_data.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
+import 'src/data/prices.dart';
 import 'src/platform/crash_log.dart';
 import 'src/platform/notifications.dart';
 import 'src/platform/updater.dart';
@@ -21,6 +22,7 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20;
   final data = AppData();
   await data.load();
+  await PriceBook.instance.load();
   final catalog = Catalog();
   var cloudAvailable = true;
   try {
@@ -45,6 +47,7 @@ Future<void> main() async {
   await AppNotifications.instance.init();
   updater.startup();
   await catalog.ensure('skins');
+  PriceBook.instance.refreshShared();
   // Your real store, if a Riot account is signed in and its login is still valid.
   await riot.renewActive();
   final a = riot.active;

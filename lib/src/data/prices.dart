@@ -1,0 +1,129 @@
+// Real prices: no guessing anywhere.
+//
+// Order for one skin: your own price → Riot's price (the store's offer list,
+// read with any signed-in Riot account) → op.gg's price (data/prices.json on
+// the VALOWISH website, refreshed daily) → "Price unknown".
+// Riot's offer list also says which skins can show up in the daily store
+// ("in rotation").
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import '../config.dart';
+import 'catalog.dart';
+
+/// Why a skin has no VP price.
+enum PriceState { known, notSold, unknown }
+
+class PriceBook extends ChangeNotifier {
+  PriceBook._();
+  static final PriceBook instance = PriceBook._();
+
+  /// Riot's offer list: item id (skin uuid, or kind:uuid for accessories) → VP.
+  Map<String, int> riot = {};
+  /// Skins the daily store can sell (from the same list).
+  Set<String> rotation = {};
+  DateTime? riotAt;
+
+  /// op.gg prices (skin uuid → VP) and editions (skin uuid → tier uuid).
+  Map<String, int> shared = {};
+  Map<String, String> sharedTiers = {};
+  DateTime? sharedAt;
+
+  bool _loaded = false, _fetching = false;
+
+  /// For tests: start from known data.
+  @visibleForTesting
+  void seed({Map<String, int> riot = const {}, Map<String, int> shared = const {}, Set<String> rotation = const {}}) {
+    this.riot = Map.of(riot);
+    this.shared = Map.of(shared);
+    this.rotation = Set.of(rotation);
+    riotAt = riot.isEmpty ? null : DateTime.now();
+    _loaded = true;
+  }
+
+  /// The real price of [id], or null when nobody knows it.
+  int? price(String id) => riot[id] ?? shared[id];
+
+  /// Where the price comes from: 'Riot', 'op.gg' or ''.
+  String source(String id) => riot.containsKey(id) ? 'Riot' : shared.containsKey(id) ? 'op.gg' : '';
+
+  /// Known only once Riot's offer list has been read on this device.
+  bool get rotationKnown => rotation.isNotEmpty;
+  bool? inRotation(String skinId) => rotationKnown ? rotation.contains(skinId) : null;
+
+  PriceState state(Item it, {num? custom}) {
+    if (custom != null || price(it.id) != null) return PriceState.known;
+    // Battle Pass, agent contract, event and free skins have no edition and aren't sold for VP.
+    if (it.kind == 'skins' && it.tier.isEmpty && it.edition.isEmpty) return PriceState.notSold;
+    return PriceState.unknown;
+  }
+
+  Future<File> _file() async => File('${(await getApplicationSupportDirectory()).path}/prices_v1.json');
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final f = await _file();
+      if (await f.exists()) {
+        final j = jsonDecode(await f.readAsString()) as Map;
+        riot = {for (final e in ((j['riot'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
+        rotation = {for (final x in (j['rotation'] as List? ?? const [])) '$x'};
+        riotAt = DateTime.tryParse('${j['riotAt'] ?? ''}');
+        shared = {for (final e in ((j['shared'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
+        sharedTiers = {for (final e in ((j['sharedTiers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'};
+        sharedAt = DateTime.tryParse('${j['sharedAt'] ?? ''}');
+      }
+    } catch (e) {
+      debugPrint('Price cache unreadable: $e');
+    }
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    try {
+      await (await _file()).writeAsString(jsonEncode({
+        'riot': riot, 'rotation': rotation.toList(), 'riotAt': riotAt?.toIso8601String(),
+        'shared': shared, 'sharedTiers': sharedTiers, 'sharedAt': sharedAt?.toIso8601String(),
+      }));
+    } catch (_) {}
+  }
+
+  /// op.gg prices from the website (at most every 12 hours).
+  Future<void> refreshShared({bool force = false}) async {
+    await load();
+    if (_fetching || (!force && sharedAt != null && DateTime.now().difference(sharedAt!) < const Duration(hours: 12))) return;
+    _fetching = true;
+    try {
+      final r = await http.get(Uri.parse('${kWebsiteUrl}data/prices.json')).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200) {
+        final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+        shared = {for (final e in ((j['skins'] as Map?) ?? const {}).entries) '${e.key}'.toLowerCase(): (e.value as num).toInt()};
+        sharedTiers = {for (final e in ((j['tiers'] as Map?) ?? const {}).entries) '${e.key}'.toLowerCase(): '${e.value}'.toLowerCase()};
+        sharedAt = DateTime.now();
+        await _save();
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Shared prices unavailable: $e');
+    } finally {
+      _fetching = false;
+    }
+  }
+
+  /// Riot's offer list is the same for everyone; once a day is plenty.
+  bool get riotStale => riotAt == null || DateTime.now().difference(riotAt!) > const Duration(hours: 24);
+
+  void setRiot(Map<String, int> prices, Set<String> inRotation) {
+    if (prices.isEmpty) return;
+    riot = prices;
+    rotation = inRotation;
+    riotAt = DateTime.now();
+    _save();
+    notifyListeners();
+  }
+}

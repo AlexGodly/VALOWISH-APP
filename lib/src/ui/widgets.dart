@@ -4,6 +4,7 @@ import '../data/app_data.dart';
 import '../data/catalog.dart';
 import '../data/cloud.dart';
 import '../data/game_content.dart';
+import '../data/prices.dart';
 import '../platform/updater.dart';
 import '../riot/riot_accounts.dart';
 import '../engine/engine.dart' show fmt;
@@ -33,7 +34,7 @@ class Live extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return ListenableBuilder(listenable: Listenable.merge([s.data, s.catalog, s.cloud, s.riot, s.updater, s.content]), builder: (c, _) => builder(c, s));
+    return ListenableBuilder(listenable: Listenable.merge([s.data, s.catalog, s.cloud, s.riot, s.updater, s.content, PriceBook.instance]), builder: (c, _) => builder(c, s));
   }
 }
 
