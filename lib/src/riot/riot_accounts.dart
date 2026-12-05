@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/app_data.dart';
 import '../data/catalog.dart';
 import '../data/game_content.dart';
+import '../data/bundle_book.dart';
 import '../data/prices.dart';
+import '../data/shop_history.dart';
 import 'riot_client.dart';
 
 /// Your Riot accounts on this device (as many as you like). Tokens stay here and
@@ -233,6 +235,37 @@ class RiotAccounts extends ChangeNotifier {
     } finally {
       busy = false;
       notifyListeners();
+    }
+  }
+
+  /// Shop History and real bundle contents from a loaded store.
+  Future<void> _remember(RiotAccount a, Storefront s, Catalog catalog, {String how = 'app'}) async {
+    try {
+      if (s.bundles.isNotEmpty || s.accessories.isNotEmpty) {
+        await Future.wait([catalog.ensure('buddies'), catalog.ensure('bundles')]);
+      }
+      await BundleBook.instance.remember(s.bundles);
+      // Bundle items carry their real prices too.
+      final prices = <String, int>{};
+      for (final b in s.bundles) {
+        for (final i in b.items) {
+          final id = catalog.idForRiot(i.kind, i.item);
+          if (id != null && i.basePrice > 0 && i.kind != 'skins') prices[id] = i.basePrice;
+        }
+      }
+      final book = PriceBook.instance;
+      if (prices.entries.any((e) => book.riot[e.key] != e.value)) book.setRiot({...book.riot, ...prices}, book.rotation);
+      await ShopHistory.instance.record(a.puuid, ShopDay(
+        date: utcDay(s.fetchedAt),
+        daily: [for (final o in s.daily) catalog.skinForLevel(o.itemId) ?? o.itemId],
+        night: [for (final o in s.nightMarket) catalog.skinForLevel(o.itemId) ?? o.itemId],
+        bundles: [for (final b in s.bundles) 'bundles:${b.id}'],
+        accessories: [for (final o in s.accessories) catalog.idForRiot(o.kind, o.item) ?? o.item],
+        how: how,
+        at: s.fetchedAt,
+      ));
+    } catch (e) {
+      debugPrint('Could not save shop history: $e');
     }
   }
 

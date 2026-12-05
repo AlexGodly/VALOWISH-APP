@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
 import '../data/catalog.dart';
+import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -83,43 +84,5 @@ class _SkinPickerState extends State<_SkinPicker> {
   }
 }
 
-/// Details of one skin with the list buttons (wishlist, owned, favorite, priority).
-Future<void> showSkin(BuildContext context, String id) {
-  return showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: VColors.bg,
-    builder: (c) => Live(builder: (context, s) {
-      final it = s.catalog.item(id);
-      final d = s.data;
-      final price = priceOf(d, it);
-      Widget toggle(String bucket, String on, String off, IconData icon) {
-        final has = d.ids(bucket).contains(id);
-        return has
-            ? FilledButton.icon(onPressed: () => d.toggle(bucket, id), icon: Icon(icon, size: 18), label: Text(on))
-            : OutlinedButton.icon(onPressed: () => d.toggle(bucket, id), icon: Icon(icon, size: 18), label: Text(off));
-      }
-      final rank = d.priority.indexOf(id);
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [const Expanded(child: Eyebrow('skin')), IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
-            Art(it, height: 140),
-            const SizedBox(height: 12),
-            Heading(it.name, size: 24),
-            const SizedBox(height: 4),
-            Muted([it.weapon, if (it.edition.isNotEmpty) it.edition, vpText(price), if (rank >= 0) 'PRIORITY #${rank + 1}'].join(' · ')),
-            const SizedBox(height: 16),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              if (!d.owned.contains(id)) toggle('wishlist', 'WISHLISTED', 'WISHLIST', Icons.favorite),
-              toggle('owned', 'OWNED', 'MARK OWNED', Icons.check),
-              toggle('favorites', 'FAVORITE', 'FAVORITE', Icons.star),
-              if (!d.owned.contains(id)) toggle('priority', 'IN PRIORITY', 'ADD TO PRIORITY', Icons.format_list_numbered),
-            ]),
-          ]),
-        ),
-      );
-    }),
-  );
-}
+/// Opens the skin page (kept for older call sites).
+Future<void> showSkin(BuildContext context, String id) => openSkin(context, id);

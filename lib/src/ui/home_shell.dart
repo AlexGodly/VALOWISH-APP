@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../platform/crash_log.dart';
@@ -11,7 +12,7 @@ import 'plan_screen.dart';
 import 'profile_screen.dart';
 import 'profiles.dart';
 import 'settings_screen.dart';
-import 'store_screen.dart';
+import 'store_tabs.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -24,6 +25,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
+  bool dockHidden = false;
 
   static const _tabs = [
     (VGlyph.store, 'Store'),
@@ -33,11 +35,14 @@ class _HomeShellState extends State<HomeShell> {
     (VGlyph.plan, 'Plan'),
     (VGlyph.profile, 'Profile'),
   ];
-  List<Widget> get _pages => [const StoreScreen(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const PlanScreen(), const ProfileScreen()];
+  List<Widget> get _pages => [const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const PlanScreen(), const ProfileScreen()];
 
   void _go(int i) {
     CrashLog.instance.setScreen(_tabs[i].$2);
-    setState(() => index = i);
+    setState(() {
+      index = i;
+      dockHidden = false;
+    });
   }
 
   @override
@@ -100,7 +105,18 @@ class _HomeShellState extends State<HomeShell> {
           ),
         );
       }),
-      Expanded(child: IndexedStack(index: index, children: _pages)),
+      Expanded(
+        child: NotificationListener<UserScrollNotification>(
+          // The dock hides while you scroll down and comes back when you scroll up.
+          onNotification: (n) {
+            if (n.metrics.axis != Axis.vertical) return false;
+            final hide = n.direction == ScrollDirection.reverse ? true : n.direction == ScrollDirection.forward ? false : dockHidden;
+            if (hide != dockHidden) setState(() => dockHidden = hide);
+            return false;
+          },
+          child: IndexedStack(index: index, children: _pages),
+        ),
+      ),
     ]);
     if (wide) {
       return Scaffold(
@@ -120,7 +136,12 @@ class _HomeShellState extends State<HomeShell> {
       backgroundColor: Colors.transparent,
       extendBody: true,
       body: VBackground(child: Column(children: [header, Expanded(child: pages)])),
-      bottomNavigationBar: _Dock(index: index, onTap: _go, tabs: _tabs),
+      bottomNavigationBar: AnimatedSlide(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        offset: dockHidden ? const Offset(0, 1.4) : Offset.zero,
+        child: _Dock(index: index, onTap: _go, tabs: _tabs),
+      ),
     );
   }
 }

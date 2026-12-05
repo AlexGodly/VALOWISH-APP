@@ -1,0 +1,433 @@
+// The skin page (ValoVault style, with VALOWISH's tools): a big render on the
+// edition's glow, real price, wishlist, the bundle, "Calculate", variants and
+// upgrade levels with their videos, and how often it was in your shop.
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
+
+import '../data/app_data.dart';
+import '../data/bridge.dart';
+import '../data/catalog.dart';
+import '../data/prices.dart';
+import '../data/shop_history.dart';
+import '../engine/engine.dart' show fmt;
+import 'bundle_page.dart';
+import 'cosmetics.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+Future<void> openSkin(BuildContext context, String id) {
+  final it = AppScope.of(context).catalog.item(id);
+  if (it.kind == 'bundles') return openBundle(context, id);
+  return Navigator.of(context).push(MaterialPageRoute(builder: (_) => SkinPage(id: id), settings: const RouteSettings(name: 'Skin')));
+}
+
+/// Inline video works on Android, iOS and Mac; elsewhere it opens in the browser.
+bool get inlineVideo => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+
+Future<void> playVideo(BuildContext context, String url, {String title = ''}) async {
+  if (url.isEmpty) return;
+  if (!inlineVideo) {
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    return;
+  }
+  await Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => VideoScreen(url: url, title: title)));
+}
+
+class SkinPage extends StatefulWidget {
+  const SkinPage({super.key, required this.id});
+  final String id;
+  @override
+  State<SkinPage> createState() => _SkinPageState();
+}
+
+class _SkinPageState extends State<SkinPage> {
+  int chroma = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Live(builder: (context, s) {
+      s.catalog.ensure('bundles');
+      final it = s.catalog.item(widget.id);
+      final d = s.data;
+      final c = itemColor(it);
+      final price = priceOf(d, it);
+      final custom = customPriceOf(d, it);
+      final owned = d.owned.contains(it.id);
+      final wanted = d.wishlist.contains(it.id);
+      final ch = it.chromas.isEmpty ? null : it.chromas[chroma.clamp(0, it.chromas.length - 1)];
+      final render = ch != null && ch.render.isNotEmpty ? ch.render : it.icon;
+      final bundle = s.catalog.bundleFor(it);
+      final rot = PriceBook.instance.inRotation(it.id);
+      final riot = s.riot.active;
+      final seen = riot == null ? null : ShopHistory.instance.seen(riot.puuid, it.id);
+      if (riot != null) ShopHistory.instance.load(riot.puuid);
+      final line = s.catalog.line(it).where((x) => x.id != it.id).toList();
+      final rank = d.priority.indexOf(it.id);
+      final source = custom != null ? 'your price' : PriceBook.instance.source(it.id);
+      return Scaffold(
+        backgroundColor: VColors.bg,
+        body: CustomScrollView(slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: 300,
+            backgroundColor: VColors.bg,
+            title: Text(it.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
+            actions: [
+              IconButton(
+                tooltip: 'Copy',
+                icon: const Icon(Icons.ios_share),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: '${it.name} · ${it.edition.isEmpty ? '' : '${it.edition} · '}${priceLabel(d, it)}'));
+                  toast(context, 'Copied');
+                },
+              ),
+            ],
+            flexibleSpace: FlexibleSpaceBar(
+              collapseMode: CollapseMode.parallax,
+              background: DecoratedBox(
+                decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, 0.1), radius: 0.9, colors: [c.withValues(alpha: 0.45), VColors.bg])),
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 56, 24, 16),
+                    child: Center(
+                      child: render.isEmpty
+                          ? const Muted('NO ARTWORK')
+                          : Image.network(render, fit: BoxFit.contain, cacheWidth: 1000, errorBuilder: (_, __, ___) => Art(it, height: 160)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            sliver: SliverList.list(children: [
+              Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                EditionChip(it, size: 12),
+                if (it.weapon.isNotEmpty) TagChip(it.weapon),
+                if (rot == true) const TagChip('In rotation', color: VColors.green),
+                if (rot == false) const TagChip('Not in rotation · Limited', color: VColors.violet),
+                if (owned) const TagChip('Owned', color: VColors.green, filled: true),
+                if (rank >= 0) TagChip('Priority #${rank + 1}', color: VColors.red),
+              ]),
+              const SizedBox(height: 10),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: Text(it.name.toUpperCase(), style: VText.d(30, weight: FontWeight.w900))),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text(priceLabel(d, it), style: VText.d(24, color: price != null ? VColors.gold : VColors.muted, weight: FontWeight.w800)),
+                  if (source.isNotEmpty) Text(source.toUpperCase(), style: VText.m(9)),
+                ]),
+              ]),
+              const SizedBox(height: 14),
+              Panel(
+                padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: wanted,
+                  onChanged: owned ? null : (_) => d.toggle('wishlist', it.id),
+                  title: Text(owned ? 'YOU OWN THIS SKIN' : 'ON YOUR WISHLIST', style: VText.d(17, weight: FontWeight.w800)),
+                  subtitle: Muted(owned ? 'In your Locker' : wanted ? 'You\'ll see it in Wishlist and store recommendations' : 'Add it to track it in your store', size: 11),
+                  secondary: Icon(wanted ? Icons.favorite : Icons.favorite_border, color: VColors.red),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                _toggle(d, 'owned', it.id, 'OWNED', 'MARK OWNED', Icons.check),
+                _toggle(d, 'favorites', it.id, 'FAVORITE', 'FAVORITE', Icons.star),
+                if (!owned) _toggle(d, 'priority', it.id, 'IN PRIORITY', 'ADD TO PRIORITY', Icons.format_list_numbered),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.edit, size: 18),
+                  label: Text(custom != null ? 'MY PRICE ${fmt(custom)}' : 'SET MY PRICE'),
+                  onPressed: () async {
+                    final v = await askText(context, title: 'YOUR PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
+                    if (v == null) return;
+                    d.setCustomPrice(it.id, v.trim().isEmpty ? null : num.tryParse(v.trim()));
+                  },
+                ),
+              ]),
+              if (bundle != null) ...[
+                const SizedBox(height: 16),
+                _BundleRow(bundle: bundle),
+              ],
+              const SizedBox(height: 12),
+              _Calculate(price: price, vp: d.vp, owned: owned),
+              if (it.chromas.length > 1) ...[
+                const SizedBox(height: 18),
+                Text('VARIANTS', style: VText.d(18, weight: FontWeight.w900)),
+                const Muted('Unlocked at the last upgrade level', size: 11),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 64,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: it.chromas.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (c2, i) {
+                      final x = it.chromas[i];
+                      final on = i == chroma;
+                      return GestureDetector(
+                        onTap: () => setState(() => chroma = i),
+                        onLongPress: x.video.isEmpty ? null : () => playVideo(context, x.video, title: x.name),
+                        child: Container(
+                          width: 64,
+                          decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 8, side: BorderSide(color: on ? c : VColors.line, width: on ? 2 : 1))),
+                          padding: const EdgeInsets.all(6),
+                          child: x.swatch.isEmpty ? Center(child: Text('${i + 1}', style: VText.d(18))) : Image.network(x.swatch, errorBuilder: (_, __, ___) => Center(child: Text('${i + 1}'))),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                if (ch != null) Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(children: [
+                    Expanded(child: Text(ch.name, style: VText.b(12, color: VColors.muted))),
+                    if (ch.video.isNotEmpty) TextButton.icon(onPressed: () => playVideo(context, ch.video, title: ch.name), icon: const Icon(Icons.play_arrow), label: const Text('PLAY')),
+                  ]),
+                ),
+              ],
+              if (it.levelInfo.length > 1 || it.levelInfo.any((l) => l.video.isNotEmpty)) ...[
+                const SizedBox(height: 18),
+                Text('UPGRADE LEVELS', style: VText.d(18, weight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                for (var i = 0; i < it.levelInfo.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Panel(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                      child: Row(children: [
+                        SizedBox(width: 30, child: Text('${i + 1}', style: VText.d(22, color: c, weight: FontWeight.w900))),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('LEVEL ${i + 1}', style: VText.d(16, weight: FontWeight.w800)),
+                          Muted(_levelKind(it.levelInfo[i].kind, i), size: 11),
+                        ])),
+                        if (it.levelInfo[i].video.isNotEmpty)
+                          IconButton.filled(
+                            tooltip: 'Play',
+                            onPressed: () => playVideo(context, it.levelInfo[i].video, title: '${it.name} · Level ${i + 1}'),
+                            icon: const Icon(Icons.play_arrow),
+                          )
+                        else
+                          const Padding(padding: EdgeInsets.all(12), child: Muted('NO VIDEO', size: 10)),
+                      ]),
+                    ),
+                  ),
+              ],
+              if (riot != null) ...[
+                const SizedBox(height: 18),
+                Text('IN YOUR SHOP', style: VText.d(18, weight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                Panel(child: Text(
+                  seen == null || seen.count == 0
+                      ? 'Not seen in ${riot.riotId}\'s shop since VALOWISH started recording it.'
+                      : 'Seen ${seen.count} time${seen.count == 1 ? '' : 's'} · last on ${seen.last}${seen.count > 1 ? ' · first on ${seen.first}' : ''}',
+                  style: VText.b(13),
+                )),
+              ],
+              if (line.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text('SAME LINE', style: VText.d(18, weight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 150,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: line.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (c2, i) => SizedBox(width: 170, child: CosmeticCard(item: line[i], onTap: () => openSkin(context, line[i].id))),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        ]),
+      );
+    });
+  }
+
+  static String _levelKind(String kind, int i) {
+    if (i == 0) return 'Base skin';
+    return switch (kind.toLowerCase()) {
+      'vfx' => 'Visual effects',
+      'animation' => 'Animation',
+      'finisher' => 'Finisher',
+      'killbanner' => 'Kill banner',
+      'killcounter' => 'Kill counter',
+      'soundeffects' || 'audio' => 'Sound effects',
+      'transformation' => 'Transformation',
+      'inspectandkill' => 'Inspect and kill effect',
+      'attackerdefenderswap' => 'Attacker / defender swap',
+      'topframe' => 'Top frame',
+      'randomizer' => 'Randomizer',
+      '' => 'Upgrade',
+      _ => kind,
+    };
+  }
+
+  Widget _toggle(AppData d, String bucket, String id, String on, String off, IconData icon) {
+    final has = d.ids(bucket).contains(id);
+    return has
+        ? FilledButton.icon(onPressed: () => d.toggle(bucket, id), icon: Icon(icon, size: 18), label: Text(on))
+        : OutlinedButton.icon(onPressed: () => d.toggle(bucket, id), icon: Icon(icon, size: 18), label: Text(off));
+  }
+}
+
+class _BundleRow extends StatelessWidget {
+  const _BundleRow({required this.bundle});
+  final Item bundle;
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: VColors.panel,
+      shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openBundle(context, bundle.id),
+        child: SizedBox(
+          height: 86,
+          child: Stack(fit: StackFit.expand, children: [
+            if (bundle.icon.isNotEmpty) Opacity(opacity: 0.55, child: Image.network(bundle.icon, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.bg.withValues(alpha: 0.9), Colors.transparent]))),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('BUNDLE', style: VText.m(10, color: VColors.red)),
+                  Text(bundle.name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
+                ])),
+                const Text('VIEW BUNDLE', style: TextStyle(fontWeight: FontWeight.w800)),
+                const Icon(Icons.chevron_right),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Calculate extends StatelessWidget {
+  const _Calculate({required this.price, required this.vp, required this.owned});
+  final num? price;
+  final num vp;
+  final bool owned;
+  @override
+  Widget build(BuildContext context) {
+    if (owned) return const SizedBox.shrink();
+    final p = price;
+    final String text;
+    final Color color;
+    if (p == null) {
+      text = 'Price unknown: set your own price to see if you can afford it.';
+      color = VColors.muted;
+    } else if (vp <= 0) {
+      text = 'Set your VP balance (Plan) to see if you can buy it.';
+      color = VColors.muted;
+    } else if (vp >= p) {
+      text = 'You have enough VP · ${fmt(vp - p)} VP left after buying';
+      color = VColors.green;
+    } else {
+      text = 'You need ${fmt(p - vp)} more VP';
+      color = VColors.amber;
+    }
+    return Panel(
+      accent: color,
+      padding: const EdgeInsets.all(12),
+      child: Row(children: [
+        Icon(Icons.calculate_outlined, color: color),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: VText.b(13, color: color == VColors.muted ? VColors.text : color, weight: FontWeight.w700))),
+      ]),
+    );
+  }
+}
+
+/// Full-screen player: play/pause, −5 / +5 seconds, seek bar.
+class VideoScreen extends StatefulWidget {
+  const VideoScreen({super.key, required this.url, this.title = ''});
+  final String url, title;
+  @override
+  State<VideoScreen> createState() => _VideoScreenState();
+}
+
+class _VideoScreenState extends State<VideoScreen> {
+  late final VideoPlayerController _c;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _c.initialize().then((_) {
+      if (!mounted) return;
+      _c.setLooping(true);
+      _c.play();
+      setState(() {});
+    }).catchError((Object e) {
+      if (mounted) setState(() => _error = 'This video could not be played.');
+    });
+    _c.addListener(_tick);
+  }
+
+  void _tick() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _c.removeListener(_tick);
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _seek(int seconds) {
+    final t = _c.value.position + Duration(seconds: seconds);
+    _c.seekTo(t < Duration.zero ? Duration.zero : t);
+  }
+
+  static String _t(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _c.value;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, title: Text(widget.title.toUpperCase(), style: VText.d(16))),
+      body: Column(children: [
+        Expanded(
+          child: Center(
+            child: _error != null
+                ? Muted(_error!)
+                : !v.isInitialized
+                    ? const CircularProgressIndicator()
+                    : AspectRatio(aspectRatio: v.aspectRatio, child: GestureDetector(onTap: () => v.isPlaying ? _c.pause() : _c.play(), child: VideoPlayer(_c))),
+          ),
+        ),
+        if (v.isInitialized)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Column(children: [
+                VideoProgressIndicator(_c, allowScrubbing: true, colors: const VideoProgressColors(playedColor: VColors.red)),
+                Row(children: [
+                  Text(_t(v.position), style: VText.m(11)),
+                  const Spacer(),
+                  IconButton(onPressed: () => _seek(-5), icon: const Icon(Icons.replay_5, color: Colors.white)),
+                  IconButton.filled(onPressed: () => v.isPlaying ? _c.pause() : _c.play(), icon: Icon(v.isPlaying ? Icons.pause : Icons.play_arrow)),
+                  IconButton(onPressed: () => _seek(5), icon: const Icon(Icons.forward_5, color: Colors.white)),
+                  const Spacer(),
+                  Text(_t(v.duration), style: VText.m(11)),
+                ]),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+}

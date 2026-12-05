@@ -135,12 +135,131 @@ class StoreOffer {
   final int? discountedCost, discountPercent;
 }
 
+/// One item in a featured bundle, with its real price on its own and in the bundle.
+class BundleItem {
+  BundleItem({required this.type, required this.item, required this.basePrice, required this.price, required this.discount, this.promo = false});
+  final String type, item;
+  final int basePrice, price, discount;
+  /// Only available with the bundle (shown as "Included").
+  final bool promo;
+  String get kind => kRiotItemKinds[type] ?? '';
+  Map<String, dynamic> toJson() => {'type': type, 'item': item, 'basePrice': basePrice, 'price': price, 'discount': discount, 'promo': promo};
+  factory BundleItem.fromJson(Map j) => BundleItem(type: '${j['type']}', item: '${j['item']}', basePrice: (j['basePrice'] as num?)?.toInt() ?? 0,
+      price: (j['price'] as num?)?.toInt() ?? 0, discount: (j['discount'] as num?)?.toInt() ?? 0, promo: j['promo'] == true);
+}
+
+/// A bundle as Riot sells it in the store right now.
+class FeaturedBundle {
+  FeaturedBundle({required this.id, required this.items, required this.baseTotal, required this.price, required this.discount,
+      required this.secondsLeft, this.wholesaleOnly = false});
+  final String id; // bundle uuid (valorant-api.com)
+  final List<BundleItem> items;
+  final int baseTotal, price, discount, secondsLeft;
+  final bool wholesaleOnly;
+  Map<String, dynamic> toJson() => {'id': id, 'items': [for (final i in items) i.toJson()], 'baseTotal': baseTotal, 'price': price,
+        'discount': discount, 'secondsLeft': secondsLeft, 'wholesaleOnly': wholesaleOnly};
+  factory FeaturedBundle.fromJson(Map j) => FeaturedBundle(id: '${j['id']}',
+      items: [for (final i in (j['items'] as List? ?? const []).whereType<Map>()) BundleItem.fromJson(i)],
+      baseTotal: (j['baseTotal'] as num?)?.toInt() ?? 0, price: (j['price'] as num?)?.toInt() ?? 0,
+      discount: (j['discount'] as num?)?.toInt() ?? 0, secondsLeft: (j['secondsLeft'] as num?)?.toInt() ?? 0,
+      wholesaleOnly: j['wholesaleOnly'] == true);
+}
+
+/// An accessory offer (paid in Kingdom Credits).
+class AccessoryOffer {
+  AccessoryOffer(this.type, this.item, this.cost);
+  final String type, item;
+  final int cost;
+  String get kind => kRiotItemKinds[type] ?? '';
+}
+
 class Storefront {
-  Storefront(this.daily, this.dailySecondsLeft, this.nightMarket, this.nightMarketSecondsLeft, this.fetchedAt);
+  Storefront(this.daily, this.dailySecondsLeft, this.nightMarket, this.nightMarketSecondsLeft, this.fetchedAt,
+      {this.bundles = const [], this.accessories = const [], this.accessorySecondsLeft});
   final List<StoreOffer> daily, nightMarket;
   final int dailySecondsLeft;
-  final int? nightMarketSecondsLeft;
+  final int? nightMarketSecondsLeft, accessorySecondsLeft;
   final DateTime fetchedAt;
+  final List<FeaturedBundle> bundles;
+  final List<AccessoryOffer> accessories;
+
+  /// Seconds left now (the counts Riot gives are from when the store loaded).
+  int left(int seconds) => seconds - DateTime.now().difference(fetchedAt).inSeconds;
+
+  /// Parses Riot's storefront (v2 or v3 shape).
+  static Storefront parse(Map j, {DateTime? at}) {
+    int cost(dynamic c, [String currency = kVpCurrency]) => c is Map ? ((c[currency] as num?)?.toInt() ?? 0) : 0;
+    String reward(Map offer) {
+      final rewards = offer['Rewards'] as List? ?? const [];
+      for (final r in rewards) {
+        if (r is Map && (r['ItemTypeID'] == kSkinLevelType || rewards.length == 1)) return '${r['ItemID']}';
+      }
+      return '${offer['OfferID'] ?? ''}';
+    }
+
+    final panel = (j['SkinsPanelLayout'] as Map?) ?? const {};
+    final daily = <StoreOffer>[];
+    final offers = panel['SingleItemStoreOffers'];
+    if (offers is List && offers.isNotEmpty) {
+      for (final o in offers.whereType<Map>()) {
+        daily.add(StoreOffer(reward(o), cost(o['Cost'])));
+      }
+    } else {
+      for (final id in (panel['SingleItemOffers'] as List? ?? const [])) {
+        daily.add(StoreOffer('$id', 0));
+      }
+    }
+    final bonus = j['BonusStore'] as Map?;
+    final night = <StoreOffer>[];
+    for (final b in (bonus?['BonusStoreOffers'] as List? ?? const []).whereType<Map>()) {
+      final offer = (b['Offer'] as Map?) ?? const {};
+      night.add(StoreOffer(reward(offer), cost(offer['Cost']),
+          discountedCost: cost(b['DiscountCosts']), discountPercent: (b['DiscountPercent'] as num?)?.toInt()));
+    }
+    final featured = (j['FeaturedBundle'] as Map?) ?? const {};
+    final rawBundles = [
+      ...(featured['Bundles'] as List? ?? const []),
+      if ((featured['Bundles'] as List? ?? const []).isEmpty && featured['Bundle'] is Map) featured['Bundle'],
+    ].whereType<Map>();
+    final bundles = <FeaturedBundle>[];
+    for (final b in rawBundles) {
+      final items = <BundleItem>[];
+      for (final it in (b['Items'] as List? ?? const []).whereType<Map>()) {
+        final item = (it['Item'] as Map?) ?? const {};
+        items.add(BundleItem(
+          type: '${item['ItemTypeID'] ?? ''}'.toLowerCase(),
+          item: '${item['ItemID'] ?? ''}'.toLowerCase(),
+          basePrice: (it['BasePrice'] as num?)?.toInt() ?? 0,
+          price: (it['DiscountedPrice'] as num?)?.toInt() ?? 0,
+          discount: (((it['DiscountPercent'] as num?) ?? 0) * (((it['DiscountPercent'] as num?) ?? 0) <= 1 ? 100 : 1)).round(),
+          promo: it['IsPromoItem'] == true,
+        ));
+      }
+      final base = cost(b['TotalBaseCost']), price = cost(b['TotalDiscountedCost']);
+      bundles.add(FeaturedBundle(
+        id: '${b['DataAssetID'] ?? ''}'.toLowerCase(),
+        items: items,
+        baseTotal: base > 0 ? base : items.fold(0, (a, i) => a + i.basePrice),
+        price: price > 0 ? price : items.fold(0, (a, i) => a + i.price),
+        discount: (((b['TotalDiscountPercent'] as num?) ?? 0) * (((b['TotalDiscountPercent'] as num?) ?? 0) <= 1 ? 100 : 1)).round(),
+        secondsLeft: (b['DurationRemainingInSeconds'] as num?)?.toInt() ?? 0,
+        wholesaleOnly: b['WholesaleOnly'] == true,
+      ));
+    }
+    final acc = (j['AccessoryStore'] as Map?) ?? const {};
+    final accessories = <AccessoryOffer>[];
+    for (final o in (acc['AccessoryStoreOffers'] as List? ?? const []).whereType<Map>()) {
+      final offer = (o['Offer'] as Map?) ?? const {};
+      final rs = (offer['Rewards'] as List? ?? const []).whereType<Map>().toList();
+      if (rs.isEmpty) continue;
+      final r = rs.first;
+      accessories.add(AccessoryOffer('${r['ItemTypeID']}'.toLowerCase(), '${r['ItemID']}'.toLowerCase(), cost(offer['Cost'], kKingdomCurrency)));
+    }
+    return Storefront(daily, (panel['SingleItemOffersRemainingDurationInSeconds'] as num?)?.toInt() ?? 0, night,
+        (bonus?['BonusStoreRemainingDurationInSeconds'] as num?)?.toInt(), at ?? DateTime.now(),
+        bundles: bundles, accessories: accessories,
+        accessorySecondsLeft: (acc['AccessoryStoreRemainingDurationInSeconds'] as num?)?.toInt());
+  }
 }
 
 class Wallet {
@@ -295,40 +414,12 @@ class RiotClient {
   }
 
   static int _cost(dynamic cost) => cost is Map ? ((cost[kVpCurrency] as num?)?.toInt() ?? 0) : 0;
-  static String _rewardItem(Map offer) {
-    final rewards = offer['Rewards'] as List? ?? const [];
-    for (final r in rewards) {
-      if (r is Map && (r['ItemTypeID'] == kSkinLevelType || rewards.length == 1)) return '${r['ItemID']}';
-    }
-    return '${offer['OfferID'] ?? ''}';
-  }
 
   Future<Storefront> storefront(RiotAccount a) async {
     final h = await _headers(a);
     var r = await _http.post(Uri.parse('${a.pd}/store/v3/storefront/${a.puuid}'), headers: h, body: '{}');
     if (r.statusCode == 404 || r.statusCode == 405) r = await _http.get(Uri.parse('${a.pd}/store/v2/storefront/${a.puuid}'), headers: h);
-    final j = await _json(r, 'your store') as Map;
-    final panel = (j['SkinsPanelLayout'] as Map?) ?? const {};
-    final daily = <StoreOffer>[];
-    final offers = panel['SingleItemStoreOffers'];
-    if (offers is List && offers.isNotEmpty) {
-      for (final o in offers.whereType<Map>()) {
-        daily.add(StoreOffer(_rewardItem(o), _cost(o['Cost'])));
-      }
-    } else {
-      for (final id in (panel['SingleItemOffers'] as List? ?? const [])) {
-        daily.add(StoreOffer('$id', 0));
-      }
-    }
-    final bonus = j['BonusStore'] as Map?;
-    final night = <StoreOffer>[];
-    for (final b in (bonus?['BonusStoreOffers'] as List? ?? const []).whereType<Map>()) {
-      final offer = (b['Offer'] as Map?) ?? const {};
-      night.add(StoreOffer(_rewardItem(offer), _cost(offer['Cost']),
-          discountedCost: _cost(b['DiscountCosts']), discountPercent: (b['DiscountPercent'] as num?)?.toInt()));
-    }
-    return Storefront(daily, (panel['SingleItemOffersRemainingDurationInSeconds'] as num?)?.toInt() ?? 0, night,
-        (bonus?['BonusStoreRemainingDurationInSeconds'] as num?)?.toInt(), DateTime.now());
+    return Storefront.parse(await _json(r, 'your store') as Map);
   }
 
   Future<Wallet> wallet(RiotAccount a) async {

@@ -374,6 +374,67 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// Your own price for one item (null removes it and goes back to the real price).
+  void setCustomPrice(String id, num? v) {
+    final m = {...asMap(db['prices'])};
+    if (v == null) {
+      m.remove(id);
+    } else {
+      m[id] = v;
+    }
+    db['prices'] = m;
+    save();
+  }
+
+  /// Adds several items to a list at once (Wishlist all, Mark all owned).
+  int addAll(String bucket, Iterable<String> items) {
+    final have = ids(bucket).toSet();
+    final fresh = items.where((i) => i.isNotEmpty && !have.contains(i)).toSet().toList();
+    if (fresh.isEmpty) return 0;
+    db[bucket] = [...fresh, ...ids(bucket)];
+    _history('Added ${fresh.length} to $bucket', bucket, fresh.first);
+    save();
+    return fresh.length;
+  }
+
+  List<Map<String, dynamic>> get bundleReserve => [for (final r in asList(db['bundleReserve'])) if (r is Map) Map<String, dynamic>.from(r)];
+  bool inReserve(String bundleId) => bundleReserve.any((r) => r['bundleId'] == bundleId);
+
+  /// Bundle Reserve (same as the website): bundles you're saving up for.
+  void toggleReserve(String bundleId, String name) {
+    final list = bundleReserve;
+    if (inReserve(bundleId)) {
+      db['bundleReserve'] = list.where((r) => r['bundleId'] != bundleId).toList();
+    } else {
+      db['bundleReserve'] = [
+        {'id': eng.uid(), 'bundleId': bundleId, 'name': name.length > 80 ? name.substring(0, 80) : name, 'note': '', 'addedAt': DateTime.now().millisecondsSinceEpoch},
+        ...list,
+      ];
+    }
+    _history(inReserve(bundleId) ? 'Added to Bundle Reserve' : 'Removed from Bundle Reserve', 'bundleReserve', bundleId);
+    save();
+  }
+
+  /// Adds items to the active buying plan (made if there is none), like the website.
+  int addToPlan(Iterable<String> items) {
+    final plans = [for (final p in asList(db['buyingPlans'])) if (p is Map) Map<String, dynamic>.from(p)];
+    final prefs = asMap(db['preferences']);
+    var i = plans.indexWhere((p) => p['id'] == prefs['activeBuyingPlan']);
+    if (i < 0 && plans.isNotEmpty) i = 0;
+    if (i < 0) {
+      plans.add({'id': eng.uid(), 'name': 'My Buying Plan', 'items': <String>[], 'balanceOverride': null});
+      i = 0;
+    }
+    final have = asIds(plans[i]['items']);
+    final fresh = items.where((x) => x.isNotEmpty && !have.contains(x)).toSet().toList();
+    if (fresh.isEmpty) return 0;
+    plans[i] = {...plans[i], 'items': [...have, ...fresh]};
+    db['buyingPlans'] = plans;
+    _history('Added ${fresh.length} to ${plans[i]['name']}', 'buyingPlans', fresh.first);
+    save();
+    return fresh.length;
+  }
+
   /// Adds skins you own in VALORANT to the Locker (never removes anything).
   int addOwned(Iterable<String> ids) {
     final have = owned.toSet();

@@ -176,6 +176,43 @@ class Catalog extends ChangeNotifier {
   bool isLoading(String k) => _loading.contains(k);
   Item item(String id) => _byId[id] ?? Item.unknown(id);
 
+  /// The VALOWISH id for something Riot sells: a skin (from its level uuid),
+  /// a buddy (from its level uuid) or `kind:uuid` for the rest.
+  String? idForRiot(String kind, String itemId) {
+    final id = itemId.toLowerCase();
+    if (kind == 'skins') return skinForLevel(id);
+    if (kind == 'buddies') return _skinByLevel[id] ?? 'buddies:$id';
+    return kind.isEmpty ? null : '$kind:$id';
+  }
+
+  /// Bundles whose name matches a skin line ("Reaver 2.0" for Reaver skins).
+  Item? bundleFor(Item skin) {
+    final line = skin.weapon.isNotEmpty && skin.name.toLowerCase().endsWith(' ${skin.weapon.toLowerCase()}')
+        ? skin.name.substring(0, skin.name.length - skin.weapon.length).trim().toLowerCase()
+        : '';
+    if (line.isEmpty) return null;
+    Item? best;
+    for (final b in kind('bundles')) {
+      final n = b.name.toLowerCase();
+      if (n == line) return b;
+      if (best == null && (n.startsWith('$line ') || line.startsWith('$n '))) best = b;
+    }
+    return best;
+  }
+
+  /// Everything that belongs to a bundle by name (skins, buddies, cards, sprays, titles).
+  /// Used only when Riot never showed the bundle's real contents.
+  List<Item> themedContents(Item bundle) {
+    final n = bundle.name.toLowerCase().replaceAll(RegExp(r'\s*(bundle|collection)$'), '').trim();
+    if (n.isEmpty) return const [];
+    bool named(Item x) => x.name.toLowerCase() == n || x.name.toLowerCase().startsWith('$n ');
+    return [
+      for (final k in const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles'])
+        for (final x in kind(k))
+          if (!x.isDefault && named(x)) x,
+    ];
+  }
+
   /// The skin a Riot skin-level uuid belongs to (null until the catalog is loaded).
   String? skinForLevel(String levelId) => _skinByLevel[levelId.toLowerCase()] ?? (_byId.containsKey(levelId) ? levelId : null);
   List<Weapon> _weapons = [];
@@ -333,12 +370,48 @@ class Catalog extends ChangeNotifier {
           ));
         }
       }
+    } else if (k == 'buddies') {
+      for (final x in (await _get('buddies') as List).whereType<Map>()) {
+        final uuid = '${x['uuid'] ?? ''}';
+        if (uuid.isEmpty) continue;
+        out.add(Item(id: 'buddies:$uuid', kind: 'buddies', name: '${x['displayName'] ?? 'Gun Buddy'}', icon: '${x['displayIcon'] ?? ''}',
+            theme: '${x['themeUuid'] ?? ''}',
+            levels: [for (final l in (x['levels'] as List? ?? const []).whereType<Map>()) if (l['uuid'] != null) '${l['uuid']}']));
+      }
+    } else if (k == 'sprays') {
+      for (final x in (await _get('sprays') as List).whereType<Map>()) {
+        final uuid = '${x['uuid'] ?? ''}';
+        if (uuid.isEmpty) continue;
+        out.add(Item(id: 'sprays:$uuid', kind: 'sprays', name: '${x['displayName'] ?? 'Spray'}',
+            icon: '${x['fullTransparentIcon'] ?? x['displayIcon'] ?? ''}', hero: '${x['animationGif'] ?? ''}', theme: '${x['themeUuid'] ?? ''}'));
+      }
+    } else if (k == 'playercards') {
+      for (final x in (await _get('playercards') as List).whereType<Map>()) {
+        final uuid = '${x['uuid'] ?? ''}';
+        if (uuid.isEmpty) continue;
+        out.add(Item(id: 'playercards:$uuid', kind: 'playercards', name: '${x['displayName'] ?? 'Player Card'}',
+            icon: '${x['largeArt'] ?? x['displayIcon'] ?? ''}', hero: '${x['wideArt'] ?? ''}', theme: '${x['themeUuid'] ?? ''}'));
+      }
+    } else if (k == 'playertitles') {
+      for (final x in (await _get('playertitles') as List).whereType<Map>()) {
+        final uuid = '${x['uuid'] ?? ''}';
+        final text = '${x['titleText'] ?? ''}';
+        if (uuid.isEmpty || text.isEmpty || text == 'null') continue;
+        out.add(Item(id: 'playertitles:$uuid', kind: 'playertitles', name: text));
+      }
+    } else if (k == 'flex') {
+      for (final x in (await _get('flex') as List).whereType<Map>()) {
+        final uuid = '${x['uuid'] ?? ''}';
+        if (uuid.isEmpty) continue;
+        out.add(Item(id: 'flex:$uuid', kind: 'flex', name: '${x['displayName'] ?? 'Flex'}', icon: '${x['displayIcon'] ?? ''}'));
+      }
     } else if (k == 'bundles') {
       for (final x in (await _get('bundles') as List)) {
         final uuid = '${x['uuid'] ?? ''}';
         if (uuid.isEmpty) continue;
         out.add(Item(id: 'bundles:$uuid', kind: 'bundles', name: '${x['displayName'] ?? 'Bundle'}',
-            icon: '${x['displayIcon'] ?? x['verticalPromoImage'] ?? ''}', hero: '${x['displayIcon2'] ?? x['displayIcon'] ?? ''}'));
+            icon: '${x['displayIcon'] ?? x['verticalPromoImage'] ?? ''}', hero: '${x['displayIcon2'] ?? x['displayIcon'] ?? ''}',
+            tierName: '${x['displayNameSubText'] ?? ''}'.replaceAll('null', '')));
       }
     }
     out.sort((a, b) => a.name.compareTo(b.name));

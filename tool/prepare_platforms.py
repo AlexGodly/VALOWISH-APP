@@ -127,6 +127,29 @@ def android_gradle(text):
     return text
 
 
+def patch_plugins_for_agp():
+    """Newer Android Gradle Plugin refuses plugins that still ask for the old
+    'proguard-android.txt' (flutter_inappwebview_android does). Point them at the
+    optimizing file instead, in the pub cache copy this build uses."""
+    import json
+    cfg = ROOT / ".dart_tool/package_config.json"
+    if not cfg.exists():
+        sys.exit("Run flutter pub get before prepare_platforms.py")
+    for pkg in json.loads(cfg.read_text(encoding="utf-8")).get("packages", []):
+        uri = pkg.get("rootUri", "")
+        if not uri.startswith("file://"):
+            continue
+        root = pathlib.Path(uri[len("file://"):])
+        for name in ("build.gradle", "build.gradle.kts"):
+            g = root / "android" / name
+            if g.exists():
+                t = g.read_text(encoding="utf-8")
+                fixed = t.replace("'proguard-android.txt'", "'proguard-android-optimize.txt'").replace('"proguard-android.txt"', '"proguard-android-optimize.txt"')
+                if fixed != t:
+                    g.write_text(fixed, encoding="utf-8")
+                    print("Patched", pkg.get("name"), "for the current Android Gradle Plugin")
+
+
 # ---- iOS / Mac ----
 
 def ios_plist(text):
@@ -249,6 +272,7 @@ def main():
     if not platforms:
         sys.exit("usage: prepare_platforms.py android|ios|windows|macos|linux ...")
     if "android" in platforms:
+        patch_plugins_for_agp()
         edit("android/app/src/main/AndroidManifest.xml", android_manifest)
         edit("android/app/build.gradle.kts", android_gradle)
     if "ios" in platforms:

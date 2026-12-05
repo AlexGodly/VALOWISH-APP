@@ -1,0 +1,226 @@
+// Bundle page: banner, real contents with each item's price (as Riot sold it),
+// bundle price, owned/total progress and the bundle tools (Wishlist all, Mark
+// all owned, Bundle Reserve, Add to plan).
+import 'package:flutter/material.dart';
+
+import '../data/bridge.dart';
+import '../data/bundle_book.dart';
+import '../data/catalog.dart';
+import '../engine/engine.dart' show fmt;
+import '../riot/riot_client.dart';
+import 'cosmetics.dart';
+import 'skin_page.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+Future<void> openBundle(BuildContext context, String id) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => BundlePage(id: id.startsWith('bundles:') ? id : 'bundles:$id'), settings: const RouteSettings(name: 'Bundle')));
+
+/// One line of a bundle: the item and its price.
+class BundleLine {
+  BundleLine(this.item, this.price, {this.basePrice, this.included = false});
+  final Item item;
+  final int? price, basePrice;
+  /// Only in the bundle (shown as "Included").
+  final bool included;
+}
+
+/// The contents of a bundle: Riot's own when VALOWISH has seen it in a store,
+/// otherwise the items that share its name (marked unconfirmed).
+({List<BundleLine> lines, int? price, int? baseTotal, bool confirmed}) bundleContents(AppScope s, Item bundle) {
+  final real = BundleBook.instance.of(bundle.id);
+  if (real != null) {
+    final lines = <BundleLine>[];
+    for (final i in real.items) {
+      final id = s.catalog.idForRiot(i.kind, i.item);
+      if (id == null) continue;
+      lines.add(BundleLine(s.catalog.item(id), i.price > 0 ? i.price : null, basePrice: i.basePrice > 0 ? i.basePrice : null, included: i.promo || i.price == 0));
+    }
+    return (lines: lines, price: real.price > 0 ? real.price : null, baseTotal: real.baseTotal > 0 ? real.baseTotal : null, confirmed: true);
+  }
+  final themed = s.catalog.themedContents(bundle);
+  return (
+    lines: [for (final it in themed) BundleLine(it, priceOf(s.data, it)?.round())],
+    price: null,
+    baseTotal: null,
+    confirmed: false,
+  );
+}
+
+class BundlePage extends StatelessWidget {
+  const BundlePage({super.key, required this.id, this.live});
+  final String id;
+  /// The bundle as it's in the store right now (time left, discount).
+  final FeaturedBundle? live;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: BundleBook.instance,
+      builder: (context, _) => Live(builder: (context, s) {
+        for (final k in const ['bundles', 'buddies', 'sprays', 'playercards', 'playertitles']) {
+          s.catalog.ensure(k);
+        }
+        BundleBook.instance.load();
+        final b = s.catalog.item(id);
+        final d = s.data;
+        final c = bundleContents(s, b);
+        final skins = c.lines.where((l) => l.item.kind == 'skins').toList();
+        final acc = c.lines.where((l) => l.item.kind != 'skins').toList();
+        final ids = [for (final l in c.lines) l.item.id];
+        final ownedCount = ids.where(d.owned.contains).length;
+        final custom = customPriceOf(d, b);
+        final price = custom?.round() ?? c.price;
+        final sum = c.lines.fold<int>(0, (a, l) => a + (l.price ?? 0));
+        final edition = skins.map((l) => l.item.editionInfo).whereType<Edition>().fold<Edition?>(null, (a, e) => a == null || e.rank > a.rank ? e : a);
+        return Scaffold(
+          backgroundColor: VColors.bg,
+          body: CustomScrollView(slivers: [
+            SliverAppBar(
+              pinned: true,
+              expandedHeight: 220,
+              backgroundColor: VColors.bg,
+              title: Text(b.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
+              flexibleSpace: FlexibleSpaceBar(
+                background: Stack(fit: StackFit.expand, children: [
+                  if (b.icon.isNotEmpty) Image.network(b.icon, fit: BoxFit.cover, cacheWidth: 1200, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                      colors: [Color(0x33080B10), Color(0xFF080B10)]))),
+                ]),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+              sliver: SliverList.list(children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (edition != null)
+                      Row(children: [
+                        Image.network(edition.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        const SizedBox(width: 4),
+                        Text(edition.name.toUpperCase(), style: VText.m(11, color: Color(edition.color))),
+                      ]),
+                    Text(b.name.toUpperCase(), style: VText.d(30, weight: FontWeight.w900)),
+                  ])),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    if (c.baseTotal != null && price != null && c.baseTotal! > price)
+                      Text('${fmt(c.baseTotal!)} VP', style: VText.b(12, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
+                    Text(price != null ? '${fmt(price)} VP' : (sum > 0 ? '${fmt(sum)} VP' : 'Price unknown'),
+                        style: VText.d(24, color: price != null || sum > 0 ? VColors.gold : VColors.muted)),
+                    if (price == null && sum > 0) Text('ITEMS ADDED UP', style: VText.m(9)),
+                  ]),
+                ]),
+                if (live != null) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, children: [
+                    if (live!.discount > 0) TagChip('−${live!.discount}%', color: VColors.red, filled: true),
+                    TagChip('In the store now', color: VColors.green),
+                  ]),
+                ],
+                if (!c.confirmed && c.lines.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Panel(child: Muted('Contents unconfirmed: these items share the bundle\'s name. VALOWISH records the exact contents and prices the first time this bundle is in a signed-in account\'s store.', size: 11)),
+                ],
+                const SizedBox(height: 12),
+                if (ids.isNotEmpty) ...[
+                  Row(children: [
+                    Text('COLLECTED', style: VText.m(10)),
+                    const Spacer(),
+                    Text('$ownedCount / ${ids.length}', style: VText.d(16, weight: FontWeight.w800)),
+                  ]),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(value: ids.isEmpty ? 0 : ownedCount / ids.length, minHeight: 6, backgroundColor: VColors.line, color: VColors.green),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  if (ids.isNotEmpty)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.favorite_border, size: 18),
+                      label: const Text('WISHLIST ALL'),
+                      onPressed: () {
+                        final n = d.addAll('wishlist', ids.where((i) => !d.owned.contains(i)));
+                        toast(context, n == 0 ? 'Everything is already wishlisted or owned' : 'Added $n to your wishlist');
+                      },
+                    ),
+                  if (ids.isNotEmpty)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.check, size: 18),
+                      label: const Text('MARK ALL OWNED'),
+                      onPressed: () async {
+                        if (!await confirm(context, title: 'MARK ALL OWNED?', message: 'Adds every item of ${b.name} to your Locker.', ok: 'MARK OWNED')) return;
+                        final n = d.addAll('owned', ids);
+                        if (context.mounted) toast(context, n == 0 ? 'You already own all of it' : 'Marked $n as owned');
+                      },
+                    ),
+                  d.inReserve(b.id)
+                      ? FilledButton.icon(icon: const Icon(Icons.savings, size: 18), label: const Text('IN BUNDLE RESERVE'), onPressed: () => d.toggleReserve(b.id, b.name))
+                      : OutlinedButton.icon(icon: const Icon(Icons.savings_outlined, size: 18), label: const Text('ADD TO BUNDLE RESERVE'), onPressed: () => d.toggleReserve(b.id, b.name)),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.playlist_add, size: 18),
+                    label: const Text('ADD TO PLAN'),
+                    onPressed: () {
+                      final n = d.addToPlan([b.id]);
+                      toast(context, n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.edit, size: 18),
+                    label: Text(custom != null ? 'MY PRICE ${fmt(custom)}' : 'SET BUNDLE PRICE'),
+                    onPressed: () async {
+                      final v = await askText(context, title: 'BUNDLE PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
+                      if (v == null) return;
+                      d.setCustomPrice(b.id, v.trim().isEmpty ? null : num.tryParse(v.trim()));
+                    },
+                  ),
+                ]),
+                if (skins.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Text('${skins.length} SKIN${skins.length == 1 ? '' : 'S'}', style: VText.d(18, weight: FontWeight.w900)),
+                  const SizedBox(height: 8),
+                  _grid(context, skins, 2, 1.05),
+                ],
+                if (acc.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Text('${acc.length} ACCESSOR${acc.length == 1 ? 'Y' : 'IES'}', style: VText.d(18, weight: FontWeight.w900)),
+                  const SizedBox(height: 8),
+                  _grid(context, acc, 2, 1.05),
+                ],
+                if (c.lines.isEmpty)
+                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('VALOWISH doesn\'t know this bundle\'s contents yet.'))),
+              ]),
+            ),
+          ]),
+        );
+      }),
+    );
+  }
+
+  Widget _grid(BuildContext context, List<BundleLine> lines, int cols, double aspect) {
+    return LayoutBuilder(builder: (context, box) {
+      final n = box.maxWidth >= 900 ? 4 : box.maxWidth >= 600 ? 3 : cols;
+      return GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: n, crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: aspect),
+        itemCount: lines.length,
+        itemBuilder: (c, i) {
+          final l = lines[i];
+          final label = l.included
+              ? 'Included'
+              : l.price != null
+                  ? '${fmt(l.price!)} VP'
+                  : null;
+          return CosmeticCard(
+            item: l.item,
+            priceOverride: label,
+            badges: [if (l.included && l.basePrice != null) TagChip('${fmt(l.basePrice!)} VP alone')],
+            onTap: () => openSkin(context, l.item.id),
+          );
+        },
+      );
+    });
+  }
+}

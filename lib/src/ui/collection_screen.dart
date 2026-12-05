@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
-import '../data/catalog.dart';
 import '../engine/engine.dart' show fmt;
-import 'skin_sheets.dart';
+import 'cosmetics.dart';
+import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Wishlist, Locker, Favorites, Priority and the full skin catalog.
+/// Wishlist, Locker, Favorites, Priority and the full skin catalog, with search,
+/// rotation chips, filters, sorting and four view modes. The skins start near the
+/// top of the screen: the title collapses and the tools stay in one sticky bar.
 class CollectionScreen extends StatefulWidget {
   const CollectionScreen({super.key});
   @override
@@ -17,138 +19,175 @@ class CollectionScreen extends StatefulWidget {
 class _CollectionScreenState extends State<CollectionScreen> {
   String tab = 'wishlist';
   String q = '';
-  String weapon = '';
+  final Map<String, BrowserPrefs> _prefs = {};
 
-  static const _tabs = [('wishlist', 'WISHLIST'), ('owned', 'LOCKER'), ('favorites', 'FAVORITES'), ('priority', 'PRIORITY'), ('browse', 'BROWSE')];
+  static const _tabs = [('wishlist', 'WISHLIST'), ('owned', 'LOCKER'), ('favorites', 'FAVORITES'), ('priority', 'PRIORITY'), ('browse', 'ALL SKINS')];
+
+  BrowserPrefs get prefs => _prefs[tab] ??= BrowserPrefs(columns: 2);
+
+  @override
+  void initState() {
+    super.initState();
+    for (final t in _tabs) {
+      BrowserPrefs.load('collection_${t.$1}').then((p) {
+        if (mounted) setState(() => _prefs[t.$1] = p);
+      });
+    }
+  }
+
+  void _changed() {
+    prefs.save('collection_$tab');
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       s.catalog.ensure('skins');
       final d = s.data;
-      final query = q.trim().toLowerCase();
-      bool match(Item x) => (weapon.isEmpty || x.weapon == weapon) && (query.isEmpty || '${x.name} ${x.weapon}'.toLowerCase().contains(query));
-      final List<Item> items = tab == 'browse'
-          ? s.catalog.kind('skins').where((x) => !x.isDefault && match(x)).toList()
-          : d.ids(tab).where((i) => !i.contains(':')).map(s.catalog.item).where(match).toList();
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: ScreenTitle('Collection', eyebrow: 'your skins')),
-        SizedBox(
-          height: 46,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-            for (final t in _tabs)
-              Padding(
-                padding: const EdgeInsets.only(right: 6, top: 6),
-                child: ChoiceChip(
-                  label: Text(t.$1 == 'browse' ? t.$2 : '${t.$2} · ${d.ids(t.$1).length}'),
-                  selected: tab == t.$1,
-                  onSelected: (_) => setState(() => tab = t.$1),
-                ),
-              ),
-          ]),
+      final base = tab == 'browse'
+          ? s.catalog.kind('skins').where((x) => !x.isDefault).toList()
+          : d.ids(tab).where((i) => !i.contains(':')).map(s.catalog.item).toList();
+      final items = applyBrowser(base, prefs, d, query: q, weaponOrder: s.catalog.weapons);
+      final reorder = tab == 'priority' && q.isEmpty && prefs.filterCount == 0 && prefs.rotation == RotationFilter.all && prefs.sort == SortBy.standard;
+      return CustomScrollView(slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Row(children: [
+              Text('COLLECTION', style: VText.d(28, weight: FontWeight.w900)),
+              const Spacer(),
+              Text('${d.owned.length} OWNED · ${d.wishlist.length} WANTED', style: VText.m(10)),
+            ]),
+          ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(children: [
-            Expanded(child: TextField(decoration: const InputDecoration(hintText: 'Search skins', prefixIcon: Icon(Icons.search), isDense: true),
-                onChanged: (v) => setState(() => q = v))),
-            const SizedBox(width: 8),
-            DropdownButton<String>(
-              value: weapon,
-              items: [const DropdownMenuItem(value: '', child: Text('ALL WEAPONS')), for (final w in s.catalog.weapons) DropdownMenuItem(value: w, child: Text(w.toUpperCase()))],
-              onChanged: (v) => setState(() => weapon = v ?? ''),
-            ),
-          ]),
-        ),
-        if (tab == 'wishlist') Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: _WishlistSummary()),
-        const SizedBox(height: 8),
-        Expanded(
-          child: tab == 'priority' && query.isEmpty && weapon.isEmpty
-              ? _PriorityList()
-              : items.isEmpty
-                  ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Muted(
-                      !s.catalog.has('skins') && tab == 'browse'
-                          ? (s.catalog.error ?? 'Loading skins…')
-                          : tab == 'browse'
-                              ? 'No skin matches that.'
-                              : 'Nothing here yet. Use BROWSE to find skins.',
-                    )))
-                  : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 280, mainAxisExtent: 128, crossAxisSpacing: 8, mainAxisSpacing: 8),
-                      itemCount: tab == 'browse' ? items.length.clamp(0, 300) : items.length,
-                      itemBuilder: (c, i) => _Tile(item: items[i]),
+        PinnedHeaderSliver(
+          child: Container(
+            color: VColors.bg,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(
+                height: 40,
+                child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
+                  for (final t in _tabs)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(t.$1 == 'browse' ? t.$2 : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
+                        selected: tab == t.$1,
+                        onSelected: (_) => setState(() => tab = t.$1),
+                      ),
                     ),
+                ]),
+              ),
+              BrowserBar(
+                prefs: prefs,
+                onChanged: _changed,
+                count: items.length,
+                hint: tab == 'browse' ? 'Search every skin' : 'Search this list',
+                onSearch: (v) => setState(() => q = v),
+                weapons: s.catalog.weaponList,
+              ),
+              if (tab == 'wishlist') const _WishlistSummary(),
+            ]),
+          ),
         ),
+        if (reorder)
+          const _PriorityList()
+        else if (items.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Muted(
+              !s.catalog.has('skins') && tab == 'browse'
+                  ? (s.catalog.error ?? 'Loading skins…')
+                  : base.isEmpty
+                      ? 'Nothing here yet. Use ALL SKINS to find skins.'
+                      : 'No skin matches these filters.',
+            ))),
+          )
+        else
+          ...browserSlivers(context, items: items, prefs: prefs, onTap: (it) => openSkin(context, it.id), aspect: 1.0),
       ]);
     });
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.item});
-  final Item item;
+class _WishlistSummary extends StatefulWidget {
+  const _WishlistSummary();
   @override
-  Widget build(BuildContext context) {
-    final d = AppScope.of(context).data;
-    return SkinCard(
-      item: item,
-      height: 92,
-      price: null,
-      wanted: d.wishlist.contains(item.id),
-      owned: d.owned.contains(item.id),
-      onTap: () => showSkin(context, item.id),
-    );
-  }
+  State<_WishlistSummary> createState() => _WishlistSummaryState();
 }
 
-class _WishlistSummary extends StatelessWidget {
+/// One compact line ("267 to get · 415,500 VP"); tap for the breakdown.
+class _WishlistSummaryState extends State<_WishlistSummary> {
+  bool open = false;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final d = s.data;
-    final left = d.wishlist.where((i) => !d.owned.contains(i)).toList();
+    final left = d.wishlist.where((i) => !d.owned.contains(i) && !i.contains(':')).toList();
     num cost = 0;
+    var unknown = 0;
     final perWeapon = <String, int>{};
     for (final id in left) {
       final it = s.catalog.item(id);
-      cost += priceOf(d, it) ?? 0;
+      final p = priceOf(d, it);
+      if (p == null) {
+        unknown++;
+      } else {
+        cost += p;
+      }
       if (it.weapon.isNotEmpty) perWeapon[it.weapon] = (perWeapon[it.weapon] ?? 0) + 1;
     }
     final need = cost - d.vp;
     final top = perWeapon.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    return Panel(
-      padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${left.length} SKIN${left.length == 1 ? '' : 'S'} TO GET · ${vpText(cost)}', style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8)),
-        Muted(d.vp <= 0 ? 'Set your VP balance in Plan to see how far you are.' : need > 0 ? 'You need ${fmt(need)} more VP for all of it.' : 'Your VP covers the whole wishlist.'),
-        if (top.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [for (final e in top.take(8)) Chip(label: Text('${e.key.toUpperCase()} · ${e.value}'), visualDensity: VisualDensity.compact)]),
-        ],
-      ]),
+    return InkWell(
+      onTap: () => setState(() => open = !open),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text('${left.length} TO GET · ${fmt(cost)} VP${unknown > 0 ? ' + $unknown unpriced' : ''}',
+                style: VText.d(14, weight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Text(d.vp <= 0 ? '' : need > 0 ? 'NEED ${fmt(need)}' : 'COVERED', style: VText.m(10, color: need > 0 ? VColors.amber : VColors.green)),
+            Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: VColors.muted),
+          ]),
+          if (open) ...[
+            Muted(d.vp <= 0 ? 'Set your VP balance in Plan to see how far you are.' : need > 0 ? 'You need ${fmt(need)} more VP for all of it.' : 'Your VP covers the whole wishlist.', size: 11),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 30,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final e in top) Padding(padding: const EdgeInsets.only(right: 6), child: TagChip('${e.key} · ${e.value}')),
+              ]),
+            ),
+          ],
+        ]),
+      ),
     );
   }
 }
 
 class _PriorityList extends StatelessWidget {
+  const _PriorityList();
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final d = s.data;
     final ids = d.priority;
-    if (ids.isEmpty) return const Center(child: Muted('Add skins to Priority from their details to rank them.'));
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+    if (ids.isEmpty) {
+      return const SliverFillRemaining(hasScrollBody: false, child: Center(child: Muted('Add skins to Priority from their page to rank them.')));
+    }
+    return SliverPadding(padding: const EdgeInsets.only(bottom: 120), sliver: SliverReorderableList(
       itemCount: ids.length,
-      onReorderItem: (from, to) => d.reorderPriority(from, to),
+      onReorder: (from, to) => d.reorderPriority(from, to > from ? to - 1 : to),
       itemBuilder: (c, i) {
         final it = s.catalog.item(ids[i]);
         return Padding(
           key: ValueKey(ids[i]),
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
           child: InkWell(
-            onTap: () => showSkin(context, ids[i]),
+            onTap: () => openSkin(context, ids[i]),
             child: Panel(padding: const EdgeInsets.all(8), child: Row(children: [
               SizedBox(width: 34, child: Text('#${i + 1}', style: const TextStyle(fontWeight: FontWeight.w900, color: VColors.red))),
               SizedBox(width: 80, child: Art(it, height: 34)),
@@ -157,11 +196,11 @@ class _PriorityList extends StatelessWidget {
                 Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                 Muted('${it.weapon} · ${priceLabel(d, it)}${d.tiers[ids[i]] != null ? ' · ${d.tiers[ids[i]]!.toUpperCase()}' : ''}', size: 11),
               ])),
-              const Icon(Icons.drag_handle, color: VColors.muted),
+              ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle, color: VColors.muted))),
             ])),
           ),
         );
       },
-    );
+    ));
   }
 }

@@ -29,3 +29,4 @@ List<String> asIds(dynamic v) {
   final seen = <String>{};
   return [for (final x in v) if (x is String && seen.add(x)) x];
 }
+List<dynamic> asList(dynamic v) => v is List ? v : const [];
