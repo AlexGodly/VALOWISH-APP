@@ -199,6 +199,7 @@ class RiotAccounts extends ChangeNotifier {
       store = s;
       await refreshPrices(catalog);
       storeFor = a.puuid;
+      await _remember(a, s, catalog);
       try {
         wallet = await client.wallet(a);
       } catch (_) {
