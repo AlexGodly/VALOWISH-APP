@@ -197,6 +197,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Use the newest Xcode on the runner
+        # video_player's Apple plugin needs Swift 6.2 (Xcode 26); macos-15 defaults to Xcode 16.
+        run: |
+          ls -d /Applications/Xcode_*.app || true
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$x/Contents/Developer"
+          xcodebuild -version
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -236,6 +243,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Use the newest Xcode on the runner
+        # video_player's Apple plugin needs Swift 6.2 (Xcode 26); macos-15 defaults to Xcode 16.
+        run: |
+          ls -d /Applications/Xcode_*.app || true
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$x/Contents/Developer"
+          xcodebuild -version
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
