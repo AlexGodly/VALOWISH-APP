@@ -26,8 +26,8 @@ Future<void> openSkin(BuildContext context, String id) {
   return Navigator.of(context).push(MaterialPageRoute(builder: (_) => SkinPage(id: id), settings: const RouteSettings(name: 'Skin')));
 }
 
-/// Inline video works on Android, iOS and Mac; elsewhere it opens in the browser.
-bool get inlineVideo => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+/// Inline video works on Android, iOS, Mac and Windows; on Linux it opens in the browser.
+bool get inlineVideo => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isWindows);
 
 Future<void> playVideo(BuildContext context, String url, {String title = ''}) async {
   if (url.isEmpty) return;
@@ -46,7 +46,24 @@ class SkinPage extends StatefulWidget {
 }
 
 class _SkinPageState extends State<SkinPage> {
-  int chroma = 0;
+  int chroma = 0, view = 0;
+
+  /// The pictures one item has: a skin's render, or a player card's banner, card and icon.
+  static List<(String, String)> _views(Item it, String render) {
+    switch (it.kind) {
+      case 'playercards':
+        return [
+          if (it.hero.isNotEmpty) ('Banner', it.hero),
+          if (it.icon.isNotEmpty) ('Card', it.icon),
+          if (it.small.isNotEmpty) ('Icon', it.small),
+          if (it.hero.isEmpty && it.icon.isEmpty && it.small.isEmpty) ('Picture', ''),
+        ];
+      case 'sprays':
+        return [('Spray', it.icon), if (it.hero.isNotEmpty) ('Animated', it.hero)];
+      default:
+        return [('Render', render)];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,44 +86,40 @@ class _SkinPageState extends State<SkinPage> {
       final line = s.catalog.line(it).where((x) => x.id != it.id).toList();
       final rank = d.priority.indexOf(it.id);
       final source = custom != null ? 'your price' : PriceBook.instance.source(it.id);
-      return Scaffold(
-        backgroundColor: VColors.bg,
-        body: CustomScrollView(slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 300,
-            backgroundColor: VColors.bg,
-            title: Text(it.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
-            actions: [
-              IconButton(
-                tooltip: 'Copy',
-                icon: const Icon(Icons.ios_share),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: '${it.name} · ${it.edition.isEmpty ? '' : '${it.edition} · '}${priceLabel(d, it)}'));
-                  toast(context, 'Copied');
-                },
-              ),
-            ],
-            flexibleSpace: FlexibleSpaceBar(
-              collapseMode: CollapseMode.parallax,
-              background: DecoratedBox(
-                decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, 0.1), radius: 0.9, colors: [c.withValues(alpha: 0.45), VColors.bg])),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 56, 24, 16),
-                    child: Center(
-                      child: render.isEmpty
-                          ? const Muted('NO ARTWORK')
-                          : Image.network(render, fit: BoxFit.contain, cacheWidth: 1000, errorBuilder: (_, __, ___) => Art(it, height: 160)),
-                    ),
+      final views = _views(it, render);
+      final shown = views[view.clamp(0, views.length - 1)];
+      Widget art(double height) => DecoratedBox(
+            decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, 0.1), radius: 0.9, colors: [c.withValues(alpha: 0.45), VColors.bg])),
+            child: Column(children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Center(
+                    child: shown.$2.isEmpty
+                        ? const Muted('NO ARTWORK')
+                        : Image.network(shown.$2, fit: BoxFit.contain, cacheWidth: 1400, errorBuilder: (_, __, ___) => Art(it, height: height * 0.5)),
                   ),
                 ),
               ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-            sliver: SliverList.list(children: [
+              if (views.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Wrap(spacing: 6, children: [
+                    for (var i = 0; i < views.length; i++)
+                      ChoiceChip(label: Text(views[i].$1.toUpperCase()), selected: i == view, onSelected: (_) => setState(() => view = i)),
+                  ]),
+                ),
+            ]),
+          );
+      final share = IconButton(
+        tooltip: 'Copy',
+        icon: const Icon(Icons.ios_share),
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: '${it.name} · ${it.edition.isEmpty ? '' : '${it.edition} · '}${priceLabel(d, it)}'));
+          toast(context, 'Copied');
+        },
+      );
+      final details = <Widget>[
               Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 EditionChip(it, size: 12),
                 if (it.weapon.isNotEmpty) TagChip(it.weapon),
@@ -131,13 +144,13 @@ class _SkinPageState extends State<SkinPage> {
                   value: wanted,
                   onChanged: owned ? null : (_) => d.toggle('wishlist', it.id),
                   title: Text(owned ? 'YOU OWN THIS SKIN' : 'ON YOUR WISHLIST', style: VText.d(17, weight: FontWeight.w800)),
-                  subtitle: Muted(owned ? 'In your Locker' : wanted ? 'You\'ll see it in Wishlist and store recommendations' : 'Add it to track it in your store', size: 11),
+                  subtitle: Muted(owned ? (lockerLocked(s) ? 'In your Locker (from your Riot account)' : 'In your Locker') : wanted ? 'You\'ll see it in Wishlist and store recommendations' : 'Add it to track it in your store', size: 11),
                   secondary: Icon(wanted ? Icons.favorite : Icons.favorite_border, color: VColors.red),
                 ),
               ),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                _toggle(d, 'owned', it.id, 'OWNED', 'MARK OWNED', Icons.check),
+                if (!lockerLocked(s)) _toggle(d, 'owned', it.id, 'OWNED', 'MARK OWNED', Icons.check),
                 _toggle(d, 'favorites', it.id, 'FAVORITE', 'FAVORITE', Icons.star),
                 if (!owned) _toggle(d, 'priority', it.id, 'IN PRIORITY', 'ADD TO PRIORITY', Icons.format_list_numbered),
                 OutlinedButton.icon(
@@ -243,7 +256,41 @@ class _SkinPageState extends State<SkinPage> {
                   ),
                 ),
               ],
-            ]),
+]; 
+      final wide = MediaQuery.sizeOf(context).width >= 1000;
+      if (wide) {
+        // Desktop: the artwork on the left, everything else beside it.
+        return Scaffold(
+          backgroundColor: VColors.bg,
+          appBar: AppBar(title: Text(it.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)), actions: [share]),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1400),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 6, child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 8, 24), child: art(520))),
+                Expanded(flex: 5, child: ListView(padding: const EdgeInsets.fromLTRB(8, 8, 24, 40), children: details)),
+              ]),
+            ),
+          ),
+        );
+      }
+      return Scaffold(
+        backgroundColor: VColors.bg,
+        body: CustomScrollView(slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: views.length > 1 ? 360 : 300,
+            backgroundColor: VColors.bg,
+            title: Text(it.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
+            actions: [share],
+            flexibleSpace: FlexibleSpaceBar(
+              collapseMode: CollapseMode.parallax,
+              background: SafeArea(child: Padding(padding: const EdgeInsets.only(top: 48), child: art(300))),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            sliver: SliverList.list(children: details),
           ),
         ]),
       );

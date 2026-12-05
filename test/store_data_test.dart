@@ -58,9 +58,14 @@ void main() {
     test('rotation comes from Riot\'s offer list', () {
       PriceBook.instance.seed();
       expect(PriceBook.instance.inRotation('v1'), isNull);
-      PriceBook.instance.seed(riot: {'v1': 1775}, rotation: {'v1'});
+      final many = {'v1', for (var i = 0; i < 60; i++) 's$i'};
+      PriceBook.instance.seed(riot: {'v1': 1775}, rotation: many);
       expect(PriceBook.instance.inRotation('v1'), isTrue);
       expect(PriceBook.instance.inRotation('v2'), isFalse);
+      // Today's 4 offers alone never make every other skin "limited".
+      PriceBook.instance.seed();
+      PriceBook.instance.addRiotPrices({'v1': 1775, 'v3': 875});
+      expect(PriceBook.instance.inRotation('v2'), isNull);
     });
   });
 
@@ -71,7 +76,7 @@ void main() {
       _skin('b', 'Alpha Phantom', 'Phantom', tier: '411e4a55-4e59-7757-41f0-86a53f101bb5', tierName: 'Ultra Edition'),
       _skin('c', 'Mid Classic', 'Classic', tier: '12683d76-48d7-84a3-4e09-6985794f0445', tierName: 'Select Edition'),
     ];
-    setUp(() => PriceBook.instance.seed(riot: {'a': 1775, 'b': 2475, 'c': 875}, rotation: {'a', 'c'}));
+    setUp(() => PriceBook.instance.seed(riot: {'a': 1775, 'b': 2475, 'c': 875}, rotation: {'a', 'c', for (var i = 0; i < 60; i++) 'x$i'}));
 
     test('weapon and tier filters combine', () {
       expect(applyBrowser(items, BrowserPrefs(weapons: {'Vandal', 'Phantom'}), d).map((x) => x.id), ['a', 'b']);

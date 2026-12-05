@@ -42,6 +42,8 @@ class RiotAccounts extends ChangeNotifier {
   bool autoLoad = true;
   /// Replace the tracked VP balance with the real one.
   bool useRealVp = true;
+  /// Riot profiles: let you change what comes from the account (Locker). Off by default.
+  bool allowRiotEdits = false;
 
   RiotAccount? get active {
     for (final a in accounts) {
@@ -63,6 +65,7 @@ class RiotAccounts extends ChangeNotifier {
       final o = jsonDecode(_prefs!.getString(_optionsKey) ?? '{}') as Map;
       autoLoad = o['autoLoad'] != false;
       useRealVp = o['useRealVp'] != false;
+      allowRiotEdits = o['allowRiotEdits'] == true;
     } catch (_) {}
     notifyListeners();
   }
@@ -71,12 +74,13 @@ class RiotAccounts extends ChangeNotifier {
     _prefs ??= await SharedPreferences.getInstance();
     await _prefs!.setString(_key, jsonEncode([for (final a in accounts) a.toJson()]));
     await _prefs!.setString(_activeKey, activeId);
-    await _prefs!.setString(_optionsKey, jsonEncode({'autoLoad': autoLoad, 'useRealVp': useRealVp}));
+    await _prefs!.setString(_optionsKey, jsonEncode({'autoLoad': autoLoad, 'useRealVp': useRealVp, 'allowRiotEdits': allowRiotEdits}));
   }
 
-  Future<void> setOptions({bool? autoLoad, bool? useRealVp}) async {
+  Future<void> setOptions({bool? autoLoad, bool? useRealVp, bool? allowRiotEdits}) async {
     if (autoLoad != null) this.autoLoad = autoLoad;
     if (useRealVp != null) this.useRealVp = useRealVp;
+    if (allowRiotEdits != null) this.allowRiotEdits = allowRiotEdits;
     await _persist();
     notifyListeners();
   }
@@ -200,6 +204,7 @@ class RiotAccounts extends ChangeNotifier {
       await refreshPrices(catalog);
       storeFor = a.puuid;
       await _remember(a, s, catalog);
+      error = null;
       try {
         wallet = await client.wallet(a);
       } catch (_) {
@@ -211,16 +216,15 @@ class RiotAccounts extends ChangeNotifier {
         if (skin == null) continue;
         ids.add(skin);
         // Today's offers are Riot's prices too (a skin new since the last price list).
-        if (o.cost > 0 && PriceBook.instance.riot[skin] != o.cost) {
-          PriceBook.instance.setRiot({...PriceBook.instance.riot, skin: o.cost}, {...PriceBook.instance.rotation, skin});
-        }
+        if (o.cost > 0) PriceBook.instance.addRiotPrices({skin: o.cost});
       }
       if (ids.isNotEmpty) {
         if (!listEquals(ids, data.storeSlots.where((x) => x.isNotEmpty).toList())) data.setTodayItems(ids);
       }
       if (useRealVp && wallet != null && data.vp != wallet!.vp) data.setVp(wallet!.vp);
-      // A Riot profile's Locker is automatic: it follows the skins this account owns.
-      if (data.profileId == a.puuid) {
+      // A Riot profile's Locker is automatic: it follows the skins this account owns
+      // (unless you chose to edit it yourself in Settings).
+      if (data.profileId == a.puuid && !allowRiotEdits) {
         try {
           final levels = await client.ownedSkinLevels(a);
           data.setOwnedSkins({for (final l in levels) catalog.skinForLevel(l)}.whereType<String>().toList());
@@ -254,8 +258,7 @@ class RiotAccounts extends ChangeNotifier {
           if (id != null && i.basePrice > 0 && i.kind != 'skins') prices[id] = i.basePrice;
         }
       }
-      final book = PriceBook.instance;
-      if (prices.entries.any((e) => book.riot[e.key] != e.value)) book.setRiot({...book.riot, ...prices}, book.rotation);
+      PriceBook.instance.addRiotPrices(prices);
       await ShopHistory.instance.record(a.puuid, ShopDay(
         date: utcDay(s.fetchedAt),
         daily: [for (final o in s.daily) catalog.skinForLevel(o.itemId) ?? o.itemId],
@@ -293,9 +296,14 @@ class RiotAccounts extends ChangeNotifier {
           prices['${o.kind}:${o.item}'] = o.cost;
         }
       }
-      book.setRiot(prices, rotation);
+      if (rotation.length < 50) {
+        book.failed('Riot\'s price list came back with only ${rotation.length} skins.');
+      } else {
+        book.setRiot(prices, rotation);
+      }
     } catch (e) {
       debugPrint('Riot price list unavailable: $e');
+      book.failed('$e');
     }
   }
 
@@ -392,6 +400,32 @@ class RiotAccounts extends ChangeNotifier {
       passError = 'Could not load your Battle Pass: $e';
     } finally {
       passBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Puts the Riot profile back to exactly what the account has: Locker and VP.
+  Future<String> resetToAccount(AppData data, Catalog catalog) async {
+    final a = active;
+    if (a == null || data.profileId != a.puuid) return 'Switch to this account\'s Riot profile first.';
+    busy = true;
+    notifyListeners();
+    try {
+      await catalog.ensure('skins');
+      final levels = await client.ownedSkinLevels(a);
+      data.replaceOwned({for (final l in levels) catalog.skinForLevel(l)}.whereType<String>().toList());
+      try {
+        final w = await client.wallet(a);
+        wallet = w;
+        data.setVp(w.vp);
+      } catch (_) {}
+      return 'Locker and VP now match ${a.riotId}.';
+    } on RiotException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Could not read your account: $e';
+    } finally {
+      busy = false;
       notifyListeners();
     }
   }

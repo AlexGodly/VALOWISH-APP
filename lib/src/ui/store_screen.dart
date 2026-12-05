@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../engine/engine.dart';
+import 'cosmetics.dart';
 import 'history_screen.dart';
 import 'riot_screens.dart';
 import 'skin_sheets.dart';
@@ -166,7 +167,6 @@ class _Slot extends StatelessWidget {
       );
     }
     final it = s.catalog.item(id);
-    final price = priceOf(d, it);
     final owned = d.owned.contains(id);
     final wished = d.wishlist.contains(id);
     Widget act(IconData icon, String tip, VoidCallback onTap, {Color? color}) => IconButton(
@@ -177,16 +177,19 @@ class _Slot extends StatelessWidget {
         );
     return SkinCard(
       item: it,
-      price: price == null ? null : vpText(price),
+      price: priceLabel(d, it),
       badge: rec == null ? null : Badge2(rec!.label, Color(rec!.color), small: true),
       wanted: wished || d.priority.contains(id),
       owned: owned,
       onTap: () => showSkin(context, id),
-      footer: Row(children: [
-        Expanded(child: Text(
-          [it.weapon, if (it.edition.isNotEmpty) it.edition, if (rec?.rank != null) 'RANK #${rec!.rank}'].join(' · ').toUpperCase(),
-          maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10),
-        )),
+      footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+       // Edition with its icon and full name on its own line, so it never gets cut off.
+       Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        EditionChip(it, size: 11),
+        Text([it.weapon, if (rec?.rank != null) 'RANK #${rec!.rank}'].join(' · ').toUpperCase(), style: VText.m(10)),
+       ]),
+       Row(children: [
+        const Spacer(),
         if (!owned) ...[
           act(wished ? Icons.favorite : Icons.favorite_border, wished ? 'Remove from wishlist' : 'Add to wishlist', () => d.toggle('wishlist', id),
               color: wished ? VColors.red : null),
@@ -207,6 +210,7 @@ class _Slot extends StatelessWidget {
           },
           itemBuilder: (_) => const [PopupMenuItem(value: 'change', child: Text('Change offer')), PopupMenuItem(value: 'clear', child: Text('Remove offer'))],
         ),
+       ]),
       ]),
     );
   }

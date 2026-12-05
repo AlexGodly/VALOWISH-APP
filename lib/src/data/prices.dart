@@ -27,6 +27,10 @@ class PriceBook extends ChangeNotifier {
   /// Skins the daily store can sell (from the same list).
   Set<String> rotation = {};
   DateTime? riotAt;
+  /// True once Riot's whole offer list was read (only then is "not in rotation" known).
+  bool rotationFull = false;
+  /// Why the last attempt to read Riot's price list failed ('' when it worked).
+  String lastError = '';
 
   /// op.gg prices (skin uuid → VP) and editions (skin uuid → tier uuid).
   Map<String, int> shared = {};
@@ -42,6 +46,7 @@ class PriceBook extends ChangeNotifier {
     this.shared = Map.of(shared);
     this.rotation = Set.of(rotation);
     riotAt = riot.isEmpty ? null : DateTime.now();
+    rotationFull = rotation.isNotEmpty;
     _loaded = true;
   }
 
@@ -52,7 +57,7 @@ class PriceBook extends ChangeNotifier {
   String source(String id) => riot.containsKey(id) ? 'Riot' : shared.containsKey(id) ? 'op.gg' : '';
 
   /// Known only once Riot's offer list has been read on this device.
-  bool get rotationKnown => rotation.isNotEmpty;
+  bool get rotationKnown => rotationFull && rotation.length > 50;
   bool? inRotation(String skinId) => rotationKnown ? rotation.contains(skinId) : null;
 
   PriceState state(Item it, {num? custom}) {
@@ -74,6 +79,9 @@ class PriceBook extends ChangeNotifier {
         riot = {for (final e in ((j['riot'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
         rotation = {for (final x in (j['rotation'] as List? ?? const [])) '$x'};
         riotAt = DateTime.tryParse('${j['riotAt'] ?? ''}');
+        rotationFull = j['rotationFull'] == true;
+        // Before 1.5.1 the rotation could hold only today's offers: read the list again.
+        if (!rotationFull) riotAt = null;
         shared = {for (final e in ((j['shared'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
         sharedTiers = {for (final e in ((j['sharedTiers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'};
         sharedAt = DateTime.tryParse('${j['sharedAt'] ?? ''}');
@@ -87,7 +95,7 @@ class PriceBook extends ChangeNotifier {
   Future<void> _save() async {
     try {
       await (await _file()).writeAsString(jsonEncode({
-        'riot': riot, 'rotation': rotation.toList(), 'riotAt': riotAt?.toIso8601String(),
+        'riot': riot, 'rotation': rotation.toList(), 'riotAt': riotAt?.toIso8601String(), 'rotationFull': rotationFull,
         'shared': shared, 'sharedTiers': sharedTiers, 'sharedAt': sharedAt?.toIso8601String(),
       }));
     } catch (_) {}
@@ -118,12 +126,28 @@ class PriceBook extends ChangeNotifier {
   /// Riot's offer list is the same for everyone; once a day is plenty.
   bool get riotStale => riotAt == null || DateTime.now().difference(riotAt!) > const Duration(hours: 24);
 
+  /// Riot's whole offer list: real prices and the daily store's rotation.
   void setRiot(Map<String, int> prices, Set<String> inRotation) {
     if (prices.isEmpty) return;
-    riot = prices;
+    riot = {...riot, ...prices};
     rotation = inRotation;
+    rotationFull = true;
     riotAt = DateTime.now();
+    lastError = '';
     _save();
+    notifyListeners();
+  }
+
+  /// A few real prices seen elsewhere (today's offers, bundle items). Doesn't touch the rotation.
+  void addRiotPrices(Map<String, int> prices) {
+    if (prices.entries.every((e) => riot[e.key] == e.value)) return;
+    riot = {...riot, ...prices};
+    _save();
+    notifyListeners();
+  }
+
+  void failed(String why) {
+    lastError = why;
     notifyListeners();
   }
 }

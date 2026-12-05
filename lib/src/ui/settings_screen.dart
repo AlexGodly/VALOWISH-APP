@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config.dart';
 import '../platform/crash_log.dart';
 import '../platform/notifications.dart';
+import 'profiles.dart';
+import 'riot_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -16,7 +18,54 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('SETTINGS')),
       body: Live(builder: (context, s) {
+        final r = s.riot;
         return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+          const Eyebrow('riot accounts'),
+          const SizedBox(height: 6),
+          Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(r.accounts.isEmpty ? 'No Riot account' : '${r.accounts.length} Riot account${r.accounts.length == 1 ? '' : 's'} on this device',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                Muted(r.accounts.isEmpty
+                    ? 'Optional: fills in your store, VP and Locker.'
+                    : [for (final a in r.accounts) '${a.riotId}: ${riotAccountState(s, a).status.toLowerCase()}'].join('\n'), size: 11),
+              ])),
+              FilledButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen(), settings: const RouteSettings(name: 'Riot accounts'))),
+                child: const Text('MANAGE'),
+              ),
+            ]),
+            if (s.data.isRiotProfile) ...[
+              const Divider(height: 22),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: r.allowRiotEdits,
+                onChanged: (v) => r.setOptions(allowRiotEdits: v),
+                title: const Text('Edit Riot account data', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Off: your Locker always matches what the account owns. Wishlist, Priority, favorites, plans and notes can always be edited.',
+                    style: TextStyle(fontSize: 11, color: VColors.muted)),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.restart_alt, size: 18),
+                  label: const Text('RESET TO MY RIOT ACCOUNT'),
+                  onPressed: r.busy || !riotLive(s)
+                      ? null
+                      : () async {
+                          if (!await confirm(context, title: 'RESET TO YOUR RIOT ACCOUNT?', ok: 'RESET',
+                              message: 'Your Locker and VP become exactly what ${s.data.profileName} has in VALORANT. Skins you added or removed by hand are undone. Wishlist, Priority and everything else stay.')) {
+                            return;
+                          }
+                          final msg = await r.resetToAccount(s.data, s.catalog);
+                          if (context.mounted) toast(context, msg);
+                        },
+                ),
+              ),
+            ],
+          ])),
+          const SizedBox(height: 16),
           const Eyebrow('game catalog'),
           const SizedBox(height: 6),
           Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

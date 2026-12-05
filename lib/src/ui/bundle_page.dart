@@ -72,25 +72,31 @@ class BundlePage extends StatelessWidget {
         final custom = customPriceOf(d, b);
         final price = custom?.round() ?? c.price;
         final sum = c.lines.fold<int>(0, (a, l) => a + (l.price ?? 0));
+        final width = MediaQuery.sizeOf(context).width;
+        final bannerH = (width.clamp(320, 1200) / 1.78 + 56).clamp(220, 740).toDouble();
+        final side = width > 1240 ? (width - 1200) / 2 : 16.0;
         final edition = skins.map((l) => l.item.editionInfo).whereType<Edition>().fold<Edition?>(null, (a, e) => a == null || e.rank > a.rank ? e : a);
         return Scaffold(
           backgroundColor: VColors.bg,
           body: CustomScrollView(slivers: [
             SliverAppBar(
               pinned: true,
-              expandedHeight: 220,
+              // Tall enough to show the whole banner (bundle art is about 16:9).
+              expandedHeight: bannerH,
               backgroundColor: VColors.bg,
               title: Text(b.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
               flexibleSpace: FlexibleSpaceBar(
                 background: Stack(fit: StackFit.expand, children: [
-                  if (b.icon.isNotEmpty) Image.network(b.icon, fit: BoxFit.cover, cacheWidth: 1200, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                      colors: [Color(0x33080B10), Color(0xFF080B10)]))),
+                  if (b.icon.isNotEmpty) Opacity(opacity: 0.25, child: Image.network(b.icon, fit: BoxFit.cover, cacheWidth: 800, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  if (b.icon.isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(top: 56), child: Image.network(b.icon, fit: BoxFit.contain, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  const Align(alignment: Alignment.bottomCenter, child: SizedBox(height: 40, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00080B10), Color(0xFF080B10)]))))),
                 ]),
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+              padding: EdgeInsets.fromLTRB(side, 4, side, 40),
               sliver: SliverList.list(children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -100,7 +106,7 @@ class BundlePage extends StatelessWidget {
                         const SizedBox(width: 4),
                         Text(edition.name.toUpperCase(), style: VText.m(11, color: Color(edition.color))),
                       ]),
-                    Text(b.name.toUpperCase(), style: VText.d(30, weight: FontWeight.w900)),
+                    Text(b.name.toUpperCase(), style: VText.d(width >= 900 ? 40 : 30, weight: FontWeight.w900)),
                   ])),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     if (c.baseTotal != null && price != null && c.baseTotal! > price)
@@ -145,7 +151,7 @@ class BundlePage extends StatelessWidget {
                         toast(context, n == 0 ? 'Everything is already wishlisted or owned' : 'Added $n to your wishlist');
                       },
                     ),
-                  if (ids.isNotEmpty)
+                  if (ids.isNotEmpty && !lockerLocked(s))
                     OutlinedButton.icon(
                       icon: const Icon(Icons.check, size: 18),
                       label: const Text('MARK ALL OWNED'),
@@ -200,7 +206,7 @@ class BundlePage extends StatelessWidget {
 
   Widget _grid(BuildContext context, List<BundleLine> lines, int cols, double aspect) {
     return LayoutBuilder(builder: (context, box) {
-      final n = box.maxWidth >= 900 ? 4 : box.maxWidth >= 600 ? 3 : cols;
+      final n = box.maxWidth >= 1000 ? 4 : box.maxWidth >= 640 ? 3 : cols;
       return GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),

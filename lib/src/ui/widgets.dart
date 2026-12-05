@@ -334,3 +334,9 @@ Future<void> openTracker(String name, String tag) async {
   final id = Uri.encodeComponent(tag.isEmpty ? name : '$name#$tag');
   await launchUrl(Uri.parse('https://tracker.gg/valorant/profile/riot/$id/overview'), mode: LaunchMode.externalApplication);
 }
+
+/// On a Riot profile the Locker follows the Riot account and can't be edited by
+/// hand, unless "Edit what comes from my Riot account" is on in Settings.
+bool lockerLocked(AppScope s) => s.data.isRiotProfile && !s.riot.allowRiotEdits;
+
+const String kLockerLockedMessage = 'Your Locker follows your Riot account. To change it by hand, turn on "Edit Riot account data" in Settings.';

@@ -2,7 +2,9 @@
 // view modes, the filter sheet, the sort menu and the rotation chips.
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
@@ -188,12 +190,16 @@ class CosmeticCard extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (!tiny)
                   Row(children: [
-                    Flexible(child: EditionChip(item, size: small ? 9 : 10, iconOnly: small)),
+                    Flexible(child: EditionChip(item, size: small ? 9 : 10, iconOnly: box.maxWidth < 130)),
                     const Spacer(),
                     if (large && item.weapon.isNotEmpty) TagChip(item.weapon),
                     if (wanted) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.favorite, color: VColors.red, size: small ? 14 : 16)),
                   ]),
-                Expanded(child: Padding(padding: EdgeInsets.symmetric(vertical: tiny ? 2 : 6), child: Center(child: Art(item, height: large ? 110 : (tiny ? 40 : 70))))),
+                // The art takes whatever room the card has, so big cards (desktop) get big art.
+                Expanded(child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: tiny ? 2 : 6),
+                  child: LayoutBuilder(builder: (c, b) => Center(child: Art(item, height: b.maxHeight.isFinite ? b.maxHeight : 80))),
+                )),
                 if (!tiny && (owned || limited || badges.isNotEmpty))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
@@ -204,7 +210,8 @@ class CosmeticCard extends StatelessWidget {
                     ]),
                   ),
                 if (!tiny || box.maxWidth >= 90)
-                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(tiny ? 12 : (large ? 20 : 15), weight: FontWeight.w800)),
+                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: VText.d(tiny ? 12 : (large ? 22 : (box.maxWidth / 13).clamp(14, 20).toDouble()), weight: FontWeight.w800)),
                 Row(children: [
                   if (!tiny && item.weapon.isNotEmpty && !large)
                     Expanded(child: Text(item.weapon, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)))
@@ -212,7 +219,7 @@ class CosmeticCard extends StatelessWidget {
                     Expanded(child: Text(kKindNames[item.kind] ?? '', style: VText.b(11, color: VColors.muted)))
                   else
                     const Spacer(),
-                  Text(price, style: VText.d(tiny ? 11 : 14, color: price.endsWith('VP') ? VColors.gold : VColors.dim, weight: FontWeight.w700)),
+                  Text(price, style: VText.d(tiny ? 11 : (box.maxWidth / 16).clamp(13, 17).toDouble(), color: price.endsWith('VP') || price.endsWith('KC') || price == 'Included' ? VColors.gold : VColors.dim, weight: FontWeight.w700)),
                 ]),
               ]),
             ),
@@ -234,12 +241,15 @@ class CosmeticRow extends StatelessWidget {
     final d = AppScope.of(context).data;
     final owned = d.owned.contains(item.id), wanted = d.wishlist.contains(item.id);
     final c = itemColor(item);
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     return Dismissible(
       key: ValueKey('row-${item.id}'),
       confirmDismiss: (dir) async {
         if (dir == DismissDirection.startToEnd) {
           d.toggle('wishlist', item.id);
           showAppToast(wanted ? 'Removed from wishlist' : 'Added to wishlist');
+        } else if (lockerLocked(AppScope.of(context))) {
+          showAppToast(kLockerLockedMessage);
         } else {
           d.toggle('owned', item.id);
           showAppToast(owned ? 'Removed from Locker' : 'Marked owned');
@@ -256,10 +266,10 @@ class CosmeticRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(color: VColors.panel, border: Border(left: BorderSide(color: c, width: 3), bottom: const BorderSide(color: VColors.line))),
           child: Row(children: [
-            SizedBox(width: 84, child: Art(item, height: 34)),
+            SizedBox(width: wide ? 130 : 84, child: Art(item, height: wide ? 52 : 34)),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w700)),
+              Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(wide ? 16 : 14, weight: FontWeight.w700)),
               Row(children: [
                 EditionChip(item, size: 9, iconOnly: true),
                 const SizedBox(width: 4),
@@ -300,6 +310,12 @@ class BrowserBar extends StatelessWidget {
     RotationFilter.owned: 'Owned',
     RotationFilter.inRotation: 'In rotation',
     RotationFilter.notInRotation: 'Not in rotation',
+  };
+  static const _rotationIcons = {
+    RotationFilter.all: Icons.apps,
+    RotationFilter.owned: Icons.check_circle_outline,
+    RotationFilter.inRotation: Icons.autorenew,
+    RotationFilter.notInRotation: Icons.block,
   };
   static const _rotationHelp = {
     RotationFilter.all: 'Every skin.',
@@ -359,6 +375,8 @@ class BrowserBar extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
                       visualDensity: VisualDensity.compact,
+                      avatar: Icon(_rotationIcons[r], size: 16, color: prefs.rotation == r ? Colors.white : VColors.muted),
+                      showCheckmark: false,
                       label: Text(_rotationLabels[r]!),
                       selected: prefs.rotation == r,
                       onSelected: (_) {
@@ -447,11 +465,10 @@ const Map<String, String> kCategoryNames = {
 /// Weapon type and tier filters (multi-select), with Reset and Apply.
 Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weapon> weapons) {
   final w = Set.of(prefs.weapons), e = Set.of(prefs.editions);
-  return showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: VColors.bg,
-    builder: (c) => StatefulBuilder(builder: (c, set) {
+  // Desktop and tablets: a centered window that uses the room; phones: a bottom sheet.
+  final wide = MediaQuery.sizeOf(context).width >= 760;
+  final cols = wide ? 6 : 3;
+  Widget content(BuildContext c) => StatefulBuilder(builder: (c, set) {
       final groups = <String, List<Weapon>>{};
       for (final x in weapons) {
         groups.putIfAbsent(x.category, () => []).add(x);
@@ -467,17 +484,20 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 if (icon != null) SizedBox(height: 26, child: icon),
                 const SizedBox(height: 4),
-                Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: on ? VColors.text : VColors.muted, spacing: 0.8)),
+                Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(wide ? 12 : 10, color: on ? VColors.text : VColors.muted, spacing: 0.8)),
               ]),
             ),
           );
       return FractionallySizedBox(
-        heightFactor: 0.88,
+        heightFactor: wide ? 1 : 0.88,
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
             child: Row(children: [
-              Expanded(child: Text('FILTERS', style: VText.d(24, weight: FontWeight.w900))),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('FILTERS', style: VText.d(24, weight: FontWeight.w900)),
+                Text('Pick any weapons and tiers. Nothing picked in a group = all of it.', style: VText.b(12, color: VColors.muted)),
+              ])),
               IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
             ]),
           ),
@@ -487,12 +507,12 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
               for (final g in groups.entries) ...[
                 Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text(kCategoryNames[g.key] ?? g.key, style: VText.b(12, color: VColors.muted))),
                 GridView.count(
-                  crossAxisCount: 3,
+                  crossAxisCount: cols,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 1.9,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: wide ? 1.7 : 1.9,
                   children: [
                     for (final x in g.value)
                       tile(x.name, w.contains(x.name), () => set(() => w.contains(x.name) ? w.remove(x.name) : w.add(x.name)),
@@ -504,12 +524,12 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
               const Eyebrow('tier'),
               const SizedBox(height: 8),
               GridView.count(
-                crossAxisCount: 3,
+                crossAxisCount: wide ? 5 : 3,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-                childAspectRatio: 1.9,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: wide ? 1.7 : 1.9,
                 children: [
                   for (final ed in kEditions.values)
                     tile(ed.name, e.contains(ed.name), () => set(() => e.contains(ed.name) ? e.remove(ed.name) : e.add(ed.name)),
@@ -538,8 +558,18 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
           ),
         ]),
       );
-    }),
-  );
+    });
+  if (wide) {
+    return showDialog(
+      context: context,
+      builder: (c) => Dialog(
+        backgroundColor: VColors.bg,
+        shape: cutShape(cut: 16, side: const BorderSide(color: VColors.line)),
+        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 900, maxHeight: MediaQuery.sizeOf(context).height * 0.86), child: content(c)),
+      ),
+    );
+  }
+  return showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: VColors.bg, builder: content);
 }
 
 /// The list itself, in the chosen view mode. Returns slivers for a CustomScrollView.
@@ -567,21 +597,7 @@ List<Widget> browserSlivers(BuildContext context, {required List<Item> items, re
         ),
       ];
     case ViewMode.gallery:
-      return [
-        SliverToBoxAdapter(
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.62,
-            child: PageView.builder(
-              controller: PageController(viewportFraction: 0.88),
-              itemCount: items.length,
-              itemBuilder: (c, i) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                child: CosmeticCard(item: items[i], large: true, onTap: () => onTap(items[i]), badges: badges?.call(items[i]) ?? const []),
-              ),
-            ),
-          ),
-        ),
-      ];
+      return [SliverToBoxAdapter(child: _Gallery(items: items, onTap: onTap, badges: badges))];
     case ViewMode.grid:
       // More columns fit on tablets and desktop.
       final cols = (prefs.columns * (wide >= 1100 ? 2 : wide >= 700 ? 1.5 : 1)).round().clamp(1, 12);
@@ -595,5 +611,79 @@ List<Widget> browserSlivers(BuildContext context, {required List<Item> items, re
           ),
         ),
       ];
+  }
+}
+
+/// Full-width swipeable art. Works with a mouse too: drag, scroll wheel, arrow buttons or ← →.
+class _Gallery extends StatefulWidget {
+  const _Gallery({required this.items, required this.onTap, this.badges});
+  final List<Item> items;
+  final void Function(Item) onTap;
+  final List<Widget> Function(Item)? badges;
+  @override
+  State<_Gallery> createState() => _GalleryState();
+}
+
+class _GalleryState extends State<_Gallery> {
+  late final PageController _c;
+  int page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = PageController(viewportFraction: 0.86);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _go(int d) {
+    final n = (page + d).clamp(0, widget.items.length - 1);
+    _c.animateToPage(n, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height * 0.62;
+    return Focus(
+      autofocus: false,
+      onKeyEvent: (_, e) {
+        if (e is! KeyDownEvent) return KeyEventResult.ignored;
+        if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
+          _go(1);
+          return KeyEventResult.handled;
+        }
+        if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
+          _go(-1);
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: SizedBox(
+        height: h,
+        child: Stack(children: [
+          ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+            child: PageView.builder(
+              controller: _c,
+              onPageChanged: (i) => setState(() => page = i),
+              itemCount: widget.items.length,
+              itemBuilder: (c, i) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                child: CosmeticCard(item: widget.items[i], large: true, onTap: () => widget.onTap(widget.items[i]), badges: widget.badges?.call(widget.items[i]) ?? const []),
+              ),
+            ),
+          ),
+          if (page > 0)
+            Positioned(left: 4, top: h / 2 - 24, child: IconButton.filledTonal(onPressed: () => _go(-1), icon: const Icon(Icons.chevron_left))),
+          if (page < widget.items.length - 1)
+            Positioned(right: 4, top: h / 2 - 24, child: IconButton.filledTonal(onPressed: () => _go(1), icon: const Icon(Icons.chevron_right))),
+          Positioned(bottom: 0, left: 0, right: 0, child: Center(child: Text('${page + 1} / ${widget.items.length}', style: VText.m(10)))),
+        ]),
+      ),
+    );
   }
 }

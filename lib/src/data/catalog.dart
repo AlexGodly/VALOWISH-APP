@@ -87,9 +87,11 @@ class Item {
   final List<SkinLevel> levelInfo;
   /// Theme uuid (skins of one line share it) and the weapon's uuid.
   final String theme, weaponId;
+  /// Player cards: the small square icon (icon is the tall card, hero the wide banner).
+  final String small;
   const Item({required this.id, required this.kind, required this.name, this.weapon = '', this.tierName = '',
       this.icon = '', this.hero = '', this.isDefault = false, this.levels = const [], this.tier = '',
-      this.chromas = const [], this.levelInfo = const [], this.theme = '', this.weaponId = ''});
+      this.chromas = const [], this.levelInfo = const [], this.theme = '', this.weaponId = '', this.small = ''});
 
   bool get known => !name.startsWith('Saved cosmetic');
   String get edition => tierName.replaceFirst(RegExp(r'\s+Edition$', caseSensitive: false), '').trim();
@@ -99,13 +101,14 @@ class Item {
 
   Map<String, dynamic> toJson() => {'id': id, 'kind': kind, 'name': name, 'weapon': weapon, 'tierName': tierName,
         'icon': icon, 'hero': hero, 'isDefault': isDefault, 'levels': levels, 'tier': tier, 'theme': theme, 'weaponId': weaponId,
+        if (small.isNotEmpty) 'small': small,
         if (chromas.isNotEmpty) 'chromas': [for (final c in chromas) c.toJson()],
         if (levelInfo.isNotEmpty) 'levelInfo': [for (final l in levelInfo) l.toJson()]};
   factory Item.fromJson(Map<String, dynamic> j) => Item(id: '${j['id']}', kind: '${j['kind']}', name: '${j['name']}',
       weapon: '${j['weapon'] ?? ''}', tierName: '${j['tierName'] ?? ''}', icon: '${j['icon'] ?? ''}',
       hero: '${j['hero'] ?? ''}', isDefault: j['isDefault'] == true,
       levels: [for (final l in (j['levels'] as List? ?? const [])) '$l'],
-      tier: '${j['tier'] ?? ''}', theme: '${j['theme'] ?? ''}', weaponId: '${j['weaponId'] ?? ''}',
+      tier: '${j['tier'] ?? ''}', theme: '${j['theme'] ?? ''}', weaponId: '${j['weaponId'] ?? ''}', small: '${j['small'] ?? ''}',
       chromas: [for (final c in (j['chromas'] as List? ?? const []).whereType<Map>()) Chroma.fromJson(c)],
       levelInfo: [for (final l in (j['levelInfo'] as List? ?? const []).whereType<Map>()) SkinLevel.fromJson(l)]);
 
@@ -251,7 +254,7 @@ class Catalog extends ChangeNotifier {
 
   Future<File> _cacheFile(String k) async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/catalog_v3_$k.json');
+    return File('${dir.path}/catalog_v4_$k.json');
   }
 
   Future<void> ensure(String k, {bool force = false}) async {
@@ -390,7 +393,8 @@ class Catalog extends ChangeNotifier {
         final uuid = '${x['uuid'] ?? ''}';
         if (uuid.isEmpty) continue;
         out.add(Item(id: 'playercards:$uuid', kind: 'playercards', name: '${x['displayName'] ?? 'Player Card'}',
-            icon: '${x['largeArt'] ?? x['displayIcon'] ?? ''}', hero: '${x['wideArt'] ?? ''}', theme: '${x['themeUuid'] ?? ''}'));
+            icon: '${x['largeArt'] ?? x['displayIcon'] ?? ''}', hero: '${x['wideArt'] ?? ''}', small: '${x['displayIcon'] ?? ''}',
+            theme: '${x['themeUuid'] ?? ''}'));
       }
     } else if (k == 'playertitles') {
       for (final x in (await _get('playertitles') as List).whereType<Map>()) {

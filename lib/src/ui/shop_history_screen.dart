@@ -64,26 +64,12 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
     final from = utcDay(first), to = utcDay(DateTime.utc(month.year, month.month, inMonth));
     final m = h.stats(puuid, from: from, to: to, wishlist: wish);
     final day = days[selected];
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-      Text(riotId, style: VText.m(11)),
-      const SizedBox(height: 8),
-      Panel(
-        accent: VColors.green,
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          const Icon(Icons.history_toggle_off, color: VColors.green),
-          const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('AUTOMATIC STORE HISTORY', style: VText.d(16, weight: FontWeight.w800)),
-            const Muted('Recorded every time this account\'s store loads in VALOWISH.', size: 11),
-          ])),
-          const TagChip('Active', color: VColors.green),
-        ]),
-      ),
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final calendar = <Widget>[
       const SizedBox(height: 12),
       Row(children: [
         IconButton(onPressed: () => setState(() => month = DateTime.utc(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left)),
-        Expanded(child: Text('${_months[month.month - 1].toUpperCase()} ${month.year}', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900))),
+        Expanded(child: Text('${_months[month.month - 1].toUpperCase()} ${month.year}', textAlign: TextAlign.center, style: VText.d(16, weight: FontWeight.w900))),
         IconButton(onPressed: () => setState(() => month = DateTime.utc(month.year, month.month + 1)), icon: const Icon(Icons.chevron_right)),
         TextButton(
           onPressed: () => setState(() {
@@ -99,7 +85,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
       GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7, childAspectRatio: 1.1),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7, childAspectRatio: 1.25),
         itemCount: lead + inMonth,
         itemBuilder: (c, i) {
           if (i < lead) return const SizedBox.shrink();
@@ -116,7 +102,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
                 shape: cutShape(cut: 6, side: BorderSide(color: sel ? VColors.red : (date == today ? VColors.lineHi : Colors.transparent))),
               ),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('${i - lead + 1}', style: VText.b(13, color: rec != null ? VColors.text : VColors.dim, weight: FontWeight.w700)),
+                Text('${i - lead + 1}', style: VText.b(12, color: rec != null ? VColors.text : VColors.dim, weight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Container(width: hit ? 8 : 5, height: hit ? 8 : 5,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: rec == null ? Colors.transparent : hit ? VColors.red : VColors.muted)),
@@ -126,7 +112,8 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
         },
       ),
       const Padding(padding: EdgeInsets.only(top: 4), child: Muted('Date basis: UTC (the store resets at 00:00 UTC). A red dot is a day with a wishlisted skin.', size: 10)),
-      const SizedBox(height: 14),
+    ];
+    final dayPart = <Widget>[
       Text('STORE ON ${niceDay(selected).toUpperCase()}', style: VText.d(18, weight: FontWeight.w900)),
       const SizedBox(height: 8),
       if (day == null)
@@ -148,15 +135,16 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
           ]),
         ],
       ],
-      const SizedBox(height: 16),
+    ];
+    final monthPart = <Widget>[
       Text('THIS MONTH', style: VText.d(18, weight: FontWeight.w900)),
       const SizedBox(height: 8),
       Row(children: [
-        Expanded(child: StatTile('${m.days}', 'Recorded days')),
-        const SizedBox(width: 8),
-        Expanded(child: StatTile('${m.unique}', 'Unique skins')),
-        const SizedBox(width: 8),
-        Expanded(child: StatTile('${m.wishlistHits}', 'Wishlist hits')),
+        Expanded(child: StatTile('${m.days}', 'Days')),
+        const SizedBox(width: 6),
+        Expanded(child: StatTile('${m.unique}', 'Skins')),
+        const SizedBox(width: 6),
+        Expanded(child: StatTile('${m.wishlistHits}', 'Hits')),
       ]),
       const SizedBox(height: 10),
       OutlinedButton.icon(
@@ -164,6 +152,37 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
         icon: const Icon(Icons.bar_chart),
         label: const Text('VIEW DETAILED STATISTICS'),
       ),
+    ];
+    // A small calendar: at most 380 wide. On desktop it sits beside the selected day.
+    final calBox = ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...calendar, const SizedBox(height: 12), ...monthPart]));
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+      Text(riotId, style: VText.m(11)),
+      const SizedBox(height: 8),
+      Panel(
+        accent: VColors.green,
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          const Icon(Icons.history_toggle_off, color: VColors.green),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('AUTOMATIC STORE HISTORY', style: VText.d(16, weight: FontWeight.w800)),
+            const Muted('Recorded every time this account\'s store loads in VALOWISH.', size: 11),
+          ])),
+          const TagChip('Active', color: VColors.green),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      if (wide)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 380, child: calBox),
+          const SizedBox(width: 24),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: dayPart)),
+        ])
+      else ...[
+        Center(child: calBox),
+        const SizedBox(height: 14),
+        ...dayPart,
+      ],
     ]);
   }
 
@@ -241,7 +260,7 @@ class _ShopStatsScreenState extends State<ShopStatsScreen> {
 
       return Scaffold(
         appBar: AppBar(title: const Text('STORE STATISTICS')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+        body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
           Text(widget.riotId, style: VText.m(11)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, children: [
@@ -253,20 +272,16 @@ class _ShopStatsScreenState extends State<ShopStatsScreen> {
           const SizedBox(height: 12),
           Text('OVERVIEW', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
-            childAspectRatio: 2.3,
-            children: [
-              StatTile('${st.days}', 'Recorded days'),
-              StatTile('${st.offers}', 'Total offers'),
-              StatTile('${st.unique}', 'Unique skins'),
-              StatTile('${st.wishlistHits} · ${(st.hitRate * 100).round()}% of days', 'Wishlist hits'),
-            ],
-          ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final t in [
+              ('${st.days}', 'Recorded days'),
+              ('${st.offers}', 'Total offers'),
+              ('${st.unique}', 'Unique skins'),
+              ('${st.wishlistHits}', 'Wishlist hits'),
+              ('${(st.hitRate * 100).round()}%', 'Days with a hit'),
+            ])
+              SizedBox(width: 150, child: StatTile(t.$1, t.$2)),
+          ]),
           const SizedBox(height: 16),
           Text('WEAPON DISTRIBUTION', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 8),
@@ -302,7 +317,7 @@ class _ShopStatsScreenState extends State<ShopStatsScreen> {
           Panel(child: Text('${st.app} opened in the app · ${st.auto} automatic', style: VText.b(13))),
           const SizedBox(height: 10),
           const Muted('Store rotations are random: these numbers describe your past stores, they don\'t predict the next one.', size: 11),
-        ]),
+        ]))),
       );
     });
   }

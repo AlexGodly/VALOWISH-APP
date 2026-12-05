@@ -228,6 +228,14 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// Exactly these skins owned (keeps owned accessories), even if you added others by hand.
+  void replaceOwned(List<String> skins) {
+    final keep = owned.where((i) => i.contains(':')).toList();
+    db['owned'] = [...skins.toSet(), ...keep];
+    _history('Locker reset to the Riot account', 'owned', skins.isEmpty ? '' : skins.first);
+    save();
+  }
+
   /// Set by the cloud layer: called after every local change.
   VoidCallback? onLocalChange;
 

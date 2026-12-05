@@ -21,7 +21,13 @@ class _CollectionScreenState extends State<CollectionScreen> {
   String q = '';
   final Map<String, BrowserPrefs> _prefs = {};
 
-  static const _tabs = [('wishlist', 'WISHLIST'), ('owned', 'LOCKER'), ('favorites', 'FAVORITES'), ('priority', 'PRIORITY'), ('browse', 'ALL SKINS')];
+  static const _tabs = [
+    ('wishlist', 'WISHLIST', Icons.favorite_border),
+    ('owned', 'LOCKER', Icons.inventory_2_outlined),
+    ('favorites', 'FAVORITES', Icons.star_border),
+    ('priority', 'PRIORITY', Icons.format_list_numbered),
+    ('browse', 'ALL SKINS', Icons.grid_view),
+  ];
 
   BrowserPrefs get prefs => _prefs[tab] ??= BrowserPrefs(columns: 2);
 
@@ -73,6 +79,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
                       padding: const EdgeInsets.only(right: 6),
                       child: ChoiceChip(
                         visualDensity: VisualDensity.compact,
+                        avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
+                        showCheckmark: false,
                         label: Text(t.$1 == 'browse' ? t.$2 : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
                         selected: tab == t.$1,
                         onSelected: (_) => setState(() => tab = t.$1),
@@ -180,7 +188,11 @@ class _PriorityList extends StatelessWidget {
     }
     return SliverPadding(padding: const EdgeInsets.only(bottom: 120), sliver: SliverReorderableList(
       itemCount: ids.length,
-      onReorder: (from, to) => d.reorderPriority(from, to > from ? to - 1 : to),
+      // onReorderItem gives the final position (onReorder would need it shifted by one).
+      onReorderItem: (from, to) => d.reorderPriority(from, to),
+      // The dragged row is drawn in an overlay: give it a Material, or hovering it
+      // with a mouse throws (and the drop never lands).
+      proxyDecorator: (child, i, anim) => Material(color: Colors.transparent, elevation: 6, shadowColor: Colors.black, child: child),
       itemBuilder: (c, i) {
         final it = s.catalog.item(ids[i]);
         return Padding(

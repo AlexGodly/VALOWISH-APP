@@ -25,6 +25,20 @@ class StoreTabs extends StatefulWidget {
 
 class _StoreTabsState extends State<StoreTabs> {
   String tab = 'daily';
+  String _autoFor = '';
+
+  /// Loads the Riot store once per account per store day (the store resets at 00:00 UTC).
+  void _autoLoad(AppScope s) {
+    final r = s.riot;
+    final a = riotLive(s) ? r.active : null;
+    if (a == null || a.needsSignIn || !r.autoLoad || r.busy) return;
+    final now = DateTime.now().toUtc();
+    final key = '${a.puuid}:${now.year}-${now.month}-${now.day}';
+    final fresh = r.storeFor == a.puuid && r.store != null && r.store!.fetchedAt.toUtc().day == now.day;
+    if (fresh || _autoFor == key) return;
+    _autoFor = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) => r.loadStore(s.data, s.catalog));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,11 +46,12 @@ class _StoreTabsState extends State<StoreTabs> {
       final r = s.riot;
       final a = riotLive(s) ? r.active : null;
       final store = a != null && r.storeFor == a.puuid ? r.store : null;
+      _autoLoad(s);
       final tabs = [
-        ('daily', 'DAILY STORE'),
-        ('bundles', 'BUNDLES${store != null && store.bundles.isNotEmpty ? ' · ${store.bundles.length}' : ''}'),
-        ('accessories', 'ACCESSORIES'),
-        if (store != null && store.nightMarket.isNotEmpty) ('night', 'NIGHT MARKET'),
+        ('daily', 'DAILY STORE', Icons.storefront),
+        ('bundles', 'BUNDLES${store != null && store.bundles.isNotEmpty ? ' · ${store.bundles.length}' : ''}', Icons.inventory_2_outlined),
+        ('accessories', 'ACCESSORIES', Icons.style_outlined),
+        if (store != null && store.nightMarket.isNotEmpty) ('night', 'NIGHT MARKET', Icons.nightlight_round),
       ];
       if (!tabs.any((t) => t.$1 == tab)) tab = 'daily';
       final bar = SizedBox(
@@ -46,6 +61,8 @@ class _StoreTabsState extends State<StoreTabs> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
+                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
+                showCheckmark: false,
                 label: Text(t.$2),
                 selected: tab == t.$1,
                 selectedColor: t.$1 == 'night' ? VColors.violet.withValues(alpha: 0.35) : null,
@@ -144,7 +161,8 @@ class _BundlesTab extends StatelessWidget {
             Countdown(store: store, seconds: sale.first.secondsLeft),
           ]),
         ),
-      for (final b in store.bundles) Padding(padding: const EdgeInsets.only(top: 12), child: _FeaturedCard(store: store, bundle: b)),
+      for (final b in store.bundles)
+        Padding(padding: const EdgeInsets.only(top: 12), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 980), child: _FeaturedCard(store: store, bundle: b)))),
     ]);
   }
 }
@@ -165,15 +183,17 @@ class _FeaturedCard extends StatelessWidget {
         if (s.catalog.idForRiot(i.kind, i.item) != null) (s.catalog.item(s.catalog.idForRiot(i.kind, i.item)!), i),
     ];
     final owned = lines.where((l) => d.owned.contains(l.$1.id)).length;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     return Panel(
       padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         InkWell(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BundlePage(id: item.id, live: bundle))),
-          child: SizedBox(
-            height: 150,
+          child: AspectRatio(
+            // The whole banner, like in the game (bundle art is about 16:9).
+            aspectRatio: 1.78,
             child: Stack(fit: StackFit.expand, children: [
-              if (item.icon.isNotEmpty) Image.network(item.icon, fit: BoxFit.cover, cacheWidth: 1200, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              if (item.icon.isNotEmpty) Image.network(item.icon, fit: BoxFit.cover, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                   colors: [Color(0x00080B10), Color(0xE6080B10)]))),
               Positioned(
@@ -228,10 +248,10 @@ class _FeaturedCard extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(children: [
-                    SizedBox(width: 64, height: 40, child: Art(l.$1, height: 40)),
+                    SizedBox(width: wide ? 110 : 64, height: wide ? 64 : 40, child: Art(l.$1, height: wide ? 64 : 40)),
                     const SizedBox(width: 10),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(l.$1.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
+                      Text(l.$1.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(wide ? 16 : 13, weight: FontWeight.w700)),
                       const SizedBox(height: 2),
                       TagChip(kKindNames[l.$1.kind] ?? 'Item'),
                     ])),
@@ -290,13 +310,13 @@ class _AccessoriesTab extends StatelessWidget {
       ]),
       const Muted('Paid with Kingdom Credits.', size: 11),
       const SizedBox(height: 10),
-      GridView.count(
-        crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 4 : 2,
+      GridView.extent(
+        maxCrossAxisExtent: 320,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 0.95,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 0.9,
         children: [
           for (final o in store.accessories)
             Builder(builder: (context) {

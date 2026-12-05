@@ -3,20 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../data/prices.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_web_auth.dart';
 import 'profiles.dart';
-import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Riot's login page can be shown inside the app on Android, iOS, Mac and Windows.
 bool get inAppRiotLogin => riotWebViewSupported;
 
-String _left(int seconds) {
-  final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60;
-  return h >= 24 ? '${h ~/ 24}d ${h % 24}h' : '${h}h ${m}m';
-}
 
 const _kSignedIn = '#signed-in';
 
@@ -26,7 +22,7 @@ const _kSignedIn = '#signed-in';
 Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
   final s = AppScope.of(context);
   final root = appNavigatorKey.currentContext ?? context;
-  if (inAppRiotLogin) {
+  if (inAppRiotLogin && await riotWebViewAvailable()) {
     final url = await Navigator.of(root).push<String>(MaterialPageRoute(builder: (_) => RiotLoginPage(clearCookies: newAccount)));
     if (url == null || url.isEmpty) return;
     if (url != _kSignedIn) {
@@ -186,6 +182,7 @@ class RiotLoginPage extends StatefulWidget {
 
 class _RiotLoginPageState extends State<RiotLoginPage> {
   bool _done = false, _loading = true, _ready = false;
+  WebViewEnvironment? _env;
 
   @override
   void initState() {
@@ -194,11 +191,13 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
   }
 
   Future<void> _start() async {
+    _env = await riotWebEnvironment();
     if (widget.clearCookies) await clearRiotCookies();
     if (mounted) setState(() => _ready = true);
   }
 
   Widget _view() => InAppWebView(
+        webViewEnvironment: _env,
         initialUrlRequest: URLRequest(url: WebUri(kRiotLoginUrl)),
         initialSettings: InAppWebViewSettings(
           javaScriptEnabled: true,
@@ -259,7 +258,41 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
   }
 }
 
-/// Profile → Riot accounts.
+/// What's true about one Riot account right now, in plain words, and what to do.
+({String status, String detail, Color color, String? action}) riotAccountState(AppScope s, RiotAccount a) {
+  final r = s.riot;
+  if (a.needsSignIn) {
+    return (status: 'SIGN IN AGAIN', detail: 'Riot ended this login (it ran out, or the session was closed). Sign in once more.', color: VColors.amber, action: 'SIGN IN AGAIN');
+  }
+  if (a.staysSignedIn) {
+    final loaded = r.storeFor == a.puuid && r.store != null;
+    return (
+      status: 'SIGNED IN · STAYS SIGNED IN',
+      detail: loaded
+          ? 'Store loaded at ${_clock(r.store!.fetchedAt)}. VALOWISH renews the login by itself.'
+          : 'VALOWISH renews the login by itself. Nothing to do.',
+      color: VColors.green,
+      action: null,
+    );
+  }
+  final mins = ((a.expiresAt - DateTime.now().millisecondsSinceEpoch) / 60000).floor();
+  final left = mins >= 60 ? '${mins ~/ 60}h ${mins % 60}m' : '${mins}m';
+  return (
+    status: 'SIGNED IN FOR $left',
+    detail: inAppRiotLogin
+        ? 'This login can\'t renew itself. Sign in again here with STAY SIGNED IN ticked and you won\'t have to again.'
+        : 'Signed in through your browser, which can\'t keep the session: after about an hour you\'ll need to sign in again.',
+    color: VColors.amber,
+    action: inAppRiotLogin ? 'KEEP ME SIGNED IN' : null,
+  );
+}
+
+String _clock(DateTime t) {
+  final l = t.toLocal();
+  return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+}
+
+/// Settings → Riot accounts: every account with its real status and what to do.
 class RiotAccountsScreen extends StatelessWidget {
   const RiotAccountsScreen({super.key});
 
@@ -269,94 +302,115 @@ class RiotAccountsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('RIOT ACCOUNTS')),
       body: Live(builder: (context, s) {
         final r = s.riot;
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
-          const Panel(child: Muted(
-            'Optional. Signing in lets VALOWISH fill in your daily store and Night Market, read your real VP and import the skins you own. '
-            'It uses Riot\'s unofficial game endpoints (like other VALORANT companion apps), which Riot can change at any time. '
-            'Your Riot login stays on this device and is never synced. Sign in once: VALOWISH renews the login by itself '
-            '(tick STAY SIGNED IN on Riot\'s page), until you remove the account or sign out of Riot everywhere.',
-            size: 12,
-          )),
-          const SizedBox(height: 12),
-          for (final a in r.accounts) ...[
-            Panel(
-              accent: a.puuid == r.active?.puuid ? VColors.red : null,
-              padding: const EdgeInsets.all(12),
-              child: Row(children: [
-                IconButton(
-                  tooltip: 'Use this account',
-                  icon: Icon(a.puuid == r.active?.puuid ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: VColors.red),
-                  onPressed: () => activateProfile(s, a.puuid),
-                ),
-                Expanded(child: InkWell(
-                  onTap: () => activateProfile(s, a.puuid),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(a.riotId, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                    Muted('${a.region.toUpperCase()} · ${a.needsSignIn ? 'login expired' : a.staysSignedIn ? 'stays signed in' : 'signed in for now'}', size: 11),
-                  ]),
-                )),
-                if (a.needsSignIn)
-                  TextButton(onPressed: () => riotSignIn(context), child: const Text('SIGN IN AGAIN'))
-                else if (!a.staysSignedIn && inAppRiotLogin)
-                  TextButton(onPressed: () => riotSignIn(context), child: const Text('KEEP ME SIGNED IN')),
-                IconButton(
-                  tooltip: 'Remove from this device',
-                  icon: const Icon(Icons.delete_outline, color: VColors.red),
-                  onPressed: () async {
-                    if (await confirm(context, title: 'REMOVE ${a.riotId}?', ok: 'REMOVE', message: 'Removes this Riot login from this device. Your VALOWISH data stays.')) {
-                      r.remove(a.puuid);
-                    }
-                  },
-                ),
-              ]),
-            ),
-            const SizedBox(height: 8),
-          ],
-          FilledButton.icon(
-            onPressed: r.busy ? null : () => riotSignIn(context, newAccount: true),
-            icon: const Icon(Icons.person_add_alt),
-            label: Text(r.accounts.isEmpty ? 'SIGN IN WITH RIOT' : 'ADD ANOTHER ACCOUNT'),
+        final book = PriceBook.instance;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+              for (final a in r.accounts) ...[
+                Builder(builder: (context) {
+                  final st = riotAccountState(s, a);
+                  final current = a.puuid == r.active?.puuid && s.data.profileId == a.puuid;
+                  return Panel(
+                    accent: current ? VColors.red : null,
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(a.riotId, style: VText.d(22, weight: FontWeight.w900)),
+                          Text('${a.region.toUpperCase()}${current ? ' · ACTIVE PROFILE' : ''}', style: VText.m(10)),
+                        ])),
+                        IconButton(
+                          tooltip: 'Remove from this device',
+                          icon: const Icon(Icons.delete_outline, color: VColors.red),
+                          onPressed: () async {
+                            if (await confirm(context, title: 'REMOVE ${a.riotId}?', ok: 'REMOVE', message: 'Signs this account out on this device and forgets its Riot session. Your VALOWISH data stays.')) {
+                              r.remove(a.puuid);
+                            }
+                          },
+                        ),
+                      ]),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Icon(st.color == VColors.green ? Icons.verified_user : Icons.info_outline, color: st.color, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(st.status, style: VText.d(16, color: st.color, weight: FontWeight.w800))),
+                      ]),
+                      const SizedBox(height: 2),
+                      Muted(st.detail, size: 12),
+                      if (current && r.error != null && !a.needsSignIn) ...[
+                        const SizedBox(height: 6),
+                        Text(r.error!, style: VText.b(12, color: const Color(0xFFFF7B84))),
+                      ],
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        if (st.action != null) FilledButton(onPressed: r.busy ? null : () => riotSignIn(context), child: Text(st.action!)),
+                        if (!current) OutlinedButton(onPressed: () => activateProfile(s, a.puuid), child: const Text('USE THIS ACCOUNT')),
+                        if (current && !a.needsSignIn)
+                          OutlinedButton.icon(
+                            onPressed: r.busy
+                                ? null
+                                : () async {
+                                    final e = await r.loadStore(s.data, s.catalog);
+                                    if (context.mounted) toast(context, e ?? 'Store reloaded');
+                                  },
+                            icon: r.busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, size: 18),
+                            label: const Text('RELOAD STORE'),
+                          ),
+                      ]),
+                    ]),
+                  );
+                }),
+                const SizedBox(height: 10),
+              ],
+              FilledButton.icon(
+                onPressed: r.busy ? null : () => riotSignIn(context, newAccount: true),
+                icon: const Icon(Icons.person_add_alt),
+                label: Text(r.accounts.isEmpty ? 'SIGN IN WITH RIOT' : 'ADD ANOTHER ACCOUNT'),
+              ),
+              const SizedBox(height: 18),
+              const Eyebrow('options'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: r.autoLoad,
+                onChanged: (v) => r.setOptions(autoLoad: v),
+                title: const Text('Load my store automatically', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('When the app opens, when you switch to a Riot profile and after the daily reset', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: r.useRealVp,
+                onChanged: (v) => r.setOptions(useRealVp: v),
+                title: const Text('Use my real VP balance', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Replaces the tracked VP with your wallet when the store loads', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              ),
+              const SizedBox(height: 12),
+              const Eyebrow('price list'),
+              const SizedBox(height: 6),
+              Panel(child: Text(
+                book.rotationKnown
+                    ? 'Riot\'s price list: ${book.rotation.length} skins can show up in the daily store (read ${book.riotAt == null ? '' : _clock(book.riotAt!)}).'
+                    : book.lastError.isNotEmpty
+                        ? 'Riot\'s price list couldn\'t be read: ${book.lastError}'
+                        : 'Riot\'s price list is read once a day with a signed-in account.',
+                style: VText.b(12),
+              )),
+              if (!inAppRiotLogin) ...[
+                const SizedBox(height: 12),
+                const Muted('On this computer, signing in opens Riot\'s login in your browser; you then paste the address you land on.', size: 11),
+              ],
+              const SizedBox(height: 12),
+              const Muted('Your Riot login stays on this device and is never synced. VALOWISH uses Riot\'s unofficial game endpoints, like other VALORANT companion apps.', size: 11),
+            ]),
           ),
-          if (r.error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(r.error!, style: const TextStyle(color: Color(0xFFFF7B84), fontSize: 12))),
-          const SizedBox(height: 16),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: r.autoLoad,
-            onChanged: (v) => r.setOptions(autoLoad: v),
-            title: const Text('Load my store automatically', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('When you open the app and your login is still valid', style: TextStyle(fontSize: 11, color: VColors.muted)),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: r.useRealVp,
-            onChanged: (v) => r.setOptions(useRealVp: v),
-            title: const Text('Use my real VP balance', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Replaces the tracked VP with your wallet when the store loads', style: TextStyle(fontSize: 11, color: VColors.muted)),
-          ),
-          if (r.active != null) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: r.busy
-                  ? null
-                  : () async {
-                      final msg = await r.importOwned(s.data, s.catalog);
-                      if (context.mounted) toast(context, msg);
-                    },
-              icon: const Icon(Icons.download),
-              label: const Text('IMPORT MY OWNED SKINS TO LOCKER'),
-            ),
-          ],
-          if (!inAppRiotLogin) ...[
-            const SizedBox(height: 12),
-            const Muted('On this computer, signing in opens Riot\'s login in your browser; you then paste the address you land on.', size: 11),
-          ],
-        ]);
+        );
       }),
     );
   }
 }
 
-/// Store tab: your real store and Night Market from Riot.
+/// Above the store: only shows when something needs you (no account, sign in again,
+/// or the store couldn't load). Everything else lives in Settings → Riot accounts.
 class RiotStorePanel extends StatelessWidget {
   const RiotStorePanel({super.key});
 
@@ -365,116 +419,31 @@ class RiotStorePanel extends StatelessWidget {
     final s = AppScope.of(context);
     final r = s.riot;
     final a = riotLive(s) ? r.active : null;
+    void accounts() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen(), settings: const RouteSettings(name: 'Riot accounts')));
+    Widget bar(IconData icon, Color color, String text, String button, VoidCallback onTap) => Panel(
+          accent: color,
+          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+          child: Row(children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: VText.b(12))),
+            TextButton(onPressed: onTap, child: Text(button)),
+          ]),
+        );
     if (a == null && s.data.isRiotProfile) {
-      return Panel(
-        accent: VColors.red,
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          Expanded(child: Text('${s.data.profileName} isn\'t signed in on this device.', style: VText.b(13))),
-          FilledButton(onPressed: () => riotSignIn(context, newAccount: true), child: const Text('SIGN IN')),
-        ]),
-      );
+      return bar(Icons.login, VColors.red, '${s.data.profileName} isn\'t signed in on this device.', 'SIGN IN', () => riotSignIn(context, newAccount: true));
     }
     if (a == null && r.accounts.isNotEmpty) {
-      return Panel(
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          Expanded(child: Text('VALOWISH profile: your own lists, store entered by hand. Switch to a Riot profile for your real store.', style: VText.b(12, color: VColors.muted))),
-          TextButton(onPressed: () => showProfileSwitcher(context), child: const Text('SWITCH')),
-        ]),
-      );
+      return bar(Icons.person_outline, VColors.muted, 'VALOWISH profile: store entered by hand. Switch to a Riot profile for your real store.', 'SWITCH', () => showProfileSwitcher(context));
     }
     if (a == null) {
-      return Panel(
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          const Icon(Icons.bolt, color: VColors.red),
-          const SizedBox(width: 10),
-          const Expanded(child: Muted('Optional: sign in with Riot to fill in your store and Night Market automatically.', size: 12)),
-          TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen())), child: const Text('SET UP')),
-        ]),
-      );
+      return bar(Icons.bolt, VColors.red, 'Optional: sign in with Riot to fill in your store automatically.', 'SET UP', accounts);
     }
-    final store = r.storeFor == a.puuid ? r.store : null;
-    final night = store?.nightMarket ?? const [];
-    return Panel(
-      accent: VColors.red,
-      padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Eyebrow('riot account'),
-            Text(a.riotId, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            Muted([
-              if (store != null) 'Store loaded · resets in ${_left(store.dailySecondsLeft - DateTime.now().difference(store.fetchedAt).inSeconds)}',
-              if (r.wallet != null) '${vpText(r.wallet!.vp)} · ${r.wallet!.radianite} RP',
-              if (a.needsSignIn) 'Login expired',
-            ].join(' · '), size: 11),
-          ])),
-          if (r.accounts.length > 1)
-            PopupMenuButton<String>(
-              tooltip: 'Switch Riot account',
-              icon: const Icon(Icons.switch_account),
-              onSelected: (v) => activateProfile(s, v),
-              itemBuilder: (_) => [for (final x in r.accounts) PopupMenuItem(value: x.puuid, child: Text(x.riotId))],
-            ),
-        ]),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (a.needsSignIn)
-            FilledButton(onPressed: r.busy ? null : () => riotSignIn(context), child: const Text('SIGN IN AGAIN'))
-          else
-            FilledButton.icon(
-              onPressed: r.busy
-                  ? null
-                  : () async {
-                      final e = await r.loadStore(s.data, s.catalog);
-                      if (context.mounted) toast(context, e ?? 'Store loaded from Riot');
-                    },
-              icon: r.busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, size: 18),
-              label: Text(store == null ? 'LOAD MY STORE' : 'RELOAD'),
-            ),
-          OutlinedButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen())), child: const Text('ACCOUNTS')),
-        ]),
-        if (r.error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r.error!, style: const TextStyle(color: Color(0xFFFF7B84), fontSize: 12))),
-        if (night.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Row(children: [
-            const Expanded(child: Heading('Night Market', size: 18, color: Color(0xFFB98CFF))),
-            if (store?.nightMarketSecondsLeft != null) Muted('ends in ${_left(store!.nightMarketSecondsLeft! - DateTime.now().difference(store.fetchedAt).inSeconds)}', size: 11),
-          ]),
-          const SizedBox(height: 6),
-          for (final o in night)
-            Builder(builder: (context) {
-              final skinId = s.catalog.skinForLevel(o.itemId);
-              final it = s.catalog.item(skinId ?? o.itemId);
-              final wanted = skinId != null && (s.data.wishlist.contains(skinId) || s.data.priority.contains(skinId));
-              final owned = skinId != null && s.data.owned.contains(skinId);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: InkWell(
-                  onTap: skinId == null ? null : () => showSkin(context, skinId),
-                  child: Container(
-                    color: VColors.panel2,
-                    padding: const EdgeInsets.all(8),
-                    child: Row(children: [
-                      SizedBox(width: 80, child: Art(it, height: 34)),
-                      const SizedBox(width: 10),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text('${vpText(o.discountedCost ?? o.cost)}  ·  was ${vpText(o.cost)}  ·  -${o.discountPercent ?? 0}%',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFFB98CFF))),
-                      ])),
-                      if (wanted) const Badge2('ON YOUR LIST', VColors.red, small: true),
-                      if (owned) const Badge2('OWNED', Color(0xFF508A87), small: true),
-                    ]),
-                  ),
-                ),
-              );
-            }),
-        ],
-      ]),
-    );
+    if (a.needsSignIn) return bar(Icons.lock_clock, VColors.amber, 'Riot ended the login for ${a.riotId}.', 'SIGN IN AGAIN', () => riotSignIn(context));
+    if (r.busy && r.store == null) {
+      return const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: LinearProgressIndicator(minHeight: 2));
+    }
+    if (r.error != null) return bar(Icons.error_outline, VColors.amber, r.error!, 'ACCOUNTS', accounts);
+    return const SizedBox.shrink();
   }
 }
-
