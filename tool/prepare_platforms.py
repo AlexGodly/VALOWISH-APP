@@ -198,6 +198,15 @@ def windows_main(text):
     text, n = re.subn(r'window\.Create\(L"[^"]*"', f'window.Create(L"{NAME}"', text, count=1)
     if n != 1:
         sys.exit("windows/runner/main.cpp has no window title")
+    # flutter_inappwebview_windows crashes while the process tears down ("A fail fast
+    # exception occurred" every time the window closes). Everything is saved by then,
+    # so end the process right after the message loop, before plugin cleanup runs.
+    if "TerminateProcess" not in text:
+        text, n = re.subn(r"(\n\s*)::CoUninitialize\(\);",
+                          r"\1// Skip plugin teardown (see tool/prepare_platforms.py).\1::TerminateProcess(::GetCurrentProcess(), EXIT_SUCCESS);\1::CoUninitialize();",
+                          text, count=1)
+        if n != 1:
+            sys.exit("windows/runner/main.cpp has no CoUninitialize to put the exit before")
     return text
 
 

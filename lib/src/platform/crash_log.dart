@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show AppExitResponse;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -122,6 +123,14 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
     } else {
       p.remove(_openKey);
     }
+  }
+
+  /// Closing the window (desktop) is a normal exit, not a crash.
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    breadcrumb('closed the app');
+    _markOpen(false);
+    return AppExitResponse.exit;
   }
 
   @override

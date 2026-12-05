@@ -13,7 +13,8 @@ Matches website **v34**. Fixes from your 1.5 test notes.
 ## Fixes
 - **Priority order snapped back after dragging** (every profile). Fixed, and dragging a row with a mouse no longer throws an error
 - **"Limited edition" showed on almost every skin.** Without Riot's full price list, only today's 4 offers counted as "in rotation". Rotation tags and filters now only show once the full list is read (Settings → Riot accounts shows if it couldn't be)
-- **Windows: the app could close on its own** ("fail fast exception"). The hidden browser used to renew the login is no longer used on Windows
+- **Windows: "A fail fast exception occurred" every time you closed the app.** A bug in the embedded browser crashed it on the way out; VALOWISH now ends cleanly. Closing the window is also no longer saved as a crash report
+- The hidden browser used to renew the login is no longer used on Windows
 - **Shop statistics:** the wishlist-hits tile no longer spills out of its box on phones
 
 ## Look
