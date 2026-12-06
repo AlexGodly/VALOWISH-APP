@@ -6,6 +6,7 @@ import '../config.dart';
 import '../data/store_prefs.dart';
 import '../platform/crash_log.dart';
 import '../platform/notifications.dart';
+import 'ingame_settings.dart';
 import 'profile_screen.dart' show AccountScreen;
 import 'profiles.dart';
 import 'riot_screens.dart';
@@ -39,6 +40,17 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           const Eyebrow('riot accounts'),
+          const SizedBox(height: 6),
+          Panel(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.tune, color: VColors.gold),
+              title: const Text('In-game settings backup', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('Back up and restore crosshair, keybinds, sensitivity and more'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InGameSettingsScreen())),
+            ),
+          ),
           const SizedBox(height: 6),
           Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
