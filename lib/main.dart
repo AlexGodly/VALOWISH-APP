@@ -5,6 +5,7 @@ import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
 import 'src/data/prices.dart';
+import 'src/data/store_prefs.dart';
 import 'src/platform/crash_log.dart';
 import 'src/platform/notifications.dart';
 import 'src/platform/store_check.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
   final data = AppData();
   await data.load();
   await PriceBook.instance.load();
+  await StorePrefs.instance.load();
   final catalog = Catalog();
   var cloudAvailable = true;
   try {

@@ -23,6 +23,7 @@ Matches website **v35**.
 - **Store image** (picture button next to the reset timer): today's offers with their art, name, edition, price and a heart on wishlisted ones, without the Buy/Skip tags. **Download** (gallery on phones, Pictures on computers) or **Download + share** (phones). Every time, it's also copied to the clipboard
 - **Purchase history** shows each item's picture and edition
 - Any past store can be marked **reviewed** (or not), not only today's
+- **Turn the strategy off** (⚙ in the Daily Store, or Settings → Daily store): no presets, recommendations or buy/skip badges, just your offers. Or keep the strategy and only hide the **badges on offers**
 
 ## Room for your content
 - Screen titles are slimmer on phones

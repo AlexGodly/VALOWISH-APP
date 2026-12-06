@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../data/store_prefs.dart';
 import '../platform/crash_log.dart';
 import '../platform/notifications.dart';
 import 'profiles.dart';
@@ -64,6 +65,25 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ])),
+          const SizedBox(height: 16),
+          const Eyebrow('daily store'),
+          const SizedBox(height: 6),
+          Panel(child: Column(children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: StorePrefs.instance.strategy,
+              onChanged: (v) => StorePrefs.instance.set(strategy: v),
+              title: const Text('Strategy', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Purchase rules, recommendations and buy/skip calls. Off: a plain store with your offers', style: TextStyle(fontSize: 11, color: VColors.muted)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: StorePrefs.instance.badges,
+              onChanged: StorePrefs.instance.strategy ? (v) => StorePrefs.instance.set(badges: v) : null,
+              title: const Text('Badges on offers', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('BUY NOW, HIGH PRIORITY, SKIP… on each offer in the Daily Store', style: TextStyle(fontSize: 11, color: VColors.muted)),
+            ),
           ])),
           const SizedBox(height: 16),
           const Eyebrow('game catalog'),

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
+import '../data/store_prefs.dart';
 import '../engine/engine.dart';
 import 'cosmetics.dart';
 import 'history_screen.dart';
@@ -55,6 +56,7 @@ class _StoreScreenState extends State<StoreScreen> {
       final filled = slots.where((x) => x.isNotEmpty).toList();
       final ev = runEngine(d, s.catalog, slots);
       final byId = {for (final r in ev.results) r.id: r};
+      final sp = StorePrefs.instance;
       final today = d.todayCheck;
       final reviewed = today?['reviewed'] != null;
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
@@ -74,20 +76,31 @@ class _StoreScreenState extends State<StoreScreen> {
             onPressed: () => openStoreImage(context),
           ),
           PopupMenuButton<int>(
-            tooltip: 'Rules, phases and history',
+            tooltip: 'Strategy, badges and history',
             icon: const Icon(Icons.tune),
-            onSelected: (v) => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => v == 0 ? const StrategyScreen() : v == 1 ? const StrategyScreen(initialTab: 4) : const StoreHistoryScreen())),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 0, child: ListTile(dense: true, leading: Icon(Icons.tune), title: Text('Purchase rules'))),
-              PopupMenuItem(value: 1, child: ListTile(dense: true, leading: Icon(Icons.flag_outlined), title: Text('Phases'))),
-              PopupMenuItem(value: 2, child: ListTile(dense: true, leading: Icon(Icons.history), title: Text('Purchase history'))),
+            onSelected: (v) {
+              if (v == 10) {
+                sp.set(strategy: !sp.strategy);
+              } else if (v == 11) {
+                sp.set(badges: !sp.badges);
+              } else {
+                Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => v == 0 ? const StrategyScreen() : v == 1 ? const StrategyScreen(initialTab: 4) : const StoreHistoryScreen()));
+              }
+            },
+            itemBuilder: (_) => [
+              CheckedPopupMenuItem(value: 10, checked: sp.strategy, child: const Text('Strategy')),
+              CheckedPopupMenuItem(value: 11, checked: sp.badges, enabled: sp.strategy, child: const Text('Badges on offers')),
+              const PopupMenuDivider(),
+              if (sp.strategy) const PopupMenuItem(value: 0, child: ListTile(dense: true, leading: Icon(Icons.tune), title: Text('Purchase rules'))),
+              if (sp.strategy) const PopupMenuItem(value: 1, child: ListTile(dense: true, leading: Icon(Icons.flag_outlined), title: Text('Phases'))),
+              const PopupMenuItem(value: 2, child: ListTile(dense: true, leading: Icon(Icons.history), title: Text('Purchase history'))),
             ],
           ),
         ]),
         const SizedBox(height: 6),
         const RiotStorePanel(),
-        _PresetPicker(),
+        if (sp.strategy) _PresetPicker(),
         Row(children: [
           Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(10)),
           const Spacer(),
@@ -128,7 +141,7 @@ class _StoreScreenState extends State<StoreScreen> {
         ]),
         if (filled.isNotEmpty) ...[
           const SizedBox(height: 20),
-          _Recommendations(ev: ev),
+          if (sp.strategy) _Recommendations(ev: ev),
         ],
       ]);
     });
@@ -226,7 +239,7 @@ class _Slot extends StatelessWidget {
         item: it,
         height: 74,
         price: priceLabel(d, it),
-        badge: rec == null ? null : Badge2(rec!.label, Color(rec!.color), small: true),
+        badge: rec == null || !StorePrefs.instance.showBadges ? null : Badge2(rec!.label, Color(rec!.color), small: true),
         wanted: wished || d.priority.contains(id),
         owned: owned,
         onTap: () => showSkin(context, id),
@@ -270,7 +283,7 @@ class _Slot extends StatelessWidget {
     return SkinCard(
       item: it,
       price: priceLabel(d, it),
-      badge: rec == null ? null : Badge2(rec!.label, Color(rec!.color), small: true),
+      badge: rec == null || !StorePrefs.instance.showBadges ? null : Badge2(rec!.label, Color(rec!.color), small: true),
       wanted: wished || d.priority.contains(id),
       owned: owned,
       onTap: () => showSkin(context, id),
