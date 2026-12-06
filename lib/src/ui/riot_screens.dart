@@ -5,6 +5,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../data/prices.dart';
 import '../riot/riot_client.dart';
+import '../platform/store_check.dart';
 import '../riot/riot_web_auth.dart';
 import 'profiles.dart';
 import 'theme.dart';
@@ -41,6 +42,7 @@ Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
   s.data.ensureRiotProfile(a.puuid, a.riotId, a.region);
   await activateProfile(s, a.puuid);
   showAppToast('Signed in as ${a.riotId} — switched to its profile');
+  setupBackgroundStoreCheck(on: s.riot.autoLoad);
 }
 
 /// Sign-in on Windows, Linux and the web: sign in on Riot's page in your browser,
@@ -373,9 +375,13 @@ class RiotAccountsScreen extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: r.autoLoad,
-                onChanged: (v) => r.setOptions(autoLoad: v),
+                onChanged: (v) {
+                  r.setOptions(autoLoad: v);
+                  setupBackgroundStoreCheck(on: v && r.accounts.isNotEmpty);
+                },
                 title: const Text('Load my store automatically', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('When the app opens, when you switch to a Riot profile and after the daily reset', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                subtitle: const Text('When the app opens, when you switch to a Riot profile and after the daily reset (on Android also in the background, for Shop History and wishlist alerts)',
+                    style: TextStyle(fontSize: 11, color: VColors.muted)),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

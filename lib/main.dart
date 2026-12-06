@@ -7,6 +7,7 @@ import 'src/data/game_content.dart';
 import 'src/data/prices.dart';
 import 'src/platform/crash_log.dart';
 import 'src/platform/notifications.dart';
+import 'src/platform/store_check.dart';
 import 'src/platform/updater.dart';
 import 'src/riot/riot_accounts.dart';
 import 'src/riot/riot_web_auth.dart';
@@ -46,6 +47,9 @@ Future<void> main() async {
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   await AppNotifications.instance.init();
   updater.startup();
+  // Automatic store check after each daily reset (and in the background on Android).
+  StoreCheckTimer(data, catalog, riot).start();
+  setupBackgroundStoreCheck(on: riot.accounts.isNotEmpty && riot.autoLoad);
   await catalog.ensure('skins');
   PriceBook.instance.refreshShared();
   // Your real store, if a Riot account is signed in and its login is still valid.

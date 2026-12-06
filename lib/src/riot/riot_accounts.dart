@@ -186,7 +186,7 @@ class RiotAccounts extends ChangeNotifier {
   }
 
   /// Reads the active account's store and wallet and fills today's offers in VALOWISH.
-  Future<String?> loadStore(AppData data, Catalog catalog) async {
+  Future<String?> loadStore(AppData data, Catalog catalog, {String how = 'app'}) async {
     final a = active;
     if (a == null) return 'Add a Riot account first.';
     if (a.needsSignIn) {
@@ -203,7 +203,7 @@ class RiotAccounts extends ChangeNotifier {
       store = s;
       await refreshPrices(catalog);
       storeFor = a.puuid;
-      await _remember(a, s, catalog);
+      await _remember(a, s, catalog, how: how);
       error = null;
       try {
         wallet = await client.wallet(a);

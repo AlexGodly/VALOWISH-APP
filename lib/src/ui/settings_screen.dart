@@ -121,6 +121,20 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  value: n.isOn('wishlist'),
+                  onChanged: (v) => n.setOn('wishlist', v),
+                  title: const Text('Wishlist in my store', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('When a skin from your wishlist is in your daily store (checked after each reset)', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: n.isOn('night'),
+                  onChanged: (v) => n.setOn('night', v),
+                  title: const Text('Night Market', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('When your Night Market has something from your wishlist', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   value: n.isOn('reset'),
                   onChanged: (v) => n.setOn('reset', v),
                   title: const Text('Store reset', style: TextStyle(fontWeight: FontWeight.w700)),

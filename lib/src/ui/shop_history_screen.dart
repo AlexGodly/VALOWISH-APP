@@ -166,7 +166,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('AUTOMATIC STORE HISTORY', style: VText.d(16, weight: FontWeight.w800)),
-            const Muted('Recorded every time this account\'s store loads in VALOWISH.', size: 11),
+            const Muted('Recorded every time this account\'s store loads, and right after each daily reset: in the background on Android, while VALOWISH is open elsewhere.', size: 11),
           ])),
           const TagChip('Active', color: VColors.green),
         ]),

@@ -21,8 +21,8 @@ class AppNotifications extends ChangeNotifier {
   Timer? _desktopReset;
   SharedPreferences? _prefs;
 
-  static const _ids = {'update': 40, 'reset': 41, 'test': 99};
-  static const _defaults = {'update': true, 'reset': false};
+  static const _ids = {'update': 40, 'reset': 41, 'wishlist': 42, 'night': 43, 'test': 99};
+  static const _defaults = {'update': true, 'reset': false, 'wishlist': true, 'night': true};
 
   bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isWindows);
 
@@ -74,7 +74,7 @@ class AppNotifications extends ChangeNotifier {
   }
 
   NotificationDetails _details(String key) {
-    final channel = key == 'update' ? 'Updates' : key == 'reset' ? 'Store reset' : 'Test';
+    final channel = const {'update': 'Updates', 'reset': 'Store reset', 'wishlist': 'Wishlist in your store', 'night': 'Night Market'}[key] ?? 'Test';
     return NotificationDetails(
       android: AndroidNotificationDetails(key, channel, channelDescription: channel, importance: Importance.defaultImportance),
       iOS: const DarwinNotificationDetails(),
@@ -103,6 +103,8 @@ class AppNotifications extends ChangeNotifier {
     try {
       await _plugin.cancel(_ids['reset']!);
     } catch (_) {}
+    // The automatic store check (see store_check.dart) sends its own, better
+    // message with what's in the store; the plain reminder is for everyone else.
     if (!isOn('reset')) return;
     final now = DateTime.now().toUtc();
     final next = DateTime.utc(now.year, now.month, now.day + 1, 0, 1);

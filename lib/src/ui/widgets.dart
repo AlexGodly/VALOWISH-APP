@@ -270,11 +270,12 @@ class ScreenTitle extends StatelessWidget {
   final Widget? trailing;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        // Slim on phones so the content starts high on the screen.
+        padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).width < 700 ? 8 : 14),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (eyebrow != null) ...[Eyebrow(eyebrow!), const SizedBox(height: 2)],
-            Text(title.toUpperCase(), style: VText.d(40, weight: FontWeight.w900, spacing: 0.5, height: 0.95)),
+            Text(title.toUpperCase(), style: VText.d(MediaQuery.sizeOf(context).width < 700 ? 28 : 40, weight: FontWeight.w900, spacing: 0.5, height: 0.95)),
           ])),
           if (trailing != null) trailing!,
         ]),
