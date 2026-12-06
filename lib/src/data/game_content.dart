@@ -19,16 +19,22 @@ class RankTier {
 }
 
 class ContractLevel {
-  const ContractLevel(this.type, this.uuid, this.amount, this.xp, this.epilogue, this.free);
+  const ContractLevel(this.type, this.uuid, this.amount, this.xp, this.epilogue, this.free, {this.chapter = 0});
   final String type, uuid;
   final int amount, xp;
   final bool epilogue, free;
+  /// Index of the chapter this reward belongs to (0-based).
+  final int chapter;
 }
 
 class ContractDef {
-  const ContractDef(this.uuid, this.name, this.relationType, this.relationUuid, this.levels);
+  const ContractDef(this.uuid, this.name, this.relationType, this.relationUuid, this.levels, {this.free = const []});
   final String uuid, name, relationType, relationUuid;
+  /// Premium track, level by level.
   final List<ContractLevel> levels;
+  /// Free track rewards, each tagged with its chapter.
+  final List<ContractLevel> free;
+  int get chapters => levels.isEmpty ? 0 : levels.map((l) => l.chapter).reduce((a, b) => a > b ? a : b) + 1;
 }
 
 class MissionDef {
@@ -139,7 +145,7 @@ class GameContent extends ChangeNotifier {
 
   Future<void> _ensureContracts() async {
     if (contracts.isNotEmpty || !_loading.add('contracts')) return;
-    final data = await _cached('contracts', 'contracts', (d) => [
+    final data = await _cached('contracts_v2', 'contracts', (d) => [
           for (final c in (d as List).whereType<Map>())
             {
               'uuid': c['uuid'],
@@ -147,7 +153,7 @@ class GameContent extends ChangeNotifier {
               'rt': '${(c['content'] as Map?)?['relationType'] ?? ''}',
               'ru': '${(c['content'] as Map?)?['relationUuid'] ?? ''}',
               'levels': [
-                for (final ch in ((c['content'] as Map?)?['chapters'] as List? ?? const []).whereType<Map>()) ...[
+                for (final (i, ch) in ((c['content'] as Map?)?['chapters'] as List? ?? const []).whereType<Map>().indexed) ...[
                   for (final l in (ch['levels'] as List? ?? const []).whereType<Map>())
                     [
                       '${(l['reward'] as Map?)?['type'] ?? ''}',
@@ -156,17 +162,27 @@ class GameContent extends ChangeNotifier {
                       l['xp'] ?? 0,
                       ch['isEpilogue'] == true,
                       false,
+                      i,
                     ],
+                ],
+              ],
+              'free': [
+                for (final (i, ch) in ((c['content'] as Map?)?['chapters'] as List? ?? const []).whereType<Map>().indexed) ...[
+                  for (final r in (ch['freeRewards'] as List? ?? const []).whereType<Map>())
+                    ['${r['type'] ?? ''}', '${r['uuid'] ?? ''}', r['amount'] ?? 1, 0, ch['isEpilogue'] == true, true, i],
                 ],
               ],
             }
         ]);
+    ContractLevel lv(List l) => ContractLevel('${l[0]}', '${l[1]}', (l[2] as num?)?.toInt() ?? 1, (l[3] as num?)?.toInt() ?? 0, l[4] == true, l[5] == true,
+        chapter: l.length > 6 ? (l[6] as num?)?.toInt() ?? 0 : 0);
     contracts = [
       if (data is List)
         for (final c in data.whereType<Map>())
           ContractDef('${c['uuid']}', '${c['name']}', '${c['rt']}', '${c['ru']}', [
-            for (final l in (c['levels'] as List).whereType<List>())
-              ContractLevel('${l[0]}', '${l[1]}', (l[2] as num?)?.toInt() ?? 1, (l[3] as num?)?.toInt() ?? 0, l[4] == true, l[5] == true),
+            for (final l in (c['levels'] as List).whereType<List>()) lv(l),
+          ], free: [
+            for (final l in (c['free'] as List? ?? const []).whereType<List>()) lv(l),
           ]),
     ];
     _loading.remove('contracts');

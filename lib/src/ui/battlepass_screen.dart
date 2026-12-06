@@ -70,7 +70,7 @@ class BattlePassScreen extends StatelessWidget {
             const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
           else ...[
             if (def != null && prog != null)
-              _PassHero(def: def, prog: prog, skinName: skinName, skinIcon: skinIcon)
+              _PassChapters(key: ValueKey(def.uuid), def: def, prog: prog, actName: act?.actName ?? '', skinName: skinName, skinIcon: skinIcon)
             else
               const Panel(child: Muted('No Battle Pass found for the current act.')),
             const SizedBox(height: 18),
@@ -106,56 +106,176 @@ class _SignInCard extends StatelessWidget {
       );
 }
 
-class _PassHero extends StatelessWidget {
-  const _PassHero({required this.def, required this.prog, required this.skinName, required this.skinIcon});
+/// The pass by chapter, like the game: level and XP on top, a big preview of the
+/// picked reward, chapter dots, then the Premium and Free tracks of that chapter.
+class _PassChapters extends StatefulWidget {
+  const _PassChapters({super.key, required this.def, required this.prog, required this.actName, required this.skinName, required this.skinIcon});
   final ContractDef def;
   final ContractProgress prog;
+  final String actName;
   final String Function(String) skinName, skinIcon;
+  @override
+  State<_PassChapters> createState() => _PassChaptersState();
+}
+
+class _PassChaptersState extends State<_PassChapters> {
+  late int chapter;
+  /// The picked reward: premium level index, or a free reward index (negative: -1 - i).
+  late int picked;
+
+  @override
+  void initState() {
+    super.initState();
+    final lv = widget.prog.level.clamp(0, widget.def.levels.length - 1);
+    picked = lv;
+    chapter = widget.def.levels.isEmpty ? 0 : widget.def.levels[lv].chapter;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final total = def.levels.where((l) => !l.epilogue).length;
+    final def = widget.def, prog = widget.prog;
+    final total = def.levels.length;
     final level = prog.level;
-    final next = level < def.levels.length ? def.levels[level] : null;
+    final next = level < total ? def.levels[level] : null;
     final need = next?.xp ?? 0;
     final pct = need == 0 ? 1.0 : (prog.xpTowardNext / need).clamp(0.0, 1.0);
-    final upcoming = def.levels.skip(level).take(6).toList();
+    var totalXp = prog.xpTowardNext;
+    for (var i = 0; i < level && i < total; i++) {
+      totalXp += def.levels[i].xp;
+    }
+    final chapters = def.chapters;
+    final premium = [for (var i = 0; i < total; i++) if (def.levels[i].chapter == chapter) i];
+    final free = [for (var i = 0; i < def.free.length; i++) if (def.free[i].chapter == chapter) i];
+    final chapterDone = premium.isNotEmpty && level > premium.last;
+    final epilogue = premium.isNotEmpty && def.levels[premium.first].epilogue;
+    Named nameOf(ContractLevel l) => s.content.reward(l.type, l.uuid, skinName: widget.skinName, skinIcon: widget.skinIcon);
+
+    final pickedLevel = picked >= 0 ? def.levels[picked] : def.free[-1 - picked];
+    final pickedName = nameOf(pickedLevel);
+    final pickedDone = picked >= 0 ? picked < level : level > (premium.isEmpty ? 0 : premium.last);
+    final chapterLabel = epilogue ? 'Epilogue' : 'Chapter ${chapter + 1}';
+
+    Widget tile(int index, ContractLevel l, {required bool isFree}) {
+      final n = nameOf(l);
+      final key = isFree ? -1 - index : index;
+      final done = isFree ? chapterDone : index < level;
+      final current = !isFree && index == level;
+      final sel = picked == key;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Column(children: [
+            InkWell(
+              onTap: () => setState(() => picked = key),
+              child: AspectRatio(
+                aspectRatio: 0.92,
+                child: Container(
+                  decoration: ShapeDecoration(
+                    color: done ? const Color(0x1458C7A7) : VColors.raised,
+                    shape: cutShape(cut: 6, side: BorderSide(color: sel ? VColors.gold : current ? VColors.red : VColors.line, width: sel ? 2 : 1)),
+                  ),
+                  padding: const EdgeInsets.all(6),
+                  child: Stack(children: [
+                    Positioned.fill(
+                      child: n.icon.isEmpty
+                          ? Center(child: Text(n.extra.toUpperCase(), textAlign: TextAlign.center, style: VText.m(8, color: VColors.dim)))
+                          : Image.network(n.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    ),
+                    if (done) const Positioned(right: 0, top: 0, child: Icon(Icons.check_circle, size: 14, color: VColors.green)),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(isFree ? 'FREE' : 'LV ${index + 1}',
+                style: VText.d(13, color: sel ? VColors.gold : current ? VColors.red : VColors.muted, weight: FontWeight.w800)),
+          ]),
+        ),
+      );
+    }
+
     return Panel(
       tint: VColors.red,
-      padding: const EdgeInsets.all(18),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(def.name.toUpperCase(), style: VText.m(11, color: VColors.red)),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.actName.isNotEmpty) Text(widget.actName.toUpperCase(), textAlign: TextAlign.center, style: VText.m(11, color: VColors.red)),
+        Text('LEVEL $level / $total', textAlign: TextAlign.center, style: VText.d(30, color: VColors.gold, weight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Bar(next == null ? 1 : pct.toDouble(), VColors.gold),
         const SizedBox(height: 6),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('$level', style: VText.d(64, weight: FontWeight.w900, height: 0.9)),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8, left: 6),
-            child: Text('/ $total${def.levels.length > total ? ' +${def.levels.length - total}' : ''}', style: VText.d(24, color: VColors.muted)),
-          ),
-          const Spacer(),
-          if (next != null)
-            Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('${fmt(prog.xpTowardNext)} / ${fmt(need)} XP', style: VText.m(12, color: VColors.text))),
+        Row(children: [
+          Expanded(child: Text(next == null ? 'EVERY LEVEL DONE' : 'NEXT LEVEL ${fmt(prog.xpTowardNext)} / ${fmt(need)} XP', style: VText.m(10, color: next == null ? VColors.green : VColors.text))),
+          Text('TOTAL ${fmt(totalXp)} XP', style: VText.m(10)),
         ]),
-        const SizedBox(height: 10),
-        Bar(pct.toDouble(), VColors.red),
-        if (next == null) Padding(padding: const EdgeInsets.only(top: 10), child: Text('EVERY LEVEL DONE', style: VText.d(16, color: VColors.green, weight: FontWeight.w800))),
-        if (upcoming.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('NEXT REWARDS', style: VText.m(11)),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 128,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: upcoming.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (c, i) {
-                final l = upcoming[i];
-                final n = s.content.reward(l.type, l.uuid, skinName: skinName, skinIcon: skinIcon);
-                return _RewardTile(level: level + i + 1, reward: n, epilogue: l.epilogue);
-              },
-            ),
+        const SizedBox(height: 14),
+        // Preview of the picked reward.
+        SizedBox(
+          height: 170,
+          child: pickedName.icon.isEmpty
+              ? Center(child: Text(pickedName.extra.toUpperCase(), style: VText.m(12, color: VColors.dim)))
+              : Image.network(pickedName.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        ),
+        const SizedBox(height: 8),
+        Text(pickedName.name, textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
+        Text(
+          [
+            picked >= 0 ? 'PREMIUM · LV ${picked + 1}' : 'FREE TRACK',
+            pickedName.extra.toUpperCase(),
+            if (pickedLevel.amount > 1) '× ${fmt(pickedLevel.amount)}',
+            pickedDone ? 'UNLOCKED' : picked >= 0 ? 'LOCKED' : 'COMPLETE $chapterLabel TO UNLOCK'.toUpperCase(),
+          ].join(' · '),
+          textAlign: TextAlign.center,
+          style: VText.m(10, color: pickedDone ? VColors.green : VColors.gold),
+        ),
+        const SizedBox(height: 16),
+        Text(chapterLabel.toUpperCase(), textAlign: TextAlign.center, style: VText.d(20, color: VColors.gold, weight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        // Chapter dots.
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: chapters,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (c, i) {
+              final sel = i == chapter;
+              final first = def.levels.indexWhere((l) => l.chapter == i);
+              final last = def.levels.lastIndexWhere((l) => l.chapter == i);
+              final done = last >= 0 && level > last;
+              final epi = first >= 0 && def.levels[first].epilogue;
+              return InkWell(
+                onTap: () => setState(() {
+                  chapter = i;
+                  picked = first < 0 ? picked : (level >= first && level <= last ? level : first);
+                }),
+                child: Container(
+                  width: 38,
+                  alignment: Alignment.center,
+                  decoration: sel
+                      ? ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: VColors.gold, width: 2)))
+                      : BoxDecoration(shape: BoxShape.circle, color: done ? const Color(0x2258C7A7) : null, border: Border.all(color: done ? VColors.green : VColors.line)),
+                  child: Text(epi ? 'E' : '${i + 1}', style: VText.d(15, color: sel ? VColors.gold : VColors.text, weight: FontWeight.w800)),
+                ),
+              );
+            },
           ),
+        ),
+        const SizedBox(height: 14),
+        Text('PREMIUM', style: VText.m(11, color: VColors.gold)),
+        const SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final i in premium) tile(i, def.levels[i], isFree: false),
+          for (var k = premium.length; k < 5; k++) const Expanded(child: SizedBox.shrink()),
+        ]),
+        if (free.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('FREE TRACK', style: VText.m(11)),
+          const SizedBox(height: 6),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final i in free) tile(i, def.free[i], isFree: true),
+            for (var k = free.length; k < 5; k++) const Expanded(child: SizedBox.shrink()),
+          ]),
         ],
       ]),
     );
@@ -224,8 +344,13 @@ class _Missions extends StatelessWidget {
       if (def != null) rows.add((def: def, p: m));
     }
     if (rows.isEmpty) return const SizedBox.shrink();
-    rows.sort((x, y) => (x.p.complete ? 1 : 0).compareTo(y.p.complete ? 1 : 0));
     String kind(String t) => t.contains('Weekly') ? 'WEEKLY' : t.contains('Daily') ? 'DAILY' : t.contains('NPE') ? 'ONBOARDING' : 'MISSION';
+    // Weekly first, then daily, then the rest; unfinished before finished.
+    int order(String k) => const ['WEEKLY', 'DAILY', 'MISSION', 'ONBOARDING'].indexOf(k);
+    rows.sort((x, y) {
+      final c = order(kind(x.def.type)).compareTo(order(kind(y.def.type)));
+      return c != 0 ? c : (x.p.complete ? 1 : 0).compareTo(y.p.complete ? 1 : 0);
+    });
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text('MISSIONS', style: VText.d(24, weight: FontWeight.w900))),
@@ -233,6 +358,8 @@ class _Missions extends StatelessWidget {
       ]),
       const SizedBox(height: 8),
       for (final r in rows) ...[
+        if (r == rows.first || kind(r.def.type) != kind(rows[rows.indexOf(r) - 1].def.type))
+          Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Text('${kind(r.def.type)} MISSIONS', style: VText.m(11, color: VColors.gold))),
         Panel(
           cut: 8,
           accent: r.p.complete ? VColors.green : null,

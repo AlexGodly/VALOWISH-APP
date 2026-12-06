@@ -19,6 +19,10 @@ Matches website **v35**.
 - Accessories & Agents speaks the right words: "12 player cards", "Search sprays", "No gun buddies yet" instead of "skins"
 - Each sub-tab (Player Cards, Gun Buddies, Sprays, Titles, Flex, Agents) has its own icon
 
+## Battle Pass
+- **Chapters, like the game:** level and XP on top (next level and total XP), a big preview of the reward you tap, chapter dots (the Epilogue is marked E), and each chapter's **Premium** and **Free** tracks with level numbers. Unlocked rewards get a check; it opens on the chapter you're in
+- **Missions** are grouped: weekly first (with the time until the new week), then daily
+
 ## Downloads
 | Platform | File |
 |---|---|
