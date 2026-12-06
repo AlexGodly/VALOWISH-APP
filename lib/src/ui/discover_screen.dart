@@ -161,7 +161,15 @@ class _SearchResults extends StatelessWidget {
 
 // ---------------------------------------------------------------- homes
 
-/// Simple (ValoVault): one wide Weapons & Skins tile, a 2 × 2 grid, then Spotlight.
+int _today() {
+  final now = DateTime.now().toUtc();
+  return DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ 86400000;
+}
+
+T? _pickOfDay<T>(List<T> list, int salt) => list.isEmpty ? null : list[((_today() + salt) * 2654435761 & 0x7fffffff) % list.length];
+
+/// Simple (ValoVault): picture tiles with their names under them, the agent of
+/// the day, the latest patch with its main changes, then the daily spotlight.
 class _SimpleHome extends StatelessWidget {
   const _SimpleHome();
   @override
@@ -170,35 +178,252 @@ class _SimpleHome extends StatelessWidget {
     final dd = DiscoverData.instance;
     final vandal = dd.weapon('Vandal');
     final agent = dd.agentOfTheDay();
-    final map = dd.maps.isEmpty ? null : dd.maps.first;
-    final bundle = s.catalog.kind('bundles').isEmpty ? null : s.catalog.kind('bundles').first;
-    final card = s.catalog.kind('playercards').isEmpty ? null : s.catalog.kind('playercards').first;
-    s.catalog.ensure('playercards');
+    final map = _pickOfDay(dd.maps, 3);
+    final bundles = s.catalog.kind('bundles').where((b) => b.icon.isNotEmpty).toList();
+    final bundle = _pickOfDay(bundles, 5);
+    s.catalog.ensure('buddies');
+    final buddy = _pickOfDay(s.catalog.kind('buddies').where((b) => b.icon.isNotEmpty).toList(), 7);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Tile(title: 'Weapons & Skins', sub: '${dd.weapons.length} weapons', image: vandal?.icon ?? '', height: 150, fit: BoxFit.contain,
-          onTap: () => _push(context, const WeaponsPage())),
-      const SizedBox(height: 10),
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 1.15,
-        children: [
-          _Tile(title: 'Agents', sub: '${dd.agents.length} agents', image: agent?.portrait ?? '', color: agent == null ? null : agentColor(agent),
-              onTap: () => _push(context, const AgentsPage())),
-          _Tile(title: 'Maps', sub: '${dd.maps.length} maps', image: map?.splash ?? '', fit: BoxFit.cover, onTap: () => _push(context, const MapsPage())),
-          _Tile(title: 'Bundles', sub: '${s.catalog.kind('bundles').length} bundles', image: bundle?.icon ?? '', fit: BoxFit.cover,
-              onTap: () => _push(context, const BundlesPage())),
-          _Tile(title: 'Accessories', sub: 'cards, buddies, sprays…', image: card?.hero.isNotEmpty == true ? card!.hero : card?.icon ?? '', fit: BoxFit.cover,
-              onTap: () => _push(context, const AccessoriesPage())),
-        ],
+      _PictureTile(
+        title: 'Weapons & Skins',
+        height: 190,
+        onTap: () => _push(context, const WeaponsPage()),
+        child: Stack(fit: StackFit.expand, children: [
+          if (bundle != null) Opacity(opacity: 0.55, child: Image.network(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+          if (vandal != null) Padding(padding: const EdgeInsets.all(26), child: Image.network(vandal.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+        ]),
       ),
-      const SizedBox(height: 18),
-      const SpotlightCard(),
       const SizedBox(height: 14),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _PictureTile(
+          title: 'Agents',
+          onTap: () => _push(context, const AgentsPage()),
+          child: agent == null
+              ? const SizedBox.shrink()
+              : ColoredBox(color: agentColor(agent), child: Image.network(agent.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+        )),
+        const SizedBox(width: 12),
+        Expanded(child: _PictureTile(
+          title: 'Maps',
+          onTap: () => _push(context, const MapsPage()),
+          child: map == null ? const SizedBox.shrink() : Image.network(map.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        )),
+      ]),
+      const SizedBox(height: 14),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _PictureTile(
+          title: 'Bundles',
+          onTap: () => _push(context, const BundlesPage()),
+          child: bundle == null ? const SizedBox.shrink() : Image.network(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        )),
+        const SizedBox(width: 12),
+        Expanded(child: _PictureTile(
+          title: 'Accessories',
+          onTap: () => _push(context, const AccessoriesPage()),
+          child: buddy == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.all(22), child: Image.network(buddy.icon, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+        )),
+      ]),
+      const SizedBox(height: 26),
+      const _AgentOfTheDay(),
+      const SizedBox(height: 26),
+      const _LatestPatch(),
+      const SizedBox(height: 26),
+      const _DailySpotlight(),
+      const SizedBox(height: 20),
       const _ExtrasRow(),
+    ]);
+  }
+}
+
+/// A picture with its name and › under it, like ValoVault's Discover.
+class _PictureTile extends StatelessWidget {
+  const _PictureTile({required this.title, required this.child, required this.onTap, this.height = 130});
+  final String title;
+  final Widget child;
+  final VoidCallback onTap;
+  final double height;
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipPath(
+            clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
+            child: Container(height: height, width: double.infinity, color: VColors.panel2, child: child),
+          ),
+          const SizedBox(height: 6),
+          Row(children: [
+            Flexible(child: Text(title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(22, weight: FontWeight.w900))),
+            const Icon(Icons.chevron_right, color: VColors.muted),
+          ]),
+        ]),
+      );
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text, {this.trailing});
+  final String text;
+  final String? trailing;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Expanded(child: Text(text.toUpperCase(), style: VText.m(12, color: VColors.red))),
+          if (trailing != null) Text(trailing!, style: VText.m(11, color: VColors.text)),
+        ]),
+      );
+}
+
+/// Agent of the day: the card, the description, then the four abilities with their names.
+class _AgentOfTheDay extends StatelessWidget {
+  const _AgentOfTheDay();
+  @override
+  Widget build(BuildContext context) {
+    final a = DiscoverData.instance.agentOfTheDay();
+    if (a == null) return const SizedBox.shrink();
+    final s = AppScope.of(context);
+    final owned = s.data.isRiotProfile && s.data.owns(a.itemId);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _SectionLabel('// Agent of the day'),
+      InkWell(
+        onTap: () => _push(context, AgentPage(agent: a)),
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
+          child: Container(
+            height: 190,
+            decoration: BoxDecoration(gradient: LinearGradient(colors: [agentColor(a), agentColor(a, 3)])),
+            child: Stack(children: [
+              if (a.background.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.2, child: Image.network(a.background, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
+              Positioned(right: 0, top: 0, bottom: 0, width: 200,
+                  child: Image.network(a.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+              Positioned(
+                left: 18, bottom: 16,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text(a.role, style: VText.b(15, weight: FontWeight.w700)),
+                    if (owned) ...[const SizedBox(width: 8), const TagChip('Owned', color: VColors.green)],
+                  ]),
+                  Text(a.name.toUpperCase(), style: VText.d(44, weight: FontWeight.w900, height: 0.95)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Text(a.description, style: VText.b(14, color: const Color(0xFFC4CCD2))),
+      const SizedBox(height: 12),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final ab in a.abilities.where((x) => x.icon.isNotEmpty).take(4))
+          Expanded(child: Column(children: [
+            SizedBox(height: 40, child: Image.network(ab.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            const SizedBox(height: 4),
+            Text(ab.name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700)),
+          ])),
+      ]),
+    ]);
+  }
+}
+
+/// BUFFED / NERFED / ADJUSTED, read from the change's own words.
+(String, Color) patchTag(String text) {
+  final t = text.toLowerCase();
+  if (t.contains('nerf')) return ('NERFED', VColors.red);
+  if (t.contains('buff')) return ('BUFFED', VColors.green);
+  final up = RegExp(r'increas|raised|upgraded|more |faster|longer').hasMatch(t);
+  final down = RegExp(r'decreas|reduc|lowered|fewer|less |slower|shorter').hasMatch(t);
+  final costly = RegExp(r'cost|cooldown|price|delay|recovery|wind ?up|equip time|reload').hasMatch(t);
+  if (up && !down) return costly ? ('NERFED', VColors.red) : ('BUFFED', VColors.green);
+  if (down && !up) return costly ? ('BUFFED', VColors.green) : ('NERFED', VColors.red);
+  return ('ADJUSTED', VColors.muted);
+}
+
+/// The latest patch: version, date, headline, the first few changes with tags.
+class _LatestPatch extends StatelessWidget {
+  const _LatestPatch();
+  @override
+  Widget build(BuildContext context) {
+    final notes = PatchNotes.instance.notes;
+    if (notes.isEmpty) return const SizedBox.shrink();
+    final n = notes.first;
+    final changes = <(String, String)>[];
+    for (var i = 0; i < n.blocks.length && changes.length < 3; i++) {
+      final b = n.blocks[i];
+      if (b.type != 'h3') continue;
+      final body = n.blocks.skip(i + 1).takeWhile((x) => x.type == 'p' || x.type == 'li').map((x) => x.text).take(2).join(' ');
+      if (body.isNotEmpty) changes.add((b.text, body));
+    }
+    final d = DateTime.tryParse(n.date);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return InkWell(
+      onTap: () => _push(context, PatchNotePage(note: n)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _SectionLabel('// Patch ${n.version}', trailing: d == null ? null : '${d.day} ${months[d.month - 1]} ${d.year}'),
+        Text(n.summary.isNotEmpty ? n.summary : n.title, style: VText.d(26, weight: FontWeight.w900, height: 1.05)),
+        const SizedBox(height: 8),
+        for (final (i, c) in changes.indexed) ...[
+          if (i > 0) const Divider(height: 18),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(c.$1, style: VText.d(19, weight: FontWeight.w800))),
+            Builder(builder: (_) {
+              final tag = patchTag('${c.$1} ${c.$2}');
+              return Padding(padding: const EdgeInsets.only(left: 8, top: 4), child: Text(tag.$1, style: VText.m(11, color: tag.$2)));
+            }),
+          ]),
+          const SizedBox(height: 2),
+          Text(c.$2, maxLines: 4, overflow: TextOverflow.ellipsis, style: VText.b(14, color: const Color(0xFFC4CCD2))),
+        ],
+        const SizedBox(height: 10),
+        Row(children: [Text('READ THE FULL NOTES', style: VText.d(17, weight: FontWeight.w800)), const Icon(Icons.chevron_right, color: VColors.muted)]),
+      ]),
+    );
+  }
+}
+
+/// A bundle, a skin and a map, picked for the day.
+class _DailySpotlight extends StatelessWidget {
+  const _DailySpotlight();
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final dd = DiscoverData.instance;
+    final bundle = _pickOfDay(s.catalog.kind('bundles').where((b) => b.icon.isNotEmpty).toList(), 11);
+    final skin = _pickOfDay(s.catalog.kind('skins').where((x) => !x.isDefault && x.tierName.isNotEmpty).toList(), 13);
+    final map = _pickOfDay(dd.maps, 17);
+    Widget card(String kind, String name, String? sub, Widget art, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(bottom: 22),
+          child: InkWell(
+            onTap: onTap,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ClipPath(
+                clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
+                child: SizedBox(height: 200, width: double.infinity, child: art),
+              ),
+              const SizedBox(height: 8),
+              Text(kind, style: VText.m(11)),
+              Text(name, style: VText.d(22, weight: FontWeight.w900)),
+              if (sub != null) Text(sub, style: VText.b(14, color: VColors.muted)),
+            ]),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const _SectionLabel('// Spotlight'),
+      if (bundle != null)
+        card('BUNDLE', bundle.name, priceLabel(s.data, bundle), Image.network(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            () => _push(context, BundlePage(id: bundle.id))),
+      if (skin != null)
+        card('SKIN', skin.name, '${skin.weapon} · ${skin.tierName}',
+            Container(
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A2440), Color(0xFF0B1015)])),
+              padding: const EdgeInsets.all(28),
+              child: Art(skin, height: 140),
+            ),
+            () => openSkin(context, skin.id)),
+      if (map != null)
+        card('MAP', map.name, 'View callouts', Image.network(map.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            () => _push(context, MapPage(map: map))),
     ]);
   }
 }
@@ -254,10 +479,13 @@ class _DefaultHome extends StatelessWidget {
       section('MAPS', '${dd.maps.length}', () => _push(context, const MapsPage()), strip(dd.maps.length, 110, (i) => SizedBox(width: 200, child: MapCard(map: dd.maps[i])))),
       section('BUNDLES', '${s.catalog.kind('bundles').length}', () => _push(context, const BundlesPage()),
           strip(bundles.length, 120, (i) => SizedBox(width: 210, child: BundleCard(bundle: bundles[i])))),
-      section('ACCESSORIES', '', () => _push(context, const AccessoriesPage()), Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final k in AccessoriesPage.kinds)
-          ActionChip(avatar: Icon(k.$3, size: 16), label: Text(k.$2), onPressed: () => _push(context, AccessoriesPage(start: k.$1))),
-      ])),
+      section('ACCESSORIES', '', () => _push(context, const AccessoriesPage()), const AccessoryTiles()),
+      const SizedBox(height: 26),
+      const _AgentOfTheDay(),
+      const SizedBox(height: 26),
+      const _LatestPatch(),
+      const SizedBox(height: 26),
+      const _DailySpotlight(),
     ]);
   }
 }
@@ -294,51 +522,6 @@ class _ExtrasRow extends StatelessWidget {
           () => _push(context, const PatchNotesPage())),
     ]);
   }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile({required this.title, required this.sub, required this.image, required this.onTap, this.height, this.fit = BoxFit.contain, this.color});
-  final String title, sub, image;
-  final VoidCallback onTap;
-  final double? height;
-  final BoxFit fit;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        child: Material(
-          color: Colors.transparent,
-          shape: cutShape(cut: 12),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Ink(
-              decoration: ShapeDecoration(
-                shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line)),
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                    colors: [Color.alphaBlend((color ?? VColors.red).withValues(alpha: 0.25), VColors.panel), VColors.panel2]),
-              ),
-              child: Stack(fit: StackFit.expand, children: [
-                if (image.isNotEmpty)
-                  Padding(
-                    padding: fit == BoxFit.cover ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 10, 16, 36),
-                    child: Opacity(opacity: fit == BoxFit.cover ? 0.55 : 1, child: Image.network(image, fit: fit, alignment: Alignment.topCenter,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-                  ),
-                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                    colors: [Color(0x00080B10), Color(0xCC080B10)]))),
-                Positioned(
-                  left: 12, right: 12, bottom: 10,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(title.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-                    Text(sub.toUpperCase(), style: VText.m(10, color: VColors.text)),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      );
 }
 
 // ---------------------------------------------------------------- Spotlight
@@ -941,9 +1124,131 @@ class _BundlesPageState extends State<BundlesPage> {
 
 // ---------------------------------------------------------------- accessories
 
+/// One picture tile per kind: art, how many there are, how many you own.
+class AccessoryTiles extends StatelessWidget {
+  const AccessoryTiles({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final w = MediaQuery.sizeOf(context).width;
+    for (final k in AccessoriesPage.kinds) {
+      s.catalog.ensure(k.$1);
+    }
+    return GridView.count(
+      crossAxisCount: w >= 900 ? 5 : 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 10,
+      mainAxisSpacing: 10,
+      childAspectRatio: 1.05,
+      children: [
+        for (final (i, k) in AccessoriesPage.kinds.indexed)
+          Builder(builder: (context) {
+            final all = s.catalog.kind(k.$1);
+            final pics = all.where((x) => (k.$1 == 'playercards' ? x.hero : x.icon).isNotEmpty).toList();
+            final pic = _pickOfDay(pics, 21 + i);
+            final owned = s.data.isRiotProfile ? all.where((x) => s.data.owns(x.id)).length : null;
+            return Material(
+              color: Colors.transparent,
+              shape: cutShape(cut: 10),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _push(context, AccessoriesPage(start: k.$1)),
+                child: Ink(
+                  decoration: ShapeDecoration(
+                    shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
+                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1C2630), Color(0xFF0E141B)]),
+                  ),
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (pic != null)
+                      k.$1 == 'playercards'
+                          ? Opacity(opacity: 0.7, child: Image.network(pic.hero, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()))
+                          : k.$1 == 'playertitles'
+                              ? Center(child: Padding(padding: const EdgeInsets.all(14), child: Text('"${pic.name}"', textAlign: TextAlign.center,
+                                  style: VText.d(20, color: VColors.gold, weight: FontWeight.w800))))
+                              : Padding(padding: const EdgeInsets.fromLTRB(26, 14, 26, 48), child: Image.network(pic.icon, fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                        colors: [Color(0x00080B10), Color(0x00080B10), Color(0xDD080B10)]))),
+                    Positioned(
+                      left: 10, right: 10, bottom: 8,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Row(children: [
+                          Icon(k.$3, size: 16, color: VColors.gold),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(k.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w900))),
+                        ]),
+                        Text(
+                          !s.catalog.has(k.$1) ? 'LOADING…' : owned == null ? '${fmt(all.length)} ITEMS' : '${fmt(owned)} / ${fmt(all.length)} OWNED',
+                          style: VText.m(9, color: VColors.text),
+                        ),
+                        if (owned != null && all.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: LinearProgressIndicator(value: owned / all.length, minHeight: 3, color: VColors.green, backgroundColor: VColors.raised),
+                          ),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+}
+
+/// The accessories hub: picture tiles per kind, then today's picks of each kind.
+class _AccessoriesHub extends StatelessWidget {
+  const _AccessoriesHub();
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('ACCESSORIES')),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+            const AccessoryTiles(),
+            for (final (i, k) in AccessoriesPage.kinds.indexed)
+              if (k.$1 != 'playertitles' && s.catalog.has(k.$1))
+                Builder(builder: (context) {
+                  final all = s.catalog.kind(k.$1).where((x) => x.icon.isNotEmpty).toList();
+                  final picks = <Item>[];
+                  for (var j = 0; j < 10 && all.isNotEmpty; j++) {
+                    final x = _pickOfDay(all, 100 * (i + 1) + j)!;
+                    if (!picks.contains(x)) picks.add(x);
+                  }
+                  final cards = k.$1 == 'playercards';
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 22),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        Icon(k.$3, size: 18, color: VColors.red),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('${k.$2} · PICKS OF THE DAY', style: VText.d(18, weight: FontWeight.w900))),
+                        TextButton(onPressed: () => _push(context, AccessoriesPage(start: k.$1)), child: Text('ALL ${fmt(s.catalog.kind(k.$1).length)}')),
+                      ]),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: cards ? 250 : 170,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: picks.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          itemBuilder: (c, j) => SizedBox(width: cards ? 150 : 150, child: CosmeticCard(item: picks[j], onTap: () => openSkin(context, picks[j].id))),
+                        ),
+                      ),
+                    ]),
+                  );
+                }),
+          ]),
+        );
+      });
+}
+
 class AccessoriesPage extends StatefulWidget {
-  const AccessoriesPage({super.key, this.start = 'playercards'});
-  final String start;
+  /// Without a kind: the hub. With one: that kind's browser.
+  const AccessoriesPage({super.key, this.start});
+  final String? start;
   static const kinds = [
     ('playercards', 'PLAYER CARDS', Icons.badge_outlined),
     ('buddies', 'GUN BUDDIES', Icons.key_outlined),
@@ -956,12 +1261,13 @@ class AccessoriesPage extends StatefulWidget {
 }
 
 class _AccessoriesPageState extends State<AccessoriesPage> {
-  late String kind = widget.start;
+  late String kind = widget.start ?? 'playercards';
   String q = '';
   BrowserPrefs prefs = BrowserPrefs(columns: 3);
 
   @override
   Widget build(BuildContext context) {
+    if (widget.start == null) return const _AccessoriesHub();
     final s = AppScope.of(context);
     s.catalog.ensure(kind);
     return Live(builder: (context, s) {
