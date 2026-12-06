@@ -114,6 +114,18 @@ ThemeData buildTheme() {
       labelStyle: VText.d(13, weight: FontWeight.w700, spacing: 1),
       checkmarkColor: VColors.red,
     ),
+    // View switches (grid / list, look pickers): angular like the game, red when on.
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStateProperty.all(cutShape(cut: 6)),
+        side: WidgetStateProperty.resolveWith((s) => BorderSide(color: s.contains(WidgetState.selected) ? VColors.red : VColors.lineHi)),
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.red.withValues(alpha: 0.22) : VColors.panel2),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.text : VColors.muted),
+        iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.red : VColors.muted),
+        overlayColor: WidgetStateProperty.all(VColors.red.withValues(alpha: 0.10)),
+        textStyle: WidgetStateProperty.all(VText.d(13, weight: FontWeight.w700, spacing: 1)),
+      ),
+    ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : VColors.muted),
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.red : VColors.raised),
