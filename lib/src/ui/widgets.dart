@@ -214,11 +214,24 @@ class SkinCard extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-              child: Row(children: [
-                Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 8), decoration: ShapeDecoration(color: c, shape: const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))))),
-                Expanded(child: Text(item.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w800))),
-                if (price != null) ...[const SizedBox(width: 8), VpText(price!)],
-              ]),
+              // The full skin name always shows (up to two lines). On narrow cards
+              // (compact 2 × 2 store on phones) the price moves under the name.
+              child: LayoutBuilder(builder: (context, box) {
+                final narrow = box.maxWidth < 300;
+                final dot = Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 8, top: 6), decoration: ShapeDecoration(color: c, shape: const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4)))));
+                final name = Text(item.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 15 : 18, weight: FontWeight.w800, height: 1.05));
+                if (!narrow) {
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    dot,
+                    Expanded(child: name),
+                    if (price != null) ...[const SizedBox(width: 8), VpText(price!)],
+                  ]);
+                }
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [dot, Expanded(child: name)]),
+                  if (price != null) Padding(padding: const EdgeInsets.only(left: 16, top: 2), child: VpText(price!, size: 15)),
+                ]);
+              }),
             ),
             if (footer != null) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 10), child: footer!),
           ]),
@@ -267,7 +280,7 @@ class CurrencyIcon extends StatelessWidget {
 class CurrencyAmount extends StatelessWidget {
   const CurrencyAmount(this.currency, this.amount, {super.key, this.size = 15, this.color = VColors.text});
   final Currency currency;
-  final int amount;
+  final num amount;
   final double size;
   final Color color;
   @override

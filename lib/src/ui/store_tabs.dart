@@ -301,6 +301,8 @@ class _AccessoriesTab extends StatelessWidget {
     for (final k in const ['buddies', 'sprays', 'playercards', 'playertitles', 'flex']) {
       s.catalog.ensure(k);
     }
+    // Mark the accessories this account already owns (bought in the game or here).
+    s.riot.loadOwnedExtras(s.catalog);
     if (store.accessories.isEmpty) return const Center(child: Muted('Riot didn\'t send accessory offers for this account.'));
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
       Row(children: [

@@ -8,6 +8,12 @@ Matches website **v35**.
 - VP amounts everywhere in the app use the real VP icon
 - On phones the VALOWISH wordmark hides in the top bar to make room
 
+## Daily Store
+- **Full skin names:** names no longer get cut off ("SINGUL…"). They wrap onto two lines, and on the compact 2 × 2 view the price moves under the name
+
+## Accessories
+- Accessories (buddies, sprays, cards, titles, flex) and agents you **bought in the game** now show as **Owned**, in the Accessories store tab and in Collection. VALOWISH re-reads what your account owns every time your store loads, instead of once per session
+
 ## Downloads
 | Platform | File |
 |---|---|

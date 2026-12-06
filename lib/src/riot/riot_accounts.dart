@@ -225,6 +225,9 @@ class RiotAccounts extends ChangeNotifier {
       } catch (_) {
         wallet = null;
       }
+      // Agents and accessories bought in the game since the last check show as owned.
+      _extrasFor = '';
+      loadOwnedExtras(catalog);
       final ids = <String>[];
       for (final o in s.daily) {
         final skin = catalog.skinForLevel(o.itemId);
@@ -428,7 +431,8 @@ class RiotAccounts extends ChangeNotifier {
     final a = active;
     if (a == null || a.needsSignIn || extrasBusy || _extrasFor == a.puuid) return;
     extrasBusy = true;
-    notifyListeners();
+    // Screens call this while building, so tell listeners after the frame.
+    Future.microtask(notifyListeners);
     try {
       await Future.wait([for (final k in const ['buddies', 'agents']) catalog.ensure(k)]);
       final out = <String>{};
