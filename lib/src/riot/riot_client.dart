@@ -600,7 +600,30 @@ extension RiotGameData on RiotClient {
     return [for (final h in (j['History'] as List? ?? const []).whereType<Map>()) '${h['MatchID']}'];
   }
 
-  Future<Map> matchJson(RiotAccount a, String id) => _get(a, '${a.pd}/match-details/v1/matches/$id', 'a match');
+  Future<Map> matchJson(RiotAccount a, String id) async => fillNames(a, await _get(a, '${a.pd}/match-details/v1/matches/$id', 'a match'));
+
+  /// Riot leaves the name out of match details for players who hide it
+  /// (streamer mode). Look their Riot ID up in the name service instead.
+  Future<Map> fillNames(RiotAccount a, Map j) async {
+    final players = (j['players'] as List? ?? const []).whereType<Map>().toList();
+    final missing = [for (final p in players) if ('${p['gameName'] ?? ''}'.isEmpty) '${p['subject']}'];
+    if (missing.isEmpty) return j;
+    try {
+      final r = await _http.put(Uri.parse('${a.pd}/name-service/v2/players'), headers: await _headers(a), body: jsonEncode(missing));
+      if (r.statusCode != 200) return j;
+      final names = {
+        for (final n in (jsonDecode(utf8.decode(r.bodyBytes)) as List).whereType<Map>()) '${n['Subject']}': n,
+      };
+      for (final p in players) {
+        final n = names['${p['subject']}'];
+        if (n != null && '${p['gameName'] ?? ''}'.isEmpty && '${n['GameName'] ?? ''}'.isNotEmpty) {
+          p['gameName'] = n['GameName'];
+          p['tagLine'] = n['TagLine'];
+        }
+      }
+    } catch (_) {}
+    return j;
+  }
 
   Future<ContractsState> contracts(RiotAccount a) async {
     final j = await _get(a, '${a.pd}/contracts/v1/contracts/${a.puuid}', 'your Battle Pass');

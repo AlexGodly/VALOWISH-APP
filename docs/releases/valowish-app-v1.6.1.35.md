@@ -23,6 +23,9 @@ Matches website **v35**.
 - **Chapters, like the game:** level and XP on top (next level and total XP), a big preview of the reward you tap, chapter dots (the Epilogue is marked E), and each chapter's **Premium** and **Free** tracks with level numbers. Unlocked rewards get a check; it opens on the chapter you're in
 - **Missions** are grouped: weekly first (with the time until the new week), then daily
 
+## Matches
+- Players who hide their name in the game now show their **Name#Tag** in match details instead of "Hidden player"
+
 ## Downloads
 | Platform | File |
 |---|---|

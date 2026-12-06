@@ -227,7 +227,10 @@ extension RiotLive on RiotClient {
     return [for (final h in (j?['History'] as List? ?? const []).whereType<Map>()) '${h['MatchID']}'];
   }
 
-  Future<Map?> matchOrNull(RiotAccount a, String id) async => await _maybe(a, '${a.pd}/match-details/v1/matches/$id') as Map?;
+  Future<Map?> matchOrNull(RiotAccount a, String id) async {
+    final j = await _maybe(a, '${a.pd}/match-details/v1/matches/$id') as Map?;
+    return j == null ? null : fillNames(a, j);
+  }
 }
 
 /// Follows your current game while the Live tab is open.
