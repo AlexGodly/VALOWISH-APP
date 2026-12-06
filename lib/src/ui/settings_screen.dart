@@ -30,7 +30,7 @@ class SettingsScreen extends StatelessWidget {
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(s.cloud.user == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined, color: s.cloud.user == null ? VColors.amber : VColors.green),
-              title: Text(s.cloud.user?.email ?? 'Not logged in', style: const TextStyle(fontWeight: FontWeight.w800)),
+              title: Text(s.cloud.user == null ? 'Not logged in' : s.cloud.username, style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(s.cloud.user == null
                   ? 'Your data is only on this device. Log in or create a free account to keep it everywhere.'
                   : 'Every profile, Riot accounts included, is kept in the cloud.'),

@@ -57,25 +57,92 @@ class CloudSync extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<String?> signIn(String email, String password) async {
+  // Accounts are a username and a password. Supabase needs an email-shaped login, so a
+  // username is stored as username@users.valowish.app (never emailed). A real email is
+  // optional; older accounts still log in with their email. Same rules as the website.
+  static const userDomain = 'users.valowish.app';
+  static String authEmailFor(String login) {
+    final l = login.trim();
+    return l.contains('@') ? l : '${l.toLowerCase()}@$userDomain';
+  }
+
+  static bool validUsername(String u) => RegExp(r'^[a-z0-9_.]{3,20}$').hasMatch(u);
+
+  String get username {
+    final u = user;
+    if (u == null) return '';
+    final n = u.userMetadata?['username'];
+    if (n is String && n.isNotEmpty) return n;
+    final e = u.email ?? '';
+    return e.endsWith('@$userDomain') ? e.substring(0, e.length - userDomain.length - 1) : e;
+  }
+
+  String get contactEmail {
+    final c = user?.userMetadata?['contact_email'];
+    if (c is String) return c;
+    final e = user?.email ?? '';
+    return e.endsWith('@$userDomain') ? '' : e;
+  }
+
+  Future<String?> signIn(String login, String password) async {
     try {
-      await _c.auth.signInWithPassword(email: email.trim(), password: password);
+      await _c.auth.signInWithPassword(email: authEmailFor(login), password: password);
       return null;
     } on AuthException catch (e) {
-      return e.message;
+      return e.message.toLowerCase().contains('invalid') ? 'Wrong username or password.' : e.message;
     } catch (e) {
       return 'Could not log in: $e';
     }
   }
 
-  Future<String?> signUp(String email, String password) async {
+  Future<String?> signUp(String login, String password, {String contactEmail = ''}) async {
+    final u = login.trim().toLowerCase();
+    if (!validUsername(u)) return 'Pick a username of 3–20 letters, numbers, _ or .';
+    if (password.length < 6) return 'Use at least six characters for the password.';
     try {
-      final r = await _c.auth.signUp(email: email.trim(), password: password);
-      return r.session == null ? 'Check your email to confirm the account, then log in.' : null;
+      final r = await _c.auth.signUp(email: authEmailFor(u), password: password, data: {'username': u, 'contact_email': contactEmail.trim()});
+      if (r.session == null) return signIn(u, password);
+      return null;
     } on AuthException catch (e) {
-      return e.message;
+      return e.message.toLowerCase().contains('registered') ? 'That username is taken.' : e.message;
     } catch (e) {
       return 'Could not create the account: $e';
+    }
+  }
+
+  Future<String?> changeUsername(String name) async {
+    final u = name.trim().toLowerCase();
+    if (!validUsername(u)) return '3–20 letters, numbers, _ or .';
+    try {
+      final r = await _c.auth.updateUser(UserAttributes(email: authEmailFor(u), data: {'username': u}));
+      user = r.user ?? user;
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      return e.message.toLowerCase().contains('registered') ? 'That username is taken.' : e.message;
+    }
+  }
+
+  Future<String?> changeContactEmail(String email) async {
+    final e = email.trim();
+    if (e.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) return 'That email doesn\'t look right.';
+    try {
+      final r = await _c.auth.updateUser(UserAttributes(data: {'contact_email': e}));
+      user = r.user ?? user;
+      notifyListeners();
+      return null;
+    } on AuthException catch (x) {
+      return x.message;
+    }
+  }
+
+  Future<String?> changePassword(String password) async {
+    if (password.length < 6) return 'At least six characters.';
+    try {
+      await _c.auth.updateUser(UserAttributes(password: password));
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
     }
   }
 

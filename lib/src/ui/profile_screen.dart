@@ -104,7 +104,8 @@ class CloudCard extends StatefulWidget {
 }
 
 class _CloudCardState extends State<CloudCard> {
-  final email = TextEditingController(), password = TextEditingController();
+  final email = TextEditingController(), password = TextEditingController(), contact = TextEditingController();
+  bool signingUp = false;
   bool busy = false;
   String? error;
 
@@ -112,6 +113,7 @@ class _CloudCardState extends State<CloudCard> {
   void dispose() {
     email.dispose();
     password.dispose();
+    contact.dispose();
     super.dispose();
   }
 
@@ -147,7 +149,8 @@ class _CloudCardState extends State<CloudCard> {
         const Eyebrow('valowish cloud'),
         const SizedBox(height: 4),
         if (c.user != null) ...[
-          Text(c.user!.email ?? 'Signed in', style: const TextStyle(fontWeight: FontWeight.w900)),
+          Text(c.username.isEmpty ? 'Signed in' : c.username, style: const TextStyle(fontWeight: FontWeight.w900)),
+          if (c.contactEmail.isNotEmpty) Text(c.contactEmail, style: VText.m(10)),
           const SizedBox(height: 4),
           Text(c.message, style: TextStyle(color: color, fontSize: 12)),
           const Muted('Saved in the cloud: every profile, Riot accounts included, with their wishlists, priority, notes, plans and purchases. Log in on any device to get them back. Riot itself you sign in to once per device.', size: 11),
@@ -167,22 +170,60 @@ class _CloudCardState extends State<CloudCard> {
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton(onPressed: () => c.signOut(), child: const Text('LOG OUT'))),
           ]),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final (label, title, hint, initial, fn) in [
+              ('CHANGE USERNAME', 'NEW USERNAME', '3–20 letters, numbers, _ or .', c.username, c.changeUsername),
+              (c.contactEmail.isEmpty ? 'ADD EMAIL' : 'CHANGE EMAIL', 'EMAIL (OPTIONAL)', 'Leave empty to remove it', c.contactEmail, c.changeContactEmail),
+            ])
+              TextButton(
+                onPressed: () async {
+                  final v = await askText(context, title: title, hint: hint, initial: initial);
+                  if (v == null) return;
+                  final e = await fn(v);
+                  if (context.mounted) toast(context, e ?? 'Saved');
+                },
+                child: Text(label),
+              ),
+            TextButton(
+              onPressed: () async {
+                final v = await askText(context, title: 'NEW PASSWORD', hint: 'At least six characters');
+                if (v == null) return;
+                final e = await c.changePassword(v);
+                if (context.mounted) toast(context, e ?? 'Password changed');
+              },
+              child: const Text('CHANGE PASSWORD'),
+            ),
+          ]),
         ] else ...[
           const Text('KEEP YOUR DATA ON EVERY DEVICE', style: TextStyle(fontWeight: FontWeight.w900)),
           const Text('Without a VALOWISH account, your wishlists, priority, notes and plans (for every profile, Riot accounts included) are saved only on this device. '
               'Uninstall the app or change phones and they\'re gone.', style: TextStyle(color: Color(0xFFE6A817), fontSize: 12)),
           const Muted('Log in or create a free account here. It\'s the same account as the website.', size: 11),
           const SizedBox(height: 10),
-          TextField(controller: email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'Email', isDense: true)),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [ButtonSegment(value: false, label: Text('LOG IN')), ButtonSegment(value: true, label: Text('CREATE ACCOUNT'))],
+            selected: {signingUp},
+            onSelectionChanged: (v) => setState(() => signingUp = v.first),
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: email, autofillHints: const [AutofillHints.username],
+              decoration: InputDecoration(labelText: 'Username', helperText: signingUp ? '3–20 letters, numbers, _ or .' : 'Older accounts can use their email', isDense: true)),
           const SizedBox(height: 8),
-          TextField(controller: password, obscureText: true, autofillHints: const [AutofillHints.password], decoration: const InputDecoration(labelText: 'Password', isDense: true)),
+          TextField(controller: password, obscureText: true, autofillHints: [signingUp ? AutofillHints.newPassword : AutofillHints.password],
+              decoration: const InputDecoration(labelText: 'Password', isDense: true)),
+          if (signingUp) ...[
+            const SizedBox(height: 8),
+            TextField(controller: contact, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email],
+                decoration: const InputDecoration(labelText: 'Email (optional)', helperText: 'No confirmation email. You can add or change it later.', isDense: true)),
+          ],
           if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Color(0xFFFF7B84), fontSize: 12))),
           const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: FilledButton(onPressed: busy ? null : () => _run(() => c.signIn(email.text, password.text)), child: const Text('LOG IN'))),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton(onPressed: busy ? null : () => _run(() => c.signUp(email.text, password.text)), child: const Text('CREATE ACCOUNT'))),
-          ]),
+          FilledButton(
+            onPressed: busy ? null : () => _run(() => signingUp ? c.signUp(email.text, password.text, contactEmail: contact.text) : c.signIn(email.text, password.text)),
+            child: Text(signingUp ? 'CREATE ACCOUNT' : 'LOG IN'),
+          ),
         ],
       ]),
     );
