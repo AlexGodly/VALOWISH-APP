@@ -558,6 +558,38 @@ class ContractsState {
 extension RiotGameData on RiotClient {
   String _shared(RiotAccount a) => 'https://shared.${a.shard}.a.pvp.net';
 
+  // ------------------------------------------------------------------ loadout and settings
+
+  /// What the account has equipped: guns (skin, level, chroma, buddy), sprays, card and title.
+  Future<Map> loadout(RiotAccount a) => _get(a, '${a.pd}/personalization/v2/players/${a.puuid}/playerloadout', 'your loadout');
+
+  /// Equips a loadout on the account (the same shape [loadout] returns).
+  Future<Map> setLoadout(RiotAccount a, Map body) async {
+    final r = await _http.put(Uri.parse('${a.pd}/personalization/v2/players/${a.puuid}/playerloadout'), headers: await _headers(a), body: jsonEncode(body));
+    return await _json(r, 'saving your loadout') as Map;
+  }
+
+  static const _prefsHost = 'https://player-preferences-usw2.pp.riotgames.com/playerPref/v3';
+
+  /// The in-game settings (crosshair, keybinds, sensitivity…) as Riot stores them: an opaque string.
+  Future<String> settingsBlob(RiotAccount a) async {
+    final h = await _headers(a);
+    final r = await _http.get(Uri.parse('$_prefsHost/getPreference/Ares.PlayerSettings'), headers: {'Authorization': h['Authorization']!});
+    final j = await _json(r, 'your in-game settings') as Map;
+    final data = '${j['data'] ?? ''}';
+    if (data.isEmpty) throw RiotException('Riot sent no settings for this account yet. Open VALORANT once and try again.');
+    return data;
+  }
+
+  /// Puts a saved settings string back on the account.
+  Future<void> restoreSettings(RiotAccount a, String blob) async {
+    final h = await _headers(a);
+    final r = await _http.put(Uri.parse('$_prefsHost/savePreference'),
+        headers: {'Authorization': h['Authorization']!, 'Content-Type': 'application/json'},
+        body: jsonEncode({'type': 'Ares.PlayerSettings', 'data': blob}));
+    await _json(r, 'restoring your in-game settings');
+  }
+
   Future<Map> _get(RiotAccount a, String url, String what) async =>
       await _json(await _http.get(Uri.parse(url), headers: await _headers(a)), what) as Map;
 

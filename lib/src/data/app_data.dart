@@ -114,11 +114,16 @@ class AppData extends ChangeNotifier {
   String get profileName => isRiotProfile ? '${asMap(riotProfiles[profileId])['riotId'] ?? 'Riot account'}' : 'VALOWISH';
 
   /// Makes sure a Riot account has its own profile (Locker, wishlist, rules…).
-  void ensureRiotProfile(String puuid, String riotId, String region) {
+  void ensureRiotProfile(String puuid, String riotId, String region, {String? device}) {
     final rp = riotProfiles;
     final cur = asMap(rp[puuid]);
-    if (cur.isNotEmpty && cur['riotId'] == riotId && cur['region'] == region) return;
-    rp[puuid] = {...cur, 'riotId': riotId, 'region': region, 'createdAt': cur['createdAt'] ?? DateTime.now().toUtc().toIso8601String(), 'data': cur['data'] ?? blankData()};
+    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+    // Last sign-in (day and device type) so every device and the website can show the account's status.
+    if (cur.isNotEmpty && cur['riotId'] == riotId && cur['region'] == region && (device == null || (cur['lastSeen'] == today && cur['device'] == device))) return;
+    rp[puuid] = {...cur, 'riotId': riotId, 'region': region, 'createdAt': cur['createdAt'] ?? DateTime.now().toUtc().toIso8601String(),
+      if (device != null) 'lastSeen': today,
+      if (device != null) 'device': device,
+      'data': cur['data'] ?? blankData()};
     root['riotProfiles'] = rp;
     root = ensureShape(root);
     _persist();
@@ -141,6 +146,17 @@ class AppData extends ChangeNotifier {
       root['riotProfiles'] = rp;
     }
     if (profileId == puuid) switchProfile('');
+    save();
+  }
+
+  /// Empties a Riot profile's lists but keeps it linked.
+  void clearRiotProfileData(String puuid) {
+    final rp = riotProfiles;
+    final cur = asMap(rp[puuid]);
+    if (cur.isEmpty) return;
+    rp[puuid] = {...cur, 'data': blankData()};
+    root['riotProfiles'] = rp;
+    root = ensureShape(root);
     save();
   }
 
@@ -678,5 +694,24 @@ class AppData extends ChangeNotifier {
     list[i] = eng.cleanPreset(copy);
     strategy['presets'] = list;
     save();
+  }
+}
+
+
+/// The kind of device, for "last signed in on …".
+String deviceKind() {
+  switch (defaultTargetPlatform) {
+    case TargetPlatform.android:
+      return 'Android';
+    case TargetPlatform.iOS:
+      return 'iPhone';
+    case TargetPlatform.windows:
+      return 'Windows';
+    case TargetPlatform.macOS:
+      return 'Mac';
+    case TargetPlatform.linux:
+      return 'Linux';
+    default:
+      return 'Device';
   }
 }

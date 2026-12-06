@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../data/app_data.dart' show deviceKind;
 import '../data/prices.dart';
 import '../riot/riot_client.dart';
 import '../platform/store_check.dart';
@@ -39,7 +40,7 @@ Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
     if (ok != true) return;
   }
   final a = s.riot.active!;
-  s.data.ensureRiotProfile(a.puuid, a.riotId, a.region);
+  s.data.ensureRiotProfile(a.puuid, a.riotId, a.region, device: deviceKind());
   await activateProfile(s, a.puuid);
   showAppToast('Signed in as ${a.riotId} — switched to its profile');
   setupBackgroundStoreCheck(on: s.riot.autoLoad);

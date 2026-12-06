@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../data/cloud.dart';
@@ -215,6 +217,102 @@ class AccountScreen extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           const CloudCard(),
+          const SizedBox(height: 18),
+          const LinkedRiotAccounts(),
         ]),
       );
+}
+
+/// Every Riot account saved with this VALOWISH account: its status, how much
+/// is saved, and Delete data / Unlink. Both shrink the cloud copy too.
+class LinkedRiotAccounts extends StatelessWidget {
+  const LinkedRiotAccounts({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final d = s.data;
+    final profiles = d.riotProfiles;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String day(String iso) {
+      final x = DateTime.tryParse(iso);
+      return x == null ? '' : '${months[x.month - 1]} ${x.day}, ${x.year}';
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Eyebrow('linked riot accounts · ${profiles.length}'),
+      const SizedBox(height: 6),
+      if (profiles.isEmpty)
+        const Panel(child: Muted('No Riot accounts yet. Sign in with Riot from the profile switcher and its lists are saved here.'))
+      else
+        for (final e in profiles.entries)
+          Builder(builder: (context) {
+            final p = e.value is Map ? Map<String, dynamic>.from(e.value as Map) : <String, dynamic>{};
+            final data = p['data'] is Map ? Map<String, dynamic>.from(p['data'] as Map) : <String, dynamic>{};
+            int n(String k) => (data[k] as List?)?.length ?? 0;
+            final here = s.riot.accounts.where((a) => a.puuid == e.key).toList();
+            final signedHere = here.isNotEmpty && !here.first.needsSignIn;
+            final saved = n('wishlist') + n('priority') + n('favorites') + n('owned') + n('purchases');
+            final bytes = utf8.encode(jsonEncode(data)).length;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Panel(
+                accent: signedHere ? VColors.green : null,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    const Icon(Icons.person_outline, color: VColors.red),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('${p['riotId'] ?? 'Riot account'}', style: VText.d(20, weight: FontWeight.w900))),
+                    if ('${p['region'] ?? ''}'.isNotEmpty) TagChip('${p['region']}'.toUpperCase()),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      signedHere ? 'Signed in on this device' : here.isNotEmpty ? 'Sign-in expired on this device' : 'Not signed in on this device',
+                      if ('${p['lastSeen'] ?? ''}'.isNotEmpty) 'last used ${day('${p['lastSeen']}')}${p['device'] != null ? ' on ${p['device']}' : ''}',
+                      if ('${p['createdAt'] ?? ''}'.isNotEmpty) 'linked ${day('${p['createdAt']}')}',
+                    ].join(' · '),
+                    style: VText.b(12, color: signedHere ? VColors.green : VColors.muted),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('${n('wishlist')} wishlisted · ${n('owned')} in Locker · ${n('priority')} priority · ${n('purchases')} purchases · ${(bytes / 1024).toStringAsFixed(1)} KB saved',
+                      style: VText.m(10)),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: saved == 0 ? null : () async {
+                        final ok = await confirm(context, title: 'DELETE THIS ACCOUNT\'S DATA?', ok: 'DELETE DATA',
+                            message: 'Empties ${p['riotId']}\'s wishlist, Locker, priority, notes, plans and purchases on every device and in the cloud. '
+                                'The account stays linked. This can\'t be undone.');
+                        if (ok) {
+                          d.clearRiotProfileData(e.key);
+                          if (context.mounted) toast(context, 'Data deleted');
+                        }
+                      },
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                      label: const Text('DELETE DATA'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(foregroundColor: VColors.red, side: const BorderSide(color: VColors.red)),
+                      onPressed: () async {
+                        final ok = await confirm(context, title: 'UNLINK ${'${p['riotId'] ?? 'THIS ACCOUNT'}'.toUpperCase()}?', ok: 'UNLINK',
+                            message: 'Removes this Riot account and all its data from your VALOWISH account, the cloud and every device, '
+                                'and signs it out here. You can sign in with it again later; it starts empty. This can\'t be undone.');
+                        if (!ok) return;
+                        if (here.isNotEmpty) await s.riot.remove(e.key);
+                        d.deleteRiotProfile(e.key);
+                        if (context.mounted) toast(context, 'Unlinked');
+                      },
+                      icon: const Icon(Icons.link_off, size: 18),
+                      label: const Text('UNLINK'),
+                    )),
+                  ]),
+                ]),
+              ),
+            );
+          }),
+      if (s.cloud.user == null && profiles.isNotEmpty)
+        const Muted('Not logged in: these are saved on this device only. Log in above to keep them in the cloud.', size: 11),
+    ]);
+  }
 }

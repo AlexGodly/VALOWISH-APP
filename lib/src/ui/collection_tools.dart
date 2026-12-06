@@ -7,7 +7,9 @@ import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
+import '../riot/riot_client.dart' show RiotException;
 import 'bundle_page.dart';
+import 'loadout_tools.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
 import 'skin_sheets.dart';
@@ -341,6 +343,13 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
       setState(() => active = '${l['id']}');
     }
 
+    final accountCard = AccountLoadoutCard(onSave: (equipped) async {
+      final name = await askText(context, title: 'SAVE AS LOADOUT', initial: 'My account loadout');
+      if (name == null || name.trim().isEmpty) return;
+      final l = {'id': uid(), 'name': name.trim(), 'items': {...equipped}};
+      save([...list, l], 'Loadout created');
+      setState(() => active = '${l['id']}');
+    });
     final items = cur == null ? const <String, dynamic>{} : Map<String, dynamic>.from(cur['items'] as Map? ?? const {});
     num total = 0, remaining = 0;
     for (final e in items.entries) {
@@ -352,6 +361,11 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
     }
     return Scaffold(
       appBar: AppBar(title: const Text('LOADOUTS'), actions: [
+        IconButton(
+          tooltip: 'Loadout randomizer',
+          icon: const Icon(Icons.casino_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
+        ),
         if (cur != null)
           PopupMenuButton<String>(
             onSelected: (v) async {
@@ -379,12 +393,20 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
           ),
       ]),
       body: cur == null
-          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ? ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+              if (riotLoadoutReady(s)) ...[accountCard, const SizedBox(height: 16)],
               const Muted('Pick a skin for every weapon and see what the whole set costs.'),
               const SizedBox(height: 12),
               FilledButton.icon(onPressed: create, icon: const Icon(Icons.add), label: const Text('NEW LOADOUT')),
-            ]))
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
+                icon: const Icon(Icons.casino_outlined),
+                label: const Text('LOADOUT RANDOMIZER'),
+              ),
+            ])
           : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+              if (riotLoadoutReady(s)) ...[accountCard, const SizedBox(height: 16)],
               if (list.length > 1)
                 SizedBox(
                   height: 40,
@@ -403,6 +425,25 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                   Text('${fmt(remaining)} VP STILL TO BUY', style: VText.m(9)),
                 ]),
               ]),
+              if (riotLoadoutReady(s) && items.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      final ok = await confirm(context, title: 'EQUIP ${'${cur['name']}'.toUpperCase()}?', ok: 'EQUIP',
+                          message: 'Puts this loadout\'s skins on ${s.riot.active!.riotId}. Skins you don\'t own are skipped; weapons left empty keep what they have.');
+                      if (!ok) return;
+                      try {
+                        final msg = await applyToAccount(s, items);
+                        if (context.mounted) toast(context, msg);
+                      } catch (e) {
+                        if (context.mounted) toast(context, e is RiotException ? e.message : 'Could not equip: $e');
+                      }
+                    },
+                    icon: const Icon(Icons.upload),
+                    label: const Text('EQUIP ON MY ACCOUNT'),
+                  ),
+                ),
               const SizedBox(height: 8),
               for (final w in s.catalog.weaponList)
                 Builder(builder: (context) {

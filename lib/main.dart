@@ -42,7 +42,7 @@ Future<void> main() async {
   await riot.load();
   // Every Riot account signed in on this device has its own profile; the active profile picks the account.
   for (final a in riot.accounts) {
-    data.ensureRiotProfile(a.puuid, a.riotId, a.region);
+    data.ensureRiotProfile(a.puuid, a.riotId, a.region, device: deviceKind());
   }
   if (data.isRiotProfile && riot.accounts.any((a) => a.puuid == data.profileId)) await riot.switchTo(data.profileId);
   final updater = Updater();
