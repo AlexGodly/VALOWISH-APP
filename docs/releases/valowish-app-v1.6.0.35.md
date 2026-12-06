@@ -24,6 +24,7 @@ Matches website **v35**.
 - **Purchase history** shows each item's picture and edition
 - Any past store can be marked **reviewed** (or not), not only today's
 - **Turn the strategy off** (⚙ in the Daily Store, or Settings → Daily store): no presets, recommendations or buy/skip badges, just your offers. Or keep the strategy and only hide the **badges on offers**
+- The strategy preset picker is no longer above your offers: switch presets in **Purchase rules** (the ⚙ menu shows which one is active)
 
 ## Room for your content
 - Screen titles are slimmer on phones

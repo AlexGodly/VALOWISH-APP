@@ -164,6 +164,9 @@ def patch_plugins_for_agp():
             if g.exists():
                 t = g.read_text(encoding="utf-8")
                 fixed = t.replace("'proguard-android.txt'", "'proguard-android-optimize.txt'").replace('"proguard-android.txt"', '"proguard-android-optimize.txt"')
+                # Old plugins (super_native_extensions) still compile against android-31,
+                # which newer AndroidX libraries refuse: build them against 36.
+                fixed = re.sub(r"(compileSdk(?:Version)?\s*=?\s*)(\d+)", lambda m: m.group(1) + ("36" if int(m.group(2)) < 34 else m.group(2)), fixed)
                 if fixed != t:
                     g.write_text(fixed, encoding="utf-8")
                     print("Patched", pkg.get("name"), "for the current Android Gradle Plugin")

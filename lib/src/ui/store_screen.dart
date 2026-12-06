@@ -92,7 +92,9 @@ class _StoreScreenState extends State<StoreScreen> {
               CheckedPopupMenuItem(value: 10, checked: sp.strategy, child: const Text('Strategy')),
               CheckedPopupMenuItem(value: 11, checked: sp.badges, enabled: sp.strategy, child: const Text('Badges on offers')),
               const PopupMenuDivider(),
-              if (sp.strategy) const PopupMenuItem(value: 0, child: ListTile(dense: true, leading: Icon(Icons.tune), title: Text('Purchase rules'))),
+              if (sp.strategy)
+                PopupMenuItem(value: 0, child: ListTile(dense: true, leading: const Icon(Icons.tune), title: const Text('Purchase rules'),
+                    subtitle: Text('Active: ${d.activePreset['name']}', style: VText.m(10)))),
               if (sp.strategy) const PopupMenuItem(value: 1, child: ListTile(dense: true, leading: Icon(Icons.flag_outlined), title: Text('Phases'))),
               const PopupMenuItem(value: 2, child: ListTile(dense: true, leading: Icon(Icons.history), title: Text('Purchase history'))),
             ],
@@ -100,7 +102,6 @@ class _StoreScreenState extends State<StoreScreen> {
         ]),
         const SizedBox(height: 6),
         const RiotStorePanel(),
-        if (sp.strategy) _PresetPicker(),
         Row(children: [
           Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(10)),
           const Spacer(),
@@ -156,28 +157,6 @@ class _ReviewButton extends StatelessWidget {
   Widget build(BuildContext context) => reviewed
       ? OutlinedButton.icon(onPressed: onPressed, icon: const Icon(Icons.task_alt, size: 18), label: const Text('REVIEWED'))
       : FilledButton.icon(onPressed: onPressed, icon: const Icon(Icons.task_alt, size: 18), label: const Text('MARK REVIEWED'));
-}
-
-class _PresetPicker extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final d = AppScope.of(context).data;
-    final presets = d.presets;
-    return Row(children: [
-      const Text('STRATEGY', style: TextStyle(color: VColors.muted, fontSize: 11, letterSpacing: 1.4)),
-      const SizedBox(width: 12),
-      Expanded(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: d.activePreset['id'] as String,
-          items: [for (final p in presets) DropdownMenuItem(value: p['id'] as String, child: Text(p['name'] as String, style: const TextStyle(color: VColors.gold, fontWeight: FontWeight.w800)))],
-          onChanged: (v) {
-            if (v != null) d.setActivePreset(v);
-          },
-        ),
-      ),
-    ]);
-  }
 }
 
 class _Slot extends StatelessWidget {
