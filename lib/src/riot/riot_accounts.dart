@@ -192,6 +192,103 @@ class RiotAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Riot accounts in the order you put them (the profile switcher follows it).
+  Future<void> reorder(int from, int to) async {
+    if (from < 0 || from >= accounts.length) return;
+    final list = List.of(accounts);
+    final a = list.removeAt(from);
+    list.insert(to.clamp(0, list.length), a);
+    accounts = list;
+    await _persist();
+    notifyListeners();
+  }
+
+  // ── Purchases seen on the Riot account ─────────────────────────────────────
+  // Riot has no purchase-history endpoint for VALORANT, so VALOWISH compares what
+  // the account owns with the last check: anything new was bought (or unlocked)
+  // since then. Matched against the store you had that day for the price.
+  static const _snapKey = 'valowish_riot_owned_snap_v1', _detectedKey = 'valowish_riot_detected_v1';
+  Map<String, List<String>>? _snaps;
+  Map<String, List<Map<String, dynamic>>>? _detected;
+
+  void _loadDetected() {
+    if (_detected != null) return;
+    _snaps = {};
+    _detected = {};
+    try {
+      (jsonDecode(_prefs?.getString(_snapKey) ?? '{}') as Map).forEach((k, v) => _snaps!['$k'] = [for (final x in (v as List)) '$x']);
+      (jsonDecode(_prefs?.getString(_detectedKey) ?? '{}') as Map)
+          .forEach((k, v) => _detected!['$k'] = [for (final x in (v as List).whereType<Map>()) Map<String, dynamic>.from(x)]);
+    } catch (_) {}
+  }
+
+  /// Newest first: {itemId, date, price?, currency, from?}.
+  List<Map<String, dynamic>> detectedFor(String puuid) {
+    _loadDetected();
+    return _detected![puuid] ?? const [];
+  }
+
+  /// When VALOWISH started watching this account (purchases before that can't be seen).
+  bool watching(String puuid) {
+    _loadDetected();
+    return _snaps!.containsKey(puuid);
+  }
+
+  Future<void> _detect(RiotAccount a, Set<String> owned, Catalog catalog) async {
+    _prefs ??= await SharedPreferences.getInstance();
+    _loadDetected();
+    final before = _snaps![a.puuid];
+    _snaps![a.puuid] = owned.toList();
+    if (before != null) {
+      final had = before.toSet();
+      final fresh = owned.where((x) => !had.contains(x)).toList();
+      if (fresh.isNotEmpty) {
+        final now = DateTime.now().toUtc();
+        final today = utcDay(now), yesterday = utcDay(now.subtract(const Duration(days: 1)));
+        final days = [ShopHistory.instance.on(a.puuid, today), ShopHistory.instance.on(a.puuid, yesterday)].whereType<ShopDay>();
+        final st = storeFor == a.puuid ? store : null;
+        final list = _detected!.putIfAbsent(a.puuid, () => []);
+        for (final id in fresh) {
+          String? from;
+          int? price;
+          var currency = 'vp';
+          for (final d in days) {
+            if (d.daily.contains(id)) from ??= 'Daily Store';
+            if (d.night.contains(id)) from ??= 'Night Market';
+            if (d.accessories.contains(id)) from ??= 'Accessory Store';
+          }
+          if (st != null) {
+            for (final o in st.nightMarket) {
+              if (catalog.skinForLevel(o.itemId) == id) price = o.discountedCost ?? o.cost;
+            }
+            for (final o in st.daily) {
+              if (catalog.skinForLevel(o.itemId) == id) price ??= o.cost;
+            }
+            for (final o in st.accessories) {
+              if (catalog.idForRiot(o.kind, o.item) == id) {
+                price = o.cost;
+                currency = 'kc';
+              }
+            }
+            for (final b in st.bundles) {
+              for (final i in b.items) {
+                if (catalog.idForRiot(i.kind, i.item) == id) from ??= 'Bundle';
+              }
+            }
+          }
+          if (id.startsWith('agents:')) {
+            from ??= 'Agent';
+          }
+          price ??= currency == 'vp' && !id.startsWith('agents:') ? PriceBook.instance.price(id) : null;
+          list.insert(0, {'itemId': id, 'date': now.toIso8601String(), 'price': price, 'currency': currency, 'from': from});
+        }
+        if (list.length > 400) list.removeRange(400, list.length);
+        await _prefs!.setString(_detectedKey, jsonEncode(_detected));
+      }
+    }
+    await _prefs!.setString(_snapKey, jsonEncode(_snaps));
+  }
+
   Future<void> remove(String puuid) async {
     accounts = accounts.where((a) => a.puuid != puuid).toList();
     if (activeId == puuid) activeId = accounts.isEmpty ? '' : accounts.first.puuid;
@@ -440,6 +537,12 @@ class RiotAccounts extends ChangeNotifier {
   String _extrasFor = '';
   bool extrasBusy = false;
 
+  /// Reads the account again now (owned items and new purchases).
+  Future<void> checkPurchases(Catalog catalog) {
+    _extrasFor = '';
+    return loadOwnedExtras(catalog);
+  }
+
   Future<void> loadOwnedExtras(Catalog catalog) async {
     final a = active;
     if (a == null || a.needsSignIn || extrasBusy || _extrasFor == a.puuid) return;
@@ -479,6 +582,13 @@ class RiotAccounts extends ChangeNotifier {
       }
       ownedUpgrades = ups;
       ownedExtras = out;
+      try {
+        await catalog.ensure('skins');
+        final skins = {for (final l in ups) catalog.skinForLevel(l)}.whereType<String>();
+        if (ups.isNotEmpty) await _detect(a, {...out, ...skins}, catalog);
+      } catch (e) {
+        debugPrint('Purchase check failed: $e');
+      }
       _extrasFor = a.puuid;
     } finally {
       extrasBusy = false;

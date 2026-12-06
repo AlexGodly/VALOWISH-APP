@@ -8,92 +8,270 @@ import 'match_screen.dart';
 import 'profiles.dart';
 import 'cosmetics.dart';
 import 'riot_screens.dart';
+import 'shell_tabs.dart';
+import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Your name, stats, purchases and the VALOWISH cloud account (same as the website).
-class ProfileScreen extends StatelessWidget {
+/// Profile: Overview · Purchases · Matches · Riot accounts. On phones the tabs sit
+/// above the dock like the other pages.
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  String tab = 'overview';
 
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
-      final d = s.data;
-      Widget stat(String label, String value) => Expanded(child: StatTile(value, label));
-      final purchases = d.purchases;
       final riot = riotLive(s) ? s.riot.active : null;
-      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-        ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
-            trailing: IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {
-              final v = await askText(context, title: 'YOUR NAME', initial: d.name);
-              if (v != null) d.setName(v);
-            })),
-        Row(children: [stat('OWNED', fmt(d.owned.length)), const SizedBox(width: 8), stat('WISHLIST', fmt(d.wishlist.length)), const SizedBox(width: 8), stat('VP', fmt(d.vp))]),
-        if (riot != null) ...[
-          const SizedBox(height: 16),
-          const RiotProfileSection(),
-        ],
-        const SizedBox(height: 16),
-        CloudCard(),
-        const SizedBox(height: 12),
-        Panel(
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            const Icon(Icons.sports_esports, color: VColors.red),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('RIOT ACCOUNTS', style: TextStyle(fontWeight: FontWeight.w900)),
-              Muted(s.riot.accounts.isEmpty ? 'Optional · fill in your store automatically' : s.riot.accounts.map((a) => a.riotId).join(' · '), size: 11),
-            ])),
-            TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen())), child: const Text('OPEN')),
+      final tabs = [
+        ('overview', 'OVERVIEW', Icons.person_outline),
+        ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
+        ('matches', 'MATCHES', Icons.sports_esports_outlined),
+        ('accounts', 'RIOT ACCOUNTS', Icons.switch_account_outlined),
+      ];
+      final Widget body = switch (tab) {
+        'purchases' => const _PurchasesTab(),
+        'matches' => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
+            if (riot != null) const RiotProfileSection(rank: false) else const _NeedsRiot('Recent matches come from your Riot account.'),
+          ]),
+        'accounts' => const _AccountsTab(),
+        _ => _overview(context, s, riot),
+      };
+      if (ShellTabs.bottom(context)) {
+        ShellTabs.publish('Profile', [
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+              (id) => setState(() => tab = id)),
+        ]);
+        return body;
+      }
+      ShellTabs.publish('Profile', const []);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: 44,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
+            for (final t in tabs)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
+                  showCheckmark: false,
+                  label: Text(t.$2),
+                  selected: tab == t.$1,
+                  onSelected: (_) => setState(() => tab = t.$1),
+                ),
+              ),
           ]),
         ),
-        const SizedBox(height: 16),
-        const Eyebrow('purchase history'),
-        const SizedBox(height: 6),
-        if (purchases.isEmpty) const Muted('Purchases you confirm in the Daily Store show up here.'),
-        for (final r in purchases.take(50))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Panel(
-              padding: const EdgeInsets.all(10),
-              child: Row(children: [
-                InkWell(
-                  onTap: () => showSkin(context, '${r['itemId']}'),
-                  child: SizedBox(width: 104, height: 46, child: Art(s.catalog.item('${r['itemId']}'), height: 46)),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${r['name'] ?? s.catalog.item('${r['itemId']}').name}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  EditionChip(s.catalog.item('${r['itemId']}'), size: 9),
-                  Muted([
-                    (DateTime.tryParse('${r['date']}')?.toLocal().toString().substring(0, 10)) ?? '',
-                    vpText(r['price'] as num?),
-                    if ('${r['storeDate'] ?? ''}'.isNotEmpty) 'from store ${r['storeDate']}',
-                    if (r['logged'] == true) 'logged (VP unchanged)',
-                    if (!d.owns(r['itemId'])) 'no longer in Locker',
-                  ].join(' · '), size: 11),
-                ])),
-                PopupMenuButton<String>(
-                  onSelected: (v) async {
-                    if (v == 'undo') {
-                      final ok = await confirm(context, title: 'UNDO THIS PURCHASE?', ok: 'UNDO PURCHASE',
-                          message: 'Takes it out of your Locker, adds the VP back and puts it back on the lists it was on.');
-                      if (ok) d.revertPurchase('${r['id']}');
-                    } else {
-                      final ok = await confirm(context, title: 'DELETE THIS RECORD?', ok: 'DELETE',
-                          message: 'Only the history entry is removed. Your Locker and VP stay as they are.');
-                      if (ok) d.deletePurchaseRecord('${r['id']}');
-                    }
-                  },
-                  itemBuilder: (_) => const [PopupMenuItem(value: 'undo', child: Text('Undo purchase')), PopupMenuItem(value: 'delete', child: Text('Delete record'))],
-                ),
-              ]),
-            ),
-          ),
+        Expanded(child: body),
       ]);
     });
+  }
+
+  Widget _overview(BuildContext context, AppScope s, RiotAccount? riot) {
+    final d = s.data;
+    Widget stat(String label, String value) => Expanded(child: StatTile(value, label));
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
+      ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
+          trailing: IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {
+            final v = await askText(context, title: 'YOUR NAME', initial: d.name);
+            if (v != null) d.setName(v);
+          })),
+      Row(children: [stat('OWNED', fmt(d.owned.length)), const SizedBox(width: 8), stat('WISHLIST', fmt(d.wishlist.length)), const SizedBox(width: 8), stat('VP', fmt(d.vp))]),
+      if (riot != null) ...[
+        const SizedBox(height: 16),
+        const RiotProfileSection(matches: false),
+      ],
+      const SizedBox(height: 16),
+      CloudCard(),
+    ]);
+  }
+}
+
+class _NeedsRiot extends StatelessWidget {
+  const _NeedsRiot(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Panel(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(text, style: VText.b(13)),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen())), child: const Text('RIOT ACCOUNTS')),
+        ]),
+      );
+}
+
+/// Purchases: the ones VALOWISH saw on your Riot account plus the ones you recorded.
+class _PurchasesTab extends StatefulWidget {
+  const _PurchasesTab();
+  @override
+  State<_PurchasesTab> createState() => _PurchasesTabState();
+}
+
+class _PurchasesTabState extends State<_PurchasesTab> {
+  bool _checked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final d = s.data;
+    final riot = riotLive(s) ? s.riot.active : null;
+    if (riot != null && !_checked && !riot.needsSignIn) {
+      _checked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => s.riot.loadOwnedExtras(s.catalog));
+    }
+    final detected = riot == null ? const <Map<String, dynamic>>[] : s.riot.detectedFor(riot.puuid);
+    final recorded = d.purchases;
+    // One list, newest first. A purchase you recorded that Riot also showed is listed once.
+    final rows = <({DateTime date, Map<String, dynamic> r, bool fromRiot})>[];
+    for (final r in recorded) {
+      rows.add((date: DateTime.tryParse('${r['date']}') ?? DateTime(2000), r: r, fromRiot: false));
+    }
+    for (final r in detected) {
+      final dt = DateTime.tryParse('${r['date']}') ?? DateTime(2000);
+      final dup = recorded.any((x) => x['itemId'] == r['itemId'] && ((DateTime.tryParse('${x['date']}') ?? DateTime(2000)).difference(dt).inDays.abs() <= 2));
+      if (!dup) rows.add((date: dt, r: r, fromRiot: true));
+    }
+    rows.sort((a, b) => b.date.compareTo(a.date));
+    num spent = 0;
+    for (final x in rows) {
+      if (x.r['currency'] != 'kc' && x.r['logged'] != true) spent += (x.r['price'] as num?) ?? 0;
+    }
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
+      Row(children: [
+        Expanded(child: Text('PURCHASE HISTORY', style: VText.d(24, weight: FontWeight.w900))),
+        if (riot != null)
+          s.riot.extrasBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : IconButton(tooltip: 'Check my Riot account', icon: const Icon(Icons.refresh, color: VColors.muted), onPressed: () => s.riot.checkPurchases(s.catalog)),
+      ]),
+      Text('${rows.length} PURCHASE${rows.length == 1 ? '' : 'S'}${spent > 0 ? ' · ${vpText(spent)} SPENT' : ''}', style: VText.m(10)),
+      const SizedBox(height: 8),
+      if (riot != null)
+        Muted(s.riot.watching(riot.puuid)
+            ? 'Items that appear on ${riot.riotId} are added here automatically. Riot doesn\'t share older purchases, so they start from when VALOWISH first read this account.'
+            : 'VALOWISH starts watching ${riot.riotId} now: anything you buy in the game from here on shows up automatically.', size: 11)
+      else
+        const Muted('Sign in with Riot and the things you buy in the game show up here by themselves. Purchases you confirm in the Daily Store show up too.', size: 11),
+      const SizedBox(height: 10),
+      if (rows.isEmpty) const Muted('No purchases yet.'),
+      for (final x in rows.take(200)) Padding(padding: const EdgeInsets.only(bottom: 6), child: _PurchaseRow(r: x.r, fromRiot: x.fromRiot, date: x.date)),
+    ]);
+  }
+}
+
+class _PurchaseRow extends StatelessWidget {
+  const _PurchaseRow({required this.r, required this.fromRiot, required this.date});
+  final Map<String, dynamic> r;
+  final bool fromRiot;
+  final DateTime date;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final d = s.data;
+    final it = s.catalog.item('${r['itemId']}');
+    final price = r['price'] as num?;
+    return Panel(
+      padding: const EdgeInsets.all(10),
+      child: Row(children: [
+        InkWell(
+          onTap: () => showSkin(context, '${r['itemId']}'),
+          child: SizedBox(width: 104, height: 46, child: Art(it, height: 46)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${r['name'] ?? it.name}', style: const TextStyle(fontWeight: FontWeight.w800), maxLines: 2, overflow: TextOverflow.ellipsis),
+          Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            EditionChip(it, size: 9),
+            Text(fromRiot ? 'FROM RIOT ACCOUNT' : 'RECORDED', style: VText.m(8, color: fromRiot ? VColors.green : VColors.muted)),
+          ]),
+          Muted([
+            date.toLocal().toString().substring(0, 10),
+            if (price != null) r['currency'] == 'kc' ? '${fmt(price)} KC' : vpText(price),
+            if ('${r['from'] ?? ''}'.isNotEmpty) '${r['from']}',
+            if ('${r['storeDate'] ?? ''}'.isNotEmpty) 'from store ${r['storeDate']}',
+            if (r['logged'] == true) 'logged (VP unchanged)',
+            if (!fromRiot && !d.owns(r['itemId'])) 'no longer in Locker',
+          ].join(' · '), size: 11),
+        ])),
+        if (!fromRiot)
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'undo') {
+                final ok = await confirm(context, title: 'UNDO THIS PURCHASE?', ok: 'UNDO PURCHASE',
+                    message: 'Takes it out of your Locker, adds the VP back and puts it back on the lists it was on.');
+                if (ok) d.revertPurchase('${r['id']}');
+              } else {
+                final ok = await confirm(context, title: 'DELETE THIS RECORD?', ok: 'DELETE',
+                    message: 'Only the history entry is removed. Your Locker and VP stay as they are.');
+                if (ok) d.deletePurchaseRecord('${r['id']}');
+              }
+            },
+            itemBuilder: (_) => const [PopupMenuItem(value: 'undo', child: Text('Undo purchase')), PopupMenuItem(value: 'delete', child: Text('Delete record'))],
+          ),
+      ]),
+    );
+  }
+}
+
+/// Riot accounts in your order: drag to reorder; the profile switcher follows it.
+class _AccountsTab extends StatelessWidget {
+  const _AccountsTab();
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final r = s.riot;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
+      Text('RIOT ACCOUNTS', style: VText.d(24, weight: FontWeight.w900)),
+      Text(r.accounts.length > 1 ? 'DRAG TO REORDER · THE PROFILE SWITCHER USES THIS ORDER' : 'ADD MORE ACCOUNTS TO SWITCH BETWEEN THEM', style: VText.m(10)),
+      const SizedBox(height: 8),
+      if (r.accounts.isEmpty) const Muted('No Riot account yet. Signing in fills your store, Locker and purchases automatically.'),
+      ReorderableListView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        onReorder: (from, to) => r.reorder(from, to > from ? to - 1 : to),
+        children: [
+          for (final (i, a) in r.accounts.indexed)
+            Padding(
+              key: ValueKey(a.puuid),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Builder(builder: (context) {
+                final st = riotAccountState(s, a);
+                final current = a.puuid == r.active?.puuid && s.data.profileId == a.puuid;
+                return Panel(
+                  accent: current ? VColors.red : null,
+                  padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                  child: Row(children: [
+                    Text('${i + 1}', style: VText.d(20, weight: FontWeight.w900, color: VColors.muted)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(a.riotId, style: VText.d(17, weight: FontWeight.w900), overflow: TextOverflow.ellipsis),
+                      Text('${a.region.toUpperCase()} · ${st.status}${current ? ' · ACTIVE' : ''}', style: VText.m(9, color: st.color), overflow: TextOverflow.ellipsis),
+                    ])),
+                    if (!current) TextButton(onPressed: () => activateProfile(s, a.puuid), child: const Text('USE')),
+                    ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.drag_handle, color: VColors.muted))),
+                  ]),
+                );
+              }),
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen())),
+        icon: const Icon(Icons.settings_outlined, size: 18),
+        label: const Text('MANAGE RIOT ACCOUNTS'),
+      ),
+      const SizedBox(height: 16),
+      const LinkedRiotAccounts(),
+    ]);
   }
 }
 

@@ -83,24 +83,28 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
   bool busy = false;
 
   Future<void> _load() async {
+    if (!mounted) return;
     final s = AppScope.of(context);
+    final a = s.riot.active;
+    if (a == null) return;
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      final j = await s.riot.client.loadout(s.riot.active!);
+      final j = await s.riot.client.loadout(a);
       final id = (j['Identity'] as Map?) ?? const {};
       for (final k in const ['skins', 'playercards', 'playertitles']) {
         await s.catalog.ensure(k);
       }
+      if (!mounted) return;
       setState(() {
         equipped = equippedSkins(s.catalog, j);
         card = s.catalog.idForRiot('playercards', '${id['PlayerCardID'] ?? ''}'.toLowerCase());
         title = s.catalog.idForRiot('playertitles', '${id['PlayerTitleID'] ?? ''}'.toLowerCase());
       });
     } catch (e) {
-      setState(() => error = e is RiotException ? e.message : '$e');
+      if (mounted) setState(() => error = e is RiotException ? e.message : '$e');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -131,26 +135,26 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
               '${card != null ? ' · card: ${s.catalog.item(card!).name}' : ''}${title != null ? ' · title: ${s.catalog.item(title!).name}' : ''}',
               style: VText.m(10)),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 64,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
+          LayoutBuilder(builder: (context, box) {
+            final cols = (box.maxWidth / 112).floor().clamp(3, 8);
+            final w0 = (box.maxWidth - (cols - 1) * 6) / cols;
+            return Wrap(spacing: 6, runSpacing: 6, children: [
               for (final w in s.catalog.weaponList)
-                if (e[w.name] != null)
-                  InkWell(
-                    onTap: () => openSkin(context, e[w.name]!),
-                    child: Container(
-                      width: 110,
-                      margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.all(4),
-                      decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6)),
-                      child: Column(children: [
-                        Expanded(child: Art(s.catalog.item(e[w.name]!), height: 36)),
-                        Text(w.name.toUpperCase(), style: VText.m(8)),
-                      ]),
-                    ),
+                InkWell(
+                  onTap: e[w.name] == null ? null : () => openSkin(context, e[w.name]!),
+                  child: Container(
+                    width: w0,
+                    height: 72,
+                    padding: const EdgeInsets.all(4),
+                    decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6, side: BorderSide(color: e[w.name] == null ? VColors.line : VColors.green.withValues(alpha: 0.35)))),
+                    child: Column(children: [
+                      Expanded(child: e[w.name] == null ? Center(child: Text('STANDARD', style: VText.m(8))) : Art(s.catalog.item(e[w.name]!), height: 36)),
+                      Text(e[w.name] == null ? w.name.toUpperCase() : s.catalog.item(e[w.name]!).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8)),
+                    ]),
                   ),
-            ]),
-          ),
+                ),
+            ]);
+          }),
           const SizedBox(height: 8),
           OutlinedButton.icon(onPressed: e.isEmpty ? null : () => widget.onSave(e), icon: const Icon(Icons.save_alt, size: 18), label: const Text('SAVE AS A LOADOUT')),
         ],

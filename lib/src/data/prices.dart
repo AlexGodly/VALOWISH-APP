@@ -52,6 +52,14 @@ class PriceBook extends ChangeNotifier {
     _loaded = true;
   }
 
+  /// "Radianite to max" counts the variants (chromas) too, or only the levels.
+  bool rpVariants = true;
+  void setRpVariants(bool v) {
+    rpVariants = v;
+    _save();
+    notifyListeners();
+  }
+
   /// The real price of [id], or null when nobody knows it.
   int? price(String id) => riot[id] ?? shared[id];
 
@@ -88,6 +96,7 @@ class PriceBook extends ChangeNotifier {
         shared = {for (final e in ((j['shared'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
         sharedTiers = {for (final e in ((j['sharedTiers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'};
         sharedAt = DateTime.tryParse('${j['sharedAt'] ?? ''}');
+        rpVariants = j['rpVariants'] != false;
       }
     } catch (e) {
       debugPrint('Price cache unreadable: $e');
@@ -99,7 +108,7 @@ class PriceBook extends ChangeNotifier {
     try {
       await (await _file()).writeAsString(jsonEncode({
         'riot': riot, 'rp': rp, 'rotation': rotation.toList(), 'riotAt': riotAt?.toIso8601String(), 'rotationFull': rotationFull,
-        'shared': shared, 'sharedTiers': sharedTiers, 'sharedAt': sharedAt?.toIso8601String(),
+        'shared': shared, 'sharedTiers': sharedTiers, 'sharedAt': sharedAt?.toIso8601String(), 'rpVariants': rpVariants,
       }));
     } catch (_) {}
   }
@@ -131,13 +140,14 @@ class PriceBook extends ChangeNotifier {
 
   /// Radianite to fully upgrade a skin: every level after the first and every
   /// chroma after the base one. Null until Riot's price list has been read.
-  int? rpToMax(Item skin, {Set<String> have = const {}}) {
+  int? rpToMax(Item skin, {Set<String> have = const {}, bool? variants}) {
     if (rp.isEmpty || skin.kind != 'skins') return null;
+    final withVariants = variants ?? rpVariants;
     var sum = 0;
     for (final l in skin.levels.skip(1)) {
       if (!have.contains(l.toLowerCase())) sum += rp[l.toLowerCase()] ?? 0;
     }
-    for (final c in skin.chromas.skip(1)) {
+    for (final c in withVariants ? skin.chromas.skip(1) : const <Chroma>[]) {
       if (!have.contains(c.id.toLowerCase())) sum += rp[c.id.toLowerCase()] ?? 0;
     }
     return sum;

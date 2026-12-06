@@ -560,13 +560,41 @@ extension RiotGameData on RiotClient {
 
   // ------------------------------------------------------------------ loadout and settings
 
+  /// Riot's loadout address moved between versions; the one that answered last time is tried first.
+  static String _loadoutVersion = 'v3';
+  static const _loadoutVersions = ['v3', 'v2'];
+  String _loadoutUrl(RiotAccount a, String v) => '${a.pd}/personalization/$v/players/${a.puuid}/playerloadout';
+
   /// What the account has equipped: guns (skin, level, chroma, buddy), sprays, card and title.
-  Future<Map> loadout(RiotAccount a) => _get(a, '${a.pd}/personalization/v2/players/${a.puuid}/playerloadout', 'your loadout');
+  Future<Map> loadout(RiotAccount a) async {
+    final h = await _headers(a);
+    final order = [_loadoutVersion, ..._loadoutVersions.where((v) => v != _loadoutVersion)];
+    http.Response? last;
+    for (final v in order) {
+      final r = await _http.get(Uri.parse(_loadoutUrl(a, v)), headers: h);
+      if (r.statusCode == 404 || r.statusCode == 405) {
+        last = r;
+        continue;
+      }
+      _loadoutVersion = v;
+      return await _json(r, 'your loadout') as Map;
+    }
+    throw RiotException('Riot didn\'t give your loadout (${last?.statusCode ?? 404}). Play or open VALORANT once on this account, then reload.');
+  }
 
   /// Equips a loadout on the account (the same shape [loadout] returns).
   Future<Map> setLoadout(RiotAccount a, Map body) async {
-    final r = await _http.put(Uri.parse('${a.pd}/personalization/v2/players/${a.puuid}/playerloadout'), headers: await _headers(a), body: jsonEncode(body));
-    return await _json(r, 'saving your loadout') as Map;
+    final h = await _headers(a);
+    final order = [_loadoutVersion, ..._loadoutVersions.where((v) => v != _loadoutVersion)];
+    http.Response? r;
+    for (final v in order) {
+      r = await _http.put(Uri.parse(_loadoutUrl(a, v)), headers: h, body: jsonEncode(body));
+      if (r.statusCode != 404 && r.statusCode != 405) {
+        _loadoutVersion = v;
+        break;
+      }
+    }
+    return await _json(r!, 'saving your loadout') as Map;
   }
 
   static const _prefsHost = 'https://player-preferences-usw2.pp.riotgames.com/playerPref/v3';

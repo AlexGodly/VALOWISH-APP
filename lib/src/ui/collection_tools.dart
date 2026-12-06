@@ -507,9 +507,47 @@ class TotalsRow extends StatelessWidget {
     return Row(children: [
       cell('TOTAL', Text('${fmt(count)} $noun', style: VText.d(18, weight: FontWeight.w900))),
       cell(worthLabel, CurrencyAmount(Currency.vp, vp, size: 18, color: VColors.gold)),
-      cell('RADIANITE TO MAX', rp == null ? Text('—', style: VText.d(18, color: VColors.muted)) : CurrencyAmount(Currency.radianite, rp!, size: 18)),
+      Expanded(
+        child: InkWell(
+          onTap: () => showModalBottomSheet<void>(context: context, builder: (_) => const RpOptionsSheet()),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                child: rp == null ? Text('—', style: VText.d(18, color: VColors.muted)) : CurrencyAmount(Currency.radianite, rp!, size: 18)),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(child: Text(PriceBook.instance.rpVariants ? 'RADIANITE TO MAX' : 'RADIANITE · LEVELS ONLY', style: VText.m(8), overflow: TextOverflow.ellipsis)),
+              const Icon(Icons.tune, size: 10, color: VColors.muted),
+            ]),
+          ]),
+        ),
+      ),
     ]);
   }
+}
+
+/// Radianite to max: with or without the variants.
+class RpOptionsSheet extends StatelessWidget {
+  const RpOptionsSheet({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: PriceBook.instance,
+        builder: (context, _) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('RADIANITE TO MAX', style: VText.d(20, weight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              const Muted('The Radianite needed to unlock every level of these skins. Levels and chromas you already unlocked on your Riot account aren\'t counted.', size: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: PriceBook.instance.rpVariants,
+                onChanged: PriceBook.instance.setRpVariants,
+                title: const Text('Include variants', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Count the colour variants (chromas) too, not only the levels', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
 
 class VaultSummary extends StatelessWidget {

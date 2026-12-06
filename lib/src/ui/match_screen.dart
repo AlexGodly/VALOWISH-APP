@@ -25,7 +25,8 @@ String queueName(String q) => switch (q) {
 
 /// Rank and recent matches for the signed-in Riot account (Profile tab).
 class RiotProfileSection extends StatelessWidget {
-  const RiotProfileSection({super.key});
+  const RiotProfileSection({super.key, this.rank = true, this.matches = true});
+  final bool rank, matches;
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +40,9 @@ class RiotProfileSection extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (r.profileError != null)
         Panel(accent: VColors.amber, padding: const EdgeInsets.all(12), child: Text(r.profileError!, style: VText.b(13, color: VColors.amber))),
-      if (rank != null) _RankCard(rank: rank),
-      const SizedBox(height: 18),
+      if (this.rank && rank != null) _RankCard(rank: rank),
+      if (matches) ...[
+      if (this.rank) const SizedBox(height: 18),
       Row(children: [
         Expanded(child: Text('RECENT MATCHES', style: VText.d(24, weight: FontWeight.w900))),
         if (r.profileBusy)
@@ -54,6 +56,7 @@ class RiotProfileSection extends StatelessWidget {
       for (final m in r.matches) ...[
         _MatchRow(match: m, me: a.puuid),
         const SizedBox(height: 8),
+      ],
       ],
     ]);
   }

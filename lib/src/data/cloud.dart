@@ -123,13 +123,21 @@ class CloudSync extends ChangeNotifier {
   Future<String?> changeUsername(String name) async {
     final u = name.trim().toLowerCase();
     if (!validUsername(u)) return '3–20 letters, numbers, _ or .';
+    // Done in the database: Supabase would otherwise try to email the old address
+    // (which fails for usernames, and for accounts made with an email before 1.8).
     try {
-      final r = await _c.auth.updateUser(UserAttributes(email: authEmailFor(u), data: {'username': u}));
-      user = r.user ?? user;
+      final r = '${await _c.rpc('change_username', params: {'new_username': u})}';
+      if (r == 'taken') return 'That username is taken.';
+      if (r == 'invalid') return '3–20 letters, numbers, _ or .';
+      if (r == 'not_signed_in') return 'Log in again first.';
+      final fresh = await _c.auth.refreshSession();
+      user = fresh.user ?? _c.auth.currentUser ?? user;
       notifyListeners();
       return null;
-    } on AuthException catch (e) {
-      return e.message.toLowerCase().contains('registered') ? 'That username is taken.' : e.message;
+    } on PostgrestException catch (e) {
+      return 'Could not change the username right now (${e.code ?? e.message}).';
+    } catch (e) {
+      return 'Could not change the username: $e';
     }
   }
 
