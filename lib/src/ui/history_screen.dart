@@ -144,7 +144,7 @@ class StoreHistoryScreen extends StatelessWidget {
                             const SizedBox(width: 8),
                             bought
                                 ? InkWell(
-                                    onTap: record!['id'] == null ? null : undo,
+                                    onTap: record['id'] == null ? null : undo,
                                     child: const Badge2('✓ BOUGHT', VColors.green, small: true),
                                   )
                                 : OutlinedButton.icon(
