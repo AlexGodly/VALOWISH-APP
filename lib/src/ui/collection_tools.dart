@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
+import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
 import 'bundle_page.dart';
 import 'cosmetics.dart';
@@ -449,6 +450,27 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
 // ---------------------------------------------------------------- Value and rarity
 
 /// Locker summary: how many skins, what they're worth, and the split by edition.
+/// Total skins, their worth in VP and the Radianite to max them all, with the in-game icons.
+class TotalsRow extends StatelessWidget {
+  const TotalsRow({super.key, required this.count, required this.vp, required this.rp, this.worthLabel = 'WORTH', this.noun = 'SKINS'});
+  final int count;
+  final num vp;
+  final int? rp;
+  final String worthLabel, noun;
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(String label, Widget value) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: value),
+          Text(label, style: VText.m(8)),
+        ]));
+    return Row(children: [
+      cell('TOTAL', Text('${fmt(count)} $noun', style: VText.d(18, weight: FontWeight.w900))),
+      cell(worthLabel, CurrencyAmount(Currency.vp, vp, size: 18, color: VColors.gold)),
+      cell('RADIANITE TO MAX', rp == null ? Text('—', style: VText.d(18, color: VColors.muted)) : CurrencyAmount(Currency.radianite, rp!, size: 18)),
+    ]);
+  }
+}
+
 class VaultSummary extends StatelessWidget {
   const VaultSummary({super.key, required this.items});
   final List<Item> items;
@@ -467,12 +489,17 @@ class VaultSummary extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('${items.length} SKINS', style: VText.d(16, weight: FontWeight.w900)),
-          const Spacer(),
-          Text('VAULT WORTH ', style: VText.m(10)),
-          Text('${fmt(worth)} VP', style: VText.d(16, color: VColors.gold)),
-        ]),
+        TotalsRow(
+          count: items.length,
+          vp: worth,
+          rp: () {
+            final s = AppScope.of(context);
+            if (PriceBook.instance.rp.isEmpty) return null;
+            final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
+            return items.fold<int>(0, (a, it) => a + (PriceBook.instance.rpToMax(it, have: have) ?? 0));
+          }(),
+          worthLabel: 'VAULT WORTH',
+        ),
         if (total > 0) ...[
           const SizedBox(height: 4),
           ClipRRect(

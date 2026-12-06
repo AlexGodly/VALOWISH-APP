@@ -342,7 +342,7 @@ class BrowserBar extends StatelessWidget {
                 height: 40,
                 child: TextField(
                   onChanged: onSearch,
-                  decoration: InputDecoration(hintText: hint, prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
+                  decoration: InputDecoration(hintText: '$hint · $count', prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
                       contentPadding: const EdgeInsets.symmetric(vertical: 8)),
                 ),
               ),
@@ -350,6 +350,31 @@ class BrowserBar extends StatelessWidget {
           else
             Expanded(child: Text('$count RESULT${count == 1 ? '' : 'S'}', style: VText.m(11))),
           const SizedBox(width: 4),
+          // All / Owned / In rotation / Not in rotation, folded into one button.
+          if (showRotation)
+            PopupMenuButton<RotationFilter>(
+              tooltip: '${_rotationLabels[prefs.rotation]}: ${skinsOnly ? _rotationHelp[prefs.rotation] : prefs.rotation == RotationFilter.owned ? 'only what you own' : 'everything'}',
+              initialValue: prefs.rotation,
+              icon: Icon(_rotationIcons[prefs.rotation], color: prefs.rotation == RotationFilter.all ? null : VColors.red),
+              onSelected: (r) {
+                prefs.rotation = r;
+                onChanged();
+              },
+              itemBuilder: (_) => [
+                for (final r in RotationFilter.values)
+                  if ((rotationKnown && skinsOnly) || r == RotationFilter.all || r == RotationFilter.owned)
+                    PopupMenuItem(
+                      value: r,
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(_rotationIcons[r], color: prefs.rotation == r ? VColors.red : null),
+                        title: Text(_rotationLabels[r]!),
+                        subtitle: skinsOnly ? Text(_rotationHelp[r]!, style: const TextStyle(fontSize: 11)) : null,
+                      ),
+                    ),
+              ],
+            ),
           _ViewSwitch(prefs: prefs, onChanged: onChanged),
           _SortButton(prefs: prefs, onChanged: onChanged),
           if (showFilters)
@@ -368,40 +393,6 @@ class BrowserBar extends StatelessWidget {
             ),
         ]),
         if (extra != null) extra!,
-        if (showRotation) ...[
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 34,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final r in RotationFilter.values)
-                if ((rotationKnown && skinsOnly) || r == RotationFilter.all || r == RotationFilter.owned)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: Icon(_rotationIcons[r], size: 16, color: prefs.rotation == r ? Colors.white : VColors.muted),
-                      showCheckmark: false,
-                      label: Text(_rotationLabels[r]!),
-                      selected: prefs.rotation == r,
-                      onSelected: (_) {
-                        prefs.rotation = r;
-                        onChanged();
-                      },
-                    ),
-                  ),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              '$count ${count == 1 ? noun : nouns} · ${skinsOnly ? _rotationHelp[prefs.rotation] : prefs.rotation == RotationFilter.owned ? '${nouns[0].toUpperCase()}${nouns.substring(1)} you own.' : 'Every $noun.'}'
-              '${rotationKnown || !skinsOnly ? '' : ' Sign in with Riot to see which skins rotate in the daily store.'}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: VText.b(11, color: VColors.muted),
-            ),
-          ),
-        ],
       ]),
     );
   }

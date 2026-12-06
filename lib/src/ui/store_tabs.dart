@@ -11,6 +11,7 @@ import '../riot/riot_client.dart';
 import 'bundle_page.dart';
 import 'cosmetics.dart';
 import 'profiles.dart';
+import 'shell_tabs.dart';
 import 'shop_history_screen.dart';
 import 'riot_screens.dart';
 import 'skin_page.dart';
@@ -98,6 +99,25 @@ class _StoreTabsState extends State<StoreTabs> {
       } else {
         body = _NightMarketTab(store: store, owner: a!.puuid);
       }
+      if (ShellTabs.bottom(context)) {
+        // Phones: the store tabs sit above the dock instead of on top.
+        ShellTabs.publish('Store', [
+          TabRowSpec([
+            for (final x in tabs) TabEntry(x.$1, x.$2.split(' · ').first, x.$3,
+                count: x.$1 == 'bundles' && store != null && store.bundles.isNotEmpty ? store.bundles.length : null,
+                color: x.$1 == 'night' ? VColors.violet : null),
+            const TabEntry('history', 'Shop History', Icons.calendar_month, action: true),
+          ], tab, (id) {
+            if (id == 'history') {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopHistoryScreen(), settings: const RouteSettings(name: 'Shop History')));
+            } else {
+              setState(() => tab = id);
+            }
+          }),
+        ]);
+        return body;
+      }
+      ShellTabs.publish('Store', const []);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bar, Expanded(child: body)]);
     });
   }

@@ -13,6 +13,7 @@ import 'plan_screen.dart';
 import 'profile_screen.dart';
 import 'profiles.dart';
 import 'settings_screen.dart';
+import 'shell_tabs.dart';
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -87,7 +88,15 @@ class _HomeShellState extends State<HomeShell> {
     );
     final header = Column(mainAxisSize: MainAxisSize.min, children: [
       headerBar,
-      if (phoneWallet) Padding(padding: const EdgeInsets.fromLTRB(16, 2, 16, 6), child: Live(builder: (context, s) => const WalletBar(size: 19, wide: true))),
+      // The wallet row folds away while you scroll down, like the dock.
+      if (phoneWallet)
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: dockHidden
+              ? const SizedBox(width: double.infinity)
+              : Padding(padding: const EdgeInsets.fromLTRB(16, 2, 16, 6), child: Live(builder: (context, s) => const WalletBar(size: 19, wide: true))),
+        ),
     ]);
     final pages = Column(children: [
       Live(builder: (context, s) {
@@ -144,7 +153,11 @@ class _HomeShellState extends State<HomeShell> {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         offset: dockHidden ? const Offset(0, 1.4) : Offset.zero,
-        child: _Dock(index: index, onTap: _go, tabs: _tabs),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // The page's own tabs (and sub-tabs) as icon rows above the dock.
+          ShellTabRows(page: _tabs[index].$2),
+          _Dock(index: index, onTap: _go, tabs: _tabs),
+        ]),
       ),
     );
   }

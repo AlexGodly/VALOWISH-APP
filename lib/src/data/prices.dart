@@ -131,14 +131,14 @@ class PriceBook extends ChangeNotifier {
 
   /// Radianite to fully upgrade a skin: every level after the first and every
   /// chroma after the base one. Null until Riot's price list has been read.
-  int? rpToMax(Item skin) {
+  int? rpToMax(Item skin, {Set<String> have = const {}}) {
     if (rp.isEmpty || skin.kind != 'skins') return null;
     var sum = 0;
     for (final l in skin.levels.skip(1)) {
-      sum += rp[l.toLowerCase()] ?? 0;
+      if (!have.contains(l.toLowerCase())) sum += rp[l.toLowerCase()] ?? 0;
     }
     for (final c in skin.chromas.skip(1)) {
-      sum += rp[c.id.toLowerCase()] ?? 0;
+      if (!have.contains(c.id.toLowerCase())) sum += rp[c.id.toLowerCase()] ?? 0;
     }
     return sum;
   }

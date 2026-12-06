@@ -1,0 +1,125 @@
+// Tabs of a page, shown on phones as icon rows just above the dock (sub-tabs
+// above the tabs). They slide away with the dock when you scroll down and come
+// back when you scroll up. Pages publish their rows; the shell draws them.
+
+import 'package:flutter/material.dart';
+
+import 'theme.dart';
+
+class TabEntry {
+  const TabEntry(this.id, this.label, this.icon, {this.count, this.action = false, this.color});
+  final String id, label;
+  final IconData icon;
+  final int? count;
+  /// Opens something (a screen) instead of switching tabs.
+  final bool action;
+  final Color? color;
+}
+
+class TabRowSpec {
+  const TabRowSpec(this.entries, this.selected, this.onSelect);
+  final List<TabEntry> entries;
+  final String selected;
+  final ValueChanged<String> onSelect;
+  String get signature => '$selected|${entries.map((e) => '${e.id}:${e.count}').join(',')}';
+}
+
+class ShellTabs {
+  static final Map<String, ValueNotifier<List<TabRowSpec>>> _rows = {};
+  static final Map<String, String> _sig = {};
+
+  static ValueNotifier<List<TabRowSpec>> of(String page) => _rows.putIfAbsent(page, () => ValueNotifier(const []));
+
+  /// Phones show page tabs above the dock; wider screens keep them at the top.
+  static bool bottom(BuildContext context) => MediaQuery.sizeOf(context).width < 840;
+
+  /// Call from build: the rows are handed to the shell after the frame.
+  static void publish(String page, List<TabRowSpec> rows) {
+    final sig = rows.map((r) => r.signature).join('#');
+    final n = of(page);
+    // Same tabs and selection: nothing to redraw (the callbacks only call setState on the page).
+    if (_sig[page] == sig) return;
+    _sig[page] = sig;
+    WidgetsBinding.instance.addPostFrameCallback((_) => n.value = List.of(rows));
+  }
+}
+
+/// The icon rows the shell shows above the dock.
+class ShellTabRows extends StatelessWidget {
+  const ShellTabRows({super.key, required this.page});
+  final String page;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<List<TabRowSpec>>(
+        valueListenable: ShellTabs.of(page),
+        builder: (context, rows, _) {
+          if (rows.isEmpty) return const SizedBox.shrink();
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            // Sub-tabs on top, then the page tabs, then the dock.
+            for (final (i, r) in rows.reversed.indexed) _Row(spec: r, sub: i < rows.length - 1),
+          ]);
+        },
+      );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.spec, required this.sub});
+  final TabRowSpec spec;
+  final bool sub;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: sub ? 42 : 48,
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      decoration: ShapeDecoration(
+        color: const Color(0xF0101720),
+        shape: cutShape(cut: 8, side: BorderSide(color: sub ? VColors.line : VColors.lineHi)),
+        shadows: const [BoxShadow(color: Color(0x99000000), blurRadius: 14, offset: Offset(0, 4))],
+      ),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        children: [
+          for (final e in spec.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: _Tab(entry: e, selected: !e.action && e.id == spec.selected, sub: sub, onTap: () => spec.onSelect(e.id)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({required this.entry, required this.selected, required this.sub, required this.onTap});
+  final TabEntry entry;
+  final bool selected, sub;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final color = entry.color ?? (sub ? VColors.gold : VColors.red);
+    final label = entry.count == null ? entry.label : '${entry.label} · ${entry.count}';
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: selected ? color.withValues(alpha: 0.22) : Colors.transparent,
+        shape: cutShape(cut: 5, side: selected ? BorderSide(color: color) : BorderSide.none),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: cutShape(cut: 5),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: selected ? 10 : 9),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(entry.icon, size: sub ? 18 : 21, color: selected ? color : entry.action ? VColors.text : VColors.muted),
+              // Only the open tab spells its name out; the rest are icons.
+              if (selected) ...[
+                const SizedBox(width: 6),
+                Text(label.toUpperCase(), style: VText.d(sub ? 13 : 14, weight: FontWeight.w800, color: VColors.text)),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

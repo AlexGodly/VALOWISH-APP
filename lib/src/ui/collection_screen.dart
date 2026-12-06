@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'collection_tools.dart';
 import 'cosmetics.dart';
+import 'shell_tabs.dart';
 import 'skin_page.dart';
 import 'weapons_wishlist.dart';
 import 'theme.dart';
@@ -100,7 +101,65 @@ class _CollectionScreenState extends State<CollectionScreen> {
       final items = applyBrowser(base, tab == 'extras' ? (BrowserPrefs.fromJson(prefs.toJson())..rotation = RotationFilter.all) : prefs, d,
           query: q, weaponOrder: s.catalog.weapons);
       final reorder = tab == 'priority' && q.isEmpty && prefs.filterCount == 0 && prefs.rotation == RotationFilter.all && prefs.sort == SortBy.standard;
+      final bottom = ShellTabs.bottom(context);
+      ShellTabs.publish('Collection', !bottom ? const [] : [
+        TabRowSpec([
+          for (final t in _tabs)
+            TabEntry(t.$1, t.$1 == 'extras' ? 'Accessories' : t.$2, t.$3,
+                count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' ? null : d.ids(t.$1).where((i) => !i.contains(':')).length),
+          const TabEntry('tierlists', 'Tier lists', Icons.leaderboard_outlined, action: true),
+          const TabEntry('loadouts', 'Loadouts', Icons.view_quilt_outlined, action: true),
+        ], tab, (id) {
+          if (id == 'tierlists' || id == 'loadouts') {
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => id == 'tierlists' ? const TierListsScreen() : const LoadoutsScreen()));
+          } else {
+            setState(() => tab = id);
+          }
+        }),
+        if (tab == 'extras')
+          TabRowSpec([
+            for (final k in _extraKinds) TabEntry(k.$1, k.$2, k.$3, count: s.catalog.has(k.$1) ? s.catalog.kind(k.$1).length : null),
+          ], extraKind, (id) => setState(() => extraKind = id)),
+      ]);
+      final tools = Container(
+        color: VColors.bg,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (tab == 'owned')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Row(children: [
+                Text('LOOK', style: VText.m(10)),
+                const SizedBox(width: 8),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: const [ButtonSegment(value: false, label: Text('DEFAULT')), ButtonSegment(value: true, label: Text('BY WEAPON'))],
+                  selected: {vaultLook},
+                  onSelectionChanged: (v) => _setVaultLook(v.first),
+                ),
+              ]),
+            ),
+          if (tab != 'weapons') BrowserBar(
+            prefs: prefs,
+            onChanged: _changed,
+            count: items.length,
+            hint: tab == 'browse' ? 'Search every skin' : tab == 'extras' ? 'Search ${_noun.$2}' : 'Search this list',
+            skinsOnly: tab != 'extras',
+            noun: _noun.$1,
+            nouns: _noun.$2,
+            onSearch: (v) => setState(() => q = v),
+            weapons: s.catalog.weaponList,
+          ),
+        ]),
+      );
       return CustomScrollView(slivers: [
+        if (bottom) ...[
+          // Phones: the tabs live above the dock; the search and filters
+          // slide away when you scroll down and come back when you scroll up.
+          SliverFloatingHeader(child: tools),
+          if (tab == 'wishlist') const SliverToBoxAdapter(child: _WishlistSummary()),
+          if (tab == 'owned') SliverToBoxAdapter(child: VaultSummary(items: items)),
+        ] else ...[
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -190,6 +249,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
             ]),
           ),
         ),
+        ],
         if (tab == 'weapons')
           ...weaponsWishlistSlivers(context)
         else if (tab == 'owned' && vaultLook && items.isNotEmpty)
@@ -253,18 +313,9 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TotalsRow(count: d.wishlist.where((i) => !i.contains(':')).length, vp: cost, rp: rpMax, worthLabel: 'VP TO GET ALL'),
           Row(children: [
-            Expanded(child: Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('${left.length} TO GET', style: VText.d(14, weight: FontWeight.w800)),
-              CurrencyAmount(Currency.vp, cost, size: 14, color: VColors.gold),
-              if (unknown > 0) Text('+ $unknown unpriced', style: VText.m(10)),
-              if (rpMax != null && rpMax > 0)
-                Tooltip(message: 'Radianite to fully upgrade every skin (all levels and chromas)', child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  CurrencyAmount(Currency.radianite, rpMax, size: 14),
-                  const SizedBox(width: 4),
-                  Text('TO MAX', style: VText.m(9)),
-                ])),
-            ])),
+            Expanded(child: Text('${left.length} still to get${unknown > 0 ? ' · $unknown unpriced' : ''}', style: VText.m(9))),
             Text(d.vp <= 0 ? '' : need > 0 ? 'NEED ${fmt(need)}' : 'COVERED', style: VText.m(10, color: need > 0 ? VColors.amber : VColors.green)),
             Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: VColors.muted),
           ]),

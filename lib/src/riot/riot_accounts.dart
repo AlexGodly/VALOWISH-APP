@@ -36,6 +36,8 @@ class RiotAccounts extends ChangeNotifier {
   String? error;
   Storefront? store;
   Wallet? wallet;
+  /// Skin level and chroma uuids the Riot account owns (lowercase).
+  Set<String> ownedUpgrades = {};
   /// Last known wallet per Riot account (VP, Radianite, Kingdom Credits), kept between launches.
   final Map<String, Wallet> _wallets = {};
   static const _walletsKey = 'valowish_riot_wallets_v1';
@@ -468,6 +470,14 @@ class RiotAccounts extends ChangeNotifier {
           '569fdd95-4d10-43ab-ca70-79becc718b46', '320b2a48-4d9b-a075-30f1-1f93a9b638fa']) {
         out.add('agents:$id');
       }
+      // Skin levels and chromas you already unlocked, so "Radianite to max" counts only what's left.
+      final ups = <String>{};
+      for (final type in [kSkinLevelType, kSkinChromaType]) {
+        try {
+          ups.addAll(await client.ownedOf(a, type));
+        } catch (_) {}
+      }
+      ownedUpgrades = ups;
       ownedExtras = out;
       _extrasFor = a.puuid;
     } finally {
