@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
 import '../data/catalog.dart';
+import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -232,6 +233,7 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
     final left = d.wishlist.where((i) => !d.owns(i) && !i.contains(':')).toList();
     num cost = 0;
     var unknown = 0;
+    int? rpMax = PriceBook.instance.rp.isEmpty ? null : 0;
     final perWeapon = <String, int>{};
     for (final id in left) {
       final it = s.catalog.item(id);
@@ -242,6 +244,7 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
         cost += p;
       }
       if (it.weapon.isNotEmpty) perWeapon[it.weapon] = (perWeapon[it.weapon] ?? 0) + 1;
+      if (rpMax != null) rpMax += PriceBook.instance.rpToMax(it) ?? 0;
     }
     final need = cost - d.vp;
     final top = perWeapon.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
@@ -251,8 +254,17 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text('${left.length} TO GET · ${fmt(cost)} VP${unknown > 0 ? ' + $unknown unpriced' : ''}',
-                style: VText.d(14, weight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Expanded(child: Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('${left.length} TO GET', style: VText.d(14, weight: FontWeight.w800)),
+              CurrencyAmount(Currency.vp, cost, size: 14, color: VColors.gold),
+              if (unknown > 0) Text('+ $unknown unpriced', style: VText.m(10)),
+              if (rpMax != null && rpMax > 0)
+                Tooltip(message: 'Radianite to fully upgrade every skin (all levels and chromas)', child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  CurrencyAmount(Currency.radianite, rpMax, size: 14),
+                  const SizedBox(width: 4),
+                  Text('TO MAX', style: VText.m(9)),
+                ])),
+            ])),
             Text(d.vp <= 0 ? '' : need > 0 ? 'NEED ${fmt(need)}' : 'COVERED', style: VText.m(10, color: need > 0 ? VColors.amber : VColors.green)),
             Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: VColors.muted),
           ]),

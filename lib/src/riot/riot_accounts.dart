@@ -303,7 +303,10 @@ class RiotAccounts extends ChangeNotifier {
       final list = await client.offers(a);
       final prices = <String, int>{};
       final rotation = <String>{};
+      final rp = <String, int>{};
       for (final o in list) {
+        // Level upgrades and chromas cost Radianite.
+        if (o.rp > 0) rp[o.item] = o.rp;
         if (o.cost <= 0) continue;
         if (o.kind == 'skins') {
           final skin = catalog.skinForLevel(o.item);
@@ -317,7 +320,7 @@ class RiotAccounts extends ChangeNotifier {
       if (rotation.length < 50) {
         book.failed('Riot\'s price list came back with only ${rotation.length} skins.');
       } else {
-        book.setRiot(prices, rotation);
+        book.setRiot(prices, rotation, rp: rp);
       }
     } catch (e) {
       debugPrint('Riot price list unavailable: $e');

@@ -24,6 +24,8 @@ class PriceBook extends ChangeNotifier {
 
   /// Riot's offer list: item id (skin uuid, or kind:uuid for accessories) → VP.
   Map<String, int> riot = {};
+  /// Radianite prices of skin level upgrades and chromas (level / chroma uuid → RP).
+  Map<String, int> rp = {};
   /// Skins the daily store can sell (from the same list).
   Set<String> rotation = {};
   DateTime? riotAt;
@@ -78,6 +80,7 @@ class PriceBook extends ChangeNotifier {
         final j = jsonDecode(await f.readAsString()) as Map;
         riot = {for (final e in ((j['riot'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
         rotation = {for (final x in (j['rotation'] as List? ?? const [])) '$x'};
+        rp = {for (final e in ((j['rp'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
         riotAt = DateTime.tryParse('${j['riotAt'] ?? ''}');
         rotationFull = j['rotationFull'] == true;
         // Before 1.5.1 the rotation could hold only today's offers: read the list again.
@@ -95,7 +98,7 @@ class PriceBook extends ChangeNotifier {
   Future<void> _save() async {
     try {
       await (await _file()).writeAsString(jsonEncode({
-        'riot': riot, 'rotation': rotation.toList(), 'riotAt': riotAt?.toIso8601String(), 'rotationFull': rotationFull,
+        'riot': riot, 'rp': rp, 'rotation': rotation.toList(), 'riotAt': riotAt?.toIso8601String(), 'rotationFull': rotationFull,
         'shared': shared, 'sharedTiers': sharedTiers, 'sharedAt': sharedAt?.toIso8601String(),
       }));
     } catch (_) {}
@@ -124,12 +127,27 @@ class PriceBook extends ChangeNotifier {
   }
 
   /// Riot's offer list is the same for everyone; once a day is plenty.
-  bool get riotStale => riotAt == null || DateTime.now().difference(riotAt!) > const Duration(hours: 24);
+  bool get riotStale => riotAt == null || rp.isEmpty || DateTime.now().difference(riotAt!) > const Duration(hours: 24);
+
+  /// Radianite to fully upgrade a skin: every level after the first and every
+  /// chroma after the base one. Null until Riot's price list has been read.
+  int? rpToMax(Item skin) {
+    if (rp.isEmpty || skin.kind != 'skins') return null;
+    var sum = 0;
+    for (final l in skin.levels.skip(1)) {
+      sum += rp[l.toLowerCase()] ?? 0;
+    }
+    for (final c in skin.chromas.skip(1)) {
+      sum += rp[c.id.toLowerCase()] ?? 0;
+    }
+    return sum;
+  }
 
   /// Riot's whole offer list: real prices and the daily store's rotation.
-  void setRiot(Map<String, int> prices, Set<String> inRotation) {
+  void setRiot(Map<String, int> prices, Set<String> inRotation, {Map<String, int> rp = const {}}) {
     if (prices.isEmpty) return;
     riot = {...riot, ...prices};
+    if (rp.isNotEmpty) this.rp = rp;
     rotation = inRotation;
     rotationFull = true;
     riotAt = DateTime.now();

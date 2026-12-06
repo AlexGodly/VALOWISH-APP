@@ -16,6 +16,7 @@ Matches website **v35**.
 - VALOWISH re-reads what your account owns every time your store loads, instead of once per session
 
 ## Collection
+- **Wishlist totals:** the VP value of everything still to get, and the **Radianite to max** it all (every level and chroma), both with their in-game icons. Radianite prices come from Riot's own price list
 - Accessories & Agents speaks the right words: "12 player cards", "Search sprays", "No gun buddies yet" instead of "skins"
 - Each sub-tab (Player Cards, Gun Buddies, Sprays, Titles, Flex, Agents) has its own icon
 

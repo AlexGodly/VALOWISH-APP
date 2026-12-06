@@ -32,9 +32,11 @@ const Map<String, String> kRiotItemKinds = {
 
 /// One thing Riot sells: what it is and its VP price.
 class RiotOffer {
-  RiotOffer(this.type, this.item, this.cost);
+  RiotOffer(this.type, this.item, this.cost, [this.rp = 0]);
   final String type, item;
   final int cost;
+  /// Radianite price (skin level upgrades and chromas).
+  final int rp;
   String get kind => kRiotItemKinds[type] ?? '';
 }
 
@@ -436,7 +438,8 @@ class RiotClient {
     return [
       for (final o in (j['Offers'] as List? ?? const []).whereType<Map>())
         for (final r in (o['Rewards'] as List? ?? const []).whereType<Map>().take(1))
-          RiotOffer('${r['ItemTypeID']}'.toLowerCase(), '${r['ItemID']}'.toLowerCase(), _cost(o['Cost'])),
+          RiotOffer('${r['ItemTypeID']}'.toLowerCase(), '${r['ItemID']}'.toLowerCase(), _cost(o['Cost']),
+              o['Cost'] is Map ? (((o['Cost'] as Map)[kRadianiteCurrency] as num?)?.toInt() ?? 0) : 0),
     ];
   }
 
