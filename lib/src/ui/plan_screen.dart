@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
 import '../engine/engine.dart' show fmt;
+import 'collection_tools.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -78,6 +79,10 @@ class PlanScreen extends StatelessWidget {
         const SizedBox(height: 10),
         if (rows.isEmpty) const Muted('Add skins to your Wishlist or Priority in Collection.') else ...rows,
         if (targets.length > 30) Muted('…and ${targets.length - 30} more.'),
+        const SizedBox(height: 16),
+        const GoalsPanel(),
+        const SizedBox(height: 12),
+        const BundleReservePanel(),
       ]);
     });
   }

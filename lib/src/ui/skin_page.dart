@@ -16,6 +16,7 @@ import '../data/prices.dart';
 import '../data/shop_history.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart';
+import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -163,6 +164,21 @@ class _SkinPageState extends State<SkinPage> {
                   },
                 ),
               ]),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.playlist_add, size: 18),
+                  label: const Text('ADD TO PLAN'),
+                  onPressed: () {
+                    final n = d.addToPlan([it.id]);
+                    toast(context, n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
+                  },
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Text('NOTES', style: VText.m(10)),
+              const SizedBox(height: 4),
+              NoteBox(key: ValueKey('note-${it.id}'), id: it.id, data: d),
               if (bundle != null) ...[
                 const SizedBox(height: 16),
                 _BundleRow(bundle: bundle),

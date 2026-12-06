@@ -382,6 +382,28 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// A list of records (goals, tierLists, loadouts, bundleReserve…), as copies.
+  List<Map<String, dynamic>> records(String key) => [for (final r in asList(db[key])) if (r is Map) Map<String, dynamic>.from(r)];
+
+  /// Replaces a list of records (same shapes as the website).
+  void setRecords(String key, List<Map<String, dynamic>> list, String label) {
+    db[key] = list;
+    _history(label, key, '');
+    save();
+  }
+
+  String noteFor(String id) => '${asMap(db['notes'])[id] ?? ''}';
+  void setNote(String id, String text) {
+    final m = {...asMap(db['notes'])};
+    if (text.trim().isEmpty) {
+      m.remove(id);
+    } else {
+      m[id] = text.length > 2000 ? text.substring(0, 2000) : text;
+    }
+    db['notes'] = m;
+    save();
+  }
+
   /// Your own price for one item (null removes it and goes back to the real price).
   void setCustomPrice(String id, num? v) {
     final m = {...asMap(db['prices'])};

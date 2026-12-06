@@ -404,6 +404,48 @@ class RiotAccounts extends ChangeNotifier {
     }
   }
 
+  /// Agents and accessories the active account owns (read once per session).
+  Set<String> ownedExtras = {};
+  String _extrasFor = '';
+  bool extrasBusy = false;
+
+  Future<void> loadOwnedExtras(Catalog catalog) async {
+    final a = active;
+    if (a == null || a.needsSignIn || extrasBusy || _extrasFor == a.puuid) return;
+    extrasBusy = true;
+    notifyListeners();
+    try {
+      await Future.wait([for (final k in const ['buddies', 'agents']) catalog.ensure(k)]);
+      final out = <String>{};
+      const types = {
+        '01bb38e1-da47-4e6a-9b3d-945fe4655707': 'agents',
+        'dd3bf334-87f3-40bd-b043-682a57a8dc3a': 'buddies',
+        'd5f120f8-ff8c-4aac-92ea-f2b5acbe9475': 'sprays',
+        '3f296c07-64c3-494c-923b-fe692a4fa1bd': 'playercards',
+        'de7caa6b-adf7-4588-bbd1-143831e786c6': 'playertitles',
+        '03a572de-4234-31ed-d344-ababa488f981': 'flex',
+      };
+      for (final e in types.entries) {
+        try {
+          for (final id in await client.ownedOf(a, e.key)) {
+            final mapped = catalog.idForRiot(e.value, id);
+            if (mapped != null) out.add(mapped);
+          }
+        } catch (_) {}
+      }
+      // The five starting agents are everyone's and never show up as entitlements.
+      for (final id in const ['9f0d8ba9-4140-b941-57d3-a7ad57c6b417', 'add6443a-41bd-e414-f6ad-e58d267f4e95', 'eb93336a-449b-9c1b-0a54-a891f7921d69',
+          '569fdd95-4d10-43ab-ca70-79becc718b46', '320b2a48-4d9b-a075-30f1-1f93a9b638fa']) {
+        out.add('agents:$id');
+      }
+      ownedExtras = out;
+      _extrasFor = a.puuid;
+    } finally {
+      extrasBusy = false;
+      notifyListeners();
+    }
+  }
+
   /// Puts the Riot profile back to exactly what the account has: Locker and VP.
   Future<String> resetToAccount(AppData data, Catalog catalog) async {
     final a = active;

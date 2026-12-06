@@ -409,6 +409,14 @@ class Catalog extends ChangeNotifier {
         if (uuid.isEmpty) continue;
         out.add(Item(id: 'flex:$uuid', kind: 'flex', name: '${x['displayName'] ?? 'Flex'}', icon: '${x['displayIcon'] ?? ''}'));
       }
+    } else if (k == 'agents') {
+      for (final x in (await _get('agents?isPlayableCharacter=true') as List).whereType<Map>()) {
+        final uuid = '${x['uuid'] ?? ''}';
+        if (uuid.isEmpty) continue;
+        final role = (x['role'] as Map?)?['displayName'];
+        out.add(Item(id: 'agents:$uuid', kind: 'agents', name: '${x['displayName'] ?? 'Agent'}', icon: '${x['displayIcon'] ?? ''}',
+            hero: '${x['fullPortrait'] ?? ''}', tierName: role == null ? '' : '$role'));
+      }
     } else if (k == 'bundles') {
       for (final x in (await _get('bundles') as List)) {
         final uuid = '${x['uuid'] ?? ''}';

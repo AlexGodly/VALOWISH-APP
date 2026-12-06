@@ -440,6 +440,13 @@ class RiotClient {
     ];
   }
 
+  /// Everything of one Riot item type the account owns (agents, buddies, sprays…).
+  Future<List<String>> ownedOf(RiotAccount a, String itemType) async {
+    final j = await _json(await _http.get(Uri.parse('${a.pd}/store/v1/entitlements/${a.puuid}/$itemType'), headers: await _headers(a)),
+        'your collection') as Map;
+    return [for (final e in (j['Entitlements'] as List? ?? const []).whereType<Map>()) '${e['ItemID']}'.toLowerCase()];
+  }
+
   /// Skin levels you own (map them to skins with the catalog).
   Future<List<String>> ownedSkinLevels(RiotAccount a) async {
     final j = await _json(await _http.get(Uri.parse('${a.pd}/store/v1/entitlements/${a.puuid}/$kSkinLevelType'), headers: await _headers(a)),

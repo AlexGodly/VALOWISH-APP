@@ -164,7 +164,7 @@ class CosmeticCard extends StatelessWidget {
     final s = AppScope.of(context);
     final d = s.data;
     final c = itemColor(item);
-    final owned = d.owned.contains(item.id);
+    final owned = d.owned.contains(item.id) || (d.isRiotProfile && s.riot.ownedExtras.contains(item.id));
     final wanted = d.wishlist.contains(item.id);
     final limited = item.kind == 'skins' && PriceBook.instance.inRotation(item.id) == false;
     final price = priceOverride ?? priceLabel(d, item);
@@ -295,7 +295,9 @@ class CosmeticRow extends StatelessWidget {
 /// The bar above every list: search, result count, view switch, sort and filters.
 class BrowserBar extends StatelessWidget {
   const BrowserBar({super.key, required this.prefs, required this.onChanged, required this.count, this.onSearch, this.hint = 'Search',
-      this.showRotation = true, this.showFilters = true, this.weapons = const [], this.extra});
+      this.showRotation = true, this.showFilters = true, this.weapons = const [], this.extra, this.skinsOnly = true});
+  /// False for accessories and agents: no daily-store rotation chips.
+  final bool skinsOnly;
   final BrowserPrefs prefs;
   final VoidCallback onChanged;
   final int count;
@@ -370,7 +372,7 @@ class BrowserBar extends StatelessWidget {
             height: 34,
             child: ListView(scrollDirection: Axis.horizontal, children: [
               for (final r in RotationFilter.values)
-                if (rotationKnown || r == RotationFilter.all || r == RotationFilter.owned)
+                if ((rotationKnown && skinsOnly) || r == RotationFilter.all || r == RotationFilter.owned)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
@@ -391,7 +393,7 @@ class BrowserBar extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               '$count result${count == 1 ? '' : 's'} · ${_rotationHelp[prefs.rotation]}'
-              '${rotationKnown ? '' : ' Sign in with Riot to see which skins rotate in the daily store.'}',
+              '${rotationKnown || !skinsOnly ? '' : ' Sign in with Riot to see which skins rotate in the daily store.'}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: VText.b(11, color: VColors.muted),

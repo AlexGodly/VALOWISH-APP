@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
+import '../data/catalog.dart';
 import '../engine/engine.dart' show fmt;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
+import 'weapons_wishlist.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -23,22 +28,38 @@ class _CollectionScreenState extends State<CollectionScreen> {
 
   static const _tabs = [
     ('wishlist', 'WISHLIST', Icons.favorite_border),
+    ('weapons', 'BY WEAPON', Icons.gps_fixed),
     ('owned', 'LOCKER', Icons.inventory_2_outlined),
     ('favorites', 'FAVORITES', Icons.star_border),
     ('priority', 'PRIORITY', Icons.format_list_numbered),
     ('browse', 'ALL SKINS', Icons.grid_view),
+    ('extras', 'ACCESSORIES & AGENTS', Icons.style_outlined),
   ];
+
+  static const _extraKinds = [
+    ('playercards', 'PLAYER CARDS'), ('buddies', 'GUN BUDDIES'), ('sprays', 'SPRAYS'), ('playertitles', 'TITLES'), ('flex', 'FLEX'), ('agents', 'AGENTS'),
+  ];
+  String extraKind = 'playercards';
+  bool vaultLook = false;
 
   BrowserPrefs get prefs => _prefs[tab] ??= BrowserPrefs(columns: 2);
 
   @override
   void initState() {
     super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => vaultLook = p.getBool('valowish_vault_look') ?? false);
+    });
     for (final t in _tabs) {
       BrowserPrefs.load('collection_${t.$1}').then((p) {
         if (mounted) setState(() => _prefs[t.$1] = p);
       });
     }
+  }
+
+  void _setVaultLook(bool v) {
+    setState(() => vaultLook = v);
+    SharedPreferences.getInstance().then((p) => p.setBool('valowish_vault_look', v));
   }
 
   void _changed() {
@@ -51,10 +72,22 @@ class _CollectionScreenState extends State<CollectionScreen> {
     return Live(builder: (context, s) {
       s.catalog.ensure('skins');
       final d = s.data;
-      final base = tab == 'browse'
+      if (tab == 'extras') {
+        s.catalog.ensure(extraKind);
+        if (d.isRiotProfile) s.riot.loadOwnedExtras(s.catalog);
+      }
+      final base = tab == 'weapons'
+          ? <Item>[]
+          : tab == 'extras'
+          ? [
+              for (final x in s.catalog.kind(extraKind))
+                if (prefs.rotation != RotationFilter.owned || d.owned.contains(x.id) || s.riot.ownedExtras.contains(x.id)) x,
+            ]
+          : tab == 'browse'
           ? s.catalog.kind('skins').where((x) => !x.isDefault).toList()
           : d.ids(tab).where((i) => !i.contains(':')).map(s.catalog.item).toList();
-      final items = applyBrowser(base, prefs, d, query: q, weaponOrder: s.catalog.weapons);
+      final items = applyBrowser(base, tab == 'extras' ? (BrowserPrefs.fromJson(prefs.toJson())..rotation = RotationFilter.all) : prefs, d,
+          query: q, weaponOrder: s.catalog.weapons);
       final reorder = tab == 'priority' && q.isEmpty && prefs.filterCount == 0 && prefs.rotation == RotationFilter.all && prefs.sort == SortBy.standard;
       return CustomScrollView(slivers: [
         SliverToBoxAdapter(
@@ -81,26 +114,75 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         visualDensity: VisualDensity.compact,
                         avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
                         showCheckmark: false,
-                        label: Text(t.$1 == 'browse' ? t.$2 : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
+                        label: Text(t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' ? t.$2 : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
                         selected: tab == t.$1,
                         onSelected: (_) => setState(() => tab = t.$1),
                       ),
                     ),
+                  for (final tool in [('TIER LISTS', Icons.leaderboard_outlined, const TierListsScreen()), ('LOADOUTS', Icons.view_quilt_outlined, const LoadoutsScreen())])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: Icon(tool.$2, size: 16),
+                        label: Text(tool.$1),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => tool.$3)),
+                      ),
+                    ),
                 ]),
               ),
-              BrowserBar(
+              if (tab == 'extras')
+                SizedBox(
+                  height: 38,
+                  child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
+                    for (final k in _extraKinds)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text('${k.$2}${s.catalog.has(k.$1) ? ' · ${s.catalog.kind(k.$1).length}' : ''}'),
+                          selected: extraKind == k.$1,
+                          onSelected: (_) => setState(() => extraKind = k.$1),
+                        ),
+                      ),
+                  ]),
+                ),
+              if (tab == 'owned')
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Row(children: [
+                    Text('LOOK', style: VText.m(10)),
+                    const SizedBox(width: 8),
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                      segments: const [ButtonSegment(value: false, label: Text('DEFAULT')), ButtonSegment(value: true, label: Text('BY WEAPON'))],
+                      selected: {vaultLook},
+                      onSelectionChanged: (v) => _setVaultLook(v.first),
+                    ),
+                  ]),
+                ),
+              if (tab != 'weapons') BrowserBar(
                 prefs: prefs,
                 onChanged: _changed,
                 count: items.length,
-                hint: tab == 'browse' ? 'Search every skin' : 'Search this list',
+                hint: tab == 'browse' ? 'Search every skin' : tab == 'extras' ? 'Search' : 'Search this list',
+                skinsOnly: tab != 'extras',
                 onSearch: (v) => setState(() => q = v),
                 weapons: s.catalog.weaponList,
               ),
               if (tab == 'wishlist') const _WishlistSummary(),
+              if (tab == 'owned') VaultSummary(items: items),
             ]),
           ),
         ),
-        if (reorder)
+        if (tab == 'weapons')
+          ...weaponsWishlistSlivers(context)
+        else if (tab == 'owned' && vaultLook && items.isNotEmpty)
+          ...vaultLookSlivers(context, items, '')
+        else if (tab == 'extras' && extraKind == 'playertitles' && items.isNotEmpty)
+          SliverList.builder(itemCount: items.length, itemBuilder: (c, i) => CosmeticRow(item: items[i], onTap: () => openSkin(context, items[i].id)))
+        else if (reorder)
           const _PriorityList()
         else if (items.isEmpty)
           SliverFillRemaining(
@@ -114,7 +196,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
             ))),
           )
         else
-          ...browserSlivers(context, items: items, prefs: prefs, onTap: (it) => openSkin(context, it.id), aspect: 1.0),
+          ...browserSlivers(context, items: items, prefs: prefs, onTap: (it) => openSkin(context, it.id),
+              aspect: tab != 'extras' ? 1.0 : extraKind == 'playercards' ? 0.62 : extraKind == 'agents' ? 0.8 : 1.0),
       ]);
     });
   }
