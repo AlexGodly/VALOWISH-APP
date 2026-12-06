@@ -12,7 +12,7 @@ import 'package:valowish/src/ui/widgets.dart';
 
 Future<AppData> _pump(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({});
-  tester.view.physicalSize = const Size(900, 1400);
+  tester.view.physicalSize = const Size(1400, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final data = AppData();
@@ -32,7 +32,10 @@ Future<AppData> _pump(WidgetTester tester) async {
     child: const MaterialApp(home: Scaffold(body: CollectionScreen())),
   ));
   await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(find.textContaining('PRIORITY'));
+  final chip = find.textContaining('PRIORITY ·');
+  await tester.ensureVisible(chip);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(chip);
   await tester.pump(const Duration(milliseconds: 300));
   return data;
 }
