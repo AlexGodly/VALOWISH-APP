@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../platform/crash_log.dart';
@@ -28,6 +29,13 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
   bool dockHidden = false;
+  bool accountNoteHidden = false;
+
+  /// "Only on this device" can be hidden for a week; it comes back until there's an account.
+  void _hideAccountNote() {
+    setState(() => accountNoteHidden = true);
+    SharedPreferences.getInstance().then((p) => p.setInt('valowish_account_note_until', DateTime.now().add(const Duration(days: 7)).millisecondsSinceEpoch));
+  }
 
   static const _tabs = [
     (VGlyph.store, 'Store'),
@@ -51,6 +59,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final until = p.getInt('valowish_account_note_until') ?? 0;
+      if (mounted && until > DateTime.now().millisecondsSinceEpoch) setState(() => accountNoteHidden = true);
+    });
     CrashLog.instance.setScreen(_tabs[index].$2);
     final crash = CrashLog.instance.lastSessionCrash;
     if (crash != null) {
@@ -88,6 +100,29 @@ class _HomeShellState extends State<HomeShell> {
     );
     final header = Column(mainAxisSize: MainAxisSize.min, children: [
       headerBar,
+      // Without a VALOWISH account, everything lives only on this device: say so plainly.
+      Live(builder: (context, s) => s.cloudAvailable && s.cloud.user == null && !accountNoteHidden
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+              child: Material(
+                color: const Color(0x22E6A817),
+                shape: cutShape(cut: 8, side: const BorderSide(color: VColors.amber)),
+                child: InkWell(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                    child: Row(children: [
+                      const Icon(Icons.cloud_off_outlined, color: VColors.amber, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('Your lists are only on this device. Create a free VALOWISH account to keep them on every device.',
+                          style: VText.b(12, color: VColors.text))),
+                      IconButton(tooltip: 'Hide for a week', icon: const Icon(Icons.close, size: 18), onPressed: _hideAccountNote),
+                    ]),
+                  ),
+                ),
+              ),
+            )
+          : const SizedBox.shrink()),
       // The wallet row folds away while you scroll down, like the dock.
       if (phoneWallet)
         AnimatedSize(

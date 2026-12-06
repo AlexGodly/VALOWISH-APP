@@ -148,7 +148,7 @@ class _CloudCardState extends State<CloudCard> {
           Text(c.user!.email ?? 'Signed in', style: const TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           Text(c.message, style: TextStyle(color: color, fontSize: 12)),
-          const Muted('Same account as the website: your lists, store checks, rules and purchases sync both ways.', size: 11),
+          const Muted('Saved in the cloud: every profile, Riot accounts included, with their wishlists, priority, notes, plans and purchases. Log in on any device to get them back. Riot itself you sign in to once per device.', size: 11),
           const SizedBox(height: 10),
           if (c.status == 'conflict') ...[
             FilledButton(onPressed: () => c.resolveConflict(keepDevice: false), child: const Text('USE THE CLOUD COPY')),
@@ -166,8 +166,10 @@ class _CloudCardState extends State<CloudCard> {
             Expanded(child: OutlinedButton(onPressed: () => c.signOut(), child: const Text('LOG OUT'))),
           ]),
         ] else ...[
-          const Text('LOG IN TO SYNC', style: TextStyle(fontWeight: FontWeight.w900)),
-          const Muted('Use your VALOWISH website account to keep everything in sync. Optional.', size: 11),
+          const Text('KEEP YOUR DATA ON EVERY DEVICE', style: TextStyle(fontWeight: FontWeight.w900)),
+          const Text('Without a VALOWISH account, your wishlists, priority, notes and plans (for every profile, Riot accounts included) are saved only on this device. '
+              'Uninstall the app or change phones and they\'re gone.', style: TextStyle(color: Color(0xFFE6A817), fontSize: 12)),
+          const Muted('Log in or create a free account here. It\'s the same account as the website.', size: 11),
           const SizedBox(height: 10),
           TextField(controller: email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'Email', isDense: true)),
           const SizedBox(height: 8),
@@ -186,3 +188,33 @@ class _CloudCardState extends State<CloudCard> {
 }
 
 String syncLabel(CloudSync c) => c.user == null ? 'LOCAL' : c.status.toUpperCase();
+
+
+/// The VALOWISH account on its own page: what it keeps, and log in or sign up.
+class AccountScreen extends StatelessWidget {
+  const AccountScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('VALOWISH ACCOUNT')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+          Text('YOUR DATA, ON EVERY DEVICE', style: VText.d(26, weight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          for (final (icon, text) in const [
+            (Icons.favorite_border, 'Wishlists, priority, favorites, tier lists, loadouts, notes and plans'),
+            (Icons.switch_account_outlined, 'Every profile, including each Riot account\'s own lists'),
+            (Icons.history, 'Purchases, reviewed stores and your buying rules'),
+            (Icons.language, 'The same account as the VALOWISH website'),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                Icon(icon, color: VColors.gold, size: 20),
+                const SizedBox(width: 10),
+                Expanded(child: Text(text, style: VText.b(14))),
+              ]),
+            ),
+          const SizedBox(height: 8),
+          const CloudCard(),
+        ]),
+      );
+}

@@ -6,6 +6,7 @@ import '../config.dart';
 import '../data/store_prefs.dart';
 import '../platform/crash_log.dart';
 import '../platform/notifications.dart';
+import 'profile_screen.dart' show AccountScreen;
 import 'profiles.dart';
 import 'riot_screens.dart';
 import 'theme.dart';
@@ -21,6 +22,22 @@ class SettingsScreen extends StatelessWidget {
       body: Live(builder: (context, s) {
         final r = s.riot;
         return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+          const Eyebrow('valowish account'),
+          const SizedBox(height: 6),
+          Panel(
+            accent: s.cloud.user == null ? VColors.amber : VColors.green,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(s.cloud.user == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined, color: s.cloud.user == null ? VColors.amber : VColors.green),
+              title: Text(s.cloud.user?.email ?? 'Not logged in', style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(s.cloud.user == null
+                  ? 'Your data is only on this device. Log in or create a free account to keep it everywhere.'
+                  : 'Every profile, Riot accounts included, is kept in the cloud.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+            ),
+          ),
+          const SizedBox(height: 18),
           const Eyebrow('riot accounts'),
           const SizedBox(height: 6),
           Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
