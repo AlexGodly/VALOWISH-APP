@@ -5,16 +5,21 @@ import '../data/app_data.dart';
 import '../data/catalog.dart';
 import '../data/cloud.dart';
 import '../data/game_content.dart';
+import '../data/bundle_book.dart';
 import '../data/prices.dart';
+import '../data/shop_history.dart';
 import '../platform/updater.dart';
 import '../riot/riot_accounts.dart';
 import '../engine/engine.dart' show fmt;
 import 'theme.dart';
 
-/// Gives every screen the app's data, catalog and cloud sync.
-class AppScope extends InheritedWidget {
-  const AppScope({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable,
-      required this.riot, required this.updater, required this.content, required super.child});
+/// Gives every screen the app's data, catalog and cloud sync. Any widget that
+/// reads it (AppScope.of) redraws when any of them changes, so nothing on screen
+/// can show stale data, even widgets built with `const`.
+class AppScope extends InheritedNotifier<Listenable> {
+  AppScope({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable,
+      required this.riot, required this.updater, required this.content, required super.child})
+      : super(notifier: Listenable.merge([data, catalog, cloud, riot, updater, content, PriceBook.instance, ShopHistory.instance, BundleBook.instance]));
   final AppData data;
   final Catalog catalog;
   final CloudSync cloud;
@@ -24,8 +29,6 @@ class AppScope extends InheritedWidget {
   final bool cloudAvailable;
 
   static AppScope of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!;
-  @override
-  bool updateShouldNotify(AppScope old) => false;
 }
 
 /// Rebuilds when data, catalog or sync status change.

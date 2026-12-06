@@ -64,8 +64,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 30));
     }
     await g.up();
-    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(data.priority, ['b', 'a', 'c']);
+    // And the list on screen follows (it used to keep showing the old order).
+    expect(find.text('#1'), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('b'))).dy, lessThan(tester.getTopLeft(find.byKey(const ValueKey('a'))).dy));
   });
 
   testWidgets('dragging a Priority row up moves it', (tester) async {
@@ -79,16 +84,22 @@ void main() {
       await tester.pump(const Duration(milliseconds: 30));
     }
     await g.up();
-    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(data.priority, ['c', 'a', 'b']);
   });
 
   testWidgets('the row menu moves a skin without dragging', (tester) async {
     final data = await _pump(tester);
     await tester.tap(find.byTooltip('Move').at(2));
-    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.tap(find.text('Move to top').last);
-    await tester.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     final last = (data.db['history'] as List).first;
     expect(data.priority, ['c', 'a', 'b'], reason: 'last history entry: $last');
   });
