@@ -6,6 +6,7 @@ import '../platform/crash_log.dart';
 
 import 'battlepass_screen.dart';
 import 'collection_screen.dart';
+import 'discover_screen.dart';
 import 'icons.dart';
 import 'live_screen.dart';
 import 'plan_screen.dart';
@@ -32,10 +33,11 @@ class _HomeShellState extends State<HomeShell> {
     (VGlyph.live, 'Live'),
     (VGlyph.battlepass, 'Battle Pass'),
     (VGlyph.collection, 'Collection'),
+    (VGlyph.discover, 'Discover'),
     (VGlyph.plan, 'Plan'),
     (VGlyph.profile, 'Profile'),
   ];
-  List<Widget> get _pages => [const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const PlanScreen(), const ProfileScreen()];
+  List<Widget> get _pages => [const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(), const PlanScreen(), const ProfileScreen()];
 
   void _go(int i) {
     CrashLog.instance.setScreen(_tabs[i].$2);

@@ -221,3 +221,37 @@ class StoreImageCard extends StatelessWidget {
     );
   }
 }
+
+/// Any widget on screen as a picture: copied to the clipboard, then shared
+/// (phones) or saved to Pictures (computers). Used by Strat Roulette.
+Future<void> sharePicture(GlobalKey key, {required String name, required String text}) async {
+  try {
+    final b = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (b == null) throw StateError('nothing to share');
+    final img = await b.toImage(pixelRatio: 2);
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    final png = data!.buffer.asUint8List();
+    var copied = false;
+    try {
+      final c = SystemClipboard.instance;
+      if (c != null) {
+        await c.write([DataWriterItem(suggestedName: '$name.png')..add(Formats.png(png))]);
+        copied = true;
+      }
+    } catch (_) {}
+    if (_phone) {
+      final tmp = File('${(await getTemporaryDirectory()).path}/$name.png');
+      await tmp.writeAsBytes(png);
+      await Share.shareXFiles([XFile(tmp.path, mimeType: 'image/png')], text: text);
+      return;
+    }
+    final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+    Directory? dir = home == null ? null : Directory('$home${Platform.pathSeparator}Pictures');
+    if (dir == null || !await dir.exists()) dir = await getApplicationDocumentsDirectory();
+    final f = File('${dir.path}${Platform.pathSeparator}$name.png');
+    await f.writeAsBytes(png);
+    showAppToast('Saved to ${f.path}${copied ? ' · copied to the clipboard' : ''}', seconds: 4);
+  } catch (e) {
+    showAppToast('Could not make the picture: $e');
+  }
+}

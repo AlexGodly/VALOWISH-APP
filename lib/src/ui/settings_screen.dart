@@ -155,6 +155,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  value: n.isOn('patch'),
+                  onChanged: (v) => n.setOn('patch', v),
+                  title: const Text('VALORANT patch notes', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('When new game patch notes are out', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   value: n.isOn('reset'),
                   onChanged: (v) => n.setOn('reset', v),
                   title: const Text('Store reset', style: TextStyle(fontWeight: FontWeight.w700)),

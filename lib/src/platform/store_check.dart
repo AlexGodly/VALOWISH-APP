@@ -15,6 +15,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../data/app_data.dart';
 import '../data/catalog.dart';
+import '../data/patch_notes.dart';
 import '../data/prices.dart';
 import '../data/shop_history.dart';
 import '../riot/riot_accounts.dart';
@@ -46,6 +47,10 @@ Future<void> notifyWishlistHits(AppData data, Catalog catalog, RiotAccounts riot
 /// Reads today's store once per store day (UTC) for the Riot profile in use.
 /// Returns true when something was checked.
 Future<bool> runStoreCheck(AppData data, Catalog catalog, RiotAccounts riot, {bool force = false}) async {
+  // New VALORANT patch notes (notifies once per patch, if that notification is on).
+  try {
+    await PatchNotes.instance.load();
+  } catch (_) {}
   if (riot.accounts.isEmpty) return false;
   final a = riot.byId(data.profileId) ?? riot.active;
   if (a == null || a.needsSignIn) return false;

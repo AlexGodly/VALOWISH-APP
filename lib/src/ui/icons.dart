@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// VALOWISH's own tab icons: sharp, angular shapes in VALORANT's style,
 /// drawn on a 24×24 grid. [active] fills them.
-enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot, live }
+enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot, live, discover }
 
 class VIcon extends StatelessWidget {
   const VIcon(this.glyph, {super.key, this.size = 24, this.color, this.active = false});
@@ -116,6 +116,11 @@ class _GlyphPainter extends CustomPainter {
         canvas.drawPath(ring, active ? soft : (Paint()..color = color.withValues(alpha: 0)));
         if (active) canvas.drawPath(ring, stroke);
         canvas.drawRect(const Rect.fromLTWH(10.5, 10.5, 3, 3), fill);
+      case VGlyph.discover:
+        // Compass: a diamond frame with a needle.
+        canvas.drawPath(poly([12, 2.5, 21.5, 12, 12, 21.5, 2.5, 12]), stroke);
+        final needle = poly([15.5, 8.5, 13.2, 13.2, 8.5, 15.5, 10.8, 10.8]);
+        canvas.drawPath(needle, active ? fill : stroke);
       case VGlyph.riot:
         final fist = poly([5, 6, 18, 3, 20, 16, 7, 20]);
         canvas.drawPath(fist, active ? fill : stroke);
