@@ -38,6 +38,20 @@ Future<AppData> _pump(WidgetTester tester) async {
 }
 
 void main() {
+  test('AppData.reorderPriority moves an id', () {
+    SharedPreferences.setMockInitialValues({});
+    final d = AppData();
+    for (final id in ['c', 'b', 'a']) {
+      d.toggle('wishlist', id);
+      d.toggle('priority', id);
+    }
+    expect(d.priority, ['a', 'b', 'c']);
+    d.reorderPriority(2, 0);
+    expect(d.priority, ['c', 'a', 'b'], reason: 'history: ${(d.db['history'] as List).take(2).toList()}');
+    d.reorderPriority(0, 2);
+    expect(d.priority, ['a', 'b', 'c']);
+  });
+
   testWidgets('dragging a Priority row down moves it', (tester) async {
     final data = await _pump(tester);
     final handles = find.byIcon(Icons.drag_handle);
@@ -75,6 +89,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Move to top').last);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(data.priority, ['c', 'a', 'b']);
+    final last = (data.db['history'] as List).first;
+    expect(data.priority, ['c', 'a', 'b'], reason: 'last history entry: $last');
   });
 }
