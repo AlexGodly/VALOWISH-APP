@@ -182,7 +182,7 @@ class _FeaturedCard extends StatelessWidget {
       for (final i in bundle.items)
         if (s.catalog.idForRiot(i.kind, i.item) != null) (s.catalog.item(s.catalog.idForRiot(i.kind, i.item)!), i),
     ];
-    final owned = lines.where((l) => d.owned.contains(l.$1.id)).length;
+    final owned = lines.where((l) => d.owns(l.$1.id)).length;
     final wide = MediaQuery.sizeOf(context).width >= 900;
     return Panel(
       padding: EdgeInsets.zero,
@@ -261,7 +261,7 @@ class _FeaturedCard extends StatelessWidget {
                       Text('Included', style: VText.d(14, color: VColors.green)),
                     ] else
                       Text('${fmt(l.$2.price)} VP', style: VText.d(14, color: VColors.gold)),
-                    if (d.owned.contains(l.$1.id)) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.check_circle, size: 16, color: VColors.green)),
+                    if (d.owns(l.$1.id)) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.check_circle, size: 16, color: VColors.green)),
                   ]),
                 ),
               ),
@@ -269,7 +269,7 @@ class _FeaturedCard extends StatelessWidget {
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton(
                 onPressed: () {
-                  final n = d.addAll('wishlist', lines.map((l) => l.$1.id).where((i) => !d.owned.contains(i)));
+                  final n = d.addAll('wishlist', lines.map((l) => l.$1.id).where((i) => !d.owns(i)));
                   toast(context, n == 0 ? 'Everything is already wishlisted or owned' : 'Added $n to your wishlist');
                 },
                 child: const Text('WISHLIST ALL'),

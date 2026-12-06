@@ -612,7 +612,7 @@ Widget _phaseCard(BuildContext context, AppScope s, Map x, int i, int n, eng.Pha
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final id in skins)
             InputChip(
-              label: Text('${s.catalog.item(id).name}${d.owned.contains(id) ? ' ✓' : ''}', style: const TextStyle(fontSize: 11)),
+              label: Text('${s.catalog.item(id).name}${d.owns(id) ? ' ✓' : ''}', style: const TextStyle(fontSize: 11)),
               onDeleted: () => d.editPreset((p) {
                 final ph = (p['phases']['list'] as List)[i] as Map;
                 ph['skins'] = (ph['skins'] as List).where((v) => v != id).toList();

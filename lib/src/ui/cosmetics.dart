@@ -124,7 +124,7 @@ List<Item> applyBrowser(List<Item> items, BrowserPrefs p, AppData d, {String que
       case RotationFilter.all:
         return true;
       case RotationFilter.owned:
-        return d.owned.contains(x.id);
+        return d.owns(x.id);
       case RotationFilter.inRotation:
         return book.inRotation(x.id) == true;
       case RotationFilter.notInRotation:
@@ -164,7 +164,7 @@ class CosmeticCard extends StatelessWidget {
     final s = AppScope.of(context);
     final d = s.data;
     final c = itemColor(item);
-    final owned = d.owned.contains(item.id) || (d.isRiotProfile && s.riot.ownedExtras.contains(item.id));
+    final owned = d.owns(item.id);
     final wanted = d.wishlist.contains(item.id);
     final limited = item.kind == 'skins' && PriceBook.instance.inRotation(item.id) == false;
     final price = priceOverride ?? priceLabel(d, item);
@@ -239,7 +239,7 @@ class CosmeticRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = AppScope.of(context).data;
-    final owned = d.owned.contains(item.id), wanted = d.wishlist.contains(item.id);
+    final owned = d.owns(item.id), wanted = d.wishlist.contains(item.id);
     final c = itemColor(item);
     final wide = MediaQuery.sizeOf(context).width >= 900;
     return Dismissible(
@@ -295,9 +295,11 @@ class CosmeticRow extends StatelessWidget {
 /// The bar above every list: search, result count, view switch, sort and filters.
 class BrowserBar extends StatelessWidget {
   const BrowserBar({super.key, required this.prefs, required this.onChanged, required this.count, this.onSearch, this.hint = 'Search',
-      this.showRotation = true, this.showFilters = true, this.weapons = const [], this.extra, this.skinsOnly = true});
+      this.showRotation = true, this.showFilters = true, this.weapons = const [], this.extra, this.skinsOnly = true, this.noun = 'skin', this.nouns = 'skins'});
   /// False for accessories and agents: no daily-store rotation chips.
   final bool skinsOnly;
+  /// What the list holds ("skin"/"skins", "spray"/"sprays", "agent"/"agents"…).
+  final String noun, nouns;
   final BrowserPrefs prefs;
   final VoidCallback onChanged;
   final int count;
@@ -392,7 +394,7 @@ class BrowserBar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
-              '$count result${count == 1 ? '' : 's'} · ${_rotationHelp[prefs.rotation]}'
+              '$count ${count == 1 ? noun : nouns} · ${skinsOnly ? _rotationHelp[prefs.rotation] : prefs.rotation == RotationFilter.owned ? '${nouns[0].toUpperCase()}${nouns.substring(1)} you own.' : 'Every $noun.'}'
               '${rotationKnown || !skinsOnly ? '' : ' Sign in with Riot to see which skins rotate in the daily store.'}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

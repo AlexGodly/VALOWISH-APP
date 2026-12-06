@@ -37,6 +37,7 @@ Future<void> main() async {
   final cloud = CloudSync(data);
   if (cloudAvailable) cloud.attach();
   final riot = RiotAccounts();
+  AppData.extraOwned = () => riot.ownedExtras;
   if (riotWebViewSupported) riot.webReauth = webReauth;
   await riot.load();
   // Every Riot account signed in on this device has its own profile; the active profile picks the account.

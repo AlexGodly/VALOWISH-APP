@@ -205,7 +205,7 @@ class _Slot extends StatelessWidget {
       );
     }
     final it = s.catalog.item(id);
-    final owned = d.owned.contains(id);
+    final owned = d.owns(id);
     final wished = d.wishlist.contains(id);
     Widget act(IconData icon, String tip, VoidCallback onTap, {Color? color}) => IconButton(
           tooltip: tip,
@@ -389,7 +389,7 @@ class _RecRow extends StatelessWidget {
                 Expanded(child: Text(reason, style: const TextStyle(fontSize: 12, color: Color(0xFFC4CCD2), height: 1.4))),
               ]),
             ),
-          if (!s.data.owned.contains(r.id))
+          if (!s.data.owns(r.id))
             Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => showSimulation(context, r.id), child: const Text('SIMULATE'))),
         ]),
       ),
@@ -422,7 +422,7 @@ Future<void> showSimulation(BuildContext context, String id) {
                 for (final r in rows) ...[Muted(r.$1.toUpperCase(), size: 10), Text(r.$2, style: const TextStyle(fontSize: 13)), const SizedBox(height: 6)],
               ])),
             );
-        final owned = d.owned.contains(id);
+        final owned = d.owns(id);
         return ListView(padding: const EdgeInsets.all(16), children: [
           Row(children: [const Expanded(child: Eyebrow('simulation · nothing changes until you confirm')), IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
           Heading('Buy ${sim.item.name} or skip it?', size: 22),

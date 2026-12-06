@@ -75,7 +75,7 @@ class _SkinPageState extends State<SkinPage> {
       final c = itemColor(it);
       final price = priceOf(d, it);
       final custom = customPriceOf(d, it);
-      final owned = d.owned.contains(it.id);
+      final owned = d.owns(it.id);
       final wanted = d.wishlist.contains(it.id);
       final ch = it.chromas.isEmpty ? null : it.chromas[chroma.clamp(0, it.chromas.length - 1)];
       final render = ch != null && ch.render.isNotEmpty ? ch.render : it.icon;

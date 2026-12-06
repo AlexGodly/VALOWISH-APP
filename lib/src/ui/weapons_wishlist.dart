@@ -30,7 +30,7 @@ Set<String> inShopToday(AppScope s) {
 List<Widget> weaponsWishlistSlivers(BuildContext context) {
   final s = AppScope.of(context);
   final d = s.data;
-  final wish = d.wishlist.where((i) => !i.contains(':') && !d.owned.contains(i)).map(s.catalog.item).toList();
+  final wish = d.wishlist.where((i) => !i.contains(':') && !d.owns(i)).map(s.catalog.item).toList();
   final shop = inShopToday(s);
   final byWeapon = <String, List<Item>>{};
   for (final it in wish) {
@@ -134,7 +134,7 @@ class _WeaponWishlistPageState extends State<WeaponWishlistPage> {
     final mine = [
       ...ordered.where((i) => d.wishlist.contains(i)).map(s.catalog.item),
       ...d.wishlist.where((i) => !ordered.contains(i) && s.catalog.item(i).weapon == widget.weapon).map(s.catalog.item),
-    ].where((it) => !d.owned.contains(it.id)).toList();
+    ].where((it) => !d.owns(it.id)).toList();
     final rest = applyBrowser(all.where((it) => !d.wishlist.contains(it.id)).toList(), prefs, d, query: q, weaponOrder: s.catalog.weapons);
     final cost = mine.fold<num>(0, (a, it) => a + (priceOf(d, it) ?? 0));
     List<Widget> badges(Item it) => [

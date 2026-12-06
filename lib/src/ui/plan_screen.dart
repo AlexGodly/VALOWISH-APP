@@ -15,7 +15,7 @@ class PlanScreen extends StatelessWidget {
     return Live(builder: (context, s) {
       final d = s.data;
       final targets = [...d.priority, ...d.wishlist.where((i) => !d.priority.contains(i))]
-          .where((i) => !i.contains(':') && !d.owned.contains(i))
+          .where((i) => !i.contains(':') && !d.owns(i))
           .toList();
       num running = 0;
       var affordable = 0;

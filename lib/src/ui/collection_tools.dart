@@ -104,7 +104,7 @@ class BundleReservePanel extends StatelessWidget {
             final b = s.catalog.item('${r['bundleId']}');
             final c = bundleContents(s, b);
             final ids = [for (final l in c.lines) l.item.id];
-            final owned = ids.where(d.owned.contains).length;
+            final owned = ids.where(d.owns).length;
             return InkWell(
               onTap: () => openBundle(context, b.id),
               child: Padding(
@@ -347,7 +347,7 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
       final it = s.catalog.item('${e.value}');
       final p = priceOf(d, it) ?? 0;
       total += p;
-      if (!d.owned.contains(it.id)) remaining += p;
+      if (!d.owns(it.id)) remaining += p;
     }
     return Scaffold(
       appBar: AppBar(title: const Text('LOADOUTS'), actions: [
@@ -426,7 +426,7 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                             const SizedBox(width: 10),
                             Expanded(child: Text(it?.name ?? 'Default', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700))),
                             if (it != null) ...[
-                              Text(d.owned.contains(it.id) ? 'OWNED' : priceLabel(d, it), style: VText.m(10, color: d.owned.contains(it.id) ? VColors.green : VColors.gold)),
+                              Text(d.owns(it.id) ? 'OWNED' : priceLabel(d, it), style: VText.m(10, color: d.owns(it.id) ? VColors.green : VColors.gold)),
                               IconButton(
                                 tooltip: 'Back to default',
                                 icon: const Icon(Icons.close, size: 16, color: VColors.muted),

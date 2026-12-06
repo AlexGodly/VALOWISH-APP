@@ -11,8 +11,13 @@ Matches website **v35**.
 ## Daily Store
 - **Full skin names:** names no longer get cut off ("SINGUL…"). They wrap onto two lines, and on the compact 2 × 2 view the price moves under the name
 
-## Accessories
-- Accessories (buddies, sprays, cards, titles, flex) and agents you **bought in the game** now show as **Owned**, in the Accessories store tab and in Collection. VALOWISH re-reads what your account owns every time your store loads, instead of once per session
+## Owned from your Riot account
+- On a Riot profile, everything you **bought in the game** shows as **Owned** automatically: Daily Store skins, Bundles and the items inside them, the Accessories store (buddies, sprays, cards, titles, flex) and agents, in the store, bundle pages and Collection
+- VALOWISH re-reads what your account owns every time your store loads, instead of once per session
+
+## Collection
+- Accessories & Agents speaks the right words: "12 player cards", "Search sprays", "No gun buddies yet" instead of "skins"
+- Each sub-tab (Player Cards, Gun Buddies, Sprays, Titles, Flex, Agents) has its own icon
 
 ## Downloads
 | Platform | File |

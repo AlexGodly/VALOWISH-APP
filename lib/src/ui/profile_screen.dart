@@ -70,7 +70,7 @@ class ProfileScreen extends StatelessWidget {
                     vpText(r['price'] as num?),
                     if ('${r['storeDate'] ?? ''}'.isNotEmpty) 'from store ${r['storeDate']}',
                     if (r['logged'] == true) 'logged (VP unchanged)',
-                    if (!d.owned.contains(r['itemId'])) 'no longer in Locker',
+                    if (!d.owns(r['itemId'])) 'no longer in Locker',
                   ].join(' · '), size: 11),
                 ])),
                 PopupMenuButton<String>(

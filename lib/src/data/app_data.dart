@@ -103,6 +103,13 @@ class AppData extends ChangeNotifier {
     }
   }
 
+  /// Agents and accessories the Riot account owns (set up in main.dart).
+  static Set<String> Function()? extraOwned;
+
+  /// Owned in the Locker, or (on a Riot profile) bought on the account:
+  /// accessories and agents count too, wherever they show up.
+  bool owns(String id) => owned.contains(id) || (isRiotProfile && (extraOwned?.call().contains(id) ?? false));
+
   bool get isRiotProfile => profileId.isNotEmpty && riotProfiles.containsKey(profileId);
   String get profileName => isRiotProfile ? '${asMap(riotProfiles[profileId])['riotId'] ?? 'Riot account'}' : 'VALOWISH';
 

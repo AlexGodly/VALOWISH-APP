@@ -121,7 +121,7 @@ class StoreHistoryScreen extends StatelessWidget {
                           TextButton(
                             onPressed: () async {
                               final price = priceOf(d, it) ?? 0;
-                              if (d.owned.contains(id)) {
+                              if (d.owns(id)) {
                                 d.logOwnedPurchase(id, it.name, price, '${c['date']}');
                                 toast(context, 'Purchase recorded (VP unchanged — you already owned it)');
                                 return;

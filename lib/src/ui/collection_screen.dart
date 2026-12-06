@@ -37,8 +37,18 @@ class _CollectionScreenState extends State<CollectionScreen> {
   ];
 
   static const _extraKinds = [
-    ('playercards', 'PLAYER CARDS'), ('buddies', 'GUN BUDDIES'), ('sprays', 'SPRAYS'), ('playertitles', 'TITLES'), ('flex', 'FLEX'), ('agents', 'AGENTS'),
+    ('playercards', 'PLAYER CARDS', Icons.badge_outlined, 'player card', 'player cards'),
+    ('buddies', 'GUN BUDDIES', Icons.key_outlined, 'gun buddy', 'gun buddies'),
+    ('sprays', 'SPRAYS', Icons.format_paint_outlined, 'spray', 'sprays'),
+    ('playertitles', 'TITLES', Icons.title, 'title', 'titles'),
+    ('flex', 'FLEX', Icons.sports_martial_arts_outlined, 'flex item', 'flex items'),
+    ('agents', 'AGENTS', Icons.person_outline, 'agent', 'agents'),
   ];
+  (String, String) get _noun {
+    if (tab != 'extras') return ('skin', 'skins');
+    final k = _extraKinds.firstWhere((k) => k.$1 == extraKind, orElse: () => _extraKinds.first);
+    return (k.$4, k.$5);
+  }
   String extraKind = 'playercards';
   bool vaultLook = false;
 
@@ -81,7 +91,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
           : tab == 'extras'
           ? [
               for (final x in s.catalog.kind(extraKind))
-                if (prefs.rotation != RotationFilter.owned || d.owned.contains(x.id) || s.riot.ownedExtras.contains(x.id)) x,
+                if (prefs.rotation != RotationFilter.owned || d.owns(x.id)) x,
             ]
           : tab == 'browse'
           ? s.catalog.kind('skins').where((x) => !x.isDefault).toList()
@@ -140,6 +150,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         padding: const EdgeInsets.only(right: 6),
                         child: ChoiceChip(
                           visualDensity: VisualDensity.compact,
+                          avatar: Icon(k.$3, size: 16, color: extraKind == k.$1 ? VColors.gold : VColors.muted),
                           label: Text('${k.$2}${s.catalog.has(k.$1) ? ' · ${s.catalog.kind(k.$1).length}' : ''}'),
                           selected: extraKind == k.$1,
                           onSelected: (_) => setState(() => extraKind = k.$1),
@@ -166,8 +177,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 prefs: prefs,
                 onChanged: _changed,
                 count: items.length,
-                hint: tab == 'browse' ? 'Search every skin' : tab == 'extras' ? 'Search' : 'Search this list',
+                hint: tab == 'browse' ? 'Search every skin' : tab == 'extras' ? 'Search ${_noun.$2}' : 'Search this list',
                 skinsOnly: tab != 'extras',
+                noun: _noun.$1,
+                nouns: _noun.$2,
                 onSearch: (v) => setState(() => q = v),
                 weapons: s.catalog.weaponList,
               ),
@@ -191,8 +204,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
               !s.catalog.has('skins') && tab == 'browse'
                   ? (s.catalog.error ?? 'Loading skins…')
                   : base.isEmpty
-                      ? 'Nothing here yet. Use ALL SKINS to find skins.'
-                      : 'No skin matches these filters.',
+                      ? (tab == 'extras' ? 'No ${_noun.$2} yet.' : 'Nothing here yet. Use ALL SKINS to find skins.')
+                      : 'No ${_noun.$1} matches these filters.',
             ))),
           )
         else
@@ -216,7 +229,7 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final d = s.data;
-    final left = d.wishlist.where((i) => !d.owned.contains(i) && !i.contains(':')).toList();
+    final left = d.wishlist.where((i) => !d.owns(i) && !i.contains(':')).toList();
     num cost = 0;
     var unknown = 0;
     final perWeapon = <String, int>{};

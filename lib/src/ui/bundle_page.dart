@@ -68,7 +68,7 @@ class BundlePage extends StatelessWidget {
         final skins = c.lines.where((l) => l.item.kind == 'skins').toList();
         final acc = c.lines.where((l) => l.item.kind != 'skins').toList();
         final ids = [for (final l in c.lines) l.item.id];
-        final ownedCount = ids.where(d.owned.contains).length;
+        final ownedCount = ids.where(d.owns).length;
         final custom = customPriceOf(d, b);
         final price = custom?.round() ?? c.price;
         final sum = c.lines.fold<int>(0, (a, l) => a + (l.price ?? 0));
@@ -147,7 +147,7 @@ class BundlePage extends StatelessWidget {
                       icon: const Icon(Icons.favorite_border, size: 18),
                       label: const Text('WISHLIST ALL'),
                       onPressed: () {
-                        final n = d.addAll('wishlist', ids.where((i) => !d.owned.contains(i)));
+                        final n = d.addAll('wishlist', ids.where((i) => !d.owns(i)));
                         toast(context, n == 0 ? 'Everything is already wishlisted or owned' : 'Added $n to your wishlist');
                       },
                     ),
