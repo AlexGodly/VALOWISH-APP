@@ -3,7 +3,8 @@
 Matches website **v34**.
 
 ## Fixes
-- **Priority order still snapped back after dragging.** Fixed, and now checked by automatic tests that drag rows up and down on every build
+- **Priority order still snapped back after dragging.** The new order was saved, but the list kept showing the old one until something else changed on screen. Every part of every screen now redraws as soon as your data changes. Automatic tests drag rows up and down on every build
+- The same issue could leave old messages on screen (like a Riot "expired" note after you'd signed in again): fixed too
 - Every Priority row also has a **Move** menu (top, up, down, bottom) for reordering without dragging
 
 ## Daily Store
