@@ -303,35 +303,6 @@ class Bar extends StatelessWidget {
       );
 }
 
-class _RewardTile extends StatelessWidget {
-  const _RewardTile({required this.level, required this.reward, required this.epilogue});
-  final int level;
-  final Named reward;
-  final bool epilogue;
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 120,
-        child: Panel(
-          cut: 8,
-          padding: const EdgeInsets.all(8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text('LV $level', style: VText.d(14, color: VColors.red, weight: FontWeight.w800)),
-              if (epilogue) ...[const SizedBox(width: 4), Text('EPILOGUE', style: VText.m(8, color: VColors.violet))],
-            ]),
-            Expanded(
-              child: Center(
-                child: reward.icon.isEmpty
-                    ? Text(reward.extra.toUpperCase(), style: VText.m(10, color: VColors.dim), textAlign: TextAlign.center)
-                    : Image.network(reward.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-              ),
-            ),
-            Text(reward.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, weight: FontWeight.w600)),
-          ]),
-        ),
-      );
-}
-
 class _Missions extends StatelessWidget {
   const _Missions({required this.state});
   final ContractsState state;
