@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
@@ -35,8 +35,17 @@ class CloudSync extends ChangeNotifier {
   static const _accountPrefix = 'valowish_app_account_v1_';
   static const _activeAccountKey = 'valowish_app_last_account_v1';
 
+  AppLifecycleListener? _life;
+
   void attach() {
     data.onLocalChange = requestSync;
+    // Coming back to the app (often with the connection back) syncs right away.
+    _life ??= AppLifecycleListener(onResume: () {
+      if (user != null && status != 'synced') {
+        _retryCount = 0;
+        _queue();
+      }
+    });
     user = _c.auth.currentUser;
     _sub = _c.auth.onAuthStateChange.listen((s) {
       final u = s.session?.user;
@@ -54,6 +63,7 @@ class CloudSync extends ChangeNotifier {
     _sub?.cancel();
     _debounce?.cancel();
     _retry?.cancel();
+    _life?.dispose();
     super.dispose();
   }
 
@@ -101,7 +111,7 @@ class CloudSync extends ChangeNotifier {
     if (password.length < 6) return 'Use at least six characters for the password.';
     try {
       final r = await _c.auth.signUp(email: authEmailFor(u), password: password, data: {'username': u, 'contact_email': contactEmail.trim()});
-      if (r.session == null) return signIn(u, password);
+      if (r.session == null) return await signIn(u, password);
       return null;
     } on AuthException catch (e) {
       return e.message.toLowerCase().contains('registered') ? 'That username is taken.' : e.message;
@@ -201,7 +211,8 @@ class CloudSync extends ChangeNotifier {
         _retryCount = 0;
       } catch (e) {
         status = 'offline';
-        message = 'Cloud sync failed; your changes are kept on this device.';
+        // No internet, or the cloud is down: nothing is lost, it all waits on the device.
+        message = 'Offline: your changes are saved on this device and sync on their own when the connection is back.';
         debugPrint('VALOWISH sync: $e');
         _retry?.cancel();
         final wait = Duration(seconds: [2, 4, 8, 16, 32, 60][_retryCount.clamp(0, 5)]);

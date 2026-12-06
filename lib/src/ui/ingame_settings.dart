@@ -41,7 +41,7 @@ class _InGameSettingsScreenState extends State<InGameSettingsScreen> {
       final f = await _file();
       if (!await f.exists()) return;
       final list = jsonDecode(await f.readAsString()) as List;
-      setState(() => backups = [for (final j in list.whereType<Map>()) ?_Backup.fromJson(j)]..sort((a, b) => b.at.compareTo(a.at)));
+      setState(() => backups = [for (final j in list.whereType<Map>()) _Backup.fromJson(j)].whereType<_Backup>().toList()..sort((a, b) => b.at.compareTo(a.at)));
     } catch (_) {}
   }
 
@@ -89,13 +89,13 @@ class _InGameSettingsScreenState extends State<InGameSettingsScreen> {
               : () => _run(() async {
                     final name = await askText(context, title: 'NAME THIS BACKUP', initial: 'Backup ${backups.length + 1}');
                     if (name == null) return;
-                    final blob = await s.riot.client.settingsBlob(a!);
-                    backups = [_Backup(DateTime.now(), a!.riotId, name.trim().isEmpty ? 'Backup' : name.trim(), blob), ...backups];
+                    final blob = await s.riot.client.settingsBlob(a);
+                    backups = [_Backup(DateTime.now(), a.riotId, name.trim().isEmpty ? 'Backup' : name.trim(), blob), ...backups];
                     await _save();
-                    if (mounted) toast(context, 'Settings of ${a!.riotId} backed up');
+                    if (mounted) toast(context, 'Settings of ${a.riotId} backed up');
                   }),
           icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.backup_outlined),
-          label: Text(ready ? 'BACK UP ${a!.riotId.toUpperCase()}' : 'SIGN IN WITH RIOT FIRST'),
+          label: Text(ready ? 'BACK UP ${a.riotId.toUpperCase()}' : 'SIGN IN WITH RIOT FIRST'),
         ),
         const SizedBox(height: 18),
         Eyebrow('backups on this device · ${backups.length}'),
@@ -117,12 +117,12 @@ class _InGameSettingsScreenState extends State<InGameSettingsScreen> {
                       ? null
                       : () async {
                           final ok = await confirm(context, title: 'RESTORE "${b.name}"?', ok: 'RESTORE',
-                              message: 'Replaces the in-game settings of ${a!.riotId} with this backup${b.riotId != a!.riotId ? ' (taken from ${b.riotId})' : ''}. '
+                              message: 'Replaces the in-game settings of ${a.riotId} with this backup${b.riotId != a.riotId ? ' (taken from ${b.riotId})' : ''}. '
                                   'Close VALORANT first: the game overwrites them if it\'s open.');
                           if (ok) {
                             await _run(() async {
-                              await s.riot.client.restoreSettings(a!, b.blob);
-                              if (mounted) toast(context, 'Settings restored on ${a!.riotId}');
+                              await s.riot.client.restoreSettings(a, b.blob);
+                              if (mounted) toast(context, 'Settings restored on ${a.riotId}');
                             });
                           }
                         },
