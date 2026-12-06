@@ -488,6 +488,29 @@ class AppData extends ChangeNotifier {
     _updateToday({'reviewed': DateTime.now().toUtc().toIso8601String(), 'recs': {...recs, ...keep}, 'preset': presetName});
   }
 
+  /// Marks a past store as reviewed (or not). [recs] are the calls VALOWISH would
+  /// make for that store now (the store's own calls are kept when it has them).
+  void toggleReviewedOn(String date, Map<String, String> recs, String presetName) {
+    if (date == todayUtc()) {
+      markReviewed(recs, presetName);
+      return;
+    }
+    final prefs = asMap(db['preferences']);
+    final checks = [for (final c in asList(prefs['storeChecks'])) if (c is Map) Map<String, dynamic>.from(c)];
+    final i = checks.indexWhere((c) => c['date'] == date);
+    if (i < 0) return;
+    final c = checks[i];
+    if (c['reviewed'] != null) {
+      checks[i] = {...c, 'reviewed': null};
+    } else {
+      final had = asMap(c['recs']);
+      checks[i] = {...c, 'reviewed': DateTime.now().toUtc().toIso8601String(), 'recs': had.isNotEmpty ? had : recs, 'preset': c['preset'] ?? presetName};
+    }
+    prefs['storeChecks'] = checks;
+    db['preferences'] = prefs;
+    save();
+  }
+
   /// Marks owned, updates lists and VP, and keeps a record you can undo later.
   void confirmPurchase(String id, String name, num price, {String storeDate = '', Map<String, String>? recsBefore}) {
     if (owned.contains(id)) return;

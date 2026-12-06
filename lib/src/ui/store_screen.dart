@@ -8,6 +8,7 @@ import 'cosmetics.dart';
 import 'history_screen.dart';
 import 'riot_screens.dart';
 import 'skin_sheets.dart';
+import 'store_image.dart';
 import 'strategy_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -67,6 +68,11 @@ class _StoreScreenState extends State<StoreScreen> {
             Text('RESETS IN', style: VText.m(9)),
             Text(resetCountdown(), style: VText.d(small ? 18 : 22, color: VColors.red, weight: FontWeight.w800)),
           ]),
+          IconButton(
+            tooltip: 'Store image',
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            onPressed: () => openStoreImage(context),
+          ),
           PopupMenuButton<int>(
             tooltip: 'Rules, phases and history',
             icon: const Icon(Icons.tune),

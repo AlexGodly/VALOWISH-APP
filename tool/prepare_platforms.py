@@ -52,10 +52,29 @@ NOTIFICATION_RECEIVERS = """
 """
 
 
+CLIPBOARD_PROVIDER = """
+        <provider
+            android:name="com.superlist.super_native_extensions.DataProvider"
+            android:authorities="com.alexgodly.valowish.SuperClipboardDataProvider"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+"""
+
+
 def android_manifest(text):
     for perm in ("INTERNET", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED"):
         if f"android.permission.{perm}" not in text:
             text = re.sub(r"(<manifest[^>]*>)", rf'\1\n    <uses-permission android:name="android.permission.{perm}"/>', text, count=1)
+    # Saving the store image to the gallery on Android 9 and older.
+    if "WRITE_EXTERNAL_STORAGE" not in text:
+        text = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>', text, count=1)
+    if "requestLegacyExternalStorage" not in text:
+        text = re.sub(r"(<application)", r'\1 android:requestLegacyExternalStorage="true"', text, count=1)
+    # Copying the store image to the clipboard (super_clipboard).
+    if "SuperClipboardDataProvider" not in text:
+        text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + CLIPBOARD_PROVIDER, text, count=1)
+        if n != 1:
+            sys.exit("AndroidManifest.xml has no <application> element for the clipboard provider")
     # The store-reset reminder (flutter_local_notifications) needs its receivers.
     if "ScheduledNotificationReceiver" not in text:
         text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + NOTIFICATION_RECEIVERS, text, count=1)
@@ -157,6 +176,13 @@ def ios_plist(text):
         text, n = re.subn(rf"(<key>{key}</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{NAME}\g<2>", text, count=1)
         if n != 1:
             sys.exit(f"Info.plist has no {key}")
+    # Saving the store image to Photos.
+    for key, why in (("NSPhotoLibraryAddUsageDescription", "VALOWISH saves your store image to Photos."),
+                     ("NSPhotoLibraryUsageDescription", "VALOWISH saves your store image to Photos.")):
+        if key not in text:
+            text, n = re.subn(r"(<dict>)", rf"\1\n\t<key>{key}</key>\n\t<string>{why}</string>", text, count=1)
+            if n != 1:
+                sys.exit("Info.plist has no <dict>")
     return text
 
 
@@ -173,6 +199,12 @@ def macos_entitlements(text):
         text, n = re.subn(r"(</dict>\s*</plist>)", "\t<key>com.apple.security.network.client</key>\n\t<true/>\n\\1", text, count=1)
         if n != 1:
             sys.exit("macos entitlements: no closing dict")
+    # The store image is saved to Pictures (or Downloads).
+    for key in ("com.apple.security.files.pictures.read-write", "com.apple.security.files.downloads.read-write"):
+        if key not in text:
+            text, n = re.subn(r"(</dict>\s*</plist>)", f"\t<key>{key}</key>\n\t<true/>\n\\1", text, count=1)
+            if n != 1:
+                sys.exit("macos entitlements: no closing dict")
     return text
 
 

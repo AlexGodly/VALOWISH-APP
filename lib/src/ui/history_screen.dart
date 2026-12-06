@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
 import '../engine/engine.dart' show kVerdicts;
+import 'cosmetics.dart';
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -70,6 +71,22 @@ class StoreHistoryScreen extends StatelessWidget {
                   Text('${c['date']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                   const SizedBox(width: 10),
                   Expanded(child: Muted(c['reviewed'] != null ? 'REVIEWED${c['preset'] != null ? ' · ${c['preset']}' : ''}' : 'NOT REVIEWED', size: 10)),
+                  // Any past store can be marked reviewed (or not), not only today's.
+                  c['reviewed'] != null
+                      ? TextButton.icon(
+                          onPressed: () => d.toggleReviewedOn('${c['date']}', const {}, ''),
+                          icon: const Icon(Icons.task_alt, size: 16, color: VColors.green),
+                          label: const Text('REVIEWED'),
+                        )
+                      : OutlinedButton.icon(
+                          onPressed: () {
+                            final items = (c['items'] as List? ?? const []).whereType<String>().toList();
+                            final ev = runEngine(d, s.catalog, items);
+                            d.toggleReviewedOn('${c['date']}', {for (final r in ev.results) r.id: r.verdict}, d.activePreset['name'] as String);
+                          },
+                          icon: const Icon(Icons.task_alt, size: 16),
+                          label: const Text('MARK REVIEWED'),
+                        ),
                 ]),
                 const SizedBox(height: 6),
                 for (final id in (c['items'] as List? ?? const []).whereType<String>().where((x) => x.isNotEmpty))
@@ -82,7 +99,17 @@ class StoreHistoryScreen extends StatelessWidget {
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
-                        InkWell(onTap: () => showSkin(context, id), child: Text(it.name, style: const TextStyle(fontWeight: FontWeight.w700))),
+                        InkWell(
+                          onTap: () => showSkin(context, id),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            SizedBox(width: 96, height: 40, child: Art(it, height: 40)),
+                            const SizedBox(width: 8),
+                            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                              Text(it.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Row(mainAxisSize: MainAxisSize.min, children: [EditionChip(it, size: 9), const SizedBox(width: 6), Text(priceLabel(d, it), style: VText.m(10))]),
+                            ]),
+                          ]),
+                        ),
                         if (v != null) Badge2(v.label, Color(v.color), small: true) else const Muted('—', size: 11),
                         if (bought) ...[
                           const Badge2('✓ BOUGHT', Color(0xFF508A87), small: true),

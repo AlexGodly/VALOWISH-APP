@@ -4,7 +4,9 @@ import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
 import 'match_screen.dart';
 import 'profiles.dart';
+import 'cosmetics.dart';
 import 'riot_screens.dart';
+import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -55,8 +57,14 @@ class ProfileScreen extends StatelessWidget {
             child: Panel(
               padding: const EdgeInsets.all(10),
               child: Row(children: [
+                InkWell(
+                  onTap: () => showSkin(context, '${r['itemId']}'),
+                  child: SizedBox(width: 104, height: 46, child: Art(s.catalog.item('${r['itemId']}'), height: 46)),
+                ),
+                const SizedBox(width: 10),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${r['name'] ?? s.catalog.item('${r['itemId']}').name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  EditionChip(s.catalog.item('${r['itemId']}'), size: 9),
                   Muted([
                     (DateTime.tryParse('${r['date']}')?.toLocal().toString().substring(0, 10)) ?? '',
                     vpText(r['price'] as num?),
