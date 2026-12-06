@@ -170,6 +170,29 @@ def patch_plugins_for_agp():
                 if fixed != t:
                     g.write_text(fixed, encoding="utf-8")
                     print("Patched", pkg.get("name"), "for the current Android Gradle Plugin")
+        # Cargokit (Rust builds for the clipboard plugins) still calls project.exec,
+        # which Gradle 9 removed. Run the commands through ExecOperations instead.
+        ck = root / "cargokit" / "gradle" / "plugin.gradle"
+        if ck.exists():
+            t = ck.read_text(encoding="utf-8")
+            if "ExecOperations" not in t:
+                fixed = t.replace(
+                    "abstract class CargoKitBuildTask extends DefaultTask {",
+                    "abstract class CargoKitBuildTask extends DefaultTask {\n\n"
+                    "    @javax.inject.Inject\n"
+                    "    abstract org.gradle.process.ExecOperations getExecOps()\n", 1)
+                fixed = fixed.replace(
+                    "project.exec {\n                commandLine 'chmod', '+x', path\n            }",
+                    "execOps.exec { spec -> spec.commandLine('chmod', '+x', path.toString()) }")
+                fixed = re.sub(
+                    r"project\.exec \{\n(\s*)executable path\n",
+                    r"execOps.exec { spec ->\n\1spec.executable path.toString()\n", fixed)
+                fixed = re.sub(r"\n(\s*)args \"build-gradle\"", r'\n\1spec.args "build-gradle"', fixed)
+                fixed = re.sub(r"\n(\s*)environment \"CARGOKIT_", r'\n\1spec.environment "CARGOKIT_', fixed)
+                if "project.exec" in fixed:
+                    sys.exit(f"Could not patch {ck}")
+                ck.write_text(fixed, encoding="utf-8")
+                print("Patched cargokit in", pkg.get("name"), "for Gradle 9")
 
 
 # ---- iOS / Mac ----
