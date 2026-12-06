@@ -117,7 +117,7 @@ ThemeData buildTheme() {
     // View switches (grid / list, look pickers): angular like the game, red when on.
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
-        shape: WidgetStateProperty.all(cutShape(cut: 6)),
+        shape: WidgetStateProperty.all(const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(6), bottomLeft: Radius.circular(6)))),
         side: WidgetStateProperty.resolveWith((s) => BorderSide(color: s.contains(WidgetState.selected) ? VColors.red : VColors.lineHi)),
         backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.red.withValues(alpha: 0.22) : VColors.panel2),
         foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.text : VColors.muted),

@@ -5,6 +5,9 @@ Matches website **v35**.
 ## Look
 - The view switches (grid / list in the Daily Store, the Locker look and others) now match the rest of the app: angular VALORANT corners, dark when off and red when on, instead of the round cream pill
 
+## Daily Store
+- **Offer slot, Clear today, Change offer and Remove offer** only show where you can actually edit the store: on VALOWISH profiles, and on Riot profiles only when "Edit Riot account data" is on. Otherwise the offers are Riot's and stay as they are
+
 ## Downloads
 | Platform | File |
 |---|---|

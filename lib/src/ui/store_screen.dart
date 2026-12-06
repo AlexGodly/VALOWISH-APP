@@ -127,13 +127,13 @@ class _StoreScreenState extends State<StoreScreen> {
         }),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (slots.length < 8) OutlinedButton.icon(onPressed: () => d.setTodayItems([...slots, '']), icon: const Icon(Icons.add, size: 18), label: const Text('OFFER SLOT')),
+          if (slots.length < 8 && _canEditStore(s)) OutlinedButton.icon(onPressed: () => d.setTodayItems([...slots, '']), icon: const Icon(Icons.add, size: 18), label: const Text('OFFER SLOT')),
           if (filled.isNotEmpty)
             _ReviewButton(reviewed: reviewed, onPressed: () {
               d.markReviewed({for (final r in ev.results) r.id: r.verdict}, d.activePreset['name'] as String);
               toast(context, reviewed ? 'Marked as not reviewed' : 'Store reviewed — recommendations saved');
             }),
-          if (filled.isNotEmpty)
+          if (filled.isNotEmpty && _canEditStore(s))
             OutlinedButton(onPressed: () async {
               if (await confirm(context, title: 'CLEAR TODAY?', message: 'Removes today\'s offers. Purchases you recorded stay.', ok: 'CLEAR')) {
                 d.setTodayItems(['', '', '', '']);
@@ -158,6 +158,10 @@ class _ReviewButton extends StatelessWidget {
       ? OutlinedButton.icon(onPressed: onPressed, icon: const Icon(Icons.task_alt, size: 18), label: const Text('REVIEWED'))
       : FilledButton.icon(onPressed: onPressed, icon: const Icon(Icons.task_alt, size: 18), label: const Text('MARK REVIEWED'));
 }
+
+/// Today's offers can be changed by hand on VALOWISH profiles, and on a Riot
+/// profile only when "Edit Riot account data" is on (otherwise they're Riot's).
+bool _canEditStore(AppScope s) => !s.data.isRiotProfile || s.riot.allowRiotEdits;
 
 class _Slot extends StatelessWidget {
   const _Slot({required this.index, required this.id, required this.rec, required this.count, this.compact = false});
@@ -187,7 +191,7 @@ class _Slot extends StatelessWidget {
         child: Stack(children: [
           Positioned.fill(
             child: InkWell(
-              onTap: () => _pick(context),
+              onTap: _canEditStore(s) ? () => _pick(context) : null,
               child: Panel(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.add, color: VColors.red, size: 28),
                 const SizedBox(height: 4),
@@ -251,8 +255,8 @@ class _Slot extends StatelessWidget {
                 if (!owned) PopupMenuItem(value: 'wish', child: Text(wished ? 'Remove from wishlist' : 'Add to wishlist')),
                 if (!owned) const PopupMenuItem(value: 'sim', child: Text('Simulate buy vs. skip')),
                 if (!owned) const PopupMenuItem(value: 'buy', child: Text('I bought this')),
-                const PopupMenuItem(value: 'change', child: Text('Change offer')),
-                const PopupMenuItem(value: 'clear', child: Text('Remove offer')),
+                if (_canEditStore(s)) const PopupMenuItem(value: 'change', child: Text('Change offer')),
+                if (_canEditStore(s)) const PopupMenuItem(value: 'clear', child: Text('Remove offer')),
               ],
             ),
           ),
@@ -280,7 +284,7 @@ class _Slot extends StatelessWidget {
           act(Icons.compare_arrows, 'Simulate buy vs. skip', () => showSimulation(context, id)),
           act(Icons.shopping_bag_outlined, 'I bought this', () => buyFromStore(context, id)),
         ],
-        PopupMenuButton<String>(
+        if (_canEditStore(s)) PopupMenuButton<String>(
           tooltip: 'More',
           icon: const Icon(Icons.more_vert, size: 19, color: VColors.muted),
           onSelected: (v) {
