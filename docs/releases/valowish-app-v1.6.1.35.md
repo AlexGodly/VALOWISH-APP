@@ -1,0 +1,20 @@
+# VALOWISH 1.6.1.35
+
+Matches website **v35**.
+
+## Wallet
+- The top bar now shows your whole wallet like in the game: **VALORANT Points, Radianite Points and Kingdom Credits**, each with its in-game icon
+- VP is your tracked balance (or your real one, if "Use my real VP balance" is on). Radianite and Kingdom Credits come from the Riot account of the active profile and appear once its store has loaded; the last known amounts are kept between launches
+- VP amounts everywhere in the app use the real VP icon
+- On phones the VALOWISH wordmark hides in the top bar to make room
+
+## Downloads
+| Platform | File |
+|---|---|
+| Android | `VALOWISH-1.6.1.35-Android.apk` (or the one for your phone type: arm64-v8a for most phones) |
+| Windows | `VALOWISH-1.6.1.35-Windows-x64-Setup.exe` or the portable `.zip` |
+| iOS | `VALOWISH-1.6.1.35-iOS-unsigned.ipa` (install with AltStore / Sideloadly) |
+| Mac | `VALOWISH-1.6.1.35-macOS.dmg` (unsigned: right-click → Open the first time) |
+| Linux | `VALOWISH-1.6.1.35-Linux-x86_64.AppImage` or `.tar.gz` |
+
+*VALOWISH is an unofficial fan project. Not affiliated with Riot Games.*

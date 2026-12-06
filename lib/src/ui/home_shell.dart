@@ -68,15 +68,12 @@ class _HomeShellState extends State<HomeShell> {
         child: Row(children: [
           Image.asset('assets/branding/valowish-mark-256.png', height: 24, filterQuality: FilterQuality.medium),
           const SizedBox(width: 8),
-          Image.asset('assets/branding/valowish-wordmark.png', height: 20, filterQuality: FilterQuality.medium),
+          // Phones: the wordmark makes room for the full wallet.
+          if (MediaQuery.sizeOf(context).width >= 520) Image.asset('assets/branding/valowish-wordmark.png', height: 20, filterQuality: FilterQuality.medium),
           const Spacer(),
           const ProfileChip(),
           const SizedBox(width: 6),
-          Live(builder: (context, s) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: Color(0xFF4A3A28))), color: const Color(0x1AE6C599)),
-                child: VpText(vpText(s.data.vp), size: 15, color: VColors.gold),
-              )),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Live(builder: (context, s) => const WalletBar()))),
           IconButton(
             tooltip: 'Settings',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),

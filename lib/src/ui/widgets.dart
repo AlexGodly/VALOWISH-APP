@@ -228,6 +228,86 @@ class SkinCard extends StatelessWidget {
   }
 }
 
+/// Game currencies with their in-game icons (from valorant-api's media host).
+enum Currency { vp, radianite, kingdom }
+
+String currencyIconUrl(Currency c) => 'https://media.valorant-api.com/currencies/${switch (c) {
+      Currency.vp => '85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741',
+      Currency.radianite => 'e59aa87c-4cbf-517a-5983-6e81511be9b7',
+      Currency.kingdom => '85ca954a-41f2-ce94-9b45-8ca3dd39a00d',
+    }}/displayicon.png';
+
+/// The in-game icon of a currency. Falls back to a drawn mark when offline.
+class CurrencyIcon extends StatelessWidget {
+  const CurrencyIcon(this.currency, {super.key, this.size = 16, this.color = VColors.text});
+  final Currency currency;
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: Image.network(
+          currencyIconUrl(currency),
+          width: size,
+          height: size,
+          color: color,
+          colorBlendMode: BlendMode.srcIn,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => Container(
+            decoration: currency == Currency.vp
+                ? ShapeDecoration(shape: BeveledRectangleBorder(side: BorderSide(color: color, width: 1.4), borderRadius: BorderRadius.circular(size * 0.5)))
+                : BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color, width: 1.4)),
+          ),
+        ),
+      );
+}
+
+/// An amount with its currency icon, like the in-game wallet.
+class CurrencyAmount extends StatelessWidget {
+  const CurrencyAmount(this.currency, this.amount, {super.key, this.size = 15, this.color = VColors.text});
+  final Currency currency;
+  final int amount;
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: switch (currency) { Currency.vp => 'VALORANT Points', Currency.radianite => 'Radianite Points', Currency.kingdom => 'Kingdom Credits' },
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          CurrencyIcon(currency, size: size * 0.95, color: color),
+          const SizedBox(width: 4),
+          Text(fmt(amount), style: VText.d(size, color: color, weight: FontWeight.w700)),
+        ]),
+      );
+}
+
+/// The wallet in the top bar: VP, Radianite and Kingdom Credits. VP is your
+/// tracked balance; Radianite and Kingdom Credits come from the Riot account of
+/// the active profile once its store has been loaded.
+class WalletBar extends StatelessWidget {
+  const WalletBar({super.key, this.size = 15});
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final w = s.riot.walletFor(s.data.profileId);
+    final gap = SizedBox(width: size * 0.8);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: Color(0xFF4A3A28))), color: const Color(0x1AE6C599)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        CurrencyAmount(Currency.vp, s.data.vp, size: size, color: VColors.gold),
+        if (w != null) ...[
+          gap,
+          CurrencyAmount(Currency.radianite, w.radianite, size: size),
+          gap,
+          CurrencyAmount(Currency.kingdom, w.kingdom, size: size),
+        ],
+      ]),
+    );
+  }
+}
+
 /// A VP amount with the VP mark.
 class VpText extends StatelessWidget {
   const VpText(this.text, {super.key, this.size = 16, this.color = VColors.text});
@@ -236,12 +316,7 @@ class VpText extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: size * 0.62,
-          height: size * 0.62,
-          margin: const EdgeInsets.only(right: 4),
-          decoration: ShapeDecoration(shape: BeveledRectangleBorder(side: BorderSide(color: color, width: 1.4), borderRadius: BorderRadius.circular(size * 0.31))),
-        ),
+        Padding(padding: const EdgeInsets.only(right: 4), child: CurrencyIcon(Currency.vp, size: size * 0.8, color: color)),
         Text(text.replaceAll(' VP', ''), style: VText.d(size, color: color, weight: FontWeight.w700)),
       ]);
 }

@@ -36,6 +36,14 @@ class RiotAccounts extends ChangeNotifier {
   String? error;
   Storefront? store;
   Wallet? wallet;
+  /// Last known wallet per Riot account (VP, Radianite, Kingdom Credits), kept between launches.
+  final Map<String, Wallet> _wallets = {};
+  static const _walletsKey = 'valowish_riot_wallets_v1';
+  Wallet? walletFor(String puuid) => _wallets[puuid];
+  void _keepWallet(String puuid, Wallet w) {
+    _wallets[puuid] = w;
+    _prefs?.setString(_walletsKey, jsonEncode({for (final e in _wallets.entries) e.key: [e.value.vp, e.value.radianite, e.value.kingdom]}));
+  }
   String storeFor = '';
 
   /// Load your store automatically when you open the app (if the login is still valid).
@@ -66,6 +74,12 @@ class RiotAccounts extends ChangeNotifier {
       autoLoad = o['autoLoad'] != false;
       useRealVp = o['useRealVp'] != false;
       allowRiotEdits = o['allowRiotEdits'] == true;
+    } catch (_) {}
+    try {
+      final w = jsonDecode(_prefs!.getString(_walletsKey) ?? '{}') as Map;
+      w.forEach((k, v) {
+        if (v is List && v.length == 3) _wallets['$k'] = Wallet((v[0] as num).toInt(), (v[1] as num).toInt(), (v[2] as num).toInt());
+      });
     } catch (_) {}
     notifyListeners();
   }
@@ -207,6 +221,7 @@ class RiotAccounts extends ChangeNotifier {
       error = null;
       try {
         wallet = await client.wallet(a);
+        _keepWallet(a.puuid, wallet!);
       } catch (_) {
         wallet = null;
       }
@@ -459,6 +474,7 @@ class RiotAccounts extends ChangeNotifier {
       try {
         final w = await client.wallet(a);
         wallet = w;
+        _keepWallet(a.puuid, w);
         data.setVp(w.vp);
       } catch (_) {}
       return 'Locker and VP now match ${a.riotId}.';
