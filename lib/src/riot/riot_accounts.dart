@@ -333,7 +333,9 @@ class RiotAccounts extends ChangeNotifier {
   RankInfo? rankInfo;
   List<MatchDetail> matches = [];
   ContractsState? contractsState;
-  ({String actId, String actName, DateTime? actEnd})? act;
+  ({String actId, String actName, DateTime? actEnd, DateTime? actStart})? act;
+  /// Daily checkpoints progress (4 milestones, 0–4 each); null if Riot didn't send it.
+  List<int>? dailyTicket;
   bool profileBusy = false, passBusy = false;
   String? profileError, passError;
   final Map<String, MatchDetail> _matchCache = {};
@@ -349,6 +351,7 @@ class RiotAccounts extends ChangeNotifier {
     rankInfo = null;
     matches = [];
     contractsState = null;
+    dailyTicket = null;
     act = null;
     profileError = null;
     passError = null;
@@ -415,6 +418,11 @@ class RiotAccounts extends ChangeNotifier {
     try {
       await Future.wait([content.ensureBattlePassData(), _ensureAct(a)]);
       contractsState = await client.contracts(a);
+      try {
+        dailyTicket = await client.dailyTicket(a);
+      } catch (_) {
+        dailyTicket = null;
+      }
     } on RiotException catch (e) {
       passError = e.message;
     } catch (e) {

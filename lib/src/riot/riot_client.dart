@@ -562,14 +562,15 @@ extension RiotGameData on RiotClient {
       await _json(await _http.get(Uri.parse(url), headers: await _headers(a)), what) as Map;
 
   /// The current act (for the Battle Pass and this act's rank).
-  Future<({String actId, String actName, DateTime? actEnd})> currentAct(RiotAccount a) async {
+  Future<({String actId, String actName, DateTime? actEnd, DateTime? actStart})> currentAct(RiotAccount a) async {
     final j = await _get(a, '${_shared(a)}/content-service/v3/content', 'the current act');
     for (final s in (j['Seasons'] as List? ?? const []).whereType<Map>()) {
       if (s['IsActive'] == true && '${s['Type']}'.toLowerCase() == 'act') {
-        return (actId: '${s['ID']}', actName: '${s['Name'] ?? ''}', actEnd: DateTime.tryParse('${s['EndTime'] ?? ''}'));
+        return (actId: '${s['ID']}', actName: '${s['Name'] ?? ''}', actEnd: DateTime.tryParse('${s['EndTime'] ?? ''}'),
+            actStart: DateTime.tryParse('${s['StartTime'] ?? ''}'));
       }
     }
-    return (actId: '', actName: '', actEnd: null);
+    return (actId: '', actName: '', actEnd: null, actStart: null);
   }
 
   Future<RankInfo> rank(RiotAccount a, String actId) async {
@@ -626,6 +627,13 @@ extension RiotGameData on RiotClient {
       }
     } catch (_) {}
     return j;
+  }
+
+  /// Daily checkpoints: four milestones of four round wins each (0–4 progress per milestone).
+  Future<List<int>> dailyTicket(RiotAccount a) async {
+    final j = await _get(a, '${a.pd}/daily-ticket/v1/${a.puuid}', 'your daily checkpoints');
+    final m = ((j['DailyRewards'] as Map?)?['Milestones'] as List? ?? const []).whereType<Map>();
+    return [for (final x in m) (x['Progress'] as num?)?.toInt() ?? 0];
   }
 
   Future<ContractsState> contracts(RiotAccount a) async {

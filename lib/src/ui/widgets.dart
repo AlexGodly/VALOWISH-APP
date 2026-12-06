@@ -219,7 +219,12 @@ class SkinCard extends StatelessWidget {
               child: LayoutBuilder(builder: (context, box) {
                 final narrow = box.maxWidth < 300;
                 final dot = Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 8, top: 6), decoration: ShapeDecoration(color: c, shape: const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4)))));
-                final name = Text(item.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 15 : 18, weight: FontWeight.w800, height: 1.05));
+                final size = narrow ? 15.0 : 18.0;
+                // Two lines are always reserved, so cards side by side keep the same size and shape.
+                final name = SizedBox(
+                  height: size * 1.05 * 2 + 2,
+                  child: Text(item.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(size, weight: FontWeight.w800, height: 1.05)),
+                );
                 if (!narrow) {
                   return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     dot,
@@ -298,25 +303,69 @@ class CurrencyAmount extends StatelessWidget {
 /// tracked balance; Radianite and Kingdom Credits come from the Riot account of
 /// the active profile once its store has been loaded.
 class WalletBar extends StatelessWidget {
-  const WalletBar({super.key, this.size = 15});
+  const WalletBar({super.key, this.size = 15, this.wide = false});
   final double size;
+  /// Phones: a full-width row of its own under the header.
+  final bool wide;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final w = s.riot.walletFor(s.data.profileId);
-    final gap = SizedBox(width: size * 0.8);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: Color(0xFF4A3A28))), color: const Color(0x1AE6C599)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        CurrencyAmount(Currency.vp, s.data.vp, size: size, color: VColors.gold),
-        if (w != null) ...[
-          gap,
-          CurrencyAmount(Currency.radianite, w.radianite, size: size),
-          gap,
-          CurrencyAmount(Currency.kingdom, w.kingdom, size: size),
-        ],
-      ]),
+    final items = [
+      CurrencyAmount(Currency.vp, s.data.vp, size: size, color: VColors.gold),
+      if (w != null) CurrencyAmount(Currency.radianite, w.radianite, size: size),
+      if (w != null) CurrencyAmount(Currency.kingdom, w.kingdom, size: size),
+    ];
+    return InkWell(
+      onTap: () => _details(context),
+      child: Container(
+        width: wide ? double.infinity : null,
+        padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 10, vertical: wide ? 8 : 6),
+        decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: Color(0xFF4A3A28))), color: const Color(0x1AE6C599)),
+        child: wide
+            ? Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: items)
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < items.length; i++) ...[if (i > 0) SizedBox(width: size * 0.8), items[i]],
+              ]),
+      ),
+    );
+  }
+
+  void _details(BuildContext context) {
+    final s = AppScope.of(context);
+    final w = s.riot.walletFor(s.data.profileId);
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('WALLET', style: VText.d(22, weight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            for (final (c, name, v) in [
+              (Currency.vp, 'VALORANT Points', s.data.vp),
+              (Currency.radianite, 'Radianite Points', w?.radianite),
+              (Currency.kingdom, 'Kingdom Credits', w?.kingdom),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(children: [
+                  CurrencyIcon(c, size: 26, color: c == Currency.vp ? VColors.gold : VColors.text),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(name, style: VText.b(15, weight: FontWeight.w600))),
+                  Text(v == null ? '—' : fmt(v), style: VText.d(22, weight: FontWeight.w800, color: c == Currency.vp ? VColors.gold : VColors.text)),
+                ]),
+              ),
+            const SizedBox(height: 8),
+            Muted(
+              s.data.isRiotProfile
+                  ? 'Radianite and Kingdom Credits come from ${s.data.profileName}\'s Riot account and update every time your store loads. VP is ${s.riot.useRealVp ? 'your real balance' : 'your tracked balance (set it in Plan)'}.'
+                  : 'VP is your tracked balance (set it in Plan). Switch to a Riot profile to see Radianite and Kingdom Credits.',
+              size: 12,
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

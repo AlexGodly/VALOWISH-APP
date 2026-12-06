@@ -61,19 +61,20 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 840;
-    final header = SafeArea(
+    final phoneWallet = MediaQuery.of(context).size.width < 700;
+    final headerBar = SafeArea(
       bottom: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
         child: Row(children: [
           Image.asset('assets/branding/valowish-mark-256.png', height: 24, filterQuality: FilterQuality.medium),
           const SizedBox(width: 8),
-          // Phones: the wordmark makes room for the full wallet.
-          if (MediaQuery.sizeOf(context).width >= 520) Image.asset('assets/branding/valowish-wordmark.png', height: 20, filterQuality: FilterQuality.medium),
+          Image.asset('assets/branding/valowish-wordmark.png', height: 20, filterQuality: FilterQuality.medium),
           const Spacer(),
           const ProfileChip(),
           const SizedBox(width: 6),
-          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Live(builder: (context, s) => const WalletBar()))),
+          // Wide screens: the wallet sits in the top bar. Phones: its own row below.
+          if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
           IconButton(
             tooltip: 'Settings',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
@@ -82,6 +83,10 @@ class _HomeShellState extends State<HomeShell> {
         ]),
       ),
     );
+    final header = Column(mainAxisSize: MainAxisSize.min, children: [
+      headerBar,
+      if (phoneWallet) Padding(padding: const EdgeInsets.fromLTRB(16, 2, 16, 6), child: Live(builder: (context, s) => const WalletBar(size: 19, wide: true))),
+    ]);
     final pages = Column(children: [
       Live(builder: (context, s) {
         final u = s.updater;

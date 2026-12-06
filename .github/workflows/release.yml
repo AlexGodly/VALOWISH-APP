@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_VERSION: 1.6.2.35
-  TAG: valowish-app-v1.6.2.35
+  APP_VERSION: 1.7.0.36
+  TAG: valowish-app-v1.7.0.36
 
 jobs:
   guard:
@@ -32,7 +32,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      app_version: 1.6.2.35
+      app_version: 1.7.0.36
 
   release:
     name: Publish GitHub release

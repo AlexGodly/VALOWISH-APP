@@ -38,9 +38,12 @@ class ContractDef {
 }
 
 class MissionDef {
-  const MissionDef(this.uuid, this.title, this.type, this.xp, this.target);
+  const MissionDef(this.uuid, this.title, this.type, this.xp, this.target, {this.activation, this.expiration});
   final String uuid, title, type;
   final int xp, target;
+  /// When the mission unlocks and ends (weekly missions belong to a week).
+  final DateTime? activation, expiration;
+  bool get weekly => type.contains('Weekly');
 }
 
 /// Game data from valorant-api.com (unofficial, public), cached on the device for 18 hours.
@@ -191,14 +194,16 @@ class GameContent extends ChangeNotifier {
 
   Future<void> _ensureMissions() async {
     if (missions.isNotEmpty || !_loading.add('missions')) return;
-    final data = await _cached('missions', 'missions', (d) => [
+    final data = await _cached('missions_v2', 'missions', (d) => [
           for (final m in (d as List).whereType<Map>())
-            ['${m['uuid']}', '${m['title'] ?? m['displayName'] ?? 'Mission'}', '${m['type'] ?? ''}', m['xpGrant'] ?? 0, m['progressToComplete'] ?? 0]
+            ['${m['uuid']}', '${m['title'] ?? m['displayName'] ?? 'Mission'}', '${m['type'] ?? ''}', m['xpGrant'] ?? 0, m['progressToComplete'] ?? 0,
+              '${m['activationDate'] ?? ''}', '${m['expirationDate'] ?? ''}']
         ]);
     missions = {
       if (data is List)
         for (final m in data.whereType<List>())
-          '${m[0]}'.toLowerCase(): MissionDef('${m[0]}', '${m[1]}', '${m[2]}', (m[3] as num?)?.toInt() ?? 0, (m[4] as num?)?.toInt() ?? 0),
+          '${m[0]}'.toLowerCase(): MissionDef('${m[0]}', '${m[1]}', '${m[2]}', (m[3] as num?)?.toInt() ?? 0, (m[4] as num?)?.toInt() ?? 0,
+              activation: m.length > 5 ? DateTime.tryParse('${m[5]}') : null, expiration: m.length > 6 ? DateTime.tryParse('${m[6]}') : null),
     };
     _loading.remove('missions');
     notifyListeners();

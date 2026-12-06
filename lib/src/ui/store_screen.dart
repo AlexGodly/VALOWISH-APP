@@ -231,7 +231,7 @@ class _Slot extends StatelessWidget {
           SizedBox(
             width: 30,
             height: 30,
-            child: PopupMenuButton<String>(
+            child: owned && !_canEditStore(s) ? null : PopupMenuButton<String>(
               padding: EdgeInsets.zero,
               tooltip: 'Actions',
               icon: const Icon(Icons.more_horiz, size: 18, color: VColors.muted),
@@ -272,11 +272,13 @@ class _Slot extends StatelessWidget {
       onTap: () => showSkin(context, id),
       footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
        // Edition with its icon and full name on its own line, so it never gets cut off.
-       Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        EditionChip(it, size: 11),
-        Text([it.weapon, if (rec?.rank != null) 'RANK #${rec!.rank}'].join(' · ').toUpperCase(), style: VText.m(10)),
-       ]),
        Row(children: [
+        EditionChip(it, size: 11),
+        const SizedBox(width: 8),
+        Flexible(child: Text([it.weapon, if (rec?.rank != null) 'RANK #${rec!.rank}'].join(' · ').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10))),
+       ]),
+       // Fixed height so every card keeps the same size, with or without buttons.
+       SizedBox(height: 40, child: Row(children: [
         const Spacer(),
         if (!owned) ...[
           act(wished ? Icons.favorite : Icons.favorite_border, wished ? 'Remove from wishlist' : 'Add to wishlist', () => d.toggle('wishlist', id),
@@ -298,7 +300,7 @@ class _Slot extends StatelessWidget {
           },
           itemBuilder: (_) => const [PopupMenuItem(value: 'change', child: Text('Change offer')), PopupMenuItem(value: 'clear', child: Text('Remove offer'))],
         ),
-       ]),
+       ])),
       ]),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/game_content.dart';
@@ -8,13 +10,6 @@ import 'profiles.dart';
 import 'riot_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
-
-String _timeLeft(DateTime? end) {
-  if (end == null) return '';
-  final d = end.difference(DateTime.now());
-  if (d.isNegative) return 'ended';
-  return d.inDays > 0 ? '${d.inDays}d ${d.inHours % 24}h' : '${d.inHours}h ${d.inMinutes % 60}m';
-}
 
 /// Battle Pass level, rewards and missions from your Riot account.
 class BattlePassScreen extends StatelessWidget {
@@ -56,12 +51,7 @@ class BattlePassScreen extends StatelessWidget {
         color: VColors.red,
         onRefresh: () => r.loadBattlePass(s.content, force: true),
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-          ScreenTitle('Battle Pass', eyebrow: act?.actName.isNotEmpty == true ? act!.actName : 'season progress', trailing: act?.actEnd == null
-              ? null
-              : Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('ACT ENDS IN', style: VText.m(10)),
-                  Text(_timeLeft(act!.actEnd), style: VText.d(22, color: VColors.red, weight: FontWeight.w800)),
-                ])),
+          const ScreenTitle('Battle Pass', eyebrow: 'season progress'),
           if (a.needsSignIn)
             _SignInCard(text: 'Your Riot login for ${a.riotId} expired.', again: true)
           else if (r.passError != null)
@@ -69,16 +59,23 @@ class BattlePassScreen extends StatelessWidget {
           else if (st == null)
             const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
           else ...[
-            if (def != null && prog != null)
-              _PassChapters(key: ValueKey(def.uuid), def: def, prog: prog, actName: act?.actName ?? '', skinName: skinName, skinIcon: skinIcon)
-            else
+            if (def != null && prog != null) ...[
+              _TopCard(
+                def: def,
+                prog: prog,
+                actName: act?.actName.isNotEmpty == true ? act!.actName : def.name,
+                actEnd: act?.actEnd,
+                onRewards: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => _RewardsScreen(def: def!, prog: prog!, actName: act?.actName ?? '', skinName: skinName, skinIcon: skinIcon))),
+              ),
+              const SizedBox(height: 14),
+              _Planner(def: def, prog: prog, actEnd: act?.actEnd, weeks: _weeks(s.content, st, act?.actStart, act?.actEnd)),
+            ] else
               const Panel(child: Muted('No Battle Pass found for the current act.')),
             const SizedBox(height: 18),
-            _Missions(state: st),
-            if (def != null && prog != null) ...[
-              const SizedBox(height: 18),
-              _AllRewards(def: def, prog: prog, skinName: skinName, skinIcon: skinIcon),
-            ],
+            _DailyCheckpoints(milestones: r.dailyTicket),
+            const SizedBox(height: 18),
+            _AllWeeks(weeks: _weeks(s.content, st, act?.actStart, act?.actEnd), nextWeek: st.weeklyRefill),
           ],
         ]),
       );
@@ -303,60 +300,6 @@ class Bar extends StatelessWidget {
       );
 }
 
-class _Missions extends StatelessWidget {
-  const _Missions({required this.state});
-  final ContractsState state;
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final rows = <({MissionDef def, MissionProgress p})>[];
-    for (final m in state.missions) {
-      final def = s.content.missions[m.id.toLowerCase()];
-      if (def != null) rows.add((def: def, p: m));
-    }
-    if (rows.isEmpty) return const SizedBox.shrink();
-    String kind(String t) => t.contains('Weekly') ? 'WEEKLY' : t.contains('Daily') ? 'DAILY' : t.contains('NPE') ? 'ONBOARDING' : 'MISSION';
-    // Weekly first, then daily, then the rest; unfinished before finished.
-    int order(String k) => const ['WEEKLY', 'DAILY', 'MISSION', 'ONBOARDING'].indexOf(k);
-    rows.sort((x, y) {
-      final c = order(kind(x.def.type)).compareTo(order(kind(y.def.type)));
-      return c != 0 ? c : (x.p.complete ? 1 : 0).compareTo(y.p.complete ? 1 : 0);
-    });
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text('MISSIONS', style: VText.d(24, weight: FontWeight.w900))),
-        if (state.weeklyRefill != null) Text('NEW WEEK IN ${_timeLeft(state.weeklyRefill).toUpperCase()}', style: VText.m(10)),
-      ]),
-      const SizedBox(height: 8),
-      for (final r in rows) ...[
-        if (r == rows.first || kind(r.def.type) != kind(rows[rows.indexOf(r) - 1].def.type))
-          Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Text('${kind(r.def.type)} MISSIONS', style: VText.m(11, color: VColors.gold))),
-        Panel(
-          cut: 8,
-          accent: r.p.complete ? VColors.green : null,
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text(kind(r.def.type), style: VText.m(10, color: VColors.red)),
-              const Spacer(),
-              Text('+${fmt(r.def.xp)} XP', style: VText.d(15, color: VColors.gold, weight: FontWeight.w800)),
-            ]),
-            const SizedBox(height: 2),
-            Text(r.def.title, style: VText.b(14, weight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(child: Bar(r.p.complete ? 1 : (r.def.target == 0 ? 0 : r.p.progress / r.def.target), r.p.complete ? VColors.green : VColors.red)),
-              const SizedBox(width: 10),
-              Text(r.p.complete ? 'DONE' : '${fmt(r.p.progress)} / ${fmt(r.def.target)}', style: VText.m(11, color: r.p.complete ? VColors.green : VColors.text)),
-            ]),
-          ]),
-        ),
-        const SizedBox(height: 8),
-      ],
-    ]);
-  }
-}
-
 class _AllRewards extends StatelessWidget {
   const _AllRewards({required this.def, required this.prog, required this.skinName, required this.skinIcon});
   final ContractDef def;
@@ -399,4 +342,347 @@ class _AllRewards extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// A countdown that ticks every second ("30d 19:40:38").
+class _Tick extends StatefulWidget {
+  const _Tick({required this.end, required this.builder});
+  final DateTime? end;
+  final Widget Function(String left) builder;
+  @override
+  State<_Tick> createState() => _TickState();
+}
+
+class _TickState extends State<_Tick> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final end = widget.end;
+    if (end == null) return const SizedBox.shrink();
+    var d = end.difference(DateTime.now());
+    if (d.isNegative) d = Duration.zero;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return widget.builder('${d.inDays > 0 ? '${d.inDays}d ' : ''}${two(d.inHours % 24)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}');
+  }
+}
+
+/// One mission of a week, with its state.
+class _WeekMission {
+  _WeekMission(this.def, this.progress, this.done);
+  final MissionDef def;
+  final int progress;
+  final bool done;
+}
+
+/// A week of the act's weekly missions.
+class _Week {
+  _Week(this.number, this.start, this.missions);
+  final int number;
+  final DateTime start;
+  final List<_WeekMission> missions;
+  bool get locked => start.isAfter(DateTime.now());
+  bool get done => !locked && missions.every((m) => m.done);
+  int get xp => missions.fold(0, (a, m) => a + m.def.xp);
+}
+
+/// Groups the act's weekly missions by the day they unlock. Missions of a past
+/// week that Riot no longer lists as active are done (unfinished ones carry over).
+List<_Week> _weeks(GameContent content, ContractsState st, DateTime? actStart, DateTime? actEnd) {
+  final active = {for (final m in st.missions) m.id.toLowerCase(): m};
+  final from = actStart?.subtract(const Duration(days: 1)) ?? actEnd?.subtract(const Duration(days: 90));
+  final byDay = <String, List<MissionDef>>{};
+  for (final m in content.missions.values) {
+    final at = m.activation;
+    if (!m.weekly || at == null) continue;
+    if (from != null && at.isBefore(from)) continue;
+    if (actEnd != null && !at.isBefore(actEnd)) continue;
+    final key = '${at.year}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}';
+    byDay.putIfAbsent(key, () => []).add(m);
+  }
+  final keys = byDay.keys.toList()..sort();
+  return [
+    for (var i = 0; i < keys.length; i++)
+      _Week(i + 1, byDay[keys[i]]!.first.activation!, [
+        for (final m in byDay[keys[i]]!)
+          () {
+            final p = active[m.uuid.toLowerCase()];
+            final locked = m.activation!.isAfter(DateTime.now());
+            return _WeekMission(m, p?.progress ?? (locked ? 0 : m.target), !locked && (p == null || p.complete));
+          }(),
+      ]),
+  ];
+}
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// Act, countdown, level, XP and the way into every reward.
+class _TopCard extends StatelessWidget {
+  const _TopCard({required this.def, required this.prog, required this.actName, required this.actEnd, required this.onRewards});
+  final ContractDef def;
+  final ContractProgress prog;
+  final String actName;
+  final DateTime? actEnd;
+  final VoidCallback onRewards;
+  @override
+  Widget build(BuildContext context) {
+    final total = def.levels.length;
+    final level = prog.level;
+    final next = level < total ? def.levels[level] : null;
+    final need = next?.xp ?? (total == 0 ? 0 : def.levels.last.xp);
+    final pct = next == null ? 1.0 : (need == 0 ? 0.0 : (prog.xpTowardNext / need).clamp(0.0, 1.0));
+    return Panel(
+      tint: VColors.red,
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text(actName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(11, color: VColors.text))),
+              _Tick(end: actEnd, builder: (left) => Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.hourglass_bottom, size: 15, color: VColors.muted),
+                    const SizedBox(width: 4),
+                    Text(left, style: VText.m(12, color: VColors.text)),
+                  ])),
+            ]),
+            const SizedBox(height: 8),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('$level', style: VText.d(56, weight: FontWeight.w900, height: 0.9)),
+              Padding(padding: const EdgeInsets.only(left: 6, bottom: 6), child: Text('/ $total', style: VText.d(24, color: VColors.muted))),
+              const Spacer(),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('${fmt(next == null ? 0 : prog.xpTowardNext)} / ${fmt(need)} XP', style: VText.m(12, color: VColors.text)),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Bar(pct.toDouble(), VColors.red),
+          ]),
+        ),
+        const Divider(height: 1),
+        InkWell(
+          onTap: onRewards,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            child: Row(children: [
+              Expanded(child: Text('VIEW ALL REWARDS', style: VText.d(16, weight: FontWeight.w800, spacing: 1))),
+              const Icon(Icons.chevron_right, color: VColors.muted),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// How much XP a day finishes the pass before the act ends.
+class _Planner extends StatelessWidget {
+  const _Planner({required this.def, required this.prog, required this.actEnd, required this.weeks});
+  final ContractDef def;
+  final ContractProgress prog;
+  final DateTime? actEnd;
+  final List<_Week> weeks;
+  @override
+  Widget build(BuildContext context) {
+    final total = def.levels.length;
+    var left = 0;
+    for (var i = prog.level; i < total; i++) {
+      left += def.levels[i].xp;
+    }
+    if (prog.level < total) left -= prog.xpTowardNext;
+    final done = prog.level >= total || left <= 0;
+    final days = actEnd == null ? 0 : (actEnd!.difference(DateTime.now()).inHours / 24).ceil().clamp(1, 999);
+    final missionXp = weeks.expand((w) => w.missions).where((m) => !m.done).fold(0, (a, m) => a + m.def.xp);
+    final missionsLeft = weeks.expand((w) => w.missions).where((m) => !m.done).length;
+    final perDay = days == 0 ? 0 : ((left - missionXp).clamp(0, 1 << 31) / days).ceil();
+    Widget line(IconData icon, Color color, String text) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: VText.b(14, weight: FontWeight.w600))),
+          ]),
+        );
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.calendar_month, color: VColors.red, size: 22),
+          const SizedBox(width: 8),
+          Text('PLANNER', style: VText.d(20, weight: FontWeight.w900)),
+        ]),
+        if (done)
+          line(Icons.check_circle, VColors.green, 'You\'ve reached the last level.')
+        else ...[
+          line(Icons.trending_up, VColors.gold, '${fmt(left)} XP to the last level${days > 0 ? ' in $days day${days == 1 ? '' : 's'}' : ''}.'),
+          if (missionsLeft > 0) line(Icons.flag_outlined, VColors.text, '$missionsLeft weekly mission${missionsLeft == 1 ? '' : 's'} left, worth ${fmt(missionXp)} XP.'),
+          if (days > 0) line(Icons.today, VColors.text, perDay <= 0 ? 'Weekly missions alone get you there.' : 'Play about ${fmt(perDay)} XP a day on top of them.'),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Four rings that fill with round wins (4 wins each, 16 a day).
+class _DailyCheckpoints extends StatelessWidget {
+  const _DailyCheckpoints({required this.milestones});
+  final List<int>? milestones;
+  @override
+  Widget build(BuildContext context) {
+    final m = [...(milestones ?? const <int>[]), 0, 0, 0, 0].take(4).toList();
+    final wins = m.fold(0, (a, b) => a + b.clamp(0, 4));
+    final full = m.where((x) => x >= 4).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('DAILY CHECKPOINTS', style: VText.d(22, weight: FontWeight.w900)),
+      const SizedBox(height: 8),
+      Panel(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        child: Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            for (var i = 0; i < 4; i++)
+              SizedBox(
+                width: 62,
+                height: 62,
+                child: Stack(alignment: Alignment.center, children: [
+                  SizedBox.expand(child: CircularProgressIndicator(value: m[i].clamp(0, 4) / 4, strokeWidth: 6, backgroundColor: VColors.raised,
+                      color: m[i] >= 4 ? VColors.green : VColors.red)),
+                  m[i] >= 4
+                      ? const Icon(Icons.check, color: VColors.green, size: 26)
+                      : Text('${i + 1}', style: VText.d(22, weight: FontWeight.w800, color: VColors.text)),
+                ]),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          Row(children: [
+            const Icon(Icons.emoji_events_outlined, size: 18, color: VColors.muted),
+            const SizedBox(width: 6),
+            Expanded(child: Text(milestones == null ? 'Riot didn\'t send today\'s progress.' : '$wins / 16 rounds won today', style: VText.b(14, color: VColors.text))),
+            Text('$full/4', style: VText.m(12, color: VColors.text)),
+          ]),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Weeks 1–12 with their missions, folding open like ValBuddy.
+class _AllWeeks extends StatefulWidget {
+  const _AllWeeks({required this.weeks, required this.nextWeek});
+  final List<_Week> weeks;
+  final DateTime? nextWeek;
+  @override
+  State<_AllWeeks> createState() => _AllWeeksState();
+}
+
+class _AllWeeksState extends State<_AllWeeks> {
+  final Set<int> open = {};
+  @override
+  Widget build(BuildContext context) {
+    final weeks = widget.weeks;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text('ALL WEEKS', style: VText.d(22, weight: FontWeight.w900))),
+        _Tick(end: widget.nextWeek, builder: (left) => Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.schedule, size: 15, color: VColors.muted),
+              const SizedBox(width: 4),
+              Text('Next week in $left', style: VText.b(13, color: VColors.muted)),
+            ])),
+      ]),
+      const SizedBox(height: 8),
+      if (weeks.isEmpty)
+        const Panel(child: Muted('No weekly missions found for this act yet.'))
+      else
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            for (final w in weeks) ...[
+              if (w != weeks.first) const Divider(height: 1),
+              InkWell(
+                onTap: () => setState(() => open.contains(w.number) ? open.remove(w.number) : open.add(w.number)),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+                  child: Row(children: [
+                    w.done
+                        ? const Icon(Icons.check_circle, color: VColors.green, size: 24)
+                        : w.locked
+                            ? const Icon(Icons.lock, color: VColors.muted, size: 22)
+                            : const Icon(Icons.radio_button_unchecked, color: VColors.red, size: 24),
+                    const SizedBox(width: 12),
+                    Text('WEEK ${w.number}', style: VText.d(18, weight: FontWeight.w800)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(
+                      w.done ? 'Done' : w.locked ? 'From ${_months[w.start.month - 1]} ${w.start.day}' : '${w.missions.where((m) => m.done).length}/${w.missions.length} done',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: VText.b(14, color: VColors.muted),
+                    )),
+                    Text('${fmt(w.xp)} XP', style: VText.m(12, color: VColors.gold)),
+                    Icon(open.contains(w.number) ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
+                  ]),
+                ),
+              ),
+              if (open.contains(w.number))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(50, 0, 14, 12),
+                  child: Column(children: [
+                    for (final m in w.missions)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(children: [
+                          m.done
+                              ? const Icon(Icons.check, size: 18, color: VColors.green)
+                              : w.locked
+                                  ? const Icon(Icons.circle, size: 7, color: VColors.muted)
+                                  : SizedBox(width: 18, height: 18, child: CircularProgressIndicator(
+                                      value: m.def.target == 0 ? 0 : (m.progress / m.def.target).clamp(0, 1).toDouble(), strokeWidth: 3,
+                                      backgroundColor: VColors.raised, color: VColors.red)),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('${m.def.title}${m.def.target > 1 ? ' · ${fmt(m.def.target)}' : ''}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, color: m.done ? VColors.muted : VColors.text))),
+                          if (!m.done && !w.locked && m.def.target > 1)
+                            Padding(padding: const EdgeInsets.only(right: 8), child: Text('${fmt(m.progress)}/${fmt(m.def.target)}', style: VText.m(10))),
+                          Text('${fmt(m.def.xp)} XP', style: VText.m(11)),
+                        ]),
+                      ),
+                  ]),
+                ),
+            ],
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// "View All Rewards": the pass by chapter, then every reward in a list.
+class _RewardsScreen extends StatelessWidget {
+  const _RewardsScreen({required this.def, required this.prog, required this.actName, required this.skinName, required this.skinIcon});
+  final ContractDef def;
+  final ContractProgress prog;
+  final String actName;
+  final String Function(String) skinName, skinIcon;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text('ALL REWARDS', style: VText.d(22, weight: FontWeight.w900))),
+        body: VBackground(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+            _PassChapters(key: ValueKey(def.uuid), def: def, prog: prog, actName: actName, skinName: skinName, skinIcon: skinIcon),
+            const SizedBox(height: 18),
+            _AllRewards(def: def, prog: prog, skinName: skinName, skinIcon: skinIcon),
+          ]),
+        ),
+      );
 }

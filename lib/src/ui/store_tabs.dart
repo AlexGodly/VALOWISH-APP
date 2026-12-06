@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/catalog.dart';
 import '../engine/engine.dart' show fmt;
@@ -162,17 +163,29 @@ class _BundlesTab extends StatelessWidget {
           ]),
         ),
       for (final b in store.bundles)
-        Padding(padding: const EdgeInsets.only(top: 12), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 980), child: _FeaturedCard(store: store, bundle: b)))),
+        Padding(padding: const EdgeInsets.only(top: 12), child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 980), child: _FeaturedCard(store: store, bundle: b, startOpen: store.bundles.length == 1)))),
     ]);
   }
 }
 
-class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard({required this.store, required this.bundle});
+class _FeaturedCard extends StatefulWidget {
+  const _FeaturedCard({required this.store, required this.bundle, this.startOpen = true});
   final Storefront store;
   final FeaturedBundle bundle;
+  final bool startOpen;
+  @override
+  State<_FeaturedCard> createState() => _FeaturedCardState();
+}
+
+class _FeaturedCardState extends State<_FeaturedCard> {
+  /// Folded or open, per bundle, while the bundle is in the store.
+  static final Map<String, bool> _open = {};
+  bool get open => _open[widget.bundle.id] ?? widget.startOpen;
+  void _toggle() => setState(() => _open[widget.bundle.id] = !open);
+
   @override
   Widget build(BuildContext context) {
+    final store = widget.store, bundle = widget.bundle;
     final s = AppScope.of(context);
     final d = s.data;
     final item = s.catalog.item('bundles:${bundle.id}');
@@ -184,6 +197,43 @@ class _FeaturedCard extends StatelessWidget {
     ];
     final owned = lines.where((l) => d.owns(l.$1.id)).length;
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    if (!open) {
+      // Folded: one banner row, so several bundles fit on a screen.
+      return Panel(
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          onTap: _toggle,
+          child: Row(children: [
+            SizedBox(
+              width: wide ? 200 : 128,
+              child: AspectRatio(
+                aspectRatio: 1.78,
+                child: item.icon.isEmpty
+                    ? const ColoredBox(color: VColors.raised)
+                    : Image.network(item.icon, fit: BoxFit.cover, cacheWidth: 600, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(item.known ? item.name.toUpperCase() : 'FEATURED BUNDLE', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
+                  const SizedBox(height: 2),
+                  Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    CurrencyAmount(Currency.vp, bundle.price, size: 14, color: VColors.gold),
+                    if (bundle.discount > 0) TagChip('−${bundle.discount}%', color: VColors.red, filled: true),
+                    if (lines.isNotEmpty) Text('$owned/${lines.length} OWNED', style: VText.m(10, color: owned == lines.length ? VColors.green : VColors.muted)),
+                    Countdown(store: store, seconds: bundle.secondsLeft),
+                  ]),
+                ]),
+              ),
+            ),
+            const Padding(padding: EdgeInsets.only(right: 10), child: Icon(Icons.expand_more, color: VColors.muted)),
+          ]),
+        ),
+      );
+    }
     return Panel(
       padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -202,6 +252,13 @@ class _FeaturedCard extends StatelessWidget {
                   Expanded(child: Text(item.known ? item.name.toUpperCase() : 'FEATURED BUNDLE', style: VText.d(26, weight: FontWeight.w900))),
                   if (bundle.discount > 0) TagChip('−${bundle.discount}%', color: VColors.red, filled: true),
                 ]),
+              ),
+              Positioned(
+                right: 6, top: 6,
+                child: Material(
+                  color: const Color(0xCC080B10),
+                  child: IconButton(tooltip: 'Fold', visualDensity: VisualDensity.compact, onPressed: _toggle, icon: const Icon(Icons.expand_less, color: VColors.text)),
+                ),
               ),
               Positioned(
                 left: 12, top: 10,
@@ -310,23 +367,31 @@ class _AccessoriesTab extends StatelessWidget {
         const Spacer(),
         if (store.accessorySecondsLeft != null) Countdown(store: store, seconds: store.accessorySecondsLeft!),
       ]),
-      const Muted('Paid with Kingdom Credits.', size: 11),
-      const SizedBox(height: 10),
-      GridView.extent(
-        maxCrossAxisExtent: 320,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 0.9,
-        children: [
-          for (final o in store.accessories)
-            Builder(builder: (context) {
-              final id = s.catalog.idForRiot(o.kind, o.item);
-              final it = id == null ? Item.unknown(o.item) : s.catalog.item(id);
-              return CosmeticCard(item: it, priceOverride: '${fmt(o.cost)} KC', onTap: id == null ? null : () => openSkin(context, id));
-            }),
-        ],
+      _ViewSwitch(
+        prefKey: 'valowish_accessories_compact',
+        builder: (context, compact, toggle) {
+          final w = MediaQuery.sizeOf(context).width;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [const Expanded(child: Muted('Paid with Kingdom Credits.', size: 11)), toggle]),
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: compact ? (w >= 900 ? 4 : 2) : (w >= 900 ? 2 : 1),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: compact ? 8 : 10,
+              mainAxisSpacing: compact ? 8 : 10,
+              childAspectRatio: compact ? 1.0 : 1.35,
+              children: [
+                for (final o in store.accessories)
+                  Builder(builder: (context) {
+                    final id = s.catalog.idForRiot(o.kind, o.item);
+                    final it = id == null ? Item.unknown(o.item) : s.catalog.item(id);
+                    return CosmeticCard(item: it, compact: compact, large: !compact, priceOverride: '${fmt(o.cost)} KC', onTap: id == null ? null : () => openSkin(context, id));
+                  }),
+              ],
+            ),
+          ]);
+        },
       ),
     ]);
   }
@@ -355,19 +420,22 @@ class _NightMarketTabState extends State<_NightMarketTab> {
         const Spacer(),
         if (widget.store.nightMarketSecondsLeft != null) Countdown(store: widget.store, seconds: widget.store.nightMarketSecondsLeft!),
       ]),
+      _ViewSwitch(prefKey: 'valowish_nightmarket_compact', builder: (context, compact, toggle) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         const Expanded(child: Muted('Tap a card to reveal it.', size: 11)),
         if (flipped.length < night.length)
           TextButton(onPressed: () => setState(() => flipped.addAll(List.generate(night.length, (i) => i))), child: const Text('REVEAL ALL')),
+        toggle,
       ]),
       const SizedBox(height: 8),
       GridView.count(
-        crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 3 : 2,
+        // Compact: all six offers on one phone screen (3 × 2).
+        crossAxisCount: compact ? (MediaQuery.sizeOf(context).width >= 700 ? 6 : 3) : (MediaQuery.sizeOf(context).width >= 700 ? 3 : 2),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 8,
         mainAxisSpacing: 8,
-        childAspectRatio: 0.78,
+        childAspectRatio: compact ? 0.6 : 0.78,
         children: [
           for (var i = 0; i < night.length; i++)
             Builder(builder: (context) {
@@ -392,7 +460,7 @@ class _NightMarketTabState extends State<_NightMarketTab> {
                   ),
                   child: open
                       ? Column(key: ValueKey('o$i'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Expanded(child: CosmeticCard(item: it, priceOverride: '${fmt(o.discountedCost ?? o.cost)} VP', onTap: id == null ? null : () => openSkin(context, id),
+                          Expanded(child: CosmeticCard(item: it, compact: compact, priceOverride: '${fmt(o.discountedCost ?? o.cost)} VP', onTap: id == null ? null : () => openSkin(context, id),
                               badges: [TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true)])),
                           const SizedBox(height: 4),
                           Text('was ${fmt(o.cost)} VP', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
@@ -414,6 +482,51 @@ class _NightMarketTabState extends State<_NightMarketTab> {
             }),
         ],
       ),
+      ])),
     ]);
   }
+}
+
+
+/// Compact (grid) or detailed view per store tab, remembered on the device.
+/// Compact is the default on phones.
+class _ViewPref {
+  static final Map<String, ValueNotifier<bool?>> _m = {};
+  static ValueNotifier<bool?> of(String key) => _m.putIfAbsent(key, () {
+        final n = ValueNotifier<bool?>(null);
+        SharedPreferences.getInstance().then((p) {
+          final v = p.getBool(key);
+          if (v != null) n.value = v;
+        });
+        return n;
+      });
+  static void set(String key, bool v) {
+    of(key).value = v;
+    SharedPreferences.getInstance().then((p) => p.setBool(key, v));
+  }
+}
+
+/// The grid / detailed switch, plus the current choice.
+class _ViewSwitch extends StatelessWidget {
+  const _ViewSwitch({required this.prefKey, required this.builder});
+  final String prefKey;
+  final Widget Function(BuildContext context, bool compact, Widget toggle) builder;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool?>(
+        valueListenable: _ViewPref.of(prefKey),
+        builder: (context, v, _) {
+          final compact = v ?? MediaQuery.sizeOf(context).width < 600;
+          final toggle = SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: const [
+              ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), tooltip: 'Compact: everything on one screen'),
+              ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'Detailed'),
+            ],
+            selected: {compact},
+            onSelectionChanged: (x) => _ViewPref.set(prefKey, x.first),
+          );
+          return builder(context, compact, toggle);
+        },
+      );
 }
