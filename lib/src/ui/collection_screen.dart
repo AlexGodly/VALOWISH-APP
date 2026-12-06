@@ -208,6 +208,18 @@ class _PriorityList extends StatelessWidget {
                 Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                 Muted('${it.weapon} · ${priceLabel(d, it)}${d.tiers[ids[i]] != null ? ' · ${d.tiers[ids[i]]!.toUpperCase()}' : ''}', size: 11),
               ])),
+              // A sure way to reorder too (no dragging needed).
+              PopupMenuButton<int>(
+                tooltip: 'Move',
+                icon: const Icon(Icons.swap_vert, color: VColors.muted),
+                onSelected: (to) => d.reorderPriority(i, to),
+                itemBuilder: (_) => [
+                  if (i > 0) const PopupMenuItem(value: 0, child: Text('Move to top')),
+                  if (i > 0) PopupMenuItem(value: i - 1, child: const Text('Move up')),
+                  if (i < ids.length - 1) PopupMenuItem(value: i + 1, child: const Text('Move down')),
+                  if (i < ids.length - 1) PopupMenuItem(value: ids.length - 1, child: const Text('Move to bottom')),
+                ],
+              ),
               ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle, color: VColors.muted))),
             ])),
           ),

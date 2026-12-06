@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
@@ -19,11 +20,34 @@ String resetCountdown() {
 }
 
 /// Daily Store: your offers, a recommendation for each, simulation and purchases.
-class StoreScreen extends StatelessWidget {
+class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
+  @override
+  State<StoreScreen> createState() => _StoreScreenState();
+}
+
+class _StoreScreenState extends State<StoreScreen> {
+  /// Compact: all 4 offers on one phone screen (2 × 2). Default on phones.
+  bool? compact;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final v = p.getBool('valowish_store_compact');
+      if (mounted && v != null) setState(() => compact = v);
+    });
+  }
+
+  void _setCompact(bool v) {
+    setState(() => compact = v);
+    SharedPreferences.getInstance().then((p) => p.setBool('valowish_store_compact', v));
+  }
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 700;
+    final small = compact ?? phone;
     return Live(builder: (context, s) {
       final d = s.data;
       final slots = d.storeSlots;
@@ -33,37 +57,52 @@ class StoreScreen extends StatelessWidget {
       final today = d.todayCheck;
       final reviewed = today?['reviewed'] != null;
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-        ScreenTitle('Store', eyebrow: 'today · ${todayUtc()}${reviewed ? ' · reviewed' : ''}', trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('RESETS IN', style: VText.m(10)),
-          Text(resetCountdown(), style: VText.d(22, color: VColors.red, weight: FontWeight.w800)),
-        ])),
-        const SizedBox(height: 12),
-        const RiotStorePanel(),
-        const SizedBox(height: 12),
-        _PresetPicker(),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StrategyScreen())),
-            icon: const Icon(Icons.tune, size: 18),
-            label: const Text('PURCHASE RULES'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StrategyScreen(initialTab: 4))),
-            icon: const Icon(Icons.flag_outlined, size: 18),
-            label: const Text('PHASES'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StoreHistoryScreen())),
-            icon: const Icon(Icons.history, size: 18),
-            label: const Text('HISTORY'),
+        // Slim header: the offers come first.
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('TODAY · ${todayUtc()}${reviewed ? ' · REVIEWED' : ''}', style: VText.m(10)),
+            Text('DAILY STORE', style: VText.d(small ? 24 : 32, weight: FontWeight.w900)),
+          ])),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('RESETS IN', style: VText.m(9)),
+            Text(resetCountdown(), style: VText.d(small ? 18 : 22, color: VColors.red, weight: FontWeight.w800)),
+          ]),
+          PopupMenuButton<int>(
+            tooltip: 'Rules, phases and history',
+            icon: const Icon(Icons.tune),
+            onSelected: (v) => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => v == 0 ? const StrategyScreen() : v == 1 ? const StrategyScreen(initialTab: 4) : const StoreHistoryScreen())),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 0, child: ListTile(dense: true, leading: Icon(Icons.tune), title: Text('Purchase rules'))),
+              PopupMenuItem(value: 1, child: ListTile(dense: true, leading: Icon(Icons.flag_outlined), title: Text('Phases'))),
+              PopupMenuItem(value: 2, child: ListTile(dense: true, leading: Icon(Icons.history), title: Text('Purchase history'))),
+            ],
           ),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
+        const RiotStorePanel(),
+        _PresetPicker(),
+        Row(children: [
+          Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(10)),
+          const Spacer(),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: const [
+              ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), tooltip: 'Compact: every offer on one screen'),
+              ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'Detailed'),
+            ],
+            selected: {small},
+            onSelectionChanged: (v) => _setCompact(v.first),
+          ),
+        ]),
+        const SizedBox(height: 8),
         LayoutBuilder(builder: (c, box) {
-          final cols = box.maxWidth > 900 ? 4 : box.maxWidth > 560 ? 2 : 1;
-          final w = (box.maxWidth - (cols - 1) * 10) / cols;
-          return Wrap(spacing: 10, runSpacing: 10, children: [
-            for (var i = 0; i < slots.length; i++) SizedBox(width: w, child: _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length)),
+          final cols = small ? (box.maxWidth > 900 ? 4 : 2) : (box.maxWidth > 900 ? 4 : box.maxWidth > 560 ? 2 : 1);
+          final gap = small ? 8.0 : 10.0;
+          final w = (box.maxWidth - (cols - 1) * gap) / cols;
+          return Wrap(spacing: gap, runSpacing: gap, children: [
+            for (var i = 0; i < slots.length; i++) SizedBox(width: w, child: _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small)),
           ]);
         }),
         const SizedBox(height: 10),
@@ -123,8 +162,9 @@ class _PresetPicker extends StatelessWidget {
 }
 
 class _Slot extends StatelessWidget {
-  const _Slot({required this.index, required this.id, required this.rec, required this.count});
+  const _Slot({required this.index, required this.id, required this.rec, required this.count, this.compact = false});
   final int index, count;
+  final bool compact;
   final String id;
   final Recommendation? rec;
 
@@ -175,6 +215,52 @@ class _Slot extends StatelessWidget {
           onPressed: onTap,
           icon: Icon(icon, size: 19, color: color ?? VColors.muted),
         );
+    if (compact) {
+      return SkinCard(
+        item: it,
+        height: 74,
+        price: priceLabel(d, it),
+        badge: rec == null ? null : Badge2(rec!.label, Color(rec!.color), small: true),
+        wanted: wished || d.priority.contains(id),
+        owned: owned,
+        onTap: () => showSkin(context, id),
+        footer: Row(children: [
+          Expanded(child: EditionChip(it, size: 10)),
+          SizedBox(
+            width: 30,
+            height: 30,
+            child: PopupMenuButton<String>(
+              padding: EdgeInsets.zero,
+              tooltip: 'Actions',
+              icon: const Icon(Icons.more_horiz, size: 18, color: VColors.muted),
+              onSelected: (v) {
+                switch (v) {
+                  case 'wish':
+                    d.toggle('wishlist', id);
+                  case 'sim':
+                    showSimulation(context, id);
+                  case 'buy':
+                    buyFromStore(context, id);
+                  case 'change':
+                    _pick(context);
+                  default:
+                    final items = d.storeSlots;
+                    items[index] = '';
+                    d.setTodayItems(items);
+                }
+              },
+              itemBuilder: (_) => [
+                if (!owned) PopupMenuItem(value: 'wish', child: Text(wished ? 'Remove from wishlist' : 'Add to wishlist')),
+                if (!owned) const PopupMenuItem(value: 'sim', child: Text('Simulate buy vs. skip')),
+                if (!owned) const PopupMenuItem(value: 'buy', child: Text('I bought this')),
+                const PopupMenuItem(value: 'change', child: Text('Change offer')),
+                const PopupMenuItem(value: 'clear', child: Text('Remove offer')),
+              ],
+            ),
+          ),
+        ]),
+      );
+    }
     return SkinCard(
       item: it,
       price: priceLabel(d, it),

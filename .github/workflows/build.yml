@@ -283,7 +283,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/VALOWISH-${v}-macOS.zip"
           cp -R "$APP" dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname "VALOWISH" -srcfolder dmg -ov -format UDZO "dist/VALOWISH-${v}-macOS.dmg"
+          for i in 1 2 3 4 5; do hdiutil create -volname "VALOWISH" -srcfolder dmg -ov -format UDZO "dist/VALOWISH-${v}-macOS.dmg" && break; echo "hdiutil busy, retrying ($i)"; sleep 10; done; test -f "dist/VALOWISH-${v}-macOS.dmg"
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:

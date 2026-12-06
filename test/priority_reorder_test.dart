@@ -1,0 +1,80 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:valowish/src/data/app_data.dart';
+import 'package:valowish/src/data/catalog.dart';
+import 'package:valowish/src/data/cloud.dart';
+import 'package:valowish/src/data/game_content.dart';
+import 'package:valowish/src/platform/updater.dart';
+import 'package:valowish/src/riot/riot_accounts.dart';
+import 'package:valowish/src/ui/collection_screen.dart';
+import 'package:valowish/src/ui/widgets.dart';
+
+Future<AppData> _pump(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues({});
+  tester.view.physicalSize = const Size(900, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final data = AppData();
+  for (final id in ['c', 'b', 'a']) {
+    data.toggle('wishlist', id);
+    data.toggle('priority', id);
+  }
+  expect(data.priority, ['a', 'b', 'c']);
+  await tester.pumpWidget(AppScope(
+    data: data,
+    catalog: Catalog(),
+    cloud: CloudSync(data),
+    cloudAvailable: false,
+    riot: RiotAccounts(),
+    updater: Updater(),
+    content: GameContent(),
+    child: const MaterialApp(home: Scaffold(body: CollectionScreen())),
+  ));
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.textContaining('PRIORITY'));
+  await tester.pump(const Duration(milliseconds: 300));
+  return data;
+}
+
+void main() {
+  testWidgets('dragging a Priority row down moves it', (tester) async {
+    final data = await _pump(tester);
+    final handles = find.byIcon(Icons.drag_handle);
+    expect(handles, findsNWidgets(3));
+    final rowHeight = tester.getCenter(handles.at(1)).dy - tester.getCenter(handles.at(0)).dy;
+    final g = await tester.startGesture(tester.getCenter(handles.at(0)));
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 10; i++) {
+      await g.moveBy(Offset(0, rowHeight * 1.2 / 10));
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(data.priority, ['b', 'a', 'c']);
+  });
+
+  testWidgets('dragging a Priority row up moves it', (tester) async {
+    final data = await _pump(tester);
+    final handles = find.byIcon(Icons.drag_handle);
+    final rowHeight = tester.getCenter(handles.at(1)).dy - tester.getCenter(handles.at(0)).dy;
+    final g = await tester.startGesture(tester.getCenter(handles.at(2)));
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 10; i++) {
+      await g.moveBy(Offset(0, -rowHeight * 2.2 / 10));
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(data.priority, ['c', 'a', 'b']);
+  });
+
+  testWidgets('the row menu moves a skin without dragging', (tester) async {
+    final data = await _pump(tester);
+    await tester.tap(find.byTooltip('Move').at(2));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Move to top').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(data.priority, ['c', 'a', 'b']);
+  });
+}
