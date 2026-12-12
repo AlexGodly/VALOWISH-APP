@@ -4,6 +4,7 @@
 // "Seen N times" lines on skin pages.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
@@ -15,7 +16,8 @@ class ShopDay {
   /// UTC day, yyyy-mm-dd (the store resets at 00:00 UTC).
   final String date;
   final List<String> daily, night, bundles, accessories;
-  /// 'app' (opened in VALOWISH) or 'auto' (background check at reset).
+  /// 'app' (opened in VALOWISH), 'auto' (background check at reset) or
+  /// 'restored' (rebuilt from your synced store purchase history).
   final String how;
   final DateTime? at;
 
@@ -68,23 +70,65 @@ class ShopHistory extends ChangeNotifier {
   }
 
   Future<void> _read(String puuid) async {
-    try {
-      final f = await _file(puuid);
-      var text = '';
-      if (await f.exists()) text = await f.readAsString();
-      // A half-written file from an older version: fall back to the backup.
-      final bak = File('${f.path}.bak');
-      if (text.trim().isEmpty && await bak.exists()) text = await bak.readAsString();
-      if (text.trim().isNotEmpty) {
+    final f = await _file(puuid);
+    Map<String, ShopDay>? parse(String text) {
+      if (text.trim().isEmpty) return null;
+      try {
         final list = jsonDecode(text) as List;
-        final read = {for (final j in list.whereType<Map>()) '${j['date']}': ShopDay.fromJson(j)};
-        // Keep anything recorded in memory meanwhile.
-        _byAccount[puuid] = {...read, ...?_byAccount[puuid]};
+        return {for (final j in list.whereType<Map>()) '${j['date']}': ShopDay.fromJson(j)};
+      } catch (_) {
+        return null;
       }
+    }
+
+    try {
+      final main = await f.exists() ? parse(await f.readAsString()) : null;
+      final bak = File('${f.path}.bak');
+      final backup = await bak.exists() ? parse(await bak.readAsString()) : null;
+      // Never trust a half-written file: take every day from both copies.
+      final read = {...?backup, ...?main};
+      if (main == null && await f.exists()) {
+        // Keep the unreadable file aside instead of writing over it.
+        try {
+          await f.copy('${f.path}.unreadable-${DateTime.now().millisecondsSinceEpoch}');
+        } catch (_) {}
+      }
+      // Keep anything recorded in memory meanwhile.
+      _byAccount[puuid] = {...read, ...?_byAccount[puuid]};
     } catch (e) {
       debugPrint('Shop history unreadable: $e');
     }
     notifyListeners();
+  }
+
+  /// Rebuilds missing days (and missing Night Market / accessories) from your
+  /// synced store purchase history (Store History → previous stores).
+  Future<int> backfill(String puuid, List<Map<String, dynamic>> checks) async {
+    if (puuid.isEmpty || checks.isEmpty) return 0;
+    await load(puuid);
+    final m = _byAccount.putIfAbsent(puuid, () => {});
+    List<String> ids(dynamic v) => [for (final x in (v as List? ?? const [])) x is Map ? '${x['id'] ?? ''}' : '$x'].where((x) => x.isNotEmpty).toList();
+    var added = 0;
+    for (final c in checks) {
+      final date = '${c['date'] ?? ''}';
+      final daily = ids(c['items']);
+      if (date.length != 10 || daily.isEmpty) continue;
+      final night = ids(c['night']), acc = ids(c['accessories']);
+      final old = m[date];
+      if (old == null) {
+        m[date] = ShopDay(date: date, daily: daily, night: night, accessories: acc, how: 'restored');
+        added++;
+      } else if ((old.night.isEmpty && night.isNotEmpty) || (old.accessories.isEmpty && acc.isNotEmpty)) {
+        m[date] = ShopDay(date: date, daily: old.daily, night: old.night.isEmpty ? night : old.night, bundles: old.bundles,
+            accessories: old.accessories.isEmpty ? acc : old.accessories, how: old.how, at: old.at);
+        added++;
+      }
+    }
+    if (added > 0) {
+      notifyListeners();
+      await _save(puuid);
+    }
+    return added;
   }
 
   /// Writes atomically (temp file, then rename) and one write at a time.
@@ -96,16 +140,26 @@ class ShopHistory extends ChangeNotifier {
         // The background check at reset runs separately and writes this file
         // too: merge what's on disk so neither side drops the other's days.
         final m = _byAccount[puuid]!;
+        for (final path in [f.path, '${f.path}.bak']) {
+          try {
+            final g = File(path);
+            if (await g.exists()) {
+              for (final j in (jsonDecode(await g.readAsString()) as List).whereType<Map>()) {
+                m.putIfAbsent('${j['date']}', () => ShopDay.fromJson(j));
+              }
+            }
+          } catch (_) {}
+        }
+        final body = jsonEncode([for (final d in m.values) d.toJson()]);
+        // The backup is only replaced by a file that reads back fine.
         try {
           if (await f.exists()) {
-            for (final j in (jsonDecode(await f.readAsString()) as List).whereType<Map>()) {
-              m.putIfAbsent('${j['date']}', () => ShopDay.fromJson(j));
-            }
+            jsonDecode(await f.readAsString());
+            await f.copy('${f.path}.bak');
           }
         } catch (_) {}
-        final body = jsonEncode([for (final d in m.values) d.toJson()]);
-        if (await f.exists()) await f.copy('${f.path}.bak');
-        final tmp = File('${f.path}.tmp');
+        // Each writer (the app, the background check) uses its own temp file.
+        final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}-${math.Random().nextInt(1 << 30)}.tmp');
         await tmp.writeAsString(body, flush: true);
         await tmp.rename(f.path);
       } catch (e) {

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 class RankRow extends StatelessWidget {
   const RankRow({
@@ -60,7 +61,7 @@ class RankRow extends StatelessWidget {
                 if (edition.isNotEmpty)
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     if (e != null && e.icon.isNotEmpty) ...[
-                      Image.network(e.icon, width: 13, height: 13, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      webImage(e.icon, width: 13, height: 13, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                       const SizedBox(width: 4),
                     ],
                     Text(edition.toUpperCase(), style: VText.m(10, color: e == null ? VColors.muted : Color(e.color))),

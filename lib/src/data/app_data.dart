@@ -589,6 +589,18 @@ class AppData extends ChangeNotifier {
 
   void setTodayItems(List<String> items) => _updateToday({'items': items, 'slots': items.length, 'reviewed': null});
 
+  /// Today's Night Market and accessories, kept with the day in your store
+  /// purchase history (synced): [{id, price, was?, off?}] and [{id, kc}].
+  void setTodayExtras({List<Map<String, dynamic>>? night, List<Map<String, dynamic>>? accessories}) {
+    final t = todayCheck;
+    if (t == null) return;
+    final patch = <String, dynamic>{
+      if (night != null && night.isNotEmpty && jsonEncode(t['night']) != jsonEncode(night)) 'night': night,
+      if (accessories != null && accessories.isNotEmpty && jsonEncode(t['accessories']) != jsonEncode(accessories)) 'accessories': accessories,
+    };
+    if (patch.isNotEmpty) _updateToday(patch);
+  }
+
   void markReviewed(Map<String, String> recs, String presetName) {
     final t = todayCheck;
     if (t?['reviewed'] != null) {
@@ -627,7 +639,9 @@ class AppData extends ChangeNotifier {
   }
 
   /// Marks owned, updates lists and VP, and keeps a record you can undo later.
-  void confirmPurchase(String id, String name, num price, {String storeDate = '', Map<String, String>? recsBefore}) {
+  /// [kc]: bought with Kingdom Credits (accessories): no VP is taken.
+  void confirmPurchase(String id, String name, num price, {String storeDate = '', Map<String, String>? recsBefore, num kc = 0, String source = ''}) {
+
     if (owned.contains(id)) return;
     if (storeDate.isNotEmpty && storeDate == todayUtc() && recsBefore != null && todayCheck != null) {
       final prefs = asMap(db['preferences']);
@@ -645,23 +659,27 @@ class AppData extends ChangeNotifier {
     final rec = {
       'id': eng.uid(), 'itemId': id, 'name': name, 'price': price, 'date': now, 'storeDate': storeDate,
       'prev': {'wish': wishlist.contains(id), 'prio': priority.indexOf(id)}, 'logged': false,
+      if (kc > 0) 'currency': 'kc',
+      if (source.isNotEmpty) 'source': source,
     };
+    if (kc > 0) rec['price'] = kc;
     final p = priority.where((x) => x != id).toList();
     db['owned'] = [id, ...owned];
     db['wishlist'] = wishlist.where((x) => x != id).toList();
     db['priority'] = p;
     db['priorityViews'] = _cleanViews(p);
-    db['vp'] = math.max<num>(0, vp - price);
+    // Kingdom Credits purchases don't touch your VP.
+    if (kc <= 0) db['vp'] = math.max<num>(0, vp - price);
     db['acquired'] = {...asMap(db['acquired']), id: now};
     db['purchases'] = [rec, ...(db['purchases'] as List)];
     _history('Purchased $name', 'bought', id);
     save();
   }
 
-  void logOwnedPurchase(String id, String name, num price, String storeDate) {
+  void logOwnedPurchase(String id, String name, num price, String storeDate, {num kc = 0, String source = ''}) {
     db['purchases'] = [
-      {'id': eng.uid(), 'itemId': id, 'name': name, 'price': price, 'date': DateTime.now().toUtc().toIso8601String(),
-        'storeDate': storeDate, 'prev': null, 'logged': true},
+      {'id': eng.uid(), 'itemId': id, 'name': name, 'price': kc > 0 ? kc : price, 'date': DateTime.now().toUtc().toIso8601String(),
+        'storeDate': storeDate, 'prev': null, 'logged': true, if (kc > 0) 'currency': 'kc', if (source.isNotEmpty) 'source': source},
       ...(db['purchases'] as List),
     ];
     save();
@@ -688,7 +706,7 @@ class AppData extends ChangeNotifier {
     if (prev['wish'] == true && !wishlist.contains(id)) db['wishlist'] = [...wishlist, id];
     db['priority'] = p;
     db['priorityViews'] = _cleanViews(p);
-    db['vp'] = vp + ((r['price'] as num?) ?? 0);
+    if (r['currency'] != 'kc') db['vp'] = vp + ((r['price'] as num?) ?? 0);
     db['acquired'] = acq;
     _history('Purchase undone: ${r['name']}', 'change', id);
     save();

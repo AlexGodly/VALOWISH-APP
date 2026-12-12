@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -337,6 +338,20 @@ class RiotAccounts extends ChangeNotifier {
       }
       if (ids.isNotEmpty) {
         if (!listEquals(ids, data.storeSlots.where((x) => x.isNotEmpty).toList())) data.setTodayItems(ids);
+        // The Night Market and accessories go with the day in your synced store purchase history.
+        data.setTodayExtras(
+          night: [
+            for (final o in s.nightMarket)
+              if (catalog.skinForLevel(o.itemId) != null)
+                {'id': catalog.skinForLevel(o.itemId), 'price': o.discountedCost ?? o.cost, 'was': o.cost, if (o.discountPercent != null) 'off': o.discountPercent},
+          ],
+          accessories: [
+            for (final o in s.accessories)
+              if (catalog.idForRiot(o.kind, o.item) != null) {'id': catalog.idForRiot(o.kind, o.item), 'kc': o.cost},
+          ],
+        );
+        // And the other way: days missing from Shop History come back from it.
+        if (data.profileId == a.puuid) unawaited(ShopHistory.instance.backfill(a.puuid, data.storeChecks));
       }
       if (useRealVp && wallet != null && data.vp != wallet!.vp) data.setVp(wallet!.vp);
       // A Riot profile's Locker is automatic: it follows the skins this account owns

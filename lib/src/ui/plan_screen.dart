@@ -337,22 +337,48 @@ class _AddedVp extends StatelessWidget {
     final cfg = CalcSettings.of(d);
     final best = packPlans(cfg.packs, added);
     final perVp = cfg.packs.map((p) => p.price / p.vp).reduce(math.min);
+    final plan = best.isEmpty ? null : best.first;
+    final packs = plan == null
+        ? ''
+        : (plan.counts.entries.toList()..sort((a, b) => cfg.packs[b.key].vp.compareTo(cfg.packs[a.key].vp)))
+            .map((e) => '${e.value} × ${fmt(cfg.packs[e.key].vp)}')
+            .join(' + ');
+    final leftOver = plan == null ? 0 : plan.vp - added;
+    Widget big(String label, String value, Color color, {String? sub}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: VText.m(9)),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: VText.d(28, color: color, weight: FontWeight.w900))),
+          if (sub != null) Text(sub, style: VText.m(9, color: VColors.muted)),
+        ]);
     return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: VColors.violet.withValues(alpha: 0.10), border: Border.all(color: VColors.violet.withValues(alpha: 0.5))),
-      child: Row(children: [
-        const Icon(Icons.add_card, color: VColors.violet),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('+${fmt(added)} VP ADDED TO YOUR ${fmt(real)} VP', style: VText.m(10, color: VColors.text)),
-          Text(best.isEmpty ? '≈ ${_money(added * perVp, cfg.currency)}' : 'You\'d pay ${_money(best.first.price, cfg.currency)} for ${fmt(best.first.vp)} VP in packs',
-              style: VText.b(14, weight: FontWeight.w800)),
-          Muted('≈ ${_money(added * perVp, cfg.currency)} at your best rate · prices from the calculator settings', size: 10),
-        ])),
-        FilledButton.tonalIcon(
+      decoration: ShapeDecoration(
+        shape: cutShape(cut: 14, side: BorderSide(color: VColors.violet.withValues(alpha: 0.6))),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColors.violet.withValues(alpha: 0.20), VColors.panel2]),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.add_card, color: VColors.violet, size: 18),
+          const SizedBox(width: 8),
+          Expanded(child: Text('VP ADDED FOR THIS SIMULATION', style: VText.m(10, color: VColors.text))),
+          Text('${fmt(real)} → ${fmt(simulated)} VP', style: VText.m(10, color: VColors.muted)),
+        ]),
+        const SizedBox(height: 10),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: big('ADDED', '+${fmt(added)} VP', VColors.violet, sub: 'on top of your ${fmt(real)} VP')),
+          Container(width: 1, height: 52, color: VColors.line, margin: const EdgeInsets.symmetric(horizontal: 12)),
+          Expanded(
+            child: big('YOU\'D PAY', plan == null ? '≈ ${_money(added * perVp, cfg.currency)}' : _money(plan.price, cfg.currency), VColors.gold,
+                sub: plan == null ? 'at your best rate' : '$packs VP${leftOver > 0 ? ' · ${fmt(leftOver)} VP extra' : ''}'),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text('≈ ${_money(added * perVp, cfg.currency)} at your best pack rate · prices from the VP Calculator settings (${cfg.currency})', style: VText.m(9, color: VColors.dim)),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: VColors.violet, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(42)),
           onPressed: () => planJump.value = (tab: 'calc', need: added),
-          icon: const Icon(Icons.calculate_outlined, size: 16),
-          label: const Text('CALCULATE'),
+          icon: const Icon(Icons.calculate_outlined, size: 18),
+          label: Text('CALCULATE ${fmt(added)} VP'),
         ),
       ]),
     );

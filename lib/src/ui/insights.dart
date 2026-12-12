@@ -13,6 +13,7 @@ import 'cosmetics.dart';
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 const kMilestones = [10, 25, 50, 75, 100];
 
@@ -152,7 +153,7 @@ class CompletionBar extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           if (icon.isNotEmpty) ...[
-            SizedBox(width: 46, height: 16, child: Image.network(icon, fit: BoxFit.contain, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            SizedBox(width: 46, height: 16, child: webImage(icon, fit: BoxFit.contain, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             const SizedBox(width: 8),
           ],
           Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(compact ? 10 : 11, color: VColors.text))),
@@ -313,7 +314,7 @@ class _CompletionSectionState extends State<CompletionSection> {
                 FilterChip(
                   label: Text(e == 'Unknown Edition' ? 'Unclassified' : e.replaceAll(RegExp(r'\s+Edition$', caseSensitive: false), '')),
                   selected: p.editions.contains(e),
-                  avatar: editionNamed(e) == null ? null : Image.network(editionNamed(e)!.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  avatar: editionNamed(e) == null ? null : webImage(editionNamed(e)!.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                   onSelected: (v) => p.save(d, editions: v ? [...p.editions, e] : p.editions.where((x) => x != e).toList()),
                 ),
             ]),

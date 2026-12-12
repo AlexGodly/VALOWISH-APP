@@ -13,6 +13,7 @@ import '../platform/updater.dart';
 import '../riot/riot_accounts.dart';
 import '../engine/engine.dart' show fmt;
 import 'theme.dart';
+import 'net_image.dart';
 
 /// Gives every screen the app's data, catalog and cloud sync. Any widget that
 /// reads it (AppScope.of) redraws when any of them changes, so nothing on screen
@@ -139,12 +140,25 @@ class Art extends StatelessWidget {
   final BoxFit fit;
   @override
   Widget build(BuildContext context) {
-    final fallback = SizedBox(height: height, child: Center(child: Text('NO ARTWORK', style: VText.m(10, color: VColors.dim))));
-    if (item.icon.isEmpty) return fallback;
+    final fallback = SizedBox(
+      height: height,
+      child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.image_not_supported_outlined, size: (height * 0.3).clamp(12, 28), color: VColors.dim),
+        if (height >= 50) Text('NO ARTWORK YET', style: VText.m(8, color: VColors.dim)),
+      ])),
+    );
+    // Other pictures of the same item, in case the main one can't be had (or
+    // is valorant-api's grey "X").
+    final others = [
+      for (final c in item.chromas.take(1)) c.render,
+      for (final l in item.levelInfo.take(1)) l.icon,
+      if (item.hero.isNotEmpty) item.hero,
+    ].where((u) => u.isNotEmpty && u != item.icon).toList();
+    if (item.icon.isEmpty && others.isEmpty) return fallback;
     return SizedBox(
       height: height,
       // Decoded at the size it's shown, not the full artwork: long lists stay light on memory.
-      child: Image.network(item.icon, fit: fit, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => fallback,
+      child: webImage(item.icon.isEmpty ? others.first : item.icon, fallbacks: item.icon.isEmpty ? others.skip(1).toList() : others, fit: fit, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => fallback,
           cacheHeight: (height * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 1024),
           loadingBuilder: (c, child, p) => p == null ? child : SizedBox(height: height, child: const Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))))),
     );
@@ -265,7 +279,7 @@ class CurrencyIcon extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         width: size,
         height: size,
-        child: Image.network(
+        child: webImage(
           currencyIconUrl(currency),
           width: size,
           height: size,

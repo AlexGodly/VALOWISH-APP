@@ -23,6 +23,7 @@ import '../data/store_prefs.dart';
 import 'store_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 class StoreTabs extends StatefulWidget {
   const StoreTabs({super.key});
@@ -204,7 +205,7 @@ class _EsportsTab extends StatelessWidget {
                 child: Stack(fit: StackFit.expand, children: [
                   Container(color: VColors.panel),
                   if ((b.hero.isNotEmpty ? b.hero : b.icon).isNotEmpty)
-                    Image.network(b.hero.isNotEmpty ? b.hero : b.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    webImage(b.hero.isNotEmpty ? b.hero : b.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                   const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                       colors: [Colors.transparent, Color(0xEE0F1419)], stops: [0.45, 1]))),
                   Positioned(left: 14, right: 14, bottom: 12, child: Row(children: [
@@ -327,7 +328,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
                 aspectRatio: 1.78,
                 child: item.icon.isEmpty
                     ? const ColoredBox(color: VColors.raised)
-                    : Image.network(item.icon, fit: BoxFit.cover, cacheWidth: 600, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    : webImage(item.icon, fit: BoxFit.cover, cacheWidth: 600, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
             ),
             const SizedBox(width: 12),
@@ -360,7 +361,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
             // The whole banner, like in the game (bundle art is about 16:9).
             aspectRatio: 1.78,
             child: Stack(fit: StackFit.expand, children: [
-              if (item.icon.isNotEmpty) Image.network(item.icon, fit: BoxFit.cover, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              if (item.icon.isNotEmpty) webImage(item.icon, fit: BoxFit.cover, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                   colors: [Color(0x00080B10), Color(0xE6080B10)]))),
               Positioned(
@@ -523,7 +524,6 @@ class _AccessoriesTab extends StatelessWidget {
               child: Wrap(spacing: 8, runSpacing: 6, children: [
                 TagChip('ALL ${fmt(total)} KC', color: VColors.gold),
                 if (sp.on('own.marks') && toBuy != total) TagChip('NOT OWNED ${fmt(toBuy)} KC', color: VColors.gold, filled: true),
-                if (tap) TagChip('REVEALED $revealed / ${keys.length}', color: VColors.red),
               ]),
             ),
           _ViewSwitch(
@@ -532,28 +532,17 @@ class _AccessoriesTab extends StatelessWidget {
               final w = MediaQuery.sizeOf(context).width;
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  if (tap)
-                    Expanded(child: Row(children: [
-                      for (final k in keys)
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          margin: const EdgeInsets.only(right: 5),
-                          width: sp.isRevealed(scope, k) ? 18 : 10,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: sp.isRevealed(scope, k) ? VColors.gold : VColors.line,
-                            boxShadow: sp.isRevealed(scope, k) ? [BoxShadow(color: VColors.gold.withValues(alpha: 0.6), blurRadius: 6)] : const [],
-                          ),
-                        ),
-                    ]))
-                  else
-                    const Expanded(child: Muted('Paid with Kingdom Credits.', size: 11)),
+                  const Expanded(child: Muted('Paid with Kingdom Credits.', size: 11)),
                   if (hidden)
                     _RevealAllButton(onPressed: () => revealAll(scope, keys))
                   else if (tap)
                     IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(scope)),
                   toggle,
                 ]),
+                if (tap) ...[
+                  const SizedBox(height: 8),
+                  RevealProgress(scope: scope, keys: keys, color: VColors.gold),
+                ],
                 const SizedBox(height: 10),
                 GridView.count(
                   crossAxisCount: compact ? (w >= 900 ? 4 : 2) : (w >= 900 ? 2 : 1),
@@ -668,19 +657,7 @@ class _NightMarketTabState extends State<_NightMarketTab> {
       _ViewSwitch(prefKey: 'valowish_nightmarket_compact', builder: (context, compact, toggle) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           if (!ended && sp.revealFor('night'))
-            Expanded(child: Row(children: [
-              for (final k in keys)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  margin: const EdgeInsets.only(right: 5),
-                  width: sp.isRevealed(scope, k) ? 18 : 10,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: sp.isRevealed(scope, k) ? VColors.violet : VColors.line,
-                    boxShadow: sp.isRevealed(scope, k) ? [BoxShadow(color: VColors.violet.withValues(alpha: 0.6), blurRadius: 6)] : const [],
-                  ),
-                ),
-            ]))
+            const Spacer()
           else
             Expanded(child: Muted(ended ? 'These were your offers. A new Night Market brings six new ones.' : 'Click to reveal is off (Store Experience).', size: 11)),
           if (hidden)
@@ -689,6 +666,10 @@ class _NightMarketTabState extends State<_NightMarketTab> {
             IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(scope)),
           toggle,
         ]),
+        if (!ended && sp.revealFor('night')) ...[
+          const SizedBox(height: 8),
+          RevealProgress(scope: scope, keys: keys, color: VColors.violet),
+        ],
         const SizedBox(height: 10),
         GridView.count(
           // Compact: all six offers on one phone screen (3 × 2).
@@ -846,4 +827,40 @@ class _ViewSwitch extends StatelessWidget {
           return builder(context, compact, toggle);
         },
       );
+}
+
+
+/// How many cards are revealed: one segment per card on its own line, with the count.
+class RevealProgress extends StatelessWidget {
+  const RevealProgress({super.key, required this.scope, required this.keys, required this.color});
+  final String scope;
+  final List<String> keys;
+  final Color color;
+  @override
+  Widget build(BuildContext context) {
+    final sp = StorePrefs.instance;
+    final n = keys.where((k) => sp.isRevealed(scope, k)).length;
+    return Row(children: [
+      Expanded(
+        child: Row(children: [
+          for (final (i, k) in keys.indexed) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: sp.isRevealed(scope, k) ? color : VColors.line,
+                  boxShadow: sp.isRevealed(scope, k) ? [BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 6)] : const [],
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
+      const SizedBox(width: 10),
+      Text('$n / ${keys.length} REVEALED', style: VText.m(10, color: n == keys.length ? color : VColors.muted)),
+    ]);
+  }
 }

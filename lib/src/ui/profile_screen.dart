@@ -454,7 +454,11 @@ class _CloudCardState extends State<CloudCard> {
         const Eyebrow('valowish cloud'),
         const SizedBox(height: 4),
         if (c.user != null) ...[
-          Text(c.username.isEmpty ? 'Signed in' : c.username, style: const TextStyle(fontWeight: FontWeight.w900)),
+          if (c.displayName.isNotEmpty) ...[
+            Text(c.displayName, style: VText.d(24, weight: FontWeight.w900)),
+            Text('@${c.username}', style: VText.m(11, color: VColors.text)),
+          ] else
+            Text(c.username.isEmpty ? 'Signed in' : c.username, style: const TextStyle(fontWeight: FontWeight.w900)),
           if (c.contactEmail.isNotEmpty) Text(c.contactEmail, style: VText.m(10)),
           const SizedBox(height: 4),
           Text(c.message, style: TextStyle(color: color, fontSize: 12)),
@@ -478,6 +482,7 @@ class _CloudCardState extends State<CloudCard> {
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final (label, title, hint, initial, fn) in [
+              (c.displayName.isEmpty ? 'SET NAME' : 'CHANGE NAME', 'YOUR NAME', 'Shown above your username, e.g. Alex (empty = none)', c.displayName, c.changeDisplayName),
               ('CHANGE USERNAME', 'NEW USERNAME', '3–20 letters, numbers, _ or .', c.username, c.changeUsername),
               (c.contactEmail.isEmpty ? 'ADD EMAIL' : 'CHANGE EMAIL', 'EMAIL (OPTIONAL)', 'Leave empty to remove it', c.contactEmail, c.changeContactEmail),
             ])

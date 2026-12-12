@@ -16,6 +16,7 @@ import 'skin_page.dart';
 import 'store_image.dart' show sharePicture;
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 class _Roll {
   _Roll(this.strat, this.modifiers, this.squad);
@@ -320,7 +321,7 @@ class _RollCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 color: roll.squad[i].$1 == null ? VColors.raised : agentColor(roll.squad[i].$1!),
-                child: roll.squad[i].$1 == null ? null : Image.network(roll.squad[i].$1!.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                child: roll.squad[i].$1 == null ? null : webImage(roll.squad[i].$1!.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
               const SizedBox(width: 8),
               Expanded(child: Text(roll.squad[i].$1?.name.toUpperCase() ?? 'ANY AGENT', maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -330,7 +331,7 @@ class _RollCard extends StatelessWidget {
                 height: 32,
                 child: roll.squad[i].$2 == null
                     ? null
-                    : Image.network(roll.squad[i].$2!.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    : webImage(roll.squad[i].$2!.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
               const SizedBox(width: 6),
               SizedBox(width: 70, child: Text(roll.squad[i].$2?.name.toUpperCase() ?? '', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
@@ -367,7 +368,7 @@ class _QuickResult extends StatelessWidget {
       return Panel(
         padding: EdgeInsets.zero,
         child: Row(children: [
-          Container(width: 90, height: 90, color: agentColor(a), child: Image.network(a.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+          Container(width: 90, height: 90, color: agentColor(a), child: webImage(a.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(a.name.toUpperCase(), style: VText.d(28, weight: FontWeight.w900)),
@@ -385,7 +386,7 @@ class _QuickResult extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 2.4,
           child: Stack(fit: StackFit.expand, children: [
-            Image.network(m.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
+            webImage(m.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                 colors: [Color(0x00080B10), Color(0xCC080B10)]))),
             Positioned(left: 14, bottom: 10, child: Text(m.name.toUpperCase(), style: VText.d(30, weight: FontWeight.w900))),

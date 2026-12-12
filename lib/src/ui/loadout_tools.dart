@@ -12,6 +12,7 @@ import 'cosmetics.dart' show itemColor;
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 /// True when this profile is a signed-in Riot account (loadouts can be read and applied).
 bool riotLoadoutReady(AppScope s) {
@@ -182,7 +183,7 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
                               final it = s.catalog.item(e[w.name]!);
                               final ch = it.chromas.where((c) => c.id == '${extras['${w.name}:chroma'] ?? ''}').firstOrNull;
                               return ch != null && ch.render.isNotEmpty
-                                  ? Image.network(ch.render, height: 36, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 36))
+                                  ? webImage(ch.render, height: 36, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 36))
                                   : Art(it, height: 36);
                             })),
                       Text(e[w.name] == null ? w.name.toUpperCase() : s.catalog.item(e[w.name]!).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8)),
@@ -330,7 +331,7 @@ class _LoadoutRandomizerState extends State<LoadoutRandomizer> {
                     SizedBox(width: 78, child: Text(w.name.toUpperCase(), style: VText.d(14, color: VColors.muted, weight: FontWeight.w800))),
                     SizedBox(width: 96, height: 36, child: it == null ? const Center(child: Muted('—')) : InkWell(onTap: () => openSkin(context, it.id), child: Builder(builder: (context) {
                       final ch = it.chromas.where((c) => c.id == picks['${w.name}:chroma']).firstOrNull;
-                      return ch != null && ch.render.isNotEmpty ? Image.network(ch.render, height: 36, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 36)) : Art(it, height: 36);
+                      return ch != null && ch.render.isNotEmpty ? webImage(ch.render, height: 36, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 36)) : Art(it, height: 36);
                     }))),
                     const SizedBox(width: 8),
                     Expanded(child: Text(it?.name ?? (ownedOnly ? 'None owned' : 'No match'), maxLines: 1, overflow: TextOverflow.ellipsis,

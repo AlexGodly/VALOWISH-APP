@@ -8,6 +8,7 @@ import 'profiles.dart';
 import 'riot_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 /// Live tab: who you're playing with and against, and who queued together,
 /// during agent select and in-game. Checks Riot every few seconds while open.
@@ -284,7 +285,7 @@ class _MapBanner extends StatelessWidget {
         height: 96,
         decoration: ShapeDecoration(
           shape: cutShape(cut: 14, side: const BorderSide(color: VColors.line)),
-          image: image.isEmpty ? null : DecorationImage(image: ResizeImage(NetworkImage(image), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.45),
+          image: image.isEmpty ? null : DecorationImage(image: ResizeImage(CachedNetImage(image), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.45),
           gradient: const LinearGradient(colors: [VColors.panel, VColors.panel2]),
         ),
         padding: const EdgeInsets.all(14),
@@ -356,7 +357,7 @@ class _PlayerRow extends StatelessWidget {
           height: 44,
           child: agent == null || agent.icon.isEmpty
               ? const Center(child: Icon(Icons.help_outline, color: VColors.dim))
-              : Opacity(opacity: player.locked ? 1 : 0.45, child: Image.network(agent.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+              : Opacity(opacity: player.locked ? 1 : 0.45, child: webImage(agent.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
         ),
         const SizedBox(width: 10),
         Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -378,7 +379,7 @@ class _PlayerRow extends StatelessWidget {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             SizedBox(width: 30, height: 30, child: rank == null || rank.icon.isEmpty || player.tier < 3
                 ? const SizedBox.shrink()
-                : Image.network(rank.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                : webImage(rank.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             Text(player.tier < 3 ? 'UNRANKED' : (rank?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
                 style: VText.m(7.5, spacing: 0.6, color: rank == null ? VColors.muted : Color(rank.color))),
           ]),

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:ota_update/ota_update.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,9 +25,15 @@ bool isNewerVersion(String tag, String current) {
   return false;
 }
 
-/// Checks GitHub for a newer VALOWISH release: on launch (at most every 12 hours)
-/// and from Settings. A newer one shows a banner and, once, a notification.
-class Updater extends ChangeNotifier {
+/// How often VALOWISH looks for a new version (minutes; 0 = as soon as it's out,
+/// which checks on every launch and every 15 minutes while open).
+const kUpdateEvery = [(0, 'As soon as it\'s out'), (60, 'Every hour'), (360, 'Every 6 hours'), (1440, 'Once a day'), (10080, 'Once a week')];
+
+/// Checks GitHub for a newer VALOWISH release: on launch, while VALOWISH is
+/// open (on your schedule) and from Settings. A newer version shows the
+/// update popup right away, and again on every launch and every check until
+/// you update (unless you turn the popup off), plus a notification once.
+class Updater extends ChangeNotifier with WidgetsBindingObserver {
   String latestTag = '', latestName = '', url = '', notes = '';
   /// Direct download for this platform (APK, Setup.exe, DMG, AppImage), if the release has one.
   String asset = '';
@@ -36,12 +44,53 @@ class Updater extends ChangeNotifier {
   String installError = '';
   SharedPreferences? _prefs;
 
-  /// Show the update popup once per launch for a version you haven't skipped.
-  bool popupShown = false;
-  bool get popupWanted => available && !popupShown && _prefs?.getString('update.skipped') != latestTag;
-  Future<void> skip() async {
-    await _prefs?.setString('update.skipped', latestTag);
+  /// The popup shows on launch and after each check that finds the update,
+  /// until you update. [popupOpen] keeps it from stacking.
+  bool popupShown = false, popupOpen = false;
+  bool get popupWanted => available && popupOn && !popupShown && !popupOpen;
+  Timer? _timer;
+  bool _autoStarted = false;
+
+  bool get popupOn => _prefs?.getBool('update.popup') ?? true;
+  bool get autoUpdate => _prefs?.getBool('update.auto') ?? false;
+  int get every => _prefs?.getInt('update.every') ?? 0;
+  DateTime? get lastChecked {
+    final v = _prefs?.getInt('update.checked') ?? 0;
+    return v == 0 ? null : DateTime.fromMillisecondsSinceEpoch(v);
+  }
+
+  Future<void> setOptions({bool? popup, bool? auto, int? everyMinutes}) async {
+    _prefs ??= await SharedPreferences.getInstance();
+    if (popup != null) await _prefs!.setBool('update.popup', popup);
+    if (auto != null) await _prefs!.setBool('update.auto', auto);
+    if (everyMinutes != null) await _prefs!.setInt('update.every', everyMinutes);
+    _schedule();
+    if (auto == true) _maybeAuto();
     notifyListeners();
+  }
+
+  Duration get _interval => Duration(minutes: every == 0 ? 15 : every);
+  bool get _due {
+    final last = lastChecked;
+    return every == 0 || last == null || DateTime.now().difference(last) >= _interval;
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = Timer.periodic(_interval, (_) => check(quiet: true));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _prefs != null && _due) check(quiet: true);
+  }
+
+  /// Auto update: Android downloads and opens the installer by itself; computers
+  /// download the installer. Once per launch.
+  void _maybeAuto() {
+    if (!available || !autoUpdate || _autoStarted || asset.isEmpty || kIsWeb) return;
+    _autoStarted = true;
+    if (Platform.isAndroid) installAndroid();
   }
 
   static String _assetFor(List assets) {
@@ -102,8 +151,13 @@ class Updater extends ChangeNotifier {
     notes = _prefs!.getString('update.notes') ?? '';
     asset = _prefs!.getString('update.asset') ?? '';
     notifyListeners();
-    final last = _prefs!.getInt('update.checked') ?? 0;
-    if (DateTime.now().millisecondsSinceEpoch - last > 12 * 3600000) await check(quiet: true);
+    WidgetsBinding.instance.addObserver(this);
+    _schedule();
+    if (_due) {
+      await check(quiet: true);
+    } else {
+      _maybeAuto();
+    }
   }
 
   Future<void> check({bool quiet = false}) async {
@@ -128,6 +182,9 @@ class Updater extends ChangeNotifier {
       await _prefs!.setString('update.url', url);
       await _prefs!.setInt('update.checked', DateTime.now().millisecondsSinceEpoch);
       message = available ? 'Newer version available: $latestName' : 'You have the latest version ($kAppVersionLabel).';
+      // Still not updated: the popup comes back.
+      if (available) popupShown = false;
+      _maybeAuto();
       if (available && _prefs!.getString('update.notified') != latestTag) {
         await _prefs!.setString('update.notified', latestTag);
         await AppNotifications.instance.show('update', 'VALOWISH update available', '$latestName is out. Open VALOWISH to get it.');

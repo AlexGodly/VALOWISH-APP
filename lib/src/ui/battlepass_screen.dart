@@ -12,6 +12,7 @@ import 'profiles.dart';
 import 'riot_screens.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 /// Battle Pass level, rewards and missions from your Riot account.
 class BattlePassScreen extends StatelessWidget {
@@ -181,7 +182,7 @@ class _PassChaptersState extends State<_PassChapters> {
                     Positioned.fill(
                       child: n.icon.isEmpty
                           ? Center(child: Text(n.extra.toUpperCase(), textAlign: TextAlign.center, style: VText.m(8, color: VColors.dim)))
-                          : Image.network(n.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                          : webImage(n.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                     ),
                     if (done) const Positioned(right: 0, top: 0, child: Icon(Icons.check_circle, size: 14, color: VColors.green)),
                   ]),
@@ -215,7 +216,7 @@ class _PassChaptersState extends State<_PassChapters> {
           height: 170,
           child: pickedName.icon.isEmpty
               ? Center(child: Text(pickedName.extra.toUpperCase(), style: VText.m(12, color: VColors.dim)))
-              : Image.network(pickedName.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              : webImage(pickedName.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         ),
         const SizedBox(height: 8),
         Text(pickedName.name, textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
@@ -334,7 +335,7 @@ class _AllRewards extends StatelessWidget {
                     height: 36,
                     child: n.icon.isEmpty
                         ? Center(child: Text('${i + 1}', style: VText.d(18, color: VColors.muted)))
-                        : Image.network(n.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        : webImage(n.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                   ),
                   title: Text(n.name, style: VText.b(13, weight: FontWeight.w600, color: done ? VColors.muted : VColors.text)),
                   subtitle: Text('LEVEL ${i + 1} · ${n.extra.toUpperCase()}${l.epilogue ? ' · EPILOGUE' : ''}', style: VText.m(10)),

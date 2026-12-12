@@ -310,7 +310,8 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
     final left = d.wishlist.where((i) => !d.owns(i) && !i.contains(':')).toList();
     num cost = 0;
     var unknown = 0;
-    int? rpMax = PriceBook.instance.rp.isEmpty ? null : 0;
+    var rpMax = 0;
+    final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
     final perWeapon = <String, int>{};
     for (final id in left) {
       final it = s.catalog.item(id);
@@ -321,7 +322,7 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
         cost += p;
       }
       if (it.weapon.isNotEmpty) perWeapon[it.weapon] = (perWeapon[it.weapon] ?? 0) + 1;
-      if (rpMax != null) rpMax += PriceBook.instance.rpToMax(it) ?? 0;
+      rpMax += PriceBook.instance.rpToMax(it, have: have) ?? 0;
     }
     final need = cost - d.vp;
     final top = perWeapon.entries.toList()..sort((a, b) => b.value.compareTo(a.value));

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
@@ -8,11 +11,14 @@ import '../data/store_prefs.dart';
 import 'activity_history.dart';
 import 'store_experience.dart';
 import '../platform/crash_log.dart';
+import '../platform/media_cache.dart';
 import '../platform/notifications.dart';
+import '../platform/updater.dart';
 import 'ingame_settings.dart';
 import 'profile_screen.dart' show AccountScreen;
 import 'alerts_screen.dart';
 import 'profiles.dart';
+import 'offline_screen.dart';
 import 'riot_screens.dart';
 import 'server_status_screen.dart';
 import 'theme.dart';
@@ -35,10 +41,10 @@ class SettingsScreen extends StatelessWidget {
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(s.cloud.user == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined, color: s.cloud.user == null ? VColors.amber : VColors.green),
-              title: Text(s.cloud.user == null ? 'Not logged in' : s.cloud.username, style: const TextStyle(fontWeight: FontWeight.w800)),
+              title: Text(s.cloud.user == null ? 'Not logged in' : (s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username), style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(s.cloud.user == null
                   ? 'Your data is only on this device. Log in or create a free account to keep it everywhere.'
-                  : 'Every profile, Riot accounts included, is kept in the cloud.'),
+                  : '${s.cloud.displayName.isNotEmpty ? '@${s.cloud.username}\n' : ''}Every profile, Riot accounts included, is kept in the cloud.'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
             ),
@@ -206,8 +212,35 @@ class SettingsScreen extends StatelessWidget {
                   label: Text('DOWNLOAD ${s.updater.latestName.toUpperCase()}'),
                 ),
               ),
-            const SizedBox(height: 4),
-            const Muted('VALOWISH checks for a new version when it opens (at most every 12 hours).', size: 11),
+            const SizedBox(height: 6),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: s.updater.popupOn,
+              onChanged: (v) => s.updater.setOptions(popup: v),
+              title: const Text('Update popup', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Shows as soon as a new version is out, and again on every launch and check until you update', style: TextStyle(fontSize: 11, color: VColors.muted)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: s.updater.autoUpdate,
+              onChanged: (v) => s.updater.setOptions(auto: v),
+              title: const Text('Update automatically', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(!kIsWeb && Platform.isAndroid
+                  ? 'Downloads the new version by itself and opens the installer (Android asks you to confirm the install)'
+                  : 'On this device the popup takes you to the download; automatic install works on Android', style: const TextStyle(fontSize: 11, color: VColors.muted)),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Check for updates', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final o in kUpdateEvery)
+                    ChoiceChip(label: Text(o.$2), selected: s.updater.every == o.$1, onSelected: (_) => s.updater.setOptions(everyMinutes: o.$1)),
+                ]),
+              ),
+            ),
+            Muted('Checks on every launch${s.updater.every == 0 ? ', and every 15 minutes while VALOWISH is open' : ' when it\'s due, and while VALOWISH is open'}.${s.updater.lastChecked == null ? '' : ' Last check: ${_clockOf(s.updater.lastChecked!)}.'}', size: 11),
           ])),
           const SizedBox(height: 16),
           const Eyebrow('notifications'),
@@ -266,6 +299,26 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           const SizedBox(height: 16),
+          const Eyebrow('offline'),
+          const SizedBox(height: 6),
+          Panel(
+            padding: EdgeInsets.zero,
+            child: ListenableBuilder(
+              listenable: MediaCache.instance,
+              builder: (context, _) {
+                final st = MediaCache.instance.stats;
+                return ListTile(
+                  leading: const Icon(Icons.offline_pin_outlined, color: VColors.red),
+                  title: const Text('Offline & storage', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(st == null ? 'Artwork and demo videos for offline use' : 'Artwork and videos kept on this device: ${formatBytes(st.total)}',
+                      style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openOfflineScreen(context),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
           const Eyebrow('valorant servers'),
           const SizedBox(height: 6),
           Panel(
@@ -310,6 +363,29 @@ class SettingsScreen extends StatelessWidget {
               OutlinedButton(onPressed: () => launchUrl(Uri.parse(kWebsiteUrl), mode: LaunchMode.externalApplication), child: const Text('OPEN WEBSITE')),
               OutlinedButton(onPressed: () => launchUrl(Uri.parse('$kRepoUrl/releases/latest'), mode: LaunchMode.externalApplication), child: const Text('LATEST RELEASE')),
             ]),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: ShapeDecoration(
+                shape: cutShape(cut: 12, side: BorderSide(color: const Color(0xFF29ABE0).withValues(alpha: 0.6))),
+                gradient: LinearGradient(colors: [const Color(0xFF29ABE0).withValues(alpha: 0.18), VColors.panel2]),
+              ),
+              child: Row(children: [
+                const Icon(Icons.local_cafe, color: Color(0xFF29ABE0), size: 30),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('SUPPORT VALOWISH', style: VText.d(18, weight: FontWeight.w900)),
+                  const Muted('VALOWISH is free. If it helps you, you can buy me a coffee on Ko-fi.', size: 11),
+                ])),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF29ABE0)),
+                  onPressed: () => launchUrl(Uri.parse('https://ko-fi.com/alexgodly'), mode: LaunchMode.externalApplication),
+                  icon: const Icon(Icons.favorite, size: 16),
+                  label: const Text('DONATE'),
+                ),
+              ]),
+            ),
           ])),
           const SizedBox(height: 16),
           const Panel(child: Muted('Your data is saved on this device and, when you log in (Profile), synced with the VALOWISH website account.', size: 11)),
@@ -388,4 +464,12 @@ class CrashReportsScreen extends StatelessWidget {
       },
     );
   }
+}
+
+
+String _clockOf(DateTime t) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  final now = DateTime.now();
+  final today = t.year == now.year && t.month == now.month && t.day == now.day;
+  return '${today ? 'today' : '${t.day}/${t.month}'} ${two(t.hour)}:${two(t.minute)}';
 }
