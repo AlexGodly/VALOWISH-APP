@@ -18,7 +18,7 @@ import 'theme.dart';
 import 'widgets.dart';
 
 /// Lists the actions can change; saved before every batch action for Undo.
-const _undoKeys = ['wishlist', 'owned', 'priority', 'favorites', 'priorityViews', 'tierLists', 'buyingPlans'];
+const _undoKeys = ['wishlist', 'owned', 'priority', 'favorites', 'priorityViews', 'tierLists', 'buyingPlans', 'loadouts'];
 
 Map<String, dynamic> _snapshot(AppData d) => {for (final k in _undoKeys) k: jsonDecode(jsonEncode(d.db[k]))};
 
@@ -286,6 +286,8 @@ Future<void> showItemActions(BuildContext context, Item it) {
             row(fav ? Icons.star : Icons.star_border, fav ? 'Remove from Favorites' : 'Add to Favorites', on: fav, () => d.toggle('favorites', it.id)),
             row(own ? Icons.check_circle : Icons.check_circle_outline, own ? 'Unmark owned' : 'Mark owned', on: own, enabled: !locked, () => d.toggle('owned', it.id)),
             row(Icons.leaderboard_outlined, 'Add to a tier list…', () => addToTierList(context, [it.id])),
+            if (it.kind == 'skins' && it.weapon.isNotEmpty) row(Icons.view_quilt_outlined, 'Put in a loadout…', () => addToLoadout(context, it)),
+            row(Icons.science_outlined, 'Add to a buying plan', () => d.addToPlan([it.id])),
             if (it.kind == 'skins') row(Icons.compare_arrows, 'Compare with…', () async {
               final other = await pickItems(context, title: 'COMPARE WITH', kinds: const ['skins'], max: 2);
               if (other != null && other.isNotEmpty && context.mounted) openCompare(context, [it.id, ...other]);
@@ -295,6 +297,28 @@ Future<void> showItemActions(BuildContext context, Item it) {
       );
     },
   );
+}
+
+/// Puts a skin on its weapon in one of your loadouts.
+Future<void> addToLoadout(BuildContext context, Item it) async {
+  final d = AppScope.of(context).data;
+  final lists = d.records('loadouts');
+  if (lists.isEmpty) {
+    showAppToast('Create a loadout first (Collection → Loadouts).');
+    return;
+  }
+  final id = await showModalBottomSheet<String>(
+    context: context,
+    builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      ListTile(title: Text('PUT ${it.name.toUpperCase()} IN…', style: VText.d(18, weight: FontWeight.w900))),
+      for (final l in lists) ListTile(leading: const Icon(Icons.view_quilt_outlined), title: Text('${l['name']}'), onTap: () => Navigator.pop(c, '${l['id']}')),
+    ])),
+  );
+  if (id == null) return;
+  undoable(d, '${it.name} is in the loadout', () => d.setRecords('loadouts', [
+        for (final l in lists)
+          if (l['id'] == id) {...l, 'items': {...asMap(l['items']), it.weapon: it.id}..remove('${it.weapon}:chroma')} else l,
+      ], 'Loadout updated'));
 }
 
 /// Puts items into a tier of one of your tier lists (or a new list).

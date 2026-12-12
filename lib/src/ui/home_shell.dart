@@ -197,7 +197,7 @@ class _HomeShellState extends State<HomeShell> {
             _Rail(index: index, onTap: _go, tabs: _tabs),
             Expanded(child: Column(children: [
               header,
-              Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1180), child: pages))),
+              Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
             ])),
           ]),
         ),

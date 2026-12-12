@@ -393,6 +393,18 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// Moves several Priority items together (keeping their order) so the first
+  /// one lands at [to] (0-based, counted in the list without them).
+  void movePriorityGroup(List<String> group, int to) {
+    final g = priority.where(group.contains).toList();
+    if (g.isEmpty) return;
+    final rest = priority.where((x) => !g.contains(x)).toList();
+    rest.insertAll(to.clamp(0, rest.length), g);
+    db['priority'] = rest;
+    _history('Priority reordered (${g.length})', 'priority', g.first);
+    save();
+  }
+
   void setName(String v) {
     db['name'] = v.trim().length > 40 ? v.trim().substring(0, 40) : v.trim();
     save();
