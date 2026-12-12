@@ -29,7 +29,10 @@ class StorePrefs extends ChangeNotifier {
     'reveal.hideTier': false,
     'reveal.oneByOne': false,
     'reveal.effects': true,
-    'reveal.sound': false,
+    'reveal.sound': true,
+    // Night Market tab: only while a Night Market is open (default), or always
+    // (then it shows the last one, waiting for the next).
+    'night.alwaysTab': false,
     // Wallet order in the top bar (vp, rp, kc).
     'wallet.order': 'vp,rp,kc',
     // Prices and ownership.

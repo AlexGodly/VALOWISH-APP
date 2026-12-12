@@ -5,12 +5,37 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 
 import '../data/catalog.dart';
 import '../data/store_prefs.dart';
 import 'cosmetics.dart';
 import 'theme.dart';
+
+/// Reveal sounds (generated, in assets/sounds), on by default; the switch is on
+/// the Store Experience page. Players are kept ready so the sound starts with the
+/// animation.
+class RevealSfx {
+  RevealSfx._();
+  static final RevealSfx instance = RevealSfx._();
+  final Map<String, AudioPlayer> _players = {};
+
+  Future<void> play(String name, {double volume = 0.8}) async {
+    if (!StorePrefs.instance.on('reveal.sound')) return;
+    try {
+      final p = _players.putIfAbsent(name, () => AudioPlayer()..setPlayerMode(PlayerMode.lowLatency));
+      await p.stop();
+      await p.setVolume(volume);
+      await p.play(AssetSource('sounds/$name.wav'));
+    } catch (_) {
+      // No audio device or the platform can't play it: the reveal still works.
+    }
+  }
+}
+
+/// Asks the cards of a store to turn over one after another ("Reveal all").
+final ValueNotifier<({String scope, List<String> keys, int stamp})?> revealRequest = ValueNotifier(null);
 
 class RevealCard extends StatefulWidget {
   const RevealCard({
@@ -44,23 +69,69 @@ class RevealCard extends StatefulWidget {
   State<RevealCard> createState() => _RevealCardState();
 }
 
-class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
+  /// The reveal itself.
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  /// The face-down card's idle life: light sweep, twinkles, emblem pulse.
+  late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600))..repeat();
+  Offset _tilt = Offset.zero;
+  bool _pressed = false;
+  bool _flipSound = false, _burstSound = false;
+  int _lastStamp = 0;
+
+  int get _tier => (widget.item.editionInfo?.rank ?? 1) + 1; // 1 Select … 5 Ultra
+
+  @override
+  void initState() {
+    super.initState();
+    revealRequest.addListener(_onRequest);
+    _c.addListener(_sounds);
+  }
 
   @override
   void dispose() {
+    revealRequest.removeListener(_onRequest);
     _c.dispose();
+    _idle.dispose();
     super.dispose();
+  }
+
+  void _onRequest() {
+    final r = revealRequest.value;
+    if (r == null || r.stamp == _lastStamp || r.scope != widget.scope) return;
+    _lastStamp = r.stamp;
+    final i = r.keys.indexOf(widget.cardKey);
+    if (i < 0 || StorePrefs.instance.isRevealed(widget.scope, widget.cardKey)) return;
+    Future.delayed(Duration(milliseconds: 260 * i), () {
+      if (mounted) _open();
+    });
+  }
+
+  void _sounds() {
+    final t = _c.value;
+    if (!_flipSound && t >= 0.26) {
+      _flipSound = true;
+      RevealSfx.instance.play('reveal_flip', volume: 0.7);
+    }
+    if (!_burstSound && t >= 0.52) {
+      _burstSound = true;
+      RevealSfx.instance.play('reveal_burst_${_tier.clamp(1, 5)}');
+    }
   }
 
   void _open() {
     if (_c.isAnimating) return;
     final p = StorePrefs.instance;
-    if (p.on('reveal.sound')) SystemSound.play(SystemSoundType.click);
+    if (p.isRevealed(widget.scope, widget.cardKey)) return;
+    HapticFeedback.mediumImpact();
     if (!p.on('reveal.effects')) {
+      RevealSfx.instance.play('reveal_burst_${_tier.clamp(1, 5)}');
       p.reveal(widget.scope, [widget.cardKey]);
       return;
     }
+    RevealSfx.instance.play('reveal_tap', volume: 0.6);
+    _flipSound = false;
+    _burstSound = false;
     _c.forward(from: 0).whenComplete(() {
       p.reveal(widget.scope, [widget.cardKey]);
       if (mounted) _c.reset();
@@ -73,15 +144,15 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
       listenable: StorePrefs.instance,
       builder: (context, _) {
         final p = StorePrefs.instance;
-        if (p.isRevealed(widget.scope, widget.cardKey)) return afterglow(widget.item, widget.child, revealed: true);
+        if (p.isRevealed(widget.scope, widget.cardKey) && !_c.isAnimating) return afterglow(widget.item, widget.child, revealed: true);
         final tier = p.on('reveal.hideTier') ? null : widget.item.editionInfo;
         final glow = cardTheme(widget.item, night: widget.night, hideTier: tier == null);
         final q = widget.queue;
         final waiting = p.on('reveal.oneByOne') && q != null && q.takeWhile((k) => k != widget.cardKey).any((k) => !p.isRevealed(widget.scope, k));
-        if (waiting) return Opacity(opacity: 0.55, child: IgnorePointer(child: _back(glow, tier?.name ?? '', label: 'NEXT')));
-        if (p.revealMode(widget.night ? 'night' : 'daily') == 'scratch') {
-          return _Scratch(color: glow, night: widget.night, onDone: () {
-            if (p.on('reveal.sound')) SystemSound.play(SystemSoundType.click);
+        if (waiting) return IgnorePointer(child: _back(glow, tier?.name ?? '', locked: true));
+        if (p.revealMode(widget.night ? 'night' : 'daily') == 'scratch' && !_c.isAnimating) {
+          return _Scratch(color: glow, night: widget.night, tier: _tier, onDone: () {
+            RevealSfx.instance.play('reveal_burst_${_tier.clamp(1, 5)}');
             p.reveal(widget.scope, [widget.cardKey]);
           }, child: widget.child);
         }
@@ -89,95 +160,352 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
           animation: _c,
           builder: (context, _) {
             final t = _c.value;
-            // 0 – 0.25: lift; 0.25 – 0.75: half turn; 0.75 – 1: flash and settle.
-            final lift = t < 0.25 ? t / 0.25 : (t < 0.75 ? 1.0 : 1 - (t - 0.75) / 0.25);
-            final turn = t < 0.25 ? 0.0 : (t < 0.75 ? (t - 0.25) / 0.5 : 1.0);
-            final flash = t < 0.6 ? 0.0 : math.sin(((t - 0.6) / 0.4) * math.pi);
+            if (t == 0) return _hoverable(_back(glow, tier?.name ?? ''));
+            // 0 – .15 anticipation (shake, glow) · .15 – .28 lift · .28 – .58 turn
+            // · .52 – 1 burst: rays, shockwave, sparkles · .58 – 1 the front lands.
+            double seg(double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
+            final shake = t < 0.15 ? math.sin(seg(0, 0.15) * math.pi * 6) * (1 - seg(0, 0.15)) * 5 : 0.0;
+            final lift = Curves.easeOutCubic.transform(seg(0.12, 0.28)) * (1 - Curves.easeIn.transform(seg(0.6, 0.85)));
+            final turn = Curves.easeInOutCubic.transform(seg(0.28, 0.58));
             final front = turn > 0.5;
             final angle = front ? (1 - turn) * math.pi : turn * math.pi;
-            return Transform.translate(
-              offset: Offset(0, -10.0 * lift),
+            final land = front ? Curves.elasticOut.transform(seg(0.58, 1.0)) : 0.0;
+            final scale = front ? 1.12 - 0.12 * land : 1 + 0.06 * lift;
+            final burst = seg(0.52, 1.0);
+            final card = Transform.translate(
+              offset: Offset(shake, -14.0 * lift),
               child: Transform.scale(
-              scale: 1 + 0.04 * lift,
-              child: Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0012)
-                ..rotateY(angle),
-              child: Stack(fit: StackFit.passthrough, children: [
-                if (front) widget.child else _back(glow, tier?.name ?? ''),
-                if (flash > 0)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: RadialGradient(colors: [glow.withValues(alpha: 0.55 * flash), glow.withValues(alpha: 0)]),
-                        ),
-                      ),
-                    ),
-                  ),
-              ]),
-            )));
+                scale: scale,
+                child: Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0014)
+                    ..rotateY(angle),
+                  child: front
+                      ? Stack(fit: StackFit.passthrough, children: [
+                          widget.child,
+                          // A sweep of light across the new card.
+                          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ShinePainter(seg(0.66, 0.95), Colors.white)))),
+                        ])
+                      : _back(glow, tier?.name ?? '', charge: seg(0, 0.28)),
+                ),
+              ),
+            );
+            return Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+              if (burst > 0) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _RaysPainter(burst, glow, _tier)))),
+              card,
+              if (burst > 0) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _BurstPainter(burst, glow, _tier, widget.cardKey.hashCode)))),
+            ]);
           },
         );
       },
     );
   }
 
-  Widget _back(Color glow, String tierName, {String? label}) {
-    final sky = widget.night ? const [Color(0xFF3A1F5C), Color(0xFF120B22)] : const [Color(0xFF2A1F2E), Color(0xFF0F1419)];
-    return GestureDetector(
-      onTap: _open,
-      child: Container(
-        constraints: BoxConstraints(minHeight: widget.minHeight),
-        decoration: ShapeDecoration(
-          shape: cutShape(cut: 12, side: BorderSide(color: glow.withValues(alpha: 0.8), width: 1.4)),
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: sky),
-          shadows: [BoxShadow(color: glow.withValues(alpha: 0.25), blurRadius: 18)],
-        ),
-        child: Stack(children: [
-          // Lanterns / stars along the top, like the game's market sky.
-          if (StorePrefs.instance.get<String>('card.flair') != 'none')
-            Positioned(
-              left: 0, right: 0, top: 10,
-              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                for (var i = 0; i < 5; i++)
-                  Icon(widget.night ? Icons.light : Icons.star_rounded, size: 12, color: const Color(0xFFFFC47A).withValues(alpha: 0.75)),
-              ]),
-            ),
-          if (StorePrefs.instance.get<String>('card.flair') == 'sparkle')
-            for (final (x, y, sz) in const [(0.12, 0.35, 14.0), (0.85, 0.3, 10.0), (0.2, 0.78, 9.0), (0.8, 0.72, 13.0), (0.5, 0.9, 8.0)])
-              Positioned.fill(
-                child: Align(alignment: Alignment(x * 2 - 1, y * 2 - 1), child: Icon(Icons.auto_awesome, size: sz, color: glow.withValues(alpha: 0.8))),
-              ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 22),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: glow.withValues(alpha: 0.18),
-                    border: Border.all(color: glow, width: 2),
-                    boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.5), blurRadius: 16)],
-                  ),
-                  child: Icon(widget.night ? Icons.nightlight_round : Icons.auto_awesome, color: glow, size: 26),
-                ),
-                const SizedBox(height: 10),
-                Text(label ?? widget.label, style: VText.m(10, color: VColors.text, spacing: 1.2)),
-                if (tierName.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(tierName.toUpperCase(), style: VText.m(9, color: glow)),
-                ],
-              ]),
+  /// Tilts toward the mouse and presses down on touch.
+  Widget _hoverable(Widget child) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onHover: (e) {
+          final size = context.size;
+          if (size == null || size.isEmpty) return;
+          setState(() => _tilt = Offset(e.localPosition.dx / size.width - 0.5, e.localPosition.dy / size.height - 0.5));
+        },
+        onExit: (_) => setState(() => _tilt = Offset.zero),
+        child: GestureDetector(
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTap: _open,
+          child: AnimatedScale(
+            scale: _pressed ? 0.96 : 1,
+            duration: const Duration(milliseconds: 120),
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.0012)
+                ..rotateX(-_tilt.dy * 0.18)
+                ..rotateY(_tilt.dx * 0.18),
+              child: child,
             ),
           ),
-        ]),
-      ),
+        ),
+      );
+
+  Widget _back(Color glow, String tierName, {bool locked = false, double charge = 0}) {
+    final flair = StorePrefs.instance.get<String>('card.flair');
+    return AnimatedBuilder(
+      animation: _idle,
+      builder: (context, _) {
+        final t = _idle.value;
+        final pulse = 0.5 + 0.5 * math.sin(t * math.pi * 2);
+        return Container(
+          constraints: BoxConstraints(minHeight: widget.minHeight),
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 12, side: BorderSide(color: glow.withValues(alpha: locked ? 0.35 : 0.7 + 0.3 * charge), width: 1.5)),
+            shadows: locked ? const [] : [BoxShadow(color: glow.withValues(alpha: 0.18 + 0.15 * pulse + 0.45 * charge), blurRadius: 18 + 22 * charge, spreadRadius: 1)],
+          ),
+          child: ClipPath(
+            clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
+            child: Stack(fit: StackFit.passthrough, children: [
+              Positioned.fill(child: CustomPaint(painter: _BackPainter(t: t, glow: glow, night: widget.night, sparkle: flair != 'none', extra: flair == 'sparkle', charge: charge, dim: locked))),
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    // The emblem: a diamond frame with the VALOWISH mark, breathing.
+                    SizedBox(
+                      width: 78,
+                      height: 78,
+                      child: Stack(alignment: Alignment.center, children: [
+                        Transform.rotate(
+                          angle: math.pi / 4 + t * math.pi * 2 * 0.05,
+                          child: Container(
+                            width: 52 + 4 * pulse + 10 * charge,
+                            height: 52 + 4 * pulse + 10 * charge,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: glow.withValues(alpha: 0.9), width: 1.6),
+                              gradient: RadialGradient(colors: [glow.withValues(alpha: 0.35 + 0.3 * charge), glow.withValues(alpha: 0.04)]),
+                              boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.35 + 0.25 * pulse + 0.4 * charge), blurRadius: 18 + 10 * pulse)],
+                            ),
+                          ),
+                        ),
+                        Transform.rotate(
+                          angle: math.pi / 4,
+                          child: Container(width: 66, height: 66, decoration: BoxDecoration(border: Border.all(color: glow.withValues(alpha: 0.25 + 0.2 * pulse), width: 1))),
+                        ),
+                        locked
+                            ? Icon(Icons.lock_outline, color: glow, size: 26)
+                            : widget.night
+                                ? Icon(Icons.nightlight_round, color: Colors.white.withValues(alpha: 0.95), size: 26)
+                                : Image.asset('assets/branding/valowish-mark-256.png', width: 30, height: 30, errorBuilder: (_, __, ___) => Icon(Icons.auto_awesome, color: glow)),
+                      ]),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (!locked) Opacity(opacity: 0.35 + 0.65 * pulse, child: Icon(Icons.chevron_right, size: 14, color: glow)),
+                      Text(locked ? 'NEXT' : widget.label, style: VText.m(10, color: VColors.text, spacing: 2)),
+                      if (!locked) Opacity(opacity: 0.35 + 0.65 * pulse, child: Icon(Icons.chevron_left, size: 14, color: glow)),
+                    ]),
+                    if (tierName.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: glow.withValues(alpha: 0.16), border: Border.all(color: glow.withValues(alpha: 0.7))),
+                        child: Text('${tierName.toUpperCase()} EDITION', style: VText.m(8, color: glow, spacing: 1.6)),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        );
+      },
     );
   }
+}
+
+/// The face-down card: sky, hex grid, twinkles, a moving light sweep and HUD corners.
+class _BackPainter extends CustomPainter {
+  _BackPainter({required this.t, required this.glow, required this.night, required this.sparkle, required this.extra, required this.charge, required this.dim});
+  final double t, charge;
+  final Color glow;
+  final bool night, sparkle, extra, dim;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final sky = night
+        ? [const Color(0xFF41205F), const Color(0xFF1B0F33), const Color(0xFF0B0716)]
+        : [Color.lerp(glow, const Color(0xFF0F1419), 0.72)!, const Color(0xFF141A22), const Color(0xFF0B0F14)];
+    canvas.drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: sky).createShader(r));
+    // Glow from the middle.
+    canvas.drawRect(r, Paint()..shader = RadialGradient(colors: [glow.withValues(alpha: 0.22 + 0.3 * charge), glow.withValues(alpha: 0)], radius: 0.75).createShader(r));
+    // Hex grid.
+    final hex = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.6
+      ..color = glow.withValues(alpha: 0.09);
+    const hs = 14.0;
+    for (var y = -hs; y < size.height + hs; y += hs * 1.5) {
+      final odd = ((y / (hs * 1.5)).round()).isOdd;
+      for (var x = -hs; x < size.width + hs; x += hs * 1.732) {
+        final cx = x + (odd ? hs * 0.866 : 0);
+        final path = Path();
+        for (var k = 0; k < 6; k++) {
+          final a = math.pi / 3 * k + math.pi / 6;
+          final pt = Offset(cx + hs * 0.55 * math.cos(a), y + hs * 0.55 * math.sin(a));
+          k == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
+        }
+        path.close();
+        canvas.drawPath(path, hex);
+      }
+    }
+    // Night: a moon and lanterns along the top, like the game's market sky.
+    if (night) {
+      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 11, Paint()..color = const Color(0xFFFFE6B0).withValues(alpha: 0.85));
+      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 22, Paint()..color = const Color(0xFFFFE6B0).withValues(alpha: 0.10));
+    }
+    // Twinkling sparkles.
+    if (sparkle) {
+      final rnd = math.Random(7);
+      final n = extra ? 26 : 14;
+      for (var i = 0; i < n; i++) {
+        final pos = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+        final phase = rnd.nextDouble();
+        final tw = (0.5 + 0.5 * math.sin((t + phase) * math.pi * 2 * (1 + i % 3))).clamp(0.0, 1.0);
+        final rad = (0.6 + rnd.nextDouble() * 1.4) * (0.4 + tw);
+        final c = (i % 4 == 0 ? Colors.white : (night ? const Color(0xFFFFD58A) : glow)).withValues(alpha: (dim ? 0.3 : 0.9) * tw);
+        _star(canvas, pos, rad * (extra ? 2.2 : 1.6), c);
+      }
+    }
+    // A diagonal light sweep that crosses every few seconds.
+    final sweep = ((t * 1.0) % 1.0) * 1.8 - 0.4;
+    final band = Rect.fromLTWH(size.width * sweep - size.width * 0.25, 0, size.width * 0.5, size.height);
+    canvas.save();
+    canvas.clipRect(r);
+    canvas.drawRect(
+      band,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: dim ? 0.02 : 0.07), Colors.white.withValues(alpha: 0)],
+        ).createShader(band),
+    );
+    canvas.restore();
+    // HUD corner brackets.
+    final hud = Paint()
+      ..color = glow.withValues(alpha: dim ? 0.35 : 0.85)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    const l = 14.0, m = 8.0;
+    for (final (x, y, dx, dy) in [(m, m, 1.0, 1.0), (size.width - m, m, -1.0, 1.0), (m, size.height - m, 1.0, -1.0), (size.width - m, size.height - m, -1.0, -1.0)]) {
+      canvas.drawLine(Offset(x, y), Offset(x + l * dx, y), hud);
+      canvas.drawLine(Offset(x, y), Offset(x, y + l * dy), hud);
+    }
+  }
+
+  static void _star(Canvas c, Offset p, double r, Color color) {
+    final paint = Paint()..color = color;
+    final path = Path()
+      ..moveTo(p.dx, p.dy - r * 2.2)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx + r * 2.2, p.dy)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + r * 2.2)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx - r * 2.2, p.dy)
+      ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - r * 2.2);
+    c.drawPath(path, paint);
+    c.drawCircle(p, r * 0.9, paint);
+  }
+
+  @override
+  bool shouldRepaint(_BackPainter o) => o.t != t || o.charge != charge || o.glow != glow;
+}
+
+/// Light rays and a shockwave ring behind the card as it lands.
+class _RaysPainter extends CustomPainter {
+  _RaysPainter(this.t, this.color, this.tier);
+  final double t;
+  final Color color;
+  final int tier;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final fade = (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8).clamp(0.0, 1.0);
+    final reach = size.longestSide * (0.6 + 0.5 * t) * (tier >= 4 ? 1.3 : 1.0);
+    final rays = 10 + tier * 2;
+    final rot = t * math.pi * 0.35;
+    final gold = tier >= 4 ? const Color(0xFFFFD866) : color;
+    for (var i = 0; i < rays; i++) {
+      final a = rot + i * math.pi * 2 / rays;
+      final w = 0.06 + 0.04 * (i % 2);
+      final path = Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(c.dx + reach * math.cos(a - w), c.dy + reach * math.sin(a - w))
+        ..lineTo(c.dx + reach * math.cos(a + w), c.dy + reach * math.sin(a + w))
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..shader = RadialGradient(colors: [gold.withValues(alpha: 0.42 * fade), gold.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: c, radius: reach)),
+      );
+    }
+    // Shockwave ring.
+    final ring = Curves.easeOutCubic.transform(t);
+    canvas.drawCircle(
+      c,
+      size.shortestSide * 0.3 + size.longestSide * 0.7 * ring,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 * (1 - ring) + 0.5
+        ..color = Colors.white.withValues(alpha: 0.55 * (1 - ring)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RaysPainter o) => o.t != t;
+}
+
+/// Sparkles bursting out of the card, falling and fading. More for higher tiers.
+class _BurstPainter extends CustomPainter {
+  _BurstPainter(this.t, this.color, this.tier, this.seed);
+  final double t;
+  final Color color;
+  final int tier, seed;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rnd = math.Random(seed);
+    final c = size.center(Offset.zero);
+    final n = 18 + tier * 8;
+    final gold = const Color(0xFFFFD866);
+    for (var i = 0; i < n; i++) {
+      final a = rnd.nextDouble() * math.pi * 2;
+      final speed = (0.35 + rnd.nextDouble() * 0.9) * size.longestSide * (tier >= 4 ? 0.9 : 0.7);
+      final life = 0.55 + rnd.nextDouble() * 0.45;
+      final lt = (t / life).clamp(0.0, 1.0);
+      if (lt >= 1) continue;
+      final e = Curves.easeOutCubic.transform(lt);
+      final pos = c + Offset(math.cos(a) * speed * e, math.sin(a) * speed * e + 60 * lt * lt);
+      final alpha = (1 - lt);
+      final pick = rnd.nextDouble();
+      final col = (pick < 0.3 ? Colors.white : pick < 0.55 && tier >= 3 ? gold : color).withValues(alpha: alpha);
+      final r = (1.2 + rnd.nextDouble() * 2.6) * (1 - 0.5 * lt);
+      if (i % 3 == 0) {
+        _BackPainter._star(canvas, pos, r, col);
+      } else {
+        canvas.drawCircle(pos, r, Paint()..color = col);
+        // A short trail.
+        canvas.drawLine(pos, pos - Offset(math.cos(a), math.sin(a)) * 8 * (1 - lt), Paint()
+          ..color = col.withValues(alpha: alpha * 0.5)
+          ..strokeWidth = r * 0.8);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BurstPainter o) => o.t != t;
+}
+
+/// A bright diagonal band crossing the card once.
+class _ShinePainter extends CustomPainter {
+  _ShinePainter(this.t, this.color);
+  final double t;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t <= 0 || t >= 1) return;
+    final x = size.width * (t * 1.6 - 0.3);
+    final band = Rect.fromLTWH(x - size.width * 0.2, 0, size.width * 0.4, size.height);
+    canvas.drawRect(
+      band,
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = LinearGradient(colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.28), color.withValues(alpha: 0)]).createShader(band),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ShinePainter o) => o.t != t;
 }
 
 /// The colour of a face-down card: its tier, or the theme picked on the
@@ -209,29 +537,47 @@ Widget afterglow(Item item, Widget child, {bool revealed = false}) {
   );
 }
 
-/// "Reveal all" for a store: turns every card over at once.
-void revealAll(String scope, Iterable<String> cards) => StorePrefs.instance.reveal(scope, cards);
+/// "Reveal all" for a store: the cards turn over one after another.
+void revealAll(String scope, Iterable<String> cards) {
+  final keys = cards.where((k) => !StorePrefs.instance.isRevealed(scope, k)).toList();
+  if (keys.isEmpty) return;
+  revealRequest.value = (scope: scope, keys: keys, stamp: DateTime.now().microsecondsSinceEpoch);
+}
 
-/// Scratch to reveal: rub the cover off; past half of it the card opens.
+/// Scratch to reveal: rub the cover off (with a scratch sound and sparks where
+/// you rub); past half of it the card opens with its burst.
 class _Scratch extends StatefulWidget {
-  const _Scratch({required this.color, required this.night, required this.onDone, required this.child});
+  const _Scratch({required this.color, required this.night, required this.tier, required this.onDone, required this.child});
   final Color color;
   final bool night;
+  final int tier;
   final VoidCallback onDone;
   final Widget child;
   @override
   State<_Scratch> createState() => _ScratchState();
 }
 
-class _ScratchState extends State<_Scratch> {
+class _ScratchState extends State<_Scratch> with SingleTickerProviderStateMixin {
   final List<Offset> _points = [];
   final Set<int> _cells = {};
   static const _grid = 12;
   bool _done = false;
+  DateTime _lastSound = DateTime(2000);
+  late final AnimationController _finish = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+
+  @override
+  void dispose() {
+    _finish.dispose();
+    super.dispose();
+  }
 
   void _rub(Offset p, Size size) {
     if (_done) return;
     setState(() => _points.add(p));
+    if (DateTime.now().difference(_lastSound).inMilliseconds > 110) {
+      _lastSound = DateTime.now();
+      RevealSfx.instance.play('reveal_scratch', volume: 0.5);
+    }
     final cx = (p.dx / size.width * _grid).floor(), cy = (p.dy / size.height * _grid).floor();
     for (var dx = -1; dx <= 1; dx++) {
       for (var dy = -1; dy <= 1; dy++) {
@@ -241,22 +587,32 @@ class _ScratchState extends State<_Scratch> {
     }
     if (_cells.length >= _grid * _grid * 0.5) {
       _done = true;
-      widget.onDone();
+      HapticFeedback.mediumImpact();
+      // The rest of the cover melts away with a burst, then the card is revealed.
+      _finish.forward().whenComplete(widget.onDone);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(children: [
-      widget.child,
-      Positioned.fill(
-        child: GestureDetector(
-          onPanStart: (d) => _rub(d.localPosition, context.size ?? const Size(200, 200)),
-          onPanUpdate: (d) => _rub(d.localPosition, context.size ?? const Size(200, 200)),
-          child: CustomPaint(painter: _CoverPainter(_points, widget.color, widget.night)),
+    return AnimatedBuilder(
+      animation: _finish,
+      builder: (context, _) => Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+        widget.child,
+        Positioned.fill(
+          child: Opacity(
+            opacity: 1 - _finish.value,
+            child: GestureDetector(
+              onPanStart: (d) => _rub(d.localPosition, context.size ?? const Size(200, 200)),
+              onPanUpdate: (d) => _rub(d.localPosition, context.size ?? const Size(200, 200)),
+              child: CustomPaint(painter: _CoverPainter(_points, widget.color, widget.night)),
+            ),
+          ),
         ),
-      ),
-    ]);
+        if (_finish.value > 0)
+          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _BurstPainter(_finish.value, widget.color, widget.tier, 11)))),
+      ]),
+    );
   }
 }
 
@@ -269,13 +625,23 @@ class _CoverPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
     canvas.saveLayer(r, Paint());
+    _BackPainter(t: 0.3, glow: color, night: night, sparkle: true, extra: false, charge: 0, dim: false).paint(canvas, size);
+    // A brushed-metal foil with the scratch label.
     canvas.drawRect(r, Paint()
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: night ? const [Color(0xFF3A1F5C), Color(0xFF120B22)] : [Color.lerp(color, Colors.black, 0.45)!, const Color(0xFF0F1419)],
+        colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0.02), Colors.white.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0.03)],
+        stops: const [0, 0.4, 0.6, 1],
       ).createShader(r));
-    final tp = TextPainter(text: TextSpan(text: 'SCRATCH', style: VText.m(11, color: Colors.white70, spacing: 2)), textDirection: TextDirection.ltr)..layout();
+    final tp = TextPainter(
+      text: TextSpan(children: [
+        TextSpan(text: '✦  SCRATCH  ✦\n', style: VText.m(12, color: Colors.white, spacing: 3)),
+        TextSpan(text: 'RUB TO REVEAL', style: VText.m(9, color: color)),
+      ]),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: size.width);
     tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
     final clear = Paint()
       ..blendMode = BlendMode.clear
@@ -286,6 +652,13 @@ class _CoverPainter extends CustomPainter {
       if (i > 0 && (points[i] - points[i - 1]).distance < 60) canvas.drawLine(points[i - 1], points[i], clear);
     }
     canvas.restore();
+    // Sparks along the freshest strokes.
+    final recent = points.length > 8 ? points.sublist(points.length - 8) : points;
+    for (final (i, p) in recent.indexed) {
+      final a = (i + 1) / recent.length;
+      _BackPainter._star(canvas, p + Offset(10 * math.sin(i * 2.3), 10 * math.cos(i * 1.7)), 1.6, Colors.white.withValues(alpha: 0.8 * a));
+      _BackPainter._star(canvas, p + Offset(-12 * math.cos(i * 1.1), 8 * math.sin(i * 2.9)), 1.2, color.withValues(alpha: 0.9 * a));
+    }
   }
 
   @override

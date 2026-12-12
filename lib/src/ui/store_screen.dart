@@ -17,6 +17,7 @@ import 'store_image.dart';
 import 'strategy_screen.dart';
 import 'ratings_view.dart';
 import 'reveal_card.dart';
+import 'store_tabs.dart' show revealAllButton;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -122,7 +123,7 @@ class _StoreScreenState extends State<StoreScreen> {
           ],
           const Spacer(),
           if (_revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id)))
-            TextButton(onPressed: () => sp.reveal(_revealScope(s)!, filled), child: const Text('REVEAL ALL'))
+            revealAllButton(() => revealAll(_revealScope(s)!, filled))
           else if (_revealScope(s) != null && filled.isNotEmpty)
             IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(_revealScope(s)!)),
           SegmentedButton<bool>(
