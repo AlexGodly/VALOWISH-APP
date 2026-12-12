@@ -61,6 +61,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   @override
   void initState() {
     super.initState();
+    collectionJump.addListener(_jump);
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => vaultLook = p.getBool('valowish_vault_look') ?? false);
     });
@@ -69,6 +70,19 @@ class _CollectionScreenState extends State<CollectionScreen> {
         if (mounted) setState(() => _prefs[t.$1] = p);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    collectionJump.removeListener(_jump);
+    super.dispose();
+  }
+
+  void _jump() {
+    final t = collectionJump.value;
+    if (t == null) return;
+    collectionJump.value = null;
+    if (_tabs.any((x) => x.$1 == t)) setState(() => tab = t);
   }
 
   void _setVaultLook(bool v) {

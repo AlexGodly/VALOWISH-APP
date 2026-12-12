@@ -13,6 +13,8 @@ import '../data/patch_notes.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart';
 import 'cosmetics.dart';
+import 'command_center.dart';
+import 'esports_screen.dart';
 import 'patch_notes_screen.dart';
 import 'skin_page.dart';
 import 'strat_roulette.dart';
@@ -184,6 +186,8 @@ class _SimpleHome extends StatelessWidget {
     s.catalog.ensure('buddies');
     final buddy = _pickOfDay(s.catalog.kind('buddies').where((b) => b.icon.isNotEmpty).toList(), 7);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const CommandCenter(),
+      const SizedBox(height: 22),
       _PictureTile(
         title: 'Weapons & Skins',
         height: 190,
@@ -453,6 +457,8 @@ class _DefaultHome extends StatelessWidget {
         );
     final weaponsByGroup = [for (final g in kWeaponGroups) ...dd.weapons.where((w) => w.category == g)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const CommandCenter(),
+      const SizedBox(height: 22),
       const SpotlightCard(),
       const SizedBox(height: 14),
       const _ExtrasRow(),
@@ -520,6 +526,8 @@ class _ExtrasRow extends StatelessWidget {
       const SizedBox(width: 10),
       card(Icons.article_outlined, 'PATCH NOTES', latest == null ? 'VALORANT updates' : 'latest ${latest.version}', VColors.gold,
           () => _push(context, const PatchNotesPage())),
+      const SizedBox(width: 10),
+      card(Icons.emoji_events_outlined, 'ESPORTS', 'teams and Champions', VColors.violet, () => openEsports(context)),
     ]);
   }
 }
