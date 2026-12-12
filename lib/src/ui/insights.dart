@@ -131,7 +131,7 @@ class MilestoneBadge extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: mini ? 6 : 8, vertical: mini ? 1 : 3),
       decoration: BoxDecoration(color: c.withValues(alpha: 0.16), border: Border.all(color: c), borderRadius: BorderRadius.circular(3)),
-      child: Text(reached == 100 ? (mini ? '★' : '★ COMPLETE') : (mini ? '$reached%' : '$reached% MILESTONE'), style: VText.m(mini ? 9 : 10, color: c, weight: FontWeight.w800)),
+      child: Text(reached == 100 ? (mini ? '★' : '★ COMPLETE') : (mini ? '$reached%' : '$reached% MILESTONE'), style: VText.m(mini ? 9 : 10, color: c)),
     );
   }
 }
@@ -155,7 +155,7 @@ class CompletionBar extends StatelessWidget {
             SizedBox(width: 46, height: 16, child: Image.network(icon, fit: BoxFit.contain, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             const SizedBox(width: 8),
           ],
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(compact ? 10 : 11, color: VColors.text, weight: FontWeight.w800))),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(compact ? 10 : 11, color: VColors.text))),
           Text('${fmt(owned)} / ${fmt(total)}', style: VText.m(10)),
           const SizedBox(width: 6),
           Text(pctLabel(owned, total), style: VText.d(compact ? 13 : 15, color: done ? VColors.gold : VColors.red)),

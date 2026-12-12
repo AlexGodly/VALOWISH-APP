@@ -2,6 +2,7 @@
 // website's home (stats, next acquisition, recent activity, completion).
 import 'package:flutter/material.dart';
 
+import '../data/bridge.dart';
 import '../engine/engine.dart' show fmt;
 import 'activity_history.dart';
 import 'insights.dart';
