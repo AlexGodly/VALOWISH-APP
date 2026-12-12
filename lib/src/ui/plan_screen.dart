@@ -116,6 +116,214 @@ class _PlanScreenState extends State<PlanScreen> {
   }
 }
 
+/// Quick-add VP for simulations: your preset amounts (edit them), plus any
+/// amount you type. Presets are saved in preferences.vpQuickAdd (synced with
+/// the website).
+const kVpQuickAddDefaults = [1000, 2500, 5000, 10000];
+
+List<num> vpQuickAdd(AppData d) {
+  final v = [for (final x in asList(asMap(d.db['preferences'])['vpQuickAdd'])) if (x is num && x > 0) x];
+  return v.isEmpty ? kVpQuickAddDefaults : v;
+}
+
+void setVpQuickAdd(AppData d, List<num>? values) {
+  final prefs = asMap(d.db['preferences']);
+  if (values == null) {
+    prefs.remove('vpQuickAdd');
+  } else {
+    prefs['vpQuickAdd'] = values;
+  }
+  d.db['preferences'] = prefs;
+  d.save();
+}
+
+class VpQuickAdd extends StatelessWidget {
+  const VpQuickAdd({super.key, required this.current, required this.onSet});
+  final num current;
+  final ValueChanged<num> onSet;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = AppScope.of(context).data;
+    final presets = vpQuickAdd(d);
+    return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      for (final add in presets) ActionChip(label: Text('+${fmt(add)}'), onPressed: () => onSet(current + add)),
+      ActionChip(
+        avatar: const Icon(Icons.edit_outlined, size: 16),
+        label: const Text('CUSTOM'),
+        onPressed: () async {
+          final r = await _askCustom(context, current);
+          if (r != null) onSet(r < 0 ? 0 : r);
+        },
+      ),
+      IconButton(
+        tooltip: 'Edit quick-add amounts',
+        visualDensity: VisualDensity.compact,
+        icon: const Icon(Icons.tune, size: 18),
+        onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const _QuickAddEditor()),
+      ),
+    ]);
+  }
+}
+
+/// Add or remove any amount of VP.
+Future<num?> _askCustom(BuildContext context, num current) {
+  final ctl = TextEditingController();
+  var minus = false;
+  return showDialog<num>(
+    context: context,
+    builder: (c) => StatefulBuilder(builder: (c, set) {
+      num? n() => num.tryParse(ctl.text.replaceAll(',', '').replaceAll(' ', ''));
+      final v = n();
+      final result = v == null ? null : (minus ? current - v : current + v);
+      return AlertDialog(
+        title: const Text('ADD CUSTOM VP'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SegmentedButton<bool>(
+            segments: const [ButtonSegment(value: false, label: Text('ADD'), icon: Icon(Icons.add)), ButtonSegment(value: true, label: Text('REMOVE'), icon: Icon(Icons.remove))],
+            selected: {minus},
+            onSelectionChanged: (x) => set(() => minus = x.first),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9, ]'))],
+            decoration: const InputDecoration(labelText: 'VP', hintText: 'e.g. 1375', suffixText: 'VP'),
+            onChanged: (_) => set(() {}),
+            onSubmitted: (_) => Navigator.pop(c, result),
+          ),
+          const SizedBox(height: 10),
+          Text(result == null ? 'Simulated now: ${fmt(current)} VP' : '${fmt(current)} → ${fmt(result < 0 ? 0 : result)} VP', style: VText.m(12, color: VColors.muted)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('CANCEL')),
+          FilledButton(onPressed: result == null ? null : () => Navigator.pop(c, result), child: Text(minus ? 'REMOVE' : 'ADD')),
+        ],
+      );
+    }),
+  );
+}
+
+/// Edit the quick-add presets: add, remove, reorder, reset.
+class _QuickAddEditor extends StatefulWidget {
+  const _QuickAddEditor();
+  @override
+  State<_QuickAddEditor> createState() => _QuickAddEditorState();
+}
+
+class _QuickAddEditorState extends State<_QuickAddEditor> {
+  late List<num> values;
+  final ctl = TextEditingController();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    values = [...vpQuickAdd(AppScope.of(context).data)];
+  }
+
+  void _save() => setVpQuickAdd(AppScope.of(context).data, [...values]);
+
+  void _add() {
+    final n = num.tryParse(ctl.text.replaceAll(',', '').replaceAll(' ', ''));
+    if (n == null || n <= 0) return;
+    if (values.contains(n)) {
+      toast(context, '${fmt(n)} is already there.');
+      return;
+    }
+    if (values.length >= 8) {
+      toast(context, 'Up to 8 amounts.');
+      return;
+    }
+    setState(() {
+      values.add(n);
+      ctl.clear();
+    });
+    _save();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = AppScope.of(context).data;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('QUICK-ADD AMOUNTS', style: VText.d(22, weight: FontWeight.w900)),
+        const Muted('The +VP buttons in the Priority plan and the Buying Simulator. Synced with the website.', size: 11),
+        const SizedBox(height: 10),
+        ReorderableListView(
+          shrinkWrap: true,
+          buildDefaultDragHandles: false,
+          physics: const NeverScrollableScrollPhysics(),
+          onReorder: (a, b) {
+            setState(() {
+              if (b > a) b--;
+              values.insert(b, values.removeAt(a));
+            });
+            _save();
+          },
+          children: [
+            for (final (i, v) in values.indexed)
+              ListTile(
+                key: ValueKey('q$v'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_indicator, color: VColors.muted)),
+                title: Text('+${fmt(v)} VP', style: VText.d(18, color: VColors.gold)),
+                trailing: IconButton(
+                  tooltip: 'Remove',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: values.length <= 1
+                      ? null
+                      : () {
+                          setState(() => values.removeAt(i));
+                          _save();
+                        },
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: ctl,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9, ]'))],
+              decoration: const InputDecoration(hintText: 'New amount, e.g. 1375', suffixText: 'VP', isDense: true),
+              onSubmitted: (_) => _add(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: const Text('ADD')),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          ActionChip(
+            avatar: const Icon(Icons.inventory_2_outlined, size: 16),
+            label: const Text('Use VP pack sizes'),
+            onPressed: () {
+              final packs = {for (final x in CalcSettings.of(d).packs) x.vp}.toList()..sort();
+              setState(() => values = <num>[...packs.take(8)]);
+              _save();
+            },
+          ),
+          ActionChip(
+            avatar: const Icon(Icons.restart_alt, size: 16),
+            label: const Text('Reset'),
+            onPressed: () {
+              setState(() => values = [...kVpQuickAddDefaults]);
+              setVpQuickAdd(d, null);
+            },
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+
 /// "+N VP added to your balance": what that costs in money, with a shortcut
 /// to the calculator. Used by the Priority plan and the Buying Simulator.
 class _AddedVp extends StatelessWidget {
@@ -232,10 +440,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
               ]),
             ]),
             const SizedBox(height: 6),
-            Wrap(spacing: 6, children: [
-              for (final add in const [1000, 2500, 5000, 10000])
-                ActionChip(label: Text('+${fmt(add)}'), onPressed: () => setState(() => simVp = vp + add)),
-            ]),
+            VpQuickAdd(current: vp, onSet: (n) => setState(() => simVp = n)),
             if (simVp != null && simVp! > real) ...[
               const SizedBox(height: 10),
               _AddedVp(real: real, simulated: simVp!),
@@ -1300,6 +1505,8 @@ class _SimulatorTab extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(child: StatTile(vpText(math.max(0, balance - total)), 'LEFT IF BOUGHT · $owned OWNED')),
         ]),
+        const SizedBox(height: 8),
+        VpQuickAdd(current: balance, onSet: (n) => savePlans([for (final x in plans) x['id'] == p['id'] ? {...x, 'balanceOverride': n} : x], 'Simulated balance ${fmt(n)} VP')),
         if (p['balanceOverride'] is num) ...[
           const SizedBox(height: 8),
           _AddedVp(real: _balance(s), simulated: balance),

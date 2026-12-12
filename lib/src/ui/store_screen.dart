@@ -17,6 +17,7 @@ import 'store_image.dart';
 import 'strategy_screen.dart';
 import 'ratings_view.dart';
 import 'reveal_card.dart';
+import 'server_status_screen.dart';
 import 'store_tabs.dart' show revealAllButton;
 import 'theme.dart';
 import 'widgets.dart';
@@ -77,6 +78,7 @@ class _StoreScreenState extends State<StoreScreen> {
             Text('RESETS IN', style: VText.m(9)),
             Text(resetCountdown(), style: VText.d(small ? 18 : 22, color: VColors.red, weight: FontWeight.w800)),
           ]),
+          const ServerStatusButton(),
           IconButton(
             tooltip: 'Share picture',
             icon: const Icon(Icons.add_photo_alternate_outlined),

@@ -6,6 +6,7 @@ import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
 import 'src/data/prices.dart';
 import 'src/data/store_prefs.dart';
+import 'src/platform/alerts.dart';
 import 'src/platform/crash_log.dart';
 import 'src/platform/notifications.dart';
 import 'src/platform/store_check.dart';
@@ -65,6 +66,8 @@ Future<void> main() async {
   try {
     await AppNotifications.instance.init().timeout(const Duration(seconds: 5));
   } catch (_) {}
+  await AccountAlerts.instance.load();
+  AccountAlerts.instance.markOpened();
   step(1, 'Ready');
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   updater.startup();
