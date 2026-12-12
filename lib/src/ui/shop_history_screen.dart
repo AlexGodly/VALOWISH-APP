@@ -12,6 +12,8 @@ import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+String _howLabel(String how) => switch (how) { 'auto' => 'AUTOMATIC', 'restored' => 'RESTORED', _ => 'OPENED IN THE APP' };
+
 const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const _short = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -84,6 +86,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
   String query = '';
   bool bigRecords = true;
   bool exporting = false;
+  bool _backfilled = false;
 
   @override
   void initState() {
@@ -111,7 +114,15 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
       listenable: ShopHistory.instance,
       builder: (context, _) => Live(builder: (context, s) {
         final a = riotLive(s) ? s.riot.active : null;
-        if (a != null) ShopHistory.instance.load(a.puuid);
+        if (a != null) {
+          ShopHistory.instance.load(a.puuid);
+          if (!_backfilled && s.data.profileId == a.puuid) {
+            _backfilled = true;
+            ShopHistory.instance.backfill(a.puuid, s.data.storeChecks).then((n) {
+              if (n > 0 && mounted) toast(context, '$n day${n == 1 ? '' : 's'} restored from your store purchase history');
+            });
+          }
+        }
         return Scaffold(
           appBar: AppBar(
             title: const Text('STORE HISTORY'),
@@ -186,7 +197,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-            for (final o in const [('all', 'ALL DAYS'), ('app', 'OPENED IN THE APP'), ('auto', 'AUTOMATIC')])
+            for (final o in const [('all', 'ALL DAYS'), ('app', 'OPENED IN THE APP'), ('auto', 'AUTOMATIC'), ('restored', 'RESTORED')])
               Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(o.$2), selected: source == o.$1, onSelected: (_) => setState(() => source = o.$1))),
             const Tooltip(
               message: 'Store Simulator days arrive with the Store Simulator. Everything here is your real store.',
@@ -202,7 +213,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
 
   /// The day passes the filters: source, wishes only and search.
   bool _keep(AppScope s, ShopDay d, Set<String> wish) {
-    if (source != 'all' && (source == 'auto') != (d.how == 'auto')) return false;
+    if (source != 'all' && source != d.how) return false;
     final ids = _ids(d);
     if (ids.isEmpty) return false;
     if (wishesOnly && !ids.any(wish.contains)) return false;
@@ -282,7 +293,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
     final dayPart = <Widget>[
       Row(children: [
         Expanded(child: Text('STORE ON ${niceDay(selected).toUpperCase()}', style: VText.d(18, weight: FontWeight.w900))),
-        if (day != null) TagChip(day.how == 'auto' ? 'AUTOMATIC' : 'OPENED IN THE APP', color: day.how == 'auto' ? VColors.green : VColors.muted),
+        if (day != null) TagChip(_howLabel(day.how), color: day.how == 'auto' ? VColors.green : day.how == 'restored' ? VColors.gold : VColors.muted),
       ]),
       const SizedBox(height: 8),
       if (day == null)
@@ -362,7 +373,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
             child: Row(children: [
               SizedBox(width: 92, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(niceDay(day.date).toUpperCase(), style: VText.m(10, color: VColors.text)),
-                Text(day.how == 'auto' ? 'AUTOMATIC' : 'IN THE APP', style: VText.m(8, color: day.how == 'auto' ? VColors.green : VColors.muted)),
+                Text(_howLabel(day.how), style: VText.m(8, color: day.how == 'auto' ? VColors.green : day.how == 'restored' ? VColors.gold : VColors.muted)),
                 if (day.night.isNotEmpty) Text('NIGHT MARKET', style: VText.m(8, color: VColors.violet)),
                 if (hit) Text('WISHLIST', style: VText.m(8, color: VColors.red)),
               ])),
@@ -481,7 +492,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
         subtitle: '$riotId · ${days.length} day${days.length == 1 ? '' : 's'}${wishesOnly ? ' · wishes only' : ''}${query.isEmpty ? '' : ' · "$query"'}',
         rows: [
           for (final d in days)
-            (niceDay(d.date), d.how == 'auto' ? 'Automatic' : 'In the app', [for (final id in _ids(d)) (s.catalog.item(id).known ? s.catalog.item(id).name : 'Unknown item', wish.contains(id))]),
+            (niceDay(d.date), d.how == 'auto' ? 'Automatic' : d.how == 'restored' ? 'Restored' : 'In the app', [for (final id in _ids(d)) (s.catalog.item(id).known ? s.catalog.item(id).name : 'Unknown item', wish.contains(id))]),
         ],
       );
       final msg = await saveOrSharePdf(bytes, 'VALOWISH-store-history-${utcDay(DateTime.now())}');

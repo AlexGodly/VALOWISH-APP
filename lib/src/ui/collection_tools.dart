@@ -15,6 +15,7 @@ import 'cosmetics.dart';
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 // ---------------------------------------------------------------- Goals
 
@@ -113,7 +114,7 @@ class BundleReservePanel extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(children: [
-                  SizedBox(width: 110, height: 52, child: b.icon.isEmpty ? const SizedBox.shrink() : Image.network(b.icon, fit: BoxFit.cover, cacheWidth: 400, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  SizedBox(width: 110, height: 52, child: b.icon.isEmpty ? const SizedBox.shrink() : webImage(b.icon, fit: BoxFit.cover, cacheWidth: 400, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(b.known ? b.name : '${r['name']}', style: VText.b(14, weight: FontWeight.w700)),
@@ -474,7 +475,7 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                                 ? const Center(child: Icon(Icons.add, color: VColors.dim))
                                 : Builder(builder: (context) {
                                     final ch = it.chromas.where((c) => c.id == '${items['${w.name}:chroma'] ?? ''}').firstOrNull;
-                                    return ch != null && ch.render.isNotEmpty ? Image.network(ch.render, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 40)) : Art(it, height: 40);
+                                    return ch != null && ch.render.isNotEmpty ? webImage(ch.render, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 40)) : Art(it, height: 40);
                                   })),
                             const SizedBox(width: 10),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -504,7 +505,7 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                                               ),
                                               child: ClipOval(child: ch.swatch.isEmpty
                                                   ? Center(child: Text('${ci + 1}', style: VText.m(9)))
-                                                  : Image.network(ch.swatch, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text('${ci + 1}', style: VText.m(9))))),
+                                                  : webImage(ch.swatch, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text('${ci + 1}', style: VText.m(9))))),
                                             ),
                                           ),
                                         ),
@@ -643,7 +644,6 @@ class VaultSummary extends StatelessWidget {
             vp: worth,
             rp: () {
               final s = AppScope.of(context);
-              if (PriceBook.instance.rp.isEmpty) return null;
               final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
               return items.fold<int>(0, (a, it) => a + (PriceBook.instance.rpToMax(it, have: have, variants: PriceBook.instance.rpVariants) ?? 0));
             }(),

@@ -4,6 +4,7 @@ import '../riot/riot_client.dart';
 import 'battlepass_screen.dart' show Bar;
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 /// Colors that mark players who queued together.
 const List<Color> kPartyColors = [Color(0xFFF2B33D), Color(0xFF4FD1E8), Color(0xFFB98CFF), Color(0xFF3FD18B), Color(0xFFFF7FBF), Color(0xFFFF8A3D)];
@@ -76,7 +77,7 @@ class _RankCard extends StatelessWidget {
       accent: color,
       padding: const EdgeInsets.all(16),
       child: Row(children: [
-        SizedBox(width: 84, height: 84, child: cur == null || cur.icon.isEmpty ? const SizedBox.shrink() : Image.network(cur.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+        SizedBox(width: 84, height: 84, child: cur == null || cur.icon.isEmpty ? const SizedBox.shrink() : webImage(cur.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('CURRENT RANK', style: VText.m(10)),
@@ -133,13 +134,13 @@ class _MatchRow extends StatelessWidget {
           height: 84,
           decoration: ShapeDecoration(
             shape: cutShape(cut: 10, side: BorderSide(color: color.withValues(alpha: 0.4))),
-            image: map != null && map.icon.isNotEmpty ? DecorationImage(image: ResizeImage(NetworkImage(map.icon), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.22) : null,
+            image: map != null && map.icon.isNotEmpty ? DecorationImage(image: ResizeImage(CachedNetImage(map.icon), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.22) : null,
             gradient: LinearGradient(colors: [color.withValues(alpha: 0.22), VColors.panel2.withValues(alpha: 0.9)]),
           ),
           child: Row(children: [
             Container(width: 4, color: color),
             const SizedBox(width: 10),
-            SizedBox(width: 48, height: 48, child: agent == null || agent.icon.isEmpty ? const SizedBox.shrink() : Image.network(agent.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            SizedBox(width: 48, height: 48, child: agent == null || agent.icon.isEmpty ? const SizedBox.shrink() : webImage(agent.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             const SizedBox(width: 10),
             Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -187,7 +188,7 @@ class MatchScreen extends StatelessWidget {
         if (map != null && map.extra.isNotEmpty)
           ClipPath(
             clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
-            child: SizedBox(height: 140, child: Image.network(map.extra, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            child: SizedBox(height: 140, child: webImage(map.extra, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
           ),
         const SizedBox(height: 12),
         Text('${queueName(match.queue)} · ${match.start.toLocal().toString().substring(0, 16)} · ${(match.lengthMs / 60000).round()} MIN', style: VText.m(11)),
@@ -237,7 +238,7 @@ class _TeamBlock extends StatelessWidget {
               const SizedBox(width: 8),
               SizedBox(width: 30, height: 30, child: Builder(builder: (_) {
                 final ag = s.content.named('agents', pl.agent);
-                return ag == null || ag.icon.isEmpty ? const SizedBox.shrink() : Image.network(ag.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+                return ag == null || ag.icon.isEmpty ? const SizedBox.shrink() : webImage(ag.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink());
               })),
               const SizedBox(width: 8),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -248,7 +249,7 @@ class _TeamBlock extends StatelessWidget {
               if (pl.tier > 2)
                 SizedBox(width: 24, height: 24, child: Builder(builder: (_) {
                   final rk = s.content.rank(pl.tier);
-                  return rk == null || rk.icon.isEmpty ? const SizedBox.shrink() : Image.network(rk.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+                  return rk == null || rk.icon.isEmpty ? const SizedBox.shrink() : webImage(rk.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink());
                 })),
               const SizedBox(width: 8),
               SizedBox(width: 64, child: Text('${pl.kills}/${pl.deaths}/${pl.assists}', textAlign: TextAlign.right, style: VText.d(15, weight: FontWeight.w700))),

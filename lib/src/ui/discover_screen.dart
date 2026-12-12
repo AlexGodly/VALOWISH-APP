@@ -22,6 +22,7 @@ import 'strat_roulette.dart';
 import 'theme.dart';
 import 'weapons_wishlist.dart' show WeaponWishlistPage;
 import 'widgets.dart';
+import 'net_image.dart';
 
 /// Default or Simple look, remembered on the device.
 class DiscoverLook {
@@ -195,7 +196,7 @@ class _SearchResults extends StatelessWidget {
             ]),
           ),
         );
-    Widget img(String url) => url.isEmpty ? const SizedBox.shrink() : Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    Widget img(String url) => url.isEmpty ? const SizedBox.shrink() : webImage(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (agents.isNotEmpty) ...[head('agents', agents.length), for (final a in agents) row(img(a.icon), a.name, a.role.toUpperCase(), () => _push(context, AgentPage(agent: a)))],
       if (maps.isNotEmpty) ...[head('maps', maps.length), for (final m in maps) row(img(m.listImage), m.name, '${m.callouts.length} CALLOUTS', () => _push(context, MapPage(map: m)))],
@@ -244,8 +245,8 @@ class _SimpleHome extends StatelessWidget {
         height: 190,
         onTap: () => _push(context, const WeaponsPage()),
         child: Stack(fit: StackFit.expand, children: [
-          if (bundle != null) Opacity(opacity: 0.55, child: Image.network(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-          if (vandal != null) Padding(padding: const EdgeInsets.all(26), child: Image.network(vandal.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+          if (bundle != null) Opacity(opacity: 0.55, child: webImage(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+          if (vandal != null) Padding(padding: const EdgeInsets.all(26), child: webImage(vandal.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
         ]),
       ),
       const SizedBox(height: 14),
@@ -255,14 +256,14 @@ class _SimpleHome extends StatelessWidget {
           onTap: () => _push(context, const AgentsPage()),
           child: agent == null
               ? const SizedBox.shrink()
-              : ColoredBox(color: agentColor(agent), child: Image.network(agent.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter,
+              : ColoredBox(color: agentColor(agent), child: webImage(agent.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink())),
         )),
         const SizedBox(width: 12),
         Expanded(child: _PictureTile(
           title: 'Maps',
           onTap: () => _push(context, const MapsPage()),
-          child: map == null ? const SizedBox.shrink() : Image.network(map.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          child: map == null ? const SizedBox.shrink() : webImage(map.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         )),
       ]),
       const SizedBox(height: 14),
@@ -270,13 +271,13 @@ class _SimpleHome extends StatelessWidget {
         Expanded(child: _PictureTile(
           title: 'Bundles',
           onTap: () => _push(context, const BundlesPage()),
-          child: bundle == null ? const SizedBox.shrink() : Image.network(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          child: bundle == null ? const SizedBox.shrink() : webImage(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
         )),
         const SizedBox(width: 12),
         Expanded(child: _PictureTile(
           title: 'Accessories',
           onTap: () => _push(context, const AccessoriesPage()),
-          child: buddy == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.all(22), child: Image.network(buddy.icon, fit: BoxFit.contain,
+          child: buddy == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.all(22), child: webImage(buddy.icon, fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => const SizedBox.shrink())),
         )),
       ]),
@@ -349,10 +350,10 @@ class _AgentOfTheDay extends StatelessWidget {
             height: 190,
             decoration: BoxDecoration(gradient: LinearGradient(colors: [agentColor(a), agentColor(a, 3)])),
             child: Stack(children: [
-              if (a.background.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.2, child: Image.network(a.background, fit: BoxFit.cover,
+              if (a.background.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.2, child: webImage(a.background, fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
               Positioned(right: 0, top: 0, bottom: 0, width: 200,
-                  child: Image.network(a.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  child: webImage(a.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
               Positioned(
                 left: 18, bottom: 16,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -373,7 +374,7 @@ class _AgentOfTheDay extends StatelessWidget {
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final ab in a.abilities.where((x) => x.icon.isNotEmpty).take(4))
           Expanded(child: Column(children: [
-            SizedBox(height: 40, child: Image.network(ab.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            SizedBox(height: 40, child: webImage(ab.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             const SizedBox(height: 4),
             Text(ab.name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700)),
           ])),
@@ -466,7 +467,7 @@ class _DailySpotlight extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _SectionLabel('// Spotlight'),
       if (bundle != null)
-        card('BUNDLE', bundle.name, priceLabel(s.data, bundle), Image.network(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        card('BUNDLE', bundle.name, priceLabel(s.data, bundle), webImage(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             () => _push(context, BundlePage(id: bundle.id))),
       if (skin != null)
         card('SKIN', skin.name, '${skin.weapon} · ${skin.tierName}',
@@ -477,7 +478,7 @@ class _DailySpotlight extends StatelessWidget {
             ),
             () => openSkin(context, skin.id)),
       if (map != null)
-        card('MAP', map.name, 'View callouts', Image.network(map.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        card('MAP', map.name, 'View callouts', webImage(map.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             () => _push(context, MapPage(map: map))),
     ]);
   }
@@ -520,7 +521,7 @@ class _DefaultHome extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Center(child: Image.network(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
+                Expanded(child: Center(child: webImage(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
                 Row(children: [
                   Expanded(child: Text(w.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(15, weight: FontWeight.w800))),
                   if (w.cost > 0) Text(fmt(w.cost), style: VText.m(10, color: VColors.gold)),
@@ -622,9 +623,9 @@ class SpotlightCard extends StatelessWidget {
             height: 250,
             child: Stack(children: [
               if (a.background.isNotEmpty)
-                Positioned.fill(child: Opacity(opacity: 0.18, child: Image.network(a.background, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
+                Positioned.fill(child: Opacity(opacity: 0.18, child: webImage(a.background, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
               Positioned(right: -30, top: 0, bottom: 0, width: 260,
-                  child: Image.network(a.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  child: webImage(a.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
               Positioned(
                 left: 16, top: 14, bottom: 14, right: 150,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -632,7 +633,7 @@ class SpotlightCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(a.name.toUpperCase(), style: VText.d(38, weight: FontWeight.w900, height: 0.95)),
                   Row(children: [
-                    if (a.roleIcon.isNotEmpty) Image.network(a.roleIcon, width: 14, height: 14, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    if (a.roleIcon.isNotEmpty) webImage(a.roleIcon, width: 14, height: 14, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                     const SizedBox(width: 6),
                     Text(a.role.toUpperCase(), style: VText.m(11, color: VColors.text)),
                     if (owned) ...[const SizedBox(width: 8), const TagChip('Owned', color: VColors.green)],
@@ -641,7 +642,7 @@ class SpotlightCard extends StatelessWidget {
                   Row(children: [
                     for (final ab in a.abilities.where((x) => x.icon.isNotEmpty).take(4))
                       Padding(padding: const EdgeInsets.only(right: 8), child: Tooltip(message: ab.name,
-                          child: Image.network(ab.icon, width: 26, height: 26, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
+                          child: webImage(ab.icon, width: 26, height: 26, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
                   ]),
                   const SizedBox(height: 8),
                   Expanded(child: Text('TIP: ${_roleTips[a.role] ?? 'Learn one lineup or setup for each map you play most.'}',
@@ -693,7 +694,7 @@ class WeaponsPage extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                           child: Row(children: [
                             SizedBox(width: simple ? 130 : 110, height: 46,
-                                child: Image.network(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                                child: webImage(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                             const SizedBox(width: 14),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(w.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
@@ -731,7 +732,7 @@ class WeaponPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(w.name.toUpperCase())),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
-        SizedBox(height: 120, child: Image.network(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+        SizedBox(height: 120, child: webImage(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
         const SizedBox(height: 8),
         Panel(
           padding: const EdgeInsets.all(14),
@@ -809,7 +810,7 @@ class AgentCard extends StatelessWidget {
             gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [agentColor(agent), agentColor(agent, 3)]),
           ),
           child: Stack(fit: StackFit.expand, children: [
-            Image.network(agent.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            webImage(agent.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                 colors: [Color(0x00080B10), Color(0x00080B10), Color(0xDD080B10)]))),
             Positioned(
@@ -883,7 +884,7 @@ class _AgentsPageState extends State<AgentsPage> {
                         child: InkWell(
                           onTap: () => _push(context, AgentPage(agent: a)),
                           child: Row(children: [
-                            Container(width: 76, height: 76, color: agentColor(a), child: Image.network(a.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                            Container(width: 76, height: 76, color: agentColor(a), child: webImage(a.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                             const SizedBox(width: 12),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(a.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
@@ -892,7 +893,7 @@ class _AgentsPageState extends State<AgentsPage> {
                               Row(children: [
                                 for (final ab in a.abilities.where((x) => x.icon.isNotEmpty).take(4))
                                   Padding(padding: const EdgeInsets.only(right: 6),
-                                      child: Image.network(ab.icon, width: 20, height: 20, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                                      child: webImage(ab.icon, width: 20, height: 20, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                               ]),
                             ])),
                             if (AppScope.of(context).data.isRiotProfile && AppScope.of(context).data.owns(a.itemId))
@@ -925,13 +926,13 @@ class AgentPage extends StatelessWidget {
           height: 300,
           decoration: ShapeDecoration(shape: cutShape(cut: 16), gradient: LinearGradient(colors: [agentColor(a), agentColor(a, 3)])),
           child: Stack(fit: StackFit.expand, children: [
-            if (a.background.isNotEmpty) Opacity(opacity: 0.25, child: Image.network(a.background, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-            Image.network(a.portrait, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            if (a.background.isNotEmpty) Opacity(opacity: 0.25, child: webImage(a.background, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            webImage(a.portrait, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           ]),
         ),
         const SizedBox(height: 12),
         Row(children: [
-          if (a.roleIcon.isNotEmpty) Image.network(a.roleIcon, width: 18, height: 18, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          if (a.roleIcon.isNotEmpty) webImage(a.roleIcon, width: 18, height: 18, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           const SizedBox(width: 6),
           Text(a.role.toUpperCase(), style: VText.m(12, color: VColors.text)),
           const Spacer(),
@@ -948,7 +949,7 @@ class AgentPage extends StatelessWidget {
             child: Panel(
               padding: const EdgeInsets.all(12),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 40, height: 40, child: ab.icon.isEmpty ? const SizedBox.shrink() : Image.network(ab.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                SizedBox(width: 40, height: 40, child: ab.icon.isEmpty ? const SizedBox.shrink() : webImage(ab.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
@@ -979,7 +980,7 @@ class MapCard extends StatelessWidget {
         child: InkWell(
           onTap: () => _push(context, MapPage(map: map)),
           child: Stack(fit: StackFit.expand, children: [
-            Image.network(map.splash, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
+            webImage(map.splash, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                 colors: [Color(0x00080B10), Color(0xCC080B10)]))),
             Positioned(left: 12, bottom: 8, right: 12, child: Row(children: [
@@ -1038,7 +1039,7 @@ class _MapPageState extends State<MapPage> {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
         ClipPath(
           clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
-          child: AspectRatio(aspectRatio: 16 / 9, child: Image.network(m.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised))),
+          child: AspectRatio(aspectRatio: 16 / 9, child: webImage(m.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised))),
         ),
         if (m.coordinates.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(m.coordinates, style: VText.m(10))),
         if (m.sites.isNotEmpty) Text(m.sites.toUpperCase(), style: VText.m(10, color: VColors.text)),
@@ -1054,7 +1055,7 @@ class _MapPageState extends State<MapPage> {
               child: LayoutBuilder(builder: (context, box) {
                 final size = box.maxWidth;
                 return Stack(clipBehavior: Clip.none, children: [
-                  Positioned.fill(child: Image.network(m.minimap, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  Positioned.fill(child: webImage(m.minimap, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   for (final c in m.callouts)
                     Positioned(
                       left: c.x * size - 9,
@@ -1125,7 +1126,7 @@ class BundleCard extends StatelessWidget {
       child: InkWell(
         onTap: () => _push(context, BundlePage(id: bundle.id)),
         child: Stack(fit: StackFit.expand, children: [
-          Image.network(bundle.icon, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
+          webImage(bundle.icon, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
           const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
               colors: [Color(0x00080B10), Color(0xDD080B10)]))),
           Positioned(left: 10, right: 10, bottom: 8, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1220,11 +1221,11 @@ class AccessoryTiles extends StatelessWidget {
                   child: Stack(fit: StackFit.expand, children: [
                     if (pic != null)
                       k.$1 == 'playercards'
-                          ? Opacity(opacity: 0.7, child: Image.network(pic.hero, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()))
+                          ? Opacity(opacity: 0.7, child: webImage(pic.hero, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()))
                           : k.$1 == 'playertitles'
                               ? Center(child: Padding(padding: const EdgeInsets.all(14), child: Text('"${pic.name}"', textAlign: TextAlign.center,
                                   style: VText.d(20, color: VColors.gold, weight: FontWeight.w800))))
-                              : Padding(padding: const EdgeInsets.fromLTRB(26, 14, 26, 48), child: Image.network(pic.icon, fit: BoxFit.contain,
+                              : Padding(padding: const EdgeInsets.fromLTRB(26, 14, 26, 48), child: webImage(pic.icon, fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                     const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                         colors: [Color(0x00080B10), Color(0x00080B10), Color(0xDD080B10)]))),

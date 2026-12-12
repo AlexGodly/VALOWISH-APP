@@ -18,6 +18,9 @@ import 'catalog.dart';
 /// Why a skin has no VP price.
 enum PriceState { known, notSold, unknown }
 
+/// Standard Radianite costs when Riot's exact ones aren't known yet.
+const kRpPerLevel = 10, kRpPerVariant = 15;
+
 class PriceBook extends ChangeNotifier {
   PriceBook._();
   static final PriceBook instance = PriceBook._();
@@ -139,19 +142,25 @@ class PriceBook extends ChangeNotifier {
   bool get riotStale => riotAt == null || rp.isEmpty || DateTime.now().difference(riotAt!) > const Duration(hours: 24);
 
   /// Radianite to fully upgrade a skin: every level after the first and every
-  /// chroma after the base one. Null until Riot's price list has been read.
+  /// chroma after the base one (variants only when [variants] is on). Riot's
+  /// exact costs when its price list has been read; otherwise the standard
+  /// costs (10 RP a level, 15 RP a variant). Null for anything but skins.
   int? rpToMax(Item skin, {Set<String> have = const {}, bool? variants}) {
-    if (rp.isEmpty || skin.kind != 'skins') return null;
+    if (skin.kind != 'skins') return null;
     final withVariants = variants ?? rpVariants;
     var sum = 0;
     for (final l in skin.levels.skip(1)) {
-      if (!have.contains(l.toLowerCase())) sum += rp[l.toLowerCase()] ?? 0;
+      if (!have.contains(l.toLowerCase())) sum += rp[l.toLowerCase()] ?? kRpPerLevel;
     }
     for (final c in withVariants ? skin.chromas.skip(1) : const <Chroma>[]) {
-      if (!have.contains(c.id.toLowerCase())) sum += rp[c.id.toLowerCase()] ?? 0;
+      if (!have.contains(c.id.toLowerCase())) sum += rp[c.id.toLowerCase()] ?? kRpPerVariant;
     }
     return sum;
   }
+
+  /// The skin's Radianite cost uses standard costs for at least one upgrade.
+  bool rpEstimated(Item skin) =>
+      skin.levels.skip(1).any((l) => !rp.containsKey(l.toLowerCase())) || skin.chromas.skip(1).any((c) => !rp.containsKey(c.id.toLowerCase()));
 
   /// Riot's whole offer list: real prices and the daily store's rotation.
   void setRiot(Map<String, int> prices, Set<String> inRotation, {Map<String, int> rp = const {}}) {

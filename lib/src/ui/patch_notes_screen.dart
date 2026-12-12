@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/patch_notes.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -57,7 +58,7 @@ class _PatchNotesPageState extends State<PatchNotesPage> {
                             if (n.banner.isNotEmpty)
                               AspectRatio(
                                 aspectRatio: i == 0 ? 16 / 9 : 3.2,
-                                child: Image.network(n.banner, fit: BoxFit.cover, cacheWidth: 1200, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
+                                child: webImage(n.banner, fit: BoxFit.cover, cacheWidth: 1200, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
                               ),
                             Padding(
                               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
@@ -107,7 +108,7 @@ class PatchNotePage extends StatelessWidget {
             if (n.banner.isNotEmpty)
               ClipPath(
                 clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
-                child: AspectRatio(aspectRatio: 16 / 9, child: Image.network(n.banner, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                child: AspectRatio(aspectRatio: 16 / 9, child: webImage(n.banner, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
               ),
             const SizedBox(height: 12),
             Text(n.title.toUpperCase(), style: VText.d(28, weight: FontWeight.w900)),

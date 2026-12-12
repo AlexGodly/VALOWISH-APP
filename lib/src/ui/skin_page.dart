@@ -15,6 +15,7 @@ import '../data/catalog.dart';
 import '../data/prices.dart';
 import '../data/shop_history.dart';
 import '../engine/engine.dart' show fmt;
+import '../platform/media_cache.dart';
 import 'bundle_page.dart';
 import 'collection_tools.dart';
 import 'collection_actions.dart';
@@ -22,6 +23,7 @@ import 'cosmetics.dart';
 import 'ratings_view.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 Future<void> openSkin(BuildContext context, String id) {
   final it = AppScope.of(context).catalog.item(id);
@@ -100,7 +102,7 @@ class _SkinPageState extends State<SkinPage> {
                   child: Center(
                     child: shown.$2.isEmpty
                         ? const Muted('NO ARTWORK')
-                        : Image.network(shown.$2, fit: BoxFit.contain, cacheWidth: 1400, errorBuilder: (_, __, ___) => Art(it, height: height * 0.5)),
+                        : webImage(shown.$2, fit: BoxFit.contain, cacheWidth: 1400, errorBuilder: (_, __, ___) => Art(it, height: height * 0.5)),
                   ),
                 ),
               ),
@@ -145,6 +147,17 @@ class _SkinPageState extends State<SkinPage> {
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(priceLabel(d, it), style: VText.d(24, color: price != null ? VColors.gold : VColors.muted, weight: FontWeight.w800)),
                   if (source.isNotEmpty) Text(source.toUpperCase(), style: VText.m(9)),
+                  if (it.kind == 'skins' && (it.levels.length > 1 || it.chromas.length > 1))
+                    Builder(builder: (context) {
+                      final book = PriceBook.instance;
+                      final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
+                      final left = book.rpToMax(it, have: have) ?? 0;
+                      final all = book.rpToMax(it) ?? 0;
+                      return Tooltip(
+                        message: '${book.rpVariants ? 'Levels and variants' : 'Levels only'}${book.rpEstimated(it) ? ' · standard costs (10 RP a level, 15 RP a variant) until Riot\'s price list is read' : ' · Riot\'s prices'}',
+                        child: Text('${book.rpEstimated(it) ? '≈ ' : ''}${fmt(left)} RP TO MAX${owned && left < all ? ' · ${fmt(all - left)} DONE' : ''}', style: VText.m(10, color: VColors.text)),
+                      );
+                    }),
                 ]),
               ]),
               const SizedBox(height: 14),
@@ -218,7 +231,7 @@ class _SkinPageState extends State<SkinPage> {
                           width: 64,
                           decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 8, side: BorderSide(color: on ? c : VColors.line, width: on ? 2 : 1))),
                           padding: const EdgeInsets.all(6),
-                          child: x.swatch.isEmpty ? Center(child: Text('${i + 1}', style: VText.d(18))) : Image.network(x.swatch, errorBuilder: (_, __, ___) => Center(child: Text('${i + 1}'))),
+                          child: x.swatch.isEmpty ? Center(child: Text('${i + 1}', style: VText.d(18))) : webImage(x.swatch, errorBuilder: (_, __, ___) => Center(child: Text('${i + 1}'))),
                         ),
                       );
                     },
@@ -366,7 +379,7 @@ class _BundleRow extends StatelessWidget {
         child: SizedBox(
           height: 86,
           child: Stack(fit: StackFit.expand, children: [
-            if (bundle.icon.isNotEmpty) Opacity(opacity: 0.55, child: Image.network(bundle.icon, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            if (bundle.icon.isNotEmpty) Opacity(opacity: 0.55, child: webImage(bundle.icon, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.bg.withValues(alpha: 0.9), Colors.transparent]))),
             Padding(
               padding: const EdgeInsets.all(14),
@@ -431,20 +444,32 @@ class VideoScreen extends StatefulWidget {
 }
 
 class _VideoScreenState extends State<VideoScreen> {
-  late final VideoPlayerController _c;
+  VideoPlayerController? _ctl;
+  VideoPlayerController get _c => _ctl!;
   String? _error;
+  bool _offline = false;
 
   @override
   void initState() {
     super.initState();
-    _c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _open();
+  }
+
+  /// A downloaded copy plays offline; otherwise it streams.
+  Future<void> _open() async {
+    final file = await MediaCache.instance.videoFor(widget.url);
+    if (!mounted) return;
+    setState(() {
+      _offline = file != null;
+      _ctl = file != null ? VideoPlayerController.file(file) : VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    });
     _c.initialize().then((_) {
       if (!mounted) return;
       _c.setLooping(true);
       _c.play();
       setState(() {});
     }).catchError((Object e) {
-      if (mounted) setState(() => _error = 'This video could not be played.');
+      if (mounted) setState(() => _error = 'This video could not be played${_offline ? '' : ' (are you online? Download demo videos in Settings → Offline to watch them offline)'}.');
     });
     _c.addListener(_tick);
   }
@@ -455,8 +480,8 @@ class _VideoScreenState extends State<VideoScreen> {
 
   @override
   void dispose() {
-    _c.removeListener(_tick);
-    _c.dispose();
+    _ctl?.removeListener(_tick);
+    _ctl?.dispose();
     super.dispose();
   }
 
@@ -469,6 +494,7 @@ class _VideoScreenState extends State<VideoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_ctl == null) return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()));
     final v = _c.value;
     return Scaffold(
       backgroundColor: Colors.black,

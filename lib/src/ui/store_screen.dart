@@ -21,6 +21,7 @@ import 'server_status_screen.dart';
 import 'store_tabs.dart' show revealAllButton;
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 String resetCountdown() {
   final now = DateTime.now().toUtc();
@@ -213,7 +214,7 @@ Widget _revealable(AppScope s, int index, String id, List<String> all, Widget ca
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Tooltip(
                 message: c.name,
-                child: ClipOval(child: Image.network(c.swatch, width: 16, height: 16, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 16, height: 16))),
+                child: ClipOval(child: webImage(c.swatch, width: 16, height: 16, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 16, height: 16))),
               ),
             ),
         ]),

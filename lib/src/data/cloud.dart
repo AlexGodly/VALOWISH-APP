@@ -90,6 +90,25 @@ class CloudSync extends ChangeNotifier {
     return e.endsWith('@$userDomain') ? e.substring(0, e.length - userDomain.length - 1) : e;
   }
 
+  /// Your name, shown above your username (optional, up to 30 characters).
+  String get displayName {
+    final n = user?.userMetadata?['display_name'];
+    return n is String ? n.trim() : '';
+  }
+
+  Future<String?> changeDisplayName(String name) async {
+    final n = name.trim();
+    if (n.length > 30) return 'Up to 30 characters.';
+    try {
+      final r = await _c.auth.updateUser(UserAttributes(data: {'display_name': n}));
+      user = r.user ?? user;
+      notifyListeners();
+      return null;
+    } on AuthException catch (x) {
+      return x.message;
+    }
+  }
+
   String get contactEmail {
     final c = user?.userMetadata?['contact_email'];
     if (c is String) return c;

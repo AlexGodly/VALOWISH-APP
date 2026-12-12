@@ -14,6 +14,7 @@ import 'alerts_screen.dart';
 import 'profiles.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 /// Riot's login page can be shown inside the app on Android, iOS, Mac and Windows.
 bool get inAppRiotLogin => riotWebViewSupported;
@@ -459,7 +460,7 @@ class _AccountCardState extends State<_AccountCard> {
           height: 96,
           child: Stack(fit: StackFit.expand, children: [
             if (c.wideArt.isNotEmpty)
-              Image.network(c.wideArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.panel2))
+              webImage(c.wideArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.panel2))
             else
               const ColoredBox(color: VColors.panel2),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xEE0F1923), Color(0x660F1923)]))),
@@ -472,7 +473,7 @@ class _AccountCardState extends State<_AccountCard> {
                   decoration: BoxDecoration(border: Border.all(color: current ? VColors.red : VColors.lineHi, width: 2), color: VColors.panel),
                   child: c.smallArt.isEmpty
                       ? const Icon(Icons.person, color: VColors.muted, size: 36)
-                      : Image.network(c.smallArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: VColors.muted)),
+                      : webImage(c.smallArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: VColors.muted)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -525,7 +526,7 @@ class _AccountCardState extends State<_AccountCard> {
                 child: _Fact(
                   label: 'RANK',
                   child: Row(children: [
-                    if (rank != null && rank.icon.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: Image.network(rank.icon, width: 22, height: 22)),
+                    if (rank != null && rank.icon.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: webImage(rank.icon, width: 22, height: 22)),
                     Flexible(child: Text(rank?.name ?? (c.tier == null ? '—' : 'UNRANKED'), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: VText.d(16, color: rank == null ? VColors.text : Color(rank.color), weight: FontWeight.w800))),
                   ]),

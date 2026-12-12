@@ -12,6 +12,7 @@ import 'cosmetics.dart';
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 /// Skins in today's store (entered or from Riot) and tonight's Night Market.
 Set<String> inShopToday(AppScope s) {
@@ -79,7 +80,7 @@ List<Widget> weaponsWishlistSlivers(BuildContext context) {
                   height: 40,
                   child: w.icon.isEmpty
                       ? const SizedBox.shrink()
-                      : Image.network(w.icon, fit: BoxFit.contain, color: mine.isEmpty ? VColors.dim : VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      : webImage(w.icon, fit: BoxFit.contain, color: mine.isEmpty ? VColors.dim : VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                 ),
                 const SizedBox(width: 14),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

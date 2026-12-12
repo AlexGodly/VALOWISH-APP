@@ -14,6 +14,7 @@ import '../data/prices.dart';
 import 'collection_actions.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 Color itemColor(Item it) {
   final e = it.editionInfo;
@@ -37,7 +38,7 @@ class EditionChip extends StatelessWidget {
     if (e == null) return const SizedBox.shrink();
     final c = Color(e.color);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Image.network(e.icon, width: size + 5, height: size + 5, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: size + 3, color: c)),
+      webImage(e.icon, width: size + 5, height: size + 5, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: size + 3, color: c)),
       if (!iconOnly) ...[
         const SizedBox(width: 4),
         Text(e.name.toUpperCase(), style: VText.m(size, color: c, spacing: 1)),
@@ -643,7 +644,7 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final ed in kEditions.values)
                       chip(ed.name, e.contains(ed.name), () => set(() => e.contains(ed.name) ? e.remove(ed.name) : e.add(ed.name)), color: Color(ed.color),
-                          icon: Image.network(ed.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: 14, color: Color(ed.color)))),
+                          icon: webImage(ed.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: 14, color: Color(ed.color)))),
                   ]),
                   const SizedBox(height: 14),
                   const Eyebrow('price (vp)'),

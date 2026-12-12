@@ -12,6 +12,7 @@ import 'cosmetics.dart';
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'net_image.dart';
 
 Future<void> openBundle(BuildContext context, String id) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => BundlePage(id: id.startsWith('bundles:') ? id : 'bundles:$id'), settings: const RouteSettings(name: 'Bundle')));
@@ -87,9 +88,9 @@ class BundlePage extends StatelessWidget {
               title: Text(b.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
               flexibleSpace: FlexibleSpaceBar(
                 background: Stack(fit: StackFit.expand, children: [
-                  if (b.icon.isNotEmpty) Opacity(opacity: 0.25, child: Image.network(b.icon, fit: BoxFit.cover, cacheWidth: 800, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  if (b.icon.isNotEmpty) Opacity(opacity: 0.25, child: webImage(b.icon, fit: BoxFit.cover, cacheWidth: 800, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   if (b.icon.isNotEmpty)
-                    Padding(padding: const EdgeInsets.only(top: 56), child: Image.network(b.icon, fit: BoxFit.contain, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                    Padding(padding: const EdgeInsets.only(top: 56), child: webImage(b.icon, fit: BoxFit.contain, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   const Align(alignment: Alignment.bottomCenter, child: SizedBox(height: 40, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(
                       gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00080B10), Color(0xFF080B10)]))))),
                 ]),
@@ -102,7 +103,7 @@ class BundlePage extends StatelessWidget {
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (edition != null)
                       Row(children: [
-                        Image.network(edition.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        webImage(edition.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                         const SizedBox(width: 4),
                         Text(edition.name.toUpperCase(), style: VText.m(11, color: Color(edition.color))),
                       ]),

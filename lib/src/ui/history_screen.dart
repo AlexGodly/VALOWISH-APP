@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
-import '../engine/engine.dart' show kVerdicts;
+import '../engine/engine.dart' show fmt, kVerdicts;
 import 'cosmetics.dart';
 import 'skin_sheets.dart';
 import 'theme.dart';
@@ -47,72 +47,31 @@ class StoreHistoryScreen extends StatelessWidget {
                 Muted(label, size: 9),
               ])),
             );
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
-          const Eyebrow('recommendations vs. what you did'),
-          const SizedBox(height: 8),
-          Row(children: [
-            stat(followed, 'RECOMMENDED & BOUGHT'),
-            const SizedBox(width: 6),
-            stat(missed, 'RECOMMENDED, NOT BOUGHT'),
-            const SizedBox(width: 6),
-            stat(against, 'BOUGHT WITHOUT A BUY CALL'),
-          ]),
-          const SizedBox(height: 6),
-          const Muted('Recommendations are saved when you mark a store as reviewed or buy from it. Store rotations are random — VALOWISH doesn\'t predict when a skin comes back.', size: 11),
-          const SizedBox(height: 16),
-          Eyebrow('previous stores · ${checks.length}'),
-          const SizedBox(height: 8),
-          if (checks.isEmpty) const Muted('No stores logged yet.'),
-          for (final c in checks) ...[
-            Panel(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // One status per day: a single button that shows it and toggles it.
-                Row(children: [
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${c['date']}', style: VText.d(20, weight: FontWeight.w900)),
-                    if (c['reviewed'] != null && c['preset'] != null) Text('Rules: ${c['preset']}', style: VText.m(10)),
-                  ])),
-                  c['reviewed'] != null
-                      ? OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(foregroundColor: VColors.green, side: const BorderSide(color: VColors.green), visualDensity: VisualDensity.compact),
-                          onPressed: () => d.toggleReviewedOn('${c['date']}', const {}, ''),
-                          icon: const Icon(Icons.task_alt, size: 16),
-                          label: const Text('REVIEWED'),
-                        )
-                      : OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
-                          onPressed: () {
-                            final items = (c['items'] as List? ?? const []).whereType<String>().toList();
-                            final ev = runEngine(d, s.catalog, items);
-                            d.toggleReviewedOn('${c['date']}', {for (final r in ev.results) r.id: r.verdict}, d.activePreset['name'] as String);
-                          },
-                          icon: const Icon(Icons.task_alt, size: 16),
-                          label: const Text('MARK REVIEWED'),
-                        ),
-                ]),
-                const SizedBox(height: 4),
-                for (final id in (c['items'] as List? ?? const []).whereType<String>().where((x) => x.isNotEmpty))
-                  Builder(builder: (context) {
+        // One offer of a stored day: Daily Store, Night Market (discounted VP)
+        // or Accessories (Kingdom Credits, no VP taken).
+        Widget row(Map<String, dynamic> c, String id, String section, Map<String, dynamic>? e) => Builder(builder: (context) {
                     final it = s.catalog.item(id);
-                    final rec = c['recs'] is Map ? (c['recs'] as Map)[id] as String? : null;
+                    final kc = (e?['kc'] as num?) ?? 0;
+                    final paid = (e?['price'] as num?);
+                    final source = section;
+                    final rec = section == 'daily' && c['recs'] is Map ? (c['recs'] as Map)[id] as String? : null;
                     final good = rec == 'buy' || rec == 'high';
                     final record = boughtFrom('${c['date']}', id);
                     final bought = record != null;
                     final v = rec == null ? null : kVerdicts[rec];
                     Future<void> buy() async {
-                      final price = priceOf(d, it) ?? 0;
+                      final price = paid ?? priceOf(d, it) ?? 0;
                       if (d.owns(id)) {
-                        d.logOwnedPurchase(id, it.name, price, '${c['date']}');
+                        d.logOwnedPurchase(id, it.name, price, '${c['date']}', kc: kc, source: source);
                         toast(context, 'Purchase recorded (VP unchanged — you already owned it)');
                         return;
                       }
-                      if (d.vp < price &&
+                      if (kc == 0 && d.vp < price &&
                           !await confirm(context, title: 'VP BALANCE LOW', ok: 'BUY ANYWAY',
                               message: '${it.name} costs ${vpText(price)} and your tracked balance is ${vpText(d.vp)}. Record the purchase anyway?')) {
                         return;
                       }
-                      d.confirmPurchase(id, it.name, price, storeDate: '${c['date']}');
+                      d.confirmPurchase(id, it.name, price, storeDate: '${c['date']}', kc: kc, source: source);
                       if (context.mounted) toast(context, 'Purchased ${it.name}');
                     }
 
@@ -138,7 +97,10 @@ class StoreHistoryScreen extends StatelessWidget {
                               Row(children: [
                                 EditionChip(it, size: 9),
                                 const SizedBox(width: 8),
-                                Flexible(child: VpText(priceLabel(d, it), size: 12, color: VColors.gold)),
+                                Flexible(child: kc > 0
+                                    ? Text('${fmt(kc)} KC', style: VText.d(12, color: VColors.gold))
+                                    : VpText(paid != null ? vpText(paid) : priceLabel(d, it), size: 12, color: VColors.gold)),
+                                if (e?['off'] != null) ...[const SizedBox(width: 6), Text('−${e!['off']}%', style: VText.m(10, color: VColors.violet))],
                               ]),
                             ])),
                             const SizedBox(width: 8),
@@ -172,7 +134,64 @@ class StoreHistoryScreen extends StatelessWidget {
                           ),
                       ]),
                     );
-                  }),
+                  });
+
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+          const Eyebrow('recommendations vs. what you did'),
+          const SizedBox(height: 8),
+          Row(children: [
+            stat(followed, 'RECOMMENDED & BOUGHT'),
+            const SizedBox(width: 6),
+            stat(missed, 'RECOMMENDED, NOT BOUGHT'),
+            const SizedBox(width: 6),
+            stat(against, 'BOUGHT WITHOUT A BUY CALL'),
+          ]),
+          const SizedBox(height: 6),
+          const Muted('Recommendations are saved when you mark a store as reviewed or buy from it. Store rotations are random — VALOWISH doesn\'t predict when a skin comes back.', size: 11),
+          const SizedBox(height: 16),
+          Eyebrow('previous stores · ${checks.length}'),
+          const SizedBox(height: 8),
+          if (checks.isEmpty) const Muted('No stores logged yet.'),
+          const Muted('Each day keeps your Daily Store, Night Market and accessories. Mark a day reviewed to save VALOWISH\'s calls for it.', size: 11),
+          const SizedBox(height: 8),
+          for (final c in checks) ...[
+            Panel(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                // One status per day: a single button that shows it and toggles it.
+                Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${c['date']}', style: VText.d(20, weight: FontWeight.w900)),
+                    if (c['reviewed'] != null && c['preset'] != null) Text('Rules: ${c['preset']}', style: VText.m(10)),
+                  ])),
+                  c['reviewed'] != null
+                      ? OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(foregroundColor: VColors.green, side: const BorderSide(color: VColors.green), visualDensity: VisualDensity.compact),
+                          onPressed: () => d.toggleReviewedOn('${c['date']}', const {}, ''),
+                          icon: const Icon(Icons.task_alt, size: 16),
+                          label: const Text('REVIEWED'),
+                        )
+                      : OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                          onPressed: () {
+                            final items = (c['items'] as List? ?? const []).whereType<String>().toList();
+                            final ev = runEngine(d, s.catalog, items);
+                            d.toggleReviewedOn('${c['date']}', {for (final r in ev.results) r.id: r.verdict}, d.activePreset['name'] as String);
+                          },
+                          icon: const Icon(Icons.task_alt, size: 16),
+                          label: const Text('MARK REVIEWED'),
+                        ),
+                ]),
+                const SizedBox(height: 4),
+                for (final id in (c['items'] as List? ?? const []).whereType<String>().where((x) => x.isNotEmpty)) row(c, id, 'daily', null),
+                if ((c['night'] as List? ?? const []).isNotEmpty) ...[
+                  _section('NIGHT MARKET', VColors.violet, Icons.nightlight_round),
+                  for (final e in (c['night'] as List).whereType<Map>()) row(c, '${e['id']}', 'night', Map<String, dynamic>.from(e)),
+                ],
+                if ((c['accessories'] as List? ?? const []).isNotEmpty) ...[
+                  _section('ACCESSORIES', VColors.gold, Icons.style_outlined),
+                  for (final e in (c['accessories'] as List).whereType<Map>()) row(c, '${e['id']}', 'accessories', Map<String, dynamic>.from(e)),
+                ],
               ]),
             ),
             const SizedBox(height: 8),
@@ -184,3 +203,14 @@ class StoreHistoryScreen extends StatelessWidget {
     );
   }
 }
+
+Widget _section(String title, Color color, IconData icon) => Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 2),
+      child: Row(children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 6),
+        Text(title, style: VText.m(10, color: color)),
+        const SizedBox(width: 8),
+        Expanded(child: Container(height: 1, color: color.withValues(alpha: 0.3))),
+      ]),
+    );

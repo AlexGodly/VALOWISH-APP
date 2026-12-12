@@ -7,8 +7,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../platform/crash_log.dart';
+import '../platform/updater.dart';
 
 import 'battlepass_screen.dart';
+import 'wordmark.dart';
 import 'collection_screen.dart';
 import 'discover_screen.dart';
 import 'icons.dart';
@@ -115,7 +117,7 @@ class _HomeShellState extends State<HomeShell> {
         child: Row(children: [
           Image.asset('assets/branding/valowish-mark-256.png', height: 24, filterQuality: FilterQuality.medium),
           const SizedBox(width: 8),
-          Image.asset('assets/branding/valowish-wordmark.png', height: 20, filterQuality: FilterQuality.medium),
+          const ValowishWordmark(height: 16),
           const Spacer(),
           const ProfileChip(),
           const SizedBox(width: 6),
@@ -336,9 +338,20 @@ class _Rail extends StatelessWidget {
 /// The update popup: what's new, and one tap to update. Android downloads the
 /// APK inside VALOWISH and opens the installer; computers download the
 /// installer; iPhone opens the release page.
-Future<void> showUpdatePopup(BuildContext context) {
+Future<void> showUpdatePopup(BuildContext context) async {
   final u = AppScope.of(context).updater;
   final android = !kIsWeb && Platform.isAndroid;
+  if (u.popupOpen) return;
+  u.popupOpen = true;
+  try {
+    await _updateDialog(context, u, android);
+  } finally {
+    u.popupOpen = false;
+    u.popupShown = true;
+  }
+}
+
+Future<void> _updateDialog(BuildContext context, Updater u, bool android) {
   return showDialog<void>(
     context: context,
     builder: (c) => ListenableBuilder(
@@ -366,13 +379,11 @@ Future<void> showUpdatePopup(BuildContext context) {
               const SizedBox(height: 8),
               Text(u.installError, style: VText.b(12, color: VColors.red)),
             ],
+            const SizedBox(height: 10),
+            Text('This shows again until you update. Turn it off or change how often VALOWISH checks in Settings → Updates.', style: VText.b(11, color: VColors.dim)),
           ]),
         ),
         actions: [
-          TextButton(onPressed: () {
-            u.skip();
-            Navigator.pop(c);
-          }, child: const Text('SKIP THIS VERSION')),
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('LATER')),
           FilledButton(
             onPressed: u.progress != null ? null : () {
