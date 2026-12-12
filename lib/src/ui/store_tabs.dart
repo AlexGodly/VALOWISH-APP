@@ -474,6 +474,9 @@ class _FeaturedCardState extends State<_FeaturedCard> {
   }
 }
 
+/// Accessories: this week's Kingdom Credits offers. Same Store Experience as
+/// the Daily Store and Night Market: click to reveal (tap or scratch), reveal
+/// all, progress, totals, balance preview and owned marks.
 class _AccessoriesTab extends StatelessWidget {
   const _AccessoriesTab({required this.store});
   final Storefront store;
@@ -486,44 +489,103 @@ class _AccessoriesTab extends StatelessWidget {
     // Mark the accessories this account already owns (bought in the game or here).
     s.riot.loadOwnedExtras(s.catalog);
     if (store.accessories.isEmpty) return const Center(child: Muted('Riot didn\'t send accessory offers for this account.'));
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-      Row(children: [
-        Text('THIS WEEK', style: VText.d(20, weight: FontWeight.w900)),
-        const Spacer(),
-        if (store.accessorySecondsLeft != null) Countdown(store: store, seconds: store.accessorySecondsLeft!),
-        IconButton(
-          tooltip: 'Share picture',
-          icon: const Icon(Icons.add_photo_alternate_outlined),
-          onPressed: () => chooseStoreImage(context, current: 'accessories'),
-        ),
-      ]),
-      _ViewSwitch(
-        prefKey: 'valowish_accessories_compact',
-        builder: (context, compact, toggle) {
-          final w = MediaQuery.sizeOf(context).width;
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [const Expanded(child: Muted('Paid with Kingdom Credits.', size: 11)), toggle]),
-            const SizedBox(height: 10),
-            GridView.count(
-              crossAxisCount: compact ? (w >= 900 ? 4 : 2) : (w >= 900 ? 2 : 1),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: compact ? 8 : 10,
-              mainAxisSpacing: compact ? 8 : 10,
-              childAspectRatio: compact ? 1.0 : 1.35,
-              children: [
-                for (final o in store.accessories)
-                  Builder(builder: (context) {
-                    final id = s.catalog.idForRiot(o.kind, o.item);
-                    final it = id == null ? Item.unknown(o.item) : s.catalog.item(id);
-                    return CosmeticCard(item: it, compact: compact, large: !compact, priceOverride: '${fmt(o.cost)} KC', onTap: id == null ? null : () => openSkin(context, id));
-                  }),
-              ],
+    return ListenableBuilder(
+      listenable: StorePrefs.instance,
+      builder: (context, _) {
+        final sp = StorePrefs.instance;
+        final offers = store.accessories;
+        final owner = s.riot.active?.puuid ?? s.data.profileId;
+        final scope = '$owner:accessories:${offers.map((o) => o.item).join().hashCode}';
+        final tap = s.data.isRiotProfile && sp.revealFor('accessories');
+        final keys = [for (var i = 0; i < offers.length; i++) '$i'];
+        final revealed = keys.where((k) => sp.isRevealed(scope, k)).length;
+        final hidden = tap && revealed < keys.length;
+        bool owns(String? id) => id != null && (s.riot.ownedExtras.contains(id) || s.data.owns(id));
+        num total = 0, toBuy = 0;
+        for (final o in offers) {
+          total += o.cost;
+          if (!owns(s.catalog.idForRiot(o.kind, o.item))) toBuy += o.cost;
+        }
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+          Row(children: [
+            Text('THIS WEEK', style: VText.d(20, weight: FontWeight.w900)),
+            const Spacer(),
+            if (store.accessorySecondsLeft != null) Countdown(store: store, seconds: store.accessorySecondsLeft!),
+            IconButton(
+              tooltip: 'Share picture',
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              onPressed: () => chooseStoreImage(context, current: 'accessories'),
             ),
-          ]);
-        },
-      ),
-    ]);
+          ]),
+          if (sp.on('store.total'))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Wrap(spacing: 8, runSpacing: 6, children: [
+                TagChip('ALL ${fmt(total)} KC', color: VColors.gold),
+                if (sp.on('own.marks') && toBuy != total) TagChip('NOT OWNED ${fmt(toBuy)} KC', color: VColors.gold, filled: true),
+                if (tap) TagChip('REVEALED $revealed / ${keys.length}', color: VColors.red),
+              ]),
+            ),
+          _ViewSwitch(
+            prefKey: 'valowish_accessories_compact',
+            builder: (context, compact, toggle) {
+              final w = MediaQuery.sizeOf(context).width;
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  if (tap)
+                    Expanded(child: Row(children: [
+                      for (final k in keys)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          margin: const EdgeInsets.only(right: 5),
+                          width: sp.isRevealed(scope, k) ? 18 : 10,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: sp.isRevealed(scope, k) ? VColors.gold : VColors.line,
+                            boxShadow: sp.isRevealed(scope, k) ? [BoxShadow(color: VColors.gold.withValues(alpha: 0.6), blurRadius: 6)] : const [],
+                          ),
+                        ),
+                    ]))
+                  else
+                    const Expanded(child: Muted('Paid with Kingdom Credits.', size: 11)),
+                  if (hidden)
+                    _RevealAllButton(onPressed: () => revealAll(scope, keys))
+                  else if (tap)
+                    IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(scope)),
+                  toggle,
+                ]),
+                const SizedBox(height: 10),
+                GridView.count(
+                  crossAxisCount: compact ? (w >= 900 ? 4 : 2) : (w >= 900 ? 2 : 1),
+                  shrinkWrap: true,
+                  clipBehavior: Clip.none,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: compact ? 8 : 10,
+                  mainAxisSpacing: compact ? 8 : 10,
+                  childAspectRatio: compact ? 0.8 : 1.15,
+                  children: [
+                    for (var i = 0; i < offers.length; i++)
+                      Builder(builder: (context) {
+                        final o = offers[i];
+                        final id = s.catalog.idForRiot(o.kind, o.item);
+                        final it = id == null ? Item.unknown(o.item) : s.catalog.item(id);
+                        final owned = owns(id);
+                        final face = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Expanded(child: CosmeticCard(item: it, compact: compact, large: !compact, priceOverride: '${fmt(o.cost)} KC', onTap: id == null ? null : () => openSkin(context, id),
+                              badges: [if (owned && sp.on('own.marks')) const TagChip('OWNED', color: VColors.green, filled: true)])),
+                          BalanceAfter(price: o.cost, owned: owned, currency: Currency.kingdom),
+                        ]);
+                        if (!tap) return afterglow(it, face);
+                        return RevealCard(scope: scope, cardKey: '$i', item: it, minHeight: 0, queue: keys, child: face);
+                      }),
+                  ],
+                ),
+              ]);
+            },
+          ),
+        ]);
+      },
+    );
   }
 }
 

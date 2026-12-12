@@ -23,7 +23,7 @@ class StorePrefs extends ChangeNotifier {
     // Card reveal: 'tap' (face down until tapped) or 'off' (already open).
     'reveal.daily': 'tap',
     'reveal.night': 'tap',
-    'reveal.accessories': 'off',
+    'reveal.accessories': 'tap',
     'reveal.bundles': 'off',
     'reveal.same': false,
     'reveal.hideTier': false,
