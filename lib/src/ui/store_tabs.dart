@@ -814,12 +814,14 @@ class _ViewSwitch extends StatelessWidget {
         valueListenable: _ViewPref.of(prefKey),
         builder: (context, v, _) {
           final compact = v ?? MediaQuery.sizeOf(context).width < 600;
+          // Labels where there's room; narrow phones keep the bold icons.
+          final labels = MediaQuery.sizeOf(context).width >= 440;
           final toggle = SegmentedButton<bool>(
             showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [
-              ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), tooltip: 'Compact: everything on one screen'),
-              ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'Detailed'),
+            style: viewToggleStyle(),
+            segments: [
+              ButtonSegment(value: true, icon: const Icon(Icons.grid_view, size: 18), label: labels ? const Text('GRID') : null, tooltip: 'Compact: everything on one screen'),
+              ButtonSegment(value: false, icon: const Icon(Icons.view_agenda_outlined, size: 18), label: labels ? const Text('DETAILED') : null, tooltip: 'Detailed'),
             ],
             selected: {compact},
             onSelectionChanged: (x) => _ViewPref.set(prefKey, x.first),
@@ -864,3 +866,12 @@ class RevealProgress extends StatelessWidget {
     ]);
   }
 }
+
+
+/// The Grid / Detailed switch look: clear on the dark background.
+ButtonStyle viewToggleStyle() => ButtonStyle(
+      visualDensity: VisualDensity.compact,
+      side: const WidgetStatePropertyAll(BorderSide(color: VColors.lineHi)),
+      foregroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? Colors.white : VColors.text),
+      backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.red : VColors.panel2),
+    );

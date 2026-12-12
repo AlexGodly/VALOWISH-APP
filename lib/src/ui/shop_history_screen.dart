@@ -87,6 +87,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
   bool bigRecords = true;
   bool exporting = false;
   bool _backfilled = false;
+  final Set<String> openDays = {};
 
   @override
   void initState() {
@@ -363,39 +364,63 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
       }
       final ids = _ids(day);
       final hit = ids.any(wish.contains);
+      final open = openDays.contains(day.date);
       rows.add(Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: InkWell(
-          onTap: () => _jump(day.day),
-          child: Panel(
-            accent: hit ? VColors.red : null,
-            padding: const EdgeInsets.all(8),
-            child: Row(children: [
-              SizedBox(width: 92, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(niceDay(day.date).toUpperCase(), style: VText.m(10, color: VColors.text)),
-                Text(_howLabel(day.how), style: VText.m(8, color: day.how == 'auto' ? VColors.green : day.how == 'restored' ? VColors.gold : VColors.muted)),
-                if (day.night.isNotEmpty) Text('NIGHT MARKET', style: VText.m(8, color: VColors.violet)),
-                if (hit) Text('WISHLIST', style: VText.m(8, color: VColors.red)),
-              ])),
-              for (final id in ids.take(tab == 'night' ? 6 : 4))
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Tooltip(
-                      message: s.catalog.item(id).name,
-                      child: Container(
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: VColors.panel2,
-                          border: Border.all(color: wish.contains(id) ? VColors.red : itemColor(s.catalog.item(id)).withValues(alpha: 0.5)),
+        child: Panel(
+          accent: hit ? VColors.red : (open ? VColors.lineHi : null),
+          padding: const EdgeInsets.all(8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            InkWell(
+              onTap: () => setState(() => open ? openDays.remove(day.date) : openDays.add(day.date)),
+              child: Row(children: [
+                SizedBox(width: 92, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(niceDay(day.date).toUpperCase(), style: VText.m(10, color: VColors.text)),
+                  Text(_howLabel(day.how), style: VText.m(8, color: day.how == 'auto' ? VColors.green : day.how == 'restored' ? VColors.gold : VColors.muted)),
+                  if (day.night.isNotEmpty) Text('NIGHT MARKET', style: VText.m(8, color: VColors.violet)),
+                  if (hit) Text('WISHLIST', style: VText.m(8, color: VColors.red)),
+                ])),
+                if (!open)
+                  for (final id in ids.take(tab == 'night' ? 6 : 4))
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Tooltip(
+                          message: s.catalog.item(id).name,
+                          child: Container(
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: VColors.panel2,
+                              border: Border.all(color: wish.contains(id) ? VColors.red : itemColor(s.catalog.item(id)).withValues(alpha: 0.5)),
+                            ),
+                            child: Art(s.catalog.item(id), height: 30),
+                          ),
                         ),
-                        child: Art(s.catalog.item(id), height: 30),
                       ),
+                    )
+                else
+                  Expanded(child: Text('${ids.length} ${switch (tab) { 'night' => 'NIGHT MARKET OFFERS', 'accessories' => 'ACCESSORIES', 'bundles' => 'BUNDLES', _ => 'DAILY OFFERS' }}', style: VText.m(10))),
+                AnimatedRotation(turns: open ? 0.5 : 0, duration: const Duration(milliseconds: 200), child: const Icon(Icons.expand_more, color: VColors.muted)),
+              ]),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: !open
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        _offers(context, s, puuid, ids, day.date, night: tab == 'night'),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(onPressed: () => _jump(day.day), icon: const Icon(Icons.calendar_month, size: 16), label: const Text('SEE IN THE CALENDAR')),
+                        ),
+                      ]),
                     ),
-                  ),
-                ),
-            ]),
-          ),
+            ),
+          ]),
         ),
       ));
     }

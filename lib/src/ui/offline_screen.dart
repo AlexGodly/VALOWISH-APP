@@ -114,7 +114,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                       value: m.keep,
                       onChanged: m.setKeep,
                       title: const Text('Keep artwork for offline use', style: TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: const Text('Every picture is saved on this device the first time it loads, so it still shows offline. Kept pictures refresh by themselves when they\'re a month old and you\'re online.',
+                      subtitle: const Text('Pictures load from the internet first, like before. Each one is also saved on this device, and the saved copy is used only when there\'s no connection. Saved copies update whenever a picture loads online.',
                           style: TextStyle(fontSize: 11, color: VColors.muted)),
                     ),
                     const SizedBox(height: 6),

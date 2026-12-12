@@ -45,8 +45,6 @@ class MediaCache extends ChangeNotifier {
 
   /// Keep every picture for offline use (on by default).
   bool get keep => _prefs?.getBool('media.keep') ?? true;
-  /// Pictures older than this are refreshed in the background when online.
-  static const refreshAfter = Duration(days: 30);
 
   /// A bulk download in progress: (done, total, what).
   (int, int, String)? job;
@@ -81,49 +79,72 @@ class MediaCache extends ChangeNotifier {
     return File('${_videos!.path}/${_name(url)}');
   }
 
-  /// The first of [urls] that gives a real picture: from this device when kept,
-  /// otherwise downloaded (and kept). Null when none can be had.
+  /// The first of [urls] that gives a real picture. The internet comes first,
+  /// like a normal web picture (and refreshes the offline copy); the copy kept
+  /// on this device is used only when the internet can't give it.
   Future<Uint8List?> bytes(List<String> urls) async {
-    for (final u in urls) {
-      if (u.isEmpty || !u.startsWith('http')) continue;
-      final b = await (_inflight[u] ??= _one(u).whenComplete(() => _inflight.remove(u)));
+    final list = [for (final u in urls) if (u.startsWith('http')) u];
+    for (final u in list) {
+      final b = await (_inflight[u] ??= _net(u).whenComplete(() => _inflight.remove(u)));
+      if (b != null) return b;
+    }
+    for (final u in list) {
+      final b = await _kept(u);
       if (b != null) return b;
     }
     return null;
   }
 
-  Future<Uint8List?> _one(String url) async {
-    final f = await _imageFile(url);
-    if (await f.exists()) {
-      final b = await f.readAsBytes();
-      if (!isPlaceholderX(b) && b.isNotEmpty) {
-        // Old copy: refresh it quietly; the kept one shows meanwhile.
-        try {
-          if (DateTime.now().difference(await f.lastModified()) > refreshAfter) unawaited(_download(url, f));
-        } catch (_) {}
-        return b;
-      }
-      try {
-        await f.delete();
-      } catch (_) {}
-    }
-    return _download(url, f);
-  }
+  final HttpClient _http = HttpClient()..autoUncompress = false;
 
-  Future<Uint8List?> _download(String url, File f) async {
+  Future<Uint8List?> _net(String url, {bool mustKeep = false}) async {
     try {
-      final r = await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 20));
-      if (r.statusCode != 200 || r.bodyBytes.isEmpty || isPlaceholderX(r.bodyBytes)) return null;
-      if (keep) {
-        final tmp = File('${f.path}.part');
-        await tmp.writeAsBytes(r.bodyBytes, flush: true);
-        await tmp.rename(f.path);
+      final req = await _http.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 15));
+      final res = await req.close().timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) {
+        await res.drain<void>();
+        return null;
       }
-      return r.bodyBytes;
+      final b = await consolidateHttpClientResponseBytes(res).timeout(const Duration(seconds: 30));
+      if (b.isEmpty || isPlaceholderX(b)) return null;
+      if (mustKeep) {
+        await _store(url, b);
+      } else if (keep) {
+        unawaited(_store(url, b));
+      }
+      return b;
     } catch (_) {
       return null;
     }
   }
+
+  Future<void> _store(String url, Uint8List b) async {
+    try {
+      final f = await _imageFile(url);
+      final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.part');
+      await tmp.writeAsBytes(b, flush: true);
+      await tmp.rename(f.path);
+    } catch (_) {}
+  }
+
+  /// The copy kept on this device, if it's a real picture.
+  Future<Uint8List?> _kept(String url) async {
+    try {
+      final f = await _imageFile(url);
+      if (!await f.exists()) return null;
+      final b = await f.readAsBytes();
+      if (b.isEmpty || isPlaceholderX(b)) {
+        await f.delete();
+        return null;
+      }
+      return b;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Bulk download: always kept, whatever the "keep" switch says.
+  Future<Uint8List?> _download(String url, File f) => _net(url, mustKeep: true);
 
   /// A kept video, if it was downloaded.
   Future<File?> videoFor(String url) async {
