@@ -521,14 +521,18 @@ class _ExtrasRow extends StatelessWidget {
             ),
           ),
         );
-    return Row(children: [
-      card(Icons.casino_outlined, 'STRAT ROULETTE', 'roll a strategy', VColors.red, () => _push(context, const StratRoulettePage())),
-      const SizedBox(width: 10),
-      card(Icons.article_outlined, 'PATCH NOTES', latest == null ? 'VALORANT updates' : 'latest ${latest.version}', VColors.gold,
-          () => _push(context, const PatchNotesPage())),
-      const SizedBox(width: 10),
-      card(Icons.emoji_events_outlined, 'ESPORTS', 'teams and Champions', VColors.violet, () => openEsports(context)),
-    ]);
+    final roulette = card(Icons.casino_outlined, 'STRAT ROULETTE', 'roll a strategy', VColors.red, () => _push(context, const StratRoulettePage()));
+    final patch = card(Icons.article_outlined, 'PATCH NOTES', latest == null ? 'VALORANT updates' : 'latest ${latest.version}', VColors.gold,
+        () => _push(context, const PatchNotesPage()));
+    final esports = card(Icons.emoji_events_outlined, 'ESPORTS', 'teams and Champions', VColors.violet, () => openEsports(context));
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return Column(children: [
+        Row(children: [roulette, const SizedBox(width: 10), patch]),
+        const SizedBox(height: 10),
+        Row(children: [esports]),
+      ]);
+    }
+    return Row(children: [roulette, const SizedBox(width: 10), patch, const SizedBox(width: 10), esports]);
   }
 }
 
