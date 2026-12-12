@@ -17,6 +17,7 @@ import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
+import 'collection_actions.dart';
 import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'profiles.dart';
@@ -433,6 +434,7 @@ class _VpCalculatorState extends State<VpCalculator> {
   num discount = 0;
   int result = 0;
   bool useRpZero = false, useVpZero = false, historyAll = false;
+  String itemQuery = '';
 
   num _parse(String v) {
     // Advanced input: "1775+2175*2-500".
@@ -621,6 +623,33 @@ class _VpCalculatorState extends State<VpCalculator> {
         ]),
         const SizedBox(height: 10),
         ...children,
+        const SizedBox(height: 18),
+        const Eyebrow('WHAT AN ITEM COSTS'),
+        TextField(
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search a skin or bundle', isDense: true),
+          onChanged: (v) => setState(() => itemQuery = v.trim().toLowerCase()),
+        ),
+        if (itemQuery.length >= 2)
+          for (final it in [...s.catalog.kind('skins'), ...s.catalog.kind('bundles')]
+              .where((x) => !x.isDefault && x.name.toLowerCase().contains(itemQuery) && (priceOf(d, x) ?? 0) > 0)
+              .take(6))
+            Builder(builder: (context) {
+              final vp = priceOf(d, it)!;
+              final best = packPlans(packs, vp.ceil());
+              final perVp = packs.map((p) => p.price / p.vp).reduce(math.min);
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: SizedBox(width: 60, child: Art(it, height: 24)),
+                title: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${fmt(vp)} VP · ≈ ${_money(vp * perVp, cur)} at the best rate', style: VText.m(10)),
+                trailing: best.isEmpty ? null : Text('pay ${_money(best.first.price, cur)}', style: VText.m(11, color: VColors.gold)),
+                onTap: () => setState(() {
+                  mode = 'need';
+                  amount.text = '${vp.ceil()}';
+                }),
+              );
+            }),
         if (calcHistory(d).isNotEmpty) ...[
           const SizedBox(height: 18),
           Row(children: [
@@ -850,6 +879,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
   String view = 'plan'; // plan · history
   String histFilter = 'all'; // all · planned · confirmed
   Map<String, num>? rates;
+  final Set<String> compare = {};
 
   @override
   void initState() {
@@ -863,6 +893,8 @@ class _MonthlyTabState extends State<_MonthlyTab> {
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final d = s.data;
+      final utc = asMap(d.db['preferences'])['monthTz'] == 'utc';
+      String keyOf(DateTime t) => _monthKey(utc ? t.toUtc() : t.toLocal());
       final key = _monthKey(month);
       final plans = d.records('monthPlans');
       final plan = plans.where((p) => p['month'] == key).firstOrNull ?? {'month': key, 'budget': 0, 'items': <String>[]};
@@ -879,8 +911,8 @@ class _MonthlyTabState extends State<_MonthlyTab> {
       final seen = <String>{};
       final detected = d.isRiotProfile ? s.riot.detectedFor(d.profileId) : const <Map<String, dynamic>>[];
       for (final p in [...d.purchases, ...detected]) {
-        final at = DateTime.tryParse('${p['date'] ?? ''}')?.toLocal();
-        if (at == null || _monthKey(at) != key) continue;
+        final at = DateTime.tryParse('${p['date'] ?? ''}');
+        if (at == null || keyOf(at) != key) continue;
         if (!seen.add('${p['itemId']}')) continue;
         if ('${p['currency'] ?? 'VP'}' != 'VP' && p['currency'] != null) continue;
         confirmed += (p['price'] as num?) ?? 0;
@@ -933,8 +965,37 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-            for (final c in {'VP', cfg.currency, 'USD', 'EUR'})
+            for (final c in {'VP', cfg.currency, 'USD', 'EUR', ...[for (final x in asList(asMap(d.db['preferences'])['monthCurrencies'])) '$x']})
               Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(c), selected: cur == c, onSelected: (_) => setState(() => cur = c))),
+            ActionChip(
+              avatar: const Icon(Icons.add, size: 16),
+              label: const Text('Currency'),
+              onPressed: () async {
+                final v = await askText(context, title: 'ADD A CURRENCY', hint: 'KRW, JPY, TRY, BRL, MAD…');
+                final code = (v ?? '').trim().toUpperCase();
+                if (code.length != 3) return;
+                if (rates != null && rates![code] == null) {
+                  showAppToast('$code isn\'t in the exchange rates');
+                  return;
+                }
+                final prefs = asMap(d.db['preferences']);
+                prefs['monthCurrencies'] = {...asList(prefs['monthCurrencies']).map((x) => '$x'), code}.toList();
+                d.db['preferences'] = prefs;
+                d.save();
+                setState(() => cur = code);
+              },
+            ),
+            const SizedBox(width: 6),
+            ChoiceChip(
+              label: Text(utc ? 'Month in UTC' : 'Month in local time'),
+              selected: utc,
+              onSelected: (_) {
+                final prefs = asMap(d.db['preferences']);
+                prefs['monthTz'] = utc ? 'local' : 'utc';
+                d.db['preferences'] = prefs;
+                d.save();
+              },
+            ),
           ]),
         ),
         const SizedBox(height: 6),
@@ -985,12 +1046,51 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         const SizedBox(height: 12),
         SegmentedButton<String>(
           showSelectedIcon: false,
-          segments: const [ButtonSegment(value: 'plan', label: Text('SKINS')), ButtonSegment(value: 'history', label: Text('HISTORY'))],
+          segments: const [ButtonSegment(value: 'plan', label: Text('SKINS')), ButtonSegment(value: 'wishlist', label: Text('WISHLIST')), ButtonSegment(value: 'history', label: Text('HISTORY'))],
           selected: {view},
           onSelectionChanged: (v) => setState(() => view = v.first),
         ),
         const SizedBox(height: 8),
-        if (view == 'history') ...[
+        if (view == 'wishlist') ...[
+          Row(children: [
+            Expanded(child: Muted('Wished skins as candidates for this month. Pick 2 or 3 to compare them.', size: 11)),
+            FilledButton.tonalIcon(
+              onPressed: compare.length < 2 ? null : () => openCompare(context, compare.toList()),
+              icon: const Icon(Icons.compare_arrows, size: 18),
+              label: Text('COMPARE (${compare.length})'),
+            ),
+          ]),
+          for (final id in d.wishlist.where((x) => !x.contains(':') && !d.owns(x)))
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Checkbox(
+                value: compare.contains(id),
+                onChanged: (v) => setState(() {
+                  if (v == true && compare.length < 3) {
+                    compare.add(id);
+                  } else {
+                    compare.remove(id);
+                  }
+                }),
+              ),
+              title: Text(s.catalog.item(id).name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${s.catalog.item(id).weapon} · ${money(priceOf(d, s.catalog.item(id)) ?? 0)}', style: VText.m(10)),
+              trailing: sel.contains(id)
+                  ? const Icon(Icons.event_available, color: VColors.green)
+                  : IconButton(
+                      tooltip: 'Plan it this month',
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () => setState(() => picked = {...sel, id}),
+                    ),
+            ),
+          if (picked != null)
+            Panel(accent: VColors.gold, child: Row(children: [
+              const Expanded(child: Text('Changes not saved yet')),
+              TextButton(onPressed: () => setState(() => picked = null), child: const Text('UNDO')),
+              FilledButton(onPressed: save, child: Text('SAVE PLAN (${sel.length})')),
+            ])),
+        ] else if (view == 'history') ...[
           Wrap(spacing: 6, children: [
             for (final f in const [('all', 'All'), ('planned', 'Planned'), ('confirmed', 'Confirmed spending')])
               ChoiceChip(label: Text(f.$2), selected: histFilter == f.$1, onSelected: (_) => setState(() => histFilter = f.$1)),

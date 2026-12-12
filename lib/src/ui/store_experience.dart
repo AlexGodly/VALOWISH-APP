@@ -62,6 +62,17 @@ class StoreExperienceScreen extends StatelessWidget {
                   },
                 ),
               );
+          Widget choice(String key, String title, IconData icon, List<(String, String)> opts) => ListTile(
+                leading: Icon(icon, color: VColors.red),
+                title: Text(title),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final o in opts)
+                      ChoiceChip(label: Text(o.$2), selected: p.get<String>(key) == o.$1, onSelected: (_) => p.put(key, o.$1)),
+                  ]),
+                ),
+              );
           Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 4), child: Eyebrow(t));
           return ListView(padding: const EdgeInsets.only(bottom: 60), children: [
             head('CARD REVEAL'),
@@ -76,6 +87,9 @@ class StoreExperienceScreen extends StatelessWidget {
             sw('reveal.hideTier', 'Hide the tier before reveal', icon: Icons.lock_outline, sub: 'Face-down cards don\'t show their edition colour.'),
             sw('reveal.oneByOne', 'One by one', icon: Icons.filter_1, sub: 'Cards open in order: the next one unlocks when the one before it is revealed.'),
             sw('reveal.sound', 'Reveal sound', icon: Icons.volume_up_outlined, sub: 'A click when a card turns over.'),
+            choice('card.theme', 'Card theme', Icons.palette_outlined, const [('tier', 'Tier colour'), ('red', 'Red'), ('violet', 'Violet'), ('gold', 'Gold'), ('teal', 'Teal')]),
+            choice('card.flair', 'Flair', Icons.auto_awesome_outlined, const [('standard', 'Standard'), ('sparkle', 'Sparkle'), ('none', 'None')]),
+            choice('card.afterglow', 'Afterglow', Icons.wb_sunny_outlined, const [('off', 'Off'), ('revealed', 'On revealed cards'), ('always', 'Always')]),
             ListTile(
               leading: const Icon(Icons.lightbulb_outline, color: VColors.red),
               title: const Text('Show the reveal tip again'),
@@ -134,6 +148,10 @@ class StoreExperienceScreen extends StatelessWidget {
             sw('wish.lastSeen', 'Show how often an offer was in your store', icon: Icons.history, sub: 'From your Shop History: seen N times, last time.'),
             sw('wish.daysWaited', 'Show days waited', icon: Icons.hourglass_bottom, sub: 'How long ago you wished for an offer.'),
             sw('wish.askBought', 'Ask if I bought it', icon: Icons.help_outline, sub: 'When a wished skin leaves your store, VALOWISH asks once whether you bought it.'),
+            head('RATINGS'),
+            sw('rate.show', 'Show ratings and reviews', icon: Icons.star_outline, sub: 'Community ratings on skin pages. Rating needs a VALOWISH account.'),
+            sw('rate.cards', 'Ratings on store cards', icon: Icons.star_half, enabled: p.on('rate.show')),
+            sw('rate.others', 'Reviews from others', icon: Icons.forum_outlined, enabled: p.on('rate.show')),
           ]);
         },
       ),
