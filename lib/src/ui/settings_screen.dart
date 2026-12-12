@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -95,6 +96,28 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ])),
+          const SizedBox(height: 16),
+          const Eyebrow('reminders'),
+          const SizedBox(height: 6),
+          Panel(child: Column(children: [
+            FutureBuilder<SharedPreferences>(
+              future: SharedPreferences.getInstance(),
+              builder: (c, snap) {
+                final p = snap.data;
+                final until = p?.getInt('valowish_account_note_until') ?? 0;
+                return StatefulBuilder(builder: (c, set) => SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: until <= DateTime.now().millisecondsSinceEpoch,
+                      onChanged: p == null ? null : (v) async {
+                        await p.setInt('valowish_account_note_until', v ? 0 : 8640000000000000);
+                        set(() {});
+                      },
+                      title: const Text('"No VALOWISH account" note', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('The note at the top when you aren\'t signed in (shows again after a restart)', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    ));
+              },
+            ),
           ])),
           const SizedBox(height: 16),
           const Eyebrow('daily store'),

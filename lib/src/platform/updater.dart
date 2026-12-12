@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:ota_update/ota_update.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
@@ -24,10 +26,70 @@ bool isNewerVersion(String tag, String current) {
 /// Checks GitHub for a newer VALOWISH release: on launch (at most every 12 hours)
 /// and from Settings. A newer one shows a banner and, once, a notification.
 class Updater extends ChangeNotifier {
-  String latestTag = '', latestName = '', url = '';
+  String latestTag = '', latestName = '', url = '', notes = '';
+  /// Direct download for this platform (APK, Setup.exe, DMG, AppImage), if the release has one.
+  String asset = '';
   String? message;
   bool checking = false;
+  /// Android in-app install: 0–100 while downloading, null when idle.
+  int? progress;
+  String installError = '';
   SharedPreferences? _prefs;
+
+  /// Show the update popup once per launch for a version you haven't skipped.
+  bool popupShown = false;
+  bool get popupWanted => available && !popupShown && _prefs?.getString('update.skipped') != latestTag;
+  Future<void> skip() async {
+    await _prefs?.setString('update.skipped', latestTag);
+    notifyListeners();
+  }
+
+  static String _assetFor(List assets) {
+    String pick(bool Function(String n) ok) {
+      for (final a in assets.whereType<Map>()) {
+        final n = '${a['name'] ?? ''}';
+        if (ok(n)) return '${a['browser_download_url'] ?? ''}';
+      }
+      return '';
+    }
+    if (kIsWeb) return '';
+    if (Platform.isAndroid) return pick((n) => n.endsWith('-Android.apk'));
+    if (Platform.isWindows) return pick((n) => n.endsWith('Setup.exe'));
+    if (Platform.isMacOS) return pick((n) => n.endsWith('.dmg'));
+    if (Platform.isLinux) return pick((n) => n.endsWith('.AppImage'));
+    return '';
+  }
+
+  /// Android: downloads the new APK and opens the system installer.
+  Future<void> installAndroid() async {
+    if (asset.isEmpty || progress != null) return;
+    progress = 0;
+    installError = '';
+    notifyListeners();
+    try {
+      OtaUpdate().execute(asset, destinationFilename: 'VALOWISH-update.apk').listen((e) {
+        switch (e.status) {
+          case OtaStatus.DOWNLOADING:
+            progress = int.tryParse('${e.value}') ?? progress;
+          case OtaStatus.INSTALLING:
+          case OtaStatus.INSTALLATION_DONE:
+            progress = null;
+          default:
+            progress = null;
+            installError = 'Update failed (${e.status.name}${(e.value ?? '').isEmpty ? '' : ': ${e.value}'}). Try the download page.';
+        }
+        notifyListeners();
+      }, onError: (Object err) {
+        progress = null;
+        installError = 'Update failed: $err';
+        notifyListeners();
+      });
+    } catch (err) {
+      progress = null;
+      installError = 'Update failed: $err';
+      notifyListeners();
+    }
+  }
 
   bool get available => latestTag.isNotEmpty && isNewerVersion(latestTag, kAppVersionLabel);
   bool get bannerVisible => available && _prefs?.getString('update.dismissed') != latestTag;
@@ -37,6 +99,8 @@ class Updater extends ChangeNotifier {
     latestTag = _prefs!.getString('update.tag') ?? '';
     latestName = _prefs!.getString('update.name') ?? '';
     url = _prefs!.getString('update.url') ?? '';
+    notes = _prefs!.getString('update.notes') ?? '';
+    asset = _prefs!.getString('update.asset') ?? '';
     notifyListeners();
     final last = _prefs!.getInt('update.checked') ?? 0;
     if (DateTime.now().millisecondsSinceEpoch - last > 12 * 3600000) await check(quiet: true);
@@ -55,6 +119,10 @@ class Updater extends ChangeNotifier {
       latestTag = '${j['tag_name'] ?? ''}';
       latestName = '${j['name'] ?? latestTag}';
       url = '${j['html_url'] ?? '$kRepoUrl/releases/latest'}';
+      notes = '${j['body'] ?? ''}';
+      asset = _assetFor(j['assets'] is List ? j['assets'] as List : const []);
+      await _prefs!.setString('update.notes', notes);
+      await _prefs!.setString('update.asset', asset);
       await _prefs!.setString('update.tag', latestTag);
       await _prefs!.setString('update.name', latestName);
       await _prefs!.setString('update.url', url);

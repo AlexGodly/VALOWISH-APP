@@ -25,6 +25,7 @@ dependencies:
   workmanager: ^0.10.10
   flutter_local_notifications: ^19.0.0
   timezone: ^0.10.0
+  ota_update: ^7.1.0
 
 dev_dependencies:
   flutter_test:

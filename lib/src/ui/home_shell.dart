@@ -1,3 +1,6 @@
+import '../config.dart';
+import 'package:flutter/foundation.dart';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,9 +35,23 @@ class _HomeShellState extends State<HomeShell> {
   bool accountNoteHidden = false;
 
   /// "Only on this device" can be hidden for a week; it comes back until there's an account.
-  void _hideAccountNote() {
+  /// Hide the "no account" note for a while, or for good (-1). Settings can bring it back.
+  Future<void> _hideAccountNote() async {
+    final days = await showModalBottomSheet<int>(
+      context: context,
+      builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const ListTile(title: Text('HIDE THIS NOTE', style: TextStyle(fontWeight: FontWeight.w800))),
+        ListTile(leading: const Icon(Icons.today), title: const Text('Remind me in 1 day'), onTap: () => Navigator.pop(c, 1)),
+        ListTile(leading: const Icon(Icons.date_range), title: const Text('Remind me in 1 week'), onTap: () => Navigator.pop(c, 7)),
+        ListTile(leading: const Icon(Icons.calendar_month), title: const Text('Remind me in 1 month'), onTap: () => Navigator.pop(c, 30)),
+        ListTile(leading: const Icon(Icons.block), title: const Text('Don\'t show again'), subtitle: const Text('You can turn it back on in Settings'),
+            onTap: () => Navigator.pop(c, -1)),
+      ])),
+    );
+    if (days == null) return;
     setState(() => accountNoteHidden = true);
-    SharedPreferences.getInstance().then((p) => p.setInt('valowish_account_note_until', DateTime.now().add(const Duration(days: 7)).millisecondsSinceEpoch));
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('valowish_account_note_until', days < 0 ? 8640000000000000 : DateTime.now().add(Duration(days: days)).millisecondsSinceEpoch);
   }
 
   static const _tabs = [
@@ -116,7 +133,7 @@ class _HomeShellState extends State<HomeShell> {
                       const SizedBox(width: 10),
                       Expanded(child: Text('Your lists are only on this device. Create a free VALOWISH account to keep them on every device.',
                           style: VText.b(12, color: VColors.text))),
-                      IconButton(tooltip: 'Hide for a week', icon: const Icon(Icons.close, size: 18), onPressed: _hideAccountNote),
+                      IconButton(tooltip: 'Hide this note', icon: const Icon(Icons.close, size: 18), onPressed: _hideAccountNote),
                     ]),
                   ),
                 ),
@@ -136,6 +153,12 @@ class _HomeShellState extends State<HomeShell> {
     final pages = Column(children: [
       Live(builder: (context, s) {
         final u = s.updater;
+        if (u.popupWanted) {
+          u.popupShown = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) showUpdatePopup(context);
+          });
+        }
         if (!u.bannerVisible) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -147,7 +170,7 @@ class _HomeShellState extends State<HomeShell> {
                 Text('UPDATE AVAILABLE', style: VText.m(10, color: VColors.red)),
                 Text(u.latestName.toUpperCase(), style: VText.d(17, weight: FontWeight.w800)),
               ])),
-              TextButton(onPressed: () => launchUrl(Uri.parse(u.url), mode: LaunchMode.externalApplication), child: const Text('DOWNLOAD')),
+              TextButton(onPressed: () => showUpdatePopup(context), child: const Text('UPDATE')),
               TextButton(onPressed: u.dismiss, child: Text('LATER', style: VText.d(14, color: VColors.muted, weight: FontWeight.w700))),
             ]),
           ),
@@ -291,4 +314,62 @@ class _Rail extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The update popup: what's new, and one tap to update. Android downloads the
+/// APK inside VALOWISH and opens the installer; computers download the
+/// installer; iPhone opens the release page.
+Future<void> showUpdatePopup(BuildContext context) {
+  final u = AppScope.of(context).updater;
+  final android = !kIsWeb && Platform.isAndroid;
+  return showDialog<void>(
+    context: context,
+    builder: (c) => ListenableBuilder(
+      listenable: u,
+      builder: (c, _) => AlertDialog(
+        title: Text('UPDATE AVAILABLE', style: VText.d(24, weight: FontWeight.w900)),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(u.latestName.toUpperCase(), style: VText.d(18, color: VColors.red, weight: FontWeight.w800)),
+            Text('You have $kAppVersionLabel', style: VText.m(10)),
+            const SizedBox(height: 10),
+            if (u.notes.trim().isNotEmpty)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 260),
+                child: SingleChildScrollView(child: Text(u.notes.replaceAll(RegExp(r'[#*`]'), '').trim(), style: VText.b(12, color: VColors.muted))),
+              ),
+            if (u.progress != null) ...[
+              const SizedBox(height: 12),
+              LinearProgressIndicator(value: u.progress! / 100, minHeight: 6, color: VColors.red),
+              const SizedBox(height: 4),
+              Text('Downloading… ${u.progress}%', style: VText.m(10)),
+            ],
+            if (u.installError.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(u.installError, style: VText.b(12, color: VColors.red)),
+            ],
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () {
+            u.skip();
+            Navigator.pop(c);
+          }, child: const Text('SKIP THIS VERSION')),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('LATER')),
+          FilledButton(
+            onPressed: u.progress != null ? null : () {
+              if (android && u.asset.isNotEmpty) {
+                u.installAndroid();
+              } else {
+                launchUrl(Uri.parse(u.asset.isNotEmpty ? u.asset : u.url), mode: LaunchMode.externalApplication);
+                Navigator.pop(c);
+              }
+            },
+            child: Text(android && u.asset.isNotEmpty ? 'UPDATE NOW' : 'DOWNLOAD'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
