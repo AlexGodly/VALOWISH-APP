@@ -19,6 +19,7 @@ import 'bundle_page.dart';
 import 'collection_tools.dart';
 import 'collection_actions.dart';
 import 'cosmetics.dart';
+import 'ratings_view.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -194,6 +195,8 @@ class _SkinPageState extends State<SkinPage> {
               ],
               const SizedBox(height: 12),
               _Calculate(price: price, vp: d.vp, owned: owned),
+              const SizedBox(height: 12),
+              RatingSection(key: ValueKey('rate-${it.id}'), id: it.id),
               if (it.chromas.length > 1) ...[
                 const SizedBox(height: 18),
                 Text('VARIANTS', style: VText.d(18, weight: FontWeight.w900)),

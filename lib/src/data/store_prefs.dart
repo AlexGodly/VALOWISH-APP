@@ -51,6 +51,15 @@ class StorePrefs extends ChangeNotifier {
     'wish.daysWaited': true,
     'wish.lastSeen': true,
     'wish.askBought': false,
+    // Community ratings.
+    'rate.show': true,
+    'rate.cards': true,
+    'rate.others': true,
+    // Card look: theme colour ('tier', 'red', 'violet', 'gold', 'teal'),
+    // flair ('standard', 'sparkle', 'none') and afterglow ('off', 'revealed', 'always').
+    'card.theme': 'tier',
+    'card.flair': 'standard',
+    'card.afterglow': 'off',
     // First-time tip pointing at the reveal settings.
     'tip.reveal': true,
   };

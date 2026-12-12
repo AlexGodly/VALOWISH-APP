@@ -15,6 +15,7 @@ import 'skin_sheets.dart';
 import 'store_experience.dart';
 import 'store_image.dart';
 import 'strategy_screen.dart';
+import 'ratings_view.dart';
 import 'reveal_card.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -216,7 +217,7 @@ Widget _revealable(AppScope s, int index, String id, List<String> all, Widget ca
       ),
     BalanceAfter(price: priceOf(s.data, it), owned: s.data.owns(id)),
   ]);
-  if (scope == null) return body;
+  if (scope == null) return afterglow(it, body);
   return RevealCard(scope: scope, cardKey: id, item: it, queue: all.where((x) => x.isNotEmpty).toList(), child: body);
 }
 
@@ -341,6 +342,7 @@ class _Slot extends StatelessWidget {
         onTap: () => showSkin(context, id),
         footer: Row(children: [
           Expanded(child: EditionChip(it, size: 10)),
+          RatingBadge(id),
           SizedBox(
             width: 30,
             height: 30,
@@ -385,6 +387,7 @@ class _Slot extends StatelessWidget {
       onTap: () => showSkin(context, id),
       footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
        if (sp.on('wish.lastSeen')) _SeenLine(id: id),
+       Align(alignment: Alignment.centerLeft, child: RatingBadge(id)),
        // Edition with its icon and full name on its own line, so it never gets cut off.
        Row(children: [
         EditionChip(it, size: 11),

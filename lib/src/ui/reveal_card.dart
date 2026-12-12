@@ -73,9 +73,9 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
       listenable: StorePrefs.instance,
       builder: (context, _) {
         final p = StorePrefs.instance;
-        if (p.isRevealed(widget.scope, widget.cardKey)) return widget.child;
+        if (p.isRevealed(widget.scope, widget.cardKey)) return afterglow(widget.item, widget.child, revealed: true);
         final tier = p.on('reveal.hideTier') ? null : widget.item.editionInfo;
-        final glow = tier == null ? (widget.night ? VColors.violet : VColors.red) : itemColor(widget.item);
+        final glow = cardTheme(widget.item, night: widget.night, hideTier: tier == null);
         final q = widget.queue;
         final waiting = p.on('reveal.oneByOne') && q != null && q.takeWhile((k) => k != widget.cardKey).any((k) => !p.isRevealed(widget.scope, k));
         if (waiting) return Opacity(opacity: 0.55, child: IgnorePointer(child: _back(glow, tier?.name ?? '', label: 'NEXT')));
@@ -137,13 +137,19 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
         ),
         child: Stack(children: [
           // Lanterns / stars along the top, like the game's market sky.
-          Positioned(
-            left: 0, right: 0, top: 10,
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              for (var i = 0; i < 5; i++)
-                Icon(widget.night ? Icons.light : Icons.star_rounded, size: 12, color: const Color(0xFFFFC47A).withValues(alpha: 0.75)),
-            ]),
-          ),
+          if (StorePrefs.instance.get<String>('card.flair') != 'none')
+            Positioned(
+              left: 0, right: 0, top: 10,
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                for (var i = 0; i < 5; i++)
+                  Icon(widget.night ? Icons.light : Icons.star_rounded, size: 12, color: const Color(0xFFFFC47A).withValues(alpha: 0.75)),
+              ]),
+            ),
+          if (StorePrefs.instance.get<String>('card.flair') == 'sparkle')
+            for (final (x, y, sz) in const [(0.12, 0.35, 14.0), (0.85, 0.3, 10.0), (0.2, 0.78, 9.0), (0.8, 0.72, 13.0), (0.5, 0.9, 8.0)])
+              Positioned.fill(
+                child: Align(alignment: Alignment(x * 2 - 1, y * 2 - 1), child: Icon(Icons.auto_awesome, size: sz, color: glow.withValues(alpha: 0.8))),
+              ),
           Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 22),
@@ -172,6 +178,35 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
       ),
     );
   }
+}
+
+/// The colour of a face-down card: its tier, or the theme picked on the
+/// Store Experience page.
+Color cardTheme(Item item, {bool night = false, bool hideTier = false}) {
+  switch (StorePrefs.instance.get<String>('card.theme')) {
+    case 'red':
+      return VColors.red;
+    case 'violet':
+      return VColors.violet;
+    case 'gold':
+      return VColors.gold;
+    case 'teal':
+      return const Color(0xFF3CC9B4);
+    default:
+      return hideTier ? (night ? VColors.violet : VColors.red) : itemColor(item);
+  }
+}
+
+/// Afterglow: a soft glow in the tier colour around revealed cards ('revealed')
+/// or around every store card ('always').
+Widget afterglow(Item item, Widget child, {bool revealed = false}) {
+  final mode = StorePrefs.instance.get<String>('card.afterglow');
+  if (mode == 'off' || (mode == 'revealed' && !revealed)) return child;
+  final c = itemColor(item);
+  return DecoratedBox(
+    decoration: BoxDecoration(boxShadow: [BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: 16, spreadRadius: 1)]),
+    child: child,
+  );
 }
 
 /// "Reveal all" for a store: turns every card over at once.
