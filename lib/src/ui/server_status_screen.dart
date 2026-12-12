@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/server_status.dart';
-import 'profiles.dart';
 import 'theme.dart';
 import 'widgets.dart';
 

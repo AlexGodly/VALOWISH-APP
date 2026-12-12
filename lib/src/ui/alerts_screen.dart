@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../platform/alerts.dart';
 import '../platform/notifications.dart';
 import '../platform/store_check.dart';
-import 'profiles.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
