@@ -72,7 +72,7 @@ class StoreExperienceScreen extends StatelessWidget {
                       ChoiceChip(label: Text(o.$2), selected: p.get<String>(key) == o.$1, onSelected: (_) => p.put(key, o.$1)),
                   ]),
                 ),
-              ),
+              );
           Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 4), child: Eyebrow(t));
           return ListView(padding: const EdgeInsets.only(bottom: 60), children: [
             head('CARD REVEAL'),

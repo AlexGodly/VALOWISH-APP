@@ -73,7 +73,7 @@ class StorePrefs extends ChangeNotifier {
   /// How cards open in one store ('daily', 'night', 'accessories', 'bundles').
   bool revealFor(String store) => revealMode(store) != 'off';
 
-  /// 'tap', 'scratch' or 'off' for one store.
+  /// `tap`, `scratch` or `off` for one store.
   String revealMode(String store) => get<String>(on('reveal.same') ? 'reveal.daily' : 'reveal.$store');
 
   Future<void> load() async {
