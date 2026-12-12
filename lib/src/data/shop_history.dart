@@ -54,18 +54,32 @@ class ShopHistory extends ChangeNotifier {
   static final ShopHistory instance = ShopHistory._();
 
   final Map<String, Map<String, ShopDay>> _byAccount = {};
-  final Set<String> _loaded = {};
+  final Map<String, Future<void>> _loading = {};
+  Future<void> _writing = Future.value();
 
   Future<File> _file(String puuid) async => File('${(await getApplicationSupportDirectory()).path}/shop_history_$puuid.json');
 
-  Future<void> load(String puuid) async {
-    if (puuid.isEmpty || _loaded.contains(puuid)) return;
-    _loaded.add(puuid);
+  /// Reads the account's history once. Everyone waits for the same read, so a
+  /// store recorded while the file is still loading can no longer replace the
+  /// whole history with just today (the "calendar resets" bug).
+  Future<void> load(String puuid) {
+    if (puuid.isEmpty) return Future.value();
+    return _loading[puuid] ??= _read(puuid);
+  }
+
+  Future<void> _read(String puuid) async {
     try {
       final f = await _file(puuid);
-      if (await f.exists()) {
-        final list = jsonDecode(await f.readAsString()) as List;
-        _byAccount[puuid] = {for (final j in list.whereType<Map>()) '${j['date']}': ShopDay.fromJson(j)};
+      var text = '';
+      if (await f.exists()) text = await f.readAsString();
+      // A half-written file from an older version: fall back to the backup.
+      final bak = File('${f.path}.bak');
+      if (text.trim().isEmpty && await bak.exists()) text = await bak.readAsString();
+      if (text.trim().isNotEmpty) {
+        final list = jsonDecode(text) as List;
+        final read = {for (final j in list.whereType<Map>()) '${j['date']}': ShopDay.fromJson(j)};
+        // Keep anything recorded in memory meanwhile.
+        _byAccount[puuid] = {...read, ...?_byAccount[puuid]};
       }
     } catch (e) {
       debugPrint('Shop history unreadable: $e');
@@ -73,9 +87,36 @@ class ShopHistory extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Writes atomically (temp file, then rename) and one write at a time.
+  Future<void> _save(String puuid) {
+    if ((_byAccount[puuid] ?? const {}).isEmpty) return _writing;
+    return _writing = _writing.then((_) async {
+      try {
+        final f = await _file(puuid);
+        // The background check at reset runs separately and writes this file
+        // too: merge what's on disk so neither side drops the other's days.
+        final m = _byAccount[puuid]!;
+        try {
+          if (await f.exists()) {
+            for (final j in (jsonDecode(await f.readAsString()) as List).whereType<Map>()) {
+              m.putIfAbsent('${j['date']}', () => ShopDay.fromJson(j));
+            }
+          }
+        } catch (_) {}
+        final body = jsonEncode([for (final d in m.values) d.toJson()]);
+        if (await f.exists()) await f.copy('${f.path}.bak');
+        final tmp = File('${f.path}.tmp');
+        await tmp.writeAsString(body, flush: true);
+        await tmp.rename(f.path);
+      } catch (e) {
+        debugPrint('Shop history not saved: $e');
+      }
+    });
+  }
+
   @visibleForTesting
   void seed(String puuid, List<ShopDay> days) {
-    _loaded.add(puuid);
+    _loading[puuid] = Future.value();
     _byAccount[puuid] = {for (final d in days) d.date: d};
   }
 
@@ -104,9 +145,7 @@ class ShopHistory extends ChangeNotifier {
       at: old?.at ?? day.at ?? DateTime.now(),
     );
     notifyListeners();
-    try {
-      await (await _file(puuid)).writeAsString(jsonEncode([for (final d in m.values) d.toJson()]));
-    } catch (_) {}
+    await _save(puuid);
   }
 
   /// How often a skin was in the daily store, and the last day.

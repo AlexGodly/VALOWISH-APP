@@ -108,7 +108,7 @@ class WeaponWishlistPage extends StatefulWidget {
 }
 
 class _WeaponWishlistPageState extends State<WeaponWishlistPage> {
-  BrowserPrefs prefs = BrowserPrefs(columns: 2);
+  BrowserPrefs prefs = BrowserPrefs();
   String q = '';
 
   @override

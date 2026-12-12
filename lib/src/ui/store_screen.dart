@@ -185,6 +185,21 @@ class _Slot extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final d = s.data;
+    if (id.isEmpty && s.data.isRiotProfile && !_canEditStore(s)) {
+      // A Riot profile fills its own store: while it loads, show a quiet
+      // placeholder instead of "ADD OFFER" tiles that flash and vanish.
+      return SizedBox(
+        height: compact ? 120 : 140,
+        child: Panel(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (s.riot.busy || s.riot.store == null)
+            const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+          else
+            const Icon(Icons.hourglass_empty, color: VColors.muted, size: 22),
+          const SizedBox(height: 6),
+          Text(s.riot.busy || s.riot.store == null ? 'LOADING OFFER ${index + 1}' : 'NO OFFER', style: VText.m(10)),
+        ]))),
+      );
+    }
     if (id.isEmpty) {
       return SizedBox(
         height: 120,

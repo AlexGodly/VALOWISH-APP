@@ -70,7 +70,7 @@ enum SortBy { standard, name, weapon, price }
 
 /// What one list remembers: view mode, grid size, sort, filters.
 class BrowserPrefs {
-  BrowserPrefs({this.mode = ViewMode.grid, this.columns = 2, this.sort = SortBy.standard, this.ascending = true,
+  BrowserPrefs({this.mode = ViewMode.grid, this.columns = 0, this.sort = SortBy.standard, this.ascending = true,
       Set<String>? weapons, Set<String>? editions, this.rotation = RotationFilter.all})
       : weapons = weapons ?? {},
         editions = editions ?? {};
@@ -87,7 +87,7 @@ class BrowserPrefs {
         'weapons': weapons.toList(), 'editions': editions.toList(), 'rotation': rotation.name};
   static BrowserPrefs fromJson(Map j) => BrowserPrefs(
         mode: ViewMode.values.firstWhere((m) => m.name == j['mode'], orElse: () => ViewMode.grid),
-        columns: ((j['columns'] as num?)?.toInt() ?? 2).clamp(1, 8),
+        columns: ((j['columns'] as num?)?.toInt() ?? 0).clamp(0, 8),
         sort: SortBy.values.firstWhere((m) => m.name == j['sort'], orElse: () => SortBy.standard),
         ascending: j['asc'] != false,
         weapons: {for (final w in (j['weapons'] as List? ?? const [])) '$w'},
@@ -95,7 +95,7 @@ class BrowserPrefs {
         rotation: RotationFilter.values.firstWhere((m) => m.name == j['rotation'], orElse: () => RotationFilter.all),
       );
 
-  static Future<BrowserPrefs> load(String key, {ViewMode mode = ViewMode.grid, int columns = 2}) async {
+  static Future<BrowserPrefs> load(String key, {ViewMode mode = ViewMode.grid, int columns = 0}) async {
     try {
       final p = await SharedPreferences.getInstance();
       final raw = p.getString('valowish_browser_$key');
@@ -419,7 +419,8 @@ class _ViewSwitch extends StatelessWidget {
           CheckedPopupMenuItem<Object>(value: m, checked: prefs.mode == m, child: Row(children: [Icon(_icons[m], size: 18), const SizedBox(width: 8), Text(_names[m]!)])),
         if (prefs.mode == ViewMode.grid) ...[
           const PopupMenuDivider(),
-          for (final c in const [1, 2, 3, 4, 5, 6])
+          CheckedPopupMenuItem<Object>(value: 0, checked: prefs.columns == 0, child: const Text('Auto (fill the width)')),
+          for (final c in const [1, 2, 3, 4, 5, 6, 7, 8])
             CheckedPopupMenuItem<Object>(value: c, checked: prefs.columns == c, child: Text('$c per row')),
         ],
       ],
@@ -594,13 +595,16 @@ List<Widget> browserSlivers(BuildContext context, {required List<Item> items, re
     case ViewMode.gallery:
       return [SliverToBoxAdapter(child: _Gallery(items: items, onTap: onTap, badges: badges))];
     case ViewMode.grid:
-      // More columns fit on tablets and desktop.
-      final cols = (prefs.columns * (wide >= 1100 ? 2 : wide >= 700 ? 1.5 : 1)).round().clamp(1, 12);
+      // "N per row" means exactly N on every screen. Auto fills the width
+      // with cards about 200 wide, so desktop uses all its space.
+      final SliverGridDelegate grid = prefs.columns > 0
+          ? SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: prefs.columns, crossAxisSpacing: 6, mainAxisSpacing: 6, childAspectRatio: aspect)
+          : SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: wide >= 700 ? 220 : 190, crossAxisSpacing: 6, mainAxisSpacing: 6, childAspectRatio: aspect);
       return [
         SliverPadding(
           padding: padding,
           sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 6, mainAxisSpacing: 6, childAspectRatio: aspect),
+            gridDelegate: grid,
             itemCount: items.length,
             itemBuilder: (c, i) => CosmeticCard(item: items[i], onTap: () => onTap(items[i]), badges: badges?.call(items[i]) ?? const []),
           ),

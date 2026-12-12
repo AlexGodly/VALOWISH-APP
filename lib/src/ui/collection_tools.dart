@@ -197,6 +197,9 @@ class TierListEditor extends StatelessWidget {
     void save(Map<String, dynamic> next, String label) => d.setRecords('tierLists', [for (final x in lists) x['id'] == id ? next : x], label);
     void setTiers(List<Map<String, dynamic>> n, String label) => save({...t, 'tiers': n}, label);
     List<String> itemsOf(Map r) => [for (final x in (r['items'] as List? ?? const [])) '$x'];
+    // Bigger tiles on tablets and desktop so the list fills the screen.
+    final w = MediaQuery.sizeOf(context).width;
+    final big = w >= 1100 ? 1.9 : w >= 760 ? 1.45 : 1.0;
 
     return Scaffold(
       appBar: AppBar(title: Text('${t['name']}'.toUpperCase()), actions: [
@@ -246,10 +249,10 @@ class TierListEditor extends StatelessWidget {
                     setTiers([for (var i = 0; i < tiers.length; i++) i == ti ? {...tiers[i], 'label': n.trim()} : tiers[i]], 'Tier renamed');
                   },
                   child: Container(
-                    width: 64,
+                    width: 64 * big,
                     color: _hex('${tiers[ti]['color']}'),
                     alignment: Alignment.center,
-                    child: Text('${tiers[ti]['label']}', textAlign: TextAlign.center, style: VText.d(24, color: Colors.black, weight: FontWeight.w900)),
+                    child: Text('${tiers[ti]['label']}', textAlign: TextAlign.center, style: VText.d(24 * big, color: Colors.black, weight: FontWeight.w900)),
                   ),
                 ),
                 Expanded(
@@ -272,20 +275,20 @@ class TierListEditor extends StatelessWidget {
                               const PopupMenuItem(value: -1, child: Text('Remove')),
                             ],
                             child: Container(
-                              width: 96,
-                              height: 56,
+                              width: 96 * big,
+                              height: 56 * big,
                               padding: const EdgeInsets.all(4),
                               decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6, side: BorderSide(color: itemColor(s.catalog.item(itemId)).withValues(alpha: 0.6)))),
                               child: Column(children: [
-                                Expanded(child: Art(s.catalog.item(itemId), height: 30)),
-                                Text(s.catalog.item(itemId).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9)),
+                                Expanded(child: Art(s.catalog.item(itemId), height: 30 * big)),
+                                Text(s.catalog.item(itemId).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9 * (big > 1 ? 1.25 : 1))),
                               ]),
                             ),
                           ),
                         ),
                       SizedBox(
-                        width: 56,
-                        height: 56,
+                        width: 56 * big,
+                        height: 56 * big,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
                           onPressed: () async {
@@ -568,16 +571,21 @@ class VaultSummary extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TotalsRow(
-          count: items.length,
-          vp: worth,
-          rp: () {
-            final s = AppScope.of(context);
-            if (PriceBook.instance.rp.isEmpty) return null;
-            final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
-            return items.fold<int>(0, (a, it) => a + (PriceBook.instance.rpToMax(it, have: have) ?? 0));
-          }(),
-          worthLabel: 'VAULT WORTH',
+        // Rebuilds on its own when the "include variants" switch changes, even
+        // when the list above it is cached.
+        ListenableBuilder(
+          listenable: PriceBook.instance,
+          builder: (context, _) => TotalsRow(
+            count: items.length,
+            vp: worth,
+            rp: () {
+              final s = AppScope.of(context);
+              if (PriceBook.instance.rp.isEmpty) return null;
+              final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
+              return items.fold<int>(0, (a, it) => a + (PriceBook.instance.rpToMax(it, have: have, variants: PriceBook.instance.rpVariants) ?? 0));
+            }(),
+            worthLabel: 'VAULT WORTH',
+          ),
         ),
         if (total > 0) ...[
           const SizedBox(height: 4),

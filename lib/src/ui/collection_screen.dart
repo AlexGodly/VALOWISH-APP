@@ -54,7 +54,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   String extraKind = 'playercards';
   bool vaultLook = false;
 
-  BrowserPrefs get prefs => _prefs[tab] ??= BrowserPrefs(columns: 2);
+  BrowserPrefs get prefs => _prefs[tab] ??= BrowserPrefs();
 
   @override
   void initState() {

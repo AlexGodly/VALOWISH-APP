@@ -1263,7 +1263,7 @@ class AccessoriesPage extends StatefulWidget {
 class _AccessoriesPageState extends State<AccessoriesPage> {
   late String kind = widget.start ?? 'playercards';
   String q = '';
-  BrowserPrefs prefs = BrowserPrefs(columns: 3);
+  BrowserPrefs prefs = BrowserPrefs();
 
   @override
   Widget build(BuildContext context) {
