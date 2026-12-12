@@ -233,7 +233,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
 
   Widget _back(Color glow, String tierName, {bool locked = false, double charge = 0}) {
     final flair = StorePrefs.instance.get<String>('card.flair');
-    return AnimatedBuilder(
+    return RepaintBoundary(child: AnimatedBuilder(
       animation: _idle,
       builder: (context, _) {
         final t = _idle.value;
@@ -247,7 +247,9 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
           child: ClipPath(
             clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
             child: Stack(fit: StackFit.passthrough, children: [
-              Positioned.fill(child: CustomPaint(painter: _BackPainter(t: t, glow: glow, night: widget.night, sparkle: flair != 'none', extra: flair == 'sparkle', charge: charge, dim: locked))),
+              // The still parts (sky, hex pattern, moon) are drawn once and cached.
+              Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _StaticBack(glow: glow, night: widget.night, charge: charge)))),
+              Positioned.fill(child: CustomPaint(painter: _BackPainter(t: t, glow: glow, night: widget.night, sparkle: flair != 'none', extra: flair == 'sparkle', charge: charge, dim: locked, still: false))),
               Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20),
@@ -301,51 +303,27 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
           ),
         );
       },
-    );
+    ));
   }
 }
 
 /// The face-down card: sky, hex grid, twinkles, a moving light sweep and HUD corners.
 class _BackPainter extends CustomPainter {
-  _BackPainter({required this.t, required this.glow, required this.night, required this.sparkle, required this.extra, required this.charge, required this.dim});
+  _BackPainter({required this.t, required this.glow, required this.night, required this.sparkle, required this.extra, required this.charge, required this.dim, this.still = true});
   final double t, charge;
   final Color glow;
   final bool night, sparkle, extra, dim;
+  /// Also draw the still layer (used where nothing is cached, like the scratch cover).
+  final bool still;
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
-    final sky = night
-        ? [const Color(0xFF41205F), const Color(0xFF1B0F33), const Color(0xFF0B0716)]
-        : [Color.lerp(glow, const Color(0xFF0F1419), 0.72)!, const Color(0xFF141A22), const Color(0xFF0B0F14)];
-    canvas.drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: sky).createShader(r));
-    // Glow from the middle.
-    canvas.drawRect(r, Paint()..shader = RadialGradient(colors: [glow.withValues(alpha: 0.22 + 0.3 * charge), glow.withValues(alpha: 0)], radius: 0.75).createShader(r));
-    // Hex grid.
-    final hex = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.6
-      ..color = glow.withValues(alpha: 0.09);
-    const hs = 14.0;
-    for (var y = -hs; y < size.height + hs; y += hs * 1.5) {
-      final odd = ((y / (hs * 1.5)).round()).isOdd;
-      for (var x = -hs; x < size.width + hs; x += hs * 1.732) {
-        final cx = x + (odd ? hs * 0.866 : 0);
-        final path = Path();
-        for (var k = 0; k < 6; k++) {
-          final a = math.pi / 3 * k + math.pi / 6;
-          final pt = Offset(cx + hs * 0.55 * math.cos(a), y + hs * 0.55 * math.sin(a));
-          k == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
-        }
-        path.close();
-        canvas.drawPath(path, hex);
-      }
-    }
-    // Night: a moon and lanterns along the top, like the game's market sky.
-    if (night) {
-      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 11, Paint()..color = const Color(0xFFFFE6B0).withValues(alpha: 0.85));
-      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 22, Paint()..color = const Color(0xFFFFE6B0).withValues(alpha: 0.10));
-    }
+    if (still) _StaticBack(glow: glow, night: night, charge: charge).paint(canvas, size);
+    _animated(canvas, size, r);
+  }
+
+  void _animated(Canvas canvas, Size size, Rect r) {
     // Twinkling sparkles.
     if (sparkle) {
       final rnd = math.Random(7);
@@ -400,6 +378,53 @@ class _BackPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BackPainter o) => o.t != t || o.charge != charge || o.glow != glow;
+}
+
+/// The still layer of a face-down card: sky, glow, hex pattern and the moon.
+class _StaticBack extends CustomPainter {
+  _StaticBack({required this.glow, required this.night, required this.charge});
+  final Color glow;
+  final bool night;
+  final double charge;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final sky = night
+        ? [const Color(0xFF41205F), const Color(0xFF1B0F33), const Color(0xFF0B0716)]
+        : [Color.lerp(glow, const Color(0xFF0F1419), 0.72)!, const Color(0xFF141A22), const Color(0xFF0B0F14)];
+    canvas.drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: sky).createShader(r));
+    // Glow from the middle.
+    canvas.drawRect(r, Paint()..shader = RadialGradient(colors: [glow.withValues(alpha: 0.22 + 0.3 * charge), glow.withValues(alpha: 0)], radius: 0.75).createShader(r));
+    // Hex grid.
+    final hex = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.6
+      ..color = glow.withValues(alpha: 0.09);
+    const hs = 14.0;
+    // One path for the whole pattern: a single draw call.
+    final path = Path();
+    for (var y = -hs; y < size.height + hs; y += hs * 1.5) {
+      final odd = ((y / (hs * 1.5)).round()).isOdd;
+      for (var x = -hs; x < size.width + hs; x += hs * 1.732) {
+        final cx = x + (odd ? hs * 0.866 : 0);
+        for (var k = 0; k < 6; k++) {
+          final a = math.pi / 3 * k + math.pi / 6;
+          final pt = Offset(cx + hs * 0.55 * math.cos(a), y + hs * 0.55 * math.sin(a));
+          k == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
+        }
+        path.close();
+      }
+    }
+    canvas.drawPath(path, hex);
+    // Night: a moon and lanterns along the top, like the game's market sky.
+    if (night) {
+      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 11, Paint()..color = const Color(0xFFFFE6B0).withValues(alpha: 0.85));
+      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 22, Paint()..color = const Color(0xFFFFE6B0).withValues(alpha: 0.10));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StaticBack o) => o.glow != glow || o.night != night || (o.charge - charge).abs() > 0.05;
 }
 
 /// Light rays and a shockwave ring behind the card as it lands.
