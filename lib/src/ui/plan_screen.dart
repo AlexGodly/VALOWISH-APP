@@ -18,6 +18,7 @@ import '../data/json_util.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
 import 'collection_actions.dart';
+import 'insights.dart';
 import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'profiles.dart';
@@ -1554,6 +1555,10 @@ class _InsightsTab extends StatelessWidget {
           SizedBox(width: 160, child: StatTile(skins.isEmpty ? '—' : '${(ownedSkins / skins.length * 100).toStringAsFixed(1)}%', 'SKINS COLLECTED')),
         ]),
         const SizedBox(height: 14),
+        const CompletionSection(),
+        const SizedBox(height: 12),
+        const WishlistProgress(),
+        const SizedBox(height: 12),
         Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('COLLECTION DISTRIBUTION', style: VText.d(18, weight: FontWeight.w900)),
           for (final e in entries)
@@ -1566,6 +1571,7 @@ class _InsightsTab extends StatelessWidget {
                 Text('${e.$2}', style: VText.d(14)),
               ]),
             ),
+          const Muted('These records are kept in VALOWISH: your Locker can also be filled from your Riot account on its profile.', size: 11),
         ])),
         const SizedBox(height: 12),
         if (top.isNotEmpty)

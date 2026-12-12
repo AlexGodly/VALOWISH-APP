@@ -32,6 +32,13 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
   bool dockHidden = false;
+
+  void _shellGo() {
+    final i = shellGo.value;
+    if (i == null || i < 0 || i >= _tabs.length) return;
+    shellGo.value = null;
+    _go(i);
+  }
   bool accountNoteHidden = false;
 
   /// "Only on this device" can be hidden for a week; it comes back until there's an account.
@@ -74,8 +81,15 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   @override
+  void dispose() {
+    shellGo.removeListener(_shellGo);
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
+    shellGo.addListener(_shellGo);
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;
       if (mounted && until > DateTime.now().millisecondsSinceEpoch) setState(() => accountNoteHidden = true);

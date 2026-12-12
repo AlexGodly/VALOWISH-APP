@@ -176,11 +176,20 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// No connection (no internet, a host that can't be looked up, a sign-in
+  /// refresh that will retry): expected on phones, not a crash to report.
+  static bool expectedOffline(Object error) {
+    final type = error.runtimeType.toString();
+    if (type == 'AuthRetryableFetchException' || type == 'SocketException' || type == 'ClientException') return true;
+    final text = '$error';
+    return text.contains('Failed host lookup') || text.contains('SocketException') || text.contains('Connection closed before full header');
+  }
+
   /// Hooks into Flutter so every uncaught error is recorded (and still printed).
   void install() {
     final previous = FlutterError.onError;
     FlutterError.onError = (details) {
-      record(details.exception, details.stack, context: details.context?.toDescription());
+      if (!expectedOffline(details.exception)) record(details.exception, details.stack, context: details.context?.toDescription());
       if (previous != null) {
         previous(details);
       } else {
@@ -188,7 +197,7 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
       }
     };
     PlatformDispatcher.instance.onError = (error, stack) {
-      record(error, stack);
+      if (!expectedOffline(error)) record(error, stack);
       return true; // handled: keep the app running
     };
   }

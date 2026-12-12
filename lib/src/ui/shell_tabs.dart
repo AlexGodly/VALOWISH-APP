@@ -24,6 +24,12 @@ class TabRowSpec {
   String get signature => '$selected|${entries.map((e) => '${e.id}:${e.count}').join(',')}';
 }
 
+/// Ask the shell to open a main tab (0 Store … 3 Collection, 4 Discover, 5 Plan, 6 Profile).
+final ValueNotifier<int?> shellGo = ValueNotifier(null);
+
+/// Ask Collection to open one of its tabs ('priority', 'wishlist'…).
+final ValueNotifier<String?> collectionJump = ValueNotifier(null);
+
 class ShellTabs {
   static final Map<String, ValueNotifier<List<TabRowSpec>>> _rows = {};
   static final Map<String, String> _sig = {};

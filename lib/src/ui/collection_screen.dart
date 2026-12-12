@@ -7,6 +7,7 @@ import '../engine/engine.dart' show fmt;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'collection_actions.dart';
+import 'insights.dart';
 import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'shell_tabs.dart';
@@ -60,6 +61,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   @override
   void initState() {
     super.initState();
+    collectionJump.addListener(_jump);
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => vaultLook = p.getBool('valowish_vault_look') ?? false);
     });
@@ -68,6 +70,19 @@ class _CollectionScreenState extends State<CollectionScreen> {
         if (mounted) setState(() => _prefs[t.$1] = p);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    collectionJump.removeListener(_jump);
+    super.dispose();
+  }
+
+  void _jump() {
+    final t = collectionJump.value;
+    if (t == null) return;
+    collectionJump.value = null;
+    if (_tabs.any((x) => x.$1 == t)) setState(() => tab = t);
   }
 
   void _setVaultLook(bool v) {
@@ -328,6 +343,24 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final e in top) Padding(padding: const EdgeInsets.only(right: 6), child: TagChip('${e.key} · ${e.value}')),
               ]),
+            ),
+            CompletionBar(label: 'WISHLIST PROGRESS', owned: d.wishlist.where(d.owns).length, total: d.wishlist.length, compact: true),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  builder: (c) => DraggableScrollableSheet(
+                    expand: false,
+                    initialChildSize: 0.8,
+                    builder: (c, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: const [WishlistProgress()]),
+                  ),
+                ),
+                icon: const Icon(Icons.insights, size: 16),
+                label: const Text('PROGRESS BY CATEGORY AND WEAPON'),
+              ),
             ),
           ],
         ]),

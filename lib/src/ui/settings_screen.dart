@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../data/store_prefs.dart';
+import 'activity_history.dart';
 import 'store_experience.dart';
 import '../platform/crash_log.dart';
 import '../platform/notifications.dart';
@@ -158,6 +159,14 @@ class SettingsScreen extends StatelessWidget {
               subtitle: const Text('Card reveal, prices and ownership, share picture, wishlist hints', style: TextStyle(fontSize: 11, color: VColors.muted)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => openStoreExperience(context),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.history, color: VColors.red),
+              title: const Text('Activity history', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Every collection change, with undo and redo', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openActivityHistory(context),
             ),
           ])),
           const SizedBox(height: 16),

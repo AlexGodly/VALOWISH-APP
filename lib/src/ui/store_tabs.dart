@@ -16,6 +16,7 @@ import 'shop_history_screen.dart';
 import 'riot_screens.dart';
 import 'reveal_card.dart';
 import 'skin_page.dart';
+import 'esports_screen.dart';
 import 'store_image.dart';
 import '../data/store_prefs.dart';
 import 'store_screen.dart';
@@ -148,7 +149,11 @@ class _EsportsTab extends StatelessWidget {
       ]),
       const SizedBox(height: 4),
       const Muted('Team and event bundles. Tap one for its skins and combined price.', size: 11),
-      const SizedBox(height: 10),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(onPressed: () => openEsports(context), icon: const Icon(Icons.emoji_events_outlined, size: 16), label: const Text('EVERY ESPORTS ITEM, BY TEAM ↗')),
+      ),
+      const SizedBox(height: 6),
       GridView.count(
         crossAxisCount: w >= 1100 ? 3 : w >= 700 ? 2 : 1,
         shrinkWrap: true,

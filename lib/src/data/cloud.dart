@@ -54,6 +54,9 @@ class CloudSync extends ChangeNotifier {
       } else if (u == null && user != null) {
         _detach();
       }
+    }, onError: (Object e) {
+      // Offline or a dropped connection while refreshing the sign-in: Supabase
+      // retries by itself and you stay signed in, so this isn't an error.
     });
     if (user != null) _activate(user!);
   }
