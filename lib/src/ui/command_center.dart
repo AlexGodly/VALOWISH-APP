@@ -52,14 +52,14 @@ class CommandCenter extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
-            OutlinedButton(onPressed: () {
+            OutlinedButton.icon(onPressed: () {
               collectionJump.value = 'priority';
               shellGo.value = 3;
-            }, child: const Text('OPEN PRIORITY ↗')),
-            OutlinedButton(onPressed: () {
+            }, icon: const Icon(Icons.format_list_numbered, size: 18), label: const Text('OPEN PRIORITY')),
+            OutlinedButton.icon(onPressed: () {
               planJump.value = (tab: 'simulator', need: null);
               shellGo.value = 5;
-            }, child: const Text('BUYING SIMULATOR ↗')),
+            }, icon: const Icon(Icons.science_outlined, size: 18), label: const Text('BUYING SIMULATOR')),
           ]),
         ]),
       );
@@ -78,7 +78,7 @@ class CommandCenter extends StatelessWidget {
               ]),
             ),
           const SizedBox(height: 6),
-          Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: () => openActivityHistory(context), child: const Text('VIEW HISTORY ↗'))),
+          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => openActivityHistory(context), icon: const Icon(Icons.history, size: 18), label: const Text('VIEW HISTORY'))),
         ]),
       );
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

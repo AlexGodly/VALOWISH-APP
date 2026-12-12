@@ -378,7 +378,7 @@ class _CompletionSectionState extends State<CompletionSection> {
               const SizedBox(height: 6),
               OutlinedButton.icon(
                 onPressed: () => openMissing(context, t.label, {for (final w in t.weapons) w.weapon.name}),
-                icon: const Icon(Icons.north_east, size: 16),
+                icon: const Icon(Icons.grid_view, size: 16),
                 label: Text('BROWSE MISSING ${t.label}'),
               ),
             ]),
@@ -459,7 +459,7 @@ class HomeCompletion extends StatelessWidget {
               TextSpan(text: next.first.$1.label, style: VText.b(13, color: VColors.text, weight: FontWeight.w800)),
               TextSpan(text: ' — ${fmt(next.first.$2.need)} more skin${next.first.$2.need == 1 ? '' : 's'} for ${next.first.$2.next}%'),
             ])),
-          if (onOpen != null) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: onOpen, child: const Text('SEE FULL COMPLETION ↗'))),
+          if (onOpen != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: onOpen, icon: const Icon(Icons.insights, size: 18), label: const Text('SEE FULL COMPLETION'))),
         ]),
       );
     });
