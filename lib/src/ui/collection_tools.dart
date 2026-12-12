@@ -10,9 +10,9 @@ import '../engine/engine.dart' show fmt, uid;
 import '../riot/riot_client.dart' show RiotException;
 import 'bundle_page.dart';
 import 'loadout_tools.dart';
+import 'collection_actions.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
-import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -197,6 +197,9 @@ class TierListEditor extends StatelessWidget {
     void save(Map<String, dynamic> next, String label) => d.setRecords('tierLists', [for (final x in lists) x['id'] == id ? next : x], label);
     void setTiers(List<Map<String, dynamic>> n, String label) => save({...t, 'tiers': n}, label);
     List<String> itemsOf(Map r) => [for (final x in (r['items'] as List? ?? const [])) '$x'];
+    // Bigger tiles on tablets and desktop so the list fills the screen.
+    final w = MediaQuery.sizeOf(context).width;
+    final big = w >= 1100 ? 1.9 : w >= 760 ? 1.45 : 1.0;
 
     return Scaffold(
       appBar: AppBar(title: Text('${t['name']}'.toUpperCase()), actions: [
@@ -225,7 +228,7 @@ class TierListEditor extends StatelessWidget {
         ),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 40), children: [
-        const Muted('Tap + to add a skin to a tier. Tap a skin to move it, or long-press to open it.', size: 11),
+        const Muted('Tap + to add skins, buddies, cards, sprays, agents or anything else, several at once. Tap an item to move it, long-press to open it.', size: 11),
         const SizedBox(height: 8),
         for (var ti = 0; ti < tiers.length; ti++)
           Container(
@@ -246,10 +249,10 @@ class TierListEditor extends StatelessWidget {
                     setTiers([for (var i = 0; i < tiers.length; i++) i == ti ? {...tiers[i], 'label': n.trim()} : tiers[i]], 'Tier renamed');
                   },
                   child: Container(
-                    width: 64,
+                    width: 64 * big,
                     color: _hex('${tiers[ti]['color']}'),
                     alignment: Alignment.center,
-                    child: Text('${tiers[ti]['label']}', textAlign: TextAlign.center, style: VText.d(24, color: Colors.black, weight: FontWeight.w900)),
+                    child: Text('${tiers[ti]['label']}', textAlign: TextAlign.center, style: VText.d(24 * big, color: Colors.black, weight: FontWeight.w900)),
                   ),
                 ),
                 Expanded(
@@ -272,28 +275,31 @@ class TierListEditor extends StatelessWidget {
                               const PopupMenuItem(value: -1, child: Text('Remove')),
                             ],
                             child: Container(
-                              width: 96,
-                              height: 56,
+                              width: 96 * big,
+                              height: 56 * big,
                               padding: const EdgeInsets.all(4),
                               decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6, side: BorderSide(color: itemColor(s.catalog.item(itemId)).withValues(alpha: 0.6)))),
                               child: Column(children: [
-                                Expanded(child: Art(s.catalog.item(itemId), height: 30)),
-                                Text(s.catalog.item(itemId).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9)),
+                                Expanded(child: Art(s.catalog.item(itemId), height: 30 * big)),
+                                Text(s.catalog.item(itemId).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9 * (big > 1 ? 1.25 : 1))),
                               ]),
                             ),
                           ),
                         ),
                       SizedBox(
-                        width: 56,
-                        height: 56,
+                        width: 56 * big,
+                        height: 56 * big,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
                           onPressed: () async {
-                            final picked = await pickSkin(context, title: 'ADD TO ${tiers[ti]['label']}');
-                            if (picked == null) return;
-                            final next = [for (final r in tiers) {...r, 'items': itemsOf(r).where((x) => x != picked).toList()}];
-                            next[ti] = {...next[ti], 'items': [...itemsOf(next[ti]), picked]};
-                            setTiers(next, 'Added to tier list');
+                            // Any cosmetic type, many at once.
+                            final picked = await pickItems(context, title: 'ADD TO ${tiers[ti]['label']}',
+                                kinds: const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex', 'agents', 'bundles'],
+                                already: {for (final r in tiers) ...itemsOf(r)});
+                            if (picked == null || picked.isEmpty) return;
+                            final next = [for (final r in tiers) {...r, 'items': itemsOf(r).where((x) => !picked.contains(x)).toList()}];
+                            next[ti] = {...next[ti], 'items': [...itemsOf(next[ti]), ...picked]};
+                            setTiers(next, 'Added ${picked.length} to tier list');
                           },
                           child: const Icon(Icons.add),
                         ),
@@ -456,17 +462,56 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                       shape: cutShape(cut: 8, side: BorderSide(color: it == null ? VColors.line : itemColor(it).withValues(alpha: 0.5))),
                       child: InkWell(
                         onTap: () async {
-                          final picked = await pickSkin(context, title: w.name.toUpperCase());
-                          if (picked == null) return;
-                          save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items, w.name: picked}} : x], 'Loadout updated');
+                          final picked = await pickItems(context, title: w.name.toUpperCase(), weapon: w.name, max: 1);
+                          if (picked == null || picked.isEmpty) return;
+                          save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items, w.name: picked.first}..remove('${w.name}:chroma')} : x], 'Loadout updated');
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           child: Row(children: [
                             SizedBox(width: 90, child: Text(w.name.toUpperCase(), style: VText.d(15, color: VColors.muted, weight: FontWeight.w800))),
-                            SizedBox(width: 110, height: 40, child: it == null ? const Center(child: Icon(Icons.add, color: VColors.dim)) : Art(it, height: 40)),
+                            SizedBox(width: 110, height: 40, child: it == null
+                                ? const Center(child: Icon(Icons.add, color: VColors.dim))
+                                : Builder(builder: (context) {
+                                    final ch = it.chromas.where((c) => c.id == '${items['${w.name}:chroma'] ?? ''}').firstOrNull;
+                                    return ch != null && ch.render.isNotEmpty ? Image.network(ch.render, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 40)) : Art(it, height: 40);
+                                  })),
                             const SizedBox(width: 10),
-                            Expanded(child: Text(it?.name ?? 'Default', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700))),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(it?.name ?? 'Default', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
+                              // Variants: pick the colour this loadout uses.
+                              if (it != null && it.chromas.length > 1)
+                                SizedBox(
+                                  height: 26,
+                                  child: ListView(scrollDirection: Axis.horizontal, children: [
+                                    for (final (ci, ch) in it.chromas.indexed)
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 4, top: 2),
+                                        child: InkWell(
+                                          onTap: () => save([
+                                            for (final x in list)
+                                              x['id'] == cur['id'] ? {...x, 'items': ci == 0 ? ({...items}..remove('${w.name}:chroma')) : {...items, '${w.name}:chroma': ch.id}} : x,
+                                          ], 'Variant changed'),
+                                          child: Tooltip(
+                                            message: ch.name,
+                                            child: Container(
+                                              width: 22,
+                                              height: 22,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                    color: (items['${w.name}:chroma'] ?? it.chromas.first.id) == ch.id ? VColors.red : VColors.line, width: 2),
+                                              ),
+                                              child: ClipOval(child: ch.swatch.isEmpty
+                                                  ? Center(child: Text('${ci + 1}', style: VText.m(9)))
+                                                  : Image.network(ch.swatch, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text('${ci + 1}', style: VText.m(9))))),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ]),
+                                ),
+                            ])),
                             if (it != null) ...[
                               Text(d.owns(it.id) ? 'OWNED' : priceLabel(d, it), style: VText.m(10, color: d.owns(it.id) ? VColors.green : VColors.gold)),
                               IconButton(
@@ -568,16 +613,21 @@ class VaultSummary extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TotalsRow(
-          count: items.length,
-          vp: worth,
-          rp: () {
-            final s = AppScope.of(context);
-            if (PriceBook.instance.rp.isEmpty) return null;
-            final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
-            return items.fold<int>(0, (a, it) => a + (PriceBook.instance.rpToMax(it, have: have) ?? 0));
-          }(),
-          worthLabel: 'VAULT WORTH',
+        // Rebuilds on its own when the "include variants" switch changes, even
+        // when the list above it is cached.
+        ListenableBuilder(
+          listenable: PriceBook.instance,
+          builder: (context, _) => TotalsRow(
+            count: items.length,
+            vp: worth,
+            rp: () {
+              final s = AppScope.of(context);
+              if (PriceBook.instance.rp.isEmpty) return null;
+              final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
+              return items.fold<int>(0, (a, it) => a + (PriceBook.instance.rpToMax(it, have: have, variants: PriceBook.instance.rpVariants) ?? 0));
+            }(),
+            worthLabel: 'VAULT WORTH',
+          ),
         ),
         if (total > 0) ...[
           const SizedBox(height: 4),

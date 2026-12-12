@@ -61,8 +61,32 @@ CLIPBOARD_PROVIDER = """
 """
 
 
+OTA_PROVIDER = """
+        <provider
+            android:name="sk.fourq.otaupdate.OtaUpdateFileProvider"
+            android:authorities="${applicationId}.ota_update_provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/ota_filepaths" />
+        </provider>
+        <receiver android:name="sk.fourq.otaupdate.InstallResultReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="${applicationId}.ACTION_INSTALL_COMPLETE"/>
+            </intent-filter>
+        </receiver>
+"""
+
+OTA_PATHS = """<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="internal_apk_storage" path="ota_update/"/>
+</paths>
+"""
+
+
 def android_manifest(text):
-    for perm in ("INTERNET", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED"):
+    for perm in ("INTERNET", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "REQUEST_INSTALL_PACKAGES"):
         if f"android.permission.{perm}" not in text:
             text = re.sub(r"(<manifest[^>]*>)", rf'\1\n    <uses-permission android:name="android.permission.{perm}"/>', text, count=1)
     # Saving the store image to the gallery on Android 9 and older.
@@ -75,6 +99,11 @@ def android_manifest(text):
         text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + CLIPBOARD_PROVIDER, text, count=1)
         if n != 1:
             sys.exit("AndroidManifest.xml has no <application> element for the clipboard provider")
+    # In-app update: download the new APK and open the installer (ota_update).
+    if "OtaUpdateFileProvider" not in text:
+        text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + OTA_PROVIDER, text, count=1)
+        if n != 1:
+            sys.exit("AndroidManifest.xml has no <application> element for the update provider")
     # The store-reset reminder (flutter_local_notifications) needs its receivers.
     if "ScheduledNotificationReceiver" not in text:
         text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + NOTIFICATION_RECEIVERS, text, count=1)
@@ -341,6 +370,9 @@ def main():
     if "android" in platforms:
         patch_plugins_for_agp()
         edit("android/app/src/main/AndroidManifest.xml", android_manifest)
+        xml = ROOT / "android/app/src/main/res/xml"
+        xml.mkdir(parents=True, exist_ok=True)
+        (xml / "ota_filepaths.xml").write_text(OTA_PATHS)
         edit("android/app/build.gradle.kts", android_gradle)
     if "ios" in platforms:
         edit("ios/Runner/Info.plist", ios_plist)

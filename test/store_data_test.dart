@@ -16,10 +16,12 @@ void main() {
   SharedPreferences.setMockInitialValues({});
 
   group('Skin images (no more X)', () {
-    test('uses the skin icon first', () {
-      expect(skinImage({'displayIcon': 'a', 'chromas': [{'fullRender': 'b'}]}), 'a');
+    test('uses the first level icon first (the skin icon can be a grey X placeholder)', () {
+      expect(skinImage({'displayIcon': 'x', 'levels': [{'displayIcon': 'd'}], 'chromas': [{'fullRender': 'b'}]}), 'd');
+      expect(skinImage({'displayIcon': 'a', 'chromas': [{'fullRender': 'b'}]}), 'b');
+      expect(skinImage({'displayIcon': 'a'}), 'a');
     });
-    test('falls back to the first variant, then its icon, then the first level, then the weapon', () {
+    test('falls back to the first variant, the skin icon, the variant icon, then the weapon', () {
       expect(skinImage({'displayIcon': null, 'chromas': [{'fullRender': 'b', 'displayIcon': 'c'}]}), 'b');
       expect(skinImage({'chromas': [{'fullRender': null, 'displayIcon': 'c'}]}), 'c');
       expect(skinImage({'chromas': [], 'levels': [{'displayIcon': 'd'}]}), 'd');

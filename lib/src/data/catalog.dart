@@ -126,11 +126,13 @@ String skinImage(Map x, {String weaponIcon = ''}) {
   String pick(dynamic v) => v is String && v.isNotEmpty ? v : '';
   final chromas = (x['chromas'] as List? ?? const []).whereType<Map>().toList();
   final levels = (x['levels'] as List? ?? const []).whereType<Map>().toList();
+  // Level 1's icon first: some skins' own displayIcon is a grey "X"
+  // placeholder in valorant-api (e.g. Prime Guardian), while level 1 is right.
   for (final c in [
-    pick(x['displayIcon']),
-    if (chromas.isNotEmpty) pick(chromas.first['fullRender']),
-    if (chromas.isNotEmpty) pick(chromas.first['displayIcon']),
     if (levels.isNotEmpty) pick(levels.first['displayIcon']),
+    if (chromas.isNotEmpty) pick(chromas.first['fullRender']),
+    pick(x['displayIcon']),
+    if (chromas.isNotEmpty) pick(chromas.first['displayIcon']),
     weaponIcon,
   ]) {
     if (c.isNotEmpty) return c;

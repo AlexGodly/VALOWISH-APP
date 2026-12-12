@@ -6,6 +6,7 @@ import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'collection_actions.dart';
 import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'shell_tabs.dart';
@@ -54,7 +55,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   String extraKind = 'playercards';
   bool vaultLook = false;
 
-  BrowserPrefs get prefs => _prefs[tab] ??= BrowserPrefs(columns: 2);
+  BrowserPrefs get prefs => _prefs[tab] ??= BrowserPrefs();
 
   @override
   void initState() {
@@ -335,55 +336,122 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
   }
 }
 
-class _PriorityList extends StatelessWidget {
+class _PriorityList extends StatefulWidget {
   const _PriorityList();
+  @override
+  State<_PriorityList> createState() => _PriorityListState();
+}
+
+/// Priority: one line per skin (rank, full name, edition, price). Long-press
+/// rows to pick several, then drag one of them or type a position to move them
+/// all together. Tap the rank to type a new position.
+class _PriorityListState extends State<_PriorityList> {
+  final Set<String> picked = {};
+
+  Future<int?> _askPosition(BuildContext context, int max, int now) async {
+    final v = await askText(context, title: 'MOVE TO POSITION', initial: '$now', number: true, hint: '1 – $max');
+    final n = int.tryParse((v ?? '').trim());
+    if (n == null) return null;
+    return n.clamp(1, max) - 1;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final d = s.data;
     final ids = d.priority;
+    picked.removeWhere((x) => !ids.contains(x));
     if (ids.isEmpty) {
       return const SliverFillRemaining(hasScrollBody: false, child: Center(child: Muted('Add skins to Priority from their page to rank them.')));
     }
-    return SliverPadding(padding: const EdgeInsets.only(bottom: 120), sliver: SliverReorderableList(
+    final group = [for (final x in ids) if (picked.contains(x)) x];
+    final bar = picked.isEmpty
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Muted('Drag to reorder · tap a rank to type a position · long-press to pick several', size: 11),
+          )
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Panel(
+              accent: VColors.red,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
+                Text('${picked.length} PICKED', style: VText.d(15, weight: FontWeight.w900)),
+                TextButton(onPressed: () => d.movePriorityGroup(group, 0), child: const Text('TOP')),
+                TextButton(onPressed: () => d.movePriorityGroup(group, ids.length), child: const Text('BOTTOM')),
+                TextButton(onPressed: () async {
+                  final to = await _askPosition(context, ids.length - group.length + 1, ids.indexOf(group.first) + 1);
+                  if (to != null) d.movePriorityGroup(group, to);
+                }, child: const Text('POSITION…')),
+                TextButton(onPressed: () {
+                  undoable(d, 'Removed ${group.length} from Priority', () {
+                    d.db['priority'] = ids.where((x) => !group.contains(x)).toList();
+                    d.save();
+                  });
+                  setState(picked.clear);
+                }, child: const Text('REMOVE')),
+                IconButton(tooltip: 'Done', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(picked.clear)),
+              ]),
+            ),
+          );
+    return SliverMainAxisGroup(slivers: [
+      SliverToBoxAdapter(child: bar),
+      SliverPadding(padding: const EdgeInsets.only(bottom: 120), sliver: SliverReorderableList(
       itemCount: ids.length,
       // onReorderItem gives the final position (onReorder would need it shifted by one).
-      onReorderItem: (from, to) => d.reorderPriority(from, to),
+      onReorderItem: (from, to) {
+        // Dragging a picked row moves every picked row with it.
+        if (picked.length > 1 && picked.contains(ids[from])) {
+          final before = ids.take(to).where((x) => !picked.contains(x)).length;
+          d.movePriorityGroup(group, before);
+        } else {
+          d.reorderPriority(from, to);
+        }
+      },
       // The dragged row is drawn in an overlay: give it a Material, or hovering it
       // with a mouse throws (and the drop never lands).
       proxyDecorator: (child, i, anim) => Material(color: Colors.transparent, elevation: 6, shadowColor: Colors.black, child: child),
       itemBuilder: (c, i) {
         final it = s.catalog.item(ids[i]);
+        final e = it.editionInfo;
+        final on = picked.contains(ids[i]);
         return Padding(
           key: ValueKey(ids[i]),
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: InkWell(
-            onTap: () => openSkin(context, ids[i]),
-            child: Panel(padding: const EdgeInsets.all(8), child: Row(children: [
-              SizedBox(width: 34, child: Text('#${i + 1}', style: const TextStyle(fontWeight: FontWeight.w900, color: VColors.red))),
-              SizedBox(width: 80, child: Art(it, height: 34)),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                Muted('${it.weapon} · ${priceLabel(d, it)}${d.tiers[ids[i]] != null ? ' · ${d.tiers[ids[i]]!.toUpperCase()}' : ''}', size: 11),
-              ])),
-              // A sure way to reorder too (no dragging needed).
-              PopupMenuButton<int>(
-                tooltip: 'Move',
-                icon: const Icon(Icons.swap_vert, color: VColors.muted),
-                onSelected: (to) => d.reorderPriority(i, to),
-                itemBuilder: (_) => [
-                  if (i > 0) const PopupMenuItem(value: 0, child: Text('Move to top')),
-                  if (i > 0) PopupMenuItem(value: i - 1, child: const Text('Move up')),
-                  if (i < ids.length - 1) PopupMenuItem(value: i + 1, child: const Text('Move down')),
-                  if (i < ids.length - 1) PopupMenuItem(value: ids.length - 1, child: const Text('Move to bottom')),
-                ],
+            onTap: picked.isNotEmpty ? () => setState(() => on ? picked.remove(ids[i]) : picked.add(ids[i])) : () => openSkin(context, ids[i]),
+            onLongPress: () => setState(() => on ? picked.remove(ids[i]) : picked.add(ids[i])),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              decoration: BoxDecoration(
+                color: on ? VColors.red.withValues(alpha: 0.14) : VColors.panel,
+                border: Border(left: BorderSide(color: on ? VColors.red : (e == null ? VColors.line : Color(e.color)), width: 3)),
               ),
-              ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle, color: VColors.muted))),
-            ])),
+              child: Row(children: [
+                InkWell(
+                  onTap: () async {
+                    final to = await _askPosition(context, ids.length, i + 1);
+                    if (to != null) d.reorderPriority(i, to);
+                  },
+                  child: SizedBox(width: 44, child: Text('#${i + 1}', style: VText.d(16, color: VColors.red, weight: FontWeight.w900))),
+                ),
+                SizedBox(width: 64, height: 28, child: Art(it, height: 28)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(text: it.name, style: VText.b(13, weight: FontWeight.w700)),
+                    if (e != null) TextSpan(text: '  ${e.name.toUpperCase()}', style: VText.m(9, color: Color(e.color))),
+                    if (d.tiers[ids[i]] != null) TextSpan(text: '  ${d.tiers[ids[i]]!.toUpperCase()}', style: VText.m(9)),
+                  ]), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+                Text(priceLabel(d, it), style: VText.m(11, color: VColors.gold)),
+                ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle, color: VColors.muted))),
+              ]),
+            ),
           ),
         );
       },
-    ));
+    )),
+    ]);
   }
 }

@@ -1,5 +1,9 @@
-// Daily Store display choices on this device: the strategy feature as a whole,
-// and the buying badges on the offers on their own.
+// Store display choices on this device: the strategy feature, the buying
+// badges, and the Store Experience page (card reveal, prices and ownership,
+// the share picture and wishlist hints). Revealed cards are remembered per
+// account and store day, so they stay open until the store changes.
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,10 +18,62 @@ class StorePrefs extends ChangeNotifier {
 
   bool get showBadges => strategy && badges;
 
+  /// Every Store Experience switch and its default.
+  static const Map<String, Object> defaults = {
+    // Card reveal: 'tap' (face down until tapped) or 'off' (already open).
+    'reveal.daily': 'tap',
+    'reveal.night': 'tap',
+    'reveal.accessories': 'off',
+    'reveal.bundles': 'off',
+    'reveal.same': false,
+    'reveal.hideTier': false,
+    'reveal.oneByOne': false,
+    'reveal.effects': true,
+    // Prices and ownership.
+    'own.marks': true,
+    'own.chromas': true,
+    'own.bundleExcl': true,
+    'own.balance': true,
+    'store.total': true,
+    // Share picture.
+    'img.ratio': '4:5',
+    'img.wish': false,
+    'img.rank': false,
+    'img.price': true,
+    'img.edition': true,
+    // Wishlist and store history hints.
+    'wish.highlight': true,
+    'wish.daysWaited': true,
+    'wish.lastSeen': true,
+    'wish.askBought': false,
+    // First-time tip pointing at the reveal settings.
+    'tip.reveal': true,
+  };
+
+  final Map<String, Object> _v = {};
+  final Map<String, Set<String>> _revealed = {};
+
+  T get<T>(String key) => (_v[key] ?? defaults[key]) as T;
+  bool on(String key) => get<bool>(key);
+
+  /// How cards open in one store ('daily', 'night', 'accessories', 'bundles').
+  bool revealFor(String store) => get<String>(on('reveal.same') ? 'reveal.daily' : 'reveal.$store') == 'tap';
+
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     strategy = p.getBool('valowish_store_strategy') ?? true;
     badges = p.getBool('valowish_store_badges') ?? true;
+    try {
+      final j = jsonDecode(p.getString('valowish_store_experience_v1') ?? '{}') as Map;
+      for (final e in j.entries) {
+        final d = defaults[e.key];
+        if (d != null && e.value.runtimeType == d.runtimeType) _v['${e.key}'] = e.value as Object;
+      }
+      final r = jsonDecode(p.getString('valowish_store_revealed_v1') ?? '{}') as Map;
+      for (final e in r.entries) {
+        _revealed['${e.key}'] = {for (final x in (e.value as List? ?? const [])) '$x'};
+      }
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -28,5 +84,56 @@ class StorePrefs extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     await p.setBool('valowish_store_strategy', this.strategy);
     await p.setBool('valowish_store_badges', this.badges);
+  }
+
+  Future<void> put(String key, Object value) async {
+    if (!defaults.containsKey(key)) return;
+    _v[key] = value;
+    if (key == 'reveal.same' && value == true) {
+      for (final k in const ['reveal.night', 'reveal.accessories', 'reveal.bundles']) {
+        _v[k] = get<String>('reveal.daily');
+      }
+    }
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('valowish_store_experience_v1', jsonEncode(_v));
+  }
+
+  Future<void> resetAll() async {
+    _v.clear();
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.remove('valowish_store_experience_v1');
+  }
+
+  // ---------------------------------------------------------------- revealed cards
+
+  /// [scope] is "<account>:<store>:<day or offer set>".
+  bool isRevealed(String scope, String card) => _revealed[scope]?.contains(card) ?? false;
+  int revealedCount(String scope) => _revealed[scope]?.length ?? 0;
+
+  void reveal(String scope, Iterable<String> cards) {
+    final s = _revealed.putIfAbsent(scope, () => {});
+    final before = s.length;
+    s.addAll(cards);
+    if (s.length == before) return;
+    notifyListeners();
+    _saveRevealed();
+  }
+
+  /// Turns the cards face down again: one store, or every store when [prefix] is empty.
+  void hideAgain([String prefix = '']) {
+    _revealed.removeWhere((k, _) => k.startsWith(prefix));
+    notifyListeners();
+    _saveRevealed();
+  }
+
+  Future<void> _saveRevealed() async {
+    // Keep only the newest 40 scopes; old store days don't matter.
+    while (_revealed.length > 40) {
+      _revealed.remove(_revealed.keys.first);
+    }
+    final p = await SharedPreferences.getInstance();
+    await p.setString('valowish_store_revealed_v1', jsonEncode({for (final e in _revealed.entries) e.key: e.value.toList()}));
   }
 }

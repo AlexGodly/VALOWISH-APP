@@ -57,7 +57,10 @@ Future<String> applyToAccount(AppScope s, Map<String, dynamic> items) async {
         final level = it.levels.lastWhere((l) => have.contains(l.toLowerCase()), orElse: () => it.levels.first);
         gun['SkinID'] = it.id;
         gun['SkinLevelID'] = level;
-        gun['ChromaID'] = it.chromas.isNotEmpty ? it.chromas.first.id : gun['ChromaID'];
+        // The variant this loadout picked, if you own it; else the base colour.
+        final variant = '${items['$w:chroma'] ?? ''}';
+        final chroma = it.chromas.where((c) => c.id == variant && (have.contains(c.id.toLowerCase()) || c.id == it.chromas.first.id)).firstOrNull;
+        gun['ChromaID'] = chroma?.id ?? (it.chromas.isNotEmpty ? it.chromas.first.id : gun['ChromaID']);
         applied++;
       }
     }

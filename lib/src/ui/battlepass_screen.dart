@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/game_content.dart';
 import '../engine/engine.dart' show fmt;
@@ -462,8 +463,16 @@ class _TopCard extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('$level', style: VText.d(56, weight: FontWeight.w900, height: 0.9)),
-              Padding(padding: const EdgeInsets.only(left: 6, bottom: 6), child: Text('/ $total', style: VText.d(24, color: VColors.muted))),
+              // The level inside a ring of four checkpoints, like the game's pass.
+              SizedBox(
+                width: 78,
+                height: 78,
+                child: CustomPaint(
+                  painter: _CheckpointRing(pct.toDouble()),
+                  child: Center(child: Text('$level', style: VText.d(34, weight: FontWeight.w900, height: 0.9))),
+                ),
+              ),
+              Padding(padding: const EdgeInsets.only(left: 8, bottom: 6), child: Text('/ $total', style: VText.d(24, color: VColors.muted))),
               const Spacer(),
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -488,6 +497,39 @@ class _TopCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Four arcs around the level: each one fills as you pass a quarter of the
+/// XP to the next level.
+class _CheckpointRing extends CustomPainter {
+  _CheckpointRing(this.pct);
+  final double pct;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTWH(4, 4, size.width - 8, size.height - 8);
+    const gap = 0.14;
+    const quarter = 3.14159265 / 2;
+    for (var i = 0; i < 4; i++) {
+      final start = -3.14159265 / 2 + i * quarter + gap / 2;
+      const sweep = quarter - gap;
+      final fill = ((pct - i * 0.25) / 0.25).clamp(0.0, 1.0);
+      canvas.drawArc(r, start, sweep, false, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round
+        ..color = VColors.line);
+      if (fill > 0) {
+        canvas.drawArc(r, start, sweep * fill, false, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round
+          ..color = fill >= 1 ? VColors.red : VColors.gold);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CheckpointRing old) => old.pct != pct;
 }
 
 /// How much XP a day finishes the pass before the act ends.
@@ -533,8 +575,61 @@ class _Planner extends StatelessWidget {
           if (missionsLeft > 0) line(Icons.flag_outlined, VColors.text, '$missionsLeft weekly mission${missionsLeft == 1 ? '' : 's'} left, worth ${fmt(missionXp)} XP.'),
           if (days > 0) line(Icons.today, VColors.text, perDay <= 0 ? 'Weekly missions alone get you there.' : 'Play about ${fmt(perDay)} XP a day on top of them.'),
         ],
+        const Divider(height: 22),
+        // Your own goal: reach level X before the act ends.
+        ValueListenableBuilder<int>(
+          valueListenable: _BpGoal.target,
+          builder: (context, goal, _) {
+            _BpGoal.load();
+            final g = goal.clamp(0, total);
+            var need = 0;
+            for (var i = prog.level; i < g; i++) {
+              need += def.levels[i].xp;
+            }
+            if (prog.level < g) need -= prog.xpTowardNext;
+            final perGoal = days == 0 ? 0 : (need.clamp(0, 1 << 31) / days).ceil();
+            return Row(children: [
+              const Icon(Icons.flag, color: VColors.red, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  g <= 0
+                      ? 'Set a goal level to see the XP a day it takes.'
+                      : need <= 0
+                          ? 'Goal reached: level $g.'
+                          : 'Goal level $g: ${fmt(need)} XP to go${days > 0 ? ', about ${fmt(perGoal)} XP a day' : ''}.',
+                  style: VText.b(14, weight: FontWeight.w600),
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  final v = await askText(context, title: 'GOAL LEVEL', initial: g > 0 ? '$g' : '', number: true, hint: '1 – $total');
+                  final n = int.tryParse((v ?? '').trim());
+                  if (n != null) _BpGoal.set(n.clamp(0, total));
+                },
+                child: Text(g > 0 ? 'CHANGE' : 'SET GOAL'),
+              ),
+            ]);
+          },
+        ),
       ]),
     );
+  }
+}
+
+/// The Battle Pass goal level, kept on this device.
+class _BpGoal {
+  static final ValueNotifier<int> target = ValueNotifier(0);
+  static bool _loaded = false;
+  static void load() {
+    if (_loaded) return;
+    _loaded = true;
+    SharedPreferences.getInstance().then((p) => target.value = p.getInt('valowish_bp_goal') ?? 0);
+  }
+
+  static void set(int v) {
+    target.value = v;
+    SharedPreferences.getInstance().then((p) => p.setInt('valowish_bp_goal', v));
   }
 }
 

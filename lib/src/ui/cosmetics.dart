@@ -11,6 +11,7 @@ import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/prices.dart';
+import 'collection_actions.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -66,36 +67,43 @@ enum ViewMode { grid, large, list, gallery }
 
 enum RotationFilter { all, owned, inRotation, notInRotation }
 
-enum SortBy { standard, name, weapon, price }
+enum SortBy { standard, name, weapon, price, edition, priority, radianite, variants }
 
 /// What one list remembers: view mode, grid size, sort, filters.
 class BrowserPrefs {
-  BrowserPrefs({this.mode = ViewMode.grid, this.columns = 2, this.sort = SortBy.standard, this.ascending = true,
-      Set<String>? weapons, Set<String>? editions, this.rotation = RotationFilter.all})
+  BrowserPrefs({this.mode = ViewMode.grid, this.columns = 0, this.sort = SortBy.standard, this.ascending = true,
+      Set<String>? weapons, Set<String>? editions, this.rotation = RotationFilter.all, Set<String>? show, Set<String>? hide})
       : weapons = weapons ?? {},
-        editions = editions ?? {};
+        editions = editions ?? {},
+        show = show ?? {},
+        hide = hide ?? {};
   ViewMode mode;
   int columns;
   SortBy sort;
   bool ascending;
   Set<String> weapons, editions;
+  /// Status filters (see [kStatusFlags]): only items with every [show] flag,
+  /// and none with a [hide] flag.
+  Set<String> show, hide;
   RotationFilter rotation;
 
-  int get filterCount => weapons.length + editions.length;
+  int get filterCount => weapons.length + editions.length + show.length + hide.length;
 
   Map<String, dynamic> toJson() => {'mode': mode.name, 'columns': columns, 'sort': sort.name, 'asc': ascending,
-        'weapons': weapons.toList(), 'editions': editions.toList(), 'rotation': rotation.name};
+        'weapons': weapons.toList(), 'editions': editions.toList(), 'rotation': rotation.name, 'show': show.toList(), 'hide': hide.toList()};
   static BrowserPrefs fromJson(Map j) => BrowserPrefs(
         mode: ViewMode.values.firstWhere((m) => m.name == j['mode'], orElse: () => ViewMode.grid),
-        columns: ((j['columns'] as num?)?.toInt() ?? 2).clamp(1, 8),
+        columns: ((j['columns'] as num?)?.toInt() ?? 0).clamp(0, 8),
         sort: SortBy.values.firstWhere((m) => m.name == j['sort'], orElse: () => SortBy.standard),
         ascending: j['asc'] != false,
         weapons: {for (final w in (j['weapons'] as List? ?? const [])) '$w'},
         editions: {for (final e in (j['editions'] as List? ?? const [])) '$e'},
         rotation: RotationFilter.values.firstWhere((m) => m.name == j['rotation'], orElse: () => RotationFilter.all),
+        show: {for (final e in (j['show'] as List? ?? const [])) '$e'},
+        hide: {for (final e in (j['hide'] as List? ?? const [])) '$e'},
       );
 
-  static Future<BrowserPrefs> load(String key, {ViewMode mode = ViewMode.grid, int columns = 2}) async {
+  static Future<BrowserPrefs> load(String key, {ViewMode mode = ViewMode.grid, int columns = 0}) async {
     try {
       final p = await SharedPreferences.getInstance();
       final raw = p.getString('valowish_browser_$key');
@@ -112,6 +120,34 @@ class BrowserPrefs {
   }
 }
 
+/// Status filters: "Show only" or "Hide" each of these.
+const Map<String, String> kStatusFlags = {
+  'owned': 'Owned',
+  'wishlist': 'Wishlist',
+  'priority': 'Priority',
+  'favorite': 'Favorites',
+  'rotation': 'In rotation',
+  'variants': 'Has variants',
+  'levels': 'Upgradable',
+  'priced': 'Has a price',
+  'note': 'Has a note',
+  'default': 'Default skins',
+};
+
+bool itemHas(AppData d, Item x, String flag) => switch (flag) {
+      'owned' => d.owns(x.id),
+      'wishlist' => d.wishlist.contains(x.id),
+      'priority' => d.priority.contains(x.id),
+      'favorite' => d.favorites.contains(x.id),
+      'rotation' => PriceBook.instance.inRotation(x.id) == true,
+      'variants' => x.chromas.length > 1,
+      'levels' => x.levels.length > 1,
+      'priced' => priceOf(d, x) != null,
+      'note' => d.noteFor(x.id).isNotEmpty,
+      'default' => x.isDefault,
+      _ => false,
+    };
+
 /// Filters, rotation and sorting applied to a list of skins.
 List<Item> applyBrowser(List<Item> items, BrowserPrefs p, AppData d, {String query = '', List<String>? weaponOrder}) {
   final q = query.trim().toLowerCase();
@@ -120,6 +156,12 @@ List<Item> applyBrowser(List<Item> items, BrowserPrefs p, AppData d, {String que
     if (q.isNotEmpty && !'${x.name} ${x.weapon} ${x.edition}'.toLowerCase().contains(q)) return false;
     if (p.weapons.isNotEmpty && !p.weapons.contains(x.weapon)) return false;
     if (p.editions.isNotEmpty && !p.editions.contains(x.edition)) return false;
+    for (final f in p.show) {
+      if (!itemHas(d, x, f)) return false;
+    }
+    for (final f in p.hide) {
+      if (itemHas(d, x, f)) return false;
+    }
     switch (p.rotation) {
       case RotationFilter.all:
         return true;
@@ -146,15 +188,25 @@ List<Item> applyBrowser(List<Item> items, BrowserPrefs p, AppData d, {String que
       out.sort(byWeapon);
     case SortBy.price:
       out.sort(byPrice);
+    case SortBy.edition:
+      out.sort((a, b) => (a.editionInfo?.rank ?? -1).compareTo(b.editionInfo?.rank ?? -1));
+    case SortBy.priority:
+      final prio = d.priority;
+      int rank(Item x) => prio.contains(x.id) ? prio.indexOf(x.id) : 1 << 30;
+      out.sort((a, b) => rank(a).compareTo(rank(b)));
+    case SortBy.radianite:
+      out.sort((a, b) => (book.rpToMax(a) ?? -1).compareTo(book.rpToMax(b) ?? -1));
+    case SortBy.variants:
+      out.sort((a, b) => a.chromas.length.compareTo(b.chromas.length));
   }
   return p.ascending || p.sort == SortBy.standard ? out : out.reversed.toList();
 }
 
 /// One cosmetic as a card. [large] is the wide one-per-row layout.
 class CosmeticCard extends StatelessWidget {
-  const CosmeticCard({super.key, required this.item, this.onTap, this.large = false, this.compact = false, this.badges = const [], this.priceOverride});
+  const CosmeticCard({super.key, required this.item, this.onTap, this.onLongPress, this.large = false, this.compact = false, this.badges = const [], this.priceOverride});
   final Item item;
-  final VoidCallback? onTap;
+  final VoidCallback? onTap, onLongPress;
   final bool large, compact;
   final List<Widget> badges;
   final String? priceOverride;
@@ -177,6 +229,7 @@ class CosmeticCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           child: Ink(
             decoration: ShapeDecoration(
               shape: cutShape(cut: tiny ? 8 : 12, side: BorderSide(color: c.withValues(alpha: 0.4))),
@@ -232,9 +285,9 @@ class CosmeticCard extends StatelessWidget {
 
 /// One cosmetic as a compact row; swipe right to wishlist, left to mark owned.
 class CosmeticRow extends StatelessWidget {
-  const CosmeticRow({super.key, required this.item, this.onTap, this.trailing});
+  const CosmeticRow({super.key, required this.item, this.onTap, this.onLongPress, this.trailing});
   final Item item;
-  final VoidCallback? onTap;
+  final VoidCallback? onTap, onLongPress;
   final Widget? trailing;
   @override
   Widget build(BuildContext context) {
@@ -262,6 +315,7 @@ class CosmeticRow extends StatelessWidget {
           child: const Icon(Icons.check, color: VColors.green)),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(color: VColors.panel, border: Border(left: BorderSide(color: c, width: 3), bottom: const BorderSide(color: VColors.line))),
@@ -386,7 +440,7 @@ class BrowserBar extends StatelessWidget {
                 tooltip: 'Filters',
                 icon: const Icon(Icons.tune),
                 onPressed: () async {
-                  await showFilterSheet(context, prefs, weapons);
+                  await showFilterSheet(context, prefs, weapons, skins: skinsOnly);
                   onChanged();
                 },
               ),
@@ -419,7 +473,8 @@ class _ViewSwitch extends StatelessWidget {
           CheckedPopupMenuItem<Object>(value: m, checked: prefs.mode == m, child: Row(children: [Icon(_icons[m], size: 18), const SizedBox(width: 8), Text(_names[m]!)])),
         if (prefs.mode == ViewMode.grid) ...[
           const PopupMenuDivider(),
-          for (final c in const [1, 2, 3, 4, 5, 6])
+          CheckedPopupMenuItem<Object>(value: 0, checked: prefs.columns == 0, child: const Text('Auto (fill the width)')),
+          for (final c in const [1, 2, 3, 4, 5, 6, 7, 8])
             CheckedPopupMenuItem<Object>(value: c, checked: prefs.columns == c, child: Text('$c per row')),
         ],
       ],
@@ -431,7 +486,7 @@ class _SortButton extends StatelessWidget {
   const _SortButton({required this.prefs, required this.onChanged});
   final BrowserPrefs prefs;
   final VoidCallback onChanged;
-  static const _names = {SortBy.standard: 'Default order', SortBy.name: 'By name', SortBy.weapon: 'By weapon', SortBy.price: 'By price'};
+  static const _names = kSortNames;
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<Object>(
@@ -452,115 +507,152 @@ class _SortButton extends StatelessWidget {
   }
 }
 
+const Map<SortBy, String> kSortNames = {
+  SortBy.standard: 'Default order', SortBy.name: 'Name', SortBy.weapon: 'Weapon', SortBy.price: 'Price', SortBy.edition: 'Tier',
+  SortBy.priority: 'Priority rank', SortBy.radianite: 'Radianite to max', SortBy.variants: 'Number of variants',
+};
+
 const Map<String, String> kCategoryNames = {
   'sidearms': 'Sidearms', 'smgs': 'SMGs', 'shotguns': 'Shotguns', 'rifles': 'Rifles', 'snipers': 'Snipers',
   'machineguns': 'Heavy', 'melee': 'Melee', 'other': 'Other',
 };
 
-/// Weapon type and tier filters (multi-select), with Reset and Apply.
-Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weapon> weapons) {
-  final w = Set.of(prefs.weapons), e = Set.of(prefs.editions);
-  // Desktop and tablets: a centered window that uses the room; phones: a bottom sheet.
+/// Sort, status (show only / hide), weapon and tier filters in one compact
+/// sheet, with Reset and Apply. [sort] off hides the sort part.
+Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weapon> weapons, {bool sort = true, bool skins = true}) {
+  final w = Set.of(prefs.weapons), e = Set.of(prefs.editions), show = Set.of(prefs.show), hide = Set.of(prefs.hide);
+  var by = prefs.sort;
+  var asc = prefs.ascending;
   final wide = MediaQuery.sizeOf(context).width >= 760;
-  final cols = wide ? 6 : 3;
   Widget content(BuildContext c) => StatefulBuilder(builder: (c, set) {
-      final groups = <String, List<Weapon>>{};
-      for (final x in weapons) {
-        groups.putIfAbsent(x.category, () => []).add(x);
-      }
-      Widget tile(String label, bool on, VoidCallback tap, {Widget? icon, Color color = VColors.red}) => InkWell(
-            onTap: tap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              decoration: ShapeDecoration(
-                color: on ? color.withValues(alpha: 0.18) : VColors.panel,
-                shape: cutShape(cut: 6, side: BorderSide(color: on ? color : VColors.line)),
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (icon != null) SizedBox(height: 26, child: icon),
-                const SizedBox(height: 4),
-                Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(wide ? 12 : 10, color: on ? VColors.text : VColors.muted, spacing: 0.8)),
-              ]),
-            ),
+        final groups = <String, List<Weapon>>{};
+        for (final x in weapons) {
+          groups.putIfAbsent(x.category, () => []).add(x);
+        }
+        Widget chip(String label, bool on, VoidCallback tap, {Widget? icon, Color color = VColors.red}) => FilterChip(
+              avatar: icon,
+              label: Text(label),
+              selected: on,
+              showCheckmark: false,
+              selectedColor: color.withValues(alpha: 0.22),
+              side: BorderSide(color: on ? color : VColors.line),
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => tap(),
+            );
+        // Tap cycles: off → show only → hide → off.
+        Widget status(String flag, String label) {
+          final st = show.contains(flag) ? 1 : hide.contains(flag) ? 2 : 0;
+          return FilterChip(
+            avatar: Icon(st == 1 ? Icons.check : st == 2 ? Icons.block : Icons.circle_outlined, size: 15,
+                color: st == 1 ? VColors.green : st == 2 ? VColors.red : VColors.muted),
+            label: Text(st == 2 ? 'Hide $label' : st == 1 ? 'Only $label' : label),
+            selected: st != 0,
+            showCheckmark: false,
+            selectedColor: (st == 1 ? VColors.green : VColors.red).withValues(alpha: 0.18),
+            side: BorderSide(color: st == 1 ? VColors.green : st == 2 ? VColors.red : VColors.line),
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => set(() {
+              if (st == 0) {
+                show.add(flag);
+              } else if (st == 1) {
+                show.remove(flag);
+                hide.add(flag);
+              } else {
+                hide.remove(flag);
+              }
+            }),
           );
-      return FractionallySizedBox(
-        heightFactor: wide ? 1 : 0.88,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-            child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('FILTERS', style: VText.d(24, weight: FontWeight.w900)),
-                Text('Pick any weapons and tiers. Nothing picked in a group = all of it.', style: VText.b(12, color: VColors.muted)),
-              ])),
-              IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
-            ]),
-          ),
-          Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-              const Eyebrow('weapon type'),
-              for (final g in groups.entries) ...[
-                Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text(kCategoryNames[g.key] ?? g.key, style: VText.b(12, color: VColors.muted))),
-                GridView.count(
-                  crossAxisCount: cols,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: wide ? 1.7 : 1.9,
-                  children: [
-                    for (final x in g.value)
-                      tile(x.name, w.contains(x.name), () => set(() => w.contains(x.name) ? w.remove(x.name) : w.add(x.name)),
-                          icon: x.icon.isEmpty ? null : Image.network(x.icon, fit: BoxFit.contain, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              const Eyebrow('tier'),
-              const SizedBox(height: 8),
-              GridView.count(
-                crossAxisCount: wide ? 5 : 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: wide ? 1.7 : 1.9,
-                children: [
-                  for (final ed in kEditions.values)
-                    tile(ed.name, e.contains(ed.name), () => set(() => e.contains(ed.name) ? e.remove(ed.name) : e.add(ed.name)),
-                        color: Color(ed.color), icon: Image.network(ed.icon, errorBuilder: (_, __, ___) => Icon(Icons.diamond, color: Color(ed.color)))),
-                ],
-              ),
-            ]),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        }
+        final n = w.length + e.length + show.length + hide.length;
+        return FractionallySizedBox(
+          heightFactor: wide ? 1 : 0.86,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
               child: Row(children: [
-                Expanded(child: OutlinedButton(onPressed: () => set(() {
-                      w.clear();
-                      e.clear();
-                    }), child: const Text('RESET'))),
-                const SizedBox(width: 10),
-                Expanded(child: FilledButton(onPressed: () {
-                  prefs.weapons = w;
-                  prefs.editions = e;
-                  Navigator.pop(c);
-                }, child: Text('APPLY${w.length + e.length > 0 ? ' (${w.length + e.length})' : ''}'))),
+                Expanded(child: Text('SORT & FILTER', style: VText.d(22, weight: FontWeight.w900))),
+                IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
               ]),
             ),
-          ),
-        ]),
-      );
-    });
+            Expanded(
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [
+                if (sort) ...[
+                  const Eyebrow('sort'),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final m in SortBy.values)
+                      if (skins || const [SortBy.standard, SortBy.name, SortBy.priority].contains(m)) chip(kSortNames[m]!, by == m, () => set(() => by = m)),
+                    chip(asc ? 'Ascending' : 'Descending', true, () => set(() => asc = !asc), icon: Icon(asc ? Icons.arrow_upward : Icons.arrow_downward, size: 15), color: VColors.gold),
+                  ]),
+                  const SizedBox(height: 14),
+                ],
+                const Eyebrow('show only / hide'),
+                const SizedBox(height: 2),
+                Text('Tap once for "only", twice to hide, three times to clear.', style: VText.b(11, color: VColors.muted)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final f in kStatusFlags.entries)
+                    if (skins || const ['owned', 'wishlist', 'priority', 'favorite', 'note'].contains(f.key)) status(f.key, f.value),
+                ]),
+                if (skins && weapons.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  const Eyebrow('weapon'),
+                  for (final g in groups.entries) ...[
+                    Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(kCategoryNames[g.key] ?? g.key, style: VText.b(11, color: VColors.muted))),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final x in g.value)
+                        chip(x.name, w.contains(x.name), () => set(() => w.contains(x.name) ? w.remove(x.name) : w.add(x.name))),
+                    ]),
+                  ],
+                ],
+                if (skins) ...[
+                  const SizedBox(height: 14),
+                  const Eyebrow('tier'),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final ed in kEditions.values)
+                      chip(ed.name, e.contains(ed.name), () => set(() => e.contains(ed.name) ? e.remove(ed.name) : e.add(ed.name)), color: Color(ed.color),
+                          icon: Image.network(ed.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: 14, color: Color(ed.color)))),
+                  ]),
+                ],
+              ]),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Row(children: [
+                  Expanded(child: OutlinedButton(onPressed: () => set(() {
+                        w.clear();
+                        e.clear();
+                        show.clear();
+                        hide.clear();
+                        by = SortBy.standard;
+                        asc = true;
+                      }), child: const Text('RESET'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: FilledButton(onPressed: () {
+                    prefs.weapons = w;
+                    prefs.editions = e;
+                    prefs.show = show;
+                    prefs.hide = hide;
+                    prefs.sort = by;
+                    prefs.ascending = asc;
+                    Navigator.pop(c);
+                  }, child: Text('APPLY${n > 0 ? ' ($n)' : ''}'))),
+                ]),
+              ),
+            ),
+          ]),
+        );
+      });
   if (wide) {
     return showDialog(
       context: context,
       builder: (c) => Dialog(
         backgroundColor: VColors.bg,
         shape: cutShape(cut: 16, side: const BorderSide(color: VColors.line)),
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 900, maxHeight: MediaQuery.sizeOf(context).height * 0.86), child: content(c)),
+        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 760, maxHeight: MediaQuery.sizeOf(context).height * 0.86), child: content(c)),
       ),
     );
   }
@@ -572,12 +664,18 @@ List<Widget> browserSlivers(BuildContext context, {required List<Item> items, re
     double aspect = 1.0, EdgeInsets padding = const EdgeInsets.fromLTRB(12, 8, 12, 120), List<Widget> Function(Item)? badges}) {
   if (items.isEmpty) return const [];
   final wide = MediaQuery.sizeOf(context).width;
+  // Long-press: the item menu (or select it); taps select while selecting.
+  Selection.instance.visible = items;
+  final userTap = onTap;
+  onTap = (it) => Selection.instance.tap(context, it, userTap);
+  void hold(Item it) => Selection.instance.hold(context, it);
+  Widget pick(Item it, Widget child) => Selectable(id: it.id, child: child);
   switch (prefs.mode) {
     case ViewMode.list:
       return [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(0, padding.top, 0, padding.bottom),
-          sliver: SliverList.builder(itemCount: items.length, itemBuilder: (c, i) => CosmeticRow(item: items[i], onTap: () => onTap(items[i]))),
+          sliver: SliverList.builder(itemCount: items.length, itemBuilder: (c, i) => pick(items[i], CosmeticRow(item: items[i], onTap: () => onTap(items[i]), onLongPress: () => hold(items[i])))),
         ),
       ];
     case ViewMode.large:
@@ -587,22 +685,25 @@ List<Widget> browserSlivers(BuildContext context, {required List<Item> items, re
           sliver: SliverGrid.builder(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 560, mainAxisExtent: 210, crossAxisSpacing: 8, mainAxisSpacing: 8),
             itemCount: items.length,
-            itemBuilder: (c, i) => CosmeticCard(item: items[i], large: true, onTap: () => onTap(items[i]), badges: badges?.call(items[i]) ?? const []),
+            itemBuilder: (c, i) => pick(items[i], CosmeticCard(item: items[i], large: true, onTap: () => onTap(items[i]), onLongPress: () => hold(items[i]), badges: badges?.call(items[i]) ?? const [])),
           ),
         ),
       ];
     case ViewMode.gallery:
       return [SliverToBoxAdapter(child: _Gallery(items: items, onTap: onTap, badges: badges))];
     case ViewMode.grid:
-      // More columns fit on tablets and desktop.
-      final cols = (prefs.columns * (wide >= 1100 ? 2 : wide >= 700 ? 1.5 : 1)).round().clamp(1, 12);
+      // "N per row" means exactly N on every screen. Auto fills the width
+      // with cards about 200 wide, so desktop uses all its space.
+      final SliverGridDelegate grid = prefs.columns > 0
+          ? SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: prefs.columns, crossAxisSpacing: 6, mainAxisSpacing: 6, childAspectRatio: aspect)
+          : SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: wide >= 700 ? 220 : 190, crossAxisSpacing: 6, mainAxisSpacing: 6, childAspectRatio: aspect);
       return [
         SliverPadding(
           padding: padding,
           sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 6, mainAxisSpacing: 6, childAspectRatio: aspect),
+            gridDelegate: grid,
             itemCount: items.length,
-            itemBuilder: (c, i) => CosmeticCard(item: items[i], onTap: () => onTap(items[i]), badges: badges?.call(items[i]) ?? const []),
+            itemBuilder: (c, i) => pick(items[i], CosmeticCard(item: items[i], onTap: () => onTap(items[i]), onLongPress: () => hold(items[i]), badges: badges?.call(items[i]) ?? const [])),
           ),
         ),
       ];

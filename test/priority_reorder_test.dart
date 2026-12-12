@@ -93,17 +93,28 @@ void main() {
     expect(data.priority, ['c', 'a', 'b']);
   });
 
-  testWidgets('the row menu moves a skin without dragging', (tester) async {
+  testWidgets('picking a row and tapping TOP moves it without dragging', (tester) async {
     final data = await _pump(tester);
-    await tester.tap(find.byTooltip('Move').at(2));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.tap(find.text('Move to top').last);
+    await tester.longPress(find.byKey(const ValueKey('c')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('TOP'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     final last = (data.db['history'] as List).first;
     expect(data.priority, ['c', 'a', 'b'], reason: 'last history entry: $last');
+  });
+
+  testWidgets('two picked rows move together', (tester) async {
+    final data = await _pump(tester);
+    await tester.longPress(find.byKey(const ValueKey('a')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.longPress(find.byKey(const ValueKey('b')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('BOTTOM'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(data.priority, ['c', 'a', 'b']);
   });
 }

@@ -3,14 +3,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
+import '../data/shop_history.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart';
 import 'cosmetics.dart';
 import 'history_screen.dart';
 import 'riot_screens.dart';
+import 'shop_history_screen.dart';
 import 'skin_sheets.dart';
+import 'store_experience.dart';
 import 'store_image.dart';
 import 'strategy_screen.dart';
+import 'reveal_card.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -83,6 +87,8 @@ class _StoreScreenState extends State<StoreScreen> {
                 sp.set(strategy: !sp.strategy);
               } else if (v == 11) {
                 sp.set(badges: !sp.badges);
+              } else if (v == 3) {
+                openStoreExperience(context);
               } else {
                 Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => v == 0 ? const StrategyScreen() : v == 1 ? const StrategyScreen(initialTab: 4) : const StoreHistoryScreen()));
@@ -97,6 +103,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     subtitle: Text('Active: ${d.activePreset['name']}', style: VText.m(10)))),
               if (sp.strategy) const PopupMenuItem(value: 1, child: ListTile(dense: true, leading: Icon(Icons.flag_outlined), title: Text('Phases'))),
               const PopupMenuItem(value: 2, child: ListTile(dense: true, leading: Icon(Icons.history), title: Text('Purchase history'))),
+              const PopupMenuItem(value: 3, child: ListTile(dense: true, leading: Icon(Icons.style_outlined), title: Text('Store Experience'))),
             ],
           ),
         ]),
@@ -104,7 +111,16 @@ class _StoreScreenState extends State<StoreScreen> {
         const RiotStorePanel(),
         Row(children: [
           Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(10)),
+          if (sp.on('store.total') && filled.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            Text('TOTAL ', style: VText.m(10)),
+            CurrencyAmount(Currency.vp, filled.fold<num>(0, (a, id) => a + (priceOf(d, s.catalog.item(id)) ?? 0)), size: 13, color: VColors.gold),
+          ],
           const Spacer(),
+          if (_revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id)))
+            TextButton(onPressed: () => sp.reveal(_revealScope(s)!, filled), child: const Text('REVEAL ALL'))
+          else if (_revealScope(s) != null && filled.isNotEmpty)
+            IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(_revealScope(s)!)),
           SegmentedButton<bool>(
             showSelectedIcon: false,
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
@@ -122,7 +138,8 @@ class _StoreScreenState extends State<StoreScreen> {
           final gap = small ? 8.0 : 10.0;
           final w = (box.maxWidth - (cols - 1) * gap) / cols;
           return Wrap(spacing: gap, runSpacing: gap, children: [
-            for (var i = 0; i < slots.length; i++) SizedBox(width: w, child: _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small)),
+            for (var i = 0; i < slots.length; i++)
+              SizedBox(width: w, child: _revealable(s, i, slots[i], _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small))),
           ]);
         }),
         const SizedBox(height: 10),
@@ -163,6 +180,67 @@ class _ReviewButton extends StatelessWidget {
 /// profile only when "Edit Riot account data" is on (otherwise they're Riot's).
 bool _canEditStore(AppScope s) => !s.data.isRiotProfile || s.riot.allowRiotEdits;
 
+/// Click to reveal applies to a Riot profile's real store (on by default).
+String? _revealScope(AppScope s) {
+  if (!s.data.isRiotProfile || !StorePrefs.instance.revealFor('daily')) return null;
+  final a = s.riot.active;
+  if (a == null) return null;
+  return '${a.puuid}:daily:${todayUtc()}';
+}
+
+/// One store offer, face down until tapped when click to reveal is on, with
+/// the balance after buying it underneath.
+Widget _revealable(AppScope s, int index, String id, Widget card) {
+  if (id.isEmpty) return card;
+  final scope = _revealScope(s);
+  final it = s.catalog.item(id);
+  final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+    card,
+    BalanceAfter(price: priceOf(s.data, it), owned: s.data.owns(id)),
+  ]);
+  if (scope == null) return body;
+  return RevealCard(scope: scope, cardKey: id, item: it, child: body);
+}
+
+/// "Estimated balance" (you can afford it) or "Amount needed" under an offer.
+class BalanceAfter extends StatelessWidget {
+  const BalanceAfter({super.key, required this.price, this.owned = false, this.currency = Currency.vp});
+  final num? price;
+  final bool owned;
+  final Currency currency;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    if (!StorePrefs.instance.on('own.balance') || owned || price == null || price == 0) return const SizedBox.shrink();
+    final w = s.data.isRiotProfile ? s.riot.walletFor(s.data.profileId) : null;
+    final num have = switch (currency) {
+      Currency.vp => w?.vp ?? s.data.vp,
+      Currency.kingdom => w?.kingdom ?? 0,
+      Currency.radianite => w?.radianite ?? 0,
+    };
+    if (currency != Currency.vp && w == null) return const SizedBox.shrink();
+    final left = have - price!;
+    final ok = left >= 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: (ok ? VColors.panel2 : VColors.red.withValues(alpha: 0.12)),
+          border: Border.all(color: ok ? VColors.line : VColors.red.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(children: [
+          Icon(Icons.circle, size: 7, color: ok ? VColors.muted : VColors.red),
+          const SizedBox(width: 6),
+          Expanded(child: Text(ok ? 'BALANCE AFTER' : 'AMOUNT NEEDED', style: VText.m(9))),
+          CurrencyAmount(currency, ok ? left : -left, size: 13, color: ok ? VColors.text : VColors.red),
+        ]),
+      ),
+    );
+  }
+}
+
 class _Slot extends StatelessWidget {
   const _Slot({required this.index, required this.id, required this.rec, required this.count, this.compact = false});
   final int index, count;
@@ -185,6 +263,21 @@ class _Slot extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final d = s.data;
+    if (id.isEmpty && s.data.isRiotProfile && !_canEditStore(s)) {
+      // A Riot profile fills its own store: while it loads, show a quiet
+      // placeholder instead of "ADD OFFER" tiles that flash and vanish.
+      return SizedBox(
+        height: compact ? 120 : 140,
+        child: Panel(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (s.riot.busy || s.riot.store == null)
+            const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+          else
+            const Icon(Icons.hourglass_empty, color: VColors.muted, size: 22),
+          const SizedBox(height: 6),
+          Text(s.riot.busy || s.riot.store == null ? 'LOADING OFFER ${index + 1}' : 'NO OFFER', style: VText.m(10)),
+        ]))),
+      );
+    }
     if (id.isEmpty) {
       return SizedBox(
         height: 120,
@@ -209,8 +302,10 @@ class _Slot extends StatelessWidget {
       );
     }
     final it = s.catalog.item(id);
+    final sp = StorePrefs.instance;
     final owned = d.owns(id);
     final wished = d.wishlist.contains(id);
+    final highlight = (wished || d.priority.contains(id)) && sp.on('wish.highlight');
     Widget act(IconData icon, String tip, VoidCallback onTap, {Color? color}) => IconButton(
           tooltip: tip,
           visualDensity: VisualDensity.compact,
@@ -223,8 +318,8 @@ class _Slot extends StatelessWidget {
         height: 74,
         price: priceLabel(d, it),
         badge: rec == null || !StorePrefs.instance.showBadges ? null : Badge2(rec!.label, Color(rec!.color), small: true),
-        wanted: wished || d.priority.contains(id),
-        owned: owned,
+        wanted: highlight,
+        owned: owned && sp.on('own.marks'),
         onTap: () => showSkin(context, id),
         footer: Row(children: [
           Expanded(child: EditionChip(it, size: 10)),
@@ -267,10 +362,11 @@ class _Slot extends StatelessWidget {
       item: it,
       price: priceLabel(d, it),
       badge: rec == null || !StorePrefs.instance.showBadges ? null : Badge2(rec!.label, Color(rec!.color), small: true),
-      wanted: wished || d.priority.contains(id),
-      owned: owned,
+      wanted: highlight,
+      owned: owned && sp.on('own.marks'),
       onTap: () => showSkin(context, id),
       footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+       if (sp.on('wish.lastSeen')) _SeenLine(id: id),
        // Edition with its icon and full name on its own line, so it never gets cut off.
        Row(children: [
         EditionChip(it, size: 11),
@@ -303,6 +399,22 @@ class _Slot extends StatelessWidget {
        ])),
       ]),
     );
+  }
+}
+
+/// "Seen 4 times · last Nov 28" from the Shop History of the Riot account.
+class _SeenLine extends StatelessWidget {
+  const _SeenLine({required this.id});
+  final String id;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final a = s.data.isRiotProfile ? s.riot.active : null;
+    if (a == null) return const SizedBox.shrink();
+    ShopHistory.instance.load(a.puuid);
+    final seen = ShopHistory.instance.seen(a.puuid, id, before: todayUtc());
+    if (seen.count == 0) return Text('FIRST TIME IN YOUR STORE', style: VText.m(9, color: VColors.green));
+    return Text('SEEN ${seen.count}× BEFORE · LAST ${niceDay(seen.last!).toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9));
   }
 }
 

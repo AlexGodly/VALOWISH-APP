@@ -3,7 +3,7 @@ description: VALOWISH by Alex Godly — VALORANT cosmetics wishlist, daily store
 publish_to: none
 
 # MAJOR.FEATURE.FIX+BUILD. The full label (with the website version) lives in lib/src/config.dart.
-version: 1.8.1+14
+version: 1.8.2+15
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -25,6 +25,7 @@ dependencies:
   workmanager: ^0.10.10
   flutter_local_notifications: ^19.0.0
   timezone: ^0.10.0
+  ota_update: ^7.1.0
 
 dev_dependencies:
   flutter_test:

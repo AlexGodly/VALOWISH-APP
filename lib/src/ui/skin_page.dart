@@ -17,6 +17,7 @@ import '../data/shop_history.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart';
 import 'collection_tools.dart';
+import 'collection_actions.dart';
 import 'cosmetics.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -112,6 +113,14 @@ class _SkinPageState extends State<SkinPage> {
                 ),
             ]),
           );
+      final compare = IconButton(
+        tooltip: 'Compare',
+        icon: const Icon(Icons.compare_arrows),
+        onPressed: () async {
+          final other = await pickItems(context, title: 'COMPARE WITH', kinds: const ['skins'], max: 2, weapon: it.weapon, already: {it.id});
+          if (other != null && other.isNotEmpty && context.mounted) openCompare(context, [it.id, ...other]);
+        },
+      );
       final share = IconButton(
         tooltip: 'Copy',
         icon: const Icon(Icons.ios_share),
@@ -278,7 +287,7 @@ class _SkinPageState extends State<SkinPage> {
         // Desktop: the artwork on the left, everything else beside it.
         return Scaffold(
           backgroundColor: VColors.bg,
-          appBar: AppBar(title: Text(it.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)), actions: [share]),
+          appBar: AppBar(title: Text(it.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)), actions: [if (it.kind == 'skins') compare, IconButton(tooltip: 'More', icon: const Icon(Icons.more_horiz), onPressed: () => showItemActions(context, it)), share]),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1400),
@@ -298,7 +307,7 @@ class _SkinPageState extends State<SkinPage> {
             expandedHeight: views.length > 1 ? 360 : 300,
             backgroundColor: VColors.bg,
             title: Text(it.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
-            actions: [share],
+            actions: [if (it.kind == 'skins') compare, IconButton(tooltip: 'More', icon: const Icon(Icons.more_horiz), onPressed: () => showItemActions(context, it)), share],
             flexibleSpace: FlexibleSpaceBar(
               collapseMode: CollapseMode.parallax,
               background: SafeArea(child: Padding(padding: const EdgeInsets.only(top: 48), child: art(300))),
