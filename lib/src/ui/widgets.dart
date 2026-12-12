@@ -308,13 +308,20 @@ class WalletBar extends StatelessWidget {
   /// Phones: a full-width row of its own under the header.
   final bool wide;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
     final s = AppScope.of(context);
     final w = s.riot.walletFor(s.data.profileId);
+    final byKey = {
+      'vp': CurrencyAmount(Currency.vp, s.data.vp, size: size, color: VColors.gold),
+      if (w != null) 'rp': CurrencyAmount(Currency.radianite, w.radianite, size: size),
+      if (w != null) 'kc': CurrencyAmount(Currency.kingdom, w.kingdom, size: size),
+    };
+    final order = StorePrefs.instance.get<String>('wallet.order').split(',');
     final items = [
-      CurrencyAmount(Currency.vp, s.data.vp, size: size, color: VColors.gold),
-      if (w != null) CurrencyAmount(Currency.radianite, w.radianite, size: size),
-      if (w != null) CurrencyAmount(Currency.kingdom, w.kingdom, size: size),
+      for (final k in order) if (byKey[k] != null) byKey[k]!,
+      for (final e in byKey.entries) if (!order.contains(e.key)) e.value,
     ];
     return InkWell(
       onTap: () => _details(context),

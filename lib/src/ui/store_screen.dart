@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
+import '../data/json_util.dart';
 import '../data/shop_history.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart';
@@ -109,6 +110,8 @@ class _StoreScreenState extends State<StoreScreen> {
         ]),
         const SizedBox(height: 6),
         const RiotStorePanel(),
+        const AskBoughtHook(),
+        if (_revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id))) const RevealTip(),
         Row(children: [
           Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(10)),
           if (sp.on('store.total') && filled.isNotEmpty) ...[
@@ -139,7 +142,7 @@ class _StoreScreenState extends State<StoreScreen> {
           final w = (box.maxWidth - (cols - 1) * gap) / cols;
           return Wrap(spacing: gap, runSpacing: gap, children: [
             for (var i = 0; i < slots.length; i++)
-              SizedBox(width: w, child: _revealable(s, i, slots[i], _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small))),
+              SizedBox(width: w, child: _revealable(s, i, slots[i], slots, _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small))),
           ]);
         }),
         const SizedBox(height: 10),
@@ -190,16 +193,31 @@ String? _revealScope(AppScope s) {
 
 /// One store offer, face down until tapped when click to reveal is on, with
 /// the balance after buying it underneath.
-Widget _revealable(AppScope s, int index, String id, Widget card) {
+Widget _revealable(AppScope s, int index, String id, List<String> all, Widget card) {
   if (id.isEmpty) return card;
   final scope = _revealScope(s);
   final it = s.catalog.item(id);
+  final swatches = it.chromas.where((c) => c.swatch.isNotEmpty).toList();
   final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
     card,
+    if (StorePrefs.instance.on('own.chromas') && swatches.length > 1)
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (final c in swatches.take(6))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Tooltip(
+                message: c.name,
+                child: ClipOval(child: Image.network(c.swatch, width: 16, height: 16, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 16, height: 16))),
+              ),
+            ),
+        ]),
+      ),
     BalanceAfter(price: priceOf(s.data, it), owned: s.data.owns(id)),
   ]);
   if (scope == null) return body;
-  return RevealCard(scope: scope, cardKey: id, item: it, child: body);
+  return RevealCard(scope: scope, cardKey: id, item: it, queue: all.where((x) => x.isNotEmpty).toList(), child: body);
 }
 
 /// "Estimated balance" (you can afford it) or "Amount needed" under an offer.
@@ -413,8 +431,96 @@ class _SeenLine extends StatelessWidget {
     if (a == null) return const SizedBox.shrink();
     ShopHistory.instance.load(a.puuid);
     final seen = ShopHistory.instance.seen(a.puuid, id, before: todayUtc());
-    if (seen.count == 0) return Text('FIRST TIME IN YOUR STORE', style: VText.m(9, color: VColors.green));
-    return Text('SEEN ${seen.count}× BEFORE · LAST ${niceDay(seen.last!).toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9));
+    final waited = StorePrefs.instance.on('wish.daysWaited') && s.data.wishlist.contains(id) ? wishedDays(s.data, id) : null;
+    final wait = waited == null ? '' : ' · WISHED ${waited == 0 ? 'TODAY' : '$waited DAY${waited == 1 ? '' : 'S'} AGO'}';
+    if (seen.count == 0) return Text('FIRST TIME IN YOUR STORE$wait', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.green));
+    return Text('SEEN ${seen.count}× BEFORE · LAST ${niceDay(seen.last!).toUpperCase()}$wait', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9));
+  }
+}
+
+/// Days since a skin was last added to the wishlist (from your history), or null.
+int? wishedDays(AppData d, String id) {
+  for (final h in asList(d.db['history'])) {
+    if (h is Map && h['type'] == 'wishlist' && h['skinId'] == id && '${h['label']}'.startsWith('Added')) {
+      final t = DateTime.tryParse('${h['time']}');
+      return t == null ? null : DateTime.now().difference(t).inDays;
+    }
+  }
+  return null;
+}
+
+/// When a wished skin from yesterday's store has left it, ask once whether you
+/// bought it (Store Experience: "Ask if I bought it").
+class AskBoughtHook extends StatefulWidget {
+  const AskBoughtHook({super.key});
+  @override
+  State<AskBoughtHook> createState() => _AskBoughtHookState();
+}
+
+class _AskBoughtHookState extends State<AskBoughtHook> {
+  static String _askedFor = '';
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  Future<void> _check() async {
+    if (!mounted || !StorePrefs.instance.on('wish.askBought')) return;
+    final s = AppScope.of(context);
+    final a = s.data.isRiotProfile ? s.riot.active : null;
+    if (a == null || s.riot.store == null) return;
+    final today = todayUtc();
+    final key = '${a.puuid}:$today';
+    if (_askedFor == key) return;
+    _askedFor = key;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString('valowish_ask_bought') == key) return;
+    await ShopHistory.instance.load(a.puuid);
+    final days = ShopHistory.instance.days(a.puuid).where((x) => x.date.compareTo(today) < 0).toList();
+    if (days.isEmpty) return;
+    final now = s.data.storeSlots.toSet();
+    final gone = [for (final id in days.first.daily) if (s.data.wishlist.contains(id) && !s.data.owns(id) && !now.contains(id)) id];
+    await prefs.setString('valowish_ask_bought', key);
+    if (gone.isEmpty || !mounted) return;
+    for (final id in gone) {
+      final it = s.catalog.item(id);
+      if (!mounted) return;
+      final bought = await confirm(context, title: 'DID YOU BUY ${it.name.toUpperCase()}?', message: 'It was in your store and has left it. If you bought it, VALOWISH marks it owned and records the purchase.', ok: 'I BOUGHT IT');
+      if (bought) {
+        final price = priceOf(s.data, it) ?? 0;
+        s.data.confirmPurchase(id, it.name, price, storeDate: days.first.date, recsBefore: const {});
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// First time the store opens face down: where to change it.
+class RevealTip extends StatelessWidget {
+  const RevealTip({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final sp = StorePrefs.instance;
+    if (!sp.on('tip.reveal')) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Panel(
+        accent: VColors.gold,
+        child: Row(children: [
+          const Icon(Icons.lightbulb_outline, color: VColors.gold),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('Your cards start face down: tap one to reveal it. You can change this, scratch them instead, or open them one by one in Store Experience.')),
+          TextButton(onPressed: () {
+            sp.put('tip.reveal', false);
+            openStoreExperience(context);
+          }, child: const Text('SETTINGS')),
+          TextButton(onPressed: () => sp.put('tip.reveal', false), child: const Text('GOT IT')),
+        ]),
+      ),
+    );
   }
 }
 

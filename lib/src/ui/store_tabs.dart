@@ -365,6 +365,14 @@ class _FeaturedCardState extends State<_FeaturedCard> {
               Text('${bundle.items.length} ITEMS', style: VText.m(10)),
             ]),
             const SizedBox(height: 6),
+            if (StorePrefs.instance.on('own.bundleExcl') && owned > 0 && owned < lines.length)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'Without your $owned owned item${owned == 1 ? '' : 's'}: ${fmt(lines.where((l) => !d.owns(l.$1.id)).fold<int>(0, (a, l) => a + l.$2.price))} VP',
+                  style: VText.b(13, color: VColors.text, weight: FontWeight.w700),
+                ),
+              ),
             Text(short > 0 ? '${fmt(short)} VP short' : 'You have enough VP',
                 style: VText.b(13, color: short > 0 ? VColors.amber : VColors.green, weight: FontWeight.w700)),
             if (lines.isNotEmpty) ...[
@@ -538,7 +546,7 @@ class _NightMarketTabState extends State<_NightMarketTab> {
                 if (!compact) BalanceAfter(price: o.discountedCost ?? o.cost, owned: id != null && s.data.owns(id)),
               ]);
               if (!tap) return face;
-              return RevealCard(scope: scope, cardKey: '$i', item: it, night: true, minHeight: 0, child: face);
+              return RevealCard(scope: scope, cardKey: '$i', item: it, night: true, minHeight: 0, queue: [for (var k = 0; k < night.length; k++) '$k'], child: face);
             }),
         ],
       ),

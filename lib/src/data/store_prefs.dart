@@ -29,6 +29,9 @@ class StorePrefs extends ChangeNotifier {
     'reveal.hideTier': false,
     'reveal.oneByOne': false,
     'reveal.effects': true,
+    'reveal.sound': false,
+    // Wallet order in the top bar (vp, rp, kc).
+    'wallet.order': 'vp,rp,kc',
     // Prices and ownership.
     'own.marks': true,
     'own.chromas': true,
@@ -41,6 +44,8 @@ class StorePrefs extends ChangeNotifier {
     'img.rank': false,
     'img.price': true,
     'img.edition': true,
+    'img.badge': false,
+    'img.total': true,
     // Wishlist and store history hints.
     'wish.highlight': true,
     'wish.daysWaited': true,
@@ -57,7 +62,10 @@ class StorePrefs extends ChangeNotifier {
   bool on(String key) => get<bool>(key);
 
   /// How cards open in one store ('daily', 'night', 'accessories', 'bundles').
-  bool revealFor(String store) => get<String>(on('reveal.same') ? 'reveal.daily' : 'reveal.$store') == 'tap';
+  bool revealFor(String store) => revealMode(store) != 'off';
+
+  /// 'tap', 'scratch' or 'off' for one store.
+  String revealMode(String store) => get<String>(on('reveal.same') ? 'reveal.daily' : 'reveal.$store');
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
