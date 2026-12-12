@@ -133,6 +133,9 @@ class AppData extends ChangeNotifier {
 
   void switchProfile(String id) {
     profileId = id.isEmpty || riotProfiles.containsKey(id) ? id : '';
+    _undo.clear();
+    _redo.clear();
+    _lastSnap = _snap();
     _prefs?.setString(profileKey, profileId);
     notifyListeners();
   }
@@ -276,6 +279,7 @@ class AppData extends ChangeNotifier {
     profileId = _prefs!.getString(profileKey) ?? '';
     if (!riotProfiles.containsKey(profileId)) profileId = '';
     lastLocalEdit = _prefs!.getString(editClockKey) ?? '';
+    _lastSnap = _snap();
     notifyListeners();
   }
 
@@ -291,12 +295,61 @@ class AppData extends ChangeNotifier {
   void replace(Map<String, dynamic> next) {
     root = ensureShape(next);
     if (!riotProfiles.containsKey(profileId)) profileId = '';
+    _lastSnap = _snap();
     _persist();
     notifyListeners();
   }
 
+  // ---- Undo / redo of collection changes (like the website: up to 50 steps,
+  // kept on this device for the current profile, not synced) ----
+  static const _undoKeys = ['wishlist', 'owned', 'priority', 'favorites', 'prices', 'tiers', 'priorityViews', 'vp', 'buyingPlans', 'bundleReserve', 'tierLists'];
+  final List<(String, String)> _undo = [], _redo = [];
+  String? _lastSnap;
+  String _snap() => jsonEncode({for (final k in _undoKeys) k: db[k]});
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+  String get undoLabel => _undo.isEmpty ? '' : _undo.last.$1;
+  String get redoLabel => _redo.isEmpty ? '' : _redo.last.$1;
+
+  void _restore(String snap) {
+    final m = jsonDecode(snap) as Map<String, dynamic>;
+    for (final k in _undoKeys) {
+      if (m.containsKey(k)) db[k] = m[k];
+    }
+  }
+
+  /// Steps back one collection change. Returns what was undone.
+  String? undo() {
+    if (_undo.isEmpty) return null;
+    final (label, before) = _undo.removeLast();
+    _redo.add((label, _snap()));
+    _restore(before);
+    _skipSnap = true;
+    save();
+    return label;
+  }
+
+  String? redo() {
+    if (_redo.isEmpty) return null;
+    final (label, after) = _redo.removeLast();
+    _undo.add((label, _snap()));
+    _restore(after);
+    _skipSnap = true;
+    save();
+    return label;
+  }
+
+  bool _skipSnap = false;
+
+  void clearHistory() {
+    db['history'] = <dynamic>[];
+    save();
+  }
+
   void save({bool edit = true}) {
     root = ensureShape(root);
+    _lastSnap = _snap();
+    _skipSnap = false;
     if (edit) {
       lastLocalEdit = DateTime.now().toUtc().toIso8601String();
       _prefs?.setString(editClockKey, lastLocalEdit);
@@ -307,6 +360,11 @@ class AppData extends ChangeNotifier {
   }
 
   void _history(String label, String type, String itemId) {
+    if (_lastSnap != null && !_skipSnap) {
+      _undo.add((label, _lastSnap!));
+      if (_undo.length > 50) _undo.removeAt(0);
+      _redo.clear();
+    }
     final entry = {
       'id': DateTime.now().millisecondsSinceEpoch + math.Random().nextDouble(),
       'type': type, 'skinId': itemId, 'label': label, 'time': DateTime.now().toUtc().toIso8601String(),
