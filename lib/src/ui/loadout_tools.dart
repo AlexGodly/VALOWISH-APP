@@ -33,6 +33,27 @@ Map<String, String> equippedSkins(Catalog catalog, Map loadout) {
   return out;
 }
 
+/// Weapon → "<weapon>:chroma" / "<weapon>:level" keys for what the account
+/// has equipped right now (only when it isn't the base colour or top level).
+Map<String, Object> equippedExtras(Catalog catalog, Map loadout) {
+  final byWeaponId = {for (final w in catalog.weaponList) w.id.toLowerCase(): w.name};
+  final out = <String, Object>{};
+  for (final g in (loadout['Guns'] as List? ?? const []).whereType<Map>()) {
+    final w = byWeaponId['${g['ID']}'.toLowerCase()];
+    if (w == null) continue;
+    final it = catalog.item('${g['SkinID'] ?? ''}'.toLowerCase());
+    if (it.isDefault || it.name.isEmpty) continue;
+    final chroma = '${g['ChromaID'] ?? ''}'.toLowerCase();
+    if (it.chromas.length > 1 && chroma.isNotEmpty && chroma != it.chromas.first.id.toLowerCase()) {
+      final c = it.chromas.where((x) => x.id.toLowerCase() == chroma).firstOrNull;
+      if (c != null) out['$w:chroma'] = c.id;
+    }
+    final li = it.levels.indexWhere((l) => l.toLowerCase() == '${g['SkinLevelID'] ?? ''}'.toLowerCase());
+    if (li >= 0 && li < it.levels.length - 1) out['$w:level'] = li + 1;
+  }
+  return out;
+}
+
 /// Puts the owned skins of [items] (weapon name → skin id) on the account. Returns a summary.
 Future<String> applyToAccount(AppScope s, Map<String, dynamic> items) async {
   final a = s.riot.active!;
@@ -53,8 +74,10 @@ Future<String> applyToAccount(AppScope s, Map<String, dynamic> items) async {
       if (!s.data.owns(it.id) || it.levels.isEmpty) {
         skipped.add(it.name);
       } else {
-        // The highest level you've unlocked, and the base color.
-        final level = it.levels.lastWhere((l) => have.contains(l.toLowerCase()), orElse: () => it.levels.first);
+        // The level this loadout picked (or the highest), lowered to the highest you've unlocked.
+        final want = (items['$w:level'] as num?)?.toInt() ?? it.levels.length;
+        final upTo = it.levels.take(want.clamp(1, it.levels.length)).toList();
+        final level = upTo.lastWhere((l) => have.contains(l.toLowerCase()), orElse: () => it.levels.first);
         gun['SkinID'] = it.id;
         gun['SkinLevelID'] = level;
         // The variant this loadout picked, if you own it; else the base colour.
@@ -75,13 +98,14 @@ Future<String> applyToAccount(AppScope s, Map<String, dynamic> items) async {
 /// "On your account": the loadout equipped right now, with Save as loadout.
 class AccountLoadoutCard extends StatefulWidget {
   const AccountLoadoutCard({super.key, required this.onSave});
-  final void Function(Map<String, String> items) onSave;
+  final void Function(Map<String, Object> items) onSave;
   @override
   State<AccountLoadoutCard> createState() => _AccountLoadoutCardState();
 }
 
 class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
   Map<String, String>? equipped;
+  Map<String, Object> extras = const {};
   String? card, title, error;
   bool busy = false;
 
@@ -103,6 +127,7 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
       if (!mounted) return;
       setState(() {
         equipped = equippedSkins(s.catalog, j);
+        extras = equippedExtras(s.catalog, j);
         card = s.catalog.idForRiot('playercards', '${id['PlayerCardID'] ?? ''}'.toLowerCase());
         title = s.catalog.idForRiot('playertitles', '${id['PlayerTitleID'] ?? ''}'.toLowerCase());
       });
@@ -151,7 +176,15 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
                     padding: const EdgeInsets.all(4),
                     decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6, side: BorderSide(color: e[w.name] == null ? VColors.line : VColors.green.withValues(alpha: 0.35)))),
                     child: Column(children: [
-                      Expanded(child: e[w.name] == null ? Center(child: Text('STANDARD', style: VText.m(8))) : Art(s.catalog.item(e[w.name]!), height: 36)),
+                      Expanded(child: e[w.name] == null
+                          ? Center(child: Text('STANDARD', style: VText.m(8)))
+                          : Builder(builder: (context) {
+                              final it = s.catalog.item(e[w.name]!);
+                              final ch = it.chromas.where((c) => c.id == '${extras['${w.name}:chroma'] ?? ''}').firstOrNull;
+                              return ch != null && ch.render.isNotEmpty
+                                  ? Image.network(ch.render, height: 36, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 36))
+                                  : Art(it, height: 36);
+                            })),
                       Text(e[w.name] == null ? w.name.toUpperCase() : s.catalog.item(e[w.name]!).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8)),
                     ]),
                   ),
@@ -159,7 +192,7 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
             ]);
           }),
           const SizedBox(height: 8),
-          OutlinedButton.icon(onPressed: e.isEmpty ? null : () => widget.onSave(e), icon: const Icon(Icons.save_alt, size: 18), label: const Text('SAVE AS A LOADOUT')),
+          OutlinedButton.icon(onPressed: e.isEmpty ? null : () => widget.onSave({...e, ...extras}), icon: const Icon(Icons.save_alt, size: 18), label: const Text('SAVE AS A LOADOUT')),
         ],
       ]),
     );
@@ -181,6 +214,7 @@ class _LoadoutRandomizerState extends State<LoadoutRandomizer> {
   final Set<String> editions = {};
   bool ownedOnly = true;
   bool sameCollection = false;
+  bool randomVariants = false;
   String collection = '';
 
   /// "Reaver Vandal" → "Reaver": the name with the weapon at the end taken off.
@@ -225,10 +259,19 @@ class _LoadoutRandomizerState extends State<LoadoutRandomizer> {
       final themed = pool.where((x) => collectionOf(x) == collection).toList();
       if (themed.isNotEmpty) pool = themed;
     }
+    picks.remove('$weapon:chroma');
     if (pool.isEmpty) {
       picks.remove(weapon);
     } else {
-      picks[weapon] = pool[_rng.nextInt(pool.length)].id;
+      final it = pool[_rng.nextInt(pool.length)];
+      picks[weapon] = it.id;
+      if (randomVariants && it.chromas.length > 1) {
+        // Only colours you can equip: the base, or ones the account unlocked.
+        final have = s.riot.ownedUpgrades;
+        final ok = it.chromas.where((c) => c.id == it.chromas.first.id || have.contains(c.id.toLowerCase()) || !s.data.isRiotProfile).toList();
+        final c = ok[_rng.nextInt(ok.length)];
+        if (c.id != it.chromas.first.id) picks['$weapon:chroma'] = c.id;
+      }
     }
   }
 
@@ -255,6 +298,7 @@ class _LoadoutRandomizerState extends State<LoadoutRandomizer> {
         Wrap(spacing: 6, runSpacing: 6, children: [
           FilterChip(label: const Text('OWNED ONLY'), selected: ownedOnly, onSelected: (v) => setState(() => ownedOnly = v)),
           FilterChip(label: const Text('SAME COLLECTION'), selected: sameCollection, onSelected: (v) => setState(() => sameCollection = v)),
+          FilterChip(label: const Text('RANDOM VARIANTS'), selected: randomVariants, onSelected: (v) => setState(() => randomVariants = v)),
           for (final e in editionNames)
             FilterChip(label: Text(e.toUpperCase()), selected: editions.contains(e),
                 onSelected: (v) => setState(() => v ? editions.add(e) : editions.remove(e))),
@@ -284,7 +328,10 @@ class _LoadoutRandomizerState extends State<LoadoutRandomizer> {
                   padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
                   child: Row(children: [
                     SizedBox(width: 78, child: Text(w.name.toUpperCase(), style: VText.d(14, color: VColors.muted, weight: FontWeight.w800))),
-                    SizedBox(width: 96, height: 36, child: it == null ? const Center(child: Muted('—')) : InkWell(onTap: () => openSkin(context, it.id), child: Art(it, height: 36))),
+                    SizedBox(width: 96, height: 36, child: it == null ? const Center(child: Muted('—')) : InkWell(onTap: () => openSkin(context, it.id), child: Builder(builder: (context) {
+                      final ch = it.chromas.where((c) => c.id == picks['${w.name}:chroma']).firstOrNull;
+                      return ch != null && ch.render.isNotEmpty ? Image.network(ch.render, height: 36, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 36)) : Art(it, height: 36);
+                    }))),
                     const SizedBox(width: 8),
                     Expanded(child: Text(it?.name ?? (ownedOnly ? 'None owned' : 'No match'), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: VText.b(13, weight: FontWeight.w700))),

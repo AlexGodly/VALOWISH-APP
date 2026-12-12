@@ -464,7 +464,7 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                         onTap: () async {
                           final picked = await pickItems(context, title: w.name.toUpperCase(), weapon: w.name, max: 1);
                           if (picked == null || picked.isEmpty) return;
-                          save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items, w.name: picked.first}..remove('${w.name}:chroma')} : x], 'Loadout updated');
+                          save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items, w.name: picked.first}..remove('${w.name}:chroma')..remove('${w.name}:level')} : x], 'Loadout updated');
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -507,6 +507,27 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                                                   : Image.network(ch.swatch, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text('${ci + 1}', style: VText.m(9))))),
                                             ),
                                           ),
+                                        ),
+                                      ),
+                                  ]),
+                                ),
+                              // Level: which upgrade this loadout equips (the highest you own if it's locked).
+                              if (it != null && it.levels.length > 1)
+                                SizedBox(
+                                  height: 26,
+                                  child: ListView(scrollDirection: Axis.horizontal, children: [
+                                    for (var li = 0; li < it.levels.length; li++)
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 4, top: 2),
+                                        child: ChoiceChip(
+                                          visualDensity: VisualDensity.compact,
+                                          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                                          label: Text(li == it.levels.length - 1 && items['${w.name}:level'] == null ? 'L${li + 1} · MAX' : 'L${li + 1}', style: VText.m(9)),
+                                          selected: (items['${w.name}:level'] as num?)?.toInt() == li + 1 || (items['${w.name}:level'] == null && li == it.levels.length - 1),
+                                          onSelected: (_) => save([
+                                            for (final x in list)
+                                              x['id'] == cur['id'] ? {...x, 'items': li == it.levels.length - 1 ? ({...items}..remove('${w.name}:level')) : {...items, '${w.name}:level': li + 1}} : x,
+                                          ], 'Level changed'),
                                         ),
                                       ),
                                   ]),

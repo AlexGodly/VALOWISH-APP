@@ -72,8 +72,10 @@ enum SortBy { standard, name, weapon, price, edition, priority, radianite, varia
 /// What one list remembers: view mode, grid size, sort, filters.
 class BrowserPrefs {
   BrowserPrefs({this.mode = ViewMode.grid, this.columns = 0, this.sort = SortBy.standard, this.ascending = true,
-      Set<String>? weapons, Set<String>? editions, this.rotation = RotationFilter.all, Set<String>? show, Set<String>? hide})
+      Set<String>? weapons, Set<String>? editions, this.rotation = RotationFilter.all, Set<String>? show, Set<String>? hide,
+      Set<String>? collections, this.minPrice, this.maxPrice})
       : weapons = weapons ?? {},
+        collections = collections ?? {},
         editions = editions ?? {},
         show = show ?? {},
         hide = hide ?? {};
@@ -86,11 +88,15 @@ class BrowserPrefs {
   /// and none with a [hide] flag.
   Set<String> show, hide;
   RotationFilter rotation;
+  /// Collections (Prime, Reaver…) and a VP price range.
+  Set<String> collections;
+  int? minPrice, maxPrice;
 
-  int get filterCount => weapons.length + editions.length + show.length + hide.length;
+  int get filterCount => weapons.length + editions.length + show.length + hide.length + collections.length + (minPrice != null || maxPrice != null ? 1 : 0);
 
   Map<String, dynamic> toJson() => {'mode': mode.name, 'columns': columns, 'sort': sort.name, 'asc': ascending,
-        'weapons': weapons.toList(), 'editions': editions.toList(), 'rotation': rotation.name, 'show': show.toList(), 'hide': hide.toList()};
+        'weapons': weapons.toList(), 'editions': editions.toList(), 'rotation': rotation.name, 'show': show.toList(), 'hide': hide.toList(),
+        'collections': collections.toList(), if (minPrice != null) 'min': minPrice, if (maxPrice != null) 'max': maxPrice};
   static BrowserPrefs fromJson(Map j) => BrowserPrefs(
         mode: ViewMode.values.firstWhere((m) => m.name == j['mode'], orElse: () => ViewMode.grid),
         columns: ((j['columns'] as num?)?.toInt() ?? 0).clamp(0, 8),
@@ -101,6 +107,9 @@ class BrowserPrefs {
         rotation: RotationFilter.values.firstWhere((m) => m.name == j['rotation'], orElse: () => RotationFilter.all),
         show: {for (final e in (j['show'] as List? ?? const [])) '$e'},
         hide: {for (final e in (j['hide'] as List? ?? const [])) '$e'},
+        collections: {for (final e in (j['collections'] as List? ?? const [])) '$e'},
+        minPrice: (j['min'] as num?)?.toInt(),
+        maxPrice: (j['max'] as num?)?.toInt(),
       );
 
   static Future<BrowserPrefs> load(String key, {ViewMode mode = ViewMode.grid, int columns = 0}) async {
@@ -149,6 +158,15 @@ bool itemHas(AppData d, Item x, String flag) => switch (flag) {
     };
 
 /// Filters, rotation and sorting applied to a list of skins.
+/// A skin's collection: its name without the weapon ("Prime Vandal" → "Prime").
+String collectionOf(Item x) {
+  if (x.kind != 'skins' || x.weapon.isEmpty) return '';
+  final n = x.name.trim();
+  if (n.toLowerCase().endsWith(' ${x.weapon.toLowerCase()}')) return n.substring(0, n.length - x.weapon.length).trim();
+  final parts = n.split(' ');
+  return parts.length > 1 ? parts.sublist(0, parts.length - 1).join(' ') : n;
+}
+
 List<Item> applyBrowser(List<Item> items, BrowserPrefs p, AppData d, {String query = '', List<String>? weaponOrder}) {
   final q = query.trim().toLowerCase();
   final book = PriceBook.instance;
@@ -156,6 +174,13 @@ List<Item> applyBrowser(List<Item> items, BrowserPrefs p, AppData d, {String que
     if (q.isNotEmpty && !'${x.name} ${x.weapon} ${x.edition}'.toLowerCase().contains(q)) return false;
     if (p.weapons.isNotEmpty && !p.weapons.contains(x.weapon)) return false;
     if (p.editions.isNotEmpty && !p.editions.contains(x.edition)) return false;
+    if (p.collections.isNotEmpty && !p.collections.contains(collectionOf(x))) return false;
+    if (p.minPrice != null || p.maxPrice != null) {
+      final v = priceOf(d, x);
+      if (v == null) return false;
+      if (p.minPrice != null && v < p.minPrice!) return false;
+      if (p.maxPrice != null && v > p.maxPrice!) return false;
+    }
     for (final f in p.show) {
       if (!itemHas(d, x, f)) return false;
     }
@@ -520,7 +545,13 @@ const Map<String, String> kCategoryNames = {
 /// Sort, status (show only / hide), weapon and tier filters in one compact
 /// sheet, with Reset and Apply. [sort] off hides the sort part.
 Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weapon> weapons, {bool sort = true, bool skins = true}) {
-  final w = Set.of(prefs.weapons), e = Set.of(prefs.editions), show = Set.of(prefs.show), hide = Set.of(prefs.hide);
+  final w = Set.of(prefs.weapons), e = Set.of(prefs.editions), show = Set.of(prefs.show), hide = Set.of(prefs.hide), cols = Set.of(prefs.collections);
+  int? minP = prefs.minPrice, maxP = prefs.maxPrice;
+  var colQuery = '';
+  final allCollections = skins
+      ? ({for (final x in AppScope.of(context).catalog.kind('skins')) if (!x.isDefault) collectionOf(x)}..remove('')).toList()
+      : <String>[];
+  allCollections.sort();
   var by = prefs.sort;
   var asc = prefs.ascending;
   final wide = MediaQuery.sizeOf(context).width >= 760;
@@ -563,7 +594,7 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
             }),
           );
         }
-        final n = w.length + e.length + show.length + hide.length;
+        final n = w.length + e.length + show.length + hide.length + cols.length + (minP != null || maxP != null ? 1 : 0);
         return FractionallySizedBox(
           heightFactor: wide ? 1 : 0.86,
           child: Column(children: [
@@ -614,6 +645,35 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
                       chip(ed.name, e.contains(ed.name), () => set(() => e.contains(ed.name) ? e.remove(ed.name) : e.add(ed.name)), color: Color(ed.color),
                           icon: Image.network(ed.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: 14, color: Color(ed.color)))),
                   ]),
+                  const SizedBox(height: 14),
+                  const Eyebrow('price (vp)'),
+                  Row(children: [
+                    Expanded(child: TextFormField(
+                      initialValue: minP?.toString() ?? '',
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'From', isDense: true),
+                      onChanged: (v) => set(() => minP = int.tryParse(v.trim())),
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextFormField(
+                      initialValue: maxP?.toString() ?? '',
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'To', isDense: true),
+                      onChanged: (v) => set(() => maxP = int.tryParse(v.trim())),
+                    )),
+                  ]),
+                  const SizedBox(height: 14),
+                  const Eyebrow('collection'),
+                  TextField(
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 18), hintText: 'Prime, Reaver, Glitchpop…', isDense: true),
+                    onChanged: (v) => set(() => colQuery = v.trim().toLowerCase()),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final c in cols) chip(c, true, () => set(() => cols.remove(c))),
+                    for (final c in allCollections.where((c) => !cols.contains(c) && (colQuery.isEmpty || c.toLowerCase().contains(colQuery))).take(colQuery.isEmpty ? 12 : 40))
+                      chip(c, false, () => set(() => cols.add(c))),
+                  ]),
                 ],
               ]),
             ),
@@ -627,6 +687,9 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
                         e.clear();
                         show.clear();
                         hide.clear();
+                        cols.clear();
+                        minP = null;
+                        maxP = null;
                         by = SortBy.standard;
                         asc = true;
                       }), child: const Text('RESET'))),
@@ -636,6 +699,9 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
                     prefs.editions = e;
                     prefs.show = show;
                     prefs.hide = hide;
+                    prefs.collections = cols;
+                    prefs.minPrice = minP;
+                    prefs.maxPrice = maxP;
                     prefs.sort = by;
                     prefs.ascending = asc;
                     Navigator.pop(c);

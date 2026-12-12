@@ -28,6 +28,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
   late DateTime month;
   late String selected;
   bool list = false;
+  String tab = 'daily'; // daily · accessories · bundles · night
 
   @override
   void initState() {
@@ -53,11 +54,32 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
           ]),
           body: a == null
               ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Shop History is kept per Riot account. Switch to a Riot profile to see it.')))
-              : _body(context, s, a.puuid, a.riotId),
+              : Column(children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(value: 'daily', label: Text('DAILY')),
+                          ButtonSegment(value: 'accessories', label: Text('ACCESSORIES')),
+                          ButtonSegment(value: 'bundles', label: Text('BUNDLES')),
+                          ButtonSegment(value: 'night', label: Text('NIGHT MARKET')),
+                        ],
+                        selected: {tab},
+                        onSelectionChanged: (v) => setState(() => tab = v.first),
+                      ),
+                    ),
+                  ),
+                  Expanded(child: _body(context, s, a.puuid, a.riotId)),
+                ]),
         );
       }),
     );
   }
+
+  List<String> _ids(ShopDay d) => switch (tab) { 'accessories' => d.accessories, 'bundles' => d.bundles, 'night' => d.night, _ => d.daily };
 
   Widget _body(BuildContext context, AppScope s, String puuid, String riotId) {
     ShopHistory.instance.load(puuid);
@@ -99,7 +121,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
           if (i < lead) return const SizedBox.shrink();
           final date = utcDay(DateTime.utc(month.year, month.month, i - lead + 1));
           final rec = days[date];
-          final hit = rec != null && rec.daily.any(wish.contains);
+          final hit = rec != null && _ids(rec).any(wish.contains);
           final sel = date == selected;
           return InkWell(
             onTap: () => setState(() => selected = date),
@@ -126,23 +148,14 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
       const SizedBox(height: 8),
       if (day == null)
         const Panel(child: Muted('No store recorded that day.'))
-      else ...[
-        _offers(context, s, puuid, day.daily, day.date),
-        if (day.night.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text('NIGHT MARKET', style: VText.m(11, color: VColors.violet)),
-          const SizedBox(height: 6),
-          _offers(context, s, puuid, day.night, day.date, night: true),
-        ],
-        if (day.bundles.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text('FEATURED BUNDLES', style: VText.m(11)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final b in day.bundles) ActionChip(label: Text(s.catalog.item(b).known ? s.catalog.item(b).name : 'Bundle'), onPressed: () => openSkin(context, b)),
-          ]),
-        ],
-      ],
+      else if (_ids(day).isEmpty)
+        Panel(child: Muted(switch (tab) { 'night' => 'No Night Market that day.', 'bundles' => 'No bundles recorded that day.', 'accessories' => 'No accessories recorded that day.', _ => 'No daily offers recorded that day.' }))
+      else if (tab == 'bundles')
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final b in day.bundles) ActionChip(label: Text(s.catalog.item(b).known ? s.catalog.item(b).name : 'Bundle'), onPressed: () => openSkin(context, b)),
+        ])
+      else
+        _offers(context, s, puuid, _ids(day), day.date, night: tab == 'night'),
     ];
     final monthPart = <Widget>[
       Text('THIS MONTH', style: VText.d(18, weight: FontWeight.w900)),
@@ -204,7 +217,9 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
       itemCount: days.length,
       itemBuilder: (context, i) {
         final day = days[i];
-        final hit = day.daily.any(wish.contains);
+        final ids = _ids(day);
+        final hit = ids.any(wish.contains);
+        if (ids.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: InkWell(
@@ -223,7 +238,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
                   if (day.night.isNotEmpty) Text('NIGHT MARKET', style: VText.m(8, color: VColors.violet)),
                   if (hit) Text('WISHLIST', style: VText.m(8, color: VColors.red)),
                 ])),
-                for (final id in day.daily.take(4))
+                for (final id in ids.take(tab == 'night' ? 6 : 4))
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -265,6 +280,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
               item: it,
               onTap: () => openSkin(context, id),
               badges: [
+                if (s.data.wishlist.contains(id)) const Icon(Icons.favorite, color: VColors.red, size: 18),
                 if (before.count == 0) const TagChip('First record!', color: VColors.gold)
                 else TagChip('Seen ${before.count + 1}× · last ${niceDay(before.last!)}'),
               ],

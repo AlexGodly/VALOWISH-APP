@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/game_content.dart';
 import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
+import 'cosmetics.dart' show TagChip;
 import 'icons.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
@@ -73,6 +74,8 @@ class BattlePassScreen extends StatelessWidget {
               _Planner(def: def, prog: prog, actEnd: act?.actEnd, weeks: _weeks(s.content, st, act?.actStart, act?.actEnd)),
             ] else
               const Panel(child: Muted('No Battle Pass found for the current act.')),
+            const SizedBox(height: 18),
+            _CurrentMissions(weeks: _weeks(s.content, st, act?.actStart, act?.actEnd), nextWeek: st.weeklyRefill),
             const SizedBox(height: 18),
             _DailyCheckpoints(milestones: r.dailyTicket),
             const SizedBox(height: 18),
@@ -670,6 +673,65 @@ class _DailyCheckpoints extends StatelessWidget {
             Text('$full/4', style: VText.m(12, color: VColors.text)),
           ]),
         ]),
+      ),
+    ]);
+  }
+}
+
+/// This week's missions (and unfinished ones carried over), with progress.
+class _CurrentMissions extends StatelessWidget {
+  const _CurrentMissions({required this.weeks, required this.nextWeek});
+  final List<_Week> weeks;
+  final DateTime? nextWeek;
+  @override
+  Widget build(BuildContext context) {
+    final open = [
+      for (final w in weeks.where((w) => !w.locked))
+        for (final m in w.missions.where((m) => !m.done)) (w, m),
+    ];
+    final xp = open.fold(0, (a, e) => a + e.$2.def.xp);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text('WEEKLY MISSIONS', style: VText.d(22, weight: FontWeight.w900))),
+        if (open.isNotEmpty) Text('${fmt(xp)} XP LEFT', style: VText.m(11, color: VColors.gold)),
+      ]),
+      const SizedBox(height: 8),
+      Panel(
+        child: open.isEmpty
+            ? Row(children: [
+                const Icon(Icons.check_circle, color: VColors.green),
+                const SizedBox(width: 10),
+                Expanded(child: Text(weeks.isEmpty ? 'No weekly missions found for this act yet.' : 'Every unlocked weekly mission is done.', style: VText.b(14))),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final (w, m) in open)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        Expanded(child: Text(m.def.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w600))),
+                        if (w != weeks.where((x) => !x.locked).last) Padding(padding: const EdgeInsets.only(right: 8), child: TagChip('WEEK ${w.number}', color: VColors.amber)),
+                        Text('${fmt(m.def.xp)} XP', style: VText.m(11, color: VColors.gold)),
+                      ]),
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        Expanded(child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value: m.def.target == 0 ? 0 : (m.progress / m.def.target).clamp(0, 1).toDouble(),
+                            minHeight: 6, backgroundColor: VColors.line, color: VColors.red),
+                        )),
+                        const SizedBox(width: 8),
+                        Text('${fmt(m.progress)}/${fmt(m.def.target)}', style: VText.m(10)),
+                      ]),
+                    ]),
+                  ),
+                if (nextWeek != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: _Tick(end: nextWeek, builder: (left) => Text('New missions in $left', style: VText.b(12, color: VColors.muted))),
+                  ),
+              ]),
       ),
     ]);
   }

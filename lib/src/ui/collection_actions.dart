@@ -422,6 +422,8 @@ class _MultiPickerState extends State<_MultiPicker> {
   late String weapon = widget.weapon;
   String q = '', source = 'all';
   final List<String> picked = [];
+  /// The same sort and filters as Collection (tiers, collections, price…).
+  final BrowserPrefs filters = BrowserPrefs();
 
   @override
   Widget build(BuildContext context) {
@@ -436,7 +438,11 @@ class _MultiPickerState extends State<_MultiPicker> {
         if (source == 'owned' && !d.owns(x.id)) return false;
         if (source == 'priority' && !d.priority.contains(x.id)) return false;
         return query.isEmpty || '${x.name} ${x.weapon}'.toLowerCase().contains(query);
-      }).take(250).toList();
+      }).toList();
+      final shown = applyBrowser(pool, filters, d, weaponOrder: s.catalog.weapons).take(250).toList();
+      pool
+        ..clear()
+        ..addAll(shown);
       return Padding(
         padding: EdgeInsets.only(left: 12, right: 12, top: 12, bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -444,7 +450,22 @@ class _MultiPickerState extends State<_MultiPicker> {
             Expanded(child: Text(widget.title, style: VText.d(20, weight: FontWeight.w900))),
             IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ]),
-          TextField(decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search), isDense: true), onChanged: (v) => setState(() => q = v)),
+          Row(children: [
+            Expanded(child: TextField(decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search), isDense: true), onChanged: (v) => setState(() => q = v))),
+            const SizedBox(width: 6),
+            Badge(
+              isLabelVisible: filters.filterCount > 0,
+              label: Text('${filters.filterCount}'),
+              child: IconButton.outlined(
+                tooltip: 'Sort & filter',
+                icon: const Icon(Icons.tune),
+                onPressed: () async {
+                  await showFilterSheet(context, filters, kind == 'skins' ? s.catalog.weaponList : const [], skins: kind == 'skins');
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+          ]),
           const SizedBox(height: 6),
           if (widget.kinds.length > 1)
             SizedBox(
