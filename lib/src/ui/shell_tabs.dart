@@ -33,6 +33,15 @@ final ValueNotifier<String?> collectionJump = ValueNotifier(null);
 class ShellTabs {
   static final Map<String, ValueNotifier<List<TabRowSpec>>> _rows = {};
   static final Map<String, String> _sig = {};
+  /// The newest rows each page published, so a tap always reaches the page as
+  /// it is now (a rebuilt page publishes the same tabs with new callbacks).
+  static final Map<String, List<TabRowSpec>> _latest = {};
+
+  /// Runs the newest callback for a row of a page.
+  static void select(String page, int row, String id) {
+    final rows = _latest[page] ?? of(page).value;
+    if (row < rows.length) rows[row].onSelect(id);
+  }
 
   static ValueNotifier<List<TabRowSpec>> of(String page) => _rows.putIfAbsent(page, () => ValueNotifier(const []));
 
@@ -43,6 +52,7 @@ class ShellTabs {
   static void publish(String page, List<TabRowSpec> rows) {
     final sig = rows.map((r) => r.signature).join('#');
     final n = of(page);
+    _latest[page] = List.of(rows);
     // Same tabs and selection: nothing to redraw (the callbacks only call setState on the page).
     if (_sig[page] == sig) return;
     _sig[page] = sig;
@@ -61,16 +71,18 @@ class ShellTabRows extends StatelessWidget {
           if (rows.isEmpty) return const SizedBox.shrink();
           return Column(mainAxisSize: MainAxisSize.min, children: [
             // Sub-tabs on top, then the page tabs, then the dock.
-            for (final (i, r) in rows.reversed.indexed) _Row(spec: r, sub: i < rows.length - 1),
+            for (final (i, r) in rows.reversed.indexed) _Row(spec: r, sub: i < rows.length - 1, page: page, row: rows.length - 1 - i),
           ]);
         },
       );
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.spec, required this.sub});
+  const _Row({required this.spec, required this.sub, required this.page, required this.row});
   final TabRowSpec spec;
   final bool sub;
+  final String page;
+  final int row;
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -88,7 +100,7 @@ class _Row extends StatelessWidget {
           for (final e in spec.entries)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: _Tab(entry: e, selected: !e.action && e.id == spec.selected, sub: sub, onTap: () => spec.onSelect(e.id)),
+              child: _Tab(entry: e, selected: !e.action && e.id == spec.selected, sub: sub, onTap: () => ShellTabs.select(page, row, e.id)),
             ),
         ],
       ),

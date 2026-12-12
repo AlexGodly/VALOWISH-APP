@@ -56,7 +56,8 @@ class LastNightMarket extends ChangeNotifier {
     final cur = _cache[puuid];
     if (cur != null && cur.offers.map((o) => o.itemId).join() == store.nightMarket.map((o) => o.itemId).join()) return;
     _cache[puuid] = SavedNightMarket(store.nightMarket, ends);
-    notifyListeners();
+    // Called while the store builds: tell listeners afterwards.
+    Future.microtask(notifyListeners);
     final p = await SharedPreferences.getInstance();
     await p.setString(_key(puuid), jsonEncode({
       'endsAt': ends.toUtc().toIso8601String(),
