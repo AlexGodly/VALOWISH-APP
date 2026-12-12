@@ -199,7 +199,10 @@ class _HomeShellState extends State<HomeShell> {
             if (hide != dockHidden) setState(() => dockHidden = hide);
             return false;
           },
-          child: IndexedStack(index: index, children: _pages),
+          // Pages you aren't looking at stay alive but stop animating.
+          child: IndexedStack(index: index, children: [
+            for (final (i, p) in _pages.indexed) TickerMode(enabled: i == index, child: p),
+          ]),
         ),
       ),
     ]);

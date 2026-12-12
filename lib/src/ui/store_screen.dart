@@ -78,9 +78,9 @@ class _StoreScreenState extends State<StoreScreen> {
             Text(resetCountdown(), style: VText.d(small ? 18 : 22, color: VColors.red, weight: FontWeight.w800)),
           ]),
           IconButton(
-            tooltip: 'Store image',
+            tooltip: 'Share picture',
             icon: const Icon(Icons.add_photo_alternate_outlined),
-            onPressed: () => openStoreImage(context),
+            onPressed: () => chooseStoreImage(context),
           ),
           PopupMenuButton<int>(
             tooltip: 'Strategy, badges and history',

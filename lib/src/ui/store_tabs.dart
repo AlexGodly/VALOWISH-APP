@@ -491,6 +491,11 @@ class _AccessoriesTab extends StatelessWidget {
         Text('THIS WEEK', style: VText.d(20, weight: FontWeight.w900)),
         const Spacer(),
         if (store.accessorySecondsLeft != null) Countdown(store: store, seconds: store.accessorySecondsLeft!),
+        IconButton(
+          tooltip: 'Share picture',
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          onPressed: () => chooseStoreImage(context, current: 'accessories'),
+        ),
       ]),
       _ViewSwitch(
         prefKey: 'valowish_accessories_compact',
@@ -594,7 +599,7 @@ class _NightMarketTabState extends State<_NightMarketTab> {
         trailing: IconButton(
           tooltip: 'Night Market picture',
           icon: const Icon(Icons.add_photo_alternate_outlined, color: Colors.white),
-          onPressed: () => openStoreImage(context, kind: 'night'),
+          onPressed: () => chooseStoreImage(context, current: 'night'),
         ),
       ),
       const SizedBox(height: 10),
