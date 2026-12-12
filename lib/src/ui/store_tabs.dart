@@ -14,7 +14,10 @@ import 'profiles.dart';
 import 'shell_tabs.dart';
 import 'shop_history_screen.dart';
 import 'riot_screens.dart';
+import 'reveal_card.dart';
 import 'skin_page.dart';
+import 'store_image.dart';
+import '../data/store_prefs.dart';
 import 'store_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -427,24 +430,34 @@ class _NightMarketTab extends StatefulWidget {
 }
 
 class _NightMarketTabState extends State<_NightMarketTab> {
-  static final Map<String, Set<int>> _flipped = {};
-  Set<int> get flipped => _flipped.putIfAbsent('${widget.owner}:${widget.store.nightMarket.map((o) => o.itemId).join()}', () => {});
+  String get scope => '${widget.owner}:night:${widget.store.nightMarket.map((o) => o.itemId).join().hashCode}';
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final night = widget.store.nightMarket;
+    final sp = StorePrefs.instance;
+    final tap = sp.revealFor('night');
+    final keys = [for (var i = 0; i < night.length; i++) '$i'];
+    final hidden = tap && keys.any((k) => !sp.isRevealed(scope, k));
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
       Row(children: [
         Text('NIGHT MARKET', style: VText.d(24, color: VColors.violet, weight: FontWeight.w900)),
         const Spacer(),
         if (widget.store.nightMarketSecondsLeft != null) Countdown(store: widget.store, seconds: widget.store.nightMarketSecondsLeft!),
+        IconButton(
+          tooltip: 'Night Market picture',
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          onPressed: () => openStoreImage(context, kind: 'night'),
+        ),
       ]),
       _ViewSwitch(prefKey: 'valowish_nightmarket_compact', builder: (context, compact, toggle) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        const Expanded(child: Muted('Tap a card to reveal it.', size: 11)),
-        if (flipped.length < night.length)
-          TextButton(onPressed: () => setState(() => flipped.addAll(List.generate(night.length, (i) => i))), child: const Text('REVEAL ALL')),
+        Expanded(child: Muted(tap ? 'Tap a card to reveal it.' : 'Click to reveal is off (Store Experience).', size: 11)),
+        if (hidden)
+          TextButton(onPressed: () => sp.reveal(scope, keys), child: const Text('REVEAL ALL'))
+        else if (tap)
+          IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(scope)),
         toggle,
       ]),
       const SizedBox(height: 8),
@@ -455,50 +468,22 @@ class _NightMarketTabState extends State<_NightMarketTab> {
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 8,
         mainAxisSpacing: 8,
-        childAspectRatio: compact ? 0.6 : 0.78,
+        childAspectRatio: compact ? 0.52 : 0.68,
         children: [
           for (var i = 0; i < night.length; i++)
             Builder(builder: (context) {
               final o = night[i];
               final id = s.catalog.skinForLevel(o.itemId);
               final it = s.catalog.item(id ?? o.itemId);
-              final open = flipped.contains(i);
-              return GestureDetector(
-                onTap: () {
-                  if (!open) {
-                    setState(() => flipped.add(i));
-                  } else if (id != null) {
-                    openSkin(context, id);
-                  }
-                },
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 450),
-                  transitionBuilder: (child, anim) => AnimatedBuilder(
-                    animation: anim,
-                    child: child,
-                    builder: (c, w) => Transform(alignment: Alignment.center, transform: Matrix4.identity()..setEntry(3, 2, 0.001)..rotateY((1 - anim.value) * 1.5708), child: w),
-                  ),
-                  child: open
-                      ? Column(key: ValueKey('o$i'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Expanded(child: CosmeticCard(item: it, compact: compact, priceOverride: '${fmt(o.discountedCost ?? o.cost)} VP', onTap: id == null ? null : () => openSkin(context, id),
-                              badges: [TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true)])),
-                          const SizedBox(height: 4),
-                          Text('was ${fmt(o.cost)} VP', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
-                        ])
-                      : Container(
-                          key: ValueKey('c$i'),
-                          decoration: ShapeDecoration(
-                            shape: cutShape(cut: 12, side: const BorderSide(color: VColors.violet)),
-                            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A1A4A), Color(0xFF0E0A1C)]),
-                          ),
-                          child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.nightlight_round, color: VColors.violet, size: 40),
-                            const SizedBox(height: 8),
-                            Text('TAP TO REVEAL', style: VText.m(10, color: VColors.violet)),
-                          ])),
-                        ),
-                ),
-              );
+              final face = Column(key: ValueKey('o$i'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: CosmeticCard(item: it, compact: compact, priceOverride: '${fmt(o.discountedCost ?? o.cost)} VP', onTap: id == null ? null : () => openSkin(context, id),
+                    badges: [TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true)])),
+                const SizedBox(height: 4),
+                Text('was ${fmt(o.cost)} VP', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
+                if (!compact) BalanceAfter(price: o.discountedCost ?? o.cost, owned: id != null && s.data.owns(id)),
+              ]);
+              if (!tap) return face;
+              return RevealCard(scope: scope, cardKey: '$i', item: it, night: true, minHeight: 0, child: face);
             }),
         ],
       ),

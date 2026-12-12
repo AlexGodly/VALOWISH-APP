@@ -11,6 +11,7 @@ import 'riot_screens.dart';
 import 'skin_sheets.dart';
 import 'store_image.dart';
 import 'strategy_screen.dart';
+import 'reveal_card.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -104,7 +105,16 @@ class _StoreScreenState extends State<StoreScreen> {
         const RiotStorePanel(),
         Row(children: [
           Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(10)),
+          if (sp.on('store.total') && filled.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            Text('TOTAL ', style: VText.m(10)),
+            CurrencyAmount(Currency.vp, filled.fold<num>(0, (a, id) => a + (priceOf(d, s.catalog.item(id)) ?? 0)), size: 13, color: VColors.gold),
+          ],
           const Spacer(),
+          if (_revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id)))
+            TextButton(onPressed: () => sp.reveal(_revealScope(s)!, filled), child: const Text('REVEAL ALL'))
+          else if (_revealScope(s) != null && filled.isNotEmpty)
+            IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(_revealScope(s)!)),
           SegmentedButton<bool>(
             showSelectedIcon: false,
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
@@ -122,7 +132,8 @@ class _StoreScreenState extends State<StoreScreen> {
           final gap = small ? 8.0 : 10.0;
           final w = (box.maxWidth - (cols - 1) * gap) / cols;
           return Wrap(spacing: gap, runSpacing: gap, children: [
-            for (var i = 0; i < slots.length; i++) SizedBox(width: w, child: _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small)),
+            for (var i = 0; i < slots.length; i++)
+              SizedBox(width: w, child: _revealable(s, i, slots[i], _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small))),
           ]);
         }),
         const SizedBox(height: 10),
@@ -162,6 +173,67 @@ class _ReviewButton extends StatelessWidget {
 /// Today's offers can be changed by hand on VALOWISH profiles, and on a Riot
 /// profile only when "Edit Riot account data" is on (otherwise they're Riot's).
 bool _canEditStore(AppScope s) => !s.data.isRiotProfile || s.riot.allowRiotEdits;
+
+/// Click to reveal applies to a Riot profile's real store (on by default).
+String? _revealScope(AppScope s) {
+  if (!s.data.isRiotProfile || !StorePrefs.instance.revealFor('daily')) return null;
+  final a = s.riot.active;
+  if (a == null) return null;
+  return '${a.puuid}:daily:${todayUtc()}';
+}
+
+/// One store offer, face down until tapped when click to reveal is on, with
+/// the balance after buying it underneath.
+Widget _revealable(AppScope s, int index, String id, Widget card) {
+  if (id.isEmpty) return card;
+  final scope = _revealScope(s);
+  final it = s.catalog.item(id);
+  final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+    card,
+    BalanceAfter(price: priceOf(s.data, it), owned: s.data.owns(id)),
+  ]);
+  if (scope == null) return body;
+  return RevealCard(scope: scope, cardKey: id, item: it, child: body);
+}
+
+/// "Estimated balance" (you can afford it) or "Amount needed" under an offer.
+class BalanceAfter extends StatelessWidget {
+  const BalanceAfter({super.key, required this.price, this.owned = false, this.currency = Currency.vp});
+  final num? price;
+  final bool owned;
+  final Currency currency;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    if (!StorePrefs.instance.on('own.balance') || owned || price == null || price == 0) return const SizedBox.shrink();
+    final w = s.data.isRiotProfile ? s.riot.walletFor(s.data.profileId) : null;
+    final num have = switch (currency) {
+      Currency.vp => w?.vp ?? s.data.vp,
+      Currency.kingdom => w?.kingdom ?? 0,
+      Currency.radianite => w?.radianite ?? 0,
+    };
+    if (currency != Currency.vp && w == null) return const SizedBox.shrink();
+    final left = have - price!;
+    final ok = left >= 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: (ok ? VColors.panel2 : VColors.red.withValues(alpha: 0.12)),
+          border: Border.all(color: ok ? VColors.line : VColors.red.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(children: [
+          Icon(Icons.circle, size: 7, color: ok ? VColors.muted : VColors.red),
+          const SizedBox(width: 6),
+          Expanded(child: Text(ok ? 'BALANCE AFTER' : 'AMOUNT NEEDED', style: VText.m(9))),
+          CurrencyAmount(currency, ok ? left : -left, size: 13, color: ok ? VColors.text : VColors.red),
+        ]),
+      ),
+    );
+  }
+}
 
 class _Slot extends StatelessWidget {
   const _Slot({required this.index, required this.id, required this.rec, required this.count, this.compact = false});
