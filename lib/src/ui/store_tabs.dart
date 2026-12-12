@@ -185,7 +185,7 @@ class _EsportsTab extends StatelessWidget {
       const Muted('Team and event bundles. Tap one for its skins and combined price.', size: 11),
       Align(
         alignment: Alignment.centerLeft,
-        child: TextButton.icon(onPressed: () => openEsports(context), icon: const Icon(Icons.emoji_events_outlined, size: 16), label: const Text('EVERY ESPORTS ITEM, BY TEAM ↗')),
+        child: TextButton.icon(onPressed: () => openEsports(context), icon: const Icon(Icons.emoji_events_outlined, size: 16), label: const Text('EVERY ESPORTS ITEM, BY TEAM')),
       ),
       const SizedBox(height: 6),
       GridView.count(
