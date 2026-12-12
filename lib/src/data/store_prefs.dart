@@ -49,6 +49,8 @@ class StorePrefs extends ChangeNotifier {
     'img.edition': true,
     'img.badge': false,
     'img.total': true,
+    // Parts of the all-in-one picture.
+    'img.sections': 'daily,night,accessories',
     // Wishlist and store history hints.
     'wish.highlight': true,
     'wish.daysWaited': true,
