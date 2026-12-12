@@ -11,8 +11,10 @@ import '../platform/crash_log.dart';
 import '../platform/notifications.dart';
 import 'ingame_settings.dart';
 import 'profile_screen.dart' show AccountScreen;
+import 'alerts_screen.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
+import 'server_status_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -223,20 +225,28 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('New version', style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: const Text('When a new VALOWISH version is out', style: TextStyle(fontSize: 11, color: VColors.muted)),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: n.isOn('wishlist'),
-                  onChanged: (v) => n.setOn('wishlist', v),
-                  title: const Text('Wishlist in my store', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('When a skin from your wishlist is in your daily store (checked after each reset)', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: n.isOn('night'),
-                  onChanged: (v) => n.setOn('night', v),
-                  title: const Text('Night Market', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('When your Night Market has something from your wishlist', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                ),
+                Builder(builder: (context) {
+                  final accounts = AppScope.of(context).riot.accounts;
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6, bottom: 2),
+                      child: Text('Store alerts', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    const Text('Daily Store, Premium skins, wishlist, Night Market, new bundles and a reminder, chosen per Riot account.',
+                        style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    if (accounts.isEmpty)
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Muted('Sign in with Riot to get store alerts.', size: 11)),
+                    for (final a in accounts)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        leading: const Icon(Icons.notifications_active_outlined, color: VColors.red),
+                        title: Text(a.riotId),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => openAlertSettings(context, a.puuid),
+                      ),
+                  ]);
+                }),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: n.isOn('patch'),
@@ -254,6 +264,19 @@ class SettingsScreen extends StatelessWidget {
                 Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: n.test, child: const Text('SEND A TEST NOTIFICATION'))),
               ]));
             },
+          ),
+          const SizedBox(height: 16),
+          const Eyebrow('valorant servers'),
+          const SizedBox(height: 6),
+          Panel(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.dns_outlined, color: VColors.red),
+              title: const Text('Server status', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Riot\'s live issues and maintenance for each region', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openServerStatus(context, region: AppScope.of(context).riot.active?.region),
+            ),
           ),
           const SizedBox(height: 16),
           const Eyebrow('crash reports'),

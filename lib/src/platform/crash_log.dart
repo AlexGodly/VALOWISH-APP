@@ -17,6 +17,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
+import 'alerts.dart';
 
 class CrashEntry {
   CrashEntry({required this.at, required this.kind, required this.message, required this.stack, required this.screen,
@@ -137,6 +138,7 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // In the background the system may end the app at any time: that's not a crash.
     _markOpen(state == AppLifecycleState.resumed);
+    if (state == AppLifecycleState.resumed) AccountAlerts.instance.markOpened();
   }
 
   void record(Object error, StackTrace? stack, {String? context}) {

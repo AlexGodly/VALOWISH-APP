@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -8,6 +9,8 @@ import '../data/prices.dart';
 import '../riot/riot_client.dart';
 import '../platform/store_check.dart';
 import '../riot/riot_web_auth.dart';
+import '../data/account_cards.dart';
+import 'alerts_screen.dart';
 import 'profiles.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -309,61 +312,10 @@ class RiotAccountsScreen extends StatelessWidget {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 820),
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
-              for (final a in r.accounts) ...[
-                Builder(builder: (context) {
-                  final st = riotAccountState(s, a);
-                  final current = a.puuid == r.active?.puuid && s.data.profileId == a.puuid;
-                  return Panel(
-                    accent: current ? VColors.red : null,
-                    padding: const EdgeInsets.all(14),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Row(children: [
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(a.riotId, style: VText.d(22, weight: FontWeight.w900)),
-                          Text('${a.region.toUpperCase()}${current ? ' · ACTIVE PROFILE' : ''}', style: VText.m(10)),
-                        ])),
-                        IconButton(
-                          tooltip: 'Remove from this device',
-                          icon: const Icon(Icons.delete_outline, color: VColors.red),
-                          onPressed: () async {
-                            if (await confirm(context, title: 'REMOVE ${a.riotId}?', ok: 'REMOVE', message: 'Signs this account out on this device and forgets its Riot session. Your VALOWISH data stays.')) {
-                              r.remove(a.puuid);
-                            }
-                          },
-                        ),
-                      ]),
-                      const SizedBox(height: 8),
-                      Row(children: [
-                        Icon(st.color == VColors.green ? Icons.verified_user : Icons.info_outline, color: st.color, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(st.status, style: VText.d(16, color: st.color, weight: FontWeight.w800))),
-                      ]),
-                      const SizedBox(height: 2),
-                      Muted(st.detail, size: 12),
-                      if (current && r.error != null && !a.needsSignIn) ...[
-                        const SizedBox(height: 6),
-                        Text(r.error!, style: VText.b(12, color: const Color(0xFFFF7B84))),
-                      ],
-                      const SizedBox(height: 10),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        if (st.action != null) FilledButton(onPressed: r.busy ? null : () => riotSignIn(context), child: Text(st.action!)),
-                        if (!current) OutlinedButton(onPressed: () => activateProfile(s, a.puuid), child: const Text('USE THIS ACCOUNT')),
-                        if (current && !a.needsSignIn)
-                          OutlinedButton.icon(
-                            onPressed: r.busy
-                                ? null
-                                : () async {
-                                    final e = await r.loadStore(s.data, s.catalog);
-                                    if (context.mounted) toast(context, e ?? 'Store reloaded');
-                                  },
-                            icon: r.busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, size: 18),
-                            label: const Text('RELOAD STORE'),
-                          ),
-                      ]),
-                    ]),
-                  );
-                }),
+            child: ListenableBuilder(listenable: AccountCards.instance, builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+              const SignInTips(),
+              for (final a in [...r.accounts.where((x) => AccountCards.instance.of(x.puuid).pinned), ...r.accounts.where((x) => !AccountCards.instance.of(x.puuid).pinned)]) ...[
+                _AccountCard(key: ValueKey(a.puuid), account: a),
                 const SizedBox(height: 10),
               ],
               FilledButton.icon(
@@ -408,7 +360,15 @@ class RiotAccountsScreen extends StatelessWidget {
               ],
               const SizedBox(height: 12),
               const Muted('Your Riot login stays on this device and is never synced. VALOWISH uses Riot\'s unofficial game endpoints, like other VALORANT companion apps.', size: 11),
-            ]),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountSafetyScreen())),
+                  icon: const Icon(Icons.shield_outlined, size: 18),
+                  label: const Text('IS MY ACCOUNT SAFE?'),
+                ),
+              ),
+            ])),
           ),
         );
       }),
@@ -452,5 +412,286 @@ class RiotStorePanel extends StatelessWidget {
     }
     if (r.error != null) return bar(Icons.error_outline, VColors.amber, r.error!, 'ACCOUNTS', accounts);
     return const SizedBox.shrink();
+  }
+}
+
+
+/// One Riot account: player card, level, rank, server, status and actions
+/// (use, sign in, reload store, refresh details, rename, pin, alerts, remove).
+class _AccountCard extends StatefulWidget {
+  const _AccountCard({super.key, required this.account});
+  final RiotAccount account;
+  @override
+  State<_AccountCard> createState() => _AccountCardState();
+}
+
+class _AccountCardState extends State<_AccountCard> {
+  @override
+  void initState() {
+    super.initState();
+    AccountCards.instance.load().then((_) {
+      if (!mounted) return;
+      final s = AppScope.of(context);
+      final a = widget.account;
+      final c = AccountCards.instance.of(a.puuid);
+      s.content.ensureRanks();
+      // Read once a day; the button refreshes on demand.
+      if (c.at == null || DateTime.now().difference(c.at!) > const Duration(hours: 24)) AccountCards.instance.refresh(s.riot.client, a);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final r = s.riot;
+    final a = widget.account;
+    final c = AccountCards.instance.of(a.puuid);
+    final st = riotAccountState(s, a);
+    final current = a.puuid == r.active?.puuid && s.data.profileId == a.puuid;
+    final rank = c.tier == null ? null : s.content.rank(c.tier!);
+    final busy = AccountCards.instance.busy(a.puuid);
+    return Panel(
+      accent: current ? VColors.red : null,
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Banner: the player card's wide art behind the name.
+        SizedBox(
+          height: 96,
+          child: Stack(fit: StackFit.expand, children: [
+            if (c.wideArt.isNotEmpty)
+              Image.network(c.wideArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.panel2))
+            else
+              const ColoredBox(color: VColors.panel2),
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xEE0F1923), Color(0x660F1923)]))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+              child: Row(children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(border: Border.all(color: current ? VColors.red : VColors.lineHi, width: 2), color: VColors.panel),
+                  child: c.smallArt.isEmpty
+                      ? const Icon(Icons.person, color: VColors.muted, size: 36)
+                      : Image.network(c.smallArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.person, color: VColors.muted)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    if (c.pinned) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.push_pin, size: 14, color: VColors.gold)),
+                    Flexible(child: Text(c.nick.isNotEmpty ? c.nick : a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(22, weight: FontWeight.w900))),
+                  ]),
+                  if (c.nick.isNotEmpty) Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: VColors.text)),
+                  Text('${a.region.toUpperCase()} SERVER${current ? ' · ACTIVE PROFILE' : ''}', style: VText.m(10)),
+                ])),
+                PopupMenuButton<String>(
+                  tooltip: 'Account options',
+                  onSelected: (v) async {
+                    switch (v) {
+                      case 'rename':
+                        final name = await askText(context, title: 'NICKNAME', initial: c.nick, hint: 'Shown on this card, e.g. Main or Smurf (empty = Riot ID)');
+                        if (name != null) AccountCards.instance.update(a.puuid, (x) => x.copyWith(nick: name.trim()));
+                      case 'pin':
+                        AccountCards.instance.update(a.puuid, (x) => x.copyWith(pinned: !x.pinned));
+                      case 'alerts':
+                        openAlertSettings(context, a.puuid);
+                      case 'refresh':
+                        final e = await AccountCards.instance.refresh(r.client, a);
+                        if (context.mounted) toast(context, e ?? 'Details updated');
+                      case 'remove':
+                        if (await confirm(context, title: 'REMOVE ${a.riotId}?', ok: 'REMOVE', danger: true,
+                            message: 'Signs this account out on this device and forgets its Riot session. Your VALOWISH data stays.')) {
+                          r.remove(a.puuid);
+                        }
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'rename', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Rename'))),
+                    PopupMenuItem(value: 'pin', child: ListTile(dense: true, leading: Icon(c.pinned ? Icons.push_pin : Icons.push_pin_outlined), title: Text(c.pinned ? 'Unpin' : 'Pin to top'))),
+                    const PopupMenuItem(value: 'alerts', child: ListTile(dense: true, leading: Icon(Icons.notifications_outlined), title: Text('Alert settings'))),
+                    const PopupMenuItem(value: 'refresh', child: ListTile(dense: true, leading: Icon(Icons.refresh), title: Text('Refresh level and rank'))),
+                    const PopupMenuItem(value: 'remove', child: ListTile(dense: true, leading: Icon(Icons.delete_outline, color: VColors.red), title: Text('Remove from this device'))),
+                  ],
+                ),
+              ]),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: _Fact(label: 'LEVEL', child: Text(c.level == null ? '—' : '${c.level}', style: VText.d(20, weight: FontWeight.w900)))),
+              Expanded(
+                child: _Fact(
+                  label: 'RANK',
+                  child: Row(children: [
+                    if (rank != null && rank.icon.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: Image.network(rank.icon, width: 22, height: 22)),
+                    Flexible(child: Text(rank?.name ?? (c.tier == null ? '—' : 'UNRANKED'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: VText.d(16, color: rank == null ? VColors.text : Color(rank.color), weight: FontWeight.w800))),
+                  ]),
+                ),
+              ),
+              Expanded(child: _Fact(label: 'SERVER', child: Text(a.region.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)))),
+              if (busy) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Icon(st.color == VColors.green ? Icons.verified_user : Icons.info_outline, color: st.color, size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(st.status, style: VText.d(16, color: st.color, weight: FontWeight.w800))),
+            ]),
+            const SizedBox(height: 2),
+            Muted(st.detail, size: 12),
+            if (current && r.error != null && !a.needsSignIn) ...[
+              const SizedBox(height: 6),
+              Text(r.error!, style: VText.b(12, color: const Color(0xFFFF7B84))),
+            ],
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (st.action != null) FilledButton(onPressed: r.busy ? null : () => riotSignIn(context), child: Text(st.action!)),
+              if (!current) OutlinedButton(onPressed: () => activateProfile(s, a.puuid), child: const Text('USE THIS ACCOUNT')),
+              if (current && !a.needsSignIn)
+                OutlinedButton.icon(
+                  onPressed: r.busy
+                      ? null
+                      : () async {
+                          final e = await r.loadStore(s.data, s.catalog);
+                          if (context.mounted) toast(context, e ?? 'Store reloaded');
+                        },
+                  icon: r.busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, size: 18),
+                  label: const Text('RELOAD STORE'),
+                ),
+              OutlinedButton.icon(onPressed: () => openAlertSettings(context, a.puuid), icon: const Icon(Icons.notifications_outlined, size: 18), label: const Text('ALERTS')),
+            ]),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.label, required this.child});
+  final String label;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: VText.m(9)), child]);
+}
+
+/// Tips to stay signed in longer, with Don't show again.
+class SignInTips extends StatefulWidget {
+  const SignInTips({super.key});
+  @override
+  State<SignInTips> createState() => _SignInTipsState();
+}
+
+class _SignInTipsState extends State<SignInTips> {
+  bool? hidden;
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => hidden = p.getBool('valowish_signin_tips_hidden') ?? false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (hidden != false) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Panel(
+        accent: VColors.gold,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.tips_and_updates_outlined, color: VColors.gold),
+            const SizedBox(width: 8),
+            Expanded(child: Text('STAY SIGNED IN LONGER', style: VText.d(18, weight: FontWeight.w900))),
+          ]),
+          const SizedBox(height: 8),
+          for (final t in const [
+            'Tick "Keep me signed in" on Riot\'s sign-in page. VALOWISH then renews your login by itself for weeks.',
+            'On a personal device, let Riot remember it so you skip the 2-step code next time.',
+            'Signing out of Riot on the website or changing your password ends every session, VALOWISH\'s included: just sign in again.',
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Padding(padding: EdgeInsets.only(top: 5), child: Icon(Icons.circle, size: 6, color: VColors.gold)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(t, style: VText.b(12))),
+              ]),
+            ),
+          Wrap(spacing: 8, children: [
+            TextButton(
+              onPressed: () async {
+                (await SharedPreferences.getInstance()).setBool('valowish_signin_tips_hidden', true);
+                if (mounted) setState(() => hidden = true);
+              },
+              child: const Text('DON\'T SHOW AGAIN'),
+            ),
+            TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountSafetyScreen())), child: const Text('IS MY ACCOUNT SAFE?')),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// What VALOWISH can and can't do with your Riot sign-in.
+class AccountSafetyScreen extends StatelessWidget {
+  const AccountSafetyScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    Widget part(String title, IconData icon, Color color, List<String> lines) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Panel(
+            accent: color,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [Icon(icon, color: color), const SizedBox(width: 8), Expanded(child: Text(title, style: VText.d(18, weight: FontWeight.w900)))]),
+              const SizedBox(height: 8),
+              for (final l in lines)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(padding: const EdgeInsets.only(top: 5), child: Icon(Icons.circle, size: 6, color: color)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(l, style: VText.b(13))),
+                  ]),
+                ),
+            ]),
+          ),
+        );
+    return Scaffold(
+      appBar: AppBar(title: const Text('IS MY ACCOUNT SAFE?')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+            part('YOUR PASSWORD', Icons.password, VColors.green, const [
+              'You type it on Riot\'s own sign-in page (auth.riotgames.com). VALOWISH never sees it and never stores it.',
+              'What VALOWISH keeps is the sign-in token Riot gives back, the same kind the game client uses.',
+            ]),
+            part('WHERE IT\'S KEPT', Icons.phone_android, VColors.green, const [
+              'Only on this device. Your Riot sign-in is never sent to the VALOWISH cloud or to anyone else.',
+              'Removing the account here deletes it from this device. Signing out on Riot\'s website or changing your password ends it everywhere.',
+            ]),
+            part('WHAT VALOWISH CAN DO', Icons.check_circle_outline, VColors.green, const [
+              'Read your store, Night Market, accessories and bundles, your wallet, your owned skins, rank, matches and Battle Pass.',
+              'Equip a loadout preset and back up or restore your in-game settings, only when you tap the button.',
+            ]),
+            part('WHAT IT CAN\'T DO', Icons.block, VColors.red, const [
+              'Buy anything or spend your VP: purchases happen in the game only.',
+              'Change your password, email, Riot ID or security settings, or see your payment details.',
+              'Play, chat or queue for you.',
+            ]),
+            part('THE FINE PRINT', Icons.info_outline, VColors.gold, const [
+              'VALOWISH uses Riot\'s unofficial game endpoints, like other VALORANT companion apps. It isn\'t endorsed by Riot Games.',
+              'Use 2-step verification on your Riot account: it keeps your account safe whatever apps you use.',
+            ]),
+          ]),
+        ),
+      ),
+    );
   }
 }

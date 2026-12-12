@@ -1,9 +1,11 @@
-// Shop History for the active Riot profile: a month calendar of recorded
-// stores, the selected day's offers, this month's numbers and full statistics.
+// Store History for the active Riot profile: Calendar, List, Statistics and
+// Wish records, with store, source, wishes-only and search filters, jump to a
+// date and export as PDF.
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../data/shop_history.dart';
+import '../platform/history_pdf.dart';
 import 'cosmetics.dart';
 import 'profiles.dart';
 import 'skin_page.dart';
@@ -18,17 +20,70 @@ String niceDay(String date) {
   return '${_short[d.month - 1]} ${d.day}, ${d.year}';
 }
 
+/// One wishlisted skin: when you wished for it, when it first showed up in
+/// your store after that, and when you bought it.
+class WishRecord {
+  WishRecord(this.id, this.wished, this.seen, this.bought);
+  final String id;
+  final DateTime wished;
+  final DateTime? seen, bought;
+  int? get daysToSeen => seen == null ? null : seen!.difference(DateTime.utc(wished.year, wished.month, wished.day)).inDays;
+  int? get daysToBought => bought == null ? null : bought!.difference(wished).inDays;
+  int get waiting => DateTime.now().difference(wished).inDays;
+}
+
+/// Built from your wishlist history, this account's Store History and your purchases.
+List<WishRecord> wishRecords(AppScope s, String puuid) {
+  final d = s.data;
+  final wishedAt = <String, DateTime>{};
+  // History is newest first: keep the latest time each skin was added.
+  for (final h in d.history) {
+    if (h['type'] == 'wishlist' && '${h['label']}'.startsWith('Added')) {
+      final t = DateTime.tryParse('${h['time']}');
+      final id = '${h['skinId']}';
+      if (t != null && id.isNotEmpty) wishedAt.putIfAbsent(id, () => t);
+    }
+  }
+  final days = ShopHistory.instance.days(puuid).reversed.toList(); // oldest first
+  final out = <WishRecord>[];
+  for (final e in wishedAt.entries) {
+    final start = utcDay(e.value);
+    DateTime? seen;
+    for (final day in days) {
+      if (day.date.compareTo(start) >= 0 && (day.daily.contains(e.key) || day.night.contains(e.key))) {
+        seen = day.day;
+        break;
+      }
+    }
+    DateTime? bought;
+    for (final p in d.purchases) {
+      if (p['itemId'] != e.key) continue;
+      final t = DateTime.tryParse('${p['date']}');
+      if (t != null && !t.isBefore(e.value) && (bought == null || t.isBefore(bought))) bought = t;
+    }
+    out.add(WishRecord(e.key, e.value, seen, bought));
+  }
+  out.sort((a, b) => b.wished.compareTo(a.wished));
+  return out;
+}
+
 class ShopHistoryScreen extends StatefulWidget {
-  const ShopHistoryScreen({super.key});
+  const ShopHistoryScreen({super.key, this.initialTab = 0});
+  final int initialTab;
   @override
   State<ShopHistoryScreen> createState() => _ShopHistoryScreenState();
 }
 
-class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
+class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTickerProviderStateMixin {
   late DateTime month;
   late String selected;
-  bool list = false;
+  late final TabController tabs = TabController(length: 4, vsync: this, initialIndex: widget.initialTab)..addListener(() => setState(() {}));
   String tab = 'daily'; // daily · accessories · bundles · night
+  bool wishesOnly = false;
+  String source = 'all'; // all · app · auto
+  String query = '';
+  bool bigRecords = true;
+  bool exporting = false;
 
   @override
   void initState() {
@@ -39,54 +94,126 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
   }
 
   @override
+  void dispose() {
+    tabs.dispose();
+    super.dispose();
+  }
+
+  void _jump(DateTime d) => setState(() {
+        month = DateTime.utc(d.year, d.month);
+        selected = utcDay(d);
+        tabs.index = 0;
+      });
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: ShopHistory.instance,
       builder: (context, _) => Live(builder: (context, s) {
         final a = riotLive(s) ? s.riot.active : null;
+        if (a != null) ShopHistory.instance.load(a.puuid);
         return Scaffold(
-          appBar: AppBar(title: const Text('SHOP HISTORY'), actions: [
-            IconButton(
-              tooltip: list ? 'Calendar' : 'List of days',
-              icon: Icon(list ? Icons.calendar_month : Icons.view_list),
-              onPressed: () => setState(() => list = !list),
-            ),
-          ]),
+          appBar: AppBar(
+            title: const Text('STORE HISTORY'),
+            actions: [
+              IconButton(tooltip: 'Jump to today', icon: const Icon(Icons.today), onPressed: () => _jump(DateTime.now().toUtc())),
+              IconButton(
+                tooltip: 'Go to a date',
+                icon: const Icon(Icons.event),
+                onPressed: () async {
+                  final all = a == null ? const <ShopDay>[] : ShopHistory.instance.days(a.puuid);
+                  final now = DateTime.now();
+                  final d = await showDatePicker(context: context, initialDate: DateTime.parse('${selected}T12:00:00'),
+                      firstDate: all.isEmpty ? DateTime(now.year - 1) : all.last.day.subtract(const Duration(days: 1)), lastDate: now.add(const Duration(days: 1)));
+                  if (d != null) _jump(DateTime.utc(d.year, d.month, d.day));
+                },
+              ),
+              IconButton(
+                tooltip: 'Export as PDF',
+                icon: exporting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
+                onPressed: a == null || exporting ? null : () => _export(context, s, a.puuid, a.riotId),
+              ),
+            ],
+            bottom: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
+              Tab(icon: Icon(Icons.calendar_month, size: 18), text: 'CALENDAR'),
+              Tab(icon: Icon(Icons.view_list, size: 18), text: 'LIST'),
+              Tab(icon: Icon(Icons.bar_chart, size: 18), text: 'STATISTICS'),
+              Tab(icon: Icon(Icons.favorite_border, size: 18), text: 'WISH RECORDS'),
+            ]),
+          ),
           body: a == null
-              ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Shop History is kept per Riot account. Switch to a Riot profile to see it.')))
+              ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Store History is kept per Riot account. Switch to a Riot profile to see it.')))
               : Column(children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(value: 'daily', label: Text('DAILY')),
-                          ButtonSegment(value: 'accessories', label: Text('ACCESSORIES')),
-                          ButtonSegment(value: 'bundles', label: Text('BUNDLES')),
-                          ButtonSegment(value: 'night', label: Text('NIGHT MARKET')),
-                        ],
-                        selected: {tab},
-                        onSelectionChanged: (v) => setState(() => tab = v.first),
-                      ),
-                    ),
-                  ),
-                  Expanded(child: _body(context, s, a.puuid, a.riotId)),
+                  if (tabs.index < 2) _filters(context),
+                  Expanded(child: switch (tabs.index) {
+                    0 => _calendarTab(context, s, a.puuid, a.riotId),
+                    1 => _list(context, s, a.puuid),
+                    2 => ShopStatsView(puuid: a.puuid, riotId: a.riotId),
+                    _ => _records(context, s, a.puuid),
+                  }),
                 ]),
         );
       }),
     );
   }
 
+  Widget _filters(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final t in const [('daily', 'DAILY STORE', Icons.storefront), ('night', 'NIGHT MARKET', Icons.nightlight_round), ('accessories', 'ACCESSORIES', Icons.style_outlined), ('bundles', 'BUNDLES', Icons.inventory_2_outlined)])
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(avatar: Icon(t.$3, size: 16), label: Text(t.$2), selected: tab == t.$1, onSelected: (_) => setState(() => tab = t.$1)),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search skins, accessories, bundles'),
+              onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilterChip(avatar: const Icon(Icons.favorite, size: 14, color: VColors.red), label: const Text('WISHES ONLY'), selected: wishesOnly, onSelected: (v) => setState(() => wishesOnly = v)),
+        ]),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final o in const [('all', 'ALL DAYS'), ('app', 'OPENED IN THE APP'), ('auto', 'AUTOMATIC')])
+              Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(o.$2), selected: source == o.$1, onSelected: (_) => setState(() => source = o.$1))),
+            const Tooltip(
+              message: 'Store Simulator days arrive with the Store Simulator. Everything here is your real store.',
+              child: Chip(avatar: Icon(Icons.verified, size: 14, color: VColors.green), label: Text('REAL STORE')),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   List<String> _ids(ShopDay d) => switch (tab) { 'accessories' => d.accessories, 'bundles' => d.bundles, 'night' => d.night, _ => d.daily };
 
-  Widget _body(BuildContext context, AppScope s, String puuid, String riotId) {
-    ShopHistory.instance.load(puuid);
-    if (list) return _list(context, s, puuid);
+  /// The day passes the filters: source, wishes only and search.
+  bool _keep(AppScope s, ShopDay d, Set<String> wish) {
+    if (source != 'all' && (source == 'auto') != (d.how == 'auto')) return false;
+    final ids = _ids(d);
+    if (ids.isEmpty) return false;
+    if (wishesOnly && !ids.any(wish.contains)) return false;
+    if (query.isNotEmpty && !ids.any((id) => s.catalog.item(id).name.toLowerCase().contains(query) || s.catalog.item(id).weapon.toLowerCase().contains(query))) return false;
+    return true;
+  }
+
+  Widget _calendarTab(BuildContext context, AppScope s, String puuid, String riotId) {
     final h = ShopHistory.instance;
+    final wish = {...s.data.wishlist, ...s.data.priority};
     final days = {for (final d in h.days(puuid)) d.date: d};
-    final wish = s.data.wishlist.toSet();
     final first = DateTime.utc(month.year, month.month);
     final lead = (first.weekday + 6) % 7; // Monday first
     final inMonth = DateTime.utc(month.year, month.month + 1, 0).day;
@@ -94,21 +221,17 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
     final from = utcDay(first), to = utcDay(DateTime.utc(month.year, month.month, inMonth));
     final m = h.stats(puuid, from: from, to: to, wishlist: wish);
     final day = days[selected];
+    final matching = days.values.where((d) => d.date.compareTo(from) >= 0 && d.date.compareTo(to) <= 0 && _keep(s, d, wish)).length;
+    final filtered = wishesOnly || query.isNotEmpty || source != 'all';
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final calendar = <Widget>[
-      const SizedBox(height: 12),
       Row(children: [
-        IconButton(onPressed: () => setState(() => month = DateTime.utc(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left)),
-        Expanded(child: Text('${_months[month.month - 1].toUpperCase()} ${month.year}', textAlign: TextAlign.center, style: VText.d(16, weight: FontWeight.w900))),
-        IconButton(onPressed: () => setState(() => month = DateTime.utc(month.year, month.month + 1)), icon: const Icon(Icons.chevron_right)),
-        TextButton(
-          onPressed: () => setState(() {
-            final n = DateTime.now().toUtc();
-            month = DateTime.utc(n.year, n.month);
-            selected = today;
-          }),
-          child: const Text('TODAY'),
-        ),
+        IconButton(tooltip: 'Previous month', onPressed: () => setState(() => month = DateTime.utc(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left)),
+        Expanded(child: Column(children: [
+          Text('${_months[month.month - 1].toUpperCase()} ${month.year}', textAlign: TextAlign.center, style: VText.d(16, weight: FontWeight.w900)),
+          Text(filtered ? '$matching of ${m.days} days match' : '${m.days} day${m.days == 1 ? '' : 's'} recorded', style: VText.m(10)),
+        ])),
+        IconButton(tooltip: 'Next month', onPressed: () => setState(() => month = DateTime.utc(month.year, month.month + 1)), icon: const Icon(Icons.chevron_right)),
       ]),
       Row(children: [for (final w in const ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Expanded(child: Center(child: Text(w, style: VText.m(10))))]),
       const SizedBox(height: 4),
@@ -121,30 +244,46 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
           if (i < lead) return const SizedBox.shrink();
           final date = utcDay(DateTime.utc(month.year, month.month, i - lead + 1));
           final rec = days[date];
+          final match = rec != null && _keep(s, rec, wish);
           final hit = rec != null && _ids(rec).any(wish.contains);
           final sel = date == selected;
           return InkWell(
             onTap: () => setState(() => selected = date),
-            child: Container(
-              margin: const EdgeInsets.all(2),
-              decoration: ShapeDecoration(
-                color: sel ? VColors.red.withValues(alpha: 0.18) : null,
-                shape: cutShape(cut: 6, side: BorderSide(color: sel ? VColors.red : (date == today ? VColors.lineHi : Colors.transparent))),
+            child: Opacity(
+              opacity: rec != null && filtered && !match ? 0.3 : 1,
+              child: Container(
+                margin: const EdgeInsets.all(2),
+                decoration: ShapeDecoration(
+                  color: sel ? VColors.red.withValues(alpha: 0.18) : (filtered && match ? VColors.gold.withValues(alpha: 0.12) : null),
+                  shape: cutShape(cut: 6, side: BorderSide(color: sel ? VColors.red : (date == today ? VColors.lineHi : Colors.transparent))),
+                ),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('${i - lead + 1}', style: VText.b(12, color: rec != null ? VColors.text : VColors.dim, weight: FontWeight.w700)),
+                  const SizedBox(height: 3),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Container(width: hit ? 8 : 5, height: hit ? 8 : 5,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: rec == null ? Colors.transparent : hit ? VColors.red : VColors.muted)),
+                    if (rec != null && rec.night.isNotEmpty) ...[
+                      const SizedBox(width: 2),
+                      Container(width: 5, height: 5, decoration: const BoxDecoration(shape: BoxShape.circle, color: VColors.violet)),
+                    ],
+                  ]),
+                ]),
               ),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('${i - lead + 1}', style: VText.b(12, color: rec != null ? VColors.text : VColors.dim, weight: FontWeight.w700)),
-                const SizedBox(height: 3),
-                Container(width: hit ? 8 : 5, height: hit ? 8 : 5,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: rec == null ? Colors.transparent : hit ? VColors.red : VColors.muted)),
-              ]),
             ),
           );
         },
       ),
-      const Padding(padding: EdgeInsets.only(top: 4), child: Muted('Date basis: UTC (the store resets at 00:00 UTC). A red dot is a day with a wishlisted skin.', size: 10)),
+      const Padding(
+        padding: EdgeInsets.only(top: 4),
+        child: Muted('UTC days (the store resets at 00:00 UTC). Red: a wished skin · violet: Night Market that day.', size: 10),
+      ),
     ];
     final dayPart = <Widget>[
-      Text('STORE ON ${niceDay(selected).toUpperCase()}', style: VText.d(18, weight: FontWeight.w900)),
+      Row(children: [
+        Expanded(child: Text('STORE ON ${niceDay(selected).toUpperCase()}', style: VText.d(18, weight: FontWeight.w900))),
+        if (day != null) TagChip(day.how == 'auto' ? 'AUTOMATIC' : 'OPENED IN THE APP', color: day.how == 'auto' ? VColors.green : VColors.muted),
+      ]),
       const SizedBox(height: 8),
       if (day == null)
         const Panel(child: Muted('No store recorded that day.'))
@@ -167,32 +306,11 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
         const SizedBox(width: 6),
         Expanded(child: StatTile('${m.wishlistHits}', 'Hits')),
       ]),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ShopStatsScreen(puuid: puuid, riotId: riotId))),
-        icon: const Icon(Icons.bar_chart),
-        label: const Text('VIEW DETAILED STATISTICS'),
-      ),
     ];
-    // A small calendar: at most 380 wide. On desktop it sits beside the selected day.
     final calBox = ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...calendar, const SizedBox(height: 12), ...monthPart]));
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
       Text(riotId, style: VText.m(11)),
-      const SizedBox(height: 8),
-      Panel(
-        accent: VColors.green,
-        padding: const EdgeInsets.all(12),
-        child: Row(children: [
-          const Icon(Icons.history_toggle_off, color: VColors.green),
-          const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('AUTOMATIC STORE HISTORY', style: VText.d(16, weight: FontWeight.w800)),
-            const Muted('Recorded every time this account\'s store loads, and right after each daily reset: in the background on Android, while VALOWISH is open elsewhere.', size: 11),
-          ])),
-          const TagChip('Active', color: VColors.green),
-        ]),
-      ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 4),
       if (wide)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 380, child: calBox),
@@ -207,60 +325,172 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
     ]);
   }
 
-  /// Every recorded day, newest first, with its offers in one row.
+  /// Every matching day, newest first, grouped by month with its count.
   Widget _list(BuildContext context, AppScope s, String puuid) {
-    final days = ShopHistory.instance.days(puuid);
-    final wish = s.data.wishlist.toSet();
-    if (days.isEmpty) return const Center(child: Muted('No store recorded yet for this account.'));
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 40),
-      itemCount: days.length,
-      itemBuilder: (context, i) {
-        final day = days[i];
-        final ids = _ids(day);
-        final hit = ids.any(wish.contains);
-        if (ids.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: InkWell(
-            onTap: () => setState(() {
-              selected = day.date;
-              final d = DateTime.parse(day.date);
-              month = DateTime.utc(d.year, d.month);
-              list = false;
-            }),
-            child: Panel(
-              accent: hit ? VColors.red : null,
-              padding: const EdgeInsets.all(8),
-              child: Row(children: [
-                SizedBox(width: 92, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(niceDay(day.date).toUpperCase(), style: VText.m(10, color: VColors.text)),
-                  if (day.night.isNotEmpty) Text('NIGHT MARKET', style: VText.m(8, color: VColors.violet)),
-                  if (hit) Text('WISHLIST', style: VText.m(8, color: VColors.red)),
-                ])),
-                for (final id in ids.take(tab == 'night' ? 6 : 4))
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: Tooltip(
-                        message: s.catalog.item(id).name,
-                        child: Container(
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: VColors.panel2,
-                            border: Border.all(color: wish.contains(id) ? VColors.red : itemColor(s.catalog.item(id)).withValues(alpha: 0.5)),
-                          ),
-                          child: Art(s.catalog.item(id), height: 30),
+    final wish = {...s.data.wishlist, ...s.data.priority};
+    final days = ShopHistory.instance.days(puuid).where((d) => _keep(s, d, wish)).toList();
+    if (days.isEmpty) return Center(child: Muted(ShopHistory.instance.days(puuid).isEmpty ? 'No store recorded yet for this account.' : 'No day matches these filters.'));
+    final perMonth = <String, int>{};
+    for (final d in days) {
+      perMonth[d.date.substring(0, 7)] = (perMonth[d.date.substring(0, 7)] ?? 0) + 1;
+    }
+    final rows = <Widget>[];
+    String? lastMonth;
+    for (final day in days) {
+      final mk = day.date.substring(0, 7);
+      if (mk != lastMonth) {
+        lastMonth = mk;
+        final dt = DateTime.parse('$mk-01');
+        rows.add(Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+          child: Row(children: [
+            Text('${_months[dt.month - 1].toUpperCase()} ${dt.year}', style: VText.d(16, weight: FontWeight.w900)),
+            const Spacer(),
+            Text('${perMonth[mk]} DAY${perMonth[mk] == 1 ? '' : 'S'}', style: VText.m(10)),
+          ]),
+        ));
+      }
+      final ids = _ids(day);
+      final hit = ids.any(wish.contains);
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: InkWell(
+          onTap: () => _jump(day.day),
+          child: Panel(
+            accent: hit ? VColors.red : null,
+            padding: const EdgeInsets.all(8),
+            child: Row(children: [
+              SizedBox(width: 92, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(niceDay(day.date).toUpperCase(), style: VText.m(10, color: VColors.text)),
+                Text(day.how == 'auto' ? 'AUTOMATIC' : 'IN THE APP', style: VText.m(8, color: day.how == 'auto' ? VColors.green : VColors.muted)),
+                if (day.night.isNotEmpty) Text('NIGHT MARKET', style: VText.m(8, color: VColors.violet)),
+                if (hit) Text('WISHLIST', style: VText.m(8, color: VColors.red)),
+              ])),
+              for (final id in ids.take(tab == 'night' ? 6 : 4))
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Tooltip(
+                      message: s.catalog.item(id).name,
+                      child: Container(
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: VColors.panel2,
+                          border: Border.all(color: wish.contains(id) ? VColors.red : itemColor(s.catalog.item(id)).withValues(alpha: 0.5)),
                         ),
+                        child: Art(s.catalog.item(id), height: 30),
                       ),
                     ),
                   ),
-              ]),
-            ),
+                ),
+            ]),
           ),
-        );
-      },
-    );
+        ),
+      ));
+    }
+    return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 40), children: rows);
+  }
+
+  Widget _records(BuildContext context, AppScope s, String puuid) {
+    final recs = wishRecords(s, puuid);
+    if (recs.isEmpty) {
+      return const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Wish records start when you add a skin to your wishlist: VALOWISH then notes when it shows up in your store and when you buy it.')));
+    }
+    final seen = recs.where((r) => r.daysToSeen != null).toList();
+    final bought = recs.where((r) => r.bought != null).length;
+    final waits = seen.map((r) => r.daysToSeen!).toList()..sort();
+    final avg = waits.isEmpty ? null : waits.reduce((a, b) => a + b) / waits.length;
+    final stillWaiting = recs.where((r) => r.seen == null).map((r) => r.waiting).fold<int>(0, (a, b) => a > b ? a : b);
+    final longest = [if (waits.isNotEmpty) waits.last, stillWaiting].fold<int>(0, (a, b) => a > b ? a : b);
+    String d(num? v) => v == null ? '—' : '${v is double ? v.toStringAsFixed(1) : v}d';
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        SizedBox(width: 160, child: StatTile(d(avg), 'AVG WAIT')),
+        SizedBox(width: 160, child: StatTile('$bought', 'BOUGHT ($bought ${bought == 1 ? 'TIME' : 'TIMES'})')),
+        SizedBox(width: 160, child: StatTile(d(waits.isEmpty ? null : waits.first), 'FASTEST')),
+        SizedBox(width: 160, child: StatTile(d(longest), 'LONGEST WAIT')),
+      ]),
+      const SizedBox(height: 6),
+      const Muted('Wait: days from adding a skin to your wishlist until it showed up in your store (Daily Store or Night Market).', size: 11),
+      const SizedBox(height: 10),
+      Row(children: [
+        Text('RECORDS  ${recs.length}', style: VText.d(18, weight: FontWeight.w900)),
+        const Spacer(),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: const [ButtonSegment(value: true, icon: Icon(Icons.view_agenda_outlined, size: 16)), ButtonSegment(value: false, icon: Icon(Icons.view_headline, size: 16))],
+          selected: {bigRecords},
+          onSelectionChanged: (v) => setState(() => bigRecords = v.first),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      for (final r in recs)
+        Builder(builder: (context) {
+          final it = s.catalog.item(r.id);
+          final status = r.bought != null ? ('BOUGHT', VColors.green) : r.seen != null ? ('SEEN', VColors.gold) : ('WAITING ${r.waiting}d', VColors.muted);
+          if (!bigRecords) {
+            return CosmeticRow(item: it, onTap: () => openSkin(context, r.id), trailing: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(r.daysToSeen == null ? status.$1 : '${r.daysToSeen}d', style: VText.m(11, color: status.$2)),
+            ));
+          }
+          String day(DateTime? t) => t == null ? '—' : niceDay(utcDay(t));
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              onTap: () => openSkin(context, r.id),
+              child: Panel(
+                accent: status.$2,
+                child: Row(children: [
+                  SizedBox(width: 90, height: 56, child: Art(it, height: 44)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(it.name, style: VText.d(16, weight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Wrap(spacing: 12, runSpacing: 4, children: [
+                      _fact('WISHED', day(r.wished)),
+                      _fact('SEEN', day(r.seen)),
+                      _fact('BOUGHT', day(r.bought)),
+                      _fact('DAYS WAITED', r.daysToSeen == null ? '${r.waiting}+' : '${r.daysToSeen}'),
+                    ]),
+                  ])),
+                  TagChip(status.$1, color: status.$2),
+                ]),
+              ),
+            ),
+          );
+        }),
+    ]);
+  }
+
+  Widget _fact(String k, String v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(k, style: VText.m(8)),
+        Text(v, style: VText.b(12, weight: FontWeight.w700)),
+      ]);
+
+  /// The days that match the filters, as a PDF to keep or share.
+  Future<void> _export(BuildContext context, AppScope s, String puuid, String riotId) async {
+    setState(() => exporting = true);
+    try {
+      final wish = {...s.data.wishlist, ...s.data.priority};
+      final days = ShopHistory.instance.days(puuid).where((d) => _keep(s, d, wish)).toList();
+      final what = switch (tab) { 'night' => 'Night Market', 'accessories' => 'Accessories', 'bundles' => 'Bundles', _ => 'Daily Store' };
+      final bytes = await buildStoreHistoryPdf(
+        title: 'VALOWISH · Store History · $what',
+        subtitle: '$riotId · ${days.length} day${days.length == 1 ? '' : 's'}${wishesOnly ? ' · wishes only' : ''}${query.isEmpty ? '' : ' · "$query"'}',
+        rows: [
+          for (final d in days)
+            (niceDay(d.date), d.how == 'auto' ? 'Automatic' : 'In the app', [for (final id in _ids(d)) (s.catalog.item(id).known ? s.catalog.item(id).name : 'Unknown item', wish.contains(id))]),
+        ],
+      );
+      final msg = await saveOrSharePdf(bytes, 'VALOWISH-store-history-${utcDay(DateTime.now())}');
+      if (context.mounted) toast(context, msg);
+    } catch (e) {
+      if (context.mounted) toast(context, 'Couldn\'t export: $e');
+    } finally {
+      if (mounted) setState(() => exporting = false);
+    }
   }
 
   Widget _offers(BuildContext context, AppScope s, String puuid, List<String> ids, String date, {bool night = false}) {
@@ -291,14 +521,22 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
   }
 }
 
-class ShopStatsScreen extends StatefulWidget {
+/// Opens the statistics on their own (from older links).
+class ShopStatsScreen extends StatelessWidget {
   const ShopStatsScreen({super.key, required this.puuid, required this.riotId});
   final String puuid, riotId;
   @override
-  State<ShopStatsScreen> createState() => _ShopStatsScreenState();
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('STORE STATISTICS')), body: ShopStatsView(puuid: puuid, riotId: riotId));
 }
 
-class _ShopStatsScreenState extends State<ShopStatsScreen> {
+class ShopStatsView extends StatefulWidget {
+  const ShopStatsView({super.key, required this.puuid, required this.riotId});
+  final String puuid, riotId;
+  @override
+  State<ShopStatsView> createState() => _ShopStatsViewState();
+}
+
+class _ShopStatsViewState extends State<ShopStatsView> {
   int period = 30; // days; 0 = all time
 
   @override
@@ -336,9 +574,12 @@ class _ShopStatsScreenState extends State<ShopStatsScreen> {
         ]);
       }
 
-      return Scaffold(
-        appBar: AppBar(title: const Text('STORE STATISTICS')),
-        body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+      // Days recorded per month (newest first).
+      final perMonth = <String, int>{};
+      for (final d in all) {
+        perMonth[d.date.substring(0, 7)] = (perMonth[d.date.substring(0, 7)] ?? 0) + 1;
+      }
+      return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
           Text(widget.riotId, style: VText.m(11)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, children: [
@@ -389,14 +630,29 @@ class _ShopStatsScreenState extends State<ShopStatsScreen> {
                 child: Text(g.$2 == null ? 'NEVER' : '${g.$2}d', style: VText.m(11, color: g.$2 == null ? VColors.muted : VColors.text)),
               )),
           ],
+          if (perMonth.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('DAYS RECORDED PER MONTH', style: VText.d(18, weight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            for (final e in perMonth.entries.take(12))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(children: [
+                  SizedBox(width: 90, child: Text('${_short[int.parse(e.key.substring(5)) - 1]} ${e.key.substring(0, 4)}', style: VText.b(12))),
+                  Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(
+                    value: e.value / DateTime.utc(int.parse(e.key.substring(0, 4)), int.parse(e.key.substring(5)) + 1, 0).day,
+                    minHeight: 10, backgroundColor: VColors.line, color: VColors.green))),
+                  SizedBox(width: 70, child: Text('${e.value} / ${DateTime.utc(int.parse(e.key.substring(0, 4)), int.parse(e.key.substring(5)) + 1, 0).day}', textAlign: TextAlign.right, style: VText.m(10))),
+                ]),
+              ),
+          ],
           const SizedBox(height: 16),
           Text('HOW RECORDS WERE CAPTURED', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 6),
           Panel(child: Text('${st.app} opened in the app · ${st.auto} automatic', style: VText.b(13))),
           const SizedBox(height: 10),
           const Muted('Store rotations are random: these numbers describe your past stores, they don\'t predict the next one.', size: 11),
-        ]))),
-      );
+        ])));
     });
   }
 }
