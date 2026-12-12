@@ -57,6 +57,7 @@ class _StoreTabsState extends State<StoreTabs> {
         ('bundles', 'BUNDLES${store != null && store.bundles.isNotEmpty ? ' · ${store.bundles.length}' : ''}', Icons.inventory_2_outlined),
         ('accessories', 'ACCESSORIES', Icons.style_outlined),
         if (store != null && store.nightMarket.isNotEmpty) ('night', 'NIGHT MARKET', Icons.nightlight_round),
+        ('esports', 'ESPORTS', Icons.emoji_events_outlined),
       ];
       if (!tabs.any((t) => t.$1 == tab)) tab = 'daily';
       final bar = SizedBox(
@@ -87,6 +88,8 @@ class _StoreTabsState extends State<StoreTabs> {
       Widget body;
       if (tab == 'daily') {
         body = const StoreScreen();
+      } else if (tab == 'esports') {
+        body = const _EsportsTab();
       } else if (store == null) {
         body = ListView(padding: const EdgeInsets.all(16), children: [
           const RiotStorePanel(),
@@ -123,6 +126,58 @@ class _StoreTabsState extends State<StoreTabs> {
       ShellTabs.publish('Store', const []);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [bar, Expanded(child: body)]);
     });
+  }
+}
+
+/// Esports: every VCT team and event collection, newest first, from the catalog.
+class _EsportsTab extends StatelessWidget {
+  const _EsportsTab();
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    s.catalog.ensure('bundles');
+    final re = RegExp(r'\bVCT\b|Champions|Masters|Esports', caseSensitive: false);
+    final list = s.catalog.kind('bundles').where((b) => re.hasMatch(b.name)).toList().reversed.toList();
+    if (list.isEmpty) return const Center(child: Muted('Loading the esports collections…'));
+    final w = MediaQuery.sizeOf(context).width;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+      Row(children: [
+        Text('ESPORTS COLLECTIONS', style: VText.d(22, weight: FontWeight.w900)),
+        const SizedBox(width: 8),
+        TagChip('${list.length}', color: VColors.gold),
+      ]),
+      const SizedBox(height: 4),
+      const Muted('Team and event bundles. Tap one for its skins and combined price.', size: 11),
+      const SizedBox(height: 10),
+      GridView.count(
+        crossAxisCount: w >= 1100 ? 3 : w >= 700 ? 2 : 1,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 1.9,
+        children: [
+          for (final b in list)
+            InkWell(
+              onTap: () => openBundle(context, b.id),
+              child: ClipPath(
+                clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
+                child: Stack(fit: StackFit.expand, children: [
+                  Container(color: VColors.panel),
+                  if ((b.hero.isNotEmpty ? b.hero : b.icon).isNotEmpty)
+                    Image.network(b.hero.isNotEmpty ? b.hero : b.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xEE0F1419)], stops: [0.45, 1]))),
+                  Positioned(left: 14, right: 14, bottom: 12, child: Row(children: [
+                    Expanded(child: Text(b.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900))),
+                    const Icon(Icons.chevron_right, color: VColors.red),
+                  ])),
+                ]),
+              ),
+            ),
+        ],
+      ),
+    ]);
   }
 }
 

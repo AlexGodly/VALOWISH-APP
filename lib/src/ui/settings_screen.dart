@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../data/store_prefs.dart';
+import 'store_experience.dart';
 import '../platform/crash_log.dart';
 import '../platform/notifications.dart';
 import 'ingame_settings.dart';
@@ -112,6 +113,28 @@ class SettingsScreen extends StatelessWidget {
               onChanged: StorePrefs.instance.strategy ? (v) => StorePrefs.instance.set(badges: v) : null,
               title: const Text('Badges on offers', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('BUY NOW, HIGH PRIORITY, SKIP… on each offer in the Daily Store', style: TextStyle(fontSize: 11, color: VColors.muted)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: StorePrefs.instance.revealFor('daily'),
+              onChanged: (v) => StorePrefs.instance.put('reveal.daily', v ? 'tap' : 'off'),
+              title: const Text('Click to reveal: Daily Store', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Offers start face down and turn over when you tap them', style: TextStyle(fontSize: 11, color: VColors.muted)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: StorePrefs.instance.revealFor('night'),
+              onChanged: StorePrefs.instance.on('reveal.same') ? null : (v) => StorePrefs.instance.put('reveal.night', v ? 'tap' : 'off'),
+              title: const Text('Click to reveal: Night Market', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('With the game\'s Night Market animation', style: TextStyle(fontSize: 11, color: VColors.muted)),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.style_outlined, color: VColors.red),
+              title: const Text('Store Experience', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Card reveal, prices and ownership, share picture, wishlist hints', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openStoreExperience(context),
             ),
           ])),
           const SizedBox(height: 16),

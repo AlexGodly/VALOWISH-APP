@@ -3,12 +3,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
+import '../data/shop_history.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart';
 import 'cosmetics.dart';
 import 'history_screen.dart';
 import 'riot_screens.dart';
+import 'shop_history_screen.dart';
 import 'skin_sheets.dart';
+import 'store_experience.dart';
 import 'store_image.dart';
 import 'strategy_screen.dart';
 import 'reveal_card.dart';
@@ -84,6 +87,8 @@ class _StoreScreenState extends State<StoreScreen> {
                 sp.set(strategy: !sp.strategy);
               } else if (v == 11) {
                 sp.set(badges: !sp.badges);
+              } else if (v == 3) {
+                openStoreExperience(context);
               } else {
                 Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => v == 0 ? const StrategyScreen() : v == 1 ? const StrategyScreen(initialTab: 4) : const StoreHistoryScreen()));
@@ -98,6 +103,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     subtitle: Text('Active: ${d.activePreset['name']}', style: VText.m(10)))),
               if (sp.strategy) const PopupMenuItem(value: 1, child: ListTile(dense: true, leading: Icon(Icons.flag_outlined), title: Text('Phases'))),
               const PopupMenuItem(value: 2, child: ListTile(dense: true, leading: Icon(Icons.history), title: Text('Purchase history'))),
+              const PopupMenuItem(value: 3, child: ListTile(dense: true, leading: Icon(Icons.style_outlined), title: Text('Store Experience'))),
             ],
           ),
         ]),
@@ -296,8 +302,10 @@ class _Slot extends StatelessWidget {
       );
     }
     final it = s.catalog.item(id);
+    final sp = StorePrefs.instance;
     final owned = d.owns(id);
     final wished = d.wishlist.contains(id);
+    final highlight = (wished || d.priority.contains(id)) && sp.on('wish.highlight');
     Widget act(IconData icon, String tip, VoidCallback onTap, {Color? color}) => IconButton(
           tooltip: tip,
           visualDensity: VisualDensity.compact,
@@ -310,8 +318,8 @@ class _Slot extends StatelessWidget {
         height: 74,
         price: priceLabel(d, it),
         badge: rec == null || !StorePrefs.instance.showBadges ? null : Badge2(rec!.label, Color(rec!.color), small: true),
-        wanted: wished || d.priority.contains(id),
-        owned: owned,
+        wanted: highlight,
+        owned: owned && sp.on('own.marks'),
         onTap: () => showSkin(context, id),
         footer: Row(children: [
           Expanded(child: EditionChip(it, size: 10)),
@@ -354,10 +362,11 @@ class _Slot extends StatelessWidget {
       item: it,
       price: priceLabel(d, it),
       badge: rec == null || !StorePrefs.instance.showBadges ? null : Badge2(rec!.label, Color(rec!.color), small: true),
-      wanted: wished || d.priority.contains(id),
-      owned: owned,
+      wanted: highlight,
+      owned: owned && sp.on('own.marks'),
       onTap: () => showSkin(context, id),
       footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+       if (sp.on('wish.lastSeen')) _SeenLine(id: id),
        // Edition with its icon and full name on its own line, so it never gets cut off.
        Row(children: [
         EditionChip(it, size: 11),
@@ -390,6 +399,22 @@ class _Slot extends StatelessWidget {
        ])),
       ]),
     );
+  }
+}
+
+/// "Seen 4 times · last Nov 28" from the Shop History of the Riot account.
+class _SeenLine extends StatelessWidget {
+  const _SeenLine({required this.id});
+  final String id;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final a = s.data.isRiotProfile ? s.riot.active : null;
+    if (a == null) return const SizedBox.shrink();
+    ShopHistory.instance.load(a.puuid);
+    final seen = ShopHistory.instance.seen(a.puuid, id, before: todayUtc());
+    if (seen.count == 0) return Text('FIRST TIME IN YOUR STORE', style: VText.m(9, color: VColors.green));
+    return Text('SEEN ${seen.count}× BEFORE · LAST ${niceDay(seen.last!).toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9));
   }
 }
 

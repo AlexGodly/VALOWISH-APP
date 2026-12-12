@@ -1,0 +1,99 @@
+// Store Experience: one page for how the stores look and open. Card reveal per
+// store (or the same for all), prices and ownership, the share picture, and the
+// wishlist hints. Everything here is a device setting.
+import 'package:flutter/material.dart';
+
+import '../data/store_prefs.dart';
+import 'store_image.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+Future<void> openStoreExperience(BuildContext context) => Navigator.of(context)
+    .push(MaterialPageRoute(builder: (_) => const StoreExperienceScreen(), settings: const RouteSettings(name: 'Store Experience')));
+
+class StoreExperienceScreen extends StatelessWidget {
+  const StoreExperienceScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('STORE EXPERIENCE'), actions: [
+        IconButton(
+          tooltip: 'Back to the defaults',
+          icon: const Icon(Icons.restart_alt),
+          onPressed: () async {
+            if (await confirm(context, title: 'RESET STORE EXPERIENCE?', message: 'Every switch on this page goes back to its default.', ok: 'RESET')) {
+              StorePrefs.instance.resetAll();
+            }
+          },
+        ),
+      ]),
+      body: ListenableBuilder(
+        listenable: StorePrefs.instance,
+        builder: (context, _) {
+          final p = StorePrefs.instance;
+          Widget sw(String key, String title, {String? sub, IconData? icon, bool enabled = true}) => SwitchListTile(
+                secondary: icon == null ? null : Icon(icon, color: VColors.red),
+                title: Text(title),
+                subtitle: sub == null ? null : Text(sub, style: VText.b(12, color: VColors.muted)),
+                value: p.on(key),
+                onChanged: enabled ? (v) => p.put(key, v) : null,
+              );
+          Widget reveal(String store, String title, IconData icon) => ListTile(
+                leading: Icon(icon, color: VColors.red),
+                title: Text(title),
+                subtitle: Text(p.revealFor(store) ? 'Tap to reveal' : 'Already revealed', style: VText.b(12, color: VColors.muted)),
+                trailing: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  segments: const [
+                    ButtonSegment(value: 'tap', label: Text('TAP')),
+                    ButtonSegment(value: 'off', label: Text('OPEN')),
+                  ],
+                  selected: {p.revealFor(store) ? 'tap' : 'off'},
+                  onSelectionChanged: (v) {
+                    if (p.on('reveal.same')) {
+                      p.put('reveal.daily', v.first);
+                      p.put('reveal.same', true);
+                    } else {
+                      p.put('reveal.$store', v.first);
+                    }
+                  },
+                ),
+              );
+          Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 4), child: Eyebrow(t));
+          return ListView(padding: const EdgeInsets.only(bottom: 60), children: [
+            head('CARD REVEAL'),
+            sw('reveal.same', 'Same for all stores', icon: Icons.all_inclusive, sub: 'One choice for the Daily Store, Night Market, Accessories and Bundles.'),
+            if (p.on('reveal.same'))
+              reveal('daily', 'Every store', Icons.style_outlined)
+            else ...[
+              reveal('daily', 'Daily Store', Icons.storefront),
+              reveal('night', 'Night Market', Icons.nightlight_round),
+            ],
+            sw('reveal.effects', 'Reveal animation', icon: Icons.auto_awesome, sub: 'The lift, turn and flash, like the game\'s Night Market.'),
+            sw('reveal.hideTier', 'Hide the tier before reveal', icon: Icons.lock_outline, sub: 'Face-down cards don\'t show their edition colour.'),
+            ListTile(
+              leading: const Icon(Icons.replay, color: VColors.red),
+              title: const Text('Hide all cards again'),
+              subtitle: Text('Turn every store\'s cards face down to reveal them again.', style: VText.b(12, color: VColors.muted)),
+              onTap: () {
+                p.hideAgain();
+                toast(context, 'All store cards are hidden again.');
+              },
+            ),
+            head('PRICES AND OWNERSHIP'),
+            sw('store.total', 'Total price of the Daily Store', icon: Icons.functions),
+            sw('own.balance', 'Balance preview', icon: Icons.account_balance_wallet_outlined, sub: 'Under each offer: your balance after buying it, or the amount you still need. Nothing is bought.'),
+            sw('own.marks', 'Show owned items', icon: Icons.check_circle_outline, sub: 'Check marks on skins you already own in the Daily Store.'),
+            head('SHARE PICTURE'),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: ImageOptions()),
+            head('WISHLIST'),
+            sw('wish.highlight', 'Highlight wishes in the store', icon: Icons.favorite_border),
+            sw('wish.lastSeen', 'Show how often an offer was in your store', icon: Icons.history, sub: 'From your Shop History: seen N times, last time.'),
+          ]);
+        },
+      ),
+    );
+  }
+}
