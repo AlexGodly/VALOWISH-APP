@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'src/data/app_data.dart';
 import 'src/data/catalog.dart';
@@ -38,11 +39,13 @@ Future<void> main() async {
   step(0.08, 'Loading your lists');
   final data = AppData();
   await data.load();
+  step(0.14, 'Your lists ready · ${data.wishlist.length} wishlisted, ${data.owned.length} owned');
   step(0.18, 'Loading prices');
   await PriceBook.instance.load();
   await StorePrefs.instance.load();
   await MediaCache.instance.init();
   final catalog = Catalog();
+  step(0.24, 'Prices ready');
   step(0.28, 'Connecting to your VALOWISH account');
   var cloudAvailable = true;
   try {
@@ -53,6 +56,7 @@ Future<void> main() async {
   }
   final cloud = CloudSync(data);
   if (cloudAvailable) cloud.attach();
+  step(0.36, cloudAvailable ? 'VALOWISH account connected' : 'Offline: your data stays on this device');
   step(0.4, 'Loading Riot accounts');
   final riot = RiotAccounts();
   AppData.extraOwned = () => riot.ownedExtras;
@@ -63,10 +67,12 @@ Future<void> main() async {
     data.ensureRiotProfile(a.puuid, a.riotId, a.region, device: deviceKind());
   }
   if (data.isRiotProfile && riot.accounts.any((a) => a.puuid == data.profileId)) await riot.switchTo(data.profileId);
+  step(0.5, riot.accounts.isEmpty ? 'No Riot account yet' : '${riot.accounts.length} Riot account${riot.accounts.length == 1 ? '' : 's'} ready');
   step(0.55, 'Loading the skin catalog');
   try {
     await catalog.ensure('skins').timeout(const Duration(seconds: 25));
   } catch (_) {}
+  step(0.75, 'Skin catalog ready · ${catalog.kind('skins').length} skins');
   step(0.8, 'Loading game data');
   final updater = Updater();
   final content = GameContent();
@@ -75,9 +81,12 @@ Future<void> main() async {
   } catch (_) {}
   await AccountAlerts.instance.load();
   AccountAlerts.instance.markOpened();
+  step(0.95, 'Notifications and alerts ready');
+  // The bar finishes its run, then the app opens.
+  final wait = 2600 - shown.elapsedMilliseconds;
+  if (wait > 0) await Future<void>.delayed(Duration(milliseconds: wait));
   step(1, 'Ready');
-  final wait = 3000 - shown.elapsedMilliseconds;
-  await Future<void>.delayed(Duration(milliseconds: wait < 600 ? 600 : wait));
+  await Future<void>.delayed(const Duration(milliseconds: 750));
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   updater.startup();
   MediaCache.instance.refreshStats();
@@ -108,12 +117,45 @@ class _Splash extends StatefulWidget {
   State<_Splash> createState() => _SplashState();
 }
 
+/// The loading stages, in order, with where each one ends on the bar.
+const _kStages = [
+  ('YOUR LISTS', 0.14),
+  ('PRICES', 0.24),
+  ('VALOWISH ACCOUNT', 0.36),
+  ('RIOT ACCOUNTS', 0.5),
+  ('SKIN CATALOG', 0.75),
+  ('GAME DATA', 0.95),
+  ('READY', 1.0),
+];
+
 class _SplashState extends State<_Splash> with TickerProviderStateMixin {
   late final intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700))..forward();
   late final loop = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+  late final Ticker _ticker;
+  /// What the bar shows: it chases the real progress, and while a stage is
+  /// still working it keeps creeping toward that stage's end (never past it).
+  double shown = 0;
+  Duration _last = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((now) {
+      final dt = ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.1);
+      _last = now;
+      final real = _boot.value.$1;
+      final end = _kStages.firstWhere((x) => x.$2 > real + 1e-6, orElse: () => (_kStages.last.$1, 1.0)).$2;
+      // Fast toward what's really done, slow inside the stage still running.
+      final cap = real >= 1 ? 1.0 : real + (end - real) * 0.85;
+      final speed = shown < real ? 5.0 : 0.6;
+      final next = shown + (cap - shown) * (1 - math.exp(-speed * dt));
+      if ((next - shown).abs() > 1e-5) setState(() => shown = next.clamp(0.0, 1.0));
+    })..start();
+  }
 
   @override
   void dispose() {
+    _ticker.dispose();
     intro.dispose();
     loop.dispose();
     super.dispose();
@@ -134,6 +176,7 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
           final name = Curves.easeOut.transform(_seg(t, 0.65, 1));
           final bar = _seg(t, 0.55, 0.85);
           final v = _boot.value;
+          final done = shown >= 0.999;
           return Stack(fit: StackFit.expand, children: [
             CustomPaint(painter: _SplashBg(loop.value, t)),
             Center(
@@ -142,17 +185,12 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   // The mark: slices in from both sides, then a glow pulse.
                   Transform.scale(
-                    scale: 1.35 - 0.35 * mark,
+                    scale: (1.35 - 0.35 * mark) * (done ? 1.04 : 1),
                     child: Opacity(
                       opacity: mark.clamp(0.0, 1.0),
                       child: ClipRect(
                         clipper: _Slice(_seg(t, 0, 0.35)),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(boxShadow: [
-                            BoxShadow(color: VColors.red.withValues(alpha: 0.25 + 0.25 * (0.5 + 0.5 * math.sin(loop.value * 2 * math.pi))), blurRadius: 40, spreadRadius: -10),
-                          ]),
-                          child: Image.asset('assets/branding/valowish-mark-256.png', height: 104, filterQuality: FilterQuality.medium),
-                        ),
+                        child: Image.asset('assets/branding/valowish-mark-256.png', height: 104, filterQuality: FilterQuality.medium),
                       ),
                     ),
                   ),
@@ -173,23 +211,50 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
                     opacity: name,
                     child: Text('ALEX GODLY', style: VText.m(12, color: VColors.muted, spacing: 1 + 3 * name)),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 34),
                   Opacity(
                     opacity: bar,
                     child: Transform.translate(
                       offset: Offset(0, 12 * (1 - bar)),
-                      child: Column(children: [
-                        TweenAnimationBuilder<double>(
-                          tween: Tween(end: v.$1),
-                          duration: const Duration(milliseconds: 450),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, x, _) => SizedBox(height: 12, width: 300, child: CustomPaint(painter: _Bar(x, loop.value))),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(children: [
-                          Expanded(child: Text(v.$2.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10))),
-                          Text('${(v.$1 * 100).round().toString().padLeft(3, '0')}%', style: VText.m(10, color: VColors.red)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Expanded(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 250),
+                              transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a), child: c)),
+                              child: Text(v.$2.toUpperCase(), key: ValueKey(v.$2), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: done ? VColors.green : VColors.text)),
+                            ),
+                          ),
+                          Text('${(shown * 100).floor().toString().padLeft(3, '0')}%', style: VText.d(22, color: done ? VColors.green : VColors.red, weight: FontWeight.w900)),
                         ]),
+                        const SizedBox(height: 6),
+                        SizedBox(height: 12, child: CustomPaint(painter: _Bar(shown, loop.value, done: done))),
+                        const SizedBox(height: 14),
+                        // Every stage: done, working on it, or waiting.
+                        for (final (i, st) in _kStages.indexed)
+                          Builder(builder: (context) {
+                            final start = i == 0 ? 0.0 : _kStages[i - 1].$2;
+                            final finished = v.$1 >= st.$2 - 1e-6;
+                            final running = !finished && v.$1 >= start - 1e-6;
+                            final color = finished ? VColors.green : running ? VColors.text : VColors.dim;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 3),
+                              child: Row(children: [
+                                SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: finished
+                                      ? const Icon(Icons.check, size: 13, color: VColors.green)
+                                      : running
+                                          ? const CircularProgressIndicator(strokeWidth: 1.6, color: VColors.red)
+                                          : const Icon(Icons.circle_outlined, size: 9, color: VColors.dim),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(st.$1, style: VText.m(9, color: color, spacing: 2))),
+                                if (running) Text('${((shown - start) / (st.$2 - start) * 100).clamp(0, 99).floor()}%', style: VText.m(9, color: VColors.muted)),
+                              ]),
+                            );
+                          }),
                       ]),
                     ),
                   ),
@@ -253,8 +318,9 @@ class _SplashBg extends CustomPainter {
 
 /// Angular progress bar: cut ends, tick marks, a glowing head and a shimmer.
 class _Bar extends CustomPainter {
-  _Bar(this.v, this.loop);
+  _Bar(this.v, this.loop, {this.done = false});
   final double v, loop;
+  final bool done;
   @override
   void paint(Canvas canvas, Size size) {
     const cut = 6.0;
@@ -269,7 +335,7 @@ class _Bar extends CustomPainter {
     final w = (size.width * v).clamp(0.0, size.width);
     if (w > cut) {
       final fill = shape(w);
-      canvas.drawPath(fill, Paint()..shader = const LinearGradient(colors: [Color(0xFFB8303D), VColors.red]).createShader(Offset.zero & size));
+      canvas.drawPath(fill, Paint()..shader = LinearGradient(colors: done ? const [Color(0xFF1F8F5B), VColors.green] : const [Color(0xFFB8303D), VColors.red]).createShader(Offset.zero & size));
       canvas.save();
       canvas.clipPath(fill);
       final sx = -60 + (w + 120) * loop;
@@ -285,7 +351,7 @@ class _Bar extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Bar old) => old.v != v || old.loop != loop;
+  bool shouldRepaint(_Bar old) => old.v != v || old.loop != loop || old.done != done;
 }
 
 class ValowishApp extends StatelessWidget {

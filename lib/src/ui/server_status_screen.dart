@@ -52,8 +52,10 @@ class _ServerStatusButtonState extends State<ServerStatusButton> {
 }
 
 class ServerStatusScreen extends StatefulWidget {
-  const ServerStatusScreen({super.key, this.region});
+  const ServerStatusScreen({super.key, this.region, this.embedded = false});
   final String? region;
+  /// Inside another page (Profile): no app bar, room for the dock.
+  final bool embedded;
   @override
   State<ServerStatusScreen> createState() => _ServerStatusScreenState();
 }
@@ -71,8 +73,7 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
   @override
   Widget build(BuildContext context) {
     final mine = AppScope.of(context).riot.active?.region;
-    return Scaffold(
-      appBar: AppBar(title: const Text('SERVER STATUS'), actions: [
+    final actions = <Widget>[
         IconButton(tooltip: 'Riot\'s status page', icon: const Icon(Icons.open_in_new), onPressed: () => launchUrl(Uri.parse(kRiotStatusPage), mode: LaunchMode.externalApplication)),
         ListenableBuilder(
           listenable: ServerStatus.instance,
@@ -82,8 +83,8 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
             icon: ServerStatus.instance.loading(region) ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh),
           ),
         ),
-      ]),
-      body: ListenableBuilder(
+    ];
+    final body = ListenableBuilder(
         listenable: ServerStatus.instance,
         builder: (context, _) {
           final st = ServerStatus.instance.of(region);
@@ -91,7 +92,7 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+              child: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, embedded ? 160 : 60), children: [
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(children: [
@@ -139,8 +140,17 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
             ),
           );
         },
-      ),
-    );
+      );
+    if (embedded) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+          child: Row(children: [Expanded(child: Text('SERVER STATUS', style: VText.d(22, weight: FontWeight.w900))), ...actions]),
+        ),
+        Expanded(child: body),
+      ]);
+    }
+    return Scaffold(appBar: AppBar(title: const Text('SERVER STATUS'), actions: actions), body: body);
   }
 }
 

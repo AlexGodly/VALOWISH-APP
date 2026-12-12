@@ -29,370 +29,452 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('SETTINGS')),
-      body: Live(builder: (context, s) {
-        final r = s.riot;
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-          const Eyebrow('valowish account'),
-          const SizedBox(height: 6),
-          Panel(
-            accent: s.cloud.user == null ? VColors.amber : VColors.green,
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(s.cloud.user == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined, color: s.cloud.user == null ? VColors.amber : VColors.green),
-              title: Text(s.cloud.user == null ? 'Not logged in' : (s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username), style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text(s.cloud.user == null
-                  ? 'Your data is only on this device. Log in or create a free account to keep it everywhere.'
-                  : '${s.cloud.displayName.isNotEmpty ? '@${s.cloud.username}\n' : ''}Every profile, Riot accounts included, is kept in the cloud.'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
-            ),
-          ),
-          const SizedBox(height: 18),
-          const Eyebrow('riot accounts'),
-          const SizedBox(height: 6),
-          Panel(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.tune, color: VColors.gold),
-              title: const Text('In-game settings backup', style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('Back up and restore crosshair, keybinds, sensitivity and more'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InGameSettingsScreen())),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(r.accounts.isEmpty ? 'No Riot account' : '${r.accounts.length} Riot account${r.accounts.length == 1 ? '' : 's'} on this device',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-                Muted(r.accounts.isEmpty
-                    ? 'Optional: fills in your store, VP and Locker.'
-                    : [for (final a in r.accounts) '${a.riotId}: ${riotAccountState(s, a).status.toLowerCase()}'].join('\n'), size: 11),
-              ])),
-              FilledButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen(), settings: const RouteSettings(name: 'Riot accounts'))),
-                child: const Text('MANAGE'),
-              ),
-            ]),
-            if (s.data.isRiotProfile) ...[
-              const Divider(height: 22),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: r.allowRiotEdits,
-                onChanged: (v) => r.setOptions(allowRiotEdits: v),
-                title: const Text('Edit Riot account data', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('Off: your Locker always matches what the account owns. Wishlist, Priority, favorites, plans and notes can always be edited.',
-                    style: TextStyle(fontSize: 11, color: VColors.muted)),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.restart_alt, size: 18),
-                  label: const Text('RESET TO MY RIOT ACCOUNT'),
-                  onPressed: r.busy || !riotLive(s)
-                      ? null
-                      : () async {
-                          if (!await confirm(context, title: 'RESET TO YOUR RIOT ACCOUNT?', ok: 'RESET',
-                              message: 'Your Locker and VP become exactly what ${s.data.profileName} has in VALORANT. Skins you added or removed by hand are undone. Wishlist, Priority and everything else stay.')) {
-                            return;
-                          }
-                          final msg = await r.resetToAccount(s.data, s.catalog);
-                          if (context.mounted) toast(context, msg);
-                        },
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('SETTINGS'),
+          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(icon: Icon(Icons.person_outline, size: 18), text: 'ACCOUNT'),
+            Tab(icon: Icon(Icons.storefront_outlined, size: 18), text: 'STORE'),
+            Tab(icon: Icon(Icons.phone_android, size: 18), text: 'APP'),
+            Tab(icon: Icon(Icons.info_outline, size: 18), text: 'ABOUT'),
+          ]),
+        ),
+        body: Live(builder: (context, s) {
+          final r = s.riot;
+          Widget page(List<Widget> children) => Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 860),
+                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: children),
                 ),
-              ),
-            ],
-          ])),
-          const SizedBox(height: 16),
-          const Eyebrow('reminders'),
-          const SizedBox(height: 6),
-          Panel(child: Column(children: [
-            FutureBuilder<SharedPreferences>(
-              future: SharedPreferences.getInstance(),
-              builder: (c, snap) {
-                final p = snap.data;
-                final until = p?.getInt('valowish_account_note_until') ?? 0;
-                return StatefulBuilder(builder: (c, set) => SwitchListTile(
+              );
+          return TabBarView(children: [
+            page([
+              SettingsSection(id: 'account', title: 'VALOWISH ACCOUNT', icon: Icons.cloud_outlined, initiallyOpen: true, children: [
+                  Panel(
+                    accent: s.cloud.user == null ? VColors.amber : VColors.green,
+                    child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      value: until <= DateTime.now().millisecondsSinceEpoch,
-                      onChanged: p == null ? null : (v) async {
-                        await p.setInt('valowish_account_note_until', v ? 0 : 8640000000000000);
-                        set(() {});
-                      },
-                      title: const Text('"No VALOWISH account" note', style: TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: const Text('The note at the top when you aren\'t signed in (shows again after a restart)', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                    ));
-              },
-            ),
-          ])),
-          const SizedBox(height: 16),
-          const Eyebrow('daily store'),
-          const SizedBox(height: 6),
-          Panel(child: Column(children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: StorePrefs.instance.strategy,
-              onChanged: (v) => StorePrefs.instance.set(strategy: v),
-              title: const Text('Strategy', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Purchase rules, recommendations and buy/skip calls. Off: a plain store with your offers', style: TextStyle(fontSize: 11, color: VColors.muted)),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: StorePrefs.instance.badges,
-              onChanged: StorePrefs.instance.strategy ? (v) => StorePrefs.instance.set(badges: v) : null,
-              title: const Text('Badges on offers', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('BUY NOW, HIGH PRIORITY, SKIP… on each offer in the Daily Store', style: TextStyle(fontSize: 11, color: VColors.muted)),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: StorePrefs.instance.revealFor('daily'),
-              onChanged: (v) => StorePrefs.instance.put('reveal.daily', v ? 'tap' : 'off'),
-              title: const Text('Click to reveal: Daily Store', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Offers start face down and turn over when you tap them', style: TextStyle(fontSize: 11, color: VColors.muted)),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: StorePrefs.instance.revealFor('night'),
-              onChanged: StorePrefs.instance.on('reveal.same') ? null : (v) => StorePrefs.instance.put('reveal.night', v ? 'tap' : 'off'),
-              title: const Text('Click to reveal: Night Market', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('With the game\'s Night Market animation', style: TextStyle(fontSize: 11, color: VColors.muted)),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.style_outlined, color: VColors.red),
-              title: const Text('Store Experience', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Card reveal, prices and ownership, share picture, wishlist hints', style: TextStyle(fontSize: 11, color: VColors.muted)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openStoreExperience(context),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.history, color: VColors.red),
-              title: const Text('Activity history', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Every collection change, with undo and redo', style: TextStyle(fontSize: 11, color: VColors.muted)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openActivityHistory(context),
-            ),
-          ])),
-          const SizedBox(height: 16),
-          const Eyebrow('game catalog'),
-          const SizedBox(height: 6),
-          Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${s.catalog.kind('skins').length} skins loaded', style: const TextStyle(fontWeight: FontWeight.w800)),
-            const Muted('From valorant-api.com (unofficial, public). Refreshed automatically every 18 hours.', size: 11),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: s.catalog.isLoading('skins') ? null : () async {
-                await s.catalog.ensure('skins', force: true);
-                if (context.mounted) toast(context, s.catalog.error ?? 'Catalog refreshed');
-              },
-              child: Text(s.catalog.isLoading('skins') ? 'REFRESHING…' : 'REFRESH NOW'),
-            ),
-          ])),
-          const SizedBox(height: 16),
-          const Eyebrow('updates'),
-          const SizedBox(height: 6),
-          Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text('Version $kAppVersionLabel', style: const TextStyle(fontWeight: FontWeight.w800))),
-              s.updater.checking
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : OutlinedButton(onPressed: () => s.updater.check(), child: const Text('CHECK FOR UPDATES')),
-            ]),
-            if (s.updater.message != null) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(s.updater.message!)),
-            if (s.updater.available)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: FilledButton.icon(
-                  onPressed: () => launchUrl(Uri.parse(s.updater.url), mode: LaunchMode.externalApplication),
-                  icon: const Icon(Icons.open_in_new, size: 18),
-                  label: Text('DOWNLOAD ${s.updater.latestName.toUpperCase()}'),
-                ),
-              ),
-            const SizedBox(height: 6),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: s.updater.popupOn,
-              onChanged: (v) => s.updater.setOptions(popup: v),
-              title: const Text('Update popup', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Shows as soon as a new version is out, and again on every launch and check until you update', style: TextStyle(fontSize: 11, color: VColors.muted)),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: s.updater.autoUpdate,
-              onChanged: (v) => s.updater.setOptions(auto: v),
-              title: const Text('Update automatically', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(!kIsWeb && Platform.isAndroid
-                  ? 'Downloads the new version by itself and opens the installer (Android asks you to confirm the install)'
-                  : 'On this device the popup takes you to the download; automatic install works on Android', style: const TextStyle(fontSize: 11, color: VColors.muted)),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Check for updates', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final o in kUpdateEvery)
-                    ChoiceChip(label: Text(o.$2), selected: s.updater.every == o.$1, onSelected: (_) => s.updater.setOptions(everyMinutes: o.$1)),
-                ]),
-              ),
-            ),
-            Muted('Checks on every launch${s.updater.every == 0 ? ', and every 15 minutes while VALOWISH is open' : ' when it\'s due, and while VALOWISH is open'}.${s.updater.lastChecked == null ? '' : ' Last check: ${_clockOf(s.updater.lastChecked!)}.'}', size: 11),
-          ])),
-          const SizedBox(height: 16),
-          const Eyebrow('notifications'),
-          const SizedBox(height: 6),
-          ListenableBuilder(
-            listenable: AppNotifications.instance,
-            builder: (context, _) {
-              final n = AppNotifications.instance;
-              if (!n.supported) return const Panel(child: Muted('Notifications are available on Android, iOS and Windows.', size: 12));
-              return Panel(child: Column(children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: n.isOn('update'),
-                  onChanged: (v) => n.setOn('update', v),
-                  title: const Text('New version', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('When a new VALOWISH version is out', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                ),
-                Builder(builder: (context) {
-                  final accounts = AppScope.of(context).riot.accounts;
-                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 6, bottom: 2),
-                      child: Text('Store alerts', style: TextStyle(fontWeight: FontWeight.w700)),
+                      leading: Icon(s.cloud.user == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined, color: s.cloud.user == null ? VColors.amber : VColors.green),
+                      title: Text(s.cloud.user == null ? 'Not logged in' : (s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text(s.cloud.user == null
+                          ? 'Your data is only on this device. Log in or create a free account to keep it everywhere.'
+                          : '${s.cloud.displayName.isNotEmpty ? '@${s.cloud.username}\n' : ''}Every profile, Riot accounts included, is kept in the cloud.'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
                     ),
-                    const Text('Daily Store, Premium skins, wishlist, Night Market, new bundles and a reminder, chosen per Riot account.',
-                        style: TextStyle(fontSize: 11, color: VColors.muted)),
-                    if (accounts.isEmpty)
-                      const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Muted('Sign in with Riot to get store alerts.', size: 11)),
-                    for (final a in accounts)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        leading: const Icon(Icons.notifications_active_outlined, color: VColors.red),
-                        title: Text(a.riotId),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => openAlertSettings(context, a.puuid),
+                  ),
+              ]),
+              SettingsSection(id: 'riot', title: 'RIOT ACCOUNTS', icon: Icons.switch_account_outlined, initiallyOpen: false, children: [
+                  Panel(
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.tune, color: VColors.gold),
+                      title: const Text('In-game settings backup', style: TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: const Text('Back up and restore crosshair, keybinds, sensitivity and more'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InGameSettingsScreen())),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(r.accounts.isEmpty ? 'No Riot account' : '${r.accounts.length} Riot account${r.accounts.length == 1 ? '' : 's'} on this device',
+                            style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Muted(r.accounts.isEmpty
+                            ? 'Optional: fills in your store, VP and Locker.'
+                            : [for (final a in r.accounts) '${a.riotId}: ${riotAccountState(s, a).status.toLowerCase()}'].join('\n'), size: 11),
+                      ])),
+                      FilledButton(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen(), settings: const RouteSettings(name: 'Riot accounts'))),
+                        child: const Text('MANAGE'),
                       ),
-                  ]);
-                }),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: n.isOn('patch'),
-                  onChanged: (v) => n.setOn('patch', v),
-                  title: const Text('VALORANT patch notes', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('When new game patch notes are out', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: n.isOn('reset'),
-                  onChanged: (v) => n.setOn('reset', v),
-                  title: const Text('Store reset', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Every day when your VALORANT store gets new offers (00:00 UTC)', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                ),
-                Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: n.test, child: const Text('SEND A TEST NOTIFICATION'))),
-              ]));
-            },
-          ),
-          const SizedBox(height: 16),
-          const Eyebrow('offline'),
-          const SizedBox(height: 6),
-          Panel(
-            padding: EdgeInsets.zero,
-            child: ListenableBuilder(
-              listenable: MediaCache.instance,
-              builder: (context, _) {
-                final st = MediaCache.instance.stats;
-                return ListTile(
-                  leading: const Icon(Icons.offline_pin_outlined, color: VColors.red),
-                  title: const Text('Offline & storage', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(st == null ? 'Artwork and demo videos for offline use' : 'Artwork and videos kept on this device: ${formatBytes(st.total)}',
-                      style: const TextStyle(fontSize: 11, color: VColors.muted)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => openOfflineScreen(context),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Eyebrow('valorant servers'),
-          const SizedBox(height: 6),
-          Panel(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: const Icon(Icons.dns_outlined, color: VColors.red),
-              title: const Text('Server status', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Riot\'s live issues and maintenance for each region', style: TextStyle(fontSize: 11, color: VColors.muted)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openServerStatus(context, region: AppScope.of(context).riot.active?.region),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Eyebrow('crash reports'),
-          const SizedBox(height: 6),
-          ListenableBuilder(
-            listenable: CrashLog.instance,
-            builder: (context, _) {
-              final n = CrashLog.instance.entries.length;
-              return Panel(child: Row(children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(n == 0 ? 'No crashes recorded' : '$n report${n == 1 ? '' : 's'} on this device', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  const Muted('Kept only on this device. Copy one into a bug report if VALOWISH misbehaves.', size: 11),
-                ])),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CrashReportsScreen())),
-                  child: const Text('VIEW'),
-                ),
-              ]));
-            },
-          ),
-          const SizedBox(height: 16),
-          const Eyebrow('about'),
-          const SizedBox(height: 6),
-          Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('VALOWISH', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, letterSpacing: 2)),
-            Muted('Version $kAppVersionLabel · matches website v$kWebsiteVersion'),
-            const SizedBox(height: 4),
-            const Muted('By Alex Godly. Unofficial fan project — not affiliated with or endorsed by Riot Games.', size: 11),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              OutlinedButton(onPressed: () => launchUrl(Uri.parse(kWebsiteUrl), mode: LaunchMode.externalApplication), child: const Text('OPEN WEBSITE')),
-              OutlinedButton(onPressed: () => launchUrl(Uri.parse('$kRepoUrl/releases/latest'), mode: LaunchMode.externalApplication), child: const Text('LATEST RELEASE')),
+                    ]),
+                    if (s.data.isRiotProfile) ...[
+                      const Divider(height: 22),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: r.allowRiotEdits,
+                        onChanged: (v) => r.setOptions(allowRiotEdits: v),
+                        title: const Text('Edit Riot account data', style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text('Off: your Locker always matches what the account owns. Wishlist, Priority, favorites, plans and notes can always be edited.',
+                            style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.restart_alt, size: 18),
+                          label: const Text('RESET TO MY RIOT ACCOUNT'),
+                          onPressed: r.busy || !riotLive(s)
+                              ? null
+                              : () async {
+                                  if (!await confirm(context, title: 'RESET TO YOUR RIOT ACCOUNT?', ok: 'RESET',
+                                      message: 'Your Locker and VP become exactly what ${s.data.profileName} has in VALORANT. Skins you added or removed by hand are undone. Wishlist, Priority and everything else stay.')) {
+                                    return;
+                                  }
+                                  final msg = await r.resetToAccount(s.data, s.catalog);
+                                  if (context.mounted) toast(context, msg);
+                                },
+                        ),
+                      ),
+                    ],
+                  ])),
+              ]),
+              SettingsSection(id: 'reminders', title: 'REMINDERS', icon: Icons.lightbulb_outline, initiallyOpen: false, children: [
+                  Panel(child: Column(children: [
+                    FutureBuilder<SharedPreferences>(
+                      future: SharedPreferences.getInstance(),
+                      builder: (c, snap) {
+                        final p = snap.data;
+                        final until = p?.getInt('valowish_account_note_until') ?? 0;
+                        return StatefulBuilder(builder: (c, set) => SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: until <= DateTime.now().millisecondsSinceEpoch,
+                              onChanged: p == null ? null : (v) async {
+                                await p.setInt('valowish_account_note_until', v ? 0 : 8640000000000000);
+                                set(() {});
+                              },
+                              title: const Text('"No VALOWISH account" note', style: TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: const Text('The note at the top when you aren\'t signed in (shows again after a restart)', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                            ));
+                      },
+                    ),
+                  ])),
+              ]),
+
             ]),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: ShapeDecoration(
-                shape: cutShape(cut: 12, side: BorderSide(color: const Color(0xFF29ABE0).withValues(alpha: 0.6))),
-                gradient: LinearGradient(colors: [const Color(0xFF29ABE0).withValues(alpha: 0.18), VColors.panel2]),
-              ),
+            page([
+              SettingsSection(id: 'store', title: 'DAILY STORE', icon: Icons.storefront, initiallyOpen: true, children: [
+                  Panel(child: Column(children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: StorePrefs.instance.strategy,
+                      onChanged: (v) => StorePrefs.instance.set(strategy: v),
+                      title: const Text('Strategy', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Purchase rules, recommendations and buy/skip calls. Off: a plain store with your offers', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: StorePrefs.instance.badges,
+                      onChanged: StorePrefs.instance.strategy ? (v) => StorePrefs.instance.set(badges: v) : null,
+                      title: const Text('Badges on offers', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('BUY NOW, HIGH PRIORITY, SKIP… on each offer in the Daily Store', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: StorePrefs.instance.revealFor('daily'),
+                      onChanged: (v) => StorePrefs.instance.put('reveal.daily', v ? 'tap' : 'off'),
+                      title: const Text('Click to reveal: Daily Store', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Offers start face down and turn over when you tap them', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: StorePrefs.instance.revealFor('night'),
+                      onChanged: StorePrefs.instance.on('reveal.same') ? null : (v) => StorePrefs.instance.put('reveal.night', v ? 'tap' : 'off'),
+                      title: const Text('Click to reveal: Night Market', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('With the game\'s Night Market animation', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.style_outlined, color: VColors.red),
+                      title: const Text('Store Experience', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Card reveal, prices and ownership, share picture, wishlist hints', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openStoreExperience(context),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.history, color: VColors.red),
+                      title: const Text('Activity history', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Every collection change, with undo and redo', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openActivityHistory(context),
+                    ),
+                  ])),
+              ]),
+              SettingsSection(id: 'notifications', title: 'NOTIFICATIONS AND STORE ALERTS', icon: Icons.notifications_outlined, initiallyOpen: false, children: [
+                  ListenableBuilder(
+                    listenable: AppNotifications.instance,
+                    builder: (context, _) {
+                      final n = AppNotifications.instance;
+                      if (!n.supported) return const Panel(child: Muted('Notifications are available on Android, iOS and Windows.', size: 12));
+                      return Panel(child: Column(children: [
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: n.isOn('update'),
+                          onChanged: (v) => n.setOn('update', v),
+                          title: const Text('New version', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: const Text('When a new VALOWISH version is out', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                        Builder(builder: (context) {
+                          final accounts = AppScope.of(context).riot.accounts;
+                          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6, bottom: 2),
+                              child: Text('Store alerts', style: TextStyle(fontWeight: FontWeight.w700)),
+                            ),
+                            const Text('Daily Store, Premium skins, wishlist, Night Market, new bundles and a reminder, chosen per Riot account.',
+                                style: TextStyle(fontSize: 11, color: VColors.muted)),
+                            if (accounts.isEmpty)
+                              const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Muted('Sign in with Riot to get store alerts.', size: 11)),
+                            for (final a in accounts)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                leading: const Icon(Icons.notifications_active_outlined, color: VColors.red),
+                                title: Text(a.riotId),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => openAlertSettings(context, a.puuid),
+                              ),
+                          ]);
+                        }),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: n.isOn('patch'),
+                          onChanged: (v) => n.setOn('patch', v),
+                          title: const Text('VALORANT patch notes', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: const Text('When new game patch notes are out', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: n.isOn('reset'),
+                          onChanged: (v) => n.setOn('reset', v),
+                          title: const Text('Store reset', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: const Text('Every day when your VALORANT store gets new offers (00:00 UTC)', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                        Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: n.test, child: const Text('SEND A TEST NOTIFICATION'))),
+                      ]));
+                    },
+                  ),
+              ]),
+
+            ]),
+            page([
+              SettingsSection(id: 'updates', title: 'UPDATES', icon: Icons.system_update_outlined, initiallyOpen: true, children: [
+                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text('Version $kAppVersionLabel', style: const TextStyle(fontWeight: FontWeight.w800))),
+                      s.updater.checking
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : OutlinedButton(onPressed: () => s.updater.check(), child: const Text('CHECK FOR UPDATES')),
+                    ]),
+                    if (s.updater.message != null) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(s.updater.message!)),
+                    if (s.updater.available)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: FilledButton.icon(
+                          onPressed: () => launchUrl(Uri.parse(s.updater.url), mode: LaunchMode.externalApplication),
+                          icon: const Icon(Icons.open_in_new, size: 18),
+                          label: Text('DOWNLOAD ${s.updater.latestName.toUpperCase()}'),
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: s.updater.popupOn,
+                      onChanged: (v) => s.updater.setOptions(popup: v),
+                      title: const Text('Update popup', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Shows as soon as a new version is out, and again on every launch and check until you update', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: s.updater.autoUpdate,
+                      onChanged: (v) => s.updater.setOptions(auto: v),
+                      title: const Text('Update automatically', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(!kIsWeb && Platform.isAndroid
+                          ? 'Downloads the new version by itself and opens the installer (Android asks you to confirm the install)'
+                          : 'On this device the popup takes you to the download; automatic install works on Android', style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Check for updates', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(spacing: 6, runSpacing: 6, children: [
+                          for (final o in kUpdateEvery)
+                            ChoiceChip(label: Text(o.$2), selected: s.updater.every == o.$1, onSelected: (_) => s.updater.setOptions(everyMinutes: o.$1)),
+                        ]),
+                      ),
+                    ),
+                    Muted('Checks on every launch${s.updater.every == 0 ? ', and every 15 minutes while VALOWISH is open' : ' when it\'s due, and while VALOWISH is open'}.${s.updater.lastChecked == null ? '' : ' Last check: ${_clockOf(s.updater.lastChecked!)}.'}', size: 11),
+                  ])),
+              ]),
+              SettingsSection(id: 'offline', title: 'OFFLINE & STORAGE', icon: Icons.offline_pin_outlined, initiallyOpen: false, children: [
+                  Panel(
+                    padding: EdgeInsets.zero,
+                    child: ListenableBuilder(
+                      listenable: MediaCache.instance,
+                      builder: (context, _) {
+                        final st = MediaCache.instance.stats;
+                        return ListTile(
+                          leading: const Icon(Icons.offline_pin_outlined, color: VColors.red),
+                          title: const Text('Offline & storage', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(st == null ? 'Artwork and demo videos for offline use' : 'Artwork and videos kept on this device: ${formatBytes(st.total)}',
+                              style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openOfflineScreen(context),
+                        );
+                      },
+                    ),
+                  ),
+              ]),
+              SettingsSection(id: 'catalog', title: 'GAME CATALOG', icon: Icons.dataset_outlined, initiallyOpen: false, children: [
+                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${s.catalog.kind('skins').length} skins loaded', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const Muted('From valorant-api.com (unofficial, public). Refreshed automatically every 18 hours.', size: 11),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: s.catalog.isLoading('skins') ? null : () async {
+                        await s.catalog.ensure('skins', force: true);
+                        if (context.mounted) toast(context, s.catalog.error ?? 'Catalog refreshed');
+                      },
+                      child: Text(s.catalog.isLoading('skins') ? 'REFRESHING…' : 'REFRESH NOW'),
+                    ),
+                  ])),
+              ]),
+              SettingsSection(id: 'servers', title: 'VALORANT SERVERS', icon: Icons.dns_outlined, initiallyOpen: false, children: [
+                  Panel(
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(Icons.dns_outlined, color: VColors.red),
+                      title: const Text('Server status', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Riot\'s live issues and maintenance for each region', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openServerStatus(context, region: AppScope.of(context).riot.active?.region),
+                    ),
+                  ),
+              ]),
+
+            ]),
+            page([
+              SettingsSection(id: 'about', title: 'ABOUT', icon: Icons.info_outline, initiallyOpen: true, children: [
+                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('VALOWISH', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, letterSpacing: 2)),
+                    Muted('Version $kAppVersionLabel · matches website v$kWebsiteVersion'),
+                    const SizedBox(height: 4),
+                    const Muted('By Alex Godly. Unofficial fan project — not affiliated with or endorsed by Riot Games.', size: 11),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      OutlinedButton(onPressed: () => launchUrl(Uri.parse(kWebsiteUrl), mode: LaunchMode.externalApplication), child: const Text('OPEN WEBSITE')),
+                      OutlinedButton(onPressed: () => launchUrl(Uri.parse('$kRepoUrl/releases/latest'), mode: LaunchMode.externalApplication), child: const Text('LATEST RELEASE')),
+                    ]),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: ShapeDecoration(
+                        shape: cutShape(cut: 12, side: BorderSide(color: const Color(0xFF29ABE0).withValues(alpha: 0.6))),
+                        gradient: LinearGradient(colors: [const Color(0xFF29ABE0).withValues(alpha: 0.18), VColors.panel2]),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.local_cafe, color: Color(0xFF29ABE0), size: 30),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('SUPPORT VALOWISH', style: VText.d(18, weight: FontWeight.w900)),
+                          const Muted('VALOWISH is free. If it helps you, you can buy me a coffee on Ko-fi.', size: 11),
+                        ])),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF29ABE0)),
+                          onPressed: () => launchUrl(Uri.parse('https://ko-fi.com/alexgodly'), mode: LaunchMode.externalApplication),
+                          icon: const Icon(Icons.favorite, size: 16),
+                          label: const Text('DONATE'),
+                        ),
+                      ]),
+                    ),
+                  ])),
+              ]),
+              SettingsSection(id: 'crashes', title: 'CRASH REPORTS', icon: Icons.bug_report_outlined, initiallyOpen: false, children: [
+                  ListenableBuilder(
+                    listenable: CrashLog.instance,
+                    builder: (context, _) {
+                      final n = CrashLog.instance.entries.length;
+                      return Panel(child: Row(children: [
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(n == 0 ? 'No crashes recorded' : '$n report${n == 1 ? '' : 's'} on this device', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          const Muted('Kept only on this device. Copy one into a bug report if VALOWISH misbehaves.', size: 11),
+                        ])),
+                        OutlinedButton(
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CrashReportsScreen())),
+                          child: const Text('VIEW'),
+                        ),
+                      ]));
+                    },
+                  ),
+              ]),
+              const SizedBox(height: 16),
+              const Panel(child: Muted('Your data is saved on this device and, when you log in (Profile), synced with the VALOWISH website account.', size: 11)),
+              const SizedBox(height: 8),
+              const Center(child: Text('ALEX GODLY', style: TextStyle(color: VColors.muted, fontSize: 10, letterSpacing: 3))),
+            ]),
+          ]);
+        }),
+      ),
+    );
+  }
+}
+
+/// A settings section that folds open and closed (remembered on this device).
+class SettingsSection extends StatefulWidget {
+  const SettingsSection({super.key, required this.id, required this.title, required this.icon, required this.children, this.initiallyOpen = false});
+  final String id, title;
+  final IconData icon;
+  final List<Widget> children;
+  final bool initiallyOpen;
+  @override
+  State<SettingsSection> createState() => _SettingsSectionState();
+}
+
+class _SettingsSectionState extends State<SettingsSection> {
+  late bool open = widget.initiallyOpen;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final v = p.getBool('settings.open.${widget.id}');
+      if (v != null && mounted) setState(() => open = v);
+    });
+  }
+
+  void _toggle() {
+    setState(() => open = !open);
+    SharedPreferences.getInstance().then((p) => p.setBool('settings.open.${widget.id}', open));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        decoration: ShapeDecoration(
+          color: VColors.panel.withValues(alpha: 0.6),
+          shape: cutShape(cut: 12, side: BorderSide(color: open ? VColors.red.withValues(alpha: 0.45) : VColors.line)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            onTap: _toggle,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
               child: Row(children: [
-                const Icon(Icons.local_cafe, color: Color(0xFF29ABE0), size: 30),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('SUPPORT VALOWISH', style: VText.d(18, weight: FontWeight.w900)),
-                  const Muted('VALOWISH is free. If it helps you, you can buy me a coffee on Ko-fi.', size: 11),
-                ])),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF29ABE0)),
-                  onPressed: () => launchUrl(Uri.parse('https://ko-fi.com/alexgodly'), mode: LaunchMode.externalApplication),
-                  icon: const Icon(Icons.favorite, size: 16),
-                  label: const Text('DONATE'),
-                ),
+                Icon(widget.icon, size: 20, color: open ? VColors.red : VColors.muted),
+                const SizedBox(width: 10),
+                Expanded(child: Text(widget.title, style: VText.d(17, weight: FontWeight.w900))),
+                AnimatedRotation(turns: open ? 0.5 : 0, duration: const Duration(milliseconds: 200), child: const Icon(Icons.expand_more, color: VColors.muted)),
               ]),
             ),
-          ])),
-          const SizedBox(height: 16),
-          const Panel(child: Muted('Your data is saved on this device and, when you log in (Profile), synced with the VALOWISH website account.', size: 11)),
-          const SizedBox(height: 8),
-          const Center(child: Text('ALEX GODLY', style: TextStyle(color: VColors.muted, fontSize: 10, letterSpacing: 3))),
-        ]);
-      }),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: open
+                ? Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children))
+                : const SizedBox(width: double.infinity),
+          ),
+        ]),
+      ),
     );
   }
 }

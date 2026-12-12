@@ -447,7 +447,6 @@ class _VideoScreenState extends State<VideoScreen> {
   VideoPlayerController? _ctl;
   VideoPlayerController get _c => _ctl!;
   String? _error;
-  bool _offline = false;
 
   @override
   void initState() {
@@ -455,23 +454,36 @@ class _VideoScreenState extends State<VideoScreen> {
     _open();
   }
 
-  /// A downloaded copy plays offline; otherwise it streams.
-  Future<void> _open() async {
-    final file = await MediaCache.instance.videoFor(widget.url);
+  /// Streams first, like before; the downloaded copy plays when streaming fails (offline).
+  Future<void> _open({bool offline = false}) async {
+    final file = offline ? await MediaCache.instance.videoFor(widget.url) : null;
     if (!mounted) return;
+    if (offline && file == null) {
+      setState(() => _error = 'This video could not be played. Are you online? Download demo videos in Settings → Offline to watch them offline.');
+      return;
+    }
+    final old = _ctl;
+    old?.removeListener(_tick);
     setState(() {
-      _offline = file != null;
-      _ctl = file != null ? VideoPlayerController.file(file) : VideoPlayerController.networkUrl(Uri.parse(widget.url));
+      _error = null;
+      _ctl = offline ? VideoPlayerController.file(file!) : VideoPlayerController.networkUrl(Uri.parse(widget.url));
     });
-    _c.initialize().then((_) {
+    old?.dispose();
+    _c.addListener(_tick);
+    try {
+      await _c.initialize();
       if (!mounted) return;
       _c.setLooping(true);
       _c.play();
       setState(() {});
-    }).catchError((Object e) {
-      if (mounted) setState(() => _error = 'This video could not be played${_offline ? '' : ' (are you online? Download demo videos in Settings → Offline to watch them offline)'}.');
-    });
-    _c.addListener(_tick);
+    } catch (_) {
+      if (!mounted) return;
+      if (!offline) {
+        await _open(offline: true);
+      } else {
+        setState(() => _error = 'This video could not be played.');
+      }
+    }
   }
 
   void _tick() {

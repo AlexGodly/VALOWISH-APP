@@ -17,8 +17,7 @@ import 'store_image.dart';
 import 'strategy_screen.dart';
 import 'ratings_view.dart';
 import 'reveal_card.dart';
-import 'server_status_screen.dart';
-import 'store_tabs.dart' show revealAllButton;
+import 'store_tabs.dart' show RevealProgress, revealAllButton, viewToggleStyle;
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
@@ -79,7 +78,6 @@ class _StoreScreenState extends State<StoreScreen> {
             Text('RESETS IN', style: VText.m(9)),
             Text(resetCountdown(), style: VText.d(small ? 18 : 22, color: VColors.red, weight: FontWeight.w800)),
           ]),
-          const ServerStatusButton(),
           IconButton(
             tooltip: 'Share picture',
             icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -117,29 +115,43 @@ class _StoreScreenState extends State<StoreScreen> {
         const RiotStorePanel(),
         const AskBoughtHook(),
         if (_revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id))) const RevealTip(),
+        // Offers and their total on their own line, so nothing covers them.
+        Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(11, color: VColors.text)),
+          if (sp.on('store.total') && filled.isNotEmpty)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('TOTAL ', style: VText.m(11)),
+              CurrencyAmount(Currency.vp, filled.fold<num>(0, (a, id) => a + (priceOf(d, s.catalog.item(id)) ?? 0)), size: 15, color: VColors.gold),
+            ]),
+        ]),
+        const SizedBox(height: 8),
+        // Reveal all on the left, the view switch on the right, both clearly visible.
         Row(children: [
-          Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(10)),
-          if (sp.on('store.total') && filled.isNotEmpty) ...[
-            const SizedBox(width: 10),
-            Text('TOTAL ', style: VText.m(10)),
-            CurrencyAmount(Currency.vp, filled.fold<num>(0, (a, id) => a + (priceOf(d, s.catalog.item(id)) ?? 0)), size: 13, color: VColors.gold),
-          ],
-          const Spacer(),
           if (_revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id)))
             revealAllButton(() => revealAll(_revealScope(s)!, filled))
           else if (_revealScope(s) != null && filled.isNotEmpty)
-            IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(_revealScope(s)!)),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: () => sp.hideAgain(_revealScope(s)!),
+              icon: const Icon(Icons.replay, size: 16),
+              label: const Text('HIDE AGAIN'),
+            ),
+          const Spacer(),
           SegmentedButton<bool>(
             showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            style: viewToggleStyle(),
             segments: const [
-              ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), tooltip: 'Compact: every offer on one screen'),
-              ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'Detailed'),
+              ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), label: Text('GRID'), tooltip: 'Compact: every offer on one screen'),
+              ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), label: Text('DETAILED'), tooltip: 'Detailed'),
             ],
             selected: {small},
             onSelectionChanged: (v) => _setCompact(v.first),
           ),
         ]),
+        if (_revealScope(s) != null && filled.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          RevealProgress(scope: _revealScope(s)!, keys: filled, color: VColors.red),
+        ],
         const SizedBox(height: 8),
         LayoutBuilder(builder: (c, box) {
           final cols = small ? (box.maxWidth > 900 ? 4 : 2) : (box.maxWidth > 900 ? 4 : box.maxWidth > 560 ? 2 : 1);
