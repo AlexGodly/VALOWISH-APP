@@ -173,6 +173,8 @@ class ImageOptions extends StatelessWidget {
             chip('img.edition', 'Edition'),
             chip('img.wish', 'Wishlisted'),
             chip('img.rank', 'Priority rank'),
+            chip('img.badge', 'Strategy badge'),
+            chip('img.total', 'Total VP'),
             for (final r in const ['9:16', '4:5', '1:1', '16:9'])
               ChoiceChip(label: Text(r), selected: p.get<String>('img.ratio') == r, onSelected: (_) => p.put('img.ratio', r)),
           ]);
@@ -219,6 +221,8 @@ class StoreImageCard extends StatelessWidget {
     final rows = n == 0 ? 1 : (n / cols).ceil();
     final accent = night ? VColors.violet : VColors.red;
     final rank = {for (var i = 0; i < d.priority.length; i++) d.priority[i]: i + 1};
+    final recs = {if (!night && p.on('img.badge') && StorePrefs.instance.strategy) for (final r in runEngine(d, s.catalog, d.storeSlots).results) r.id: r};
+    final total = offers.fold<num>(0, (a, o) => a + (o.price ?? 0));
     return Container(
       width: width,
       height: height,
@@ -264,6 +268,7 @@ class StoreImageCard extends StatelessWidget {
                             Row(children: [
                               if (p.on('img.edition')) EditionChip(it, size: big ? 18 : 13),
                               const Spacer(),
+                              if (recs[o.id] != null) ...[Badge2(recs[o.id]!.label, Color(recs[o.id]!.color)), const SizedBox(width: 8)],
                               if (p.on('img.rank') && rank[o.id] != null) Text('#${rank[o.id]}', style: VText.d(big ? 28 : 20, color: VColors.gold)),
                               if (p.on('img.wish') && wanted) ...[const SizedBox(width: 8), Icon(Icons.favorite, color: VColors.red, size: big ? 34 : 24)],
                               if (o.off != null) ...[const SizedBox(width: 8), Text('−${o.off}%', style: VText.d(big ? 28 : 20, color: VColors.violet))],
@@ -291,6 +296,11 @@ class StoreImageCard extends StatelessWidget {
             Text('ON MY WISHLIST', style: VText.m(14)),
           ],
           const Spacer(),
+          if (p.on('img.total') && total > 0) ...[
+            Text('TOTAL ', style: VText.m(16)),
+            Text('${fmt(total)} VP', style: VText.d(26, color: VColors.gold)),
+            const SizedBox(width: 24),
+          ],
           Text('VALOWISH', style: VText.d(22, color: VColors.red, weight: FontWeight.w900)),
         ]),
       ]),

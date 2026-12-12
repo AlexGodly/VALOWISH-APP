@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/catalog.dart';
 import '../data/store_prefs.dart';
@@ -21,7 +22,12 @@ class RevealCard extends StatefulWidget {
     this.night = false,
     this.label = 'TAP TO REVEAL',
     this.minHeight = 170,
+    this.queue,
   });
+
+  /// The store's cards in order, for one-by-one reveal: only the first card
+  /// still face down can be opened.
+  final List<String>? queue;
 
   final double minHeight;
 
@@ -50,6 +56,7 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
   void _open() {
     if (_c.isAnimating) return;
     final p = StorePrefs.instance;
+    if (p.on('reveal.sound')) SystemSound.play(SystemSoundType.click);
     if (!p.on('reveal.effects')) {
       p.reveal(widget.scope, [widget.cardKey]);
       return;
@@ -69,6 +76,15 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
         if (p.isRevealed(widget.scope, widget.cardKey)) return widget.child;
         final tier = p.on('reveal.hideTier') ? null : widget.item.editionInfo;
         final glow = tier == null ? (widget.night ? VColors.violet : VColors.red) : itemColor(widget.item);
+        final q = widget.queue;
+        final waiting = p.on('reveal.oneByOne') && q != null && q.takeWhile((k) => k != widget.cardKey).any((k) => !p.isRevealed(widget.scope, k));
+        if (waiting) return Opacity(opacity: 0.55, child: IgnorePointer(child: _back(glow, tier?.name ?? '', label: 'NEXT')));
+        if (p.revealMode(widget.night ? 'night' : 'daily') == 'scratch') {
+          return _Scratch(color: glow, night: widget.night, onDone: () {
+            if (p.on('reveal.sound')) SystemSound.play(SystemSoundType.click);
+            p.reveal(widget.scope, [widget.cardKey]);
+          }, child: widget.child);
+        }
         return AnimatedBuilder(
           animation: _c,
           builder: (context, _) {
@@ -108,7 +124,7 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
     );
   }
 
-  Widget _back(Color glow, String tierName) {
+  Widget _back(Color glow, String tierName, {String? label}) {
     final sky = widget.night ? const [Color(0xFF3A1F5C), Color(0xFF120B22)] : const [Color(0xFF2A1F2E), Color(0xFF0F1419)];
     return GestureDetector(
       onTap: _open,
@@ -144,7 +160,7 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
                   child: Icon(widget.night ? Icons.nightlight_round : Icons.auto_awesome, color: glow, size: 26),
                 ),
                 const SizedBox(height: 10),
-                Text(widget.label, style: VText.m(10, color: VColors.text, spacing: 1.2)),
+                Text(label ?? widget.label, style: VText.m(10, color: VColors.text, spacing: 1.2)),
                 if (tierName.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(tierName.toUpperCase(), style: VText.m(9, color: glow)),
@@ -160,3 +176,83 @@ class _RevealCardState extends State<RevealCard> with SingleTickerProviderStateM
 
 /// "Reveal all" for a store: turns every card over at once.
 void revealAll(String scope, Iterable<String> cards) => StorePrefs.instance.reveal(scope, cards);
+
+/// Scratch to reveal: rub the cover off; past half of it the card opens.
+class _Scratch extends StatefulWidget {
+  const _Scratch({required this.color, required this.night, required this.onDone, required this.child});
+  final Color color;
+  final bool night;
+  final VoidCallback onDone;
+  final Widget child;
+  @override
+  State<_Scratch> createState() => _ScratchState();
+}
+
+class _ScratchState extends State<_Scratch> {
+  final List<Offset> _points = [];
+  final Set<int> _cells = {};
+  static const _grid = 12;
+  bool _done = false;
+
+  void _rub(Offset p, Size size) {
+    if (_done) return;
+    setState(() => _points.add(p));
+    final cx = (p.dx / size.width * _grid).floor(), cy = (p.dy / size.height * _grid).floor();
+    for (var dx = -1; dx <= 1; dx++) {
+      for (var dy = -1; dy <= 1; dy++) {
+        final x = cx + dx, y = cy + dy;
+        if (x >= 0 && y >= 0 && x < _grid && y < _grid) _cells.add(y * _grid + x);
+      }
+    }
+    if (_cells.length >= _grid * _grid * 0.5) {
+      _done = true;
+      widget.onDone();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(children: [
+      widget.child,
+      Positioned.fill(
+        child: GestureDetector(
+          onPanStart: (d) => _rub(d.localPosition, context.size ?? const Size(200, 200)),
+          onPanUpdate: (d) => _rub(d.localPosition, context.size ?? const Size(200, 200)),
+          child: CustomPaint(painter: _CoverPainter(_points, widget.color, widget.night)),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _CoverPainter extends CustomPainter {
+  _CoverPainter(this.points, this.color, this.night);
+  final List<Offset> points;
+  final Color color;
+  final bool night;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.saveLayer(r, Paint());
+    canvas.drawRect(r, Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: night ? const [Color(0xFF3A1F5C), Color(0xFF120B22)] : [Color.lerp(color, Colors.black, 0.45)!, const Color(0xFF0F1419)],
+      ).createShader(r));
+    final tp = TextPainter(text: TextSpan(text: 'SCRATCH', style: VText.m(11, color: Colors.white70, spacing: 2)), textDirection: TextDirection.ltr)..layout();
+    tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+    final clear = Paint()
+      ..blendMode = BlendMode.clear
+      ..strokeWidth = 34
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < points.length; i++) {
+      canvas.drawCircle(points[i], 17, clear);
+      if (i > 0 && (points[i] - points[i - 1]).distance < 60) canvas.drawLine(points[i - 1], points[i], clear);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CoverPainter old) => true;
+}

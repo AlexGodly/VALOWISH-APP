@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -314,6 +315,7 @@ class CalcSettings {
   void save(AppData d) {
     final prefs = asMap(d.db['preferences']);
     prefs['vpCalc'] = {
+      ...asMap(prefs['vpCalc']),
       'template': template,
       'currency': currency,
       'packs': [for (final p in packs) p.toJson()],
@@ -322,6 +324,27 @@ class CalcSettings {
     d.db['preferences'] = prefs;
     d.save();
   }
+}
+
+/// Saved calculations (newest first, up to 30) and your own price templates,
+/// both kept in preferences.vpCalc so they sync with the website.
+List<Map<String, dynamic>> calcHistory(AppData d) => [for (final h in asList(asMap(asMap(d.db['preferences'])['vpCalc'])['history'])) if (h is Map) Map<String, dynamic>.from(h)];
+List<Map<String, dynamic>> calcMyTemplates(AppData d) => [for (final h in asList(asMap(asMap(d.db['preferences'])['vpCalc'])['myTemplates'])) if (h is Map) Map<String, dynamic>.from(h)];
+void _putCalc(AppData d, String key, Object value) {
+  final prefs = asMap(d.db['preferences']);
+  prefs['vpCalc'] = {...asMap(prefs['vpCalc']), key: value};
+  d.db['preferences'] = prefs;
+  d.save();
+}
+
+/// The text a result is shared or copied as.
+String planText(PackPlan p, CalcSettings cfg, List<VpPack> packs, int need) {
+  final lines = <String>['VALOWISH VP calculator', 'Need ${fmt(need)} VP → pay ${_money(p.price, cfg.currency)} for ${fmt(p.vp)} VP'];
+  for (final e in (p.counts.entries.toList()..sort((a, b) => cfg.packs[b.key].vp.compareTo(cfg.packs[a.key].vp)))) {
+    lines.add('${e.value} × ${fmt(cfg.packs[e.key].vp)} VP · ${_money(packs[e.key].price * e.value, cfg.currency)}');
+  }
+  lines.add('${fmt(math.max(0, p.vp - need))} VP left over');
+  return lines.join('\n');
 }
 
 /// One way to buy: how many of each pack.
@@ -409,7 +432,7 @@ class _VpCalculatorState extends State<VpCalculator> {
   final TextEditingController rpNeed = TextEditingController();
   num discount = 0;
   int result = 0;
-  bool useRpZero = false, useVpZero = false;
+  bool useRpZero = false, useVpZero = false, historyAll = false;
 
   num _parse(String v) {
     // Advanced input: "1775+2175*2-500".
@@ -443,6 +466,34 @@ class _VpCalculatorState extends State<VpCalculator> {
         final left = p.vp - need;
         return Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              TextButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: planText(p, cfg, packs, need)));
+                  showAppToast('Result copied: paste it anywhere to share');
+                },
+                icon: const Icon(Icons.ios_share, size: 16),
+                label: const Text('SHARE'),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  final h = calcHistory(d)..insert(0, {
+                    'at': DateTime.now().toUtc().toIso8601String(),
+                    'mode': mode,
+                    'input': amount.text.trim(),
+                    'discount': discount,
+                    'need': need,
+                    'vp': p.vp,
+                    'price': p.price,
+                    'currency': cur,
+                  });
+                  _putCalc(d, 'history', h.take(30).toList());
+                  showAppToast('Saved to history');
+                },
+                icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+                label: const Text('SAVE'),
+              ),
+            ]),
             Row(children: [
               Expanded(child: Text(_money(p.price, cur), style: VText.d(30, color: VColors.gold, weight: FontWeight.w900))),
               CurrencyAmount(Currency.vp, p.vp, size: 18),
@@ -570,6 +621,29 @@ class _VpCalculatorState extends State<VpCalculator> {
         ]),
         const SizedBox(height: 10),
         ...children,
+        if (calcHistory(d).isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Row(children: [
+            const Expanded(child: Eyebrow('HISTORY')),
+            TextButton(onPressed: () => _putCalc(d, 'history', const []), child: const Text('CLEAR')),
+          ]),
+          for (final (i, h) in calcHistory(d).take(historyAll ? 30 : 5).indexed)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(h['mode'] == 'budget' ? Icons.account_balance_wallet_outlined : Icons.calculate_outlined, color: VColors.muted),
+              title: Text('${h['mode'] == 'budget' ? 'Budget ${h['input']}' : 'Need ${fmt(h['need'] as num? ?? 0)} VP'} → ${_money(h['price'] as num? ?? 0, '${h['currency'] ?? ''}')} for ${fmt(h['vp'] as num? ?? 0)} VP'),
+              subtitle: Text('${'${h['at'] ?? ''}'.split('T').first}${(h['discount'] as num? ?? 0) > 0 ? ' · ${h['discount']}% off' : ''}', style: VText.m(10)),
+              onTap: () => setState(() {
+                mode = h['mode'] == 'budget' ? 'budget' : 'need';
+                amount.text = '${h['input'] ?? h['need'] ?? ''}';
+                discount = h['discount'] as num? ?? 0;
+              }),
+              trailing: IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => _putCalc(d, 'history', calcHistory(d)..removeAt(i))),
+            ),
+          if (calcHistory(d).length > 5)
+            TextButton(onPressed: () => setState(() => historyAll = !historyAll), child: Text(historyAll ? 'SHOW LESS' : 'SHOW ALL ${calcHistory(d).length}')),
+        ],
         const SizedBox(height: 18),
         Eyebrow('VP PRICES · ${cfg.template} · $cur'),
         const SizedBox(height: 4),
@@ -617,6 +691,47 @@ class _VpCalculatorState extends State<VpCalculator> {
                     set(() => cfg.template = 'custom');
                     cfg.save(d);
                   }),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  const Expanded(child: Eyebrow('MY TEMPLATES')),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final name = await askText(c, title: 'SAVE THESE PRICES AS', hint: 'e.g. Turkey (Eneba)');
+                      if (name == null || name.trim().isEmpty) return;
+                      _putCalc(d, 'myTemplates', [
+                        ...calcMyTemplates(d).where((t) => t['name'] != name.trim()),
+                        {'name': name.trim(), 'currency': cfg.currency, 'packs': [for (final p in cfg.packs) p.toJson()]},
+                      ]);
+                      set(() {});
+                    },
+                    icon: const Icon(Icons.save_outlined, size: 16),
+                    label: const Text('SAVE CURRENT'),
+                  ),
+                ]),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final t in calcMyTemplates(d))
+                    InputChip(
+                      label: Text('${t['name']} · ${t['currency']}'),
+                      selected: cfg.template == 'my:${t['name']}',
+                      onPressed: () {
+                        set(() {
+                          cfg.template = 'my:${t['name']}';
+                          cfg.currency = '${t['currency'] ?? cfg.currency}';
+                          cfg.packs = [
+                            for (final p in asList(t['packs']))
+                              if (p is Map && p['vp'] is num && p['price'] is num) VpPack((p['vp'] as num).toInt(), p['price'] as num),
+                          ];
+                          if (cfg.packs.isEmpty) cfg.packs = [...vpTemplates['NA']!.$2];
+                        });
+                        cfg.save(d);
+                      },
+                      onDeleted: () {
+                        _putCalc(d, 'myTemplates', calcMyTemplates(d).where((x) => x['name'] != t['name']).toList());
+                        set(() {});
+                      },
+                    ),
+                  if (calcMyTemplates(d).isEmpty) const Muted('Save your own pack prices (for example a gift card shop) to switch back to them in one tap.', size: 11),
                 ]),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -698,7 +813,9 @@ class _VpCalculatorState extends State<VpCalculator> {
                   ]),
                 const SizedBox(height: 10),
                 OutlinedButton(onPressed: () {
-                  final prefs = asMap(d.db['preferences'])..remove('vpCalc');
+                  final prefs = asMap(d.db['preferences']);
+                  final old = asMap(prefs['vpCalc']);
+                  prefs['vpCalc'] = {if (old['history'] != null) 'history': old['history'], if (old['myTemplates'] != null) 'myTemplates': old['myTemplates']};
                   d.db['preferences'] = prefs;
                   d.save();
                   Navigator.pop(c);
@@ -729,6 +846,18 @@ class _MonthlyTabState extends State<_MonthlyTab> {
   Set<String>? picked; // unsaved selection
   String query = '';
   bool selectedOnly = false;
+  String cur = 'VP'; // shown currency
+  String view = 'plan'; // plan · history
+  String histFilter = 'all'; // all · planned · confirmed
+  Map<String, num>? rates;
+
+  @override
+  void initState() {
+    super.initState();
+    Rates.get().then((r) {
+      if (mounted) setState(() => rates = r);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -746,6 +875,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
       }
       // Confirmed spending: purchases recorded or detected this month.
       num confirmed = 0;
+      final confirmedList = <Map<String, dynamic>>[];
       final seen = <String>{};
       final detected = d.isRiotProfile ? s.riot.detectedFor(d.profileId) : const <Map<String, dynamic>>[];
       for (final p in [...d.purchases, ...detected]) {
@@ -754,6 +884,17 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         if (!seen.add('${p['itemId']}')) continue;
         if ('${p['currency'] ?? 'VP'}' != 'VP' && p['currency'] != null) continue;
         confirmed += (p['price'] as num?) ?? 0;
+        confirmedList.add(p);
+      }
+      final cfg = CalcSettings.of(d);
+      final perVp = cfg.packs.map((p) => p.price / p.vp).reduce(math.min);
+      final alertOn = asMap(d.db['preferences'])['monthAlert'] == true;
+      String money(num vp) {
+        if (cur == 'VP') return vpText(vp);
+        final inCfg = vp * perVp;
+        if (cur == cfg.currency) return '≈ ${_money(inCfg, cur)}';
+        final x = rates == null ? null : Rates.convert(rates!, inCfg, cfg.currency, cur);
+        return x == null ? '…' : '≈ ${_money(x, cur)}';
       }
       final balance = _balance(s);
       final extra = math.max(0, planned - balance);
@@ -769,6 +910,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         final next = [for (final p in plans) if (p['month'] != key) p, {...plan, 'items': sel.toList()}];
         d.setRecords('monthPlans', next, 'Monthly plan saved');
         setState(() => picked = null);
+        if (alertOn && budget > 0 && remaining < 0) showAppToast('This plan is ${fmt(-remaining)} VP over your monthly budget');
       }
 
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
@@ -776,19 +918,46 @@ class _MonthlyTabState extends State<_MonthlyTab> {
           IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => setState(() { month = DateTime(month.year, month.month - 1); picked = null; })),
           Expanded(child: Text('${_monthNames[month.month - 1]} 1 – ${_monthNames[month.month - 1]} $lastDay ${month.year}', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900))),
           IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => setState(() { month = DateTime(month.year, month.month + 1); picked = null; })),
+          IconButton(
+            tooltip: 'Budget settings',
+            icon: Icon(alertOn ? Icons.notifications_active_outlined : Icons.notifications_none),
+            onPressed: () {
+              final prefs = asMap(d.db['preferences']);
+              prefs['monthAlert'] = !alertOn;
+              d.db['preferences'] = prefs;
+              d.save();
+              showAppToast(!alertOn ? 'Over-budget alert on' : 'Over-budget alert off');
+            },
+          ),
         ]),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final c in {'VP', cfg.currency, 'USD', 'EUR'})
+              Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(c), selected: cur == c, onSelected: (_) => setState(() => cur = c))),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        if (alertOn && budget > 0 && remaining < 0) ...[
+          Panel(accent: VColors.red, child: Row(children: [
+            const Icon(Icons.warning_amber_rounded, color: VColors.red),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Over budget by ${money(-remaining)} this month.', style: VText.b(13, weight: FontWeight.w700))),
+          ])),
+          const SizedBox(height: 8),
+        ],
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: StatTile(vpText(extra), 'ADDITIONAL VP NEEDED')),
+              Expanded(child: StatTile(money(extra), 'ADDITIONAL VP NEEDED')),
               const SizedBox(width: 8),
-              Expanded(child: StatTile(vpText(planned), 'PLANNED')),
+              Expanded(child: StatTile(money(planned), 'PLANNED')),
             ]),
             const SizedBox(height: 8),
             Row(children: [
-              Expanded(child: StatTile(vpText(confirmed), 'CONFIRMED SPENDING')),
+              Expanded(child: StatTile(money(confirmed), 'CONFIRMED SPENDING')),
               const SizedBox(width: 8),
-              Expanded(child: StatTile(budget <= 0 ? 'NO BUDGET' : vpText(remaining), remaining < 0 && budget > 0 ? 'OVER BUDGET' : 'BUDGET LEFT')),
+              Expanded(child: StatTile(budget <= 0 ? 'NO BUDGET' : money(remaining), remaining < 0 && budget > 0 ? 'OVER BUDGET' : 'BUDGET LEFT')),
             ]),
             const SizedBox(height: 8),
             ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: used, minHeight: 8, color: remaining < 0 ? VColors.red : VColors.green, backgroundColor: VColors.line)),
@@ -814,6 +983,40 @@ class _MonthlyTabState extends State<_MonthlyTab> {
           ]),
         ),
         const SizedBox(height: 12),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: const [ButtonSegment(value: 'plan', label: Text('SKINS')), ButtonSegment(value: 'history', label: Text('HISTORY'))],
+          selected: {view},
+          onSelectionChanged: (v) => setState(() => view = v.first),
+        ),
+        const SizedBox(height: 8),
+        if (view == 'history') ...[
+          Wrap(spacing: 6, children: [
+            for (final f in const [('all', 'All'), ('planned', 'Planned'), ('confirmed', 'Confirmed spending')])
+              ChoiceChip(label: Text(f.$2), selected: histFilter == f.$1, onSelected: (_) => setState(() => histFilter = f.$1)),
+          ]),
+          if (histFilter != 'confirmed')
+            for (final id in sel.where((x) => !d.owns(x)))
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: SizedBox(width: 60, child: Art(s.catalog.item(id), height: 24)),
+                title: Text(s.catalog.item(id).name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('PLANNED', style: VText.m(10, color: VColors.gold)),
+                trailing: Text(money(priceOf(d, s.catalog.item(id)) ?? 0), style: VText.m(12, color: VColors.text)),
+              ),
+          if (histFilter != 'planned')
+            for (final p in confirmedList)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: SizedBox(width: 60, child: Art(s.catalog.item('${p['itemId']}'), height: 24)),
+                title: Text(s.catalog.item('${p['itemId']}').name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('CONFIRMED · ${'${p['date'] ?? ''}'.split('T').first}', style: VText.m(10, color: VColors.green)),
+                trailing: Text(money((p['price'] as num?) ?? 0), style: VText.m(12, color: VColors.text)),
+              ),
+          if (sel.isEmpty && confirmedList.isEmpty) const Muted('Nothing planned or bought this month yet.'),
+        ] else ...[
         Row(children: [
           Text('SKINS TO PLAN FOR', style: VText.d(18, weight: FontWeight.w900)),
           const Spacer(),
@@ -842,6 +1045,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
             TextButton(onPressed: () => setState(() => picked = null), child: const Text('UNDO')),
             FilledButton(onPressed: save, child: Text('SAVE PLAN (${sel.length})')),
           ])),
+        ],
         ],
       ]);
     });
@@ -1032,8 +1236,7 @@ class _MoneySpentTab extends StatefulWidget {
   State<_MoneySpentTab> createState() => _MoneySpentTabState();
 }
 
-class _MoneySpentTabState extends State<_MoneySpentTab> {
-  Map<String, num>? rates;
+class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
   String show = '';
 
   @override
@@ -1132,6 +1335,8 @@ class _MoneySpentTabState extends State<_MoneySpentTab> {
             ],
           ]),
         ),
+        if (rates != null) ..._accounts(d, target),
+        if (rates != null && vp > 0 && converted > 0) ..._purchaseValues(s, d, converted / vp, target),
         const SizedBox(height: 10),
         FilledButton.icon(onPressed: () => _add(d, cfg), icon: const Icon(Icons.add), label: const Text('LOG A TOP-UP')),
         const SizedBox(height: 6),
@@ -1152,6 +1357,74 @@ class _MoneySpentTabState extends State<_MoneySpentTab> {
           ),
       ]);
     });
+  }
+}
+
+mixin _SpentExtras on State<_MoneySpentTab> {
+  Map<String, num>? rates;
+  bool showAllValues = false;
+
+  /// Totals for every profile (each Riot account keeps its own top-ups).
+  List<Widget> _accounts(AppData d, String target) {
+    final rows = <(String, num, num)>[];
+    void add(String name, Object? data) {
+      num money = 0, vp = 0;
+      for (final t in asList(asMap(data)['topups'])) {
+        if (t is! Map) continue;
+        money += Rates.convert(rates!, (t['amount'] as num?) ?? 0, '${t['currency']}', target) ?? 0;
+        vp += (t['vp'] as num?) ?? 0;
+      }
+      if (money > 0 || vp > 0) rows.add((name, money, vp));
+    }
+    final root = Map<String, dynamic>.from(d.root)..remove('riotProfiles');
+    add('VALOWISH profile', root);
+    for (final e in d.riotProfiles.entries) {
+      add('${asMap(e.value)['riotId'] ?? 'Riot account'}', asMap(e.value)['data']);
+    }
+    if (rows.length < 2) return const [];
+    final all = rows.fold<num>(0, (a, r) => a + r.$2);
+    return [
+      const SizedBox(height: 10),
+      const Eyebrow('PER ACCOUNT'),
+      for (final r in rows)
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.person_outline, color: VColors.muted),
+          title: Text(r.$1),
+          subtitle: Text('${fmt(r.$3)} VP${r.$3 > 0 ? ' · ${(r.$2 / r.$3 * 1000).toStringAsFixed(2)} $target per 1,000 VP' : ''}', style: VText.m(10)),
+          trailing: Text(_money(r.$2, target), style: VText.d(16, color: VColors.gold, weight: FontWeight.w800)),
+        ),
+      Muted('All accounts: ${_money(all, target)}', size: 11),
+    ];
+  }
+
+  /// What each recorded purchase cost in real money, at your average price per VP.
+  List<Widget> _purchaseValues(AppScope s, AppData d, num perVp, String target) {
+    final detected = d.isRiotProfile ? s.riot.detectedFor(d.profileId) : const <Map<String, dynamic>>[];
+    final seen = <String>{};
+    final list = [
+      for (final p in [...d.purchases, ...detected])
+        if ((p['price'] as num? ?? 0) > 0 && ('${p['currency'] ?? 'VP'}' == 'VP') && seen.add('${p['itemId']}')) p,
+    ]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
+    if (list.isEmpty) return const [];
+    final total = list.fold<num>(0, (a, p) => a + (p['price'] as num));
+    return [
+      const SizedBox(height: 10),
+      Eyebrow('YOUR PURCHASES IN MONEY · ${_money(total * perVp, target)}'),
+      for (final p in list.take(showAllValues ? list.length : 6))
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: SizedBox(width: 60, child: Art(s.catalog.item('${p['itemId']}'), height: 24)),
+          title: Text(s.catalog.item('${p['itemId']}').name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${fmt(p['price'] as num)} VP · ${'${p['date'] ?? ''}'.split('T').first}', style: VText.m(10)),
+          trailing: Text('≈ ${_money((p['price'] as num) * perVp, target)}', style: VText.m(12, color: VColors.text)),
+        ),
+      if (list.length > 6)
+        TextButton(onPressed: () => setState(() => showAllValues = !showAllValues), child: Text(showAllValues ? 'SHOW LESS' : 'SHOW ALL ${list.length}')),
+      const Muted('At your average price per VP from the top-ups above.', size: 11),
+    ];
   }
 }
 

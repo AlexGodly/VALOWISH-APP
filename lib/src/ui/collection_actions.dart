@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
@@ -291,6 +292,18 @@ Future<void> showItemActions(BuildContext context, Item it) {
             if (it.kind == 'skins') row(Icons.compare_arrows, 'Compare with…', () async {
               final other = await pickItems(context, title: 'COMPARE WITH', kinds: const ['skins'], max: 2);
               if (other != null && other.isNotEmpty && context.mounted) openCompare(context, [it.id, ...other]);
+            }),
+            row(Icons.sell_outlined, 'Set my price…', () async {
+              final cur = asMap(d.db['prices'])[it.id];
+              final v = await askText(context, title: 'MY PRICE FOR ${it.name.toUpperCase()}', initial: cur == null ? '' : '$cur', number: true, hint: 'VP · leave empty for the real price');
+              if (v == null) return;
+              final n = num.tryParse(v.replaceAll(',', '').trim());
+              d.setCustomPrice(it.id, n == null || n < 0 ? null : n);
+              showAppToast(n == null ? 'Back to the real price' : 'Price set to ${fmt(n)} VP');
+            }),
+            row(Icons.ios_share, 'Share', () {
+              Clipboard.setData(ClipboardData(text: '${it.name}${it.edition.isEmpty ? '' : ' · ${it.edition}'} · ${priceLabel(d, it)}'));
+              showAppToast('Copied: paste it anywhere to share');
             }),
           ]),
         ),

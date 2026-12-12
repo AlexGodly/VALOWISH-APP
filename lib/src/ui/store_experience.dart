@@ -42,15 +42,16 @@ class StoreExperienceScreen extends StatelessWidget {
           Widget reveal(String store, String title, IconData icon) => ListTile(
                 leading: Icon(icon, color: VColors.red),
                 title: Text(title),
-                subtitle: Text(p.revealFor(store) ? 'Tap to reveal' : 'Already revealed', style: VText.b(12, color: VColors.muted)),
+                subtitle: Text(switch (p.revealMode(store)) { 'tap' => 'Tap to reveal', 'scratch' => 'Scratch to reveal (half the card opens it)', _ => 'Already revealed' }, style: VText.b(12, color: VColors.muted)),
                 trailing: SegmentedButton<String>(
                   showSelectedIcon: false,
                   style: const ButtonStyle(visualDensity: VisualDensity.compact),
                   segments: const [
                     ButtonSegment(value: 'tap', label: Text('TAP')),
+                    ButtonSegment(value: 'scratch', label: Text('SCRATCH')),
                     ButtonSegment(value: 'off', label: Text('OPEN')),
                   ],
-                  selected: {p.revealFor(store) ? 'tap' : 'off'},
+                  selected: {p.revealMode(store)},
                   onSelectionChanged: (v) {
                     if (p.on('reveal.same')) {
                       p.put('reveal.daily', v.first);
@@ -73,6 +74,16 @@ class StoreExperienceScreen extends StatelessWidget {
             ],
             sw('reveal.effects', 'Reveal animation', icon: Icons.auto_awesome, sub: 'The lift, turn and flash, like the game\'s Night Market.'),
             sw('reveal.hideTier', 'Hide the tier before reveal', icon: Icons.lock_outline, sub: 'Face-down cards don\'t show their edition colour.'),
+            sw('reveal.oneByOne', 'One by one', icon: Icons.filter_1, sub: 'Cards open in order: the next one unlocks when the one before it is revealed.'),
+            sw('reveal.sound', 'Reveal sound', icon: Icons.volume_up_outlined, sub: 'A click when a card turns over.'),
+            ListTile(
+              leading: const Icon(Icons.lightbulb_outline, color: VColors.red),
+              title: const Text('Show the reveal tip again'),
+              onTap: () {
+                p.put('tip.reveal', true);
+                toast(context, 'The tip shows next time your store opens face down.');
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.replay, color: VColors.red),
               title: const Text('Hide all cards again'),
@@ -86,11 +97,43 @@ class StoreExperienceScreen extends StatelessWidget {
             sw('store.total', 'Total price of the Daily Store', icon: Icons.functions),
             sw('own.balance', 'Balance preview', icon: Icons.account_balance_wallet_outlined, sub: 'Under each offer: your balance after buying it, or the amount you still need. Nothing is bought.'),
             sw('own.marks', 'Show owned items', icon: Icons.check_circle_outline, sub: 'Check marks on skins you already own in the Daily Store.'),
+            sw('own.chromas', 'Show variant colours', icon: Icons.palette_outlined, sub: 'The colour swatches of each offer\'s variants under the card.'),
+            sw('own.bundleExcl', 'Bundle price without owned items', icon: Icons.inventory_2_outlined, sub: 'What a bundle costs you when you already own some of it.'),
+            head('TOP BAR CURRENCIES'),
+            Builder(builder: (context) {
+              final order = p.get<String>('wallet.order').split(',').where((x) => const ['vp', 'rp', 'kc'].contains(x)).toList();
+              for (final x in const ['vp', 'rp', 'kc']) {
+                if (!order.contains(x)) order.add(x);
+              }
+              const names = {'vp': 'VALORANT Points', 'rp': 'Radianite Points', 'kc': 'Kingdom Credits'};
+              void move(int i, int by) {
+                final j = i + by;
+                if (j < 0 || j >= order.length) return;
+                final t = order[i];
+                order[i] = order[j];
+                order[j] = t;
+                p.put('wallet.order', order.join(','));
+              }
+              return Column(children: [
+                for (final (i, x) in order.indexed)
+                  ListTile(
+                    dense: true,
+                    leading: Text('${i + 1}', style: VText.d(18, color: VColors.red)),
+                    title: Text(names[x]!),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(tooltip: 'Up', icon: const Icon(Icons.arrow_upward, size: 18), onPressed: i == 0 ? null : () => move(i, -1)),
+                      IconButton(tooltip: 'Down', icon: const Icon(Icons.arrow_downward, size: 18), onPressed: i == order.length - 1 ? null : () => move(i, 1)),
+                    ]),
+                  ),
+              ]);
+            }),
             head('SHARE PICTURE'),
             const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: ImageOptions()),
             head('WISHLIST'),
             sw('wish.highlight', 'Highlight wishes in the store', icon: Icons.favorite_border),
             sw('wish.lastSeen', 'Show how often an offer was in your store', icon: Icons.history, sub: 'From your Shop History: seen N times, last time.'),
+            sw('wish.daysWaited', 'Show days waited', icon: Icons.hourglass_bottom, sub: 'How long ago you wished for an offer.'),
+            sw('wish.askBought', 'Ask if I bought it', icon: Icons.help_outline, sub: 'When a wished skin leaves your store, VALOWISH asks once whether you bought it.'),
           ]);
         },
       ),
