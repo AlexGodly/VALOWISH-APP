@@ -27,6 +27,7 @@ class ShopHistoryScreen extends StatefulWidget {
 class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
   late DateTime month;
   late String selected;
+  bool list = false;
 
   @override
   void initState() {
@@ -43,7 +44,13 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
       builder: (context, _) => Live(builder: (context, s) {
         final a = riotLive(s) ? s.riot.active : null;
         return Scaffold(
-          appBar: AppBar(title: const Text('SHOP HISTORY')),
+          appBar: AppBar(title: const Text('SHOP HISTORY'), actions: [
+            IconButton(
+              tooltip: list ? 'Calendar' : 'List of days',
+              icon: Icon(list ? Icons.calendar_month : Icons.view_list),
+              onPressed: () => setState(() => list = !list),
+            ),
+          ]),
           body: a == null
               ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Shop History is kept per Riot account. Switch to a Riot profile to see it.')))
               : _body(context, s, a.puuid, a.riotId),
@@ -54,6 +61,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
 
   Widget _body(BuildContext context, AppScope s, String puuid, String riotId) {
     ShopHistory.instance.load(puuid);
+    if (list) return _list(context, s, puuid);
     final h = ShopHistory.instance;
     final days = {for (final d in h.days(puuid)) d.date: d};
     final wish = s.data.wishlist.toSet();
@@ -184,6 +192,60 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> {
         ...dayPart,
       ],
     ]);
+  }
+
+  /// Every recorded day, newest first, with its offers in one row.
+  Widget _list(BuildContext context, AppScope s, String puuid) {
+    final days = ShopHistory.instance.days(puuid);
+    final wish = s.data.wishlist.toSet();
+    if (days.isEmpty) return const Center(child: Muted('No store recorded yet for this account.'));
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 40),
+      itemCount: days.length,
+      itemBuilder: (context, i) {
+        final day = days[i];
+        final hit = day.daily.any(wish.contains);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: InkWell(
+            onTap: () => setState(() {
+              selected = day.date;
+              final d = DateTime.parse(day.date);
+              month = DateTime.utc(d.year, d.month);
+              list = false;
+            }),
+            child: Panel(
+              accent: hit ? VColors.red : null,
+              padding: const EdgeInsets.all(8),
+              child: Row(children: [
+                SizedBox(width: 92, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(niceDay(day.date).toUpperCase(), style: VText.m(10, color: VColors.text)),
+                  if (day.night.isNotEmpty) Text('NIGHT MARKET', style: VText.m(8, color: VColors.violet)),
+                  if (hit) Text('WISHLIST', style: VText.m(8, color: VColors.red)),
+                ])),
+                for (final id in day.daily.take(4))
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Tooltip(
+                        message: s.catalog.item(id).name,
+                        child: Container(
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: VColors.panel2,
+                            border: Border.all(color: wish.contains(id) ? VColors.red : itemColor(s.catalog.item(id)).withValues(alpha: 0.5)),
+                          ),
+                          child: Art(s.catalog.item(id), height: 30),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _offers(BuildContext context, AppScope s, String puuid, List<String> ids, String date, {bool night = false}) {

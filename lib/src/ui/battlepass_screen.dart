@@ -462,8 +462,16 @@ class _TopCard extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('$level', style: VText.d(56, weight: FontWeight.w900, height: 0.9)),
-              Padding(padding: const EdgeInsets.only(left: 6, bottom: 6), child: Text('/ $total', style: VText.d(24, color: VColors.muted))),
+              // The level inside a ring of four checkpoints, like the game's pass.
+              SizedBox(
+                width: 78,
+                height: 78,
+                child: CustomPaint(
+                  painter: _CheckpointRing(pct.toDouble()),
+                  child: Center(child: Text('$level', style: VText.d(34, weight: FontWeight.w900, height: 0.9))),
+                ),
+              ),
+              Padding(padding: const EdgeInsets.only(left: 8, bottom: 6), child: Text('/ $total', style: VText.d(24, color: VColors.muted))),
               const Spacer(),
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -488,6 +496,39 @@ class _TopCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Four arcs around the level: each one fills as you pass a quarter of the
+/// XP to the next level.
+class _CheckpointRing extends CustomPainter {
+  _CheckpointRing(this.pct);
+  final double pct;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTWH(4, 4, size.width - 8, size.height - 8);
+    const gap = 0.14;
+    const quarter = 3.14159265 / 2;
+    for (var i = 0; i < 4; i++) {
+      final start = -3.14159265 / 2 + i * quarter + gap / 2;
+      const sweep = quarter - gap;
+      final fill = ((pct - i * 0.25) / 0.25).clamp(0.0, 1.0);
+      canvas.drawArc(r, start, sweep, false, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round
+        ..color = VColors.line);
+      if (fill > 0) {
+        canvas.drawArc(r, start, sweep * fill, false, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round
+          ..color = fill >= 1 ? VColors.red : VColors.gold);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CheckpointRing old) => old.pct != pct;
 }
 
 /// How much XP a day finishes the pass before the act ends.
