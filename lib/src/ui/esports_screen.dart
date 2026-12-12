@@ -15,7 +15,9 @@ void openEsports(BuildContext context) => Navigator.of(context).push(MaterialPag
     ));
 
 class EsportsScreen extends StatefulWidget {
-  const EsportsScreen({super.key});
+  const EsportsScreen({super.key, this.embedded = false});
+  /// Shown as a Discover tab (no back button, the dock stays reachable).
+  final bool embedded;
   @override
   State<EsportsScreen> createState() => _EsportsScreenState();
 }
@@ -51,7 +53,7 @@ class _EsportsScreenState extends State<EsportsScreen> {
       final loading = kCompletionKinds.any((k) => s.catalog.kind(k.$1).isEmpty);
       final names = {for (final k in kCompletionKinds) k.$1: k.$2.toUpperCase()};
       return Scaffold(
-        appBar: AppBar(title: const Text('ESPORTS')),
+        appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('ESPORTS')),
         body: CustomScrollView(slivers: [
           SliverToBoxAdapter(
             child: Padding(

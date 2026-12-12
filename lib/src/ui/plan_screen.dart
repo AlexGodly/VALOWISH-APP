@@ -19,6 +19,7 @@ import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
 import 'collection_actions.dart';
 import 'insights.dart';
+import 'rank_row.dart';
 import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'profiles.dart';
@@ -115,6 +116,41 @@ class _PlanScreenState extends State<PlanScreen> {
   }
 }
 
+/// "+N VP added to your balance": what that costs in money, with a shortcut
+/// to the calculator. Used by the Priority plan and the Buying Simulator.
+class _AddedVp extends StatelessWidget {
+  const _AddedVp({required this.real, required this.simulated});
+  final num real, simulated;
+  @override
+  Widget build(BuildContext context) {
+    final d = AppScope.of(context).data;
+    final added = (simulated - real).ceil();
+    if (added <= 0) return const SizedBox.shrink();
+    final cfg = CalcSettings.of(d);
+    final best = packPlans(cfg.packs, added);
+    final perVp = cfg.packs.map((p) => p.price / p.vp).reduce(math.min);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: VColors.violet.withValues(alpha: 0.10), border: Border.all(color: VColors.violet.withValues(alpha: 0.5))),
+      child: Row(children: [
+        const Icon(Icons.add_card, color: VColors.violet),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('+${fmt(added)} VP ADDED TO YOUR ${fmt(real)} VP', style: VText.m(10, color: VColors.text)),
+          Text(best.isEmpty ? '≈ ${_money(added * perVp, cfg.currency)}' : 'You\'d pay ${_money(best.first.price, cfg.currency)} for ${fmt(best.first.vp)} VP in packs',
+              style: VText.b(14, weight: FontWeight.w800)),
+          Muted('≈ ${_money(added * perVp, cfg.currency)} at your best rate · prices from the calculator settings', size: 10),
+        ])),
+        FilledButton.tonalIcon(
+          onPressed: () => planJump.value = (tab: 'calc', need: added),
+          icon: const Icon(Icons.calculate_outlined, size: 16),
+          label: const Text('CALCULATE'),
+        ),
+      ]),
+    );
+  }
+}
+
 /// The balance a Riot profile really has, else the tracked VP.
 num _balance(AppScope s) {
   final w = s.data.isRiotProfile ? s.riot.walletFor(s.data.profileId) : null;
@@ -136,6 +172,8 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
   num? simVp;
   bool all = false;
   bool coveredOnly = true;
+  /// Off: only your Priority list. On: the rest of your Wishlist after it.
+  bool withWishlist = false;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +181,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
       final d = s.data;
       final real = _balance(s);
       final vp = simVp ?? real;
-      final targets = [...d.priority, ...d.wishlist.where((i) => !d.priority.contains(i))].where((i) => !i.contains(':') && !d.owns(i)).toList();
+      final targets = [...d.priority, if (withWishlist) ...d.wishlist.where((i) => !d.priority.contains(i))].where((i) => !i.contains(':') && !d.owns(i)).toList();
       final have = d.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
       num running = 0, total = 0;
       var covered = 0, unknown = 0;
@@ -198,6 +236,10 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
               for (final add in const [1000, 2500, 5000, 10000])
                 ActionChip(label: Text('+${fmt(add)}'), onPressed: () => setState(() => simVp = vp + add)),
             ]),
+            if (simVp != null && simVp! > real) ...[
+              const SizedBox(height: 10),
+              _AddedVp(real: real, simulated: simVp!),
+            ],
           ]),
         ),
         const SizedBox(height: 10),
@@ -215,15 +257,23 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
         ]),
         const SizedBox(height: 4),
         Row(children: [
-          Expanded(child: Muted('Order: Priority first, then the rest of your Wishlist. Tap a skin to open it.', size: 11)),
+          Expanded(child: Muted(withWishlist ? 'Your Priority list, then the rest of your Wishlist. Tap a skin to open it.' : 'Your Priority list, in order. Tap a skin to open it.', size: 11)),
           TextButton.icon(
             onPressed: total - vp > 0 ? () => planJump.value = (tab: 'calc', need: total - vp) : null,
             icon: const Icon(Icons.calculate_outlined, size: 16),
             label: const Text('VP TO ADD'),
           ),
         ]),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Add the rest of my Wishlist after Priority'),
+          subtitle: Text('${d.wishlist.where((i) => !i.contains(':') && !d.priority.contains(i) && !d.owns(i)).length} wished skins aren\'t in Priority', style: VText.m(10)),
+          value: withWishlist,
+          onChanged: (v) => setState(() => withWishlist = v),
+        ),
         const SizedBox(height: 6),
-        if (rows.isEmpty) const Muted('Add skins to your Wishlist or Priority in Collection.') else ...rows,
+        if (rows.isEmpty) Muted(withWishlist ? 'Add skins to your Wishlist or Priority in Collection.' : 'Your Priority list is empty. Add skins to it in Collection.') else ...rows,
         if (targets.length > 30)
           Center(child: TextButton(onPressed: () => setState(() => all = !all), child: Text(all ? 'SHOW THE TOP 30' : 'SHOW ALL ${targets.length}'))),
       ]);
@@ -231,7 +281,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
   }
 }
 
-/// One line: rank, full name with edition, price, covered tick. Tap opens the skin.
+/// One ranked skin: full rank, full name, full edition and price, covered tick. Tap opens the skin.
 class _PlanRow extends StatelessWidget {
   const _PlanRow({required this.rank, required this.item, required this.price, required this.ok, required this.running});
   final int rank;
@@ -240,36 +290,21 @@ class _PlanRow extends StatelessWidget {
   final bool ok;
   final num running;
   @override
-  Widget build(BuildContext context) {
-    final e = item.editionInfo;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: InkWell(
-        onTap: () => openSkin(context, item.id),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: VColors.panel,
-            border: Border(left: BorderSide(color: ok ? VColors.green : (e == null ? VColors.line : Color(e.color)), width: 3)),
-          ),
-          child: Row(children: [
-            SizedBox(width: 38, child: Text('#$rank', style: VText.d(15, color: VColors.red, weight: FontWeight.w900))),
-            SizedBox(width: 64, height: 26, child: Art(item, height: 26)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text.rich(TextSpan(children: [
-                TextSpan(text: item.name, style: VText.b(13, weight: FontWeight.w700)),
-                if (e != null) TextSpan(text: '  ${e.name.toUpperCase()}', style: VText.m(9, color: Color(e.color))),
-              ]), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            Text(price == null ? '?' : fmt(price!), style: VText.d(14, color: VColors.gold)),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: RankRow(
+          rank: rank,
+          item: item,
+          price: price == null ? 'PRICE UNKNOWN' : '${fmt(price!)} VP',
+          accent: ok ? VColors.green : null,
+          extra: ok ? 'covered' : '',
+          onTap: () => openSkin(context, item.id),
+          trailing: [
             const SizedBox(width: 6),
-            Icon(ok ? Icons.check_circle : Icons.radio_button_unchecked, size: 16, color: ok ? VColors.green : VColors.line),
-          ]),
+            Icon(ok ? Icons.check_circle : Icons.radio_button_unchecked, size: 18, color: ok ? VColors.green : VColors.line),
+          ],
         ),
-      ),
-    );
-  }
+      );
 }
 
 // ---------------------------------------------------------------- VP / RP calculator
@@ -1265,8 +1300,20 @@ class _SimulatorTab extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(child: StatTile(vpText(math.max(0, balance - total)), 'LEFT IF BOUGHT · $owned OWNED')),
         ]),
-        if (p['balanceOverride'] is num)
+        if (p['balanceOverride'] is num) ...[
+          const SizedBox(height: 8),
+          _AddedVp(real: _balance(s), simulated: balance),
           TextButton(onPressed: () => savePlans([for (final x in plans) x['id'] == p['id'] ? {...x, 'balanceOverride': null} : x], 'Using your balance'), child: const Text('USE MY REAL BALANCE')),
+        ],
+        if (total - balance > 0)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => planJump.value = (tab: 'calc', need: total - balance),
+              icon: const Icon(Icons.calculate_outlined, size: 16),
+              label: Text('CALCULATE ${fmt(total - balance)} VP'),
+            ),
+          ),
         const SizedBox(height: 8),
         Row(children: [
           Text('PURCHASE ORDER  ${items.length}', style: VText.d(18, weight: FontWeight.w900)),

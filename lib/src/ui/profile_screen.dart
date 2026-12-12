@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../data/catalog.dart' show editionNamed;
 import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
 import 'match_screen.dart';
@@ -116,6 +117,9 @@ class _PurchasesTab extends StatefulWidget {
 
 class _PurchasesTabState extends State<_PurchasesTab> {
   bool _checked = false;
+  String q = '', source = 'all', period = 'all', sort = 'newest';
+  final Set<String> kinds = {}, editions = {};
+  bool byMonth = true;
 
   @override
   Widget build(BuildContext context) {
@@ -139,9 +143,71 @@ class _PurchasesTabState extends State<_PurchasesTab> {
       if (!dup) rows.add((date: dt, r: r, fromRiot: true));
     }
     rows.sort((a, b) => b.date.compareTo(a.date));
-    num spent = 0;
-    for (final x in rows) {
-      if (x.r['currency'] != 'kc' && x.r['logged'] != true) spent += (x.r['price'] as num?) ?? 0;
+    // Filters.
+    final now = DateTime.now();
+    final query = q.toLowerCase();
+    final shown = rows.where((x) {
+      final it = s.catalog.item('${x.r['itemId']}');
+      if (source == 'riot' && !x.fromRiot) return false;
+      if (source == 'recorded' && x.fromRiot) return false;
+      if (kinds.isNotEmpty && !kinds.contains(it.kind)) return false;
+      if (editions.isNotEmpty && !editions.contains(it.editionInfo?.name ?? '')) return false;
+      final dt = x.date.toLocal();
+      if (period == 'month' && (dt.year != now.year || dt.month != now.month)) return false;
+      if (period == '30' && now.difference(dt).inDays > 30) return false;
+      if (period == 'year' && dt.year != now.year) return false;
+      if (period.startsWith('y:') && '${dt.year}' != period.substring(2)) return false;
+      if (query.isNotEmpty && !'${x.r['name'] ?? it.name} ${it.weapon}'.toLowerCase().contains(query)) return false;
+      return true;
+    }).toList();
+    num priceOfRow(({DateTime date, Map<String, dynamic> r, bool fromRiot}) x) => (x.r['price'] as num?) ?? -1;
+    String nameOf(({DateTime date, Map<String, dynamic> r, bool fromRiot}) x) => '${x.r['name'] ?? s.catalog.item('${x.r['itemId']}').name}';
+    switch (sort) {
+      case 'oldest':
+        shown.sort((a, b) => a.date.compareTo(b.date));
+      case 'price-desc':
+        shown.sort((a, b) => priceOfRow(b).compareTo(priceOfRow(a)));
+      case 'price-asc':
+        shown.sort((a, b) => priceOfRow(a).compareTo(priceOfRow(b)));
+      case 'name':
+        shown.sort((a, b) => nameOf(a).compareTo(nameOf(b)));
+      case 'edition':
+        shown.sort((a, b) => (s.catalog.item('${b.r['itemId']}').editionInfo?.rank ?? -1).compareTo(s.catalog.item('${a.r['itemId']}').editionInfo?.rank ?? -1));
+    }
+    num spent = 0, kc = 0;
+    for (final x in shown) {
+      if (x.r['logged'] == true) continue;
+      if (x.r['currency'] == 'kc') {
+        kc += (x.r['price'] as num?) ?? 0;
+      } else {
+        spent += (x.r['price'] as num?) ?? 0;
+      }
+    }
+    final years = {for (final x in rows) x.date.toLocal().year}.toList()..sort((a, b) => b.compareTo(a));
+    final kindsHere = {for (final x in rows) s.catalog.item('${x.r['itemId']}').kind}.where((k) => k.isNotEmpty).toList();
+    final editionsHere = {for (final x in rows) s.catalog.item('${x.r['itemId']}').editionInfo?.name}.whereType<String>().toList()
+      ..sort((a, b) => (editionNamed(a)?.rank ?? 0).compareTo(editionNamed(b)?.rank ?? 0));
+    final filtered = source != 'all' || period != 'all' || kinds.isNotEmpty || editions.isNotEmpty || q.isNotEmpty;
+    Widget chip(String label, bool on, VoidCallback tap) => Padding(
+          padding: const EdgeInsets.only(right: 6, bottom: 6),
+          child: FilterChip(label: Text(label), selected: on, showCheckmark: false, onSelected: (_) => setState(tap)),
+        );
+    final list = <Widget>[];
+    String? month;
+    for (final x in shown.take(300)) {
+      final m = '${x.date.toLocal().year}-${x.date.toLocal().month.toString().padLeft(2, '0')}';
+      if (byMonth && (sort == 'newest' || sort == 'oldest') && m != month) {
+        month = m;
+        final inMonth = shown.where((y) => '${y.date.toLocal().year}-${y.date.toLocal().month.toString().padLeft(2, '0')}' == m && y.r['currency'] != 'kc' && y.r['logged'] != true);
+        list.add(Padding(
+          padding: const EdgeInsets.fromLTRB(2, 10, 2, 6),
+          child: Row(children: [
+            Expanded(child: Text(_monthName(x.date.toLocal()), style: VText.d(16, weight: FontWeight.w900))),
+            Text(vpText(inMonth.fold<num>(0, (a, y) => a + ((y.r['price'] as num?) ?? 0))), style: VText.m(10, color: VColors.gold)),
+          ]),
+        ));
+      }
+      list.add(Padding(padding: const EdgeInsets.only(bottom: 6), child: _PurchaseRow(r: x.r, fromRiot: x.fromRiot, date: x.date)));
     }
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
       Row(children: [
@@ -151,7 +217,12 @@ class _PurchasesTabState extends State<_PurchasesTab> {
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : IconButton(tooltip: 'Check my Riot account', icon: const Icon(Icons.refresh, color: VColors.muted), onPressed: () => s.riot.checkPurchases(s.catalog)),
       ]),
-      Text('${rows.length} PURCHASE${rows.length == 1 ? '' : 'S'}${spent > 0 ? ' · ${vpText(spent)} SPENT' : ''}', style: VText.m(10)),
+      Text(
+        '${shown.length}${filtered ? ' OF ${rows.length}' : ''} PURCHASE${shown.length == 1 ? '' : 'S'}'
+        '${spent > 0 ? ' · ${vpText(spent)} SPENT' : ''}${kc > 0 ? ' · ${fmt(kc)} KC' : ''}'
+        '${shown.isNotEmpty && spent > 0 ? ' · ${vpText((spent / shown.where((x) => x.r['currency'] != 'kc').length.clamp(1, 1 << 30)).round())} AVERAGE' : ''}',
+        style: VText.m(10),
+      ),
       const SizedBox(height: 8),
       if (riot != null)
         Muted(s.riot.watching(riot.puuid)
@@ -160,10 +231,66 @@ class _PurchasesTabState extends State<_PurchasesTab> {
       else
         const Muted('Sign in with Riot and the things you buy in the game show up here by themselves. Purchases you confirm in the Daily Store show up too.', size: 11),
       const SizedBox(height: 10),
-      if (rows.isEmpty) const Muted('No purchases yet.'),
-      for (final x in rows.take(200)) Padding(padding: const EdgeInsets.only(bottom: 6), child: _PurchaseRow(r: x.r, fromRiot: x.fromRiot, date: x.date)),
+      if (rows.isNotEmpty) ...[
+        TextField(
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search purchases', isDense: true),
+          onChanged: (v) => setState(() => q = v.trim()),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final p in [('all', 'All time'), ('month', 'This month'), ('30', 'Last 30 days'), ('year', 'This year'), for (final y in years.skip(1)) ('y:$y', '$y')])
+                  chip(p.$2, period == p.$1, () => period = p.$1),
+              ]),
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Sort',
+            initialValue: sort,
+            onSelected: (v) => setState(() => sort = v),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'newest', child: Text('Newest first')),
+              PopupMenuItem(value: 'oldest', child: Text('Oldest first')),
+              PopupMenuItem(value: 'price-desc', child: Text('Price: high to low')),
+              PopupMenuItem(value: 'price-asc', child: Text('Price: low to high')),
+              PopupMenuItem(value: 'name', child: Text('Name A–Z')),
+              PopupMenuItem(value: 'edition', child: Text('Tier')),
+            ],
+            child: const Padding(padding: EdgeInsets.all(8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.sort, size: 18), SizedBox(width: 4), Text('SORT')])),
+          ),
+        ]),
+        Wrap(children: [
+          chip('All sources', source == 'all', () => source = 'all'),
+          chip('From Riot', source == 'riot', () => source = 'riot'),
+          chip('Recorded', source == 'recorded', () => source = 'recorded'),
+          for (final k in kindsHere) chip(kKindNames[k] ?? k, kinds.contains(k), () => kinds.contains(k) ? kinds.remove(k) : kinds.add(k)),
+          for (final e in editionsHere) chip(e, editions.contains(e), () => editions.contains(e) ? editions.remove(e) : editions.add(e)),
+          chip('Group by month', byMonth, () => byMonth = !byMonth),
+          if (filtered)
+            ActionChip(
+              avatar: const Icon(Icons.close, size: 14),
+              label: const Text('Clear'),
+              onPressed: () => setState(() {
+                source = 'all';
+                period = 'all';
+                kinds.clear();
+                editions.clear();
+              }),
+            ),
+        ]),
+      ],
+      if (rows.isEmpty) const Muted('No purchases yet.') else if (shown.isEmpty) const Muted('No purchases match these filters.'),
+      ...list,
     ]);
   }
+}
+
+String _monthName(DateTime d) {
+  const m = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+  return '${m[d.month - 1]} ${d.year}';
 }
 
 class _PurchaseRow extends StatelessWidget {

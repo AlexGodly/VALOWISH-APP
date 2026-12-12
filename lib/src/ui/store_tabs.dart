@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/catalog.dart';
+import '../data/last_night_market.dart';
 import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
 import 'bundle_page.dart';
@@ -33,6 +34,24 @@ class _StoreTabsState extends State<StoreTabs> {
   String tab = 'daily';
   String _autoFor = '';
 
+  @override
+  void initState() {
+    super.initState();
+    LastNightMarket.instance.addListener(_changed);
+    StorePrefs.instance.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    LastNightMarket.instance.removeListener(_changed);
+    StorePrefs.instance.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
   /// Loads the Riot store once per account per store day (the store resets at 00:00 UTC).
   void _autoLoad(AppScope s) {
     final r = s.riot;
@@ -53,11 +72,19 @@ class _StoreTabsState extends State<StoreTabs> {
       final a = riotLive(s) ? r.active : null;
       final store = a != null && r.storeFor == a.puuid ? r.store : null;
       _autoLoad(s);
+      if (a != null && store != null && store.nightMarket.isNotEmpty) LastNightMarket.instance.remember(a.puuid, store);
+      final live = store != null && store.nightMarket.isNotEmpty && (store.nightMarketSecondsLeft == null || store.left(store.nightMarketSecondsLeft!) > 0);
+      final saved = a == null ? null : LastNightMarket.instance.of(a.puuid);
+      // The tab stays while the market is open, while you're on it after it ends,
+      // and always when "Always show the Night Market tab" is on.
+      final showNight = live ||
+          (store != null && store.nightMarket.isNotEmpty && tab == 'night') ||
+          (StorePrefs.instance.on('night.alwaysTab') && (saved != null || store != null));
       final tabs = [
         ('daily', 'DAILY STORE', Icons.storefront),
         ('bundles', 'BUNDLES${store != null && store.bundles.isNotEmpty ? ' · ${store.bundles.length}' : ''}', Icons.inventory_2_outlined),
         ('accessories', 'ACCESSORIES', Icons.style_outlined),
-        if (store != null && store.nightMarket.isNotEmpty) ('night', 'NIGHT MARKET', Icons.nightlight_round),
+        if (showNight) ('night', live ? 'NIGHT MARKET' : 'NIGHT MARKET · ENDED', Icons.nightlight_round),
         ('esports', 'ESPORTS', Icons.emoji_events_outlined),
       ];
       if (!tabs.any((t) => t.$1 == tab)) tab = 'daily';
@@ -91,6 +118,13 @@ class _StoreTabsState extends State<StoreTabs> {
         body = const StoreScreen();
       } else if (tab == 'esports') {
         body = const _EsportsTab();
+      } else if (tab == 'night') {
+        final current = store != null && store.nightMarket.isNotEmpty;
+        final offers = current ? store.nightMarket : saved?.offers ?? const <StoreOffer>[];
+        final ends = current && store.nightMarketSecondsLeft != null
+            ? store.fetchedAt.add(Duration(seconds: store.nightMarketSecondsLeft!))
+            : saved?.endsAt;
+        body = _NightMarketTab(offers: offers, endsAt: ends, owner: a?.puuid ?? '');
       } else if (store == null) {
         body = ListView(padding: const EdgeInsets.all(16), children: [
           const RiotStorePanel(),
@@ -104,7 +138,7 @@ class _StoreTabsState extends State<StoreTabs> {
       } else if (tab == 'accessories') {
         body = _AccessoriesTab(store: store);
       } else {
-        body = _NightMarketTab(store: store, owner: a!.puuid);
+        body = const SizedBox.shrink();
       }
       if (ShellTabs.bottom(context)) {
         // Phones: the store tabs sit above the dock instead of on top.
@@ -488,77 +522,220 @@ class _AccessoriesTab extends StatelessWidget {
   }
 }
 
-/// Night Market: cards start face down and flip when tapped, like the game.
+/// Night Market: cards start face down and turn over when tapped, like the game.
+/// After it ends the tab shows it as ENDED, waiting for the next one.
 class _NightMarketTab extends StatefulWidget {
-  const _NightMarketTab({required this.store, required this.owner});
-  final Storefront store;
+  const _NightMarketTab({required this.offers, required this.endsAt, required this.owner});
+  final List<StoreOffer> offers;
+  final DateTime? endsAt;
   final String owner;
   @override
   State<_NightMarketTab> createState() => _NightMarketTabState();
 }
 
 class _NightMarketTabState extends State<_NightMarketTab> {
-  String get scope => '${widget.owner}:night:${widget.store.nightMarket.map((o) => o.itemId).join().hashCode}';
+  Timer? _tick;
+  String get scope => '${widget.owner}:night:${widget.offers.map((o) => o.itemId).join().hashCode}';
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  String _left(Duration d) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final days = d.inDays, h = d.inHours % 24, m = d.inMinutes % 60, sec = d.inSeconds % 60;
+    return days > 0 ? '${days}D ${two(h)}:${two(m)}:${two(sec)}' : '${two(h)}:${two(m)}:${two(sec)}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final night = widget.store.nightMarket;
+    final night = widget.offers;
     final sp = StorePrefs.instance;
-    final tap = sp.revealFor('night');
+    final left = widget.endsAt?.difference(DateTime.now());
+    final ended = left != null && left.isNegative;
+    final tap = sp.revealFor('night') && !ended;
     final keys = [for (var i = 0; i < night.length; i++) '$i'];
-    final hidden = tap && keys.any((k) => !sp.isRevealed(scope, k));
+    final revealed = keys.where((k) => sp.isRevealed(scope, k)).length;
+    final hidden = tap && revealed < keys.length;
+    num full = 0, pay = 0;
+    for (final o in night) {
+      full += o.cost;
+      pay += o.discountedCost ?? o.cost;
+    }
+    final w = MediaQuery.sizeOf(context).width;
+    if (night.isEmpty) {
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: const [
+        _NightBanner(title: 'NIGHT MARKET', sub: 'Waiting for the next Night Market', ended: true),
+        SizedBox(height: 16),
+        Muted('VALOWISH shows your Night Market here as soon as Riot opens it for your account.'),
+      ]);
+    }
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-      Row(children: [
-        Text('NIGHT MARKET', style: VText.d(24, color: VColors.violet, weight: FontWeight.w900)),
-        const Spacer(),
-        if (widget.store.nightMarketSecondsLeft != null) Countdown(store: widget.store, seconds: widget.store.nightMarketSecondsLeft!),
-        IconButton(
+      _NightBanner(
+        title: 'NIGHT MARKET',
+        sub: ended ? 'ENDED · Waiting for the next Night Market' : (left == null ? 'Your six discounted offers' : 'Ends in ${_left(left)}'),
+        ended: ended,
+        stats: [
+          ('YOU PAY', '${fmt(pay)} VP'),
+          ('YOU SAVE', '${fmt(full - pay)} VP'),
+          if (!ended && sp.revealFor('night')) ('REVEALED', '$revealed / ${keys.length}'),
+        ],
+        trailing: IconButton(
           tooltip: 'Night Market picture',
-          icon: const Icon(Icons.add_photo_alternate_outlined),
+          icon: const Icon(Icons.add_photo_alternate_outlined, color: Colors.white),
           onPressed: () => openStoreImage(context, kind: 'night'),
         ),
-      ]),
-      _ViewSwitch(prefKey: 'valowish_nightmarket_compact', builder: (context, compact, toggle) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Muted(tap ? 'Tap a card to reveal it.' : 'Click to reveal is off (Store Experience).', size: 11)),
-        if (hidden)
-          TextButton(onPressed: () => sp.reveal(scope, keys), child: const Text('REVEAL ALL'))
-        else if (tap)
-          IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(scope)),
-        toggle,
-      ]),
-      const SizedBox(height: 8),
-      GridView.count(
-        // Compact: all six offers on one phone screen (3 × 2).
-        crossAxisCount: compact ? (MediaQuery.sizeOf(context).width >= 700 ? 6 : 3) : (MediaQuery.sizeOf(context).width >= 700 ? 3 : 2),
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: compact ? 0.52 : 0.68,
-        children: [
-          for (var i = 0; i < night.length; i++)
-            Builder(builder: (context) {
-              final o = night[i];
-              final id = s.catalog.skinForLevel(o.itemId);
-              final it = s.catalog.item(id ?? o.itemId);
-              final face = Column(key: ValueKey('o$i'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: CosmeticCard(item: it, compact: compact, priceOverride: '${fmt(o.discountedCost ?? o.cost)} VP', onTap: id == null ? null : () => openSkin(context, id),
-                    badges: [TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true)])),
-                const SizedBox(height: 4),
-                Text('was ${fmt(o.cost)} VP', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
-                if (!compact) BalanceAfter(price: o.discountedCost ?? o.cost, owned: id != null && s.data.owns(id)),
-              ]);
-              if (!tap) return face;
-              return RevealCard(scope: scope, cardKey: '$i', item: it, night: true, minHeight: 0, queue: [for (var k = 0; k < night.length; k++) '$k'], child: face);
-            }),
-        ],
       ),
+      const SizedBox(height: 10),
+      _ViewSwitch(prefKey: 'valowish_nightmarket_compact', builder: (context, compact, toggle) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          if (!ended && sp.revealFor('night'))
+            Expanded(child: Row(children: [
+              for (final k in keys)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  margin: const EdgeInsets.only(right: 5),
+                  width: sp.isRevealed(scope, k) ? 18 : 10,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: sp.isRevealed(scope, k) ? VColors.violet : VColors.line,
+                    boxShadow: sp.isRevealed(scope, k) ? [BoxShadow(color: VColors.violet.withValues(alpha: 0.6), blurRadius: 6)] : const [],
+                  ),
+                ),
+            ]))
+          else
+            Expanded(child: Muted(ended ? 'These were your offers. A new Night Market brings six new ones.' : 'Click to reveal is off (Store Experience).', size: 11)),
+          if (hidden)
+            _RevealAllButton(onPressed: () => revealAll(scope, keys), night: true)
+          else if (tap)
+            IconButton(tooltip: 'Hide the cards again', icon: const Icon(Icons.replay, size: 18), onPressed: () => sp.hideAgain(scope)),
+          toggle,
+        ]),
+        const SizedBox(height: 10),
+        GridView.count(
+          // Compact: all six offers on one phone screen (3 × 2).
+          crossAxisCount: compact ? (w >= 700 ? 6 : 3) : (w >= 700 ? 3 : 2),
+          shrinkWrap: true,
+          clipBehavior: Clip.none,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: compact ? 0.52 : 0.66,
+          children: [
+            for (var i = 0; i < night.length; i++)
+              Builder(builder: (context) {
+                final o = night[i];
+                final id = s.catalog.skinForLevel(o.itemId);
+                final it = s.catalog.item(id ?? o.itemId);
+                final face = Column(key: ValueKey('o$i'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: CosmeticCard(item: it, compact: compact, priceOverride: '${fmt(o.discountedCost ?? o.cost)} VP', onTap: id == null ? null : () => openSkin(context, id),
+                      badges: [TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true)])),
+                  const SizedBox(height: 4),
+                  Text('was ${fmt(o.cost)} VP', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
+                  if (!compact && !ended) BalanceAfter(price: o.discountedCost ?? o.cost, owned: id != null && s.data.owns(id)),
+                ]);
+                if (ended) return Opacity(opacity: 0.6, child: face);
+                if (!tap) return face;
+                return RevealCard(scope: scope, cardKey: '$i', item: it, night: true, minHeight: 0, queue: keys, child: face);
+              }),
+          ],
+        ),
       ])),
     ]);
   }
 }
+
+/// The Night Market's header: a violet night sky with a moon, the title, time
+/// left (or ENDED) and the totals.
+class _NightBanner extends StatelessWidget {
+  const _NightBanner({required this.title, required this.sub, this.ended = false, this.stats = const [], this.trailing});
+  final String title, sub;
+  final bool ended;
+  final List<(String, String)> stats;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: ShapeDecoration(
+        shape: cutShape(cut: 14, side: BorderSide(color: VColors.violet.withValues(alpha: 0.7))),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: ended
+            ? const [Color(0xFF2A2238), Color(0xFF14111C)]
+            : const [Color(0xFF4B2475), Color(0xFF1C0F35), Color(0xFF0D0819)]),
+        shadows: ended ? const [] : [BoxShadow(color: VColors.violet.withValues(alpha: 0.3), blurRadius: 24)],
+      ),
+      child: Stack(children: [
+        Positioned(right: 22, top: 14, child: Container(
+          width: 34, height: 34,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFFE6B0).withValues(alpha: ended ? 0.25 : 0.9),
+              boxShadow: [BoxShadow(color: const Color(0xFFFFE6B0).withValues(alpha: ended ? 0.1 : 0.45), blurRadius: 26, spreadRadius: 4)]),
+        )),
+        for (final (x, y, r) in const [(0.08, 0.2, 1.6), (0.3, 0.12, 1.2), (0.55, 0.28, 1.8), (0.7, 0.1, 1.1), (0.45, 0.7, 1.0), (0.9, 0.75, 1.4)])
+          Positioned.fill(child: Align(alignment: Alignment(x * 2 - 1, y * 2 - 1), child: Container(width: r * 2, height: r * 2, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white70)))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.nightlight_round, color: Color(0xFFFFE6B0), size: 18),
+              const SizedBox(width: 8),
+              Text(title, style: VText.d(26, color: Colors.white, weight: FontWeight.w900)),
+              const Spacer(),
+              if (trailing != null) trailing!,
+              const SizedBox(width: 40),
+            ]),
+            Text(sub, style: VText.m(11, color: ended ? VColors.amber : const Color(0xFFE5D5FF))),
+            if (stats.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 18, runSpacing: 6, children: [
+                for (final st in stats)
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(st.$1, style: VText.m(8, color: const Color(0xFFB9A6E0))),
+                    Text(st.$2, style: VText.d(18, color: Colors.white, weight: FontWeight.w800)),
+                  ]),
+              ]),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// "Reveal all": a glowing pill that turns every card over, one after another.
+class _RevealAllButton extends StatelessWidget {
+  const _RevealAllButton({required this.onPressed, this.night = false});
+  final VoidCallback onPressed;
+  final bool night;
+  @override
+  Widget build(BuildContext context) {
+    final c = night ? VColors.violet : VColors.red;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(boxShadow: [BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: 14)]),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+          onPressed: onPressed,
+          icon: const Icon(Icons.auto_awesome, size: 16),
+          label: const Text('REVEAL ALL'),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Daily Store's reveal all button, with the same look.
+Widget revealAllButton(VoidCallback onPressed) => _RevealAllButton(onPressed: onPressed);
 
 
 /// Compact (grid) or detailed view per store tab, remembered on the device.

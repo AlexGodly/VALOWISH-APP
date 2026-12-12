@@ -15,6 +15,7 @@ import 'bundle_page.dart';
 import 'cosmetics.dart';
 import 'command_center.dart';
 import 'esports_screen.dart';
+import 'shell_tabs.dart';
 import 'patch_notes_screen.dart';
 import 'skin_page.dart';
 import 'strat_roulette.dart';
@@ -58,6 +59,16 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _q = TextEditingController();
   String q = '';
+  /// home · overview · esports · roulette · patch
+  String tab = 'home';
+
+  static const _tabs = [
+    ('home', 'Discover', Icons.explore_outlined),
+    ('overview', 'Overview', Icons.dashboard_outlined),
+    ('esports', 'Esports', Icons.emoji_events_outlined),
+    ('roulette', 'Strat Roulette', Icons.casino_outlined),
+    ('patch', 'Patch Notes', Icons.article_outlined),
+  ];
 
   @override
   void initState() {
@@ -78,6 +89,43 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bottom = ShellTabs.bottom(context);
+    ShellTabs.publish('Discover', !bottom ? const [] : [
+      TabRowSpec([for (final t in _tabs) TabEntry(t.$1, t.$2, t.$3)], tab, (id) => setState(() => tab = id)),
+    ]);
+    final Widget body = switch (tab) {
+      'overview' => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 140), children: const [
+          ScreenTitle('Overview', eyebrow: 'your collection at a glance'),
+          CommandCenter(),
+        ]),
+      'esports' => const EsportsScreen(embedded: true),
+      'roulette' => const StratRoulettePage(embedded: true),
+      'patch' => const PatchNotesPage(embedded: true),
+      _ => _home(context),
+    };
+    if (bottom) return body;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 44,
+        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
+          for (final t in _tabs)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
+                showCheckmark: false,
+                label: Text(t.$2.toUpperCase()),
+                selected: tab == t.$1,
+                onSelected: (_) => setState(() => tab = t.$1),
+              ),
+            ),
+        ]),
+      ),
+      Expanded(child: body),
+    ]);
+  }
+
+  Widget _home(BuildContext context) {
     final s = AppScope.of(context);
     for (final k in const ['skins', 'bundles']) {
       s.catalog.ensure(k);
@@ -170,6 +218,12 @@ int _today() {
 
 T? _pickOfDay<T>(List<T> list, int salt) => list.isEmpty ? null : list[((_today() + salt) * 2654435761 & 0x7fffffff) % list.length];
 
+/// Today's spotlight picks: the same skin, bundle and map everywhere on Discover
+/// (the agent of the day card, the Simple home and the Spotlight list).
+Item? spotlightSkin(Catalog c) => _pickOfDay(c.kind('skins').where((x) => !x.isDefault && x.tierName.isNotEmpty).toList(), 13);
+Item? spotlightBundle(Catalog c) => _pickOfDay(c.kind('bundles').where((b) => b.icon.isNotEmpty).toList(), 11);
+T? spotlightMap<T>(List<T> maps) => _pickOfDay(maps, 17);
+
 /// Simple (ValoVault): picture tiles with their names under them, the agent of
 /// the day, the latest patch with its main changes, then the daily spotlight.
 class _SimpleHome extends StatelessWidget {
@@ -180,14 +234,11 @@ class _SimpleHome extends StatelessWidget {
     final dd = DiscoverData.instance;
     final vandal = dd.weapon('Vandal');
     final agent = dd.agentOfTheDay();
-    final map = _pickOfDay(dd.maps, 3);
-    final bundles = s.catalog.kind('bundles').where((b) => b.icon.isNotEmpty).toList();
-    final bundle = _pickOfDay(bundles, 5);
+    final map = spotlightMap(dd.maps);
+    final bundle = spotlightBundle(s.catalog);
     s.catalog.ensure('buddies');
     final buddy = _pickOfDay(s.catalog.kind('buddies').where((b) => b.icon.isNotEmpty).toList(), 7);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const CommandCenter(),
-      const SizedBox(height: 22),
       _PictureTile(
         title: 'Weapons & Skins',
         height: 190,
@@ -393,9 +444,9 @@ class _DailySpotlight extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final dd = DiscoverData.instance;
-    final bundle = _pickOfDay(s.catalog.kind('bundles').where((b) => b.icon.isNotEmpty).toList(), 11);
-    final skin = _pickOfDay(s.catalog.kind('skins').where((x) => !x.isDefault && x.tierName.isNotEmpty).toList(), 13);
-    final map = _pickOfDay(dd.maps, 17);
+    final bundle = spotlightBundle(s.catalog);
+    final skin = spotlightSkin(s.catalog);
+    final map = spotlightMap(dd.maps);
     Widget card(String kind, String name, String? sub, Widget art, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.only(bottom: 22),
           child: InkWell(
@@ -457,8 +508,6 @@ class _DefaultHome extends StatelessWidget {
         );
     final weaponsByGroup = [for (final g in kWeaponGroups) ...dd.weapons.where((w) => w.category == g)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const CommandCenter(),
-      const SizedBox(height: 22),
       const SpotlightCard(),
       const SizedBox(height: 14),
       const _ExtrasRow(),
@@ -553,10 +602,7 @@ class SpotlightCard extends StatelessWidget {
     final s = AppScope.of(context);
     final a = DiscoverData.instance.agentOfTheDay();
     if (a == null) return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
-    final skins = s.catalog.kind('skins').where((x) => !x.isDefault && x.tierName.isNotEmpty).toList();
-    final now = DateTime.now().toUtc();
-    final day = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ 86400000;
-    final skin = skins.isEmpty ? null : skins[(day * 40503) % skins.length];
+    final skin = spotlightSkin(s.catalog);
     final owned = s.data.isRiotProfile && s.data.owns(a.itemId);
     return Material(
       color: Colors.transparent,

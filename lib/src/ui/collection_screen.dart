@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'collection_actions.dart';
 import 'insights.dart';
+import 'rank_row.dart';
 import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'shell_tabs.dart';
@@ -446,7 +447,6 @@ class _PriorityListState extends State<_PriorityList> {
       proxyDecorator: (child, i, anim) => Material(color: Colors.transparent, elevation: 6, shadowColor: Colors.black, child: child),
       itemBuilder: (c, i) {
         final it = s.catalog.item(ids[i]);
-        final e = it.editionInfo;
         final on = picked.contains(ids[i]);
         return Padding(
           key: ValueKey(ids[i]),
@@ -454,32 +454,20 @@ class _PriorityListState extends State<_PriorityList> {
           child: InkWell(
             onTap: picked.isNotEmpty ? () => setState(() => on ? picked.remove(ids[i]) : picked.add(ids[i])) : () => openSkin(context, ids[i]),
             onLongPress: () => setState(() => on ? picked.remove(ids[i]) : picked.add(ids[i])),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: on ? VColors.red.withValues(alpha: 0.14) : VColors.panel,
-                border: Border(left: BorderSide(color: on ? VColors.red : (e == null ? VColors.line : Color(e.color)), width: 3)),
-              ),
-              child: Row(children: [
-                InkWell(
-                  onTap: () async {
-                    final to = await _askPosition(context, ids.length, i + 1);
-                    if (to != null) d.reorderPriority(i, to);
-                  },
-                  child: SizedBox(width: 44, child: Text('#${i + 1}', style: VText.d(16, color: VColors.red, weight: FontWeight.w900))),
-                ),
-                SizedBox(width: 64, height: 28, child: Art(it, height: 28)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text.rich(TextSpan(children: [
-                    TextSpan(text: it.name, style: VText.b(13, weight: FontWeight.w700)),
-                    if (e != null) TextSpan(text: '  ${e.name.toUpperCase()}', style: VText.m(9, color: Color(e.color))),
-                    if (d.tiers[ids[i]] != null) TextSpan(text: '  ${d.tiers[ids[i]]!.toUpperCase()}', style: VText.m(9)),
-                  ]), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-                Text(priceLabel(d, it), style: VText.m(11, color: VColors.gold)),
+            child: RankRow(
+              rank: i + 1,
+              item: it,
+              price: priceLabel(d, it),
+              highlight: on,
+              accent: on ? VColors.red : null,
+              extra: d.tiers[ids[i]] == null ? '' : '${d.tiers[ids[i]]} tier',
+              onRankTap: () async {
+                final to = await _askPosition(context, ids.length, i + 1);
+                if (to != null) d.reorderPriority(i, to);
+              },
+              trailing: [
                 ReorderableDragStartListener(index: i, child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle, color: VColors.muted))),
-              ]),
+              ],
             ),
           ),
         );

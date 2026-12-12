@@ -25,7 +25,9 @@ class _Roll {
 }
 
 class StratRoulettePage extends StatefulWidget {
-  const StratRoulettePage({super.key});
+  const StratRoulettePage({super.key, this.embedded = false});
+  /// Shown as a Discover tab (no back button, the dock stays reachable).
+  final bool embedded;
   @override
   State<StratRoulettePage> createState() => _StratRoulettePageState();
 }
@@ -162,10 +164,10 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
     return ListenableBuilder(
       listenable: DiscoverData.instance,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text('STRAT ROULETTE'), actions: [
+        appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('STRAT ROULETTE'), actions: [
           IconButton(tooltip: 'Add your own strat', icon: const Icon(Icons.add), onPressed: _addCustom),
         ]),
-        body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, widget.embedded ? 140 : 40), children: [
           Text('PARTY SIZE', style: VText.m(10)),
           const SizedBox(height: 6),
           SegmentedButton<int>(

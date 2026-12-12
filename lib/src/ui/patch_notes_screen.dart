@@ -15,7 +15,9 @@ String _date(String iso) {
 }
 
 class PatchNotesPage extends StatefulWidget {
-  const PatchNotesPage({super.key});
+  const PatchNotesPage({super.key, this.embedded = false});
+  /// Shown as a Discover tab (no back button, the dock stays reachable).
+  final bool embedded;
   @override
   State<PatchNotesPage> createState() => _PatchNotesPageState();
 }
@@ -33,11 +35,11 @@ class _PatchNotesPageState extends State<PatchNotesPage> {
         builder: (context, _) {
           final p = PatchNotes.instance;
           return Scaffold(
-            appBar: AppBar(title: const Text('PATCH NOTES')),
+            appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('PATCH NOTES')),
             body: RefreshIndicator(
               color: VColors.red,
               onRefresh: () => p.load(force: true),
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+              child: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, widget.embedded ? 140 : 40), children: [
                 if (p.notes.isEmpty && p.loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
                 if (p.notes.isEmpty && p.error.isNotEmpty) Panel(accent: VColors.amber, child: Text(p.error, style: VText.b(13, color: VColors.amber))),
                 for (final (i, n) in p.notes.indexed)
