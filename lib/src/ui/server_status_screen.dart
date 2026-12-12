@@ -92,7 +92,7 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 820),
-              child: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, embedded ? 160 : 60), children: [
+              child: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 160 : 60), children: [
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(children: [
@@ -141,7 +141,7 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
           );
         },
       );
-    if (embedded) {
+    if (widget.embedded) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
