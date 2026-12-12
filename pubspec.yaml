@@ -30,6 +30,10 @@ dependencies:
   android_intent_plus: ^5.3.0
   pdf: ^3.11.1
 
+# image 4.6+ needs a newer archive than the other packages allow.
+dependency_overrides:
+  image: 4.5.4
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
