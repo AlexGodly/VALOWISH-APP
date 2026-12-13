@@ -688,16 +688,19 @@ PackPlan? bestForBudget(List<VpPack> packs, num budget) {
 }
 
 class VpCalculator extends StatefulWidget {
-  const VpCalculator({super.key, this.initialNeed});
+  const VpCalculator({super.key, this.initialNeed, this.initialMode = 'need', this.initialRp});
   final num? initialNeed;
+  /// need · budget · rp
+  final String initialMode;
+  final num? initialRp;
   @override
   State<VpCalculator> createState() => _VpCalculatorState();
 }
 
 class _VpCalculatorState extends State<VpCalculator> {
-  String mode = 'need'; // need · budget · rp
+  late String mode = widget.initialMode; // need · budget · rp
   late final TextEditingController amount = TextEditingController(text: widget.initialNeed == null ? '' : '${widget.initialNeed!.ceil()}');
-  final TextEditingController rpNeed = TextEditingController();
+  late final TextEditingController rpNeed = TextEditingController(text: widget.initialRp == null ? '' : '${widget.initialRp!.ceil()}');
   num discount = 0;
   int result = 0;
   bool useRpZero = false, useVpZero = false, historyAll = false;

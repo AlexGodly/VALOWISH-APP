@@ -8,6 +8,8 @@ import '../data/bundle_book.dart';
 import '../data/catalog.dart';
 import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
+import '../data/json_util.dart';
+import 'bundle_editor.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
 import 'theme.dart';
@@ -28,8 +30,29 @@ class BundleLine {
 
 /// The contents of a bundle: Riot's own when VALOWISH has seen it in a store,
 /// otherwise the items that share its name (marked unconfirmed).
-({List<BundleLine> lines, int? price, int? baseTotal, bool confirmed}) bundleContents(AppScope s, Item bundle) {
+({List<BundleLine> lines, int? price, int? baseTotal, bool confirmed, bool edited}) bundleContents(AppScope s, Item bundle, {bool own = true}) {
   final real = BundleBook.instance.of(bundle.id);
+  // Your own contents and prices (Settings → Bundle editing) come first.
+  final mine = own ? editedContents(s.data, bundle.id) : const <String>[];
+  if (mine.isNotEmpty) {
+    final e = bundleEdit(s.data, bundle.id);
+    final prices = asMap(e['prices']);
+    final free = {for (final x in asList(e['free'])) '$x'};
+    final found = own ? bundleContents(s, bundle, own: false) : null;
+    int? known(String id) {
+      for (final l in found?.lines ?? const <BundleLine>[]) {
+        if (l.item.id == id) return l.price ?? l.basePrice;
+      }
+      return null;
+    }
+
+    final lines = [
+      for (final id in mine)
+        BundleLine(s.catalog.item(id), (prices[id] as num?)?.round() ?? known(id) ?? priceOf(s.data, s.catalog.item(id))?.round(),
+            basePrice: free.contains(id) ? ((prices[id] as num?)?.round() ?? known(id) ?? priceOf(s.data, s.catalog.item(id))?.round()) : null, included: free.contains(id)),
+    ];
+    return (lines: lines, price: found?.price, baseTotal: (e['base'] as num?)?.round() ?? found?.baseTotal, confirmed: true, edited: true);
+  }
   if (real != null) {
     final lines = <BundleLine>[];
     for (final i in real.items) {
@@ -37,7 +60,7 @@ class BundleLine {
       if (id == null) continue;
       lines.add(BundleLine(s.catalog.item(id), i.price > 0 ? i.price : null, basePrice: i.basePrice > 0 ? i.basePrice : null, included: i.promo || i.price == 0));
     }
-    return (lines: lines, price: real.price > 0 ? real.price : null, baseTotal: real.baseTotal > 0 ? real.baseTotal : null, confirmed: true);
+    return (lines: lines, price: real.price > 0 ? real.price : null, baseTotal: real.baseTotal > 0 ? real.baseTotal : null, confirmed: true, edited: false);
   }
   final themed = s.catalog.themedContents(bundle);
   return (
@@ -45,6 +68,7 @@ class BundleLine {
     price: null,
     baseTotal: null,
     confirmed: false,
+    edited: false,
   );
 }
 
@@ -124,6 +148,19 @@ class BundlePage extends StatelessWidget {
                     TagChip('In the store now', color: VColors.green),
                   ]),
                 ],
+                if (c.edited) ...[
+                  const SizedBox(height: 8),
+                  const TagChip('Contents and prices edited by you', color: VColors.violet),
+                ],
+                if (bundleEditingOn(d)) ...[
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+                    onPressed: () => openBundleEditor(context, b, current: [for (final l in c.lines) (l.item.id, l.included ? l.basePrice : l.price, l.included)]),
+                    icon: const Icon(Icons.edit_note),
+                    label: Text(c.edited ? 'EDIT BUNDLE · EDITED' : 'EDIT BUNDLE'),
+                  ),
+                ],
                 if (!c.confirmed && c.lines.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   const Panel(child: Muted('Contents unconfirmed: these items share the bundle\'s name. VALOWISH records the exact contents and prices the first time this bundle is in a signed-in account\'s store.', size: 11)),
@@ -196,7 +233,9 @@ class BundlePage extends StatelessWidget {
                   _grid(context, acc, 2, 1.05),
                 ],
                 if (c.lines.isEmpty)
-                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('VALOWISH doesn\'t know this bundle\'s contents yet.'))),
+                  Padding(padding: const EdgeInsets.all(24), child: Center(child: Muted(bundleEditingOn(d)
+                      ? 'VALOWISH doesn\'t know this bundle\'s contents yet. Tap EDIT BUNDLE to add them.'
+                      : 'VALOWISH doesn\'t know this bundle\'s contents yet. Turn on Settings → Bundle editing to add them yourself.'))),
               ]),
             ),
           ]),

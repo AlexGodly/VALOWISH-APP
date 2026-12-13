@@ -15,6 +15,7 @@ import '../data/shop_history.dart';
 import '../engine/engine.dart' show fmt;
 import 'cosmetics.dart';
 import 'skin_page.dart';
+import 'custom_lists.dart' show showAddToCustom;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -288,6 +289,7 @@ Future<void> showItemActions(BuildContext context, Item it) {
             row(own ? Icons.check_circle : Icons.check_circle_outline, own ? 'Unmark owned' : 'Mark owned', on: own, enabled: !locked, () => d.toggle('owned', it.id)),
             row(Icons.leaderboard_outlined, 'Add to a tier list…', () => addToTierList(context, [it.id])),
             if (it.kind == 'skins' && it.weapon.isNotEmpty) row(Icons.view_quilt_outlined, 'Put in a loadout…', () => addToLoadout(context, it)),
+            row(Icons.build_outlined, 'Add to Custom… (list, loadout, preset, plan)', () => showAddToCustom(context, it)),
             row(Icons.science_outlined, 'Add to a buying plan', () => d.addToPlan([it.id])),
             if (it.kind == 'skins') row(Icons.compare_arrows, 'Compare with…', () async {
               final other = await pickItems(context, title: 'COMPARE WITH', kinds: const ['skins'], max: 2);

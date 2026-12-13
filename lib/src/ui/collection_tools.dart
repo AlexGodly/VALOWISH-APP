@@ -13,6 +13,7 @@ import 'loadout_tools.dart';
 import 'collection_actions.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
+import 'loadout_picker.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
@@ -463,9 +464,13 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                       shape: cutShape(cut: 8, side: BorderSide(color: it == null ? VColors.line : itemColor(it).withValues(alpha: 0.5))),
                       child: InkWell(
                         onTap: () async {
-                          final picked = await pickItems(context, title: w.name.toUpperCase(), weapon: w.name, max: 1);
-                          if (picked == null || picked.isEmpty) return;
-                          save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items, w.name: picked.first}..remove('${w.name}:chroma')..remove('${w.name}:level')} : x], 'Loadout updated');
+                          final picked = await pickLoadoutSkin(context, weapon: w.name, current: id == null ? null : '$id',
+                              chroma: items['${w.name}:chroma'] == null ? null : '${items['${w.name}:chroma']}', level: (items['${w.name}:level'] as num?)?.toInt());
+                          if (picked == null) return;
+                          final next = {...items, w.name: picked.id}..remove('${w.name}:chroma')..remove('${w.name}:level');
+                          if (picked.chroma != null) next['${w.name}:chroma'] = picked.chroma;
+                          if (picked.level != null) next['${w.name}:level'] = picked.level;
+                          save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': next} : x], 'Loadout updated');
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

@@ -18,6 +18,7 @@ import 'cosmetics.dart';
 import 'net_image.dart';
 import 'ratings_view.dart' show Stars;
 import 'skin_page.dart';
+import 'item_sorting.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -980,47 +981,74 @@ class _PickSheet extends StatefulWidget {
 
 class _PickSheetState extends State<_PickSheet> {
   String q = '';
+  bool grid = true;
+  final ItemFilter filter = ItemFilter();
   @override
   Widget build(BuildContext context) {
-    final list = widget.items.where((x) => q.isEmpty || x.name.toLowerCase().contains(q)).toList()..sort((a, b) => a.name.compareTo(b.name));
+    final s = AppScope.of(context);
+    final d = s.data;
+    final list = filter.apply(d, widget.items, query: q, equipped: (x) => x.id == widget.current);
+    final cols = MediaQuery.sizeOf(context).width >= 700 ? 5 : 3;
+    Widget tile(Item it) {
+      final on = it.id == widget.current;
+      return InkWell(
+        onTap: () => Navigator.pop(context, it),
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: on ? VColors.green : itemColor(it).withValues(alpha: 0.35), width: on ? 2 : 1)),
+          child: Column(children: [
+            Expanded(child: it.icon.isEmpty ? Center(child: Text(it.name, textAlign: TextAlign.center, style: VText.d(14, weight: FontWeight.w800))) : Art(it, height: 80)),
+            Text(it.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.m(9, color: VColors.text)),
+            Text(on ? 'EQUIPPED' : priceLabel(d, it), style: VText.m(8, color: on ? VColors.green : VColors.gold)),
+          ]),
+        ),
+      );
+    }
+
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.85,
       builder: (c, ctl) => Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Column(children: [
-            Text('${widget.title} · ${widget.items.length} OWNED', style: VText.d(18, weight: FontWeight.w900)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text('${widget.title} · ${widget.items.length} OWNED', style: VText.d(18, weight: FontWeight.w900))),
+              IconButton(tooltip: grid ? 'List' : 'Grid', icon: Icon(grid ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => grid = !grid)),
+            ]),
             const SizedBox(height: 6),
             TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search'), onChanged: (v) => setState(() => q = v.trim().toLowerCase())),
+            const SizedBox(height: 6),
+            ItemFilterBar(filter: filter, items: widget.items, onChanged: () => setState(() {}), flags: const ['equipped', 'wishlist', 'favorites']),
+            const SizedBox(height: 4),
+            countLine(list.length, widget.items.length, 'items'),
           ]),
         ),
         Expanded(
           child: list.isEmpty
-              ? const Center(child: Muted('Nothing owned here yet.'))
-              : GridView.count(
-                  controller: ctl,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
-                  crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 5 : 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.85,
-                  children: [
-                    for (final it in list)
-                      InkWell(
-                        onTap: () => Navigator.pop(context, it),
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: it.id == widget.current ? VColors.green : VColors.line, width: it.id == widget.current ? 2 : 1)),
-                          child: Column(children: [
-                            Expanded(child: it.icon.isEmpty ? Center(child: Text(it.name, textAlign: TextAlign.center, style: VText.d(14, weight: FontWeight.w800))) : Art(it, height: 80)),
-                            Text(it.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.m(9, color: VColors.text)),
-                            if (it.id == widget.current) Text('EQUIPPED', style: VText.m(8, color: VColors.green)),
-                          ]),
-                        ),
-                      ),
-                  ],
-                ),
+              ? Center(child: Muted(widget.items.isEmpty ? 'Nothing owned here yet.' : 'Nothing matches these filters.'))
+              : grid
+                  ? GridView.count(
+                      controller: ctl,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 0.8,
+                      children: [for (final it in list) tile(it)],
+                    )
+                  : ListView(
+                      controller: ctl,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+                      children: [
+                        for (final it in list)
+                          CosmeticRow(
+                            item: it,
+                            onTap: () => Navigator.pop(context, it),
+                            trailing: it.id == widget.current ? Padding(padding: const EdgeInsets.only(right: 8), child: Text('EQUIPPED', style: VText.m(9, color: VColors.green))) : null,
+                          ),
+                      ],
+                    ),
         ),
       ]),
     );
@@ -1040,8 +1068,9 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
   late String skin = '${widget.gun['SkinID'] ?? ''}'.toLowerCase();
   late String level = '${widget.gun['SkinLevelID'] ?? ''}'.toLowerCase();
   late String chroma = '${widget.gun['ChromaID'] ?? ''}'.toLowerCase();
-  String q = '', show = 'all';
+  String q = '';
   bool grid = true;
+  final ItemFilter filter = ItemFilter();
 
   @override
   Widget build(BuildContext context) {
@@ -1052,12 +1081,8 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
       for (final it in s.catalog.kind('skins'))
         if (it.weapon == widget.weapon.name && (s.data.owns(it.id) || it.isDefault) && it.levels.isNotEmpty) it,
     ]..sort((a, b) => a.isDefault ? -1 : b.isDefault ? 1 : a.name.compareTo(b.name));
-    final shown = skins.where((it) {
-      if (q.isNotEmpty && !it.name.toLowerCase().contains(q)) return false;
-      if (show == 'equipped') return it.id.toLowerCase() == equipped;
-      if (show == 'selected') return it.id.toLowerCase() == skin;
-      return true;
-    }).toList();
+    bool upgraded(Item x) => x.levels.skip(1).any((l) => up.contains(l.toLowerCase())) || x.chromas.skip(1).any((c) => up.contains(c.id.toLowerCase()));
+    final shown = filter.apply(s.data, skins, query: q, upgraded: upgraded, equipped: (x) => x.id.toLowerCase() == equipped);
     final it = s.catalog.item(skin);
     final ownedLevels = [for (final (i, l) in it.levels.indexed) if (i == 0 || up.contains(l.toLowerCase())) (i, l)];
     final ownedChromas = [for (final (i, c) in it.chromas.indexed) if (i == 0 || up.contains(c.id.toLowerCase())) c];
@@ -1123,11 +1148,11 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
         ]),
         TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search your skins'), onChanged: (v) => setState(() => q = v.trim().toLowerCase())),
         const SizedBox(height: 6),
-        Wrap(spacing: 6, children: [
-          for (final o in const [('all', 'OWNED'), ('equipped', 'EQUIPPED'), ('selected', 'SELECTED')])
-            ChoiceChip(label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
-        ]),
+        ItemFilterBar(filter: filter, items: skins, onChanged: () => setState(() {}), flags: const ['equipped', 'variants', 'upgraded', 'wishlist', 'favorites']),
+        const SizedBox(height: 4),
+        countLine(shown.length, skins.length, 'skins'),
         const SizedBox(height: 8),
+        if (shown.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('No skin matches these filters.'))),
         if (grid)
           GridView.count(
             crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 4 : 2,
@@ -1149,7 +1174,8 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                     child: Column(children: [
                       Expanded(child: Art(x, height: 60)),
                       Text(x.isDefault ? 'Standard' : x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.text)),
-                      if (x.id.toLowerCase() == equipped) Text('EQUIPPED', style: VText.m(8, color: VColors.green)),
+                      Text(x.id.toLowerCase() == equipped ? 'EQUIPPED' : [if (x.chromas.length > 1) '${x.chromas.length} VARIANTS', if (upgraded(x)) 'UPGRADED'].join(' · '),
+                          style: VText.m(8, color: x.id.toLowerCase() == equipped ? VColors.green : VColors.muted)),
                     ]),
                   ),
                 ),

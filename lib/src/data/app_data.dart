@@ -15,7 +15,7 @@ Map<String, dynamic> blankData() => <String, dynamic>{
       'rarityPrices': <String, dynamic>{'Select': 875, 'Deluxe': 1275, 'Premium': 1775, 'Exclusive': 2175, 'Ultra': 2475},
       'history': <dynamic>[], 'notes': <String, dynamic>{}, 'tags': <String, dynamic>{}, 'acquired': <String, dynamic>{},
       'loadouts': <dynamic>[], 'goals': <dynamic>[], 'buyingPlans': <dynamic>[], 'priorityViews': <String, dynamic>{},
-      'bundleContents': <String, dynamic>{}, 'tierLists': <dynamic>[], 'bundleReserve': <dynamic>[], 'purchases': <dynamic>[],
+      'bundleContents': <String, dynamic>{}, 'bundleEdits': <String, dynamic>{}, 'customLists': <dynamic>[], 'tierLists': <dynamic>[], 'bundleReserve': <dynamic>[], 'purchases': <dynamic>[],
       'storeDecisionRules': <String, dynamic>{'skipOwned': true, 'flagWishlist': true, 'flagPriority': true, 'flagPlan': true, 'vpThreshold': 0},
       'preferences': <String, dynamic>{'density': 'comfortable', 'reducedMotion': false, 'pageSize': 18, 'view': 'grid'},
       'strategy': eng.defaultStrategy(),
@@ -48,10 +48,10 @@ Map<String, dynamic> _shapeProfile(dynamic raw) {
   for (final k in ['wishlist', 'owned', 'priority', 'favorites']) {
     out[k] = asIds(a[k]);
   }
-  for (final k in ['prices', 'tiers', 'notes', 'tags', 'acquired', 'priorityViews', 'bundleContents']) {
+  for (final k in ['prices', 'tiers', 'notes', 'tags', 'acquired', 'priorityViews', 'bundleContents', 'bundleEdits']) {
     out[k] = a[k] is Map ? asMap(a[k]) : <String, dynamic>{};
   }
-  for (final k in ['history', 'loadouts', 'goals', 'buyingPlans', 'tierLists', 'bundleReserve', 'purchases']) {
+  for (final k in ['history', 'loadouts', 'goals', 'buyingPlans', 'tierLists', 'bundleReserve', 'purchases', 'customLists']) {
     out[k] = a[k] is List ? List<dynamic>.from(a[k] as List) : <dynamic>[];
   }
   out['rarityPrices'] = {...(b['rarityPrices'] as Map<String, dynamic>), ...asMap(a['rarityPrices'])};
@@ -211,6 +211,8 @@ class AppData extends ChangeNotifier {
           byId('buyingPlans');
         case 'loadouts':
           byId('loadouts');
+        case 'customLists':
+          byId('customLists');
         case 'goals':
           byId('goals');
         case 'bundleReserve':
