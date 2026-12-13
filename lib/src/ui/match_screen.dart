@@ -134,7 +134,7 @@ class _MatchRow extends StatelessWidget {
           height: 84,
           decoration: ShapeDecoration(
             shape: cutShape(cut: 10, side: BorderSide(color: color.withValues(alpha: 0.4))),
-            image: map != null && map.icon.isNotEmpty ? DecorationImage(image: ResizeImage(CachedNetImage(map.icon), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.22) : null,
+            image: map != null && map.icon.isNotEmpty ? DecorationImage(image: ResizeImage(NetworkImage(map.icon), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.22) : null,
             gradient: LinearGradient(colors: [color.withValues(alpha: 0.22), VColors.panel2.withValues(alpha: 0.9)]),
           ),
           child: Row(children: [

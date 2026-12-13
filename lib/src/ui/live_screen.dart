@@ -285,7 +285,7 @@ class _MapBanner extends StatelessWidget {
         height: 96,
         decoration: ShapeDecoration(
           shape: cutShape(cut: 14, side: const BorderSide(color: VColors.line)),
-          image: image.isEmpty ? null : DecorationImage(image: ResizeImage(CachedNetImage(image), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.45),
+          image: image.isEmpty ? null : DecorationImage(image: ResizeImage(NetworkImage(image), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.45),
           gradient: const LinearGradient(colors: [VColors.panel, VColors.panel2]),
         ),
         padding: const EdgeInsets.all(14),
