@@ -11,6 +11,7 @@ import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
 import 'bundle_page.dart';
 import 'cosmetics.dart';
+import 'history_screen.dart' show StoreReviewsView;
 import 'profile_screen.dart' show PurchasesView;
 import 'profiles.dart';
 import 'shell_tabs.dart';
@@ -90,6 +91,7 @@ class _StoreTabsState extends State<StoreTabs> {
         ('accessories', 'ACCESSORIES', Icons.style_outlined),
         if (showNight) ('night', live ? 'NIGHT MARKET' : 'NIGHT MARKET · ENDED', Icons.nightlight_round),
         ('esports', 'ESPORTS', Icons.emoji_events_outlined),
+        ('reviews', 'STORE REVIEWS', Icons.task_alt),
         ('history', 'STORE HISTORY', Icons.calendar_month),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
       ];
@@ -118,6 +120,8 @@ class _StoreTabsState extends State<StoreTabs> {
         body = const _EsportsTab();
       } else if (tab == 'history') {
         body = const ShopHistoryScreen(embedded: true);
+      } else if (tab == 'reviews') {
+        body = const StoreReviewsView();
       } else if (tab == 'purchases') {
         body = const PurchasesView();
       } else if (tab == 'night') {
