@@ -477,8 +477,10 @@ class MatchPlayer {
 
 class MatchDetail {
   MatchDetail({required this.id, required this.map, required this.queue, required this.start, required this.lengthMs, required this.players,
-      required this.teamRounds, required this.teamWon});
+      required this.teamRounds, required this.teamWon, this.raw = const {}});
   final String id, map, queue;
+  /// Riot's full match details (rounds, kills, damage, economy) for match_stats.dart.
+  final Map raw;
   final DateTime start;
   final int lengthMs;
   final List<MatchPlayer> players;
@@ -530,6 +532,7 @@ class MatchDetail {
       ],
       teamRounds: {for (final t in teams) '${t['teamId']}': (t['roundsWon'] as num?)?.toInt() ?? 0},
       teamWon: {for (final t in teams) '${t['teamId']}': t['won'] == true},
+      raw: j,
     );
   }
 }
@@ -659,9 +662,18 @@ extension RiotGameData on RiotClient {
     );
   }
 
-  Future<List<String>> matchIds(RiotAccount a, {int count = 12}) async {
-    final j = await _get(a, '${a.pd}/match-history/v1/history/${a.puuid}?startIndex=0&endIndex=$count', 'your match history');
+  Future<List<String>> matchIds(RiotAccount a, {int count = 12, int start = 0}) async {
+    final j = await _get(a, '${a.pd}/match-history/v1/history/${a.puuid}?startIndex=$start&endIndex=${start + count}', 'your match history');
     return [for (final h in (j['History'] as List? ?? const []).whereType<Map>()) '${h['MatchID']}'];
+  }
+
+  /// RR won or lost per competitive match (match id → RR).
+  Future<Map<String, int>> rrChanges(RiotAccount a, {int count = 20}) async {
+    final j = await _get(a, '${a.pd}/mmr/v1/players/${a.puuid}/competitiveupdates?startIndex=0&endIndex=$count&queue=competitive', 'your rank history');
+    return {
+      for (final m in (j['Matches'] as List? ?? const []).whereType<Map>())
+        if (m['MatchID'] != null) '${m['MatchID']}': (m['RankedRatingEarned'] as num?)?.toInt() ?? 0,
+    };
   }
 
   Future<Map> matchJson(RiotAccount a, String id) async => fillNames(a, await _get(a, '${a.pd}/match-details/v1/matches/$id', 'a match'));

@@ -14,9 +14,10 @@ import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'my_info_screen.dart';
 import 'server_status_screen.dart';
 
-/// Profile: Overview · Purchases · Matches · Riot accounts · Server status. On phones the tabs sit
+/// Profile: Overview · Purchases · My Info · Riot accounts · Server status. On phones the tabs sit
 /// above the dock like the other pages.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -34,22 +35,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final tabs = [
         ('overview', 'OVERVIEW', Icons.person_outline),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
-        ('matches', 'MATCHES', Icons.sports_esports_outlined),
+        ('myinfo', 'MY INFO', Icons.insights_outlined),
         ('accounts', 'RIOT ACCOUNTS', Icons.switch_account_outlined),
         ('servers', 'SERVER STATUS', Icons.dns_outlined),
       ];
       final Widget body = switch (tab) {
         'purchases' => const _PurchasesTab(),
-        'matches' => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
-            if (riot != null) const RiotProfileSection(rank: false) else const _NeedsRiot('Recent matches come from your Riot account.'),
-          ]),
+        'myinfo' => const MyInfoTab(),
         'accounts' => const _AccountsTab(),
         'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
         _ => _overview(context, s, riot),
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;
@@ -97,19 +96,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-class _NeedsRiot extends StatelessWidget {
-  const _NeedsRiot(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Panel(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(text, style: VText.b(13)),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen())), child: const Text('RIOT ACCOUNTS')),
-        ]),
-      );
-}
 
 /// Purchases: the ones VALOWISH saw on your Riot account plus the ones you recorded.
 class _PurchasesTab extends StatefulWidget {

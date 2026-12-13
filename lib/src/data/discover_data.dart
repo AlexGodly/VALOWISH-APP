@@ -5,6 +5,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'dart:ui' show Offset;
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -61,17 +63,29 @@ class Callout {
 
 class MapInfo {
   const MapInfo({required this.id, required this.name, required this.splash, required this.minimap, required this.listImage,
-      required this.coordinates, required this.callouts, required this.sites});
+      required this.coordinates, required this.callouts, required this.sites, this.url = '', this.xm = 0, this.ym = 0, this.xs = 0, this.ys = 0});
   final String id, name, splash, minimap, listImage, coordinates, sites;
   final List<Callout> callouts;
+  /// The game's map path (matches use it), and valorant-api's numbers that turn
+  /// game coordinates into a spot on the minimap.
+  final String url;
+  final double xm, ym, xs, ys;
+
+  /// A game position (from match data) as 0–1 on the minimap.
+  Offset? toMinimap(num? x, num? y) {
+    if (x == null || y == null || (xm == 0 && ym == 0)) return null;
+    return Offset((y * xm + xs).clamp(0, 1).toDouble(), (x * ym + ys).clamp(0, 1).toDouble());
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'splash': splash, 'minimap': minimap, 'listImage': listImage, 'coordinates': coordinates, 'sites': sites,
+        'url': url, 'xm': xm, 'ym': ym, 'xs': xs, 'ys': ys,
         'callouts': [for (final c in callouts) [c.region, c.area, c.x, c.y]],
       };
   factory MapInfo.fromJson(Map j) => MapInfo(
         id: '${j['id']}', name: '${j['name']}', splash: '${j['splash']}', minimap: '${j['minimap']}', listImage: '${j['listImage']}',
-        coordinates: '${j['coordinates']}', sites: '${j['sites'] ?? ''}',
+        coordinates: '${j['coordinates']}', sites: '${j['sites'] ?? ''}', url: '${j['url'] ?? ''}',
+        xm: (j['xm'] as num?)?.toDouble() ?? 0, ym: (j['ym'] as num?)?.toDouble() ?? 0, xs: (j['xs'] as num?)?.toDouble() ?? 0, ys: (j['ys'] as num?)?.toDouble() ?? 0,
         callouts: [
           for (final c in (j['callouts'] as List? ?? const []).whereType<List>())
             Callout('${c[0]}', '${c[1]}', (c[2] as num).toDouble(), (c[3] as num).toDouble()),
@@ -178,9 +192,17 @@ class DiscoverData extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The map a match was played on (matches name it by its game path).
+  MapInfo? mapByUrl(String url) {
+    for (final m in maps) {
+      if (m.url.isNotEmpty && m.url.toLowerCase() == url.toLowerCase()) return m;
+    }
+    return null;
+  }
+
   Future<void> ensureMaps() async {
     if (maps.isNotEmpty || !_loading.add('maps')) return;
-    final data = await _cached('maps', 'maps', (d) => [
+    final data = await _cached('maps_v2', 'maps', (d) => [
           for (final x in d.whereType<Map>())
             if ((x['callouts'] as List?)?.isNotEmpty == true && '${x['displayIcon'] ?? ''}'.isNotEmpty)
               () {
@@ -193,6 +215,8 @@ class DiscoverData extends ChangeNotifier {
                   listImage: '${x['listViewIconTall'] ?? x['listViewIcon'] ?? ''}',
                   coordinates: '${x['coordinates'] ?? ''}',
                   sites: '${x['tacticalDescription'] ?? ''}',
+                  url: '${x['mapUrl'] ?? ''}',
+                  xm: xm, ym: ym, xs: xs, ys: ys,
                   callouts: [
                     for (final c in (x['callouts'] as List).whereType<Map>())
                       // Game coordinates to minimap position (valorant-api's documented formula).
