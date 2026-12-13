@@ -487,7 +487,7 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                     label: const Text('FROM A PRESET'),
                   ),
               ]),
-              if (riotLoadoutReady(s) && (items.isNotEmpty || '${cur['card'] ?? ''}'.isNotEmpty || asList(cur['sprays']).isNotEmpty))
+              if (riotLoadoutReady(s) && items.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: FilledButton.icon(
@@ -596,8 +596,29 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                                       ),
                                   ]),
                                 ),
+                              // Gun buddy for this weapon (same as the website's Loadout Studio).
+                              Builder(builder: (context) {
+                                final bid = '${items['buddy:${w.name}'] ?? ''}';
+                                final b = bid.isEmpty ? null : s.catalog.item(bid);
+                                return InkWell(
+                                  onTap: () async {
+                                    final pick = await pickSkin(context, title: '${w.name.toUpperCase()} BUDDY', kinds: const ['buddies']);
+                                    if (pick == null) return;
+                                    save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items, 'buddy:${w.name}': pick}} : x], 'Buddy changed');
+                                  },
+                                  onLongPress: b == null ? null : () => save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items}..remove('buddy:${w.name}')} : x], 'Buddy removed'),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      if (b != null && b.icon.isNotEmpty) SizedBox(width: 18, height: 18, child: webImage(b.icon)) else const Icon(Icons.attachment, size: 14, color: VColors.muted),
+                                      const SizedBox(width: 4),
+                                      Flexible(child: Text(b == null ? 'ADD A BUDDY' : b.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: b == null ? VColors.muted : VColors.text))),
+                                    ]),
+                                  ),
+                                );
+                              }),
                             ])),
-                            if (it != null) ...[
+                            if (it != null) ...
                               Text(d.owns(it.id) ? 'OWNED' : priceLabel(d, it), style: VText.m(10, color: d.owns(it.id) ? VColors.green : VColors.gold)),
                               IconButton(
                                 tooltip: 'Back to default',
@@ -646,7 +667,8 @@ Future<void> _fromPreset(BuildContext context, AppScope s, List<Map<String, dyna
   if (context.mounted) toast(context, 'Loadout "${p['name']}" created');
 }
 
-/// A loadout's card, title and sprays, like My Gear (any item; owned ones are marked).
+/// A loadout's card, title, sprays and flex, like My Gear and the website's
+/// Loadout Studio (any item; what you own is marked).
 class _LoadoutIdentity extends StatelessWidget {
   const _LoadoutIdentity({required this.loadout, required this.onChange});
   final Map<String, dynamic> loadout;
@@ -655,73 +677,73 @@ class _LoadoutIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final card = s.catalog.item('playercards:${loadout['card'] ?? ''}');
-    final title = s.catalog.item('playertitles:${loadout['title'] ?? ''}');
-    final sprays = [for (final e in asList(loadout['sprays']).whereType<Map>()) Map<String, dynamic>.from(e)];
+    final items = Map<String, dynamic>.from(loadout['items'] as Map? ?? const {});
     final owned = s.riot.ownedExtras;
-    Widget slot(String label, Item it, VoidCallback onTap, VoidCallback? onClear, {double w = 70, double h = 46}) {
+    Item itemAt(String key) {
+      final v = '${items[key] ?? ''}';
+      if (v.isEmpty) return s.catalog.item('sprays:');
+      return s.catalog.item(v.startsWith('flexes:') ? 'flex:${v.substring(7)}' : v);
+    }
+
+    void setKey(String key, String? id) {
+      final next = {...items};
+      if (id == null) {
+        next.remove(key);
+      } else {
+        next[key] = id.startsWith('flex:') ? 'flexes:${id.substring(5)}' : id;
+      }
+      onChange({...loadout, 'items': next});
+    }
+
+    Widget slot(String label, String key, List<String> kinds, {double w = 70, double h = 46}) {
+      final it = itemAt(key);
       final set = it.known;
+      final mine = owned.contains(it.id);
       return Material(
         color: VColors.panel,
         shape: cutShape(cut: 8, side: BorderSide(color: set ? itemColor(it).withValues(alpha: 0.5) : VColors.line)),
         child: InkWell(
-          onTap: onTap,
+          onTap: () async {
+            final id = await pickSkin(context, title: label, kinds: kinds);
+            if (id != null) setKey(key, id);
+          },
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
             child: Row(children: [
               SizedBox(width: w, height: h, child: set ? Art(it, height: h) : const Icon(Icons.add, color: VColors.dim)),
               const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text(label, style: VText.m(9)),
                 Text(set ? it.name : 'Pick one', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
-                if (set) Text(owned.contains(it.id) ? 'OWNED' : 'NOT OWNED', style: VText.m(8, color: owned.contains(it.id) ? VColors.green : VColors.muted)),
+                if (set) Text(mine ? 'OWNED' : 'NOT OWNED', style: VText.m(8, color: mine ? VColors.green : VColors.muted)),
               ])),
-              if (set && onClear != null) IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 16, color: VColors.muted), onPressed: onClear),
+              if (set) IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 16, color: VColors.muted), onPressed: () => setKey(key, null)),
             ]),
           ),
         ),
       );
     }
 
-    Future<String?> pick(String title, List<String> kinds) => pickSkin(context, title: title, kinds: kinds);
     final wide = MediaQuery.sizeOf(context).width >= 760;
-    final top = [
-      slot('PLAYER CARD', card, () async {
-        final id = await pick('PLAYER CARD', const ['playercards']);
-        if (id != null) onChange({...loadout, 'card': id.split(':').last});
-      }, () => onChange({...loadout}..remove('card')), w: 44, h: 70),
-      slot('TITLE', title, () async {
-        final id = await pick('TITLE', const ['playertitles']);
-        if (id != null) onChange({...loadout, 'title': id.split(':').last});
-      }, () => onChange({...loadout}..remove('title'))),
-    ];
+    final card = slot('PLAYER CARD', 'cosmetic:playercard', const ['playercards'], w: 44, h: 70);
+    final title = slot('TITLE', 'cosmetic:title', const ['playertitles']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('// IDENTITY', style: VText.m(11, color: VColors.red)),
       const SizedBox(height: 6),
-      if (wide) Row(children: [Expanded(child: top[0]), const SizedBox(width: 6), Expanded(child: top[1])]) else ...[top[0], const SizedBox(height: 6), top[1]],
+      if (wide) Row(children: [Expanded(child: card), const SizedBox(width: 6), Expanded(child: title)]) else ...[card, const SizedBox(height: 6), title],
       const SizedBox(height: 10),
       Text('// SPRAYS AND FLEX', style: VText.m(11, color: VColors.red)),
       const SizedBox(height: 6),
       GridView.count(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: wide ? 4 : 2,
+        crossAxisCount: wide ? 5 : 2,
         mainAxisSpacing: 6,
         crossAxisSpacing: 6,
-        childAspectRatio: wide ? 2.6 : 2.2,
+        childAspectRatio: wide ? 2.2 : 2.2,
         children: [
-          for (var i = 0; i < loadoutSpraySlots.length; i++)
-            Builder(builder: (_) {
-              final slotId = loadoutSpraySlots[i];
-              final e = sprays.where((x) => x['slot'] == slotId).firstOrNull;
-              final it = e == null ? s.catalog.item('sprays:') : s.catalog.item('${e['kind'] == 'flex' ? 'flex' : 'sprays'}:${e['asset']}');
-              return slot('SLOT ${i + 1}', it, () async {
-                final id = await pick('SPRAY OR FLEX', const ['sprays', 'flex']);
-                if (id == null) return;
-                final next = [for (final x in sprays) if (x['slot'] != slotId) x, {'slot': slotId, 'asset': id.split(':').last, 'kind': id.startsWith('flex') ? 'flex' : 'sprays'}];
-                onChange({...loadout, 'sprays': next});
-              }, () => onChange({...loadout, 'sprays': [for (final x in sprays) if (x['slot'] != slotId) x]}), w: 44, h: 44);
-            }),
+          for (var i = 1; i <= 4; i++) slot('SPRAY $i', 'cosmetic:spray:$i', const ['sprays'], w: 44, h: 44),
+          slot('FLEX', 'cosmetic:flex', const ['flex'], w: 44, h: 44),
         ],
       ),
     ]);

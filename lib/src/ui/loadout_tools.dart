@@ -78,11 +78,29 @@ Map<String, dynamic> loadoutToPreset(AppScope s, Map loadout) {
     'id': uid(),
     'name': '${loadout['name'] ?? 'Loadout'}',
     'at': DateTime.now().toUtc().toIso8601String(),
-    'card': '${loadout['card'] ?? ''}',
-    'title': '${loadout['title'] ?? ''}',
-    'sprays': [for (final e in asList(loadout['sprays']).whereType<Map>()) Map<String, dynamic>.from(e)],
+    ...loadoutIdentity(items),
     'guns': guns,
   };
+}
+
+String _bare(Object? id) => '${id ?? ''}'.split(':').last.toLowerCase();
+
+/// A loadout's card, title and sprays in My Gear's shape. Loadouts keep them
+/// like the website's Loadout Studio: cosmetic:playercard, cosmetic:title,
+/// cosmetic:spray:1–4 and cosmetic:flex (the flex takes the first free wheel slot).
+Map<String, dynamic> loadoutIdentity(Map items) {
+  final sprays = <Map<String, dynamic>>[];
+  for (var i = 1; i <= 4; i++) {
+    final v = items['cosmetic:spray:$i'];
+    if (v != null && '$v'.isNotEmpty) sprays.add({'slot': kSpraySlots[i - 1], 'asset': _bare(v), 'kind': 'sprays'});
+  }
+  final flex = items['cosmetic:flex'];
+  if (flex != null && '$flex'.isNotEmpty) {
+    final used = {for (final e in sprays) e['slot']};
+    final free = kSpraySlots.where((x) => !used.contains(x)).firstOrNull;
+    if (free != null) sprays.add({'slot': free, 'asset': _bare(flex), 'kind': 'flex'});
+  }
+  return {'card': _bare(items['cosmetic:playercard']), 'title': _bare(items['cosmetic:title']), 'sprays': sprays};
 }
 
 /// A My Gear preset as a loadout.
@@ -103,18 +121,20 @@ Map<String, dynamic> presetToLoadout(AppScope s, Map preset) {
     final li = it.levels.indexWhere((l) => l.toLowerCase() == '${g['level'] ?? ''}');
     if (li >= 0 && li < it.levels.length - 1) items['$w:level'] = li + 1;
   }
-  return {
-    'id': uid(),
-    'name': '${preset['name'] ?? 'Preset'}',
-    'items': items,
-    'card': '${preset['card'] ?? ''}',
-    'title': '${preset['title'] ?? ''}',
-    'sprays': [for (final e in asList(preset['sprays']).whereType<Map>()) Map<String, dynamic>.from(e)],
-  };
+  if ('${preset['card'] ?? ''}'.isNotEmpty) items['cosmetic:playercard'] = 'playercards:${preset['card']}';
+  if ('${preset['title'] ?? ''}'.isNotEmpty) items['cosmetic:title'] = 'playertitles:${preset['title']}';
+  var n = 0;
+  for (final e in asList(preset['sprays']).whereType<Map>()) {
+    if ('${e['asset'] ?? ''}'.isEmpty) continue;
+    if (e['kind'] == 'flex') {
+      items['cosmetic:flex'] ??= 'flexes:${e['asset']}';
+    } else if (n < 4) {
+      n++;
+      items['cosmetic:spray:$n'] = 'sprays:${e['asset']}';
+    }
+  }
+  return {'id': uid(), 'name': '${preset['name'] ?? 'Preset'}', 'items': items};
 }
-
-/// The spray slots a loadout or preset shows (the four of the wheel).
-List<String> get loadoutSpraySlots => kSpraySlots;
 
 /// [extra]: the loadout's card, title and sprays (put on only if you own them).
 Future<String> applyToAccount(AppScope s, Map<String, dynamic> items, {Map? extra}) async {
@@ -153,7 +173,7 @@ Future<String> applyToAccount(AppScope s, Map<String, dynamic> items, {Map? extr
   }
   current['Guns'] = guns;
   if (extra != null) {
-    applied += applyPreset(s, current, {'card': extra['card'] ?? '', 'title': extra['title'] ?? '', 'sprays': extra['sprays'] ?? const [], 'guns': const {}});
+    applied += applyPreset(s, current, {...loadoutIdentity(asMap(extra['items'])), 'guns': const {}});
   }
   if (applied == 0) return skipped.isEmpty ? 'Nothing to change.' : 'Nothing applied: you don\'t own ${skipped.join(', ')}.';
   await client.setLoadout(a, current);
