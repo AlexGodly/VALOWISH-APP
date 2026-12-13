@@ -688,6 +688,22 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// Logs a purchase VALOWISH didn't record (an old one, or one bought elsewhere):
+  /// VP stays as it is; optionally puts the item in the Locker.
+  void logPastPurchase(String id, String name, num price, DateTime date, {String currency = 'vp', String source = '', bool addToLocker = true}) {
+    db['purchases'] = [
+      {'id': eng.uid(), 'itemId': id, 'name': name, 'price': price, 'date': date.toUtc().toIso8601String(),
+        'storeDate': '', 'prev': null, 'logged': true, 'manual': true, if (currency == 'kc') 'currency': 'kc', if (source.isNotEmpty) 'source': source},
+      ...(db['purchases'] as List),
+    ];
+    if (addToLocker && !owned.contains(id)) {
+      db['owned'] = [id, ...owned];
+      db['acquired'] = {...asMap(db['acquired']), id: date.toUtc().toIso8601String()};
+    }
+    _history('Logged purchase: $name', 'bought', id);
+    save();
+  }
+
   /// Undo: back out of the Locker, VP refunded, restored to the lists it was on.
   void revertPurchase(String purchaseId) {
     final r = purchases.where((x) => x['id'] == purchaseId).firstOrNone;

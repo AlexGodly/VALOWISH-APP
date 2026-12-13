@@ -1213,10 +1213,17 @@ class _MonthlyTabState extends State<_MonthlyTab> {
       String keyOf(DateTime t) => _monthKey(utc ? t.toUtc() : t.toLocal());
       final key = _monthKey(month);
       final plans = d.records('monthPlans');
-      final plan = plans.where((p) => p['month'] == key).firstOrNull ?? {'month': key, 'budget': 0, 'items': <String>[]};
+      final plan = plans.where((p) => p['month'] == key).firstOrNull ?? {'month': key, 'items': <String>[]};
       final saved = {for (final x in asList(plan['items'])) '$x'};
       final sel = picked ?? saved;
       final prefsM = asMap(d.db['preferences']);
+      // A month's budget: its own when you set one, otherwise the default for every month.
+      final defaultBudget = (prefsM['monthDefaultBudget'] as num?) ?? 0;
+      bool ownBudget(Map p) => p['budgetOwn'] == true || ((p['budget'] as num?) ?? 0) > 0;
+      num budgetOf(Map p) => ownBudget(p) ? ((p['budget'] as num?) ?? 0) : defaultBudget;
+      // Battle pass bought that month (VP), simulated like a purchase.
+      num bpOf(Map p) => (p['bp'] as num?) ?? 0;
+      final bpDefault = (prefsM['bpPrice'] as num?) ?? 1000;
       // Simulation options: carry last month's unspent budget, and count skins
       // planned in earlier months as covered (bought then).
       final carryVp = prefsM['monthCarryVp'] == true;
@@ -1250,19 +1257,22 @@ class _MonthlyTabState extends State<_MonthlyTab> {
       // skins are simulated as bought (at their price, even if you bought them
       // later) plus what you really spent, carries into the next month.
       num carried = 0;
-      if (carryVp && prevPlan != null) {
-        final months = [for (final p in plans) '${p['month']}'].where((m) => m.compareTo(key) < 0).toList()..sort();
+      if (carryVp && (prevPlan != null || plans.any((p) => '${p['month']}'.compareTo(prevKey) < 0))) {
+        final planned0 = [for (final p in plans) '${p['month']}'].where((m) => m.compareTo(key) < 0).toList()..sort();
+        // Every month from the first plan up to last month, with or without a plan.
+        final months = <String>[];
+        if (planned0.isNotEmpty) {
+          final f = planned0.first.split('-').map(int.parse).toList();
+          for (var t = DateTime(f[0], f[1]); _monthKey(t).compareTo(key) < 0; t = DateTime(t.year, t.month + 1)) {
+            months.add(_monthKey(t));
+          }
+        }
         final simBought = <String>{};
         num carry = 0;
         String? last;
         for (final m in months) {
-          // A gap month without a plan breaks the chain.
-          if (last != null) {
-            final lp = last.split('-').map(int.parse).toList();
-            if (_monthKey(DateTime(lp[0], lp[1] + 1)) != m) carry = 0;
-          }
-          final p = plans.firstWhere((x) => x['month'] == m);
-          num sim = 0;
+          final p = plans.where((x) => x['month'] == m).firstOrNull ?? const <String, dynamic>{};
+          num sim = bpOf(p);
           for (final x in asList(p['items'])) {
             final id = '$x';
             if (simBought.contains(id)) continue;
@@ -1276,13 +1286,13 @@ class _MonthlyTabState extends State<_MonthlyTab> {
             sim += priceOf(d, s.catalog.item(id)) ?? 0;
             simBought.add(id);
           }
-          carry = math.max(0, ((p['budget'] as num?) ?? 0) + carry - sim - (spentIn[m] ?? 0));
+          carry = math.max(0, budgetOf(p) + carry - sim - (spentIn[m] ?? 0));
           last = m;
         }
         carried = last == prevKey ? carry : 0;
       }
-      final budget = ((plan['budget'] as num?) ?? 0) + carried;
-      num planned = 0;
+      final budget = budgetOf(plan) + carried;
+      num planned = bpOf(plan);
       for (final id in sel) {
         if (!d.owns(id) && !coveredIn.containsKey(id)) planned += priceOf(d, s.catalog.item(id)) ?? 0;
       }
@@ -1407,16 +1417,56 @@ class _MonthlyTabState extends State<_MonthlyTab> {
             Row(children: [
               Expanded(child: Muted('VP balance ${fmt(balance)} · Budget ${budget <= 0 ? 'not set' : '${fmt(budget)} VP'}${carried > 0 ? ' (incl. ${fmt(carried)} VP left from ${_monthNames[(month.month + 10) % 12]})' : ''} (covers planned + confirmed)', size: 11)),
               TextButton(
-                onPressed: () async {
-                  final own = (plan['budget'] as num?) ?? 0;
-                  final v = await askText(context, title: 'MONTHLY VP BUDGET', initial: own > 0 ? '${own.round()}' : '', number: true, hint: 'e.g. 5000');
-                  final n = num.tryParse((v ?? '').replaceAll(',', ''));
-                  if (n == null || n < 0) return;
-                  d.setRecords('monthPlans', [for (final p in plans) if (p['month'] != key) p, {...plan, 'items': saved.toList(), 'budget': n}], 'Monthly budget set');
-                },
+                onPressed: () => _budgetDialog(context, d, plans, plan, saved, ownBudget(plan), (plan['budget'] as num?) ?? 0, defaultBudget),
                 child: const Text('SET BUDGET'),
               ),
             ]),
+            Text(ownBudget(plan) ? 'THIS MONTH HAS ITS OWN BUDGET' : defaultBudget > 0 ? 'USING THE DEFAULT BUDGET (${fmt(defaultBudget)} VP)' : 'NO DEFAULT BUDGET SET',
+                style: VText.m(9, color: ownBudget(plan) ? VColors.gold : VColors.muted)),
+            const SizedBox(height: 8),
+            // Battle pass: counts as bought this month; next month it can be planned again.
+            Container(
+              padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+              decoration: ShapeDecoration(
+                color: bpOf(plan) > 0 ? VColors.gold.withValues(alpha: 0.10) : VColors.panel2,
+                shape: cutShape(cut: 8, side: BorderSide(color: bpOf(plan) > 0 ? VColors.gold : VColors.line)),
+              ),
+              child: Row(children: [
+                Icon(Icons.military_tech_outlined, color: bpOf(plan) > 0 ? VColors.gold : VColors.muted),
+                const SizedBox(width: 8),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('BATTLE PASS', style: VText.d(15, weight: FontWeight.w900)),
+                  Text(bpOf(plan) > 0 ? 'Bought this month · ${money(bpOf(plan))}' : 'Tap to count it as bought this month (${fmt(bpDefault)} VP)', style: VText.m(9)),
+                ])),
+                IconButton(
+                  tooltip: 'Battle pass price',
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  onPressed: () async {
+                    final v = await askText(context, title: 'BATTLE PASS PRICE (VP)', initial: '${(bpOf(plan) > 0 ? bpOf(plan) : bpDefault).round()}', number: true);
+                    final n = num.tryParse((v ?? '').replaceAll(',', ''));
+                    if (n == null || n <= 0) return;
+                    d.db['preferences'] = {...asMap(d.db['preferences']), 'bpPrice': n};
+                    if (bpOf(plan) > 0) {
+                      d.setRecords('monthPlans', [for (final p in plans) if (p['month'] != key) p, {...plan, 'items': saved.toList(), 'bp': n}], 'Battle pass price set');
+                    } else {
+                      d.save();
+                    }
+                  },
+                ),
+                Switch(
+                  value: bpOf(plan) > 0,
+                  onChanged: (v) {
+                    final next = {...plan, 'items': saved.toList()};
+                    if (v) {
+                      next['bp'] = bpDefault;
+                    } else {
+                      next.remove('bp');
+                    }
+                    d.setRecords('monthPlans', [for (final p in plans) if (p['month'] != key) p, next], v ? 'Battle pass planned' : 'Battle pass removed');
+                  },
+                ),
+              ]),
+            ),
             if (extra > 0)
               Align(alignment: Alignment.centerLeft, child: FilledButton.tonalIcon(
                 onPressed: () => planJump.value = (tab: 'calc', need: extra),
@@ -1475,28 +1525,36 @@ class _MonthlyTabState extends State<_MonthlyTab> {
             ),
           ]),
           for (final id in d.wishlist.where((x) => !x.contains(':') && !d.owns(x)))
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: Checkbox(
-                value: compare.contains(id),
-                onChanged: (v) => setState(() {
-                  if (v == true && compare.length < 3) {
-                    compare.add(id);
-                  } else {
-                    compare.remove(id);
-                  }
-                }),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(2, 6, 4, 6),
+                child: Row(children: [
+                  Checkbox(
+                    value: compare.contains(id),
+                    onChanged: (v) => setState(() {
+                      if (v == true && compare.length < 3) {
+                        compare.add(id);
+                      } else {
+                        compare.remove(id);
+                      }
+                    }),
+                  ),
+                  InkWell(onTap: () => showSkin(context, id), child: SizedBox(width: 110, height: 44, child: Art(s.catalog.item(id), height: 44))),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s.catalog.item(id).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
+                    Text('${s.catalog.item(id).weapon} · ${money(priceOf(d, s.catalog.item(id)) ?? 0)}', style: VText.m(10)),
+                  ])),
+                  sel.contains(id)
+                      ? const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.event_available, color: VColors.green))
+                      : IconButton(
+                          tooltip: 'Plan it this month',
+                          icon: const Icon(Icons.add_circle_outline),
+                          onPressed: () => setState(() => picked = {...sel, id}),
+                        ),
+                ]),
               ),
-              title: Text(s.catalog.item(id).name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${s.catalog.item(id).weapon} · ${money(priceOf(d, s.catalog.item(id)) ?? 0)}', style: VText.m(10)),
-              trailing: sel.contains(id)
-                  ? const Icon(Icons.event_available, color: VColors.green)
-                  : IconButton(
-                      tooltip: 'Plan it this month',
-                      icon: const Icon(Icons.add_circle_outline),
-                      onPressed: () => setState(() => picked = {...sel, id}),
-                    ),
             ),
           if (picked != null)
             Panel(accent: VColors.gold, child: Row(children: [
@@ -2025,5 +2083,47 @@ class _InsightsTab extends StatelessWidget {
           ])),
       ]);
     });
+  }
+}
+
+
+/// SET BUDGET: this month only, every month (default), or back to the default.
+Future<void> _budgetDialog(BuildContext context, AppData d, List<Map<String, dynamic>> plans, Map<String, dynamic> plan, Set<String> saved,
+    bool own, num current, num def) async {
+  final ctl = TextEditingController(text: own && current > 0 ? '${current.round()}' : def > 0 ? '${def.round()}' : '');
+  final key = '${plan['month']}';
+  final what = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('MONTHLY VP BUDGET'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextField(controller: ctl, autofocus: true, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'VP', hintText: 'e.g. 5000')),
+        const SizedBox(height: 8),
+        Muted(def > 0 ? 'Default for every month: ${fmt(def)} VP.' : 'No default budget yet.', size: 11),
+        const Muted('A month with its own budget keeps it when the default changes.', size: 11),
+      ]),
+      actions: [
+        if (own) TextButton(onPressed: () => Navigator.pop(c, 'default'), child: const Text('USE THE DEFAULT')),
+        TextButton(onPressed: () => Navigator.pop(c, 'all'), child: const Text('EVERY MONTH')),
+        FilledButton(onPressed: () => Navigator.pop(c, 'month'), child: const Text('THIS MONTH ONLY')),
+      ],
+    ),
+  );
+  final n = num.tryParse(ctl.text.replaceAll(RegExp(r'[,\s]'), ''));
+  ctl.dispose();
+  if (what == null) return;
+  final others = [for (final p in plans) if (p['month'] != key) p];
+  if (what == 'default') {
+    final next = {...plan, 'items': saved.toList()}..remove('budget')..remove('budgetOwn');
+    d.setRecords('monthPlans', [...others, next], 'Month uses the default budget');
+    return;
+  }
+  if (n == null || n < 0) return;
+  if (what == 'all') {
+    d.db['preferences'] = {...asMap(d.db['preferences']), 'monthDefaultBudget': n};
+    final next = {...plan, 'items': saved.toList()}..remove('budget')..remove('budgetOwn');
+    d.setRecords('monthPlans', [...others, next], 'Default monthly budget set');
+  } else {
+    d.setRecords('monthPlans', [...others, {...plan, 'items': saved.toList(), 'budget': n, 'budgetOwn': true}], 'Budget set for this month');
   }
 }

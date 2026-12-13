@@ -9,6 +9,8 @@ import '../data/catalog.dart';
 import '../engine/engine.dart' show uid;
 import '../riot/riot_client.dart';
 import 'cosmetics.dart' show itemColor;
+import '../data/json_util.dart';
+import 'my_gear_screen.dart' show applyPreset, kSpraySlots;
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -56,7 +58,66 @@ Map<String, Object> equippedExtras(Catalog catalog, Map loadout) {
 }
 
 /// Puts the owned skins of [items] (weapon name → skin id) on the account. Returns a summary.
-Future<String> applyToAccount(AppScope s, Map<String, dynamic> items) async {
+/// A loadout as a My Gear preset (weapon ids, level and variant ids).
+Map<String, dynamic> loadoutToPreset(AppScope s, Map loadout) {
+  final items = asMap(loadout['items']);
+  final guns = <String, dynamic>{};
+  for (final w in s.catalog.weaponList) {
+    final id = items[w.name];
+    if (id == null) continue;
+    final it = s.catalog.item('$id');
+    if (it.levels.isEmpty) continue;
+    final lv = (items['${w.name}:level'] as num?)?.toInt() ?? it.levels.length;
+    guns[w.id.toLowerCase()] = {
+      'skin': it.id.toLowerCase(),
+      'level': it.levels[(lv.clamp(1, it.levels.length)) - 1].toLowerCase(),
+      'chroma': '${items['${w.name}:chroma'] ?? (it.chromas.isEmpty ? '' : it.chromas.first.id)}'.toLowerCase(),
+    };
+  }
+  return {
+    'id': uid(),
+    'name': '${loadout['name'] ?? 'Loadout'}',
+    'at': DateTime.now().toUtc().toIso8601String(),
+    'card': '${loadout['card'] ?? ''}',
+    'title': '${loadout['title'] ?? ''}',
+    'sprays': [for (final e in asList(loadout['sprays']).whereType<Map>()) Map<String, dynamic>.from(e)],
+    'guns': guns,
+  };
+}
+
+/// A My Gear preset as a loadout.
+Map<String, dynamic> presetToLoadout(AppScope s, Map preset) {
+  final items = <String, dynamic>{};
+  final byId = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
+  for (final e in asMap(preset['guns']).entries) {
+    final w = byId[e.key];
+    final g = asMap(e.value);
+    final it = s.catalog.item('${g['skin'] ?? ''}');
+    if (w == null || it.levels.isEmpty || it.isDefault) continue;
+    items[w] = it.id;
+    final ch = '${g['chroma'] ?? ''}';
+    if (it.chromas.isNotEmpty && ch.isNotEmpty && ch != it.chromas.first.id.toLowerCase()) {
+      final m = it.chromas.where((c) => c.id.toLowerCase() == ch).firstOrNull;
+      if (m != null) items['$w:chroma'] = m.id;
+    }
+    final li = it.levels.indexWhere((l) => l.toLowerCase() == '${g['level'] ?? ''}');
+    if (li >= 0 && li < it.levels.length - 1) items['$w:level'] = li + 1;
+  }
+  return {
+    'id': uid(),
+    'name': '${preset['name'] ?? 'Preset'}',
+    'items': items,
+    'card': '${preset['card'] ?? ''}',
+    'title': '${preset['title'] ?? ''}',
+    'sprays': [for (final e in asList(preset['sprays']).whereType<Map>()) Map<String, dynamic>.from(e)],
+  };
+}
+
+/// The spray slots a loadout or preset shows (the four of the wheel).
+List<String> get loadoutSpraySlots => kSpraySlots;
+
+/// [extra]: the loadout's card, title and sprays (put on only if you own them).
+Future<String> applyToAccount(AppScope s, Map<String, dynamic> items, {Map? extra}) async {
   final a = s.riot.active!;
   final client = s.riot.client;
   await s.riot.loadOwnedExtras(s.catalog);
@@ -90,10 +151,13 @@ Future<String> applyToAccount(AppScope s, Map<String, dynamic> items) async {
     }
     guns.add(gun);
   }
-  if (applied == 0) return skipped.isEmpty ? 'Nothing to change.' : 'Nothing applied: you don\'t own ${skipped.join(', ')}.';
   current['Guns'] = guns;
+  if (extra != null) {
+    applied += applyPreset(s, current, {'card': extra['card'] ?? '', 'title': extra['title'] ?? '', 'sprays': extra['sprays'] ?? const [], 'guns': const {}});
+  }
+  if (applied == 0) return skipped.isEmpty ? 'Nothing to change.' : 'Nothing applied: you don\'t own ${skipped.join(', ')}.';
   await client.setLoadout(a, current);
-  return 'Equipped $applied skin${applied == 1 ? '' : 's'} on ${a.riotId}${skipped.isEmpty ? '' : ' · skipped ${skipped.length} you don\'t own'}. Restart VALORANT\'s menu if it\'s open.';
+  return 'Equipped $applied item${applied == 1 ? '' : 's'} on ${a.riotId}${skipped.isEmpty ? '' : ' · skipped ${skipped.length} you don\'t own'}. Restart VALORANT\'s menu if it\'s open.';
 }
 
 /// "On your account": the loadout equipped right now, with Save as loadout.

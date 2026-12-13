@@ -11,6 +11,7 @@ import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
 import 'bundle_page.dart';
 import 'cosmetics.dart';
+import 'profile_screen.dart' show PurchasesView;
 import 'profiles.dart';
 import 'shell_tabs.dart';
 import 'shop_history_screen.dart';
@@ -90,6 +91,7 @@ class _StoreTabsState extends State<StoreTabs> {
         if (showNight) ('night', live ? 'NIGHT MARKET' : 'NIGHT MARKET · ENDED', Icons.nightlight_round),
         ('esports', 'ESPORTS', Icons.emoji_events_outlined),
         ('history', 'STORE HISTORY', Icons.calendar_month),
+        ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
       ];
       if (!tabs.any((t) => t.$1 == tab)) tab = 'daily';
       final bar = SizedBox(
@@ -116,6 +118,8 @@ class _StoreTabsState extends State<StoreTabs> {
         body = const _EsportsTab();
       } else if (tab == 'history') {
         body = const ShopHistoryScreen(embedded: true);
+      } else if (tab == 'purchases') {
+        body = const PurchasesView();
       } else if (tab == 'night') {
         final current = store != null && store.nightMarket.isNotEmpty;
         final offers = current ? store.nightMarket : saved?.offers ?? const <StoreOffer>[];

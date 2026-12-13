@@ -14,6 +14,8 @@ import 'loadout_tools.dart';
 import 'collection_actions.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
+import 'skin_sheets.dart' show pickSkin;
+import 'my_gear_screen.dart' show gearPresets, setGearPresets;
 import 'loadout_picker.dart';
 import 'plan_screen.dart' show VpQuickAdd;
 import 'theme.dart';
@@ -406,6 +408,11 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                 final c = {...cur, 'id': uid(), 'name': '${cur['name']} Copy', 'items': {...items}};
                 save([...list, c], 'Loadout duplicated');
                 setState(() => active = '${c['id']}');
+              } else if (v == 'topreset') {
+                setGearPresets(s, [...gearPresets(s), loadoutToPreset(s, cur)]);
+                if (context.mounted) toast(context, '${cur['name']} added to My Gear presets');
+              } else if (v == 'frompreset') {
+                await _fromPreset(context, s, list, save);
               } else if (v == 'delete') {
                 if (await confirm(context, title: 'DELETE ${cur['name']}?', ok: 'DELETE', message: 'Only the loadout is removed.')) {
                   save(list.where((x) => x['id'] != cur['id']).toList(), 'Loadout deleted');
@@ -416,6 +423,8 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
               PopupMenuItem(value: 'new', child: Text('New loadout')),
               PopupMenuItem(value: 'rename', child: Text('Rename')),
               PopupMenuItem(value: 'copy', child: Text('Duplicate')),
+              PopupMenuItem(value: 'topreset', child: Text('Send to My Gear presets')),
+              PopupMenuItem(value: 'frompreset', child: Text('New loadout from a My Gear preset')),
               PopupMenuItem(value: 'delete', child: Text('Delete')),
             ],
           ),
@@ -427,6 +436,14 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
               const SizedBox(height: 12),
               FilledButton.icon(onPressed: create, icon: const Icon(Icons.add), label: const Text('NEW LOADOUT')),
               const SizedBox(height: 8),
+              if (gearPresets(s).isNotEmpty) ...[
+                OutlinedButton.icon(
+                  onPressed: () => _fromPreset(context, s, list, save),
+                  icon: const Icon(Icons.bookmark_outline),
+                  label: const Text('FROM A MY GEAR PRESET'),
+                ),
+                const SizedBox(height: 8),
+              ],
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
                 icon: const Icon(Icons.casino_outlined),
@@ -453,16 +470,33 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                   Text('${fmt(remaining)} VP STILL TO BUY', style: VText.m(9)),
                 ]),
               ]),
-              if (riotLoadoutReady(s) && items.isNotEmpty)
+              const SizedBox(height: 4),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                OutlinedButton.icon(
+                  onPressed: () {
+                    setGearPresets(s, [...gearPresets(s), loadoutToPreset(s, cur)]);
+                    toast(context, '${cur['name']} added to My Gear presets');
+                  },
+                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                  label: const Text('SEND TO MY GEAR PRESETS'),
+                ),
+                if (gearPresets(s).isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => _fromPreset(context, s, list, save),
+                    icon: const Icon(Icons.bookmark_outline, size: 18),
+                    label: const Text('FROM A PRESET'),
+                  ),
+              ]),
+              if (riotLoadoutReady(s) && (items.isNotEmpty || '${cur['card'] ?? ''}'.isNotEmpty || asList(cur['sprays']).isNotEmpty))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: FilledButton.icon(
                     onPressed: () async {
                       final ok = await confirm(context, title: 'EQUIP ${'${cur['name']}'.toUpperCase()}?', ok: 'EQUIP',
-                          message: 'Puts this loadout\'s skins on ${s.riot.active!.riotId}. Skins you don\'t own are skipped; weapons left empty keep what they have.');
+                          message: 'Puts this loadout\'s skins, card, title and sprays on ${s.riot.active!.riotId}. What you don\'t own is skipped; weapons and slots left empty keep what they have.');
                       if (!ok) return;
                       try {
-                        final msg = await applyToAccount(s, items);
+                        final msg = await applyToAccount(s, items, extra: cur);
                         if (context.mounted) toast(context, msg);
                       } catch (e) {
                         if (context.mounted) toast(context, e is RiotException ? e.message : 'Could not equip: $e');
@@ -472,7 +506,11 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                     label: const Text('EQUIP ON MY ACCOUNT'),
                   ),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
+              _LoadoutIdentity(loadout: cur, onChange: (next) => save([for (final x in list) x['id'] == cur['id'] ? next : x], 'Loadout updated')),
+              const SizedBox(height: 10),
+              Text('// WEAPONS', style: VText.m(11, color: VColors.red)),
+              const SizedBox(height: 6),
               for (final w in s.catalog.weaponList)
                 Builder(builder: (context) {
                   final id = items[w.name];
@@ -577,6 +615,116 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                 }),
             ]),
     );
+  }
+}
+
+/// Picks a My Gear preset and makes a loadout from it.
+Future<void> _fromPreset(BuildContext context, AppScope s, List<Map<String, dynamic>> list, void Function(List<Map<String, dynamic>>, String) save) async {
+  final presets = gearPresets(s);
+  if (presets.isEmpty) {
+    toast(context, 'No My Gear presets yet');
+    return;
+  }
+  final p = await showModalBottomSheet<Map<String, dynamic>>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+      Text('MY GEAR PRESETS', style: VText.d(20, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      for (final x in presets)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.bookmark_outline),
+          title: Text('${x['name']}'),
+          subtitle: Text('${asMap(x['guns']).length} weapons · ${asList(x['sprays']).length} sprays', style: VText.m(10)),
+          onTap: () => Navigator.pop(c, x),
+        ),
+    ]),
+  );
+  if (p == null) return;
+  save([...list, presetToLoadout(s, p)], 'Loadout made from a preset');
+  if (context.mounted) toast(context, 'Loadout "${p['name']}" created');
+}
+
+/// A loadout's card, title and sprays, like My Gear (any item; owned ones are marked).
+class _LoadoutIdentity extends StatelessWidget {
+  const _LoadoutIdentity({required this.loadout, required this.onChange});
+  final Map<String, dynamic> loadout;
+  final ValueChanged<Map<String, dynamic>> onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final card = s.catalog.item('playercards:${loadout['card'] ?? ''}');
+    final title = s.catalog.item('playertitles:${loadout['title'] ?? ''}');
+    final sprays = [for (final e in asList(loadout['sprays']).whereType<Map>()) Map<String, dynamic>.from(e)];
+    final owned = s.riot.ownedExtras;
+    Widget slot(String label, Item it, VoidCallback onTap, VoidCallback? onClear, {double w = 70, double h = 46}) {
+      final set = it.known;
+      return Material(
+        color: VColors.panel,
+        shape: cutShape(cut: 8, side: BorderSide(color: set ? itemColor(it).withValues(alpha: 0.5) : VColors.line)),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+            child: Row(children: [
+              SizedBox(width: w, height: h, child: set ? Art(it, height: h) : const Icon(Icons.add, color: VColors.dim)),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: VText.m(9)),
+                Text(set ? it.name : 'Pick one', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
+                if (set) Text(owned.contains(it.id) ? 'OWNED' : 'NOT OWNED', style: VText.m(8, color: owned.contains(it.id) ? VColors.green : VColors.muted)),
+              ])),
+              if (set && onClear != null) IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 16, color: VColors.muted), onPressed: onClear),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    Future<String?> pick(String title, List<String> kinds) => pickSkin(context, title: title, kinds: kinds);
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final top = [
+      slot('PLAYER CARD', card, () async {
+        final id = await pick('PLAYER CARD', const ['playercards']);
+        if (id != null) onChange({...loadout, 'card': id.split(':').last});
+      }, () => onChange({...loadout}..remove('card')), w: 44, h: 70),
+      slot('TITLE', title, () async {
+        final id = await pick('TITLE', const ['playertitles']);
+        if (id != null) onChange({...loadout, 'title': id.split(':').last});
+      }, () => onChange({...loadout}..remove('title'))),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('// IDENTITY', style: VText.m(11, color: VColors.red)),
+      const SizedBox(height: 6),
+      if (wide) Row(children: [Expanded(child: top[0]), const SizedBox(width: 6), Expanded(child: top[1])]) else ...[top[0], const SizedBox(height: 6), top[1]],
+      const SizedBox(height: 10),
+      Text('// SPRAYS AND FLEX', style: VText.m(11, color: VColors.red)),
+      const SizedBox(height: 6),
+      GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: wide ? 4 : 2,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: wide ? 2.6 : 2.2,
+        children: [
+          for (var i = 0; i < loadoutSpraySlots.length; i++)
+            Builder(builder: (_) {
+              final slotId = loadoutSpraySlots[i];
+              final e = sprays.where((x) => x['slot'] == slotId).firstOrNull;
+              final it = e == null ? s.catalog.item('sprays:') : s.catalog.item('${e['kind'] == 'flex' ? 'flex' : 'sprays'}:${e['asset']}');
+              return slot('SLOT ${i + 1}', it, () async {
+                final id = await pick('SPRAY OR FLEX', const ['sprays', 'flex']);
+                if (id == null) return;
+                final next = [for (final x in sprays) if (x['slot'] != slotId) x, {'slot': slotId, 'asset': id.split(':').last, 'kind': id.startsWith('flex') ? 'flex' : 'sprays'}];
+                onChange({...loadout, 'sprays': next});
+              }, () => onChange({...loadout, 'sprays': [for (final x in sprays) if (x['slot'] != slotId) x]}), w: 44, h: 44);
+            }),
+        ],
+      ),
+    ]);
   }
 }
 
