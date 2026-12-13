@@ -103,6 +103,8 @@ class _MyInfoTabState extends State<MyInfoTab> {
             if (widget.top.isNotEmpty) const SizedBox(height: 12),
             _ProfileCard(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null),
             const SizedBox(height: 12),
+            _Ranks(rank: r.profileFor == a.puuid ? r.rankInfo : null, loading: r.profileBusy),
+            const SizedBox(height: 12),
             LevelPanel(account: a),
             const SizedBox(height: 14),
           ],
@@ -266,6 +268,62 @@ class _ProfileCard extends StatelessWidget {
         Text(k, style: VText.m(8)),
         Text(v, style: VText.d(16, weight: FontWeight.w900, color: color ?? VColors.text)),
       ]);
+}
+
+/// Current and peak rank, each with its logo; the current one with its RR bar.
+class _Ranks extends StatelessWidget {
+  const _Ranks({required this.rank, this.loading = false});
+  final RankInfo? rank;
+  final bool loading;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final r = rank;
+    final cur = r == null ? null : s.content.rank(r.tier);
+    final peak = r == null ? null : s.content.rank(r.peakTier);
+    Widget tile(String label, RankTier? t, {int? rr}) {
+      final c = t == null ? VColors.muted : Color(t.color);
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 12, side: BorderSide(color: c.withValues(alpha: 0.55))),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.18), VColors.panel]),
+          ),
+          child: Row(children: [
+            SizedBox(
+              width: 64,
+              height: 64,
+              child: t != null && t.icon.isNotEmpty
+                  ? webImage(t.icon, errorBuilder: (_, __, ___) => const Icon(Icons.shield_outlined, size: 40, color: VColors.muted))
+                  : const Icon(Icons.shield_outlined, size: 40, color: VColors.muted),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: VText.m(9)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(t == null ? (loading ? '…' : (r == null ? '—' : 'UNRANKED')) : t.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900, color: t == null ? VColors.text : c)),
+              ),
+              if (rr != null && t != null && r!.tier > 2) ...[
+                const SizedBox(height: 4),
+                ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: (rr / 100).clamp(0.0, 1.0), minHeight: 6, backgroundColor: VColors.line, color: c)),
+                const SizedBox(height: 2),
+                Text('$rr / 100 RR', style: VText.m(9, color: VColors.text)),
+              ],
+            ])),
+          ]),
+        ),
+      );
+    }
+
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      tile('CURRENT RANK', cur, rr: r?.rr),
+      const SizedBox(width: 8),
+      tile('PEAK RANK', peak),
+    ]);
+  }
 }
 
 extension on Widget {
