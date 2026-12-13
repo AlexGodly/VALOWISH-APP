@@ -349,17 +349,23 @@ class StoreImageCard extends StatelessWidget {
             if (recs[o.id] != null) ...[Badge2(recs[o.id]!.label, Color(recs[o.id]!.color)), const SizedBox(width: 8)],
             if (p.on('img.rank') && rank[o.id] != null) Text('#${rank[o.id]}', style: VText.d(big ? 28 : small ? 14 : 20, color: VColors.gold)),
             if (p.on('img.wish') && wanted) ...[const SizedBox(width: 6), Icon(Icons.favorite, color: VColors.red, size: big ? 34 : small ? 16 : 24)],
-            if ((p.on('img.rating') ? Ratings.instance.of(o.id) : null) case final r? when r.count > 0) ...[
-              const SizedBox(width: 6),
-              Icon(Icons.star_rounded, color: VColors.gold, size: big ? 30 : small ? 14 : 20),
-              Text(r.average.toStringAsFixed(1), style: VText.d(big ? 24 : small ? 12 : 18, color: VColors.gold, weight: FontWeight.w800)),
-            ],
             if (o.off != null) ...[const SizedBox(width: 6), Text('−${o.off}%', style: VText.d(big ? 28 : small ? 14 : 20, color: VColors.violet))],
           ]),
           Expanded(child: Padding(padding: EdgeInsets.symmetric(vertical: small ? 4 : 10), child: Center(child: Art(it, height: h * 0.42)))),
           Text(it.name.toUpperCase(), maxLines: small ? 2 : 1, overflow: TextOverflow.ellipsis, style: VText.d(big ? 34 : small ? 16 : 24, weight: FontWeight.w900)),
           Row(children: [
             if (!small) Expanded(child: Text(it.weapon.toUpperCase(), style: VText.m(big ? 16 : 13))) else const Spacer(),
+            if (p.on('img.rating')) ...[
+              // Every offer gets its rating; one nobody rated yet shows an empty star.
+              if (Ratings.instance.of(o.id) case final r? when r.count > 0) ...[
+                Icon(Icons.star_rounded, color: VColors.gold, size: big ? 30 : small ? 14 : 20),
+                Text(r.average.toStringAsFixed(1), style: VText.d(big ? 24 : small ? 12 : 18, color: VColors.gold, weight: FontWeight.w800)),
+              ] else ...[
+                Icon(Icons.star_border_rounded, color: VColors.muted, size: big ? 30 : small ? 14 : 20),
+                Text('—', style: VText.d(big ? 24 : small ? 12 : 18, color: VColors.muted, weight: FontWeight.w800)),
+              ],
+              SizedBox(width: small ? 6 : 10),
+            ],
             if (o.was != null && p.on('img.price'))
               Text('${fmt(o.was!)} ', style: VText.m(big ? 18 : small ? 10 : 14, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
             if (p.on('img.price'))

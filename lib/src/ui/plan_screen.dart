@@ -138,33 +138,44 @@ void setVpQuickAdd(AppData d, List<num>? values) {
 }
 
 class VpQuickAdd extends StatelessWidget {
-  const VpQuickAdd({super.key, required this.current, required this.onSet});
+  const VpQuickAdd({super.key, required this.current, required this.onSet, this.amounts, this.onSaveAmounts, this.editorTitle, this.max});
   final num current;
   final ValueChanged<num> onSet;
+  /// Own amounts (a saving goal's) instead of the shared quick adds; saved with [onSaveAmounts] (null = reset).
+  final List<num>? amounts;
+  final void Function(List<num>? values)? onSaveAmounts;
+  final String? editorTitle;
+  /// The highest value (a goal's target).
+  final num? max;
 
   @override
   Widget build(BuildContext context) {
     final d = AppScope.of(context).data;
-    final presets = vpQuickAdd(d);
+    final presets = amounts ?? vpQuickAdd(d);
+    num clamp(num v) => v < 0 ? 0 : (max != null && v > max! ? max! : v);
     return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
       for (final add in presets)
         ActionChip(
           label: Text(add < 0 ? '−${fmt(-add)}' : '+${fmt(add)}', style: TextStyle(color: add < 0 ? const Color(0xFFFF7B84) : null)),
-          onPressed: () => onSet(current + add < 0 ? 0 : current + add),
+          onPressed: () => onSet(clamp(current + add)),
         ),
       ActionChip(
         avatar: const Icon(Icons.edit_outlined, size: 16),
         label: const Text('CUSTOM'),
         onPressed: () async {
           final r = await _askCustom(context, current);
-          if (r != null) onSet(r < 0 ? 0 : r);
+          if (r != null) onSet(clamp(r));
         },
       ),
       IconButton(
         tooltip: 'Edit quick-add amounts',
         visualDensity: VisualDensity.compact,
         icon: const Icon(Icons.tune, size: 18),
-        onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const _QuickAddEditor()),
+        onPressed: () => showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            showDragHandle: true,
+            builder: (_) => _QuickAddEditor(initial: amounts, onSave: onSaveAmounts, title: editorTitle)),
       ),
     ]);
   }
@@ -212,7 +223,11 @@ Future<num?> _askCustom(BuildContext context, num current) {
 
 /// Edit the quick-add presets: add, remove, reorder, reset.
 class _QuickAddEditor extends StatefulWidget {
-  const _QuickAddEditor();
+  const _QuickAddEditor({this.initial, this.onSave, this.title});
+  /// A goal's own amounts; null edits the shared quick adds.
+  final List<num>? initial;
+  final void Function(List<num>? values)? onSave;
+  final String? title;
   @override
   State<_QuickAddEditor> createState() => _QuickAddEditorState();
 }
@@ -226,10 +241,10 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    values = [...vpQuickAdd(AppScope.of(context).data)];
+    values = [...(widget.initial ?? vpQuickAdd(AppScope.of(context).data))];
   }
 
-  void _save() => setVpQuickAdd(AppScope.of(context).data, [...values]);
+  void _save() => widget.onSave != null ? widget.onSave!([...values]) : setVpQuickAdd(AppScope.of(context).data, [...values]);
 
   void _add() {
     final raw = num.tryParse(ctl.text.replaceAll(',', '').replaceAll(' ', '').replaceAll('−', '-'));
@@ -256,8 +271,12 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('QUICK-ADD AMOUNTS', style: VText.d(22, weight: FontWeight.w900)),
-        const Muted('The +VP and −VP buttons in the Priority plan and the Buying Simulator. Negative amounts take VP away (e.g. −1,000 or −6,000). Synced with the website.', size: 11),
+        Text(widget.title ?? 'QUICK-ADD AMOUNTS', style: VText.d(22, weight: FontWeight.w900)),
+        Muted(
+            widget.onSave != null
+                ? 'This goal\'s +VP and −VP buttons. Negative amounts take VP away. Synced with the website.'
+                : 'The +VP and −VP buttons in the Priority plan and the Buying Simulator. Negative amounts take VP away (e.g. −1,000 or −6,000). Synced with the website.',
+            size: 11),
         const SizedBox(height: 10),
         ReorderableListView(
           shrinkWrap: true,
@@ -293,11 +312,15 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
         ),
         const SizedBox(height: 6),
         Row(children: [
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [ButtonSegment(value: false, label: Text('+')), ButtonSegment(value: true, label: Text('−'))],
-            selected: {minus},
-            onSelectionChanged: (x) => setState(() => minus = x.first),
+          SizedBox(
+            width: 104,
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              style: const ButtonStyle(visualDensity: VisualDensity.compact, padding: WidgetStatePropertyAll(EdgeInsets.zero)),
+              segments: const [ButtonSegment(value: false, label: Text('+')), ButtonSegment(value: true, label: Text('−'))],
+              selected: {minus},
+              onSelectionChanged: (x) => setState(() => minus = x.first),
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -309,9 +332,9 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
               onSubmitted: (_) => _add(),
             ),
           ),
-          const SizedBox(width: 8),
-          FilledButton.icon(onPressed: _add, icon: const Icon(Icons.add, size: 18), label: const Text('ADD')),
         ]),
+        const SizedBox(height: 8),
+        FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)), onPressed: _add, icon: const Icon(Icons.add, size: 18), label: Text(minus ? 'ADD −VP AMOUNT' : 'ADD +VP AMOUNT')),
         const SizedBox(height: 10),
         Wrap(spacing: 6, runSpacing: 6, children: [
           ActionChip(
@@ -327,8 +350,8 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
             avatar: const Icon(Icons.restart_alt, size: 16),
             label: const Text('Reset'),
             onPressed: () {
-              setState(() => values = [...kVpQuickAddDefaults]);
-              setVpQuickAdd(d, null);
+              setState(() => values = widget.onSave != null ? [100, 500, 1000] : [...kVpQuickAddDefaults]);
+              widget.onSave != null ? widget.onSave!(null) : setVpQuickAdd(d, null);
             },
           ),
         ]),
