@@ -11,14 +11,13 @@ import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/prices.dart';
-import '../data/ratings.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../riot/riot_client.dart';
 import 'cosmetics.dart';
 import 'net_image.dart';
-import 'ratings_view.dart' show Stars;
 import 'skin_page.dart';
 import 'item_sorting.dart';
+import 'rate_queue.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -207,7 +206,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                         0 => _equipped(context, s, loadout!),
                         1 => _Presets(loadout: loadout!, apply: _apply),
                         2 => _GearInfo(loadout: loadout!),
-                        _ => const _RateItems(),
+                        _ => const RateQueue(kinds: {'skins'}),
                       },
       );
     });
@@ -874,100 +873,6 @@ class _GearInfoState extends State<_GearInfo> {
 }
 
 // ---------------------------------------------------------------- rate your items
-
-class _RateItems extends StatefulWidget {
-  const _RateItems();
-  @override
-  State<_RateItems> createState() => _RateItemsState();
-}
-
-class _RateItemsState extends State<_RateItems> {
-  int i = 0, stars = 0;
-  final tags = <String>{};
-  final review = TextEditingController();
-  bool sending = false;
-  static const kTags = ['Clean', 'Flashy', 'Great sound', 'Great finisher', 'Worth it', 'Overrated', 'Underrated', 'Classic'];
-
-  @override
-  void dispose() {
-    review.dispose();
-    super.dispose();
-  }
-
-  void _next() => setState(() {
-        i++;
-        stars = 0;
-        tags.clear();
-        review.clear();
-      });
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final skins = [for (final id in s.data.owned) if (s.catalog.item(id).kind == 'skins' && !s.catalog.item(id).isDefault) s.catalog.item(id)];
-    if (skins.isEmpty) return const Center(child: Muted('No skins to rate yet.'));
-    if (i >= skins.length) {
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.emoji_events_outlined, size: 48, color: VColors.gold),
-        const SizedBox(height: 8),
-        Text('ALL ${skins.length} SKINS DONE', style: VText.d(22, weight: FontWeight.w900)),
-        TextButton(onPressed: () => setState(() => i = 0), child: const Text('START AGAIN')),
-      ]));
-    }
-    final it = skins[i];
-    final signedIn = s.cloud.user != null;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
-      Row(children: [
-        Text('${i + 1} / ${skins.length}', style: VText.d(18, weight: FontWeight.w900, color: VColors.red)),
-        const SizedBox(width: 10),
-        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: (i + 1) / skins.length, minHeight: 6, backgroundColor: VColors.line, color: VColors.red))),
-      ]),
-      const SizedBox(height: 14),
-      Container(
-        height: 200,
-        decoration: ShapeDecoration(shape: cutShape(cut: 14, side: BorderSide(color: itemColor(it).withValues(alpha: 0.6))), color: VColors.panel2),
-        child: Center(child: Art(it, height: 160)),
-      ),
-      const SizedBox(height: 10),
-      Text(it.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
-      if (Ratings.instance.of(it.id) case final sum?)
-        Text('COMMUNITY ${sum.average.toStringAsFixed(1)} ★ · ${sum.count} RATING${sum.count == 1 ? '' : 'S'}', textAlign: TextAlign.center, style: VText.m(10)),
-      const SizedBox(height: 12),
-      Center(child: Stars(stars.toDouble(), size: 38, onTap: (v) => setState(() => stars = v))),
-      const SizedBox(height: 12),
-      Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
-        for (final t in kTags) FilterChip(label: Text(t), selected: tags.contains(t), onSelected: (v) => setState(() => v ? tags.add(t) : tags.remove(t))),
-      ]),
-      const SizedBox(height: 10),
-      TextField(controller: review, maxLines: 3, maxLength: 400, decoration: const InputDecoration(hintText: 'Your review (optional)')),
-      if (!signedIn) const Padding(padding: EdgeInsets.only(bottom: 8), child: Muted('Log in to your VALOWISH account (Profile) to send ratings.', size: 11)),
-      Row(children: [
-        Expanded(child: OutlinedButton(onPressed: _next, child: const Text('SKIP'))),
-        const SizedBox(width: 8),
-        Expanded(
-          child: FilledButton(
-            onPressed: stars == 0 || sending || !signedIn
-                ? null
-                : () async {
-                    setState(() => sending = true);
-                    try {
-                      final text = [if (tags.isNotEmpty) tags.map((t) => '#${t.replaceAll(' ', '')}').join(' '), review.text.trim()].where((x) => x.isNotEmpty).join('\n');
-                      await Ratings.instance.rate(it.id, stars, text, s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username);
-                      if (context.mounted) toast(context, 'Rated ${it.name}');
-                      _next();
-                    } catch (e) {
-                      if (context.mounted) toast(context, '$e');
-                    } finally {
-                      if (mounted) setState(() => sending = false);
-                    }
-                  },
-            child: const Text('RATE'),
-          ),
-        ),
-      ]),
-    ]);
-  }
-}
 
 // ---------------------------------------------------------------- sheets
 

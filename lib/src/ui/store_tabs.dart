@@ -20,6 +20,8 @@ import 'skin_page.dart';
 import 'esports_screen.dart';
 import 'store_image.dart';
 import '../data/store_prefs.dart';
+import 'store_display.dart';
+import 'ratings_view.dart' show RatingBadge;
 import 'store_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -512,6 +514,7 @@ class _AccessoriesTab extends StatelessWidget {
             Text('THIS WEEK', style: VText.d(20, weight: FontWeight.w900)),
             const Spacer(),
             if (store.accessorySecondsLeft != null) Countdown(store: store, seconds: store.accessorySecondsLeft!),
+            const StoreDisplayMenu(scope: 'accessories'),
             IconButton(
               tooltip: 'Share picture',
               icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -571,7 +574,11 @@ class _AccessoriesTab extends StatelessWidget {
                         final owned = owns(id);
                         final face = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Expanded(child: CosmeticCard(item: it, compact: compact, large: !compact, priceOverride: '${fmt(o.cost)} KC', onTap: id == null ? null : () => openSkin(context, id),
-                              badges: [if (owned && sp.on('own.marks')) const TagChip('OWNED', color: VColors.green, filled: true)])),
+                              badges: [
+                                if (owned && sp.on('own.marks')) const TagChip('OWNED', color: VColors.green, filled: true),
+                                if (!owned && id != null && showWished('accessories') && sp.on('wish.highlight') && s.data.wishlist.contains(id)) const TagChip('♥ WISHED', color: VColors.red, filled: true),
+                                if (id != null) RatingBadge(id, scope: 'accessories'),
+                              ])),
                           BalanceAfter(price: o.cost, owned: owned, currency: Currency.kingdom),
                         ]);
                         if (!tap) return afterglow(it, face);
@@ -657,11 +664,14 @@ class _NightMarketTabState extends State<_NightMarketTab> {
           ('YOU SAVE', '${fmt(full - pay)} VP'),
           if (!ended && sp.revealFor('night')) ('REVEALED', '$revealed / ${keys.length}'),
         ],
-        trailing: IconButton(
-          tooltip: 'Night Market picture',
-          icon: const Icon(Icons.add_photo_alternate_outlined, color: Colors.white),
-          onPressed: () => chooseStoreImage(context, current: 'night'),
-        ),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          const StoreDisplayMenu(scope: 'night', color: Colors.white),
+          IconButton(
+            tooltip: 'Night Market picture',
+            icon: const Icon(Icons.add_photo_alternate_outlined, color: Colors.white),
+            onPressed: () => chooseStoreImage(context, current: 'night'),
+          ),
+        ]),
       ),
       const SizedBox(height: 10),
       _ViewSwitch(prefKey: 'valowish_nightmarket_compact', builder: (context, compact, toggle) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -698,7 +708,11 @@ class _NightMarketTabState extends State<_NightMarketTab> {
                 final it = s.catalog.item(id ?? o.itemId);
                 final face = Column(key: ValueKey('o$i'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Expanded(child: CosmeticCard(item: it, compact: compact, priceOverride: '${fmt(o.discountedCost ?? o.cost)} VP', onTap: id == null ? null : () => openSkin(context, id),
-                      badges: [TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true)])),
+                      badges: [
+                        TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true),
+                        if (id != null && !s.data.owns(id) && showWished('night') && sp.on('wish.highlight') && s.data.wishlist.contains(id)) const TagChip('♥ WISHED', color: VColors.red, filled: true),
+                        if (id != null) RatingBadge(id, scope: 'night'),
+                      ])),
                   const SizedBox(height: 4),
                   Text('was ${fmt(o.cost)} VP', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
                   if (!compact && !ended) BalanceAfter(price: o.discountedCost ?? o.cost, owned: id != null && s.data.owns(id)),

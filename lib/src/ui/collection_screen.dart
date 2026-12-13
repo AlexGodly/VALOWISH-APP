@@ -15,6 +15,7 @@ import 'shell_tabs.dart';
 import 'skin_page.dart';
 import 'weapons_wishlist.dart';
 import 'custom_lists.dart';
+import 'rate_queue.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'my_gear_screen.dart';
@@ -34,9 +35,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
   final Map<String, BrowserPrefs> _prefs = {};
 
   static const _tabs = [
+    ('owned', 'LOCKER', Icons.inventory_2_outlined),
     ('wishlist', 'WISHLIST', Icons.favorite_border),
     ('weapons', 'BY WEAPON', Icons.gps_fixed),
-    ('owned', 'LOCKER', Icons.inventory_2_outlined),
     ('favorites', 'FAVORITES', Icons.star_border),
     ('priority', 'PRIORITY', Icons.format_list_numbered),
     ('browse', 'ALL SKINS', Icons.grid_view),
@@ -123,18 +124,21 @@ class _CollectionScreenState extends State<CollectionScreen> {
       final bottom = ShellTabs.bottom(context);
       ShellTabs.publish('Collection', !bottom ? const [] : [
         TabRowSpec([
+          const TabEntry('mygear', 'My Gear', Icons.checkroom, action: true),
           for (final t in _tabs)
             TabEntry(t.$1, t.$1 == 'extras' ? 'Accessories' : t.$2, t.$3,
                 count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' ? null : d.ids(t.$1).where((i) => !i.contains(':')).length),
           const TabEntry('tierlists', 'Tier lists', Icons.leaderboard_outlined, action: true),
           const TabEntry('loadouts', 'Loadouts', Icons.view_quilt_outlined, action: true),
           const TabEntry('lists', 'My Lists', Icons.playlist_add_check, action: true),
-          const TabEntry('mygear', 'My Gear', Icons.checkroom, action: true),
+          const TabEntry('rate', 'Rate everything', Icons.star_rate_outlined, action: true),
         ], tab, (id) {
           if (id == 'mygear') {
             openMyGear(context);
           } else if (id == 'lists') {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomListsScreen()));
+          } else if (id == 'rate') {
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RateEverythingScreen()));
           } else if (id == 'tierlists' || id == 'loadouts') {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => id == 'tierlists' ? const TierListsScreen() : const LoadoutsScreen()));
           } else {
@@ -202,6 +206,15 @@ class _CollectionScreenState extends State<CollectionScreen> {
               SizedBox(
                 height: 40,
                 child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: const Icon(Icons.checkroom, size: 16),
+                      label: const Text('MY GEAR'),
+                      onPressed: () => openMyGear(context),
+                    ),
+                  ),
                   for (final t in _tabs)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
@@ -214,7 +227,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         onSelected: (_) => setState(() => tab = t.$1),
                       ),
                     ),
-                  for (final tool in [('TIER LISTS', Icons.leaderboard_outlined, const TierListsScreen()), ('LOADOUTS', Icons.view_quilt_outlined, const LoadoutsScreen()), ('MY LISTS', Icons.playlist_add_check, const CustomListsScreen()), ('MY GEAR', Icons.checkroom, const MyGearScreen())])
+                  for (final tool in [('TIER LISTS', Icons.leaderboard_outlined, const TierListsScreen()), ('LOADOUTS', Icons.view_quilt_outlined, const LoadoutsScreen()), ('MY LISTS', Icons.playlist_add_check, const CustomListsScreen()), ('RATE EVERYTHING', Icons.star_rate_outlined, const RateEverythingScreen())])
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ActionChip(

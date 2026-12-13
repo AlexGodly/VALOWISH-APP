@@ -60,6 +60,15 @@ class StorePrefs extends ChangeNotifier {
     'rate.show': true,
     'rate.cards': true,
     'rate.others': true,
+    // Per store: ratings on offers (off by default) and wished marks (on).
+    'rate.daily': false,
+    'rate.night': false,
+    'rate.accessories': false,
+    'wish.daily': true,
+    'wish.night': true,
+    'wish.accessories': true,
+    // Ratings on share pictures.
+    'img.rating': false,
     // Card look: theme colour ('tier', 'red', 'violet', 'gold', 'teal'),
     // flair ('standard', 'sparkle', 'none') and afterglow ('off', 'revealed', 'always').
     'card.theme': 'tier',

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
+import '../data/json_util.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../riot/riot_client.dart' show RiotException;
@@ -65,24 +66,62 @@ class GoalsPanel extends StatelessWidget {
               value: ((g['saved'] as num? ?? 0) / ((g['target'] as num? ?? 1) == 0 ? 1 : (g['target'] as num? ?? 1))).clamp(0, 1).toDouble(),
             ),
           ),
-          Wrap(spacing: 6, children: [
-            for (final n in const [100, 500])
-              TextButton(
-                onPressed: () => save([
-                  for (final x in goals)
-                    x['id'] == g['id'] ? {...x, 'saved': ((x['saved'] as num? ?? 0) + n).clamp(0, x['target'] as num? ?? 0)} : x,
-                ], 'Goal updated'),
-                child: Text('+$n'),
+          Builder(builder: (context) {
+            // This goal's own quick adds (negative ones take VP away), plus a custom amount.
+            final quick = [for (final x in asList(g['quick'])) if (x is num && x != 0) x];
+            final amounts = quick.isEmpty ? const <num>[100, 500, 1000] : quick;
+            final target = g['target'] as num? ?? 0;
+            void addTo(num n) => save([
+                  for (final x in goals) x['id'] == g['id'] ? {...x, 'saved': ((x['saved'] as num? ?? 0) + n).clamp(0, target)} : x,
+                ], n < 0 ? 'Took ${fmt(-n)} VP away' : 'Added ${fmt(n)} VP');
+            return Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              for (final n in amounts)
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(n < 0 ? '−${fmt(-n)}' : '+${fmt(n)}', style: TextStyle(color: n < 0 ? const Color(0xFFFF7B84) : VColors.gold)),
+                  onPressed: () => addTo(n),
+                ),
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.edit_outlined, size: 14),
+                label: const Text('CUSTOM'),
+                onPressed: () async {
+                  final v = await askText(context, title: 'ADD OR TAKE AWAY (VP)', hint: 'e.g. 1375 or -500');
+                  final n = num.tryParse((v ?? '').replaceAll(',', '').replaceAll(' ', '').replaceAll('−', '-'));
+                  if (n != null && n != 0) addTo(n);
+                },
               ),
-            TextButton(
-              onPressed: () async {
-                final v = num.tryParse((await askText(context, title: 'SAVED SO FAR (VP)', initial: '${g['saved'] ?? 0}', number: true)) ?? '');
-                if (v == null) return;
-                save([for (final x in goals) x['id'] == g['id'] ? {...x, 'saved': v.clamp(0, x['target'] as num? ?? 0)} : x], 'Goal updated');
-              },
-              child: const Text('SET'),
-            ),
-          ]),
+              TextButton(
+                onPressed: () async {
+                  final v = num.tryParse((await askText(context, title: 'SAVED SO FAR (VP)', initial: '${g['saved'] ?? 0}', number: true)) ?? '');
+                  if (v == null) return;
+                  save([for (final x in goals) x['id'] == g['id'] ? {...x, 'saved': v.clamp(0, target)} : x], 'Goal updated');
+                },
+                child: const Text('SET'),
+              ),
+              IconButton(
+                tooltip: 'Edit this goal\'s quick adds',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.tune, size: 18),
+                onPressed: () async {
+                  final v = await askText(context,
+                      title: 'QUICK ADDS FOR ${'${g['name']}'.toUpperCase()}', initial: amounts.map((x) => '$x').join(', '), hint: 'Amounts separated by commas, e.g. 100, 500, -250');
+                  if (v == null) return;
+                  final list = [
+                    for (final part in v.split(RegExp(r'[,;]+')))
+                      if (num.tryParse(part.trim().replaceAll(' ', '').replaceAll('−', '-')) case final n? when n != 0) n,
+                  ].take(10).toList();
+                  Map<String, dynamic> withQuick(Map<String, dynamic> x) {
+                    final m = {...x}..remove('quick');
+                    if (list.isNotEmpty) m['quick'] = list;
+                    return m;
+                  }
+
+                  save([for (final x in goals) x['id'] == g['id'] ? withQuick(x) : x], 'Quick adds saved');
+                },
+              ),
+            ]);
+          }),
         ],
       ]),
     );

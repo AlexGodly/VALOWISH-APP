@@ -25,14 +25,17 @@ class Stars extends StatelessWidget {
 
 /// "★ 4.2 (12)" on a store card, when rated and switched on.
 class RatingBadge extends StatelessWidget {
-  const RatingBadge(this.id, {super.key});
+  const RatingBadge(this.id, {super.key, this.scope});
   final String id;
+  /// daily · night · accessories: shown only when that store's switch is on.
+  final String? scope;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([Ratings.instance, StorePrefs.instance]),
         builder: (context, _) {
           final p = StorePrefs.instance;
           if (!p.on('rate.show') || !p.on('rate.cards')) return const SizedBox.shrink();
+          if (scope != null && !p.on('rate.$scope')) return const SizedBox.shrink();
           Ratings.instance.load();
           final r = Ratings.instance.of(id);
           if (r == null || r.count == 0) return const SizedBox.shrink();
@@ -96,7 +99,8 @@ class _RatingSectionState extends State<RatingSection> {
     if (ok != true) return;
     setState(() => busy = true);
     try {
-      await Ratings.instance.rate(widget.id, picked, c.text, s.cloud.username);
+      await Ratings.instance.rate(widget.id, picked, c.text, s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username,
+          riotPuuid: s.data.isRiotProfile ? s.riot.active?.puuid : null);
       await _reload();
       showAppToast('Rating saved');
     } catch (e) {
@@ -118,6 +122,9 @@ class _RatingSectionState extends State<RatingSection> {
         final mine = reviews?.where((r) => r.mine).firstOrNull;
         final others = (reviews ?? const <Review>[]).where((r) => !r.mine).toList();
         final signedIn = s.cloud.user != null;
+        if (signedIn) Ratings.instance.loadMine(riotPuuid: s.data.isRiotProfile ? s.riot.active?.puuid : null);
+        // Your vote, even when it's older than the reviews shown here.
+        final myStars = mine?.stars ?? Ratings.instance.mine[widget.id];
         return Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
@@ -136,11 +143,11 @@ class _RatingSectionState extends State<RatingSection> {
               const Muted('Sign in to your VALOWISH account to rate it.', size: 12)
             else
               Row(children: [
-                Text(mine == null ? 'RATE IT' : 'YOUR RATING', style: VText.m(10)),
+                Text(myStars == null ? 'RATE IT' : 'YOUR RATING', style: VText.m(10)),
                 const SizedBox(width: 8),
-                Stars((mine?.stars ?? 0).toDouble(), size: 26, onTap: busy ? null : (v) => _rate(s, v, mine)),
+                Stars((myStars ?? 0).toDouble(), size: 26, onTap: busy ? null : (v) => _rate(s, v, mine)),
                 const Spacer(),
-                if (mine != null)
+                if (myStars != null)
                   TextButton(
                     onPressed: busy ? null : () async {
                       await Ratings.instance.remove(widget.id);
