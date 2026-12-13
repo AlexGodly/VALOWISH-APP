@@ -58,6 +58,49 @@ Map<String, Object> equippedExtras(Catalog catalog, Map loadout) {
 }
 
 /// Puts the owned skins of [items] (weapon name → skin id) on the account. Returns a summary.
+/// Puts gun buddies on a Riot loadout with your own copies: [want] maps a
+/// weapon id to a buddy ('buddies:uuid', or '' to take the buddy off). Each
+/// copy goes on one gun; copies already on other guns stay there. Returns how
+/// many went on and the buddies you don't have a free copy of.
+(int, List<String>) applyBuddies(AppScope s, Map lo, Map<String, String> want) {
+  final guns = (lo['Guns'] as List? ?? const []).whereType<Map>().toList();
+  final targets = {for (final k in want.keys) k.toLowerCase()};
+  final used = <String>{
+    for (final g in guns)
+      if (!targets.contains('${g['ID']}'.toLowerCase()) && '${g['CharmInstanceID'] ?? ''}'.isNotEmpty) '${g['CharmInstanceID']}'.toLowerCase(),
+  };
+  final instances = s.riot.buddyInstances;
+  var n = 0;
+  final missing = <String>[];
+  for (final g in guns) {
+    final wid = '${g['ID']}'.toLowerCase();
+    final b = want.entries.where((e) => e.key.toLowerCase() == wid).firstOrNull?.value;
+    if (b == null) continue;
+    if (b.isEmpty) {
+      g.remove('CharmInstanceID');
+      g.remove('CharmID');
+      g.remove('CharmLevelID');
+      n++;
+      continue;
+    }
+    final it = s.catalog.item(b.startsWith('buddies:') ? b : 'buddies:$b');
+    final levels = {for (final l in it.levels) l.toLowerCase()};
+    final mine = '${g['CharmInstanceID'] ?? ''}'.toLowerCase();
+    final pool = [for (final x in instances) if (levels.contains(x.$2) && !used.contains(x.$1)) x];
+    final pick = pool.where((x) => x.$1 == mine).firstOrNull ?? pool.firstOrNull;
+    if (pick == null) {
+      missing.add(it.name);
+      continue;
+    }
+    used.add(pick.$1);
+    g['CharmInstanceID'] = pick.$1;
+    g['CharmID'] = it.id.split(':').last;
+    g['CharmLevelID'] = pick.$2;
+    n++;
+  }
+  return (n, missing);
+}
+
 /// A loadout as a My Gear preset (weapon ids, level and variant ids).
 Map<String, dynamic> loadoutToPreset(AppScope s, Map loadout) {
   final items = asMap(loadout['items']);
@@ -69,6 +112,7 @@ Map<String, dynamic> loadoutToPreset(AppScope s, Map loadout) {
     if (it.levels.isEmpty) continue;
     final lv = (items['${w.name}:level'] as num?)?.toInt() ?? it.levels.length;
     guns[w.id.toLowerCase()] = {
+      if (items['buddy:${w.name}'] != null) 'buddy': _bare(items['buddy:${w.name}']),
       'skin': it.id.toLowerCase(),
       'level': it.levels[(lv.clamp(1, it.levels.length)) - 1].toLowerCase(),
       'chroma': '${items['${w.name}:chroma'] ?? (it.chromas.isEmpty ? '' : it.chromas.first.id)}'.toLowerCase(),
@@ -120,6 +164,7 @@ Map<String, dynamic> presetToLoadout(AppScope s, Map preset) {
     }
     final li = it.levels.indexWhere((l) => l.toLowerCase() == '${g['level'] ?? ''}');
     if (li >= 0 && li < it.levels.length - 1) items['$w:level'] = li + 1;
+    if ('${g['buddy'] ?? ''}'.isNotEmpty) items['buddy:$w'] = 'buddies:${g['buddy']}';
   }
   if ('${preset['card'] ?? ''}'.isNotEmpty) items['cosmetic:playercard'] = 'playercards:${preset['card']}';
   if ('${preset['title'] ?? ''}'.isNotEmpty) items['cosmetic:title'] = 'playertitles:${preset['title']}';
@@ -172,12 +217,25 @@ Future<String> applyToAccount(AppScope s, Map<String, dynamic> items, {Map? extr
     guns.add(gun);
   }
   current['Guns'] = guns;
+  // Gun buddies, with your own copies.
+  final wantBuddies = <String, String>{
+    for (final w in s.catalog.weaponList)
+      if ('${items['buddy:${w.name}'] ?? ''}'.isNotEmpty && (s.riot.ownedExtras.contains('${items['buddy:${w.name}']}'))) w.id: '${items['buddy:${w.name}']}',
+  };
+  final notOwnedBuddies = [
+    for (final w in s.catalog.weaponList)
+      if ('${items['buddy:${w.name}'] ?? ''}'.isNotEmpty && !s.riot.ownedExtras.contains('${items['buddy:${w.name}']}')) s.catalog.item('${items['buddy:${w.name}']}').name,
+  ];
+  final (buddiesOn, noCopy) = applyBuddies(s, current, wantBuddies);
+  applied += buddiesOn;
+  skipped.addAll(notOwnedBuddies);
   if (extra != null) {
     applied += applyPreset(s, current, {...loadoutIdentity(asMap(extra['items'])), 'guns': const {}});
   }
   if (applied == 0) return skipped.isEmpty ? 'Nothing to change.' : 'Nothing applied: you don\'t own ${skipped.join(', ')}.';
   await client.setLoadout(a, current);
-  return 'Equipped $applied item${applied == 1 ? '' : 's'} on ${a.riotId}${skipped.isEmpty ? '' : ' · skipped ${skipped.length} you don\'t own'}. Restart VALORANT\'s menu if it\'s open.';
+  return 'Equipped $applied item${applied == 1 ? '' : 's'} on ${a.riotId}${skipped.isEmpty ? '' : ' · skipped ${skipped.length} you don\'t own'}'
+      '${noCopy.isEmpty ? '' : ' · no free copy of ${noCopy.toSet().join(', ')} (each copy goes on one gun)'}. Restart VALORANT\'s menu if it\'s open.';
 }
 
 /// "On your account": the loadout equipped right now, with Save as loadout.

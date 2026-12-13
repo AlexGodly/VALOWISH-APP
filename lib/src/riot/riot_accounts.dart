@@ -603,6 +603,8 @@ class RiotAccounts extends ChangeNotifier {
 
   /// Agents and accessories the active account owns (read once per session).
   Set<String> ownedExtras = {};
+  /// Your copies of gun buddies: (instance id, buddy level id).
+  List<(String, String)> buddyInstances = const [];
   String _extrasFor = '';
   bool extrasBusy = false;
 
@@ -629,6 +631,11 @@ class RiotAccounts extends ChangeNotifier {
         'de7caa6b-adf7-4588-bbd1-143831e786c6': 'playertitles',
         '03a572de-4234-31ed-d344-ababa488f981': 'flex',
       };
+      try {
+        buddyInstances = await client.instancesOf(a, 'dd3bf334-87f3-40bd-b043-682a57a8dc3a');
+      } catch (_) {
+        buddyInstances = const [];
+      }
       for (final e in types.entries) {
         try {
           for (final id in await client.ownedOf(a, e.key)) {

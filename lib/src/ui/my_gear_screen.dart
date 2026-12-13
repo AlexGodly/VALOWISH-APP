@@ -18,7 +18,7 @@ import 'cosmetics.dart';
 import 'net_image.dart';
 import 'skin_page.dart';
 import 'item_sorting.dart';
-import 'loadout_tools.dart' show presetToLoadout, loadoutToPreset, applyToAccount, riotLoadoutReady;
+import 'loadout_tools.dart' show presetToLoadout, loadoutToPreset, applyToAccount, riotLoadoutReady, applyBuddies;
 import 'profiles.dart' show riotLive;
 import 'rate_queue.dart';
 import 'theme.dart';
@@ -583,8 +583,13 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
           g['SkinID'] = res.$1.id;
           g['SkinLevelID'] = res.$2;
           g['ChromaID'] = res.$3;
-          if (res.$4 != null) g['CharmID'] = res.$4!.isEmpty ? null : res.$4;
+          if (res.$4 != null && _lo) g['CharmID'] = res.$4!.isEmpty ? null : res.$4;
         }
+      }
+      // On your account a buddy goes on with one of your own copies.
+      if (!_lo && res.$4 != null && res.$4 != '${gun['CharmID'] ?? ''}'.toLowerCase()) {
+        final (_, missing) = applyBuddies(s, lo, {w.id: res.$4!.isEmpty ? '' : 'buddies:${res.$4}'});
+        if (missing.isNotEmpty) throw RiotException('No free copy of ${missing.first}: every copy you own is already on another gun.');
       }
     });
   }
@@ -618,7 +623,12 @@ Map<String, dynamic> presetFrom(Map lo, String name) {
     'sprays': [for (final e in _expressions(lo)) {'slot': e.slot, 'asset': e.asset, 'kind': e.kind}],
     'guns': {
       for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>())
-        '${g['ID']}'.toLowerCase(): {'skin': '${g['SkinID'] ?? ''}'.toLowerCase(), 'level': '${g['SkinLevelID'] ?? ''}'.toLowerCase(), 'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase()},
+        '${g['ID']}'.toLowerCase(): {
+          'skin': '${g['SkinID'] ?? ''}'.toLowerCase(),
+          'level': '${g['SkinLevelID'] ?? ''}'.toLowerCase(),
+          'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase(),
+          if ('${g['CharmID'] ?? ''}'.isNotEmpty) 'buddy': '${g['CharmID']}'.toLowerCase(),
+        },
     },
   };
 }
@@ -645,6 +655,18 @@ int applyPreset(AppScope s, Map lo, Map preset, {bool any = false}) {
     }
   }
   final guns = asMap(preset['guns']);
+  // Gun buddies: on a saved loadout any buddy; on your account your own copies.
+  final buddies = <String, String>{};
+  for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>()) {
+    final b = '${asMap(guns['${g['ID']}'.toLowerCase()])['buddy'] ?? ''}';
+    if (b.isEmpty) continue;
+    if (any) {
+      g['CharmID'] = b;
+    } else if (owned.contains('buddies:$b')) {
+      buddies['${g['ID']}'] = 'buddies:$b';
+    }
+  }
+  if (buddies.isNotEmpty) n += applyBuddies(s, lo, buddies).$1;
   for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>()) {
     final want = asMap(guns['${g['ID']}'.toLowerCase()]);
     final skin = '${want['skin'] ?? ''}';
@@ -1338,9 +1360,9 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
               ChoiceChip(label: Text('LEVEL ${l.$1 + 1}'), selected: level == l.$2.toLowerCase(), onSelected: (_) => setState(() => level = l.$2.toLowerCase())),
           ]),
         ],
-        if (widget.any) ...[
+        ...[
           const SizedBox(height: 10),
-          Text('GUN BUDDY', style: VText.m(10)),
+          Text(widget.any ? 'GUN BUDDY' : 'GUN BUDDY · ${s.riot.buddyInstances.length} COPIES YOU OWN', style: VText.m(10)),
           const SizedBox(height: 4),
           Material(
             color: VColors.panel2,
@@ -1352,7 +1374,10 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                   context: context,
                   isScrollControlled: true,
                   showDragHandle: true,
-                  builder: (c) => _PickSheet(title: 'GUN BUDDY', items: s.catalog.kind('buddies'), current: b?.id ?? ''),
+                  builder: (c) => _PickSheet(
+                      title: 'GUN BUDDY',
+                      items: [for (final x in s.catalog.kind('buddies')) if (widget.any || s.riot.ownedExtras.contains(x.id)) x],
+                      current: b?.id ?? ''),
                 );
                 if (pick != null) setState(() => buddy = pick.id.split(':').last.toLowerCase());
               },
@@ -1371,7 +1396,7 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
         const SizedBox(height: 12),
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-          onPressed: changed ? () => Navigator.pop(context, (it, level, chroma, widget.any ? buddy : null)) : null,
+          onPressed: changed ? () => Navigator.pop(context, (it, level, chroma, buddy != buddyWas ? buddy : null)) : null,
           icon: Icon(changed ? Icons.check : Icons.check_circle, size: 18),
           label: Text(changed ? (widget.any ? 'SET' : 'EQUIP') : (widget.any ? 'IN THIS LOADOUT' : 'ALREADY EQUIPPED')),
         ),
