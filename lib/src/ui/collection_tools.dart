@@ -111,7 +111,13 @@ class GoalsPanel extends StatelessWidget {
                     for (final part in v.split(RegExp(r'[,;]+')))
                       if (num.tryParse(part.trim().replaceAll(' ', '').replaceAll('−', '-')) case final n? when n != 0) n,
                   ].take(10).toList();
-                  save([for (final x in goals) x['id'] == g['id'] ? ({...x}..remove('quick'))..addAll(list.isEmpty ? {} : {'quick': list}) : x], 'Quick adds saved');
+                  Map<String, dynamic> withQuick(Map<String, dynamic> x) {
+                    final m = {...x}..remove('quick');
+                    if (list.isNotEmpty) m['quick'] = list;
+                    return m;
+                  }
+
+                  save([for (final x in goals) x['id'] == g['id'] ? withQuick(x) : x], 'Quick adds saved');
                 },
               ),
             ]);

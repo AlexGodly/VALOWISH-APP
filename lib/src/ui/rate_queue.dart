@@ -4,7 +4,6 @@
 // SKIP and RATE sit right under the stars.
 import 'package:flutter/material.dart';
 
-import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/ratings.dart';
 import 'cosmetics.dart';
