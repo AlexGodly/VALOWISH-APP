@@ -1,0 +1,1172 @@
+// My Gear: everything your Riot account has equipped (player card and title,
+// sprays, every weapon with its skin, variant, level and buddy), changed in a
+// tap; equipment presets (saved, previewed, applied, random mix); gear info
+// (what you own and what it's worth); and Rate your items.
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../data/account_cards.dart';
+import '../data/bridge.dart';
+import '../data/catalog.dart';
+import '../data/json_util.dart';
+import '../data/prices.dart';
+import '../data/ratings.dart';
+import '../engine/engine.dart' show fmt, uid;
+import '../riot/riot_client.dart';
+import 'cosmetics.dart';
+import 'net_image.dart';
+import 'ratings_view.dart' show Stars;
+import 'skin_page.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+void openMyGear(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGearScreen(), settings: const RouteSettings(name: 'My Gear')));
+
+/// Spray wheel slots in the game's order (top, right, bottom, left).
+const _kSpraySlots = [
+  '0814b2fe-4512-60a4-5288-1fbdcec6ca48',
+  '04af080a-4071-487b-61c0-5b9c0cfaac74',
+  '5863985e-43ac-b05d-cb2d-139e72970014',
+  '7cdc908e-4f69-9140-a604-899bd879eed1',
+];
+
+/// One equipped expression (spray or flex) in the loadout.
+class _Expr {
+  _Expr(this.slot, this.asset, this.kind);
+  final String slot, asset, kind;
+}
+
+List<_Expr> _expressions(Map lo) {
+  final out = <_Expr>[];
+  for (final x in (lo['Sprays'] as List? ?? const []).whereType<Map>()) {
+    out.add(_Expr('${x['EquipSlotID'] ?? ''}'.toLowerCase(), '${x['SprayID'] ?? ''}'.toLowerCase(), 'sprays'));
+  }
+  for (final key in const ['Expressions', 'ActiveExpressions']) {
+    for (final x in (lo[key] as List? ?? const []).whereType<Map>()) {
+      final type = '${x['TypeID'] ?? ''}'.toLowerCase();
+      out.add(_Expr('${x['EquipSlotID'] ?? x['SlotID'] ?? out.length}'.toLowerCase(), '${x['AssetID'] ?? x['ExpressionID'] ?? ''}'.toLowerCase(),
+          type.contains('03a572de') ? 'flex' : 'sprays'));
+    }
+  }
+  out.sort((a, b) {
+    final ia = _kSpraySlots.indexOf(a.slot), ib = _kSpraySlots.indexOf(b.slot);
+    return (ia < 0 ? 9 : ia).compareTo(ib < 0 ? 9 : ib);
+  });
+  return out;
+}
+
+/// Puts [asset] in the expression slot [slot] (sprays or flex).
+void _setExpression(Map lo, String slot, String asset) {
+  for (final x in (lo['Sprays'] as List? ?? const []).whereType<Map>()) {
+    if ('${x['EquipSlotID']}'.toLowerCase() == slot) {
+      x['SprayID'] = asset;
+      x['SprayLevelID'] = null;
+      return;
+    }
+  }
+  for (final key in const ['Expressions', 'ActiveExpressions']) {
+    for (final x in (lo[key] as List? ?? const []).whereType<Map>()) {
+      if ('${x['EquipSlotID'] ?? x['SlotID']}'.toLowerCase() == slot) {
+        x['AssetID'] = asset;
+        return;
+      }
+    }
+  }
+}
+
+class MyGearScreen extends StatefulWidget {
+  const MyGearScreen({super.key});
+  @override
+  State<MyGearScreen> createState() => _MyGearScreenState();
+}
+
+class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderStateMixin {
+  late final tabs = TabController(length: 4, vsync: this)..addListener(() => setState(() {}));
+  Map? loadout;
+  String? error;
+  bool busy = false;
+  String sprayView = 'grid', weaponView = 'cards', weaponSort = 'game';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    tabs.dispose();
+    super.dispose();
+  }
+
+  bool _ready(AppScope s) {
+    final a = s.riot.active;
+    return s.data.isRiotProfile && a != null && a.puuid == s.data.profileId && !a.needsSignIn;
+  }
+
+  Future<void> _load() async {
+    final s = AppScope.of(context);
+    if (!_ready(s)) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await Future.wait([for (final k in const ['skins', 'buddies', 'sprays', 'playercards', 'playertitles', 'flex']) s.catalog.ensure(k)]);
+      await s.riot.loadOwnedExtras(s.catalog);
+      final lo = await s.riot.client.loadout(s.riot.active!);
+      if (!mounted) return;
+      setState(() => loadout = lo);
+      _snapshot(s, lo);
+    } on RiotException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => error = 'Couldn\'t read your gear: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  /// What you have equipped, kept with this profile (synced) so the website can show it.
+  void _snapshot(AppScope s, Map lo) {
+    final id = (lo['Identity'] as Map?) ?? const {};
+    final byWeapon = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
+    s.data.db['gearSnapshot'] = {
+      'at': DateTime.now().toUtc().toIso8601String(),
+      'card': '${id['PlayerCardID'] ?? ''}',
+      'title': '${id['PlayerTitleID'] ?? ''}',
+      'level': id['AccountLevel'],
+      'sprays': [for (final e in _expressions(lo)) s.catalog.idForRiot(e.kind, e.asset)],
+      'guns': [
+        for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>())
+          {
+            'weapon': byWeapon['${g['ID']}'.toLowerCase()] ?? '',
+            'skin': '${g['SkinID'] ?? ''}'.toLowerCase(),
+            'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase(),
+            'buddy': g['CharmID'] == null ? '' : 'buddies:${'${g['CharmID']}'.toLowerCase()}',
+          },
+      ],
+    };
+    s.data.save();
+  }
+
+  /// Reads the account's loadout fresh, changes it and saves it to the account.
+  Future<void> _apply(String what, void Function(Map lo) change) async {
+    final s = AppScope.of(context);
+    setState(() => busy = true);
+    try {
+      final lo = Map<String, dynamic>.from(await s.riot.client.loadout(s.riot.active!));
+      change(lo);
+      await s.riot.client.setLoadout(s.riot.active!, lo);
+      final fresh = await s.riot.client.loadout(s.riot.active!);
+      if (!mounted) return;
+      setState(() => loadout = fresh);
+      _snapshot(s, fresh);
+      toast(context, '$what equipped on ${s.riot.active!.riotId}. Reopen VALORANT\'s collection if it\'s open.');
+    } on RiotException catch (e) {
+      if (mounted) toast(context, e.message);
+    } catch (e) {
+      if (mounted) toast(context, 'Couldn\'t equip: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Live(builder: (context, s) {
+      final ready = _ready(s);
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('MY GEAR'),
+          actions: [
+            if (busy) const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+            if (!busy && ready) IconButton(tooltip: 'Reload from your account', icon: const Icon(Icons.refresh), onPressed: _load),
+          ],
+          bottom: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
+            Tab(icon: Icon(Icons.checkroom, size: 18), text: 'EQUIPPED'),
+            Tab(icon: Icon(Icons.bookmarks_outlined, size: 18), text: 'PRESETS'),
+            Tab(icon: Icon(Icons.analytics_outlined, size: 18), text: 'GEAR INFO'),
+            Tab(icon: Icon(Icons.star_outline, size: 18), text: 'RATE YOUR ITEMS'),
+          ]),
+        ),
+        body: !ready
+            ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('My Gear works with a signed-in Riot account. Switch to your Riot profile (and sign in if asked).')))
+            : error != null && loadout == null
+                ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(error!, textAlign: TextAlign.center, style: VText.b(13, color: VColors.amber)),
+                    const SizedBox(height: 10),
+                    OutlinedButton(onPressed: _load, child: const Text('TRY AGAIN')),
+                  ])))
+                : loadout == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : switch (tabs.index) {
+                        0 => _equipped(context, s, loadout!),
+                        1 => _Presets(loadout: loadout!, apply: _apply),
+                        2 => _GearInfo(loadout: loadout!),
+                        _ => const _RateItems(),
+                      },
+      );
+    });
+  }
+
+  // ---------------------------------------------------------------- equipped
+
+  Widget _equipped(BuildContext context, AppScope s, Map lo) {
+    final id = (lo['Identity'] as Map?) ?? const {};
+    final card = s.catalog.item('playercards:${'${id['PlayerCardID'] ?? ''}'.toLowerCase()}');
+    final title = s.catalog.item('playertitles:${'${id['PlayerTitleID'] ?? ''}'.toLowerCase()}');
+    final exprs = _expressions(lo);
+    final byWeapon = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w};
+    final guns = [
+      for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>())
+        if (byWeapon['${g['ID']}'.toLowerCase()] case final w?) (w, g),
+    ];
+    switch (weaponSort) {
+      case 'name':
+        guns.sort((a, b) => a.$1.name.compareTo(b.$1.name));
+      case 'edition':
+        int rank(Map g) => s.catalog.item('${g['SkinID']}'.toLowerCase()).editionInfo?.rank ?? -1;
+        guns.sort((a, b) => rank(b.$2).compareTo(rank(a.$2)));
+      default:
+        guns.sort((a, b) => a.$1.order.compareTo(b.$1.order));
+    }
+    Widget seg(String value, List<(String, IconData, String)> opts, ValueChanged<String> on) => SegmentedButton<String>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: [for (final o in opts) ButtonSegment(value: o.$1, icon: Icon(o.$2, size: 18), tooltip: o.$3)],
+          selected: {value},
+          onSelectionChanged: (v) => on(v.first),
+        );
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+      Row(children: [
+        const Badge2('EQUIPPED ON YOUR ACCOUNT', VColors.green),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: () => _savePreset(context, s, lo),
+          icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+          label: const Text('SAVE AS PRESET'),
+        ),
+      ]),
+      const SizedBox(height: 10),
+      _head('PLAYER SETTINGS'),
+      Row(children: [
+        Expanded(
+          child: _tile(
+            context,
+            label: 'PLAYER CARD',
+            child: SizedBox(height: 120, child: card.hero.isNotEmpty ? webImage(card.hero, fit: BoxFit.cover) : Art(card, height: 120)),
+            name: card.known ? card.name : 'Player card',
+            onTap: () => _pick(context, s, 'PLAYER CARD', 'playercards', current: card.id,
+                onPick: (it) => _apply('Player card', (lo) => (lo['Identity'] as Map)['PlayerCardID'] = it.id.split(':').last)),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _tile(
+            context,
+            label: 'TITLE',
+            child: SizedBox(height: 120, child: Center(child: Text(title.known ? title.name.toUpperCase() : 'NO TITLE', textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)))),
+            name: title.known ? title.name : 'No title',
+            onTap: () => _pick(context, s, 'TITLE', 'playertitles', current: title.id,
+                onPick: (it) => _apply('Title', (lo) => (lo['Identity'] as Map)['PlayerTitleID'] = it.id.split(':').last)),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: _head('SPRAYS')),
+        seg(sprayView, const [('grid', Icons.grid_view, 'Grid with slots'), ('wheel', Icons.radio_button_checked, 'Wheel, like in game'), ('strip', Icons.view_week_outlined, 'Compact strip')],
+            (v) => setState(() => sprayView = v)),
+      ]),
+      const SizedBox(height: 8),
+      if (exprs.isEmpty) const Muted('Riot didn\'t send your sprays for this account.') else _sprays(context, s, exprs),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: _head('WEAPON LOADOUT')),
+        PopupMenuButton<String>(
+          tooltip: 'Sort',
+          icon: const Icon(Icons.sort, color: VColors.muted),
+          onSelected: (v) => setState(() => weaponSort = v),
+          itemBuilder: (_) => [
+            CheckedPopupMenuItem(value: 'game', checked: weaponSort == 'game', child: const Text('Game order')),
+            CheckedPopupMenuItem(value: 'name', checked: weaponSort == 'name', child: const Text('Weapon name')),
+            CheckedPopupMenuItem(value: 'edition', checked: weaponSort == 'edition', child: const Text('Edition (best first)')),
+          ],
+        ),
+        seg(weaponView, const [('cards', Icons.view_agenda_outlined, 'Big cards'), ('grid', Icons.grid_view, 'Grid'), ('groups', Icons.category_outlined, 'By category')],
+            (v) => setState(() => weaponView = v)),
+      ]),
+      const SizedBox(height: 8),
+      _weapons(context, s, guns),
+    ]);
+  }
+
+  Widget _head(String t) => Text(t, style: VText.d(18, weight: FontWeight.w900));
+
+  Widget _tile(BuildContext context, {required String label, required Widget child, required String name, required VoidCallback onTap}) => InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: ShapeDecoration(shape: cutShape(cut: 10, side: const BorderSide(color: VColors.lineHi)), color: VColors.panel2),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            child,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label, style: VText.m(8)),
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
+                ])),
+                const Icon(Icons.edit_outlined, size: 16, color: VColors.muted),
+              ]),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _sprays(BuildContext context, AppScope s, List<_Expr> exprs) {
+    Widget one(int i, _Expr e, {double size = 90}) {
+      final it = s.catalog.item(s.catalog.idForRiot(e.kind, e.asset) ?? '');
+      return InkWell(
+        onTap: () => _pick(context, s, 'SLOT ${i + 1}', e.kind, current: it.id, alsoKind: e.kind == 'sprays' ? 'flex' : 'sprays',
+            onPick: (x) => _apply(x.kind == 'flex' ? 'Flex' : 'Spray', (lo) => _setExpression(lo, e.slot, x.id.split(':').last))),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: VColors.lineHi)),
+            child: Stack(children: [
+              Positioned.fill(child: Padding(padding: const EdgeInsets.all(6), child: Art(it, height: size - 12))),
+              Positioned(left: 4, top: 2, child: Text('${i + 1}', style: VText.d(14, weight: FontWeight.w900, color: VColors.red))),
+              Positioned(right: 4, top: 4, child: Text(e.kind == 'flex' ? 'FLEX' : 'SPRAY', style: VText.m(7))),
+            ]),
+          ),
+          if (sprayView != 'strip')
+            SizedBox(width: size, child: Text(it.known ? it.name : 'Empty', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.m(9, color: VColors.text))),
+        ]),
+      );
+    }
+
+    switch (sprayView) {
+      case 'wheel':
+        // Top, right, bottom, left, like the in-game wheel.
+        return Center(
+          child: SizedBox(
+            width: 300,
+            height: 300,
+            child: Stack(children: [
+              Center(child: Container(width: 120, height: 120, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: VColors.line, width: 2)))),
+              for (final (i, e) in exprs.take(4).indexed)
+                Align(alignment: const [Alignment.topCenter, Alignment.centerRight, Alignment.bottomCenter, Alignment.centerLeft][i], child: one(i, e, size: 80)),
+            ]),
+          ),
+        );
+      case 'strip':
+        return SizedBox(
+          height: 70,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (final (i, e) in exprs.indexed) Padding(padding: const EdgeInsets.only(right: 6), child: one(i, e, size: 64)),
+          ]),
+        );
+      default:
+        return Wrap(spacing: 10, runSpacing: 10, children: [for (final (i, e) in exprs.indexed) one(i, e)]);
+    }
+  }
+
+  Widget _weapons(BuildContext context, AppScope s, List<(Weapon, Map)> guns) {
+    Widget card((Weapon, Map) g, {bool big = true}) {
+      final it = s.catalog.item('${g.$2['SkinID'] ?? ''}'.toLowerCase());
+      final chroma = it.chromas.where((c) => c.id.toLowerCase() == '${g.$2['ChromaID'] ?? ''}'.toLowerCase()).firstOrNull;
+      final buddyId = g.$2['CharmID'] == null ? null : s.catalog.idForRiot('buddies', '${g.$2['CharmID']}');
+      final buddy = buddyId == null ? null : s.catalog.item(buddyId);
+      final level = it.levels.indexWhere((l) => l.toLowerCase() == '${g.$2['SkinLevelID'] ?? ''}'.toLowerCase());
+      final c = itemColor(it);
+      return InkWell(
+        onTap: () => _customize(context, s, g.$1, g.$2),
+        child: Container(
+          padding: EdgeInsets.all(big ? 12 : 8),
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 12, side: BorderSide(color: c.withValues(alpha: 0.55))),
+            gradient: LinearGradient(colors: [Color.alphaBlend(c.withValues(alpha: 0.22), VColors.panel), VColors.panel2]),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Text(g.$1.name.toUpperCase(), style: VText.m(9)),
+              const Spacer(),
+              if (buddy != null && buddy.known)
+                Tooltip(message: 'Buddy: ${buddy.name}', child: SizedBox(width: 26, height: 26, child: Art(buddy, height: 26))),
+            ]),
+            SizedBox(height: big ? 90 : 56, child: chroma != null && chroma.render.isNotEmpty ? webImage(chroma.render, fit: BoxFit.contain) : Art(it, height: big ? 90 : 56)),
+            Text(it.isDefault || !it.known ? 'Standard ${g.$1.name}' : it.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(big ? 16 : 13, weight: FontWeight.w800)),
+            if (big)
+              Text([
+                if (chroma != null && it.chromas.length > 1) chroma.name.replaceAll(RegExp(r'^.*\n'), ''),
+                if (level >= 0 && it.levels.length > 1) 'LEVEL ${level + 1}/${it.levels.length}',
+                if (buddy != null && buddy.known) buddy.name,
+              ].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9)),
+          ]),
+        ),
+      );
+    }
+
+    final w = MediaQuery.sizeOf(context).width;
+    switch (weaponView) {
+      case 'grid':
+        return GridView.count(
+          crossAxisCount: w >= 900 ? 6 : w >= 600 ? 4 : 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 0.95,
+          children: [for (final g in guns) card(g, big: false)],
+        );
+      case 'groups':
+        final groups = <String, List<(Weapon, Map)>>{};
+        for (final g in guns) {
+          groups.putIfAbsent(g.$1.category, () => []).add(g);
+        }
+        const labels = {'sidearms': 'SIDEARMS', 'smgs': 'SMGS', 'shotguns': 'SHOTGUNS', 'rifles': 'RIFLES', 'snipers': 'SNIPER RIFLES', 'machineguns': 'MACHINE GUNS', 'melee': 'MELEE'};
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final e in groups.entries) ...[
+            Padding(padding: const EdgeInsets.only(top: 6, bottom: 6), child: Text('${labels[e.key] ?? e.key.toUpperCase()}  ${e.value.length}', style: VText.m(10, color: VColors.text))),
+            GridView.count(
+              crossAxisCount: w >= 900 ? 4 : 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.25,
+              children: [for (final g in e.value) card(g, big: false)],
+            ),
+          ],
+        ]);
+      default:
+        return GridView.count(
+          crossAxisCount: w >= 900 ? 3 : w >= 600 ? 2 : 1,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 2.1,
+          children: [for (final g in guns) card(g)],
+        );
+    }
+  }
+
+  // ---------------------------------------------------------------- pickers
+
+  /// Owned items of [kind] (and [alsoKind]) to equip.
+  Future<void> _pick(BuildContext context, AppScope s, String title, String kind,
+      {required String current, String? alsoKind, required void Function(Item) onPick}) async {
+    final owned = s.riot.ownedExtras;
+    final items = [
+      for (final k in [kind, if (alsoKind != null) alsoKind])
+        for (final it in s.catalog.kind(k))
+          if (owned.contains(it.id)) it,
+    ];
+    final picked = await showModalBottomSheet<Item>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => _PickSheet(title: title, items: items, current: current),
+    );
+    if (picked != null && picked.id != current) onPick(picked);
+  }
+
+  Future<void> _customize(BuildContext context, AppScope s, Weapon w, Map gun) async {
+    final res = await showModalBottomSheet<(Item, String, String)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => _CustomizeSheet(weapon: w, gun: gun),
+    );
+    if (res == null) return;
+    await _apply(res.$1.name, (lo) {
+      for (final g in (lo['Guns'] as List).whereType<Map>()) {
+        if ('${g['ID']}'.toLowerCase() == w.id.toLowerCase()) {
+          g['SkinID'] = res.$1.id;
+          g['SkinLevelID'] = res.$2;
+          g['ChromaID'] = res.$3;
+        }
+      }
+    });
+  }
+
+  Future<void> _savePreset(BuildContext context, AppScope s, Map lo) async {
+    final list = gearPresets(s);
+    if (list.length >= 20) {
+      toast(context, 'You have 20 presets: delete one first.');
+      return;
+    }
+    final name = await askText(context, title: 'PRESET NAME', initial: 'Preset ${list.length + 1}');
+    if (name == null || name.trim().isEmpty) return;
+    setGearPresets(s, [...list, presetFrom(lo, name.trim())]);
+    if (context.mounted) toast(context, 'Preset "${name.trim()}" saved');
+  }
+}
+
+// ---------------------------------------------------------------- presets data
+
+List<Map<String, dynamic>> gearPresets(AppScope s) => [for (final p in asList(s.data.db['gearPresets'])) if (p is Map) Map<String, dynamic>.from(p)];
+
+void setGearPresets(AppScope s, List<Map<String, dynamic>> list) {
+  s.data.db['gearPresets'] = list;
+  s.data.save();
+}
+
+Map<String, dynamic> presetFrom(Map lo, String name) {
+  final id = (lo['Identity'] as Map?) ?? const {};
+  return {
+    'id': uid(),
+    'name': name,
+    'at': DateTime.now().toUtc().toIso8601String(),
+    'card': '${id['PlayerCardID'] ?? ''}'.toLowerCase(),
+    'title': '${id['PlayerTitleID'] ?? ''}'.toLowerCase(),
+    'sprays': [for (final e in _expressions(lo)) {'slot': e.slot, 'asset': e.asset, 'kind': e.kind}],
+    'guns': {
+      for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>())
+        '${g['ID']}'.toLowerCase(): {'skin': '${g['SkinID'] ?? ''}'.toLowerCase(), 'level': '${g['SkinLevelID'] ?? ''}'.toLowerCase(), 'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase()},
+    },
+  };
+}
+
+/// Puts a preset on a loadout, only with what this account owns.
+int applyPreset(AppScope s, Map lo, Map preset) {
+  final owned = s.riot.ownedExtras, up = s.riot.ownedUpgrades;
+  var n = 0;
+  final idn = lo['Identity'] as Map?;
+  if (idn != null) {
+    if ('${preset['card'] ?? ''}'.isNotEmpty && owned.contains('playercards:${preset['card']}')) {
+      idn['PlayerCardID'] = preset['card'];
+      n++;
+    }
+    if ('${preset['title'] ?? ''}'.isNotEmpty && owned.contains('playertitles:${preset['title']}')) {
+      idn['PlayerTitleID'] = preset['title'];
+      n++;
+    }
+  }
+  for (final e in asList(preset['sprays']).whereType<Map>()) {
+    if (owned.contains('${e['kind']}:${e['asset']}')) {
+      _setExpression(lo, '${e['slot']}', '${e['asset']}');
+      n++;
+    }
+  }
+  final guns = asMap(preset['guns']);
+  for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>()) {
+    final want = asMap(guns['${g['ID']}'.toLowerCase()]);
+    final skin = '${want['skin'] ?? ''}';
+    if (skin.isEmpty) continue;
+    final it = s.catalog.item(skin);
+    if (!(s.data.owns(skin) || it.isDefault) || it.levels.isEmpty) continue;
+    g['SkinID'] = skin;
+    final level = '${want['level'] ?? ''}';
+    g['SkinLevelID'] = up.contains(level) || level == it.levels.first.toLowerCase() ? level : it.levels.first;
+    final chroma = '${want['chroma'] ?? ''}';
+    g['ChromaID'] = up.contains(chroma) || (it.chromas.isNotEmpty && chroma == it.chromas.first.id.toLowerCase()) ? chroma : (it.chromas.isEmpty ? g['ChromaID'] : it.chromas.first.id);
+    n++;
+  }
+  return n;
+}
+
+class _Presets extends StatefulWidget {
+  const _Presets({required this.loadout, required this.apply});
+  final Map loadout;
+  final Future<void> Function(String what, void Function(Map lo) change) apply;
+  @override
+  State<_Presets> createState() => _PresetsState();
+}
+
+class _PresetsState extends State<_Presets> {
+  String query = '';
+
+  /// A random preset from what you own: a skin per weapon, a card, a title and sprays.
+  Map<String, dynamic> _random(AppScope s) {
+    final r = Random();
+    final owned = s.riot.ownedExtras;
+    T? one<T>(List<T> l) => l.isEmpty ? null : l[r.nextInt(l.length)];
+    final p = presetFrom(widget.loadout, 'Random mix');
+    final cards = [for (final x in owned) if (x.startsWith('playercards:')) x.split(':').last];
+    final titles = [for (final x in owned) if (x.startsWith('playertitles:')) x.split(':').last];
+    final sprays = [for (final x in owned) if (x.startsWith('sprays:')) x.split(':').last];
+    p['card'] = one(cards) ?? p['card'];
+    p['title'] = one(titles) ?? p['title'];
+    p['sprays'] = [for (final e in asList(p['sprays']).whereType<Map>()) {...e, 'asset': one(sprays) ?? e['asset'], 'kind': 'sprays'}];
+    final byWeaponId = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
+    final guns = asMap(p['guns']);
+    for (final wid in guns.keys) {
+      final name = byWeaponId[wid];
+      final pick = one([for (final id in s.data.owned) if (s.catalog.item(id).weapon == name && s.catalog.item(id).levels.isNotEmpty) s.catalog.item(id)]);
+      if (pick == null) continue;
+      final ups = [for (final c in pick.chromas) if (s.riot.ownedUpgrades.contains(c.id.toLowerCase())) c.id];
+      final levels = [for (final l in pick.levels) if (s.riot.ownedUpgrades.contains(l.toLowerCase())) l];
+      guns[wid] = {'skin': pick.id, 'level': (levels.isEmpty ? pick.levels.first : levels.last).toLowerCase(), 'chroma': (one(ups) ?? pick.chromas.first.id).toLowerCase()};
+    }
+    p['guns'] = guns;
+    return p;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final list = gearPresets(s).where((p) => query.isEmpty || '${p['name']}'.toLowerCase().contains(query)).toList();
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+      Row(children: [
+        Expanded(child: Text('EQUIPMENT PRESETS  ${gearPresets(s).length}/20', style: VText.d(18, weight: FontWeight.w900))),
+        FilledButton.icon(
+          onPressed: gearPresets(s).length >= 20
+              ? null
+              : () async {
+                  final name = await askText(context, title: 'PRESET NAME', initial: 'Preset ${gearPresets(s).length + 1}');
+                  if (name == null || name.trim().isEmpty) return;
+                  setGearPresets(s, [...gearPresets(s), presetFrom(widget.loadout, name.trim())]);
+                  setState(() {});
+                },
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('SAVE CURRENT'),
+        ),
+      ]),
+      const Muted('Your card, title, sprays and every weapon\'s skin, variant and level. Synced with your VALOWISH account.', size: 11),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search presets'), onChanged: (v) => setState(() => query = v.trim().toLowerCase()))),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: () => _preview(context, s, _random(s), random: true),
+          icon: const Icon(Icons.casino_outlined, size: 18),
+          label: const Text('RANDOM MIX'),
+        ),
+      ]),
+      const SizedBox(height: 10),
+      if (list.isEmpty) const Panel(child: Muted('No presets yet. Save what you have equipped now, or try a Random mix.')),
+      for (final p in list)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Panel(
+            padding: const EdgeInsets.all(10),
+            child: Row(children: [
+              _thumb(s, p),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${p['name']}', style: VText.d(16, weight: FontWeight.w800)),
+                Text('${asMap(p['guns']).length} weapons · ${asList(p['sprays']).length} sprays', style: VText.m(9)),
+              ])),
+              IconButton(tooltip: 'Preview', icon: const Icon(Icons.visibility_outlined), onPressed: () => _preview(context, s, p)),
+              FilledButton(onPressed: () => widget.apply('Preset "${p['name']}"', (lo) => applyPreset(s, lo, p)), child: const Text('APPLY')),
+              PopupMenuButton<String>(
+                onSelected: (v) async {
+                  final all = gearPresets(s);
+                  if (v == 'rename') {
+                    final n = await askText(context, title: 'RENAME', initial: '${p['name']}');
+                    if (n == null || n.trim().isEmpty) return;
+                    setGearPresets(s, [for (final x in all) x['id'] == p['id'] ? {...x, 'name': n.trim()} : x]);
+                  } else if (v == 'update') {
+                    setGearPresets(s, [for (final x in all) x['id'] == p['id'] ? {...presetFrom(widget.loadout, '${p['name']}'), 'id': p['id']} : x]);
+                  } else if (v == 'delete') {
+                    setGearPresets(s, [for (final x in all) if (x['id'] != p['id']) x]);
+                  }
+                  setState(() {});
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'rename', child: Text('Rename')),
+                  PopupMenuItem(value: 'update', child: Text('Replace with what\'s equipped')),
+                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+              ),
+            ]),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _thumb(AppScope s, Map p) {
+    final card = s.catalog.item('playercards:${p['card']}');
+    return SizedBox(width: 44, height: 70, child: card.icon.isEmpty ? const Icon(Icons.bookmark_outline) : webImage(card.icon, fit: BoxFit.cover));
+  }
+
+  Future<void> _preview(BuildContext context, AppScope s, Map<String, dynamic> p, {bool random = false}) async {
+    final byWeaponId = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w};
+    final apply = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        builder: (c, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(16, 0, 16, 30), children: [
+          Text('${p['name']}'.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Row(children: [
+            _thumb(s, p),
+            const SizedBox(width: 10),
+            Expanded(child: Text(s.catalog.item('playertitles:${p['title']}').known ? s.catalog.item('playertitles:${p['title']}').name : 'No title', style: VText.d(16, weight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final e in asList(p['sprays']).whereType<Map>())
+              SizedBox(width: 60, height: 60, child: Art(s.catalog.item('${e['kind']}:${e['asset']}'), height: 56)),
+          ]),
+          const SizedBox(height: 10),
+          for (final e in asMap(p['guns']).entries)
+            Builder(builder: (_) {
+              final it = s.catalog.item('${asMap(e.value)['skin']}');
+              return CosmeticRow(item: it, trailing: Padding(padding: const EdgeInsets.only(right: 8), child: Text(byWeaponId[e.key]?.name.toUpperCase() ?? '', style: VText.m(9))));
+            }),
+          const SizedBox(height: 12),
+          Row(children: [
+            if (random)
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    _preview(context, s, _random(s), random: true);
+                  },
+                  icon: const Icon(Icons.casino_outlined, size: 18),
+                  label: const Text('ROLL AGAIN'),
+                ),
+              ),
+            if (random) const SizedBox(width: 8),
+            Expanded(child: FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('APPLY'))),
+          ]),
+          if (random)
+            TextButton(
+              onPressed: () {
+                setGearPresets(s, [...gearPresets(s), {...p, 'id': uid(), 'name': 'Random mix ${gearPresets(s).length + 1}'}]);
+                Navigator.pop(c);
+              },
+              child: const Text('SAVE AS PRESET'),
+            ),
+        ]),
+      ),
+    );
+    if (apply == true) await widget.apply('Preset "${p['name']}"', (lo) => applyPreset(s, lo, p));
+    if (mounted) setState(() {});
+  }
+}
+
+// ---------------------------------------------------------------- gear info
+
+class _GearInfo extends StatefulWidget {
+  const _GearInfo({required this.loadout});
+  final Map loadout;
+  @override
+  State<_GearInfo> createState() => _GearInfoState();
+}
+
+class _GearInfoState extends State<_GearInfo> {
+  String kind = 'skins', query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final d = s.data;
+    final r = s.riot;
+    final a = r.active!;
+    final owned = r.ownedExtras;
+    final skins = [for (final id in d.owned) if (s.catalog.item(id).kind == 'skins') s.catalog.item(id)];
+    int count(String k) => owned.where((x) => x.startsWith('$k:')).length;
+    num vp = 0;
+    var unpriced = 0;
+    for (final it in [...skins, for (final x in owned) if (!x.startsWith('agents:')) s.catalog.item(x)]) {
+      final p = priceOf(d, it);
+      if (p == null) {
+        if (it.kind == 'skins') unpriced++;
+      } else {
+        vp += p;
+      }
+    }
+    final book = PriceBook.instance;
+    final rp = skins.fold<int>(0, (a, it) => a + ((book.rpToMax(it) ?? 0) - (book.rpToMax(it, have: r.ownedUpgrades) ?? 0)));
+    final levels = r.ownedUpgrades.where((x) => skins.any((it) => it.levels.skip(1).any((l) => l.toLowerCase() == x))).length;
+    final chromas = r.ownedUpgrades.where((x) => skins.any((it) => it.chromas.skip(1).any((c) => c.id.toLowerCase() == x))).length;
+    // Equipped value by type.
+    final lo = widget.loadout;
+    num eqSkins = 0, eqBuddies = 0, eqSprays = 0;
+    for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>()) {
+      eqSkins += priceOf(d, s.catalog.item('${g['SkinID'] ?? ''}'.toLowerCase())) ?? 0;
+      if (g['CharmID'] != null) eqBuddies += priceOf(d, s.catalog.item(s.catalog.idForRiot('buddies', '${g['CharmID']}') ?? '')) ?? 0;
+    }
+    for (final e in _expressions(lo)) {
+      eqSprays += priceOf(d, s.catalog.item(s.catalog.idForRiot(e.kind, e.asset) ?? '')) ?? 0;
+    }
+    final idn = (lo['Identity'] as Map?) ?? const {};
+    final eqCard = priceOf(d, s.catalog.item('playercards:${'${idn['PlayerCardID'] ?? ''}'.toLowerCase()}')) ?? 0;
+    final eqTitle = priceOf(d, s.catalog.item('playertitles:${'${idn['PlayerTitleID'] ?? ''}'.toLowerCase()}')) ?? 0;
+    final w = r.walletFor(a.puuid);
+    final rank = r.profileFor == a.puuid ? r.rankInfo : null;
+    final tier = rank == null ? null : s.content.rank(rank.tier);
+    final card = AccountCards.instance.of(a.puuid);
+    final browse = [
+      for (final it in (kind == 'skins' ? skins : [for (final x in owned) if (x.startsWith('$kind:')) s.catalog.item(x)]))
+        if (query.isEmpty || it.name.toLowerCase().contains(query)) it,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    Widget tiles(List<(String, String)> t) => Wrap(spacing: 6, runSpacing: 6, children: [for (final x in t) SizedBox(width: 150, child: StatTile(x.$1, x.$2))]);
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+      Text('CATALOG VALUE OF EVERYTHING YOU OWN', style: VText.d(16, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      tiles([('${fmt(vp)} VP', 'VP VALUE'), ('${fmt(rp)} RP', 'RP IN UPGRADES'), ('$unpriced', 'SKINS WITH NO PRICE')]),
+      const SizedBox(height: 14),
+      Text('WHAT YOU OWN', style: VText.d(16, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      tiles([
+        ('${skins.length}', 'SKINS'),
+        ('${count('buddies')}', 'BUDDIES'),
+        ('${count('playercards')}', 'PLAYER CARDS'),
+        ('${count('sprays')}', 'SPRAYS'),
+        ('${count('playertitles')}', 'PLAYER TITLES'),
+        ('${count('flex')}', 'FLEX'),
+        ('$levels', 'SKIN LEVELS'),
+        ('$chromas', 'VARIANTS'),
+      ]),
+      const SizedBox(height: 14),
+      Text('EQUIPPED VALUE', style: VText.d(16, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      tiles([
+        ('${fmt(eqSkins)} VP', 'WEAPON SKINS'),
+        ('${fmt(eqBuddies)} VP', 'BUDDIES'),
+        ('${fmt(eqCard)} VP', 'CARD'),
+        ('${fmt(eqTitle)} VP', 'TITLE'),
+        ('${fmt(eqSprays)} VP', 'SPRAYS'),
+        ('${fmt(eqSkins + eqBuddies + eqCard + eqTitle + eqSprays)} VP', 'TOTAL EQUIPPED'),
+      ]),
+      const SizedBox(height: 14),
+      Text('ACCOUNT', style: VText.d(16, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      tiles([
+        (w == null ? '—' : fmt(w.vp), 'VALORANT POINTS'),
+        (w == null ? '—' : fmt(w.radianite), 'RADIANITE POINTS'),
+        (w == null ? '—' : fmt(w.kingdom), 'KINGDOM CREDITS'),
+        (tier == null ? '—' : '${tier.name.toUpperCase()}${rank!.tier > 2 ? ' · ${rank.rr} RR' : ''}', 'RANK'),
+        (card.level == null ? '—' : '${card.level}', 'LEVEL'),
+        (a.region.toUpperCase(), 'REGION'),
+      ]),
+      const SizedBox(height: 18),
+      Text('OWNED GEAR', style: VText.d(16, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final k in const [('skins', 'SKINS'), ('buddies', 'BUDDIES'), ('playercards', 'CARDS'), ('sprays', 'SPRAYS'), ('playertitles', 'TITLES'), ('flex', 'FLEX')])
+            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(k.$2), selected: kind == k.$1, onSelected: (_) => setState(() => kind = k.$1))),
+        ]),
+      ),
+      const SizedBox(height: 6),
+      TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),
+      const SizedBox(height: 8),
+      Text('${browse.length} ITEMS', style: VText.m(10)),
+      const SizedBox(height: 6),
+      GridView.count(
+        crossAxisCount: MediaQuery.sizeOf(context).width >= 900 ? 5 : 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.9,
+        children: [for (final it in browse.take(240)) CosmeticCard(item: it, compact: true, onTap: () => openSkin(context, it.id))],
+      ),
+      if (browse.length > 240) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Showing the first 240. Search to find the rest.', size: 11)),
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------- rate your items
+
+class _RateItems extends StatefulWidget {
+  const _RateItems();
+  @override
+  State<_RateItems> createState() => _RateItemsState();
+}
+
+class _RateItemsState extends State<_RateItems> {
+  int i = 0, stars = 0;
+  final tags = <String>{};
+  final review = TextEditingController();
+  bool sending = false;
+  static const kTags = ['Clean', 'Flashy', 'Great sound', 'Great finisher', 'Worth it', 'Overrated', 'Underrated', 'Classic'];
+
+  @override
+  void dispose() {
+    review.dispose();
+    super.dispose();
+  }
+
+  void _next() => setState(() {
+        i++;
+        stars = 0;
+        tags.clear();
+        review.clear();
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final skins = [for (final id in s.data.owned) if (s.catalog.item(id).kind == 'skins' && !s.catalog.item(id).isDefault) s.catalog.item(id)];
+    if (skins.isEmpty) return const Center(child: Muted('No skins to rate yet.'));
+    if (i >= skins.length) {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.emoji_events_outlined, size: 48, color: VColors.gold),
+        const SizedBox(height: 8),
+        Text('ALL ${skins.length} SKINS DONE', style: VText.d(22, weight: FontWeight.w900)),
+        TextButton(onPressed: () => setState(() => i = 0), child: const Text('START AGAIN')),
+      ]));
+    }
+    final it = skins[i];
+    final signedIn = s.cloud.user != null;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+      Row(children: [
+        Text('${i + 1} / ${skins.length}', style: VText.d(18, weight: FontWeight.w900, color: VColors.red)),
+        const SizedBox(width: 10),
+        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: (i + 1) / skins.length, minHeight: 6, backgroundColor: VColors.line, color: VColors.red))),
+      ]),
+      const SizedBox(height: 14),
+      Container(
+        height: 200,
+        decoration: ShapeDecoration(shape: cutShape(cut: 14, side: BorderSide(color: itemColor(it).withValues(alpha: 0.6))), color: VColors.panel2),
+        child: Center(child: Art(it, height: 160)),
+      ),
+      const SizedBox(height: 10),
+      Text(it.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
+      if (Ratings.instance.of(it.id) case final sum?)
+        Text('COMMUNITY ${sum.average.toStringAsFixed(1)} ★ · ${sum.count} RATING${sum.count == 1 ? '' : 'S'}', textAlign: TextAlign.center, style: VText.m(10)),
+      const SizedBox(height: 12),
+      Center(child: Stars(stars.toDouble(), size: 38, onTap: (v) => setState(() => stars = v))),
+      const SizedBox(height: 12),
+      Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
+        for (final t in kTags) FilterChip(label: Text(t), selected: tags.contains(t), onSelected: (v) => setState(() => v ? tags.add(t) : tags.remove(t))),
+      ]),
+      const SizedBox(height: 10),
+      TextField(controller: review, maxLines: 3, maxLength: 400, decoration: const InputDecoration(hintText: 'Your review (optional)')),
+      if (!signedIn) const Padding(padding: EdgeInsets.only(bottom: 8), child: Muted('Log in to your VALOWISH account (Profile) to send ratings.', size: 11)),
+      Row(children: [
+        Expanded(child: OutlinedButton(onPressed: _next, child: const Text('SKIP'))),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton(
+            onPressed: stars == 0 || sending || !signedIn
+                ? null
+                : () async {
+                    setState(() => sending = true);
+                    try {
+                      final text = [if (tags.isNotEmpty) tags.map((t) => '#${t.replaceAll(' ', '')}').join(' '), review.text.trim()].where((x) => x.isNotEmpty).join('\n');
+                      await Ratings.instance.rate(it.id, stars, text, s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username);
+                      if (context.mounted) toast(context, 'Rated ${it.name}');
+                      _next();
+                    } catch (e) {
+                      if (context.mounted) toast(context, '$e');
+                    } finally {
+                      if (mounted) setState(() => sending = false);
+                    }
+                  },
+            child: const Text('RATE'),
+          ),
+        ),
+      ]),
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------- sheets
+
+class _PickSheet extends StatefulWidget {
+  const _PickSheet({required this.title, required this.items, required this.current});
+  final String title, current;
+  final List<Item> items;
+  @override
+  State<_PickSheet> createState() => _PickSheetState();
+}
+
+class _PickSheetState extends State<_PickSheet> {
+  String q = '';
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.items.where((x) => q.isEmpty || x.name.toLowerCase().contains(q)).toList()..sort((a, b) => a.name.compareTo(b.name));
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      builder: (c, ctl) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Column(children: [
+            Text('${widget.title} · ${widget.items.length} OWNED', style: VText.d(18, weight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search'), onChanged: (v) => setState(() => q = v.trim().toLowerCase())),
+          ]),
+        ),
+        Expanded(
+          child: list.isEmpty
+              ? const Center(child: Muted('Nothing owned here yet.'))
+              : GridView.count(
+                  controller: ctl,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+                  crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 5 : 3,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.85,
+                  children: [
+                    for (final it in list)
+                      InkWell(
+                        onTap: () => Navigator.pop(context, it),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: it.id == widget.current ? VColors.green : VColors.line, width: it.id == widget.current ? 2 : 1)),
+                          child: Column(children: [
+                            Expanded(child: it.icon.isEmpty ? Center(child: Text(it.name, textAlign: TextAlign.center, style: VText.d(14, weight: FontWeight.w800))) : Art(it, height: 80)),
+                            Text(it.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.m(9, color: VColors.text)),
+                            if (it.id == widget.current) Text('EQUIPPED', style: VText.m(8, color: VColors.green)),
+                          ]),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Customize one weapon: owned skins, variant and level, then Equip.
+class _CustomizeSheet extends StatefulWidget {
+  const _CustomizeSheet({required this.weapon, required this.gun});
+  final Weapon weapon;
+  final Map gun;
+  @override
+  State<_CustomizeSheet> createState() => _CustomizeSheetState();
+}
+
+class _CustomizeSheetState extends State<_CustomizeSheet> {
+  late String skin = '${widget.gun['SkinID'] ?? ''}'.toLowerCase();
+  late String level = '${widget.gun['SkinLevelID'] ?? ''}'.toLowerCase();
+  late String chroma = '${widget.gun['ChromaID'] ?? ''}'.toLowerCase();
+  String q = '', show = 'all';
+  bool grid = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final up = s.riot.ownedUpgrades;
+    final equipped = '${widget.gun['SkinID'] ?? ''}'.toLowerCase();
+    final skins = [
+      for (final it in s.catalog.kind('skins'))
+        if (it.weapon == widget.weapon.name && (s.data.owns(it.id) || it.isDefault) && it.levels.isNotEmpty) it,
+    ]..sort((a, b) => a.isDefault ? -1 : b.isDefault ? 1 : a.name.compareTo(b.name));
+    final shown = skins.where((it) {
+      if (q.isNotEmpty && !it.name.toLowerCase().contains(q)) return false;
+      if (show == 'equipped') return it.id.toLowerCase() == equipped;
+      if (show == 'selected') return it.id.toLowerCase() == skin;
+      return true;
+    }).toList();
+    final it = s.catalog.item(skin);
+    final ownedLevels = [for (final (i, l) in it.levels.indexed) if (i == 0 || up.contains(l.toLowerCase())) (i, l)];
+    final ownedChromas = [for (final (i, c) in it.chromas.indexed) if (i == 0 || up.contains(c.id.toLowerCase())) c];
+    final changed = skin != equipped || level != '${widget.gun['SkinLevelID'] ?? ''}'.toLowerCase() || chroma != '${widget.gun['ChromaID'] ?? ''}'.toLowerCase();
+    void selectSkin(Item x) => setState(() {
+          skin = x.id.toLowerCase();
+          final lv = [for (final (i, l) in x.levels.indexed) if (i == 0 || up.contains(l.toLowerCase())) l];
+          level = lv.last.toLowerCase();
+          chroma = x.chromas.isEmpty ? '' : x.chromas.first.id.toLowerCase();
+        });
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.92,
+      builder: (c, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(16, 0, 16, 30), children: [
+        Text('CUSTOMIZE ${widget.weapon.name.toUpperCase()}', style: VText.d(22, weight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Container(
+          height: 150,
+          decoration: ShapeDecoration(shape: cutShape(cut: 12, side: BorderSide(color: itemColor(it).withValues(alpha: 0.6))), color: VColors.panel2),
+          child: Center(
+            child: Builder(builder: (_) {
+              final ch = it.chromas.where((x) => x.id.toLowerCase() == chroma).firstOrNull;
+              return ch != null && ch.render.isNotEmpty ? webImage(ch.render, height: 120) : Art(it, height: 120);
+            }),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(it.isDefault ? 'Standard ${widget.weapon.name}' : it.name, textAlign: TextAlign.center, style: VText.d(18, weight: FontWeight.w800)),
+        if (ownedChromas.length > 1) ...[
+          const SizedBox(height: 10),
+          Text('VARIANTS', style: VText.m(10)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final ch in ownedChromas)
+              ChoiceChip(
+                avatar: ch.swatch.isEmpty ? null : ClipOval(child: webImage(ch.swatch, width: 18, height: 18, fit: BoxFit.cover)),
+                label: Text(ch.name.split('\n').last.replaceAll(RegExp(r'^.*\(|\)$'), '')),
+                selected: chroma == ch.id.toLowerCase(),
+                onSelected: (_) => setState(() => chroma = ch.id.toLowerCase()),
+              ),
+          ]),
+        ],
+        if (ownedLevels.length > 1) ...[
+          const SizedBox(height: 10),
+          Text('LEVELS', style: VText.m(10)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final l in ownedLevels)
+              ChoiceChip(label: Text('LEVEL ${l.$1 + 1}'), selected: level == l.$2.toLowerCase(), onSelected: (_) => setState(() => level = l.$2.toLowerCase())),
+          ]),
+        ],
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+          onPressed: changed ? () => Navigator.pop(context, (it, level, chroma)) : null,
+          icon: Icon(changed ? Icons.check : Icons.check_circle, size: 18),
+          label: Text(changed ? 'EQUIP' : 'ALREADY EQUIPPED'),
+        ),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: Text('YOUR ${widget.weapon.name.toUpperCase()} SKINS · ${skins.length}', style: VText.d(16, weight: FontWeight.w900))),
+          IconButton(tooltip: grid ? 'List' : 'Grid', icon: Icon(grid ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => grid = !grid)),
+        ]),
+        TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search your skins'), onChanged: (v) => setState(() => q = v.trim().toLowerCase())),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, children: [
+          for (final o in const [('all', 'OWNED'), ('equipped', 'EQUIPPED'), ('selected', 'SELECTED')])
+            ChoiceChip(label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
+        ]),
+        const SizedBox(height: 8),
+        if (grid)
+          GridView.count(
+            crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 4 : 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.3,
+            children: [
+              for (final x in shown)
+                InkWell(
+                  onTap: () => selectSkin(x),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: VColors.panel2,
+                      border: Border.all(color: x.id.toLowerCase() == skin ? VColors.red : x.id.toLowerCase() == equipped ? VColors.green : VColors.line, width: 2),
+                    ),
+                    child: Column(children: [
+                      Expanded(child: Art(x, height: 60)),
+                      Text(x.isDefault ? 'Standard' : x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.text)),
+                      if (x.id.toLowerCase() == equipped) Text('EQUIPPED', style: VText.m(8, color: VColors.green)),
+                    ]),
+                  ),
+                ),
+            ],
+          )
+        else
+          for (final x in shown)
+            CosmeticRow(
+              item: x,
+              onTap: () => selectSkin(x),
+              trailing: x.id.toLowerCase() == skin
+                  ? const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.radio_button_checked, color: VColors.red))
+                  : x.id.toLowerCase() == equipped
+                      ? Padding(padding: const EdgeInsets.only(right: 8), child: Text('EQUIPPED', style: VText.m(9, color: VColors.green)))
+                      : null,
+            ),
+      ]),
+    );
+  }
+}

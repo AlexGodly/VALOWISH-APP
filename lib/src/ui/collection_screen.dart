@@ -16,6 +16,7 @@ import 'skin_page.dart';
 import 'weapons_wishlist.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'my_gear_screen.dart';
 
 /// Wishlist, Locker, Favorites, Priority and the full skin catalog, with search,
 /// rotation chips, filters, sorting and four view modes. The skins start near the
@@ -126,8 +127,11 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' ? null : d.ids(t.$1).where((i) => !i.contains(':')).length),
           const TabEntry('tierlists', 'Tier lists', Icons.leaderboard_outlined, action: true),
           const TabEntry('loadouts', 'Loadouts', Icons.view_quilt_outlined, action: true),
+          const TabEntry('mygear', 'My Gear', Icons.checkroom, action: true),
         ], tab, (id) {
-          if (id == 'tierlists' || id == 'loadouts') {
+          if (id == 'mygear') {
+            openMyGear(context);
+          } else if (id == 'tierlists' || id == 'loadouts') {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => id == 'tierlists' ? const TierListsScreen() : const LoadoutsScreen()));
           } else {
             setState(() => tab = id);
@@ -206,7 +210,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         onSelected: (_) => setState(() => tab = t.$1),
                       ),
                     ),
-                  for (final tool in [('TIER LISTS', Icons.leaderboard_outlined, const TierListsScreen()), ('LOADOUTS', Icons.view_quilt_outlined, const LoadoutsScreen())])
+                  for (final tool in [('TIER LISTS', Icons.leaderboard_outlined, const TierListsScreen()), ('LOADOUTS', Icons.view_quilt_outlined, const LoadoutsScreen()), ('MY GEAR', Icons.checkroom, const MyGearScreen())])
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ActionChip(

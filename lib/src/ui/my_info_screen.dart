@@ -1,0 +1,872 @@
+// My Info: your profile card, last 5 matches, play insights, the first
+// engagement map and your recent matches with full details (rounds, lead,
+// buys, combat, hits, weapons, abilities, both teams). From your Riot
+// account; everything is worked out on this device from the loaded matches.
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../data/account_cards.dart';
+import '../data/discover_data.dart';
+import '../data/match_stats.dart';
+import '../riot/riot_client.dart';
+import '../data/game_content.dart' show RankTier;
+import 'match_screen.dart' show queueName;
+import 'net_image.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+class MyInfoTab extends StatefulWidget {
+  const MyInfoTab({super.key});
+  @override
+  State<MyInfoTab> createState() => _MyInfoTabState();
+}
+
+class _MyInfoTabState extends State<MyInfoTab> {
+  String query = '', map = '', agent = '', mode = '', result = '';
+  String engageMap = '', side = 'all';
+  final Set<String> open = {};
+
+  @override
+  void initState() {
+    super.initState();
+    DiscoverData.instance.ensureMaps();
+    DiscoverData.instance.ensureAgents();
+    AccountCards.instance.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([DiscoverData.instance, AccountCards.instance]),
+      builder: (context, _) => Live(builder: (context, s) {
+        final r = s.riot;
+        final a = r.active;
+        if (a == null || !s.data.isRiotProfile) {
+          return const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('My Info comes from your Riot account. Switch to a Riot profile to see it.')));
+        }
+        if (r.rankInfo == null && !r.profileBusy && r.profileError == null && !a.needsSignIn) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => r.loadProfile(s.content));
+        }
+        String weaponName(String id) {
+          for (final w in s.catalog.weaponList) {
+            if (w.id.toLowerCase() == id) return w.name;
+          }
+          return 'Weapon';
+        }
+
+        final all = [for (final m in r.matches) MyMatch.of(m, a.puuid, weaponName: weaponName)].whereType<MyMatch>().toList();
+        final dd = DiscoverData.instance;
+        String mapName(MyMatch x) => dd.mapByUrl(x.match.map)?.name ?? s.content.named('maps', x.match.map)?.name ?? 'Map';
+        String agentName(MyMatch x) => s.content.named('agents', x.agent)?.name ?? 'Agent';
+        final shown = all.where((x) {
+          if (map.isNotEmpty && mapName(x) != map) return false;
+          if (agent.isNotEmpty && agentName(x) != agent) return false;
+          if (mode.isNotEmpty && x.match.queue != mode) return false;
+          if (result == 'win' && x.won != true) return false;
+          if (result == 'loss' && x.won != false) return false;
+          if (result == 'draw' && x.won != null) return false;
+          if (query.isNotEmpty) {
+            final q = query.toLowerCase();
+            if (!mapName(x).toLowerCase().contains(q) && !agentName(x).toLowerCase().contains(q) && !queueName(x.match.queue).toLowerCase().contains(q)) return false;
+          }
+          return true;
+        }).toList();
+        return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
+          if (r.profileError != null)
+            Panel(accent: VColors.amber, padding: const EdgeInsets.all(12), child: Text(r.profileError!, style: VText.b(13, color: VColors.amber))),
+          _ProfileCard(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: Text('MY MATCHES', style: VText.d(22, weight: FontWeight.w900))),
+            if (r.profileBusy)
+              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            else
+              IconButton(tooltip: 'Reload', onPressed: () => r.loadProfile(s.content, force: true), icon: const Icon(Icons.refresh, color: VColors.muted)),
+          ]),
+          if (all.isEmpty && !r.profileBusy) const Muted('No recent matches.'),
+          if (all.isNotEmpty) ...[
+            _LastFive(list: all.take(5).toList()),
+            const SizedBox(height: 14),
+            _Insights(list: all, rr: r.rrByMatch, mapName: mapName, agentName: agentName),
+            const SizedBox(height: 14),
+            _EngagementMap(
+              list: all,
+              mapName: mapName,
+              selected: engageMap,
+              side: side,
+              onMap: (m) => setState(() => engageMap = m),
+              onSide: (v) => setState(() => side = v),
+            ),
+            const SizedBox(height: 18),
+            Text('RECENT MATCHES', style: VText.d(20, weight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            TextField(
+              decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search map, agent or mode'),
+              onChanged: (v) => setState(() => query = v.trim()),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              _pick('Map', map, {for (final x in all) mapName(x)}.toList()..sort(), (v) => setState(() => map = v)),
+              _pick('Agent', agent, {for (final x in all) agentName(x)}.toList()..sort(), (v) => setState(() => agent = v)),
+              _pick('Mode', mode, {for (final x in all) x.match.queue}.toList(), (v) => setState(() => mode = v), label: queueName),
+              for (final o in const [('win', 'WIN'), ('loss', 'LOSS'), ('draw', 'DRAW')])
+                FilterChip(label: Text(o.$2), selected: result == o.$1, onSelected: (v) => setState(() => result = v ? o.$1 : '')),
+            ]),
+            const SizedBox(height: 6),
+            Text('${shown.length} OF ${all.length} MATCHES', style: VText.m(10)),
+            const SizedBox(height: 8),
+            for (final x in shown) ...[
+              _MatchCard(
+                x: x,
+                mapName: mapName(x),
+                agentName: agentName(x),
+                rr: r.rrByMatch[x.match.id],
+                open: open.contains(x.match.id),
+                onToggle: () => setState(() => open.contains(x.match.id) ? open.remove(x.match.id) : open.add(x.match.id)),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (r.moreMatches)
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: r.moreBusy ? null : r.loadMoreMatches,
+                  icon: r.moreBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.expand_more),
+                  label: const Text('LOAD 20 MORE MATCHES'),
+                ),
+              ),
+          ],
+        ]);
+      }),
+    );
+  }
+
+  Widget _pick(String title, String value, List<String> options, ValueChanged<String> onPick, {String Function(String)? label}) {
+    return PopupMenuButton<String>(
+      tooltip: title,
+      onSelected: onPick,
+      itemBuilder: (_) => [
+        PopupMenuItem(value: '', child: Text('Any ${title.toLowerCase()}')),
+        for (final o in options) PopupMenuItem(value: o, child: Text(label?.call(o) ?? o)),
+      ],
+      child: Chip(
+        avatar: Icon(Icons.filter_list, size: 16, color: value.isEmpty ? VColors.muted : VColors.red),
+        label: Text(value.isEmpty ? title.toUpperCase() : (label?.call(value) ?? value).toUpperCase()),
+        side: BorderSide(color: value.isEmpty ? VColors.line : VColors.red),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ profile card
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.account, required this.rank});
+  final RiotAccount account;
+  final RankInfo? rank;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final c = AccountCards.instance.of(account.puuid);
+    if (c.at == null && !AccountCards.instance.busy(account.puuid)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => AccountCards.instance.refresh(s.riot.client, account));
+    }
+    final tier = rank == null ? null : s.content.rank(rank!.tier);
+    final peak = rank == null ? null : s.content.rank(rank!.peakTier);
+    final color = tier == null ? VColors.red : Color(tier.color);
+    final title = c.title.isEmpty ? '' : s.catalog.item('playertitles:${c.title}').name;
+    return ClipPath(
+      clipper: ShapeBorderClipper(shape: cutShape(cut: 16)),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 170),
+        decoration: BoxDecoration(border: Border.all(color: color.withValues(alpha: 0.5))),
+        child: Stack(children: [
+          if (c.wideArt.isNotEmpty) Positioned.fill(child: webImage(c.wideArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.panel2))),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [VColors.bg.withValues(alpha: 0.95), VColors.bg.withValues(alpha: 0.55)]),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Container(
+                width: 74,
+                height: 74,
+                decoration: BoxDecoration(border: Border.all(color: color, width: 2), color: VColors.panel),
+                child: c.smallArt.isEmpty ? const Icon(Icons.person, size: 40, color: VColors.muted) : webImage(c.smallArt, fit: BoxFit.cover),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(account.gameName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
+                Text('#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}', style: VText.m(11, color: VColors.text)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (c.level != null) _kv('LEVEL', '${c.level}'),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (tier != null && tier.icon.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: webImage(tier.icon, width: 30, height: 30)),
+                    _kv('RANK', tier == null ? (rank == null ? '…' : 'UNRANKED') : '${tier.name.toUpperCase()}${rank!.tier > 2 ? ' · ${rank!.rr} RR' : ''}', color: tier == null ? null : color),
+                  ]),
+                  _kv('SERVER', account.region.toUpperCase()),
+                ]),
+              ])),
+            ]),
+          ),
+        ]),
+      ),
+    ).withMore(context, rank: rank, peak: peak);
+  }
+
+  static Widget _kv(String k, String v, {Color? color}) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(k, style: VText.m(8)),
+        Text(v, style: VText.d(16, weight: FontWeight.w900, color: color ?? VColors.text)),
+      ]);
+}
+
+extension on Widget {
+  /// "More profile details" under the card.
+  Widget withMore(BuildContext context, {RankInfo? rank, RankTier? peak}) {
+    if (rank == null) return this;
+    final losses = rank.games - rank.wins;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      this,
+      Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+          title: Text('MORE PROFILE DETAILS', style: VText.m(10, color: VColors.text)),
+          children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              SizedBox(width: 150, child: StatTile('${rank.wins}', 'WINS THIS ACT')),
+              SizedBox(width: 150, child: StatTile('$losses', 'LOSSES THIS ACT')),
+              SizedBox(width: 150, child: StatTile(rank.games == 0 ? '—' : '${(100 * rank.wins / rank.games).round()}%', 'WIN RATE THIS ACT')),
+              SizedBox(width: 150, child: StatTile(rank.lastChange == null ? '—' : '${rank.lastChange! >= 0 ? '+' : ''}${rank.lastChange} RR', 'LAST RR CHANGE')),
+              SizedBox(width: 150, child: StatTile(peak?.name.toUpperCase() ?? '—', 'PEAK RANK')),
+            ]),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------ last 5
+
+class _LastFive extends StatelessWidget {
+  const _LastFive({required this.list});
+  final List<MyMatch> list;
+  @override
+  Widget build(BuildContext context) {
+    final w = list.where((x) => x.won == true).length, l = list.where((x) => x.won == false).length;
+    double avg(double Function(MyMatch) f) => list.isEmpty ? 0 : list.map(f).reduce((a, b) => a + b) / list.length;
+    final shots = list.fold<int>(0, (a, x) => a + x.shots), head = list.fold<int>(0, (a, x) => a + x.head);
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Text('LAST ${list.length} MATCHES', style: VText.d(16, weight: FontWeight.w900)),
+          const Spacer(),
+          Text('${w}W  ${l}L', style: VText.d(16, weight: FontWeight.w900, color: w >= l ? VColors.green : VColors.red)),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          for (final x in list)
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                color: (x.won == true ? VColors.green : x.won == false ? VColors.red : VColors.muted).withValues(alpha: 0.2),
+                child: Text(x.won == true ? 'W' : x.won == false ? 'L' : 'D', textAlign: TextAlign.center,
+                    style: VText.d(16, weight: FontWeight.w900, color: x.won == true ? VColors.green : x.won == false ? VColors.red : VColors.muted)),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: StatTile('${avg((x) => x.acs).round()}', 'AVG ACS')),
+          const SizedBox(width: 6),
+          Expanded(child: StatTile('${avg((x) => x.adr).round()}', 'AVG ADR')),
+          const SizedBox(width: 6),
+          Expanded(child: StatTile(shots == 0 ? '—' : '${(100 * head / shots).round()}%', 'HEADSHOT %')),
+        ]),
+      ]),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ insights
+
+class _Insights extends StatelessWidget {
+  const _Insights({required this.list, required this.rr, required this.mapName, required this.agentName});
+  final List<MyMatch> list;
+  final Map<String, int> rr;
+  final String Function(MyMatch) mapName, agentName;
+  @override
+  Widget build(BuildContext context) {
+    final w = list.where((x) => x.won == true).length, l = list.where((x) => x.won == false).length;
+    final rrTotal = list.fold<int>(0, (a, x) => a + (rr[x.match.id] ?? 0));
+    final hasRr = list.any((x) => rr.containsKey(x.match.id));
+    Widget table(String title, Map<String, List<MyMatch>> groups) {
+      final rows = groups.entries.toList()..sort((a, b) => b.value.length.compareTo(a.value.length));
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: VText.m(10, color: VColors.text)),
+        const SizedBox(height: 6),
+        Row(children: [
+          const Expanded(flex: 3, child: SizedBox()),
+          for (final h in const ['P', 'W', 'L']) SizedBox(width: 28, child: Text(h, textAlign: TextAlign.center, style: VText.m(9))),
+          const Expanded(flex: 3, child: Text('WIN %', textAlign: TextAlign.right, style: TextStyle(fontSize: 9, color: VColors.muted))),
+        ]),
+        for (final e in rows)
+          Builder(builder: (context) {
+            final ww = e.value.where((x) => x.won == true).length, ll = e.value.where((x) => x.won == false).length;
+            final rate = ww + ll == 0 ? 0.0 : ww / (ww + ll);
+            return Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(children: [
+                Expanded(flex: 3, child: Text(e.key.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w800))),
+                for (final v in [e.value.length, ww, ll]) SizedBox(width: 28, child: Text('$v', textAlign: TextAlign.center, style: VText.m(11, color: VColors.text))),
+                Expanded(
+                  flex: 3,
+                  child: Row(children: [
+                    Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: rate, minHeight: 7, backgroundColor: VColors.line, color: rate >= 0.5 ? VColors.green : VColors.red))),
+                    SizedBox(width: 38, child: Text('${(rate * 100).round()}%', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
+                  ]),
+                ),
+              ]),
+            );
+          }),
+      ]);
+    }
+
+    final byAgent = <String, List<MyMatch>>{}, byMap = <String, List<MyMatch>>{};
+    for (final x in list) {
+      byAgent.putIfAbsent(agentName(x), () => []).add(x);
+      byMap.putIfAbsent(mapName(x), () => []).add(x);
+    }
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('MY PLAY INSIGHTS', style: VText.d(16, weight: FontWeight.w900)),
+        Muted('From the ${list.length} matches loaded here. Draws and unknown results are left out of win rates.', size: 10),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: StatTile(w + l == 0 ? '—' : '${(100 * w / (w + l)).round()}%', 'WIN RATE · ${w}W ${l}L')),
+          const SizedBox(width: 6),
+          Expanded(child: StatTile(hasRr ? '${rrTotal >= 0 ? '+' : ''}$rrTotal RR' : '—', 'RR TOTAL (COMPETITIVE)')),
+        ]),
+        const SizedBox(height: 12),
+        LayoutBuilder(builder: (context, box) {
+          final a = table('BY AGENT', byAgent), m = table('BY MAP', byMap);
+          if (box.maxWidth < 620) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 14), m]);
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 20), Expanded(child: m)]);
+        }),
+      ]),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ first engagement map
+
+class _EngagementMap extends StatelessWidget {
+  const _EngagementMap({required this.list, required this.mapName, required this.selected, required this.side, required this.onMap, required this.onSide});
+  final List<MyMatch> list;
+  final String Function(MyMatch) mapName;
+  final String selected, side;
+  final ValueChanged<String> onMap, onSide;
+  @override
+  Widget build(BuildContext context) {
+    final dd = DiscoverData.instance;
+    final counts = <String, int>{};
+    for (final x in list) {
+      counts[x.match.map] = (counts[x.match.map] ?? 0) + 1;
+    }
+    final maps = counts.keys.where((u) => dd.mapByUrl(u) != null).toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    if (maps.isEmpty) return const SizedBox.shrink();
+    final url = maps.contains(selected) ? selected : maps.first;
+    final info = dd.mapByUrl(url)!;
+    final here = list.where((x) => x.match.map == url).toList();
+    final eng = [
+      for (final x in here)
+        for (final e in x.engagements)
+          if (side == 'all' || (side == 'attack' && e.attack == true) || (side == 'defense' && e.attack == false)) e,
+    ];
+    final rounds = here.fold<int>(0, (a, x) => a + x.roundList.where((r) => side == 'all' || (side == 'attack' ? r.attack == true : r.attack == false)).length);
+    final fk = eng.where((e) => e.kill).length, fd = eng.where((e) => !e.kill).length;
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('FIRST ENGAGEMENT MAP', style: VText.d(16, weight: FontWeight.w900)),
+        const Muted('Where you got the first kill (green) or died first (red) in a round.', size: 10),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 64,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (final u in maps)
+              Builder(builder: (context) {
+                final mi = dd.mapByUrl(u)!;
+                final on = u == url;
+                return GestureDetector(
+                  onTap: () => onMap(u),
+                  child: Container(
+                    width: 120,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(border: Border.all(color: on ? VColors.red : VColors.line, width: on ? 2 : 1)),
+                    child: Stack(fit: StackFit.expand, children: [
+                      webImage(mi.listImage.isNotEmpty ? mi.listImage : mi.splash, fit: BoxFit.cover, cacheWidth: 300),
+                      Container(color: Colors.black.withValues(alpha: on ? 0.25 : 0.55)),
+                      Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+                          Text(mi.name.toUpperCase(), style: VText.d(14, weight: FontWeight.w900)),
+                          Text('${counts[u]} MATCH${counts[u] == 1 ? '' : 'ES'}', style: VText.m(8, color: VColors.text)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                );
+              }),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: const [ButtonSegment(value: 'all', label: Text('ALL')), ButtonSegment(value: 'attack', label: Text('ATTACK')), ButtonSegment(value: 'defense', label: Text('DEFENSE'))],
+          selected: {side},
+          onSelectionChanged: (v) => onSide(v.first),
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Stack(children: [
+                Positioned.fill(child: webImage(info.minimap, fit: BoxFit.contain)),
+                Positioned.fill(
+                  child: LayoutBuilder(builder: (context, box) {
+                    return Stack(children: [
+                      for (final e in eng)
+                        if (info.toMinimap(e.x, e.y) case final p?)
+                          Positioned(
+                            left: p.dx * box.maxWidth - 6,
+                            top: p.dy * box.maxHeight - 6,
+                            child: Tooltip(
+                              message: '${e.kill ? 'First kill' : 'First death'} · round ${e.round + 1}',
+                              child: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: (e.kill ? VColors.green : VColors.red).withValues(alpha: 0.85),
+                                  border: Border.all(color: Colors.white, width: 1.5),
+                                  boxShadow: [BoxShadow(color: (e.kill ? VColors.green : VColors.red).withValues(alpha: 0.6), blurRadius: 6)],
+                                ),
+                              ),
+                            ),
+                          ),
+                    ]);
+                  }),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: StatTile(rounds == 0 ? '—' : '${(100 * fk / rounds).round()}%', 'FIRST KILL RATE · $fk / $rounds ROUNDS')),
+          const SizedBox(width: 6),
+          Expanded(child: StatTile(fk + fd == 0 ? '—' : '${(100 * fk / (fk + fd)).round()}%', 'OPENING DUELS WON · $fk / ${fk + fd}')),
+        ]),
+      ]),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ match card and details
+
+class _MatchCard extends StatelessWidget {
+  const _MatchCard({required this.x, required this.mapName, required this.agentName, required this.rr, required this.open, required this.onToggle});
+  final MyMatch x;
+  final String mapName, agentName;
+  final int? rr;
+  final bool open;
+  final VoidCallback onToggle;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final m = x.match;
+    final mapInfo = DiscoverData.instance.mapByUrl(m.map);
+    final agent = s.content.named('agents', x.agent);
+    final color = x.won == true ? VColors.green : x.won == false ? VColors.red : VColors.muted;
+    final when = m.start.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return Container(
+      decoration: ShapeDecoration(shape: cutShape(cut: 12, side: BorderSide(color: color.withValues(alpha: 0.5))), color: VColors.panel2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: onToggle,
+          child: SizedBox(
+            height: 96,
+            child: Stack(children: [
+              if (mapInfo != null) Positioned.fill(child: Opacity(opacity: 0.22, child: webImage(mapInfo.listImage.isNotEmpty ? mapInfo.listImage : mapInfo.splash, fit: BoxFit.cover, cacheWidth: 900))),
+              Row(children: [
+                Container(width: 5, color: color),
+                const SizedBox(width: 10),
+                SizedBox(width: 52, height: 52, child: agent == null || agent.icon.isEmpty ? const SizedBox.shrink() : webImage(agent.icon)),
+                const SizedBox(width: 10),
+                Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text(x.result.isEmpty ? queueName(m.queue) : x.result, style: VText.d(18, weight: FontWeight.w900, color: color)),
+                    const SizedBox(width: 8),
+                    Flexible(child: Text(mapName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w800))),
+                  ]),
+                  Text('${queueName(m.queue)} · ${agentName.toUpperCase()} · ${when.day}/${when.month} ${two(when.hour)}:${two(when.minute)} · ${(m.lengthMs / 60000).round()} MIN',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9)),
+                  const SizedBox(height: 4),
+                  Text('${x.kills}/${x.deaths}/${x.assists} · ${x.acs.round()} ACS · ${x.adr.round()} ADR · ${(x.hs * 100).round()}% HS',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: VColors.text)),
+                ])),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    if (m.teamRounds.length >= 2) Text('${x.my}-${x.other}', style: VText.d(24, weight: FontWeight.w900, color: color)),
+                    if (rr != null) Text('${rr! >= 0 ? '+' : ''}$rr RR', style: VText.m(10, color: rr! >= 0 ? VColors.green : VColors.red)),
+                    Icon(open ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
+                  ]),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: open ? Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: _Details(x: x)) : const SizedBox(width: double.infinity),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Details extends StatefulWidget {
+  const _Details({required this.x});
+  final MyMatch x;
+  @override
+  State<_Details> createState() => _DetailsState();
+}
+
+class _DetailsState extends State<_Details> {
+  int? round;
+
+  @override
+  Widget build(BuildContext context) {
+    final x = widget.x;
+    final s = AppScope.of(context);
+    Widget head(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 6), child: Text(t, style: VText.d(15, weight: FontWeight.w900)));
+    final rounds = x.roundList;
+    final sel = round == null ? null : rounds.where((r) => r.n == round).firstOrNull;
+    final agentInfo = DiscoverData.instance.agent(x.agent.toLowerCase());
+    String pct(({int rounds, int wins}) b) => b.rounds == 0 ? '—' : '${(100 * b.wins / b.rounds).round()}% · ${b.wins}/${b.rounds}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (rounds.isNotEmpty) ...[
+        head('ROUNDS'),
+        SizedBox(
+          height: 34,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            Padding(padding: const EdgeInsets.only(right: 4), child: ChoiceChip(label: const Text('ALL'), selected: round == null, onSelected: (_) => setState(() => round = null))),
+            for (final r in rounds)
+              Padding(
+                padding: const EdgeInsets.only(right: 3),
+                child: GestureDetector(
+                  onTap: () => setState(() => round = r.n),
+                  child: Container(
+                    width: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: (r.won ? VColors.green : VColors.red).withValues(alpha: round == r.n ? 0.8 : 0.3),
+                      border: Border.all(color: round == r.n ? Colors.white : Colors.transparent),
+                    ),
+                    child: Text('${r.n + 1}', style: VText.m(10, color: Colors.white)),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+        if (sel != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'ROUND ${sel.n + 1} · ${sel.won ? 'WON' : 'LOST'}${sel.attack == null ? '' : sel.attack! ? ' · ATTACK' : ' · DEFENSE'} · ${sel.kills} KILL${sel.kills == 1 ? '' : 'S'} · '
+              'YOUR LOADOUT ${sel.loadout} vs ENEMY AVG ${sel.enemyLoadout.round()} · SPENT ${sel.spent} · KEPT ${sel.remaining}${sel.result.isEmpty ? '' : ' · ${sel.result.toUpperCase()}'}',
+              style: VText.m(10, color: VColors.text),
+            ),
+          ),
+        head('MATCH FLOW'),
+        SizedBox(height: 110, child: CustomPaint(painter: _FlowPainter(x.lead, round), size: Size.infinite)),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: StatTile('+${x.biggestLead}', 'BIGGEST LEAD')),
+          const SizedBox(width: 6),
+          Expanded(child: StatTile('-${x.biggestDeficit}', 'BIGGEST DEFICIT')),
+          const SizedBox(width: 6),
+          Expanded(child: StatTile('${x.comebacks}', 'COMEBACKS')),
+        ]),
+        head('ROUND BUYS'),
+        SizedBox(height: 120, child: CustomPaint(painter: _BuyPainter(rounds, round), size: Size.infinite)),
+        const SizedBox(height: 4),
+        Row(children: [
+          _legend(VColors.green, 'YOUR LOADOUT (WON)'),
+          const SizedBox(width: 10),
+          _legend(VColors.red, 'YOUR LOADOUT (LOST)'),
+          const SizedBox(width: 10),
+          _legend(VColors.gold, 'ENEMY AVERAGE'),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          SizedBox(width: 150, child: StatTile(pct(x.buyStats('eco')), 'ECO WIN %')),
+          SizedBox(width: 150, child: StatTile(pct(x.buyStats('half')), 'HALF BUY WIN %')),
+          SizedBox(width: 150, child: StatTile(pct(x.buyStats('full')), 'FULL BUY WIN %')),
+          SizedBox(width: 150, child: StatTile('${x.totalSpent}', 'TOTAL SPENT')),
+          SizedBox(width: 150, child: StatTile('${x.avgSpent.round()}', 'AVG SPENT')),
+          SizedBox(width: 150, child: StatTile('${x.avgKept.round()}', 'AVG KEPT')),
+        ]),
+      ],
+      head('COMBAT SUMMARY'),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final t in [
+          ('${x.kills}/${x.deaths}/${x.assists}', 'K / D / A'),
+          (x.kd.toStringAsFixed(2), 'K/D'),
+          ('${x.firstKills}', 'FIRST KILLS'),
+          ('${x.firstDeaths}', 'FIRST DEATHS'),
+          ('${x.damage}', 'TOTAL DAMAGE'),
+          ('${x.multiKillRounds}', 'MULTI-KILL ROUNDS (3+)'),
+          ('${x.plants}', 'PLANTS'),
+          ('${x.defuses}', 'DEFUSES'),
+          ('${x.acs.round()}', 'ACS'),
+          ('${x.adr.round()}', 'ADR'),
+        ])
+          SizedBox(width: 120, child: StatTile(t.$1, t.$2)),
+      ]),
+      head('WHERE YOUR SHOTS LANDED'),
+      Row(children: [
+        SizedBox(width: 90, height: 170, child: CustomPaint(painter: _BodyPainter(x.head, x.body, x.legs))),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final h in [('HEAD', x.head), ('BODY', x.body), ('LEGS', x.legs)])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                SizedBox(width: 48, child: Text(h.$1, style: VText.m(10))),
+                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: x.shots == 0 ? 0 : h.$2 / x.shots, minHeight: 8, backgroundColor: VColors.line, color: VColors.red))),
+                SizedBox(width: 80, child: Text('${x.shots == 0 ? 0 : (100 * h.$2 / x.shots).round()}% · ${h.$2}', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
+              ]),
+            ),
+        ])),
+      ]),
+      if (x.killsByWeapon.isNotEmpty) ...[
+        head('KILLS BY WEAPON'),
+        for (final e in (x.killsByWeapon.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Row(children: [
+              SizedBox(width: 100, child: Text(e.key.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(13, weight: FontWeight.w800))),
+              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: e.value / x.kills.clamp(1, 999), minHeight: 8, backgroundColor: VColors.line, color: VColors.gold))),
+              SizedBox(width: 30, child: Text('${e.value}', textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
+            ]),
+          ),
+      ],
+      if (rounds.isNotEmpty) ...[
+        head('COMBAT TIMELINE · KILLS PER ROUND'),
+        SizedBox(
+          height: 70,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (final r in rounds)
+              Expanded(
+                child: Tooltip(
+                  message: 'Round ${r.n + 1}: ${r.kills} kill${r.kills == 1 ? '' : 's'}',
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 1),
+                    height: 8 + 12.0 * r.kills,
+                    color: (r.won ? VColors.green : VColors.red).withValues(alpha: r.kills == 0 ? 0.25 : 0.8),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ],
+      if (x.casts.values.any((v) => v > 0)) ...[
+        head('MY ABILITY CASTS'),
+        Row(children: [
+          for (final c in const [('grenadeCasts', 'Grenade', 'C'), ('ability1Casts', 'Ability1', 'Q'), ('ability2Casts', 'Ability2', 'E'), ('ultimateCasts', 'Ultimate', 'X')])
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: VColors.panel, border: Border.all(color: VColors.line)),
+                child: Column(children: [
+                  SizedBox(
+                    height: 30,
+                    child: Builder(builder: (_) {
+                      final ab = agentInfo?.abilities.where((a) => a.slot == c.$2).firstOrNull;
+                      return ab == null || ab.icon.isEmpty ? Text(c.$3, style: VText.d(22, weight: FontWeight.w900)) : webImage(ab.icon, height: 30);
+                    }),
+                  ),
+                  Text('${x.casts[c.$1] ?? 0}', style: VText.d(20, weight: FontWeight.w900)),
+                  Text(c.$3, style: VText.m(9)),
+                ]),
+              ),
+            ),
+        ]),
+      ],
+      head('TEAMS'),
+      for (final t in (x.match.teamRounds.keys.toList()..sort((a, b) => a == x.team ? -1 : b == x.team ? 1 : 0)))
+        _Team(x: x, team: t, s: s),
+    ]);
+  }
+
+  static Widget _legend(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 10, height: 10, color: c),
+        const SizedBox(width: 4),
+        Text(t, style: VText.m(8)),
+      ]);
+}
+
+class _Team extends StatelessWidget {
+  const _Team({required this.x, required this.team, required this.s});
+  final MyMatch x;
+  final String team;
+  final AppScope s;
+  @override
+  Widget build(BuildContext context) {
+    final mine = team == x.team;
+    final players = x.match.players.where((p) => p.team == team).toList()..sort((a, b) => b.score.compareTo(a.score));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        accent: mine ? VColors.green : VColors.red,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Text(mine ? 'YOUR TEAM' : 'OPPONENTS', style: VText.d(16, weight: FontWeight.w900, color: mine ? VColors.green : VColors.red)),
+            const Spacer(),
+            Text('${x.match.teamRounds[team] ?? 0} ROUNDS', style: VText.m(10)),
+          ]),
+          const SizedBox(height: 4),
+          Row(children: [
+            const Expanded(child: SizedBox()),
+            SizedBox(width: 70, child: Text('K / D / A', textAlign: TextAlign.right, style: VText.m(8))),
+            SizedBox(width: 44, child: Text('ACS', textAlign: TextAlign.right, style: VText.m(8))),
+          ]),
+          for (final p in players)
+            InkWell(
+              onTap: p.name.isEmpty || p.puuid == x.me ? null : () => openTracker(p.name, p.tag),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+                color: p.puuid == x.me ? VColors.red.withValues(alpha: 0.12) : null,
+                child: Row(children: [
+                  SizedBox(width: 28, height: 28, child: Builder(builder: (_) {
+                    final ag = s.content.named('agents', p.agent);
+                    return ag == null || ag.icon.isEmpty ? const SizedBox.shrink() : webImage(ag.icon);
+                  })),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text(p.name.isEmpty ? 'Hidden player' : p.riotId, style: VText.b(13, weight: FontWeight.w600)),
+                      if (p.puuid == x.me) const Badge2('YOU', VColors.red, small: true),
+                      if (p.puuid == x.matchMvp) const Badge2('MATCH MVP', VColors.gold, small: true)
+                      else if (p.puuid == x.teamMvp && mine) const Badge2('TEAM MVP', VColors.gold, small: true),
+                    ]),
+                  ),
+                  SizedBox(width: 70, child: Text('${p.kills}/${p.deaths}/${p.assists}', textAlign: TextAlign.right, style: VText.d(14, weight: FontWeight.w700))),
+                  SizedBox(width: 44, child: Text('${p.acs.round()}', textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
+                ]),
+              ),
+            ),
+          const Muted('Tap a player to open their profile on tracker.gg.', size: 9),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Lead per round: above the line you're ahead, below behind.
+class _FlowPainter extends CustomPainter {
+  _FlowPainter(this.lead, this.selected);
+  final List<int> lead;
+  final int? selected;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (lead.isEmpty) return;
+    final maxAbs = math.max(1, lead.map((e) => e.abs()).reduce(math.max)).toDouble();
+    final mid = size.height / 2;
+    canvas.drawLine(Offset(0, mid), Offset(size.width, mid), Paint()..color = VColors.line..strokeWidth = 1);
+    final step = size.width / lead.length;
+    final path = Path()..moveTo(0, mid);
+    for (var i = 0; i < lead.length; i++) {
+      path.lineTo((i + 1) * step, mid - lead[i] / maxAbs * (mid - 6));
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, mid)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = VColors.green.withValues(alpha: 0.12));
+    canvas.drawPath(path, Paint()..color = VColors.green..strokeWidth = 2..style = PaintingStyle.stroke);
+    for (var i = 0; i < lead.length; i++) {
+      final p = Offset((i + 1) * step, mid - lead[i] / maxAbs * (mid - 6));
+      canvas.drawCircle(p, selected == i ? 5 : 2.5, Paint()..color = lead[i] >= 0 ? VColors.green : VColors.red);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FlowPainter o) => o.lead != lead || o.selected != selected;
+}
+
+/// Your loadout per round (green won, red lost) and the enemy average (gold).
+class _BuyPainter extends CustomPainter {
+  _BuyPainter(this.rounds, this.selected);
+  final List<RoundInfo> rounds;
+  final int? selected;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (rounds.isEmpty) return;
+    final top = math.max(5000.0, rounds.map((r) => math.max(r.loadout.toDouble(), r.enemyLoadout)).reduce(math.max));
+    final w = size.width / rounds.length;
+    for (final (i, r) in rounds.indexed) {
+      final h = r.loadout / top * size.height;
+      canvas.drawRect(Rect.fromLTWH(i * w + 1, size.height - h, w - 2, h),
+          Paint()..color = (r.won ? VColors.green : VColors.red).withValues(alpha: selected == null || selected == r.n ? 0.75 : 0.3));
+    }
+    final line = Path();
+    for (final (i, r) in rounds.indexed) {
+      final p = Offset(i * w + w / 2, size.height - r.enemyLoadout / top * size.height);
+      i == 0 ? line.moveTo(p.dx, p.dy) : line.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(line, Paint()..color = VColors.gold..strokeWidth = 2..style = PaintingStyle.stroke);
+  }
+
+  @override
+  bool shouldRepaint(_BuyPainter o) => o.rounds != rounds || o.selected != selected;
+}
+
+/// A figure with head, body and legs shaded by how many of your hits landed there.
+class _BodyPainter extends CustomPainter {
+  _BodyPainter(this.head, this.body, this.legs);
+  final int head, body, legs;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = math.max(1, head + body + legs);
+    Paint fill(int n) => Paint()..color = Color.lerp(VColors.panel2, VColors.red, (n / total * 2).clamp(0.15, 1))!;
+    final w = size.width, h = size.height;
+    canvas.drawCircle(Offset(w / 2, h * 0.1), h * 0.085, fill(head));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.22, h * 0.21, w * 0.56, h * 0.36), const Radius.circular(6)), fill(body));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.05, h * 0.22, w * 0.14, h * 0.3), const Radius.circular(5)), fill(body));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.81, h * 0.22, w * 0.14, h * 0.3), const Radius.circular(5)), fill(body));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.24, h * 0.59, w * 0.24, h * 0.4), const Radius.circular(5)), fill(legs));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.52, h * 0.59, w * 0.24, h * 0.4), const Radius.circular(5)), fill(legs));
+    final edge = Paint()..color = VColors.lineHi..style = PaintingStyle.stroke..strokeWidth = 1;
+    canvas.drawCircle(Offset(w / 2, h * 0.1), h * 0.085, edge);
+  }
+
+  @override
+  bool shouldRepaint(_BodyPainter o) => o.head != head || o.body != body || o.legs != legs;
+}

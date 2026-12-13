@@ -8,18 +8,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../riot/riot_client.dart';
 
 class AccountCard {
-  AccountCard({this.nick = '', this.pinned = false, this.card = '', this.level, this.tier, this.at});
-  final String nick, card;
+  AccountCard({this.nick = '', this.pinned = false, this.card = '', this.title = '', this.level, this.tier, this.at});
+  final String nick, card, title;
   final bool pinned;
   final int? level, tier;
   final DateTime? at;
 
-  AccountCard copyWith({String? nick, bool? pinned, String? card, int? level, int? tier, DateTime? at}) =>
-      AccountCard(nick: nick ?? this.nick, pinned: pinned ?? this.pinned, card: card ?? this.card, level: level ?? this.level, tier: tier ?? this.tier, at: at ?? this.at);
+  AccountCard copyWith({String? nick, bool? pinned, String? card, String? title, int? level, int? tier, DateTime? at}) =>
+      AccountCard(nick: nick ?? this.nick, pinned: pinned ?? this.pinned, card: card ?? this.card, title: title ?? this.title, level: level ?? this.level, tier: tier ?? this.tier, at: at ?? this.at);
 
-  Map<String, dynamic> toJson() => {'nick': nick, 'pinned': pinned, 'card': card, 'level': level, 'tier': tier, 'at': at?.toIso8601String()};
+  Map<String, dynamic> toJson() => {'nick': nick, 'pinned': pinned, 'card': card, 'title': title, 'level': level, 'tier': tier, 'at': at?.toIso8601String()};
   factory AccountCard.fromJson(Map j) => AccountCard(
-        nick: '${j['nick'] ?? ''}', pinned: j['pinned'] == true, card: '${j['card'] ?? ''}',
+        nick: '${j['nick'] ?? ''}', pinned: j['pinned'] == true, card: '${j['card'] ?? ''}', title: '${j['title'] ?? ''}',
         level: (j['level'] as num?)?.toInt(), tier: (j['tier'] as num?)?.toInt(), at: DateTime.tryParse('${j['at'] ?? ''}'));
 
   String get wideArt => card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/$card/wideart.png';
@@ -74,7 +74,7 @@ class AccountCards extends ChangeNotifier {
         final act = await client.currentAct(a);
         tier = (await client.rank(a, act.actId)).tier;
       } catch (_) {}
-      await update(a.puuid, (c) => c.copyWith(card: '${id['PlayerCardID'] ?? c.card}', level: (id['AccountLevel'] as num?)?.toInt() ?? c.level, tier: tier ?? c.tier, at: DateTime.now()));
+      await update(a.puuid, (c) => c.copyWith(card: '${id['PlayerCardID'] ?? c.card}', title: '${id['PlayerTitleID'] ?? c.title}', level: (id['AccountLevel'] as num?)?.toInt() ?? c.level, tier: tier ?? c.tier, at: DateTime.now()));
       return null;
     } catch (e) {
       return 'Couldn\'t read ${a.riotId}: $e';

@@ -451,6 +451,42 @@ class RiotAccounts extends ChangeNotifier {
   /// Daily checkpoints progress (4 milestones, 0–4 each); null if Riot didn't send it.
   List<int>? dailyTicket;
   bool profileBusy = false, passBusy = false;
+  /// RR won or lost per competitive match id.
+  Map<String, int> rrByMatch = {};
+  /// Riot may have older matches than the ones loaded.
+  bool moreMatches = false;
+  bool moreBusy = false;
+
+  /// The next 20 matches.
+  Future<void> loadMoreMatches() async {
+    final a = active;
+    if (a == null || moreBusy || profileBusy || a.needsSignIn) return;
+    moreBusy = true;
+    notifyListeners();
+    try {
+      final ids = await client.matchIds(a, count: 20, start: matches.length);
+      moreMatches = ids.length >= 20;
+      for (final id in ids) {
+        if (matches.any((m) => m.id == id)) continue;
+        var m = _matchCache[id];
+        if (m == null) {
+          try {
+            m = MatchDetail.fromJson(await client.matchJson(a, id));
+            _matchCache[id] = m;
+          } catch (_) {
+            continue;
+          }
+        }
+        matches = [...matches, m];
+        notifyListeners();
+      }
+    } catch (e) {
+      profileError = 'Could not load more matches: $e';
+    } finally {
+      moreBusy = false;
+      notifyListeners();
+    }
+  }
   String? profileError, passError;
   final Map<String, MatchDetail> _matchCache = {};
 
@@ -464,6 +500,8 @@ class RiotAccounts extends ChangeNotifier {
     profileFor = a.puuid;
     rankInfo = null;
     matches = [];
+    rrByMatch = {};
+    moreMatches = false;
     contractsState = null;
     dailyTicket = null;
     act = null;
@@ -490,7 +528,11 @@ class RiotAccounts extends ChangeNotifier {
       await _ensureAct(a);
       rankInfo = await client.rank(a, act?.actId ?? '');
       notifyListeners();
-      final ids = await client.matchIds(a);
+      try {
+        rrByMatch = await client.rrChanges(a);
+      } catch (_) {}
+      final ids = await client.matchIds(a, count: 20);
+      moreMatches = ids.length >= 20;
       final list = <MatchDetail>[];
       for (final id in ids) {
         var m = _matchCache[id];
