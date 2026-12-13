@@ -38,7 +38,15 @@ class RatingBadge extends StatelessWidget {
           if (scope != null && !p.on('rate.$scope')) return const SizedBox.shrink();
           Ratings.instance.load();
           final r = Ratings.instance.of(id);
-          if (r == null || r.count == 0) return const SizedBox.shrink();
+          if (r == null || r.count == 0) {
+            // In a store the switch is on: say so instead of showing nothing.
+            if (scope == null) return const SizedBox.shrink();
+            return Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.star_border_rounded, size: 13, color: VColors.muted),
+              const SizedBox(width: 2),
+              Text('NOT RATED', style: VText.m(9, color: VColors.muted)),
+            ]);
+          }
           return Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.star_rounded, size: 13, color: VColors.gold),
             const SizedBox(width: 2),

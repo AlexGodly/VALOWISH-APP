@@ -574,11 +574,8 @@ class _AccessoriesTab extends StatelessWidget {
                         final owned = owns(id);
                         final face = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           Expanded(child: CosmeticCard(item: it, compact: compact, large: !compact, priceOverride: '${fmt(o.cost)} KC', onTap: id == null ? null : () => openSkin(context, id),
-                              badges: [
-                                if (owned && sp.on('own.marks')) const TagChip('OWNED', color: VColors.green, filled: true),
-                                if (!owned && id != null && showWished('accessories') && sp.on('wish.highlight') && s.data.wishlist.contains(id)) const TagChip('♥ WISHED', color: VColors.red, filled: true),
-                                if (id != null) RatingBadge(id, scope: 'accessories'),
-                              ])),
+                              badges: [if (owned && sp.on('own.marks')) const TagChip('OWNED', color: VColors.green, filled: true)])),
+                          if (id != null) _OfferMarks(id: id, scope: 'accessories', owned: owned),
                           BalanceAfter(price: o.cost, owned: owned, currency: Currency.kingdom),
                         ]);
                         if (!tap) return afterglow(it, face);
@@ -591,6 +588,35 @@ class _AccessoriesTab extends StatelessWidget {
           ),
         ]);
       },
+    );
+  }
+}
+
+/// The wished and rating marks of one offer (Night Market, Accessories), shown
+/// under its card when the store's switches are on.
+class _OfferMarks extends StatelessWidget {
+  const _OfferMarks({required this.id, required this.scope, this.owned});
+  final String id, scope;
+  final bool? owned;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final sp = StorePrefs.instance;
+    final own = owned ?? s.data.owns(id);
+    final wished = !own && showWished(scope) && sp.on('wish.highlight') && s.data.wishlist.contains(id);
+    final rate = sp.on('rate.show') && sp.on('rate.cards') && sp.on('rate.$scope');
+    if (!wished && !rate) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (wished)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.favorite, size: 13, color: VColors.red),
+            const SizedBox(width: 3),
+            Text('WISHED', style: VText.m(9, color: VColors.red)),
+          ]),
+        if (rate) RatingBadge(id, scope: scope),
+      ]),
     );
   }
 }
@@ -708,11 +734,9 @@ class _NightMarketTabState extends State<_NightMarketTab> {
                 final it = s.catalog.item(id ?? o.itemId);
                 final face = Column(key: ValueKey('o$i'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Expanded(child: CosmeticCard(item: it, compact: compact, priceOverride: '${fmt(o.discountedCost ?? o.cost)} VP', onTap: id == null ? null : () => openSkin(context, id),
-                      badges: [
-                        TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true),
-                        if (id != null && !s.data.owns(id) && showWished('night') && sp.on('wish.highlight') && s.data.wishlist.contains(id)) const TagChip('♥ WISHED', color: VColors.red, filled: true),
-                        if (id != null) RatingBadge(id, scope: 'night'),
-                      ])),
+                      badges: [TagChip('−${o.discountPercent ?? 0}%', color: VColors.violet, filled: true)])),
+                  // Wished and rating marks under the card, so they show in every view and size.
+                  if (id != null) _OfferMarks(id: id, scope: 'night'),
                   const SizedBox(height: 4),
                   Text('was ${fmt(o.cost)} VP', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough)),
                   if (!compact && !ended) BalanceAfter(price: o.discountedCost ?? o.cost, owned: id != null && s.data.owns(id)),

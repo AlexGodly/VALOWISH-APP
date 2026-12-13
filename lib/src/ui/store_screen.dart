@@ -362,9 +362,11 @@ class _Slot extends StatelessWidget {
         wanted: highlight,
         owned: owned && sp.on('own.marks'),
         onTap: () => showSkin(context, id),
-        footer: Row(children: [
+        footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+         // The rating on its own line, so it never sits on top of the edition name.
+         Align(alignment: Alignment.centerLeft, child: RatingBadge(id, scope: 'daily')),
+         Row(children: [
           Expanded(child: EditionChip(it, size: 10)),
-          RatingBadge(id, scope: 'daily'),
           SizedBox(
             width: 30,
             height: 30,
@@ -397,6 +399,7 @@ class _Slot extends StatelessWidget {
               ],
             ),
           ),
+        ]),
         ]),
       );
     }
