@@ -19,9 +19,12 @@ import 'widgets.dart';
 
 /// Profile's first tab: your VALOWISH overview and, on a Riot profile, My Info.
 class MyInfoTab extends StatefulWidget {
-  const MyInfoTab({super.key, this.top = const [], this.bottom = const []});
-  /// Overview parts shown above (name, counts) and below (cloud) the Riot info.
+  const MyInfoTab({super.key, this.top = const [], this.bottom = const [], this.matches = false, this.onOpenMatches});
+  /// Overview parts shown above (name, counts) and below the Riot info.
   final List<Widget> top, bottom;
+  /// The Matches tab: only your recent matches, with search, filters and details.
+  final bool matches;
+  final VoidCallback? onOpenMatches;
   @override
   State<MyInfoTab> createState() => _MyInfoTabState();
 }
@@ -48,7 +51,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
         final a = r.active;
         if (a == null || !s.data.isRiotProfile) {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
-            ...widget.top,
+            if (!widget.matches) ...widget.top,
             const SizedBox(height: 14),
             Panel(
               accent: VColors.red,
@@ -57,11 +60,12 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 const SizedBox(width: 12),
                 Expanded(child: Text(a == null
                     ? 'Sign in with a Riot account (Profile → Accounts) to see your level, XP, rank, matches and insights here.'
-                    : 'Your level, XP, rank, matches and insights come from your Riot account. Switch to a Riot profile to see them.', style: VText.b(13))),
+                    : widget.matches
+                        ? 'Your matches come from your Riot account. Switch to a Riot profile to see them.'
+                        : 'Your level, XP, rank, matches and insights come from your Riot account. Switch to a Riot profile to see them.', style: VText.b(13))),
               ]),
             ),
-            const SizedBox(height: 14),
-            ...widget.bottom,
+            if (!widget.matches) ...[const SizedBox(height: 14), ...widget.bottom],
           ]);
         }
         if (r.rankInfo == null && !r.profileBusy && r.profileError == null && !a.needsSignIn) {
@@ -94,21 +98,23 @@ class _MyInfoTabState extends State<MyInfoTab> {
         return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
           if (r.profileError != null)
             Panel(accent: VColors.amber, padding: const EdgeInsets.all(12), child: Text(r.profileError!, style: VText.b(13, color: VColors.amber))),
-          ...widget.top,
-          if (widget.top.isNotEmpty) const SizedBox(height: 12),
-          _ProfileCard(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null),
-          const SizedBox(height: 12),
-          LevelPanel(account: a),
-          const SizedBox(height: 14),
+          if (!widget.matches) ...[
+            ...widget.top,
+            if (widget.top.isNotEmpty) const SizedBox(height: 12),
+            _ProfileCard(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null),
+            const SizedBox(height: 12),
+            LevelPanel(account: a),
+            const SizedBox(height: 14),
+          ],
           Row(children: [
-            Expanded(child: Text('MY MATCHES', style: VText.d(22, weight: FontWeight.w900))),
+            Expanded(child: Text(widget.matches ? 'RECENT MATCHES' : 'MY MATCHES', style: VText.d(22, weight: FontWeight.w900))),
             if (r.profileBusy)
               const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
             else
               IconButton(tooltip: 'Reload', onPressed: () => r.loadProfile(s.content, force: true), icon: const Icon(Icons.refresh, color: VColors.muted)),
           ]),
           if (all.isEmpty && !r.profileBusy) const Muted('No recent matches.'),
-          if (all.isNotEmpty) ...[
+          if (all.isNotEmpty && !widget.matches) ...[
             _LastFive(list: all.take(5).toList()),
             const SizedBox(height: 14),
             _Insights(list: all, rr: r.rrByMatch, mapName: mapName, agentName: agentName),
@@ -121,8 +127,18 @@ class _MyInfoTabState extends State<MyInfoTab> {
               onMap: (m) => setState(() => engageMap = m),
               onSide: (v) => setState(() => side = v),
             ),
-            const SizedBox(height: 18),
-            Text('RECENT MATCHES', style: VText.d(20, weight: FontWeight.w900)),
+            if (widget.onOpenMatches != null) ...[
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                onPressed: widget.onOpenMatches,
+                icon: const Icon(Icons.sports_esports_outlined),
+                label: Text('SEE ALL ${all.length} RECENT MATCHES'),
+              ),
+            ],
+          ],
+          if (all.isNotEmpty && widget.matches) ...[
+            Text('Search, filter and tap a match for its rounds, economy, combat and both teams.', style: VText.m(10)),
             const SizedBox(height: 8),
             TextField(
               decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search map, agent or mode'),
@@ -159,8 +175,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 ),
               ),
           ],
-          if (widget.bottom.isNotEmpty) const SizedBox(height: 18),
-          ...widget.bottom,
+          if (!widget.matches && widget.bottom.isNotEmpty) ...[const SizedBox(height: 18), ...widget.bottom],
         ]);
       }),
     );
@@ -746,27 +761,41 @@ class _MatchCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         InkWell(
           onTap: onToggle,
-          child: SizedBox(
-            height: 96,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 96),
             child: Stack(children: [
               if (mapInfo != null) Positioned.fill(child: Opacity(opacity: 0.22, child: webImage(mapInfo.listImage.isNotEmpty ? mapInfo.listImage : mapInfo.splash, fit: BoxFit.cover, cacheWidth: 900))),
-              Row(children: [
+              IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Container(width: 5, color: color),
                 const SizedBox(width: 10),
-                SizedBox(width: 52, height: 52, child: agent == null || agent.icon.isEmpty ? const SizedBox.shrink() : webImage(agent.icon)),
+                Center(child: SizedBox(width: 52, height: 52, child: agent == null || agent.icon.isEmpty ? const SizedBox.shrink() : webImage(agent.icon))),
                 const SizedBox(width: 10),
-                Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Text(x.result.isEmpty ? queueName(m.queue) : x.result, style: VText.d(18, weight: FontWeight.w900, color: color)),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text(mapName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w800))),
+                Expanded(child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text(x.result.isEmpty ? queueName(m.queue) : x.result, style: VText.d(18, weight: FontWeight.w900, color: color)),
+                      Text(mapName.toUpperCase(), style: VText.d(18, weight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 2),
+                    Text('${queueName(m.queue)} · ${agentName.toUpperCase()} · ${when.day}/${when.month} ${two(when.hour)}:${two(when.minute)} · ${(m.lengthMs / 60000).round()} MIN',
+                        style: VText.m(10)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 4, children: [
+                      for (final t in [
+                        '${x.kills}/${x.deaths}/${x.assists} KDA',
+                        '${x.acs.round()} ACS',
+                        '${x.adr.round()} ADR',
+                        '${(x.hs * 100).round()}% HS',
+                      ])
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: VColors.bg.withValues(alpha: 0.6), border: Border.all(color: VColors.line)),
+                          child: Text(t, style: VText.m(10, color: VColors.text, spacing: 0.8)),
+                        ),
+                    ]),
                   ]),
-                  Text('${queueName(m.queue)} · ${agentName.toUpperCase()} · ${when.day}/${when.month} ${two(when.hour)}:${two(when.minute)} · ${(m.lengthMs / 60000).round()} MIN',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9)),
-                  const SizedBox(height: 4),
-                  Text('${x.kills}/${x.deaths}/${x.assists} · ${x.acs.round()} ACS · ${x.adr.round()} ADR · ${(x.hs * 100).round()}% HS',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: VColors.text)),
-                ])),
+                )),
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -775,7 +804,7 @@ class _MatchCard extends StatelessWidget {
                     Icon(open ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
                   ]),
                 ),
-              ]),
+              ])),
             ]),
           ),
         ),

@@ -349,6 +349,18 @@ class RiotAccounts extends ChangeNotifier {
             for (final o in s.accessories)
               if (catalog.idForRiot(o.kind, o.item) != null) {'id': catalog.idForRiot(o.kind, o.item), 'kc': o.cost},
           ],
+          // Featured bundles with what's in them and each item's price in the bundle.
+          bundles: [
+            for (final b in s.bundles)
+              {
+                'id': 'bundles:${b.id}',
+                if (b.price > 0) 'price': b.price,
+                'items': [
+                  for (final i in b.items)
+                    if (catalog.idForRiot(i.kind, i.item) != null) {'id': catalog.idForRiot(i.kind, i.item), 'price': i.price, if (i.basePrice > 0) 'was': i.basePrice},
+                ],
+              },
+          ],
         );
         // And the other way: days missing from Shop History come back from it.
         if (data.profileId == a.puuid) unawaited(ShopHistory.instance.backfill(a.puuid, data.storeChecks));

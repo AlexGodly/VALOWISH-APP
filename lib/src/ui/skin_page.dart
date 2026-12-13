@@ -14,6 +14,8 @@ import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/prices.dart';
 import '../data/shop_history.dart';
+import '../data/bundle_book.dart';
+import '../data/store_sightings.dart';
 import '../engine/engine.dart' show fmt;
 import '../platform/media_cache.dart';
 import 'bundle_page.dart';
@@ -86,9 +88,6 @@ class _SkinPageState extends State<SkinPage> {
       final render = ch != null && ch.render.isNotEmpty ? ch.render : it.icon;
       final bundle = s.catalog.bundleFor(it);
       final rot = PriceBook.instance.inRotation(it.id);
-      final riot = s.riot.active;
-      final seen = riot == null ? null : ShopHistory.instance.seen(riot.puuid, it.id);
-      if (riot != null) ShopHistory.instance.load(riot.puuid);
       final line = s.catalog.line(it).where((x) => x.id != it.id).toList();
       final rank = d.priority.indexOf(it.id);
       final source = custom != null ? 'your price' : PriceBook.instance.source(it.id);
@@ -168,6 +167,10 @@ class _SkinPageState extends State<SkinPage> {
               ]),
               const SizedBox(height: 14),
               _ActionRow(item: it, price: price, chroma: ch?.id),
+              if (it.kind != 'bundles') ...[
+                const SizedBox(height: 16),
+                _InMyStores(item: it),
+              ],
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (!lockerLocked(s)) _toggle(d, 'owned', it.id, 'OWNED', 'MARK OWNED', Icons.check),
@@ -267,17 +270,6 @@ class _SkinPageState extends State<SkinPage> {
                       ]),
                     ),
                   ),
-              ],
-              if (riot != null) ...[
-                const SizedBox(height: 18),
-                Text('IN YOUR SHOP', style: VText.d(18, weight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                Panel(child: Text(
-                  seen == null || seen.count == 0
-                      ? 'Not seen in ${riot.riotId}\'s shop since VALOWISH started recording it.'
-                      : 'Seen ${seen.count} time${seen.count == 1 ? '' : 's'} · last on ${seen.last}${seen.count > 1 ? ' · first on ${seen.first}' : ''}',
-                  style: VText.b(13),
-                )),
               ],
               if (line.isNotEmpty) ...[
                 const SizedBox(height: 18),
@@ -431,6 +423,118 @@ class _ActionRow extends StatelessWidget {
         btn(Icons.tune, 'RP calculator', upgradable ? () => calc('rp') : null),
         btn(Icons.build, 'Add to Custom', () => showAddToCustom(context, it, chroma: chroma)),
       ]),
+    );
+  }
+}
+
+/// "In my stores": how often you were offered this item (daily store, Night
+/// Market, featured bundles), when last, and the lowest price you saw.
+class _InMyStores extends StatefulWidget {
+  const _InMyStores({required this.item});
+  final Item item;
+  @override
+  State<_InMyStores> createState() => _InMyStoresState();
+}
+
+class _InMyStoresState extends State<_InMyStores> {
+  bool all = false;
+
+  static const _m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static String _day(Sighting x, {bool year = false}) => '${_m[x.day.month - 1]} ${x.day.day}${year ? ', ${x.day.year}' : ''}';
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([ShopHistory.instance, BundleBook.instance]),
+      builder: (context, _) {
+        final s = AppScope.of(context);
+        final riot = s.data.isRiotProfile ? s.riot.active : null;
+        if (riot != null) ShopHistory.instance.load(riot.puuid);
+        BundleBook.instance.load();
+        final x = storeSightings(s.data, s.catalog, widget.item, puuid: riot?.puuid);
+        final recent = x.within(90);
+        final low = x.lowest;
+        Widget tile(IconData icon, Color c, String value, String label) => Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: VColors.raised, borderRadius: BorderRadius.circular(16)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon, color: c, size: 24),
+                  const SizedBox(height: 12),
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: VText.d(22, weight: FontWeight.w900))),
+                  const SizedBox(height: 4),
+                  Text(label, style: VText.b(12, color: VColors.muted)),
+                ]),
+              ),
+            );
+        String where(Sighting y) => switch (y.where) {
+              'night' => 'NIGHT MARKET',
+              'bundle' => 'BUNDLE${y.bundle == null ? '' : ' · ${s.catalog.item(y.bundle!).name.toUpperCase()}'}',
+              _ => 'DAILY STORE',
+            };
+        Color whereColor(String w) => switch (w) { 'night' => VColors.violet, 'bundle' => VColors.gold, _ => VColors.red };
+        final shown = all ? x.all : x.all.take(5).toList();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('In my stores', style: VText.b(17, weight: FontWeight.w700, color: VColors.muted)),
+          const SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            tile(Icons.storefront_outlined, VColors.red, '${recent.length} time${recent.length == 1 ? '' : 's'}', 'Seen in 90 days'),
+            const SizedBox(width: 8),
+            tile(Icons.calendar_today_outlined, const Color(0xFF4AA3DF), x.last == null ? 'Never' : _day(x.last!), 'Last seen'),
+            const SizedBox(width: 8),
+            tile(Icons.track_changes, VColors.gold, low == null ? '—' : '${fmt(low.price!)} VP', 'Lowest price'),
+          ]),
+          if (x.all.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Muted(riot == null && s.data.storeChecks.isEmpty
+                  ? 'Not seen yet. VALOWISH records your daily store, Night Market and bundles each time you open your store with a Riot account (or record it in Daily Store Check).'
+                  : 'Not in your daily store, Night Market or bundles since VALOWISH started recording them.', size: 11),
+            )
+          else ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final w in const [('daily', 'DAILY STORE'), ('night', 'NIGHT MARKET'), ('bundle', 'BUNDLES')])
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(border: Border.all(color: whereColor(w.$1).withValues(alpha: 0.5))),
+                  child: Text('${w.$2} · ${x.count(w.$1)}', style: VText.m(10, color: VColors.text)),
+                ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(border: Border.all(color: VColors.line)),
+                child: Text('FIRST SEEN ${_day(x.first!, year: true).toUpperCase()}', style: VText.m(10, color: VColors.text)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            for (final y in shown)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
+                decoration: BoxDecoration(color: VColors.panel, border: Border(left: BorderSide(color: whereColor(y.where), width: 3))),
+                child: Row(children: [
+                  const SizedBox(width: 10),
+                  SizedBox(width: 92, child: Text(_day(y, year: true).toUpperCase(), style: VText.m(10, color: VColors.text))),
+                  Expanded(child: Text(where(y), style: VText.d(14, weight: FontWeight.w800, color: whereColor(y.where)))),
+                  if (y.was != null && y.price != null && y.was! > y.price!) ...[
+                    Text(fmt(y.was!), style: VText.m(10).copyWith(decoration: TextDecoration.lineThrough)),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(y.price == null ? '—' : '${fmt(y.price!)} VP', style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
+                  if (y.off != null) Padding(padding: const EdgeInsets.only(left: 6), child: Text('−${y.off}%', style: VText.m(10, color: VColors.green))),
+                ]),
+              ),
+            if (x.all.length > 5)
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(() => all = !all),
+                  icon: Icon(all ? Icons.expand_less : Icons.expand_more),
+                  label: Text(all ? 'SHOW LESS' : 'SHOW ALL ${x.all.length}'),
+                ),
+              ),
+          ],
+        ]);
+      },
     );
   }
 }

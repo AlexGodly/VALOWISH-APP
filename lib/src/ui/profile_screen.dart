@@ -33,6 +33,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final riot = riotLive(s) ? s.riot.active : null;
       final tabs = [
         ('myinfo', 'MY INFO', Icons.person_outline),
+        ('matches', 'MATCHES', Icons.sports_esports_outlined),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
         ('accounts', 'RIOT ACCOUNTS', Icons.switch_account_outlined),
         ('servers', 'SERVER STATUS', Icons.dns_outlined),
@@ -41,7 +42,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'purchases' => const _PurchasesTab(),
         'accounts' => const _AccountsTab(),
         'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
-        _ => MyInfoTab(top: _overview(context, s, riot), bottom: [CloudCard()]),
+        'matches' => const MyInfoTab(matches: true),
+        _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
@@ -89,8 +91,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         stat('WISHLIST', fmt(d.wishlist.length)),
         const SizedBox(width: 8),
         stat('FAVORITES', fmt(d.favorites.length)),
-        const SizedBox(width: 8),
-        stat('VP', fmt(d.vp)),
       ]),
     ];
   }
