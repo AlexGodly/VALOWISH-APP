@@ -26,6 +26,7 @@ import 'plan_screen.dart' show VpCalculator;
 import 'cosmetics.dart';
 import 'ratings_view.dart';
 import 'theme.dart';
+import 'valo_tools.dart';
 import 'widgets.dart';
 import 'net_image.dart';
 
@@ -291,11 +292,12 @@ class _SkinPageState extends State<SkinPage> {
         // Desktop: the artwork on the left, everything else beside it.
         return Scaffold(
           backgroundColor: VColors.bg,
-          floatingActionButton: FloatingActionButton.extended(
+          floatingActionButton: FloatingActionButton(
           heroTag: 'quick-${it.id}',
+          tooltip: 'Quick actions',
+          shape: cutShape(cut: 16, side: const BorderSide(color: Colors.white24)),
           onPressed: () => showQuickActions(context, it, chroma: ch?.id),
-          icon: const Icon(Icons.bolt),
-          label: const Text('QUICK ACTIONS'),
+          child: const Icon(Icons.bolt, size: 28),
         ),
           appBar: AppBar(title: Text(it.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)), actions: [if (it.kind == 'skins') compare, IconButton(tooltip: 'More', icon: const Icon(Icons.more_horiz), onPressed: () => showItemActions(context, it)), share]),
           body: Center(
@@ -311,11 +313,12 @@ class _SkinPageState extends State<SkinPage> {
       }
       return Scaffold(
         backgroundColor: VColors.bg,
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: FloatingActionButton(
           heroTag: 'quick-${it.id}',
+          tooltip: 'Quick actions',
+          shape: cutShape(cut: 16, side: const BorderSide(color: Colors.white24)),
           onPressed: () => showQuickActions(context, it, chroma: ch?.id),
-          icon: const Icon(Icons.bolt),
-          label: const Text('QUICK ACTIONS'),
+          child: const Icon(Icons.bolt, size: 28),
         ),
         body: CustomScrollView(slivers: [
           SliverAppBar(
@@ -408,30 +411,12 @@ Future<void> showQuickActions(BuildContext context, Item it, {String? chroma}) {
         run();
       }
 
-      Widget act(IconData icon, String label, VoidCallback? onTap, {bool on = false, bool keep = false}) => SizedBox(
-            width: 104,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onTap == null ? null : (keep ? onTap : () => close(onTap)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: on ? VColors.red : VColors.red.withValues(alpha: onTap == null ? 0.06 : 0.14)),
-                    child: Icon(icon, color: on ? Colors.white : (onTap == null ? VColors.dim : VColors.red), size: 24),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(label, textAlign: TextAlign.center, maxLines: 2, style: VText.b(11, weight: FontWeight.w700, color: onTap == null ? VColors.dim : VColors.text)),
-                ]),
-              ),
-            ),
+      Widget act(IconData icon, String label, VoidCallback? onTap, {bool on = false, bool keep = false}) =>
+          SizedBox(width: 96, child: VTool(icon: icon, label: label, size: 50, on: on, onTap: onTap == null ? null : (keep ? onTap : () => close(onTap))));
+      Widget group(String title, List<Widget> items) => Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: VPanel(title: title, padding: const EdgeInsets.fromLTRB(10, 10, 10, 4), child: Wrap(spacing: 2, runSpacing: 2, children: items)),
           );
-      Widget group(String title, List<Widget> items) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 4), child: Text(title, style: VText.m(10))),
-            Wrap(spacing: 2, runSpacing: 2, children: items),
-          ]);
       return SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
@@ -443,7 +428,15 @@ Future<void> showQuickActions(BuildContext context, Item it, {String? chroma}) {
                 Text(it.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
                 Text(priceLabel(d, it), style: VText.m(10, color: VColors.gold)),
               ])),
-              Text('QUICK ACTIONS', style: VText.m(10, color: VColors.red)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 6)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.bolt, size: 14, color: Colors.white),
+                  const SizedBox(width: 4),
+                  Text('QUICK ACTIONS', style: VText.m(9, color: Colors.white, spacing: 1.5)),
+                ]),
+              ),
             ]),
             group('YOUR LISTS', [
               act(owned ? Icons.check_circle : (wanted ? Icons.favorite : Icons.favorite_border), owned ? 'Owned' : (wanted ? 'On wishlist' : 'Wishlist'), owned ? null : () => d.toggle('wishlist', it.id), on: wanted && !owned, keep: true),
@@ -515,29 +508,10 @@ class _ActionRow extends StatelessWidget {
     final upgradable = it.kind == 'skins' && (it.levels.length > 1 || it.chromas.length > 1);
     void calc(String mode) => openItemCalc(context, it, mode);
 
-    Widget btn(IconData icon, String label, VoidCallback? onTap, {bool on = false}) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: on ? VColors.red : VColors.red.withValues(alpha: onTap == null ? 0.06 : 0.14)),
-                  child: Icon(icon, color: on ? Colors.white : (onTap == null ? VColors.dim : VColors.red), size: 26),
-                ),
-                const SizedBox(height: 8),
-                Text(label, textAlign: TextAlign.center, maxLines: 2, style: VText.b(12, weight: FontWeight.w700, color: onTap == null ? VColors.dim : VColors.text)),
-              ]),
-            ),
-          ),
-        );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      decoration: BoxDecoration(color: VColors.raised, borderRadius: BorderRadius.circular(18)),
+    Widget btn(IconData icon, String label, VoidCallback? onTap, {bool on = false}) => Expanded(child: VTool(icon: icon, label: label, onTap: onTap, on: on));
+    return VPanel(
+      title: 'Tools',
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         btn(owned ? Icons.check_circle : (wanted ? Icons.favorite : Icons.favorite_border), owned ? 'Owned' : (wanted ? 'On wishlist' : 'Add to wishlist'),
             owned ? null : () {
@@ -579,19 +553,7 @@ class _InMyStoresState extends State<_InMyStores> {
         final x = storeSightings(s.data, s.catalog, widget.item, puuid: riot?.puuid);
         final recent = x.within(90);
         final low = x.lowest;
-        Widget tile(IconData icon, Color c, String value, String label) => Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: VColors.raised, borderRadius: BorderRadius.circular(16)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(icon, color: c, size: 24),
-                  const SizedBox(height: 12),
-                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: VText.d(22, weight: FontWeight.w900))),
-                  const SizedBox(height: 4),
-                  Text(label, style: VText.b(12, color: VColors.muted)),
-                ]),
-              ),
-            );
+        Widget tile(IconData icon, Color c, String value, String label) => Expanded(child: VStat(icon: icon, color: c, value: value, label: label));
         String where(Sighting y) => switch (y.where) {
               'night' => 'NIGHT MARKET',
               'bundle' => 'BUNDLE${y.bundle == null ? '' : ' · ${s.catalog.item(y.bundle!).name.toUpperCase()}'}',
@@ -599,9 +561,7 @@ class _InMyStoresState extends State<_InMyStores> {
             };
         Color whereColor(String w) => switch (w) { 'night' => VColors.violet, 'bundle' => VColors.gold, _ => VColors.red };
         final shown = all ? x.all : x.all.take(5).toList();
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('In my stores', style: VText.b(17, weight: FontWeight.w700, color: VColors.muted)),
-          const SizedBox(height: 10),
+        return VPanel(title: 'In my stores', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             tile(Icons.storefront_outlined, VColors.red, '${recent.length} time${recent.length == 1 ? '' : 's'}', 'Seen in 90 days'),
             const SizedBox(width: 8),
@@ -636,7 +596,7 @@ class _InMyStoresState extends State<_InMyStores> {
               Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
-                decoration: BoxDecoration(color: VColors.panel, border: Border(left: BorderSide(color: whereColor(y.where), width: 3))),
+                decoration: BoxDecoration(color: VColors.panel2, border: Border(left: BorderSide(color: whereColor(y.where), width: 3), bottom: const BorderSide(color: VColors.line))),
                 child: Row(children: [
                   const SizedBox(width: 10),
                   SizedBox(width: 92, child: Text(_day(y, year: true).toUpperCase(), style: VText.m(10, color: VColors.text))),
@@ -658,7 +618,7 @@ class _InMyStoresState extends State<_InMyStores> {
                 ),
               ),
           ],
-        ]);
+        ]));
       },
     );
   }

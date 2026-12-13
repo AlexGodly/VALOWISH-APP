@@ -96,7 +96,8 @@ class _RatingSectionState extends State<RatingSection> {
     if (ok != true) return;
     setState(() => busy = true);
     try {
-      await Ratings.instance.rate(widget.id, picked, c.text, s.cloud.username);
+      await Ratings.instance.rate(widget.id, picked, c.text, s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username,
+          riotPuuid: s.data.isRiotProfile ? s.riot.active?.puuid : null);
       await _reload();
       showAppToast('Rating saved');
     } catch (e) {
@@ -118,6 +119,9 @@ class _RatingSectionState extends State<RatingSection> {
         final mine = reviews?.where((r) => r.mine).firstOrNull;
         final others = (reviews ?? const <Review>[]).where((r) => !r.mine).toList();
         final signedIn = s.cloud.user != null;
+        if (signedIn) Ratings.instance.loadMine(riotPuuid: s.data.isRiotProfile ? s.riot.active?.puuid : null);
+        // Your vote, even when it's older than the reviews shown here.
+        final myStars = mine?.stars ?? Ratings.instance.mine[widget.id];
         return Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
@@ -136,11 +140,11 @@ class _RatingSectionState extends State<RatingSection> {
               const Muted('Sign in to your VALOWISH account to rate it.', size: 12)
             else
               Row(children: [
-                Text(mine == null ? 'RATE IT' : 'YOUR RATING', style: VText.m(10)),
+                Text(myStars == null ? 'RATE IT' : 'YOUR RATING', style: VText.m(10)),
                 const SizedBox(width: 8),
-                Stars((mine?.stars ?? 0).toDouble(), size: 26, onTap: busy ? null : (v) => _rate(s, v, mine)),
+                Stars((myStars ?? 0).toDouble(), size: 26, onTap: busy ? null : (v) => _rate(s, v, mine)),
                 const Spacer(),
-                if (mine != null)
+                if (myStars != null)
                   TextButton(
                     onPressed: busy ? null : () async {
                       await Ratings.instance.remove(widget.id);

@@ -1,6 +1,9 @@
 // Community ratings: 1–5 stars and a short review per item, one per VALOWISH
-// account, shared by everyone (Supabase table `ratings`, summary view
+// VALOWISH account and one per Riot account (riot_key), shared by everyone (Supabase table `ratings`, summary view
 // `rating_summary`). Read without an account; rating needs one.
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -35,6 +38,45 @@ class Ratings extends ChangeNotifier {
   }
 
   RatingSummary? of(String id) => _sum[id];
+
+  /// Your own stars per item: rated by your VALOWISH account or by the Riot
+  /// account you're using (one vote each).
+  final Map<String, int> mine = {};
+  String _mineFor = '';
+  Future<void>? _mineLoading;
+
+  /// A Riot account's anonymous key on ratings (a hash, never the account id).
+  static String riotKey(String puuid) => sha256.convert(utf8.encode('valowish-rating:${puuid.toLowerCase()}')).toString().substring(0, 40);
+
+  bool rated(String id) => mine.containsKey(id);
+
+  /// Loads which items you already rated (VALOWISH account and, if given, Riot account).
+  Future<void> loadMine({String? riotPuuid, bool force = false}) {
+    final c = _c;
+    final me = c?.auth.currentUser?.id;
+    final key = '${me ?? ''}|${riotPuuid ?? ''}';
+    if (!force && key == _mineFor && _mineLoading != null) return _mineLoading!;
+    _mineFor = key;
+    return _mineLoading = () async {
+      mine.clear();
+      if (c == null) return;
+      try {
+        if (me != null) {
+          final rows = await c.from('ratings').select('item_id,stars').eq('user_id', me).limit(5000);
+          for (final r in rows) {
+            mine['${r['item_id']}'] = ((r['stars'] as num?) ?? 0).toInt();
+          }
+        }
+        if (riotPuuid != null && riotPuuid.isNotEmpty) {
+          final rows = await c.from('ratings').select('item_id,stars').eq('riot_key', riotKey(riotPuuid)).limit(5000);
+          for (final r in rows) {
+            mine.putIfAbsent('${r['item_id']}', () => ((r['stars'] as num?) ?? 0).toInt());
+          }
+        }
+      } catch (_) {}
+      notifyListeners();
+    }();
+  }
 
   /// Every item's average (a small table: one row per rated item).
   Future<void> load({bool force = false}) {
@@ -75,18 +117,34 @@ class Ratings extends ChangeNotifier {
     ];
   }
 
-  Future<void> rate(String id, int stars, String review, String author) async {
+  /// One vote per VALOWISH account, and one per Riot account ([riotPuuid]):
+  /// rating again changes your vote instead of adding one.
+  Future<void> rate(String id, int stars, String review, String author, {String? riotPuuid}) async {
     final c = _c;
     final me = c?.auth.currentUser?.id;
     if (c == null || me == null) throw StateError('Sign in to your VALOWISH account to rate.');
-    await c.from('ratings').upsert({
+    final key = riotPuuid == null || riotPuuid.isEmpty ? null : riotKey(riotPuuid);
+    final row = {
       'item_id': id,
       'user_id': me,
       'stars': stars.clamp(1, 5),
       'review': review.trim().length > 280 ? review.trim().substring(0, 280) : review.trim(),
       'author': author,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
+      if (key != null) 'riot_key': key,
+    };
+    try {
+      await c.from('ratings').upsert(row);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') throw StateError('This Riot account already rated this item from another VALOWISH account.');
+      if (e.code == '42703' || e.code == 'PGRST204') {
+        // The riot_key column isn't there yet: rate per VALOWISH account only.
+        await c.from('ratings').upsert(row..remove('riot_key'));
+      } else {
+        rethrow;
+      }
+    }
+    mine[id] = stars.clamp(1, 5);
     await load(force: true);
   }
 
@@ -95,6 +153,7 @@ class Ratings extends ChangeNotifier {
     final me = c?.auth.currentUser?.id;
     if (c == null || me == null) return;
     await c.from('ratings').delete().eq('item_id', id).eq('user_id', me);
+    mine.remove(id);
     await load(force: true);
   }
 }
