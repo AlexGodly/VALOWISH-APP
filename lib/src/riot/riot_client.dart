@@ -537,6 +537,92 @@ class MatchDetail {
   }
 }
 
+/// XP for one account level (every level costs the same since patch 2.0).
+const int kXpPerLevel = 5000;
+
+/// One match's XP: where it came from.
+class XpGain {
+  XpGain({required this.id, required this.at, required this.delta, required this.sources, required this.fromLevel, required this.toLevel});
+  final String id;
+  final DateTime? at;
+  final int delta, fromLevel, toLevel;
+  /// Source id (time-played, match-win, first-win-of-the-day…) → XP.
+  final Map<String, int> sources;
+
+  Map<String, dynamic> toJson() => {'id': id, 'at': at?.toIso8601String(), 'delta': delta, 'from': fromLevel, 'to': toLevel, 'sources': sources};
+  factory XpGain.fromJson(Map j) => XpGain(
+      id: '${j['id'] ?? ''}', at: DateTime.tryParse('${j['at'] ?? ''}'), delta: (j['delta'] as num?)?.toInt() ?? 0,
+      fromLevel: (j['from'] as num?)?.toInt() ?? 0, toLevel: (j['to'] as num?)?.toInt() ?? 0,
+      sources: {for (final e in asMapX(j['sources']).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0});
+}
+
+Map asMapX(Object? v) => v is Map ? v : const {};
+
+/// The account's level and XP, read from Riot.
+class AccountXp {
+  AccountXp({required this.level, required this.xp, required this.history, this.nextFirstWin});
+  final int level, xp;
+  final List<XpGain> history;
+  final DateTime? nextFirstWin;
+
+  int get toNext => (kXpPerLevel - xp).clamp(0, kXpPerLevel);
+  double get progress => (xp / kXpPerLevel).clamp(0.0, 1.0);
+  /// XP gained per source over the recent matches.
+  Map<String, int> get bySource {
+    final out = <String, int>{};
+    for (final h in history) {
+      for (final e in h.sources.entries) {
+        out[e.key] = (out[e.key] ?? 0) + e.value;
+      }
+    }
+    return out;
+  }
+
+  Map<String, dynamic> toJson() => {'level': level, 'xp': xp, 'nextFirstWin': nextFirstWin?.toIso8601String(), 'history': [for (final h in history) h.toJson()]};
+  factory AccountXp.fromSaved(Map j) => AccountXp(
+      level: (j['level'] as num?)?.toInt() ?? 0, xp: (j['xp'] as num?)?.toInt() ?? 0,
+      nextFirstWin: DateTime.tryParse('${j['nextFirstWin'] ?? ''}'),
+      history: [for (final h in (j['history'] as List? ?? const []).whereType<Map>()) XpGain.fromJson(h)]);
+
+  /// Riot's account-xp answer.
+  factory AccountXp.fromJson(Map j) {
+    final p = asMapX(j['Progress']);
+    final hist = <XpGain>[];
+    for (final h in (j['History'] as List? ?? const []).whereType<Map>()) {
+      final src = <String, int>{};
+      for (final x in (h['XPSources'] as List? ?? const []).whereType<Map>()) {
+        final id = '${x['ID'] ?? ''}';
+        src[id] = (src[id] ?? 0) + ((x['Amount'] as num?)?.toInt() ?? 0);
+      }
+      hist.add(XpGain(
+        id: '${h['ID'] ?? ''}',
+        at: DateTime.tryParse('${h['MatchStart'] ?? ''}'),
+        delta: (h['XPDelta'] as num?)?.toInt() ?? src.values.fold<int>(0, (a, b) => a + b),
+        sources: src,
+        fromLevel: (asMapX(h['StartProgress'])['Level'] as num?)?.toInt() ?? 0,
+        toLevel: (asMapX(h['EndProgress'])['Level'] as num?)?.toInt() ?? 0,
+      ));
+    }
+    hist.sort((a, b) => (b.at ?? DateTime(0)).compareTo(a.at ?? DateTime(0)));
+    return AccountXp(
+      level: (p['Level'] as num?)?.toInt() ?? 0,
+      xp: (p['XP'] as num?)?.toInt() ?? 0,
+      history: hist,
+      nextFirstWin: DateTime.tryParse('${j['NextTimeFirstWinAvailable'] ?? ''}'),
+    );
+  }
+}
+
+/// Plain names for Riot's XP sources.
+String xpSourceName(String id) => switch (id) {
+      'time-played' => 'Time played',
+      'match-win' => 'Match win',
+      'first-win-of-the-day' => 'First win of the day',
+      'match-complete' => 'Match complete',
+      'round-win' => 'Rounds won',
+      _ => id.isEmpty ? 'Other' : id.replaceAll('-', ' ').replaceFirstMapped(RegExp(r'^.'), (m) => m[0]!.toUpperCase()),
+    };
+
 class ContractProgress {
   ContractProgress(this.contractId, this.level, this.xpTowardNext);
   final String contractId;
@@ -700,6 +786,9 @@ extension RiotGameData on RiotClient {
     } catch (_) {}
     return j;
   }
+
+  /// Account level and XP: the current level, XP into it, and the XP each recent match gave.
+  Future<AccountXp> accountXp(RiotAccount a) async => AccountXp.fromJson(await _get(a, '${a.pd}/account-xp/v1/players/${a.puuid}', 'your account level'));
 
   /// Daily checkpoints: four milestones of four round wins each (0–4 progress per milestone).
   Future<List<int>> dailyTicket(RiotAccount a) async {

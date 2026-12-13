@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../data/account_cards.dart';
 import '../data/discover_data.dart';
+import '../data/json_util.dart';
 import '../data/match_stats.dart';
 import '../riot/riot_client.dart';
 import '../data/game_content.dart' show RankTier;
@@ -16,8 +17,11 @@ import 'net_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+/// Profile's first tab: your VALOWISH overview and, on a Riot profile, My Info.
 class MyInfoTab extends StatefulWidget {
-  const MyInfoTab({super.key});
+  const MyInfoTab({super.key, this.top = const [], this.bottom = const []});
+  /// Overview parts shown above (name, counts) and below (cloud) the Riot info.
+  final List<Widget> top, bottom;
   @override
   State<MyInfoTab> createState() => _MyInfoTabState();
 }
@@ -43,7 +47,22 @@ class _MyInfoTabState extends State<MyInfoTab> {
         final r = s.riot;
         final a = r.active;
         if (a == null || !s.data.isRiotProfile) {
-          return const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('My Info comes from your Riot account. Switch to a Riot profile to see it.')));
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
+            ...widget.top,
+            const SizedBox(height: 14),
+            Panel(
+              accent: VColors.red,
+              child: Row(children: [
+                const Icon(Icons.insights_outlined, color: VColors.red),
+                const SizedBox(width: 12),
+                Expanded(child: Text(a == null
+                    ? 'Sign in with a Riot account (Profile → Accounts) to see your level, XP, rank, matches and insights here.'
+                    : 'Your level, XP, rank, matches and insights come from your Riot account. Switch to a Riot profile to see them.', style: VText.b(13))),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            ...widget.bottom,
+          ]);
         }
         if (r.rankInfo == null && !r.profileBusy && r.profileError == null && !a.needsSignIn) {
           WidgetsBinding.instance.addPostFrameCallback((_) => r.loadProfile(s.content));
@@ -75,7 +94,11 @@ class _MyInfoTabState extends State<MyInfoTab> {
         return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
           if (r.profileError != null)
             Panel(accent: VColors.amber, padding: const EdgeInsets.all(12), child: Text(r.profileError!, style: VText.b(13, color: VColors.amber))),
+          ...widget.top,
+          if (widget.top.isNotEmpty) const SizedBox(height: 12),
           _ProfileCard(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null),
+          const SizedBox(height: 12),
+          LevelPanel(account: a),
           const SizedBox(height: 14),
           Row(children: [
             Expanded(child: Text('MY MATCHES', style: VText.d(22, weight: FontWeight.w900))),
@@ -136,6 +159,8 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 ),
               ),
           ],
+          if (widget.bottom.isNotEmpty) const SizedBox(height: 18),
+          ...widget.bottom,
         ]);
       }),
     );
@@ -160,6 +185,9 @@ class _MyInfoTabState extends State<MyInfoTab> {
 
 // ------------------------------------------------------------------ profile card
 
+/// Accounts whose level was asked for this session (so a failure doesn't loop).
+final Set<String> _askedXp = {};
+
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.account, required this.rank});
   final RiotAccount account;
@@ -168,7 +196,7 @@ class _ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final c = AccountCards.instance.of(account.puuid);
-    if (c.at == null && !AccountCards.instance.busy(account.puuid)) {
+    if ((c.at == null || (c.xp == null && _askedXp.add(account.puuid))) && !AccountCards.instance.busy(account.puuid)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => AccountCards.instance.refresh(s.riot.client, account));
     }
     final tier = rank == null ? null : s.content.rank(rank!.tier);
@@ -204,7 +232,7 @@ class _ProfileCard extends StatelessWidget {
                 Text('#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}', style: VText.m(11, color: VColors.text)),
                 const SizedBox(height: 8),
                 Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  if (c.level != null) _kv('LEVEL', '${c.level}'),
+                  _kv('LEVEL', c.level == null ? (AccountCards.instance.busy(account.puuid) ? '…' : '—') : '${c.level}'),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     if (tier != null && tier.icon.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: webImage(tier.icon, width: 30, height: 30)),
                     _kv('RANK', tier == null ? (rank == null ? '…' : 'UNRANKED') : '${tier.name.toUpperCase()}${rank!.tier > 2 ? ' · ${rank!.rr} RR' : ''}', color: tier == null ? null : color),
@@ -251,6 +279,219 @@ extension on Widget {
       ),
     ]);
   }
+}
+
+
+// ------------------------------------------------------------------ level and XP
+
+/// Account level: the level, the bar to the next one, XP into it and left,
+/// where the XP came from and what each recent match gave.
+class LevelPanel extends StatefulWidget {
+  const LevelPanel({super.key, required this.account});
+  final RiotAccount account;
+  @override
+  State<LevelPanel> createState() => _LevelPanelState();
+}
+
+class _LevelPanelState extends State<LevelPanel> {
+  bool all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final cards = AccountCards.instance;
+    final c = cards.of(widget.account.puuid);
+    final x = c.xp;
+    final busy = cards.busy(widget.account.puuid);
+    final refresh = IconButton(
+      tooltip: 'Reload level',
+      onPressed: busy ? null : () => cards.refresh(s.riot.client, widget.account),
+      icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, color: VColors.muted),
+    );
+    if (x == null || x.level <= 0) {
+      return Panel(
+        child: Row(children: [
+          const Icon(Icons.military_tech_outlined, color: VColors.muted),
+          const SizedBox(width: 12),
+          Expanded(child: Text(busy ? 'Reading your level and XP from Riot…' : 'Your level and XP couldn\'t be read yet. Reload to try again.', style: VText.b(13))),
+          refresh,
+        ]),
+      );
+    }
+    // Keep a copy in the synced data so the website can show the level too.
+    final stamp = c.at?.toUtc().toIso8601String() ?? '';
+    if (s.data.isRiotProfile && '${asMap(s.data.db['levelSnapshot'])['at'] ?? ''}' != stamp) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        s.data.db['levelSnapshot'] = {'at': stamp, 'riotId': widget.account.riotId, ...x.toJson(), 'history': [for (final h in x.history.take(20)) h.toJson()]};
+        s.data.save();
+      });
+    }
+    final recent = x.history;
+    final gained = recent.fold<int>(0, (a, h) => a + h.delta);
+    final avg = recent.isEmpty ? 0 : (gained / recent.length).round();
+    final matchesLeft = avg <= 0 ? null : (x.toNext / avg).ceil();
+    final sources = x.bySource.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
+    final topSource = sources.isEmpty ? 1 : sources.first.value;
+    final levelUps = recent.where((h) => h.toLevel > h.fromLevel).length;
+    String day(DateTime? t) {
+      if (t == null) return '';
+      final l = t.toLocal();
+      const m = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      return '${l.day} ${m[l.month - 1]} · ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+    }
+
+    final shown = all ? recent : recent.take(5).toList();
+    final firstWin = x.nextFirstWin;
+    final firstWinReady = firstWin == null || firstWin.isBefore(DateTime.now());
+    return Panel(
+      accent: VColors.gold,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('ACCOUNT LEVEL', style: VText.m(10))),
+          refresh,
+        ]),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(color: VColors.gold.withValues(alpha: 0.1), shape: cutShape(cut: 12, side: const BorderSide(color: VColors.gold, width: 2))),
+            child: FittedBox(child: Padding(padding: const EdgeInsets.all(6), child: Text('${x.level}', style: VText.d(34, weight: FontWeight.w900, color: VColors.gold)))),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Text('LEVEL ${x.level}', style: VText.d(18, weight: FontWeight.w900)),
+              const Spacer(),
+              Text('LEVEL ${x.level + 1}', style: VText.d(14, weight: FontWeight.w800, color: VColors.muted)),
+            ]),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: x.progress),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 10, backgroundColor: VColors.line, color: VColors.gold),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(children: [
+              Text('${fmtInt(x.xp)} / ${fmtInt(kXpPerLevel)} XP', style: VText.m(10, color: VColors.text)),
+              const Spacer(),
+              Text('${(x.progress * 100).round()}%', style: VText.m(10, color: VColors.gold)),
+            ]),
+          ])),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          _chip('${fmtInt(x.toNext)} XP', 'LEFT TO LEVEL ${x.level + 1}', VColors.gold),
+          _chip(matchesLeft == null ? '—' : '≈ $matchesLeft', 'MATCHES TO LEVEL UP', VColors.text),
+          _chip(recent.isEmpty ? '—' : '+${fmtInt(avg)} XP', 'AVERAGE PER MATCH', VColors.green),
+          _chip('+${fmtInt(gained)} XP', 'LAST ${recent.length} MATCHES', VColors.text),
+          _chip('$levelUps', 'LEVEL UPS IN THEM', VColors.text),
+          _chip(firstWinReady ? 'READY' : day(firstWin), 'FIRST WIN BONUS', firstWinReady ? VColors.green : VColors.muted),
+        ]),
+        if (sources.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text('WHERE YOUR XP CAME FROM · LAST ${recent.length} MATCHES', style: VText.m(10)),
+          const SizedBox(height: 6),
+          for (final e in sources)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(children: [
+                SizedBox(width: 130, child: Text(xpSourceName(e.key).toUpperCase(), style: VText.d(13, weight: FontWeight.w800))),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(value: e.value / topSource, minHeight: 8, backgroundColor: VColors.line, color: _sourceColor(e.key)),
+                  ),
+                ),
+                SizedBox(
+                  width: 110,
+                  child: Text('${fmtInt(e.value)} XP · ${gained == 0 ? 0 : (100 * e.value / gained).round()}%', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text)),
+                ),
+              ]),
+            ),
+        ],
+        if (recent.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text('XP PER MATCH', style: VText.m(10)),
+          const SizedBox(height: 6),
+          for (final h in shown)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: h.toLevel > h.fromLevel ? VColors.gold.withValues(alpha: 0.6) : VColors.line)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Text('+${fmtInt(h.delta)} XP', style: VText.d(18, weight: FontWeight.w900, color: VColors.green)),
+                  const SizedBox(width: 8),
+                  if (h.toLevel > h.fromLevel)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      color: VColors.gold.withValues(alpha: 0.15),
+                      child: Text('LEVEL UP ${h.fromLevel} → ${h.toLevel}', style: VText.m(9, color: VColors.gold)),
+                    )
+                  else if (h.toLevel > 0)
+                    Text('LEVEL ${h.toLevel}', style: VText.m(9)),
+                  const Spacer(),
+                  Text(day(h.at), style: VText.m(9)),
+                ]),
+                if (h.sources.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 4, children: [
+                    for (final e in h.sources.entries.where((e) => e.value > 0))
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(border: Border.all(color: _sourceColor(e.key).withValues(alpha: 0.5))),
+                        child: Text('${xpSourceName(e.key).toUpperCase()} +${fmtInt(e.value)}', style: VText.m(9, color: VColors.text)),
+                      ),
+                  ]),
+                ],
+              ]),
+            ),
+          if (recent.length > 5)
+            Center(
+              child: TextButton.icon(
+                onPressed: () => setState(() => all = !all),
+                icon: Icon(all ? Icons.expand_less : Icons.expand_more),
+                label: Text(all ? 'SHOW LESS' : 'SHOW ALL ${recent.length} MATCHES'),
+              ),
+            ),
+        ],
+        const SizedBox(height: 4),
+        Text('Every level costs ${fmtInt(kXpPerLevel)} XP. XP comes from time played, wins and the first win of the day.', style: VText.m(9)),
+      ]),
+    );
+  }
+
+  static Color _sourceColor(String id) => switch (id) {
+        'match-win' => VColors.green,
+        'first-win-of-the-day' => VColors.gold,
+        'time-played' => const Color(0xFF7EC8E3),
+        _ => VColors.violet,
+      };
+
+  static Widget _chip(String value, String label, Color color) => Container(
+        constraints: const BoxConstraints(minWidth: 130),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: VColors.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(value, style: VText.d(18, weight: FontWeight.w900, color: color)),
+          Text(label, style: VText.m(8)),
+        ]),
+      );
+}
+
+String fmtInt(int n) {
+  final t = n.abs().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < t.length; i++) {
+    if (i > 0 && (t.length - i) % 3 == 0) b.write(',');
+    b.write(t[i]);
+  }
+  return n < 0 ? '-$b' : '$b';
 }
 
 // ------------------------------------------------------------------ last 5

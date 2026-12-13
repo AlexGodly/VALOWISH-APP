@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../data/catalog.dart' show editionNamed;
 import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
-import 'match_screen.dart';
 import 'profiles.dart';
 import 'cosmetics.dart';
 import 'riot_screens.dart';
@@ -17,7 +16,7 @@ import 'widgets.dart';
 import 'my_info_screen.dart';
 import 'server_status_screen.dart';
 
-/// Profile: Overview · Purchases · My Info · Riot accounts · Server status. On phones the tabs sit
+/// Profile: My Info (with the overview) · Purchases · Riot accounts · Server status. On phones the tabs sit
 /// above the dock like the other pages.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -26,25 +25,23 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String tab = 'overview';
+  String tab = 'myinfo';
 
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final riot = riotLive(s) ? s.riot.active : null;
       final tabs = [
-        ('overview', 'OVERVIEW', Icons.person_outline),
+        ('myinfo', 'MY INFO', Icons.person_outline),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
-        ('myinfo', 'MY INFO', Icons.insights_outlined),
         ('accounts', 'RIOT ACCOUNTS', Icons.switch_account_outlined),
         ('servers', 'SERVER STATUS', Icons.dns_outlined),
       ];
       final Widget body = switch (tab) {
         'purchases' => const _PurchasesTab(),
-        'myinfo' => const MyInfoTab(),
         'accounts' => const _AccountsTab(),
         'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
-        _ => _overview(context, s, riot),
+        _ => MyInfoTab(top: _overview(context, s, riot), bottom: [CloudCard()]),
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
@@ -76,23 +73,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  Widget _overview(BuildContext context, AppScope s, RiotAccount? riot) {
+  /// The overview part of My Info: your name and your collection counts.
+  List<Widget> _overview(BuildContext context, AppScope s, RiotAccount? riot) {
     final d = s.data;
     Widget stat(String label, String value) => Expanded(child: StatTile(value, label));
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
+    return [
       ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
           trailing: IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {
             final v = await askText(context, title: 'YOUR NAME', initial: d.name);
             if (v != null) d.setName(v);
           })),
-      Row(children: [stat('OWNED', fmt(d.owned.length)), const SizedBox(width: 8), stat('WISHLIST', fmt(d.wishlist.length)), const SizedBox(width: 8), stat('VP', fmt(d.vp))]),
-      if (riot != null) ...[
-        const SizedBox(height: 16),
-        const RiotProfileSection(matches: false),
-      ],
-      const SizedBox(height: 16),
-      CloudCard(),
-    ]);
+      Row(children: [
+        stat('OWNED', fmt(d.owned.length)),
+        const SizedBox(width: 8),
+        stat('WISHLIST', fmt(d.wishlist.length)),
+        const SizedBox(width: 8),
+        stat('FAVORITES', fmt(d.favorites.length)),
+        const SizedBox(width: 8),
+        stat('VP', fmt(d.vp)),
+      ]),
+    ];
   }
 }
 

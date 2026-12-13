@@ -8,19 +8,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../riot/riot_client.dart';
 
 class AccountCard {
-  AccountCard({this.nick = '', this.pinned = false, this.card = '', this.title = '', this.level, this.tier, this.at});
+  AccountCard({this.nick = '', this.pinned = false, this.card = '', this.title = '', int? level, this.tier, this.at, this.xp})
+      : level = level == null || level <= 0 ? null : level;
   final String nick, card, title;
   final bool pinned;
+  /// Null until Riot gives a real level (never 0).
   final int? level, tier;
   final DateTime? at;
+  /// Level, XP into it and the XP of recent matches (account-xp).
+  final AccountXp? xp;
 
-  AccountCard copyWith({String? nick, bool? pinned, String? card, String? title, int? level, int? tier, DateTime? at}) =>
-      AccountCard(nick: nick ?? this.nick, pinned: pinned ?? this.pinned, card: card ?? this.card, title: title ?? this.title, level: level ?? this.level, tier: tier ?? this.tier, at: at ?? this.at);
+  AccountCard copyWith({String? nick, bool? pinned, String? card, String? title, int? level, int? tier, DateTime? at, AccountXp? xp}) =>
+      AccountCard(nick: nick ?? this.nick, pinned: pinned ?? this.pinned, card: card ?? this.card, title: title ?? this.title, level: level ?? this.level, tier: tier ?? this.tier, at: at ?? this.at, xp: xp ?? this.xp);
 
-  Map<String, dynamic> toJson() => {'nick': nick, 'pinned': pinned, 'card': card, 'title': title, 'level': level, 'tier': tier, 'at': at?.toIso8601String()};
+  Map<String, dynamic> toJson() => {'nick': nick, 'pinned': pinned, 'card': card, 'title': title, 'level': level, 'tier': tier, 'at': at?.toIso8601String(), if (xp != null) 'xp': xp!.toJson()};
   factory AccountCard.fromJson(Map j) => AccountCard(
         nick: '${j['nick'] ?? ''}', pinned: j['pinned'] == true, card: '${j['card'] ?? ''}', title: '${j['title'] ?? ''}',
-        level: (j['level'] as num?)?.toInt(), tier: (j['tier'] as num?)?.toInt(), at: DateTime.tryParse('${j['at'] ?? ''}'));
+        level: (j['level'] as num?)?.toInt(), tier: (j['tier'] as num?)?.toInt(), at: DateTime.tryParse('${j['at'] ?? ''}'),
+        xp: j['xp'] is Map ? AccountXp.fromSaved(j['xp'] as Map) : null);
 
   String get wideArt => card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/$card/wideart.png';
   String get smallArt => card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/$card/smallart.png';
@@ -70,11 +75,15 @@ class AccountCards extends ChangeNotifier {
       final lo = await client.loadout(a);
       final id = (lo['Identity'] as Map?) ?? const {};
       int? tier;
+      AccountXp? xp;
+      try {
+        xp = await client.accountXp(a);
+      } catch (_) {}
       try {
         final act = await client.currentAct(a);
         tier = (await client.rank(a, act.actId)).tier;
       } catch (_) {}
-      await update(a.puuid, (c) => c.copyWith(card: '${id['PlayerCardID'] ?? c.card}', title: '${id['PlayerTitleID'] ?? c.title}', level: (id['AccountLevel'] as num?)?.toInt() ?? c.level, tier: tier ?? c.tier, at: DateTime.now()));
+      await update(a.puuid, (c) => c.copyWith(card: '${id['PlayerCardID'] ?? c.card}', title: '${id['PlayerTitleID'] ?? c.title}', level: (xp != null && xp.level > 0) ? xp.level : (id['AccountLevel'] as num?)?.toInt() ?? c.level, tier: tier ?? c.tier, at: DateTime.now(), xp: xp));
       return null;
     } catch (e) {
       return 'Couldn\'t read ${a.riotId}: $e';
