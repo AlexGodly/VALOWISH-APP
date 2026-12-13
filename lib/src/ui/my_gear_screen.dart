@@ -709,14 +709,36 @@ class _PresetsState extends State<_Presets> {
     p['title'] = one(titles) ?? p['title'];
     p['sprays'] = [for (final e in asList(p['sprays']).whereType<Map>()) {...e, 'asset': one(sprays) ?? e['asset'], 'kind': 'sprays'}];
     final byWeaponId = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
+    final copies = <String, int>{};
+    for (final x in s.riot.buddyInstances) {
+      final id = s.catalog.idForRiot('buddies', x.$2);
+      if (id != null) copies[id] = (copies[id] ?? 0) + 1;
+    }
     final guns = asMap(p['guns']);
     for (final wid in guns.keys) {
       final name = byWeaponId[wid];
       final pick = one([for (final id in s.data.owned) if (s.catalog.item(id).weapon == name && s.catalog.item(id).levels.isNotEmpty) s.catalog.item(id)]);
       if (pick == null) continue;
-      final ups = [for (final c in pick.chromas) if (s.riot.ownedUpgrades.contains(c.id.toLowerCase())) c.id];
+      // Any variant you can equip, the base one included.
+      final ups = [if (pick.chromas.isNotEmpty) pick.chromas.first.id, for (final c in pick.chromas.skip(1)) if (s.riot.ownedUpgrades.contains(c.id.toLowerCase())) c.id];
       final levels = [for (final l in pick.levels) if (s.riot.ownedUpgrades.contains(l.toLowerCase())) l];
-      guns[wid] = {'skin': pick.id, 'level': (levels.isEmpty ? pick.levels.first : levels.last).toLowerCase(), 'chroma': (one(ups) ?? pick.chromas.first.id).toLowerCase()};
+      final melee = s.catalog.weaponList.where((w) => w.id.toLowerCase() == wid).firstOrNull?.category == 'melee';
+      // A random buddy from your own copies: each copy goes on one gun.
+      String? buddy;
+      if (!melee) {
+        final free = [for (final x in copies.entries) if (x.value > 0) x.key];
+        final b = one(free);
+        if (b != null) {
+          copies[b] = copies[b]! - 1;
+          buddy = b.split(':').last;
+        }
+      }
+      guns[wid] = {
+        'skin': pick.id,
+        'level': (levels.isEmpty ? pick.levels.first : levels.last).toLowerCase(),
+        'chroma': (one(ups) ?? '').toLowerCase(),
+        if (buddy != null) 'buddy': buddy,
+      };
     }
     p['guns'] = guns;
     return p;
@@ -855,8 +877,25 @@ class _PresetsState extends State<_Presets> {
           const SizedBox(height: 10),
           for (final e in asMap(p['guns']).entries)
             Builder(builder: (_) {
-              final it = s.catalog.item('${asMap(e.value)['skin']}');
-              return CosmeticRow(item: it, trailing: Padding(padding: const EdgeInsets.only(right: 8), child: Text(byWeaponId[e.key]?.name.toUpperCase() ?? '', style: VText.m(9))));
+              final g = asMap(e.value);
+              final it = s.catalog.item('${g['skin']}');
+              final ch = it.chromas.where((c) => c.id.toLowerCase() == '${g['chroma'] ?? ''}'.toLowerCase()).firstOrNull;
+              final b = '${g['buddy'] ?? ''}'.isEmpty ? null : s.catalog.item('buddies:${g['buddy']}');
+              return CosmeticRow(
+                item: it,
+                trailing: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (b != null && b.known) Tooltip(message: 'Buddy: ${b.name}', child: SizedBox(width: 26, height: 26, child: Art(b, height: 26))),
+                    const SizedBox(width: 6),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                      Text(byWeaponId[e.key]?.name.toUpperCase() ?? '', style: VText.m(9)),
+                      if (ch != null && it.chromas.length > 1 && ch.id != it.chromas.first.id)
+                        Text(ch.name.split('\n').last.replaceAll(RegExp(r'^.*\(|\)$'), '').toUpperCase(), style: VText.m(8, color: VColors.gold)),
+                    ]),
+                  ]),
+                ),
+              );
             }),
           const SizedBox(height: 12),
           Row(children: [
