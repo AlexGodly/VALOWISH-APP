@@ -619,42 +619,50 @@ class SpotlightCard extends StatelessWidget {
               Color.alphaBlend(agentColor(a, 2).withValues(alpha: 0.25), VColors.panel2),
             ]),
           ),
-          child: SizedBox(
-            height: 250,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 250),
             child: Stack(children: [
               if (a.background.isNotEmpty)
                 Positioned.fill(child: Opacity(opacity: 0.18, child: webImage(a.background, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
               Positioned(right: -30, top: 0, bottom: 0, width: 260,
                   child: webImage(a.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-              Positioned(
-                left: 16, top: 14, bottom: 14, right: 150,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // A dark fade behind the text so every word stays readable over the portrait.
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [VColors.bg.withValues(alpha: 0.78), VColors.bg.withValues(alpha: 0.45), Colors.transparent], stops: const [0, 0.6, 0.85]),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 120, 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text('SPOTLIGHT · AGENT OF THE DAY', style: VText.m(10, color: VColors.text)),
                   const SizedBox(height: 4),
                   Text(a.name.toUpperCase(), style: VText.d(38, weight: FontWeight.w900, height: 0.95)),
-                  Row(children: [
+                  const SizedBox(height: 4),
+                  Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     if (a.roleIcon.isNotEmpty) webImage(a.roleIcon, width: 14, height: 14, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                    const SizedBox(width: 6),
                     Text(a.role.toUpperCase(), style: VText.m(11, color: VColors.text)),
-                    if (owned) ...[const SizedBox(width: 8), const TagChip('Owned', color: VColors.green)],
+                    if (owned) const TagChip('Owned', color: VColors.green),
                   ]),
                   const SizedBox(height: 8),
-                  Row(children: [
+                  Wrap(spacing: 8, runSpacing: 6, children: [
                     for (final ab in a.abilities.where((x) => x.icon.isNotEmpty).take(4))
-                      Padding(padding: const EdgeInsets.only(right: 8), child: Tooltip(message: ab.name,
-                          child: webImage(ab.icon, width: 26, height: 26, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
+                      Tooltip(message: ab.name, child: webImage(ab.icon, width: 26, height: 26, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   ]),
-                  const SizedBox(height: 8),
-                  Expanded(child: Text('TIP: ${_roleTips[a.role] ?? 'Learn one lineup or setup for each map you play most.'}',
-                      overflow: TextOverflow.fade, style: VText.b(12, color: VColors.text))),
-                  if (skin != null)
+                  const SizedBox(height: 10),
+                  Text('TIP: ${_roleTips[a.role] ?? 'Learn one lineup or setup for each map you play most.'}', style: VText.b(13, color: VColors.text, height: 1.35)),
+                  if (skin != null) ...[
+                    const SizedBox(height: 10),
                     InkWell(
                       onTap: () => openSkin(context, skin.id),
-                      child: Row(children: [
-                        Text('SKIN OF THE DAY ', style: VText.m(9, color: VColors.gold)),
-                        Flexible(child: Text(skin.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700))),
-                      ]),
+                      child: Text.rich(TextSpan(children: [
+                        TextSpan(text: 'SKIN OF THE DAY  ', style: VText.m(9, color: VColors.gold)),
+                        TextSpan(text: skin.name, style: VText.b(13, weight: FontWeight.w700)),
+                      ])),
                     ),
+                  ],
                 ]),
               ),
             ]),
