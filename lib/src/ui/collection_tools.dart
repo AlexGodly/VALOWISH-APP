@@ -699,7 +699,7 @@ class VaultSummary extends StatelessWidget {
 }
 
 /// ValoVault look for the Locker: skins grouped by weapon in big cards.
-List<Widget> vaultLookSlivers(BuildContext context, List<Item> items, String weaponOrderKey) {
+List<Widget> vaultLookSlivers(BuildContext context, List<Item> items, String weaponOrderKey, {ViewMode mode = ViewMode.grid, int columns = 0}) {
   final s = AppScope.of(context);
   final order = s.catalog.weapons;
   final groups = <String, List<Item>>{};
@@ -717,14 +717,20 @@ List<Widget> vaultLookSlivers(BuildContext context, List<Item> items, String wea
           child: Text('${k.toUpperCase()}  ${groups[k]!.length}', style: VText.d(20, weight: FontWeight.w900)),
         ),
       ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        sliver: SliverGrid.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 1.05),
-          itemCount: groups[k]!.length,
-          itemBuilder: (c, i) => CosmeticCard(item: groups[k]![i], onTap: () => openSkin(context, groups[k]![i].id)),
+      // The view you picked (rows, big cards or grid) applies to each weapon too.
+      if (mode == ViewMode.list)
+        SliverList.builder(itemCount: groups[k]!.length, itemBuilder: (c, i) => CosmeticRow(item: groups[k]![i], onTap: () => openSkin(context, groups[k]![i].id)))
+      else
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          sliver: SliverGrid.builder(
+            gridDelegate: mode == ViewMode.large
+                ? const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 560, mainAxisExtent: 210, crossAxisSpacing: 8, mainAxisSpacing: 8)
+                : SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns > 0 ? columns : cols, crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 1.05),
+            itemCount: groups[k]!.length,
+            itemBuilder: (c, i) => CosmeticCard(item: groups[k]![i], large: mode == ViewMode.large, onTap: () => openSkin(context, groups[k]![i].id)),
+          ),
         ),
-      ),
     ],
     const SliverToBoxAdapter(child: SizedBox(height: 120)),
   ];

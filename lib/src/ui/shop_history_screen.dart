@@ -70,8 +70,10 @@ List<WishRecord> wishRecords(AppScope s, String puuid) {
 }
 
 class ShopHistoryScreen extends StatefulWidget {
-  const ShopHistoryScreen({super.key, this.initialTab = 0});
+  const ShopHistoryScreen({super.key, this.initialTab = 0, this.embedded = false});
   final int initialTab;
+  /// Shown as the Store's own tab (no page of its own).
+  final bool embedded;
   @override
   State<ShopHistoryScreen> createState() => _ShopHistoryScreenState();
 }
@@ -124,46 +126,71 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
             });
           }
         }
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('STORE HISTORY'),
-            actions: [
-              IconButton(tooltip: 'Jump to today', icon: const Icon(Icons.today), onPressed: () => _jump(DateTime.now().toUtc())),
-              IconButton(
-                tooltip: 'Go to a date',
-                icon: const Icon(Icons.event),
-                onPressed: () async {
-                  final all = a == null ? const <ShopDay>[] : ShopHistory.instance.days(a.puuid);
-                  final now = DateTime.now();
-                  final d = await showDatePicker(context: context, initialDate: DateTime.parse('${selected}T12:00:00'),
-                      firstDate: all.isEmpty ? DateTime(now.year - 1) : all.last.day.subtract(const Duration(days: 1)), lastDate: now.add(const Duration(days: 1)));
-                  if (d != null) _jump(DateTime.utc(d.year, d.month, d.day));
-                },
-              ),
-              IconButton(
-                tooltip: 'Export as PDF',
-                icon: exporting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
-                onPressed: a == null || exporting ? null : () => _export(context, s, a.puuid, a.riotId),
-              ),
-            ],
-            bottom: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
-              Tab(icon: Icon(Icons.calendar_month, size: 18), text: 'CALENDAR'),
-              Tab(icon: Icon(Icons.view_list, size: 18), text: 'LIST'),
-              Tab(icon: Icon(Icons.bar_chart, size: 18), text: 'STATISTICS'),
-              Tab(icon: Icon(Icons.favorite_border, size: 18), text: 'WISH RECORDS'),
-            ]),
+        final actions = [
+          IconButton(tooltip: 'Jump to today', icon: const Icon(Icons.today), onPressed: () => _jump(DateTime.now().toUtc())),
+          IconButton(
+            tooltip: 'Go to a date',
+            icon: const Icon(Icons.event),
+            onPressed: () async {
+              final all = a == null ? const <ShopDay>[] : ShopHistory.instance.days(a.puuid);
+              final now = DateTime.now();
+              final d = await showDatePicker(context: context, initialDate: DateTime.parse('${selected}T12:00:00'),
+                  firstDate: all.isEmpty ? DateTime(now.year - 1) : all.last.day.subtract(const Duration(days: 1)), lastDate: now.add(const Duration(days: 1)));
+              if (d != null) _jump(DateTime.utc(d.year, d.month, d.day));
+            },
           ),
-          body: a == null
-              ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Store History is kept per Riot account. Switch to a Riot profile to see it.')))
-              : Column(children: [
-                  if (tabs.index < 2) _filters(context),
-                  Expanded(child: switch (tabs.index) {
-                    0 => _calendarTab(context, s, a.puuid, a.riotId),
-                    1 => _list(context, s, a.puuid),
-                    2 => ShopStatsView(puuid: a.puuid, riotId: a.riotId),
-                    _ => _records(context, s, a.puuid),
-                  }),
-                ]),
+          IconButton(
+            tooltip: 'Export as PDF',
+            icon: exporting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: a == null || exporting ? null : () => _export(context, s, a.puuid, a.riotId),
+          ),
+        ];
+        final days = a == null ? const <ShopDay>[] : ShopHistory.instance.days(a.puuid);
+        final viewBar = TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
+          Tab(icon: Icon(Icons.calendar_month, size: 18), text: 'CALENDAR'),
+          Tab(icon: Icon(Icons.view_list, size: 18), text: 'LIST'),
+          Tab(icon: Icon(Icons.bar_chart, size: 18), text: 'STATISTICS'),
+          Tab(icon: Icon(Icons.favorite_border, size: 18), text: 'WISH RECORDS'),
+        ]);
+        final content = a == null
+            ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Store History is kept per Riot account. Switch to a Riot profile to see it.')))
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // The four stores, VALORANT style, each with how many days it was recorded.
+                _StoreTypeTabs(
+                  selected: tab,
+                  counts: {
+                    'daily': days.where((d) => d.daily.isNotEmpty).length,
+                    'night': days.where((d) => d.night.isNotEmpty).length,
+                    'accessories': days.where((d) => d.accessories.isNotEmpty).length,
+                    'bundles': days.where((d) => d.bundles.isNotEmpty).length,
+                  },
+                  onSelect: (t) => setState(() => tab = t),
+                ),
+                if (tabs.index < 2) _filters(context),
+                Expanded(child: switch (tabs.index) {
+                  0 => _calendarTab(context, s, a.puuid, a.riotId),
+                  1 => _list(context, s, a.puuid),
+                  2 => ShopStatsView(puuid: a.puuid, riotId: a.riotId),
+                  _ => _records(context, s, a.puuid),
+                }),
+              ]);
+        if (widget.embedded) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+              child: Row(children: [
+                Text('// ', style: VText.m(11, color: VColors.red)),
+                Expanded(child: Text('STORE HISTORY', style: VText.d(22, weight: FontWeight.w900))),
+                ...actions,
+              ]),
+            ),
+            viewBar,
+            Expanded(child: content),
+          ]);
+        }
+        return Scaffold(
+          appBar: AppBar(title: const Text('STORE HISTORY'), actions: actions, bottom: viewBar),
+          body: content,
         );
       }),
     );
@@ -173,17 +200,6 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (final t in const [('daily', 'DAILY STORE', Icons.storefront), ('night', 'NIGHT MARKET', Icons.nightlight_round), ('accessories', 'ACCESSORIES', Icons.style_outlined), ('bundles', 'BUNDLES', Icons.inventory_2_outlined)])
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(avatar: Icon(t.$3, size: 16), label: Text(t.$2), selected: tab == t.$1, onSelected: (_) => setState(() => tab = t.$1)),
-              ),
-          ]),
-        ),
-        const SizedBox(height: 6),
         Row(children: [
           Expanded(
             child: TextField(
@@ -558,6 +574,62 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
 }
 
 /// Opens the statistics on their own (from older links).
+/// The four stores of Store History as angular VALORANT tabs with their colour,
+/// icon and the number of days recorded.
+class _StoreTypeTabs extends StatelessWidget {
+  const _StoreTypeTabs({required this.selected, required this.counts, required this.onSelect});
+  final String selected;
+  final Map<String, int> counts;
+  final ValueChanged<String> onSelect;
+
+  static const kinds = [
+    ('daily', 'DAILY STORE', Icons.storefront, VColors.red),
+    ('accessories', 'ACCESSORIES', Icons.style_outlined, VColors.gold),
+    ('night', 'NIGHT MARKET', Icons.nightlight_round, VColors.violet),
+    ('bundles', 'BUNDLES', Icons.inventory_2_outlined, Color(0xFF4AA3DF)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    Widget one((String, String, IconData, Color) k) {
+      final on = selected == k.$1;
+      return InkWell(
+        onTap: () => onSelect(k.$1),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          decoration: ShapeDecoration(
+            color: on ? k.$4.withValues(alpha: 0.18) : VColors.panel,
+            shape: cutShape(cut: 10, side: BorderSide(color: on ? k.$4 : VColors.line, width: on ? 1.5 : 1)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Icon(k.$3, size: 18, color: on ? k.$4 : VColors.muted),
+              const Spacer(),
+              Container(width: 14, height: 2, color: on ? k.$4 : VColors.line),
+            ]),
+            const SizedBox(height: 6),
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(k.$2, style: VText.d(15, weight: FontWeight.w900, color: on ? VColors.text : VColors.muted))),
+            Text('${counts[k.$1] ?? 0} DAYS', style: VText.m(9, color: on ? k.$4 : VColors.muted)),
+          ]),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: wide
+          ? Row(children: [for (final k in kinds) Expanded(child: Padding(padding: const EdgeInsets.only(right: 6), child: one(k)))])
+          : Column(children: [
+              Row(children: [Expanded(child: one(kinds[0])), const SizedBox(width: 6), Expanded(child: one(kinds[1]))]),
+              const SizedBox(height: 6),
+              Row(children: [Expanded(child: one(kinds[2])), const SizedBox(width: 6), Expanded(child: one(kinds[3]))]),
+            ]),
+    );
+  }
+}
+
 class ShopStatsScreen extends StatelessWidget {
   const ShopStatsScreen({super.key, required this.puuid, required this.riotId});
   final String puuid, riotId;

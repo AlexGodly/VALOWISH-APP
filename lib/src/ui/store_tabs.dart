@@ -89,6 +89,7 @@ class _StoreTabsState extends State<StoreTabs> {
         ('accessories', 'ACCESSORIES', Icons.style_outlined),
         if (showNight) ('night', live ? 'NIGHT MARKET' : 'NIGHT MARKET · ENDED', Icons.nightlight_round),
         ('esports', 'ESPORTS', Icons.emoji_events_outlined),
+        ('history', 'STORE HISTORY', Icons.calendar_month),
       ];
       if (!tabs.any((t) => t.$1 == tab)) tab = 'daily';
       final bar = SizedBox(
@@ -106,14 +107,6 @@ class _StoreTabsState extends State<StoreTabs> {
                 onSelected: (_) => setState(() => tab = t.$1),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ActionChip(
-              avatar: const Icon(Icons.calendar_month, size: 16),
-              label: const Text('SHOP HISTORY'),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopHistoryScreen(), settings: const RouteSettings(name: 'Shop History'))),
-            ),
-          ),
         ]),
       );
       Widget body;
@@ -121,6 +114,8 @@ class _StoreTabsState extends State<StoreTabs> {
         body = const StoreScreen();
       } else if (tab == 'esports') {
         body = const _EsportsTab();
+      } else if (tab == 'history') {
+        body = const ShopHistoryScreen(embedded: true);
       } else if (tab == 'night') {
         final current = store != null && store.nightMarket.isNotEmpty;
         final offers = current ? store.nightMarket : saved?.offers ?? const <StoreOffer>[];
@@ -150,14 +145,7 @@ class _StoreTabsState extends State<StoreTabs> {
             for (final x in tabs) TabEntry(x.$1, x.$2.split(' · ').first, x.$3,
                 count: x.$1 == 'bundles' && store != null && store.bundles.isNotEmpty ? store.bundles.length : null,
                 color: x.$1 == 'night' ? VColors.violet : null),
-            const TabEntry('history', 'Shop History', Icons.calendar_month, action: true),
-          ], tab, (id) {
-            if (id == 'history') {
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopHistoryScreen(), settings: const RouteSettings(name: 'Shop History')));
-            } else {
-              setState(() => tab = id);
-            }
-          }),
+          ], tab, (id) => setState(() => tab = id)),
         ]);
         return body;
       }

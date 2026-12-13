@@ -226,16 +226,14 @@ class _PurchasesTabState extends State<_PurchasesTab> {
           onChanged: (v) => setState(() => q = v.trim()),
         ),
         const SizedBox(height: 8),
+        // Periods wrap on their own lines; the sort sits on its own row so it never covers them.
+        Wrap(children: [
+          for (final p in [('all', 'All time'), ('month', 'This month'), ('30', 'Last 30 days'), ('year', 'This year'), for (final y in years.skip(1)) ('y:$y', '$y')])
+            chip(p.$2, period == p.$1, () => period = p.$1),
+        ]),
         Row(children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (final p in [('all', 'All time'), ('month', 'This month'), ('30', 'Last 30 days'), ('year', 'This year'), for (final y in years.skip(1)) ('y:$y', '$y')])
-                  chip(p.$2, period == p.$1, () => period = p.$1),
-              ]),
-            ),
-          ),
+          Text('SORT', style: VText.m(10)),
+          const SizedBox(width: 6),
           PopupMenuButton<String>(
             tooltip: 'Sort',
             initialValue: sort,
@@ -248,7 +246,17 @@ class _PurchasesTabState extends State<_PurchasesTab> {
               PopupMenuItem(value: 'name', child: Text('Name A–Z')),
               PopupMenuItem(value: 'edition', child: Text('Tier')),
             ],
-            child: const Padding(padding: EdgeInsets.all(8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.sort, size: 18), SizedBox(width: 4), Text('SORT')])),
+            child: Chip(
+              avatar: const Icon(Icons.sort, size: 16, color: VColors.red),
+              label: Text(switch (sort) {
+                'oldest' => 'OLDEST FIRST',
+                'price-desc' => 'PRICE HIGH → LOW',
+                'price-asc' => 'PRICE LOW → HIGH',
+                'name' => 'NAME A–Z',
+                'edition' => 'TIER',
+                _ => 'NEWEST FIRST',
+              }),
+            ),
           ),
         ]),
         Wrap(children: [

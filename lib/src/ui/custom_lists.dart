@@ -281,10 +281,6 @@ class _AddToCustom extends StatelessWidget {
         final gun = {'skin': sk.id.toLowerCase(), 'level': lv, 'chroma': ch.toLowerCase()};
         final list = gearPresets(s);
         if (p == null) {
-          if (list.length >= 20) {
-            showAppToast('You have 20 presets: delete one first (Collection → My Gear).');
-            return;
-          }
           final name = await askText(context, title: 'NEW PRESET', initial: 'Preset ${list.length + 1}');
           if (name == null || name.trim().isEmpty) return;
           setGearPresets(s, [...list, {'id': uid(), 'name': name.trim(), 'at': DateTime.now().toUtc().toIso8601String(), 'card': '', 'title': '', 'sprays': <dynamic>[], 'guns': {sk.weaponId.toLowerCase(): gun}}]);
