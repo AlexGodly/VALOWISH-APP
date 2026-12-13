@@ -118,10 +118,11 @@ ThemeData buildTheme() {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         shape: WidgetStateProperty.all(const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(6), bottomLeft: Radius.circular(6)))),
+        // Selected: solid red with a white icon and text, so it's obvious which one is on.
         side: WidgetStateProperty.resolveWith((s) => BorderSide(color: s.contains(WidgetState.selected) ? VColors.red : VColors.lineHi)),
-        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.red.withValues(alpha: 0.22) : VColors.panel2),
-        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.text : VColors.muted),
-        iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.red : VColors.muted),
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? VColors.red : VColors.bg),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : VColors.muted),
+        iconColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : VColors.muted),
         overlayColor: WidgetStateProperty.all(VColors.red.withValues(alpha: 0.10)),
         textStyle: WidgetStateProperty.all(VText.d(13, weight: FontWeight.w700, spacing: 1)),
       ),

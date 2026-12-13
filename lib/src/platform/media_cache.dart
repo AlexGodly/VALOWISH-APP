@@ -97,7 +97,11 @@ class MediaCache extends ChangeNotifier {
 
   final HttpClient _http = HttpClient()..autoUncompress = false;
 
-  Future<Uint8List?> _net(String url, {bool mustKeep = false}) async {
+  /// Never waits more than 45 seconds, whatever the network does.
+  Future<Uint8List?> _net(String url, {bool mustKeep = false}) =>
+      _netRaw(url, mustKeep: mustKeep).timeout(const Duration(seconds: 45), onTimeout: () => null);
+
+  Future<Uint8List?> _netRaw(String url, {bool mustKeep = false}) async {
     try {
       final req = await _http.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 15));
       final res = await req.close().timeout(const Duration(seconds: 20));
@@ -125,6 +129,41 @@ class MediaCache extends ChangeNotifier {
       await tmp.writeAsBytes(b, flush: true);
       await tmp.rename(f.path);
     } catch (_) {}
+  }
+
+  final Set<String> _remembered = {};
+  int _saving = 0;
+
+  /// A picture was shown online: keep a copy for offline use (once per launch,
+  /// a few at a time, only when it isn't kept yet).
+  void remember(String url) {
+    if (!keep || !_remembered.add(url)) return;
+    () async {
+      try {
+        final f = await _imageFile(url);
+        if (await f.exists()) return;
+        while (_saving >= 3) {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        }
+        _saving++;
+        try {
+          await _net(url, mustKeep: true);
+        } finally {
+          _saving--;
+        }
+      } catch (_) {}
+    }();
+  }
+
+  /// The first kept copy of any of [urls], for offline use.
+  Future<File?> keptFile(List<String> urls) async {
+    for (final u in urls) {
+      try {
+        final f = await _imageFile(u);
+        if (await f.exists() && await f.length() > 0) return f;
+      } catch (_) {}
+    }
+    return null;
   }
 
   /// The copy kept on this device, if it's a real picture.

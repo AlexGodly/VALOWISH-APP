@@ -518,14 +518,24 @@ class _AccessoriesTab extends StatelessWidget {
               onPressed: () => chooseStoreImage(context, current: 'accessories'),
             ),
           ]),
-          if (sp.on('store.total'))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Wrap(spacing: 8, runSpacing: 6, children: [
-                TagChip('ALL ${fmt(total)} KC', color: VColors.gold),
-                if (sp.on('own.marks') && toBuy != total) TagChip('NOT OWNED ${fmt(toBuy)} KC', color: VColors.gold, filled: true),
-              ]),
-            ),
+          // Offers and their total, like the Daily Store's VP total.
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('${offers.length} OFFER${offers.length == 1 ? '' : 'S'}', style: VText.m(11, color: VColors.text)),
+              if (sp.on('store.total')) ...[
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('TOTAL ', style: VText.m(11)),
+                  CurrencyAmount(Currency.kingdom, total, size: 15, color: VColors.gold),
+                ]),
+                if (sp.on('own.marks') && toBuy != total)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('NOT OWNED ', style: VText.m(11)),
+                    CurrencyAmount(Currency.kingdom, toBuy, size: 15, color: VColors.gold),
+                  ]),
+              ],
+            ]),
+          ),
           _ViewSwitch(
             prefKey: 'valowish_accessories_compact',
             builder: (context, compact, toggle) {
@@ -814,14 +824,12 @@ class _ViewSwitch extends StatelessWidget {
         valueListenable: _ViewPref.of(prefKey),
         builder: (context, v, _) {
           final compact = v ?? MediaQuery.sizeOf(context).width < 600;
-          // Labels where there's room; narrow phones keep the bold icons.
-          final labels = MediaQuery.sizeOf(context).width >= 440;
           final toggle = SegmentedButton<bool>(
             showSelectedIcon: false,
             style: viewToggleStyle(),
-            segments: [
-              ButtonSegment(value: true, icon: const Icon(Icons.grid_view, size: 18), label: labels ? const Text('GRID') : null, tooltip: 'Compact: everything on one screen'),
-              ButtonSegment(value: false, icon: const Icon(Icons.view_agenda_outlined, size: 18), label: labels ? const Text('DETAILED') : null, tooltip: 'Detailed'),
+            segments: const [
+              ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), tooltip: 'Compact: everything on one screen'),
+              ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'Detailed'),
             ],
             selected: {compact},
             onSelectionChanged: (x) => _ViewPref.set(prefKey, x.first),
@@ -871,7 +879,9 @@ class RevealProgress extends StatelessWidget {
 /// The Grid / Detailed switch look: clear on the dark background.
 ButtonStyle viewToggleStyle() => ButtonStyle(
       visualDensity: VisualDensity.compact,
-      side: const WidgetStatePropertyAll(BorderSide(color: VColors.lineHi)),
-      foregroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? Colors.white : VColors.text),
-      backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.red : VColors.panel2),
+      side: WidgetStateProperty.resolveWith((st) => BorderSide(color: st.contains(WidgetState.selected) ? VColors.red : VColors.lineHi, width: st.contains(WidgetState.selected) ? 1.5 : 1)),
+      foregroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? Colors.white : VColors.muted),
+      iconColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? Colors.white : VColors.muted),
+      backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.red : VColors.bg),
+      overlayColor: WidgetStatePropertyAll(VColors.red.withValues(alpha: 0.15)),
     );

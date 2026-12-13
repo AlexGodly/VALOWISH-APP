@@ -141,8 +141,8 @@ class _StoreScreenState extends State<StoreScreen> {
             showSelectedIcon: false,
             style: viewToggleStyle(),
             segments: const [
-              ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), label: Text('GRID'), tooltip: 'Compact: every offer on one screen'),
-              ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), label: Text('DETAILED'), tooltip: 'Detailed'),
+              ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), tooltip: 'Compact: every offer on one screen'),
+              ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'Detailed'),
             ],
             selected: {small},
             onSelectionChanged: (v) => _setCompact(v.first),
