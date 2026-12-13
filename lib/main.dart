@@ -25,10 +25,48 @@ import 'src/ui/wordmark.dart';
 /// Loading progress for the splash screen: 0–1 and what's happening.
 final ValueNotifier<(double, String)> _boot = ValueNotifier((0, 'Starting'));
 
+/// How long the loading screen runs this time: a random 4 to 15 seconds.
+final int _bootMs = 4000 + math.Random().nextInt(11001);
+
+/// The bar's pace for this run: random stretches of fast and slow loading
+/// (made once per launch), so it feels like it's really loading.
+final List<(double, double)> _pace = () {
+  final r = math.Random();
+  final n = 7 + r.nextInt(5);
+  final times = [for (var i = 0; i < n; i++) 0.4 + r.nextDouble()];
+  final gains = [for (var i = 0; i < n; i++) r.nextDouble() < 0.25 ? 0.15 + r.nextDouble() * 0.3 : 0.6 + r.nextDouble() * 1.4];
+  final tt = times.fold<double>(0, (a, b) => a + b), gg = gains.fold<double>(0, (a, b) => a + b);
+  var t = 0.0, g = 0.0;
+  final out = <(double, double)>[(0, 0)];
+  for (var i = 0; i < n; i++) {
+    t += times[i] / tt;
+    g += gains[i] / gg;
+    out.add((t, g));
+  }
+  return out;
+}();
+
+/// Where the bar should be after [ms] of [_bootMs], following [_pace].
+double _paced(int ms) {
+  final x = (ms / _bootMs).clamp(0.0, 1.0);
+  for (var i = 1; i < _pace.length; i++) {
+    final a = _pace[i - 1], b = _pace[i];
+    if (x <= b.$1) {
+      final f = (x - a.$1) / (b.$1 - a.$1);
+      final e = f < 0.5 ? 2 * f * f : 1 - math.pow(-2 * f + 2, 2) / 2;
+      return a.$2 + (b.$2 - a.$2) * e;
+    }
+  }
+  return 1;
+}
+
+/// Set by the splash once the bar has reached 100%.
+bool _barFull = false;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The splash shows at once; the app opens only when everything is ready,
-  // and the splash stays long enough to be seen (about 3 seconds).
+  // and the splash stays long enough to be seen (a random 4 to 15 seconds).
   final shown = Stopwatch()..start();
   runApp(const SplashApp());
   void step(double v, String what) => _boot.value = (v, what);
@@ -82,11 +120,14 @@ Future<void> main() async {
   await AccountAlerts.instance.load();
   AccountAlerts.instance.markOpened();
   step(0.95, 'Notifications and alerts ready');
-  // The bar finishes its run, then the app opens.
-  final wait = 2600 - shown.elapsedMilliseconds;
+  // The bar finishes its run (4 to 15 seconds, random each launch), then the app opens.
+  final wait = _bootMs - shown.elapsedMilliseconds;
   if (wait > 0) await Future<void>.delayed(Duration(milliseconds: wait));
   step(1, 'Ready');
-  await Future<void>.delayed(const Duration(milliseconds: 750));
+  for (var i = 0; i < 40 && !_barFull; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+  await Future<void>.delayed(const Duration(milliseconds: 800));
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   updater.startup();
   MediaCache.instance.refreshStats();
@@ -136,6 +177,7 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
   /// still working it keeps creeping toward that stage's end (never past it).
   double shown = 0;
   Duration _last = Duration.zero;
+  final Stopwatch _clock = Stopwatch()..start();
 
   @override
   void initState() {
@@ -145,10 +187,13 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
       _last = now;
       final real = _boot.value.$1;
       final end = _kStages.firstWhere((x) => x.$2 > real + 1e-6, orElse: () => (_kStages.last.$1, 1.0)).$2;
-      // Fast toward what's really done, slow inside the stage still running.
-      final cap = real >= 1 ? 1.0 : real + (end - real) * 0.85;
-      final speed = shown < real ? 5.0 : 0.6;
-      final next = shown + (cap - shown) * (1 - math.exp(-speed * dt));
+      // The run's pace, never past a stage that's still working, never 100% before everything is ready.
+      final cap = real >= 1 ? 1.0 : math.min(0.99, real + (end - real) * 0.9);
+      final target = real >= 1 ? 1.0 : math.min(cap, _paced(_clock.elapsedMilliseconds) * 0.99);
+      var next = shown + (target - shown) * (1 - math.exp(-6 * dt));
+      if (real >= 1 && next > 0.997) next = 1;
+      if (next < shown) next = shown;
+      if (next >= 1) _barFull = true;
       if ((next - shown).abs() > 1e-5) setState(() => shown = next.clamp(0.0, 1.0));
     })..start();
   }
@@ -176,7 +221,8 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
           final name = Curves.easeOut.transform(_seg(t, 0.65, 1));
           final bar = _seg(t, 0.55, 0.85);
           final v = _boot.value;
-          final done = shown >= 0.999;
+          final done = shown >= 1;
+          final pct = done ? 100 : math.min(99, (shown * 100).floor());
           return Stack(fit: StackFit.expand, children: [
             CustomPaint(painter: _SplashBg(loop.value, t)),
             Center(
@@ -225,17 +271,18 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
                               child: Text(v.$2.toUpperCase(), key: ValueKey(v.$2), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: done ? VColors.green : VColors.text)),
                             ),
                           ),
-                          Text('${(shown * 100).floor().toString().padLeft(3, '0')}%', style: VText.d(22, color: done ? VColors.green : VColors.red, weight: FontWeight.w900)),
+                          Text('${pct.toString().padLeft(3, '0')}%', style: VText.d(24, color: done ? VColors.green : VColors.red, weight: FontWeight.w900)),
                         ]),
-                        const SizedBox(height: 6),
-                        SizedBox(height: 12, child: CustomPaint(painter: _Bar(shown, loop.value, done: done))),
+                        const SizedBox(height: 8),
+                        SizedBox(height: 26, child: CustomPaint(painter: _Bar(shown, loop.value, done: done, marks: [for (final st in _kStages.take(_kStages.length - 1)) st.$2]))),
                         const SizedBox(height: 14),
                         // Every stage: done, working on it, or waiting.
                         for (final (i, st) in _kStages.indexed)
                           Builder(builder: (context) {
                             final start = i == 0 ? 0.0 : _kStages[i - 1].$2;
-                            final finished = v.$1 >= st.$2 - 1e-6;
-                            final running = !finished && v.$1 >= start - 1e-6;
+                            // Stages follow the bar, so they turn green as it passes them.
+                            final finished = st.$2 >= 1 ? done : shown >= st.$2 - 1e-6;
+                            final running = !finished && shown >= start - 1e-6;
                             final color = finished ? VColors.green : running ? VColors.text : VColors.dim;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 3),
@@ -316,37 +363,79 @@ class _SplashBg extends CustomPainter {
   bool shouldRepaint(_SplashBg old) => old.loop != loop || old.intro != intro;
 }
 
-/// Angular progress bar: cut ends, tick marks, a glowing head and a shimmer.
+/// The VALORANT-style progress bar: a bracketed frame, skewed segments that
+/// light up one by one, a glow under the filled part, a bright leading edge
+/// with sparks, a scan line, and notches where each loading stage ends.
 class _Bar extends CustomPainter {
-  _Bar(this.v, this.loop, {this.done = false});
+  _Bar(this.v, this.loop, {this.done = false, this.marks = const []});
   final double v, loop;
   final bool done;
+  final List<double> marks;
+
   @override
   void paint(Canvas canvas, Size size) {
-    const cut = 6.0;
-    Path shape(double w) => Path()
-      ..moveTo(cut, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w - cut, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(shape(size.width), Paint()..color = VColors.panel2);
-    canvas.drawPath(shape(size.width), Paint()..color = VColors.line..style = PaintingStyle.stroke..strokeWidth = 1);
-    final w = (size.width * v).clamp(0.0, size.width);
-    if (w > cut) {
-      final fill = shape(w);
-      canvas.drawPath(fill, Paint()..shader = LinearGradient(colors: done ? const [Color(0xFF1F8F5B), VColors.green] : const [Color(0xFFB8303D), VColors.red]).createShader(Offset.zero & size));
-      canvas.save();
-      canvas.clipPath(fill);
-      final sx = -60 + (w + 120) * loop;
-      canvas.drawRect(Rect.fromLTWH(sx, 0, 60, size.height), Paint()..shader = LinearGradient(colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.35), Colors.white.withValues(alpha: 0)]).createShader(Rect.fromLTWH(sx, 0, 60, size.height)));
-      canvas.restore();
-      canvas.drawRect(Rect.fromLTWH(w - cut - 2, -3, 3, size.height + 6), Paint()..color = Colors.white..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+    const top = 7.0, h = 12.0, skew = 5.0, segs = 40, gap = 2.0;
+    final main = done ? VColors.green : VColors.red;
+    final deep = done ? const Color(0xFF136B43) : const Color(0xFF8E1F2A);
+    final w = size.width;
+    // Frame with corner brackets.
+    final frame = Paint()..color = VColors.line..style = PaintingStyle.stroke..strokeWidth = 1;
+    canvas.drawRect(Rect.fromLTWH(0, top - 3, w, h + 6), frame);
+    final br = Paint()..color = main.withValues(alpha: 0.9)..strokeWidth = 2..style = PaintingStyle.stroke;
+    const bl = 8.0;
+    canvas.drawPath(Path()..moveTo(0, top - 3 + bl)..lineTo(0, top - 3)..lineTo(bl, top - 3), br);
+    canvas.drawPath(Path()..moveTo(w - bl, top - 3)..lineTo(w, top - 3)..lineTo(w, top - 3 + bl), br);
+    canvas.drawPath(Path()..moveTo(0, top + h + 3 - bl)..lineTo(0, top + h + 3)..lineTo(bl, top + h + 3), br);
+    canvas.drawPath(Path()..moveTo(w - bl, top + h + 3)..lineTo(w, top + h + 3)..lineTo(w, top + h + 3 - bl), br);
+    // Segments.
+    final inner = w - 6;
+    final segW = (inner - gap * (segs - 1)) / segs;
+    final filled = v * segs;
+    final fillW = inner * v;
+    // Glow under the filled part.
+    if (v > 0) {
+      canvas.drawRect(Rect.fromLTWH(3, top, fillW, h), Paint()..color = main.withValues(alpha: 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
     }
-    final tick = Paint()..color = VColors.bg.withValues(alpha: 0.6)..strokeWidth = 1;
-    for (var i = 1; i < 20; i++) {
-      final x = size.width * i / 20;
-      canvas.drawLine(Offset(x, 2), Offset(x - 3, size.height - 2), tick);
+    for (var i = 0; i < segs; i++) {
+      final x = 3 + i * (segW + gap);
+      final seg = Path()
+        ..moveTo(x + skew, top)
+        ..lineTo(x + segW + skew, top)
+        ..lineTo(x + segW, top + h)
+        ..lineTo(x, top + h)
+        ..close();
+      final f = (filled - i).clamp(0.0, 1.0);
+      if (f <= 0) {
+        canvas.drawPath(seg, Paint()..color = VColors.panel2);
+        continue;
+      }
+      // Lit segments: brighter near the head, a light sweep runs through them.
+      final nearHead = 1 - ((filled - i) / 6).clamp(0.0, 1.0);
+      final sweep = (1 - ((i / segs - loop).abs() * 8).clamp(0.0, 1.0));
+      final c = Color.lerp(deep, main, 0.55 + 0.45 * math.max(nearHead, sweep))!;
+      canvas.drawPath(seg, Paint()..color = f < 1 ? Color.lerp(VColors.panel2, c, f)! : c);
+      canvas.drawLine(Offset(x + skew, top + 1), Offset(x + segW + skew, top + 1), Paint()..color = Colors.white.withValues(alpha: 0.18 + 0.3 * sweep)..strokeWidth = 1);
+    }
+    // Stage notches.
+    final notch = Paint()..color = VColors.muted.withValues(alpha: 0.8)..strokeWidth = 1.5;
+    for (final m in marks) {
+      final x = 3 + inner * m;
+      canvas.drawLine(Offset(x, 0), Offset(x, top - 4), notch);
+      canvas.drawLine(Offset(x, top + h + 4), Offset(x, size.height), notch);
+    }
+    // Leading edge: white-hot line, sparks.
+    if (v > 0 && v < 1) {
+      final x = 3 + fillW;
+      canvas.drawRect(Rect.fromLTWH(x - 2, top - 4, 3, h + 8), Paint()..color = Colors.white..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+      canvas.drawRect(Rect.fromLTWH(x - 1, top - 4, 1.5, h + 8), Paint()..color = Colors.white);
+      final spark = Paint()..color = main.withValues(alpha: 0.9);
+      for (var k = 0; k < 4; k++) {
+        final p = (loop * 3 + k / 4) % 1;
+        canvas.drawCircle(Offset(x - 4 - p * 22, top + h / 2 + math.sin((p + k) * 9) * (h / 2 + 3) * p), 1.3 * (1 - p), spark);
+      }
+    }
+    if (done) {
+      canvas.drawRect(Rect.fromLTWH(0, top - 3, w, h + 6), Paint()..color = VColors.green.withValues(alpha: 0.25 * (1 - loop))..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
     }
   }
 
