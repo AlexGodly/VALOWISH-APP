@@ -179,7 +179,8 @@ class Catalog extends ChangeNotifier {
   List<Item> kind(String k) => _kinds[k] ?? const [];
   bool has(String k) => _kinds.containsKey(k);
   bool isLoading(String k) => _loading.contains(k);
-  Item item(String id) => _byId[id] ?? Item.unknown(id);
+  /// The website calls flexes `flexes:uuid`; both spellings find the same item.
+  Item item(String id) => _byId[id] ?? (id.startsWith('flexes:') ? _byId['flex:${id.substring(7)}'] : null) ?? Item.unknown(id);
 
   /// The VALOWISH id for something Riot sells: a skin (from its level uuid),
   /// a buddy (from its level uuid) or `kind:uuid` for the rest.

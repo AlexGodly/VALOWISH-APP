@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../data/json_util.dart';
 import '../data/store_prefs.dart';
 import 'activity_history.dart';
 import 'store_experience.dart';
@@ -21,6 +22,7 @@ import 'profiles.dart';
 import 'offline_screen.dart';
 import 'riot_screens.dart';
 import 'server_status_screen.dart';
+import 'bundle_editor.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -193,6 +195,34 @@ class SettingsScreen extends StatelessWidget {
                       onTap: () => openActivityHistory(context),
                     ),
                   ])),
+              ]),
+              SettingsSection(id: 'bundles', title: 'BUNDLE EDITING', icon: Icons.inventory_2_outlined, initiallyOpen: false, children: [
+                  Live(builder: (context, s) {
+                    final d = s.data;
+                    final edited = asMap(d.db['bundleContents']).entries.where((e) => e.value is List && (e.value as List).isNotEmpty).length;
+                    return Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: bundleEditingOn(d),
+                        onChanged: (v) => setBundleEditing(d, v),
+                        title: const Text('Edit bundles', style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text('Adds EDIT BUNDLE to every bundle page: set its contents (skins, buddies, cards, sprays, titles, flexes), each item\'s price, what\'s included free, and the bundle price. Synced with the website.', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      ),
+                      if (edited > 0)
+                        Row(children: [
+                          Expanded(child: Text('$edited BUNDLE${edited == 1 ? '' : 'S'} EDITED BY YOU', style: VText.m(10))),
+                          TextButton(
+                            onPressed: () async {
+                              if (!await confirm(context, title: 'RESET ALL BUNDLE EDITS?', message: 'Every bundle goes back to the contents and prices VALOWISH found. This can\'t be undone.', ok: 'RESET', danger: true)) return;
+                              d.db['bundleContents'] = <String, dynamic>{};
+                              d.db['bundleEdits'] = <String, dynamic>{};
+                              d.save();
+                            },
+                            child: const Text('RESET ALL'),
+                          ),
+                        ]),
+                    ]));
+                  }),
               ]),
               SettingsSection(id: 'notifications', title: 'NOTIFICATIONS AND STORE ALERTS', icon: Icons.notifications_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(
