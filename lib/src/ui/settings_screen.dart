@@ -16,7 +16,7 @@ import '../platform/media_cache.dart';
 import '../platform/notifications.dart';
 import '../platform/updater.dart';
 import 'ingame_settings.dart';
-import 'profile_screen.dart' show AccountScreen;
+import 'profile_screen.dart' show AccountScreen, CloudCard;
 import 'alerts_screen.dart';
 import 'profiles.dart';
 import 'offline_screen.dart';
@@ -67,6 +67,8 @@ class SettingsScreen extends StatelessWidget {
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  const CloudCard(),
               ]),
               SettingsSection(id: 'riot', title: 'RIOT ACCOUNTS', icon: Icons.switch_account_outlined, initiallyOpen: false, children: [
                   Panel(

@@ -593,12 +593,13 @@ class AppData extends ChangeNotifier {
 
   /// Today's Night Market and accessories, kept with the day in your store
   /// purchase history (synced): [{id, price, was?, off?}] and [{id, kc}].
-  void setTodayExtras({List<Map<String, dynamic>>? night, List<Map<String, dynamic>>? accessories}) {
+  void setTodayExtras({List<Map<String, dynamic>>? night, List<Map<String, dynamic>>? accessories, List<Map<String, dynamic>>? bundles}) {
     final t = todayCheck;
     if (t == null) return;
     final patch = <String, dynamic>{
       if (night != null && night.isNotEmpty && jsonEncode(t['night']) != jsonEncode(night)) 'night': night,
       if (accessories != null && accessories.isNotEmpty && jsonEncode(t['accessories']) != jsonEncode(accessories)) 'accessories': accessories,
+      if (bundles != null && bundles.isNotEmpty && jsonEncode(t['bundles']) != jsonEncode(bundles)) 'bundles': bundles,
     };
     if (patch.isNotEmpty) _updateToday(patch);
   }

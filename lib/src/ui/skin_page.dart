@@ -14,6 +14,8 @@ import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/prices.dart';
 import '../data/shop_history.dart';
+import '../data/bundle_book.dart';
+import '../data/store_sightings.dart';
 import '../engine/engine.dart' show fmt;
 import '../platform/media_cache.dart';
 import 'bundle_page.dart';
@@ -86,9 +88,6 @@ class _SkinPageState extends State<SkinPage> {
       final render = ch != null && ch.render.isNotEmpty ? ch.render : it.icon;
       final bundle = s.catalog.bundleFor(it);
       final rot = PriceBook.instance.inRotation(it.id);
-      final riot = s.riot.active;
-      final seen = riot == null ? null : ShopHistory.instance.seen(riot.puuid, it.id);
-      if (riot != null) ShopHistory.instance.load(riot.puuid);
       final line = s.catalog.line(it).where((x) => x.id != it.id).toList();
       final rank = d.priority.indexOf(it.id);
       final source = custom != null ? 'your price' : PriceBook.instance.source(it.id);
@@ -166,46 +165,6 @@ class _SkinPageState extends State<SkinPage> {
                     );
                   }),
               ]),
-              const SizedBox(height: 14),
-              _ActionRow(item: it, price: price, chroma: ch?.id),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                if (!lockerLocked(s)) _toggle(d, 'owned', it.id, 'OWNED', 'MARK OWNED', Icons.check),
-                _toggle(d, 'favorites', it.id, 'FAVORITE', 'FAVORITE', Icons.star),
-                if (!owned) _toggle(d, 'priority', it.id, 'IN PRIORITY', 'ADD TO PRIORITY', Icons.format_list_numbered),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.edit, size: 18),
-                  label: Text(custom != null ? 'MY PRICE ${fmt(custom)}' : 'SET MY PRICE'),
-                  onPressed: () async {
-                    final v = await askText(context, title: 'YOUR PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
-                    if (v == null) return;
-                    d.setCustomPrice(it.id, v.trim().isEmpty ? null : num.tryParse(v.trim()));
-                  },
-                ),
-              ]),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.playlist_add, size: 18),
-                  label: const Text('ADD TO PLAN'),
-                  onPressed: () {
-                    final n = d.addToPlan([it.id]);
-                    toast(context, n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
-                  },
-                ),
-              ]),
-              const SizedBox(height: 12),
-              Text('NOTES', style: VText.m(10)),
-              const SizedBox(height: 4),
-              NoteBox(key: ValueKey('note-${it.id}'), id: it.id, data: d),
-              if (bundle != null) ...[
-                const SizedBox(height: 16),
-                _BundleRow(bundle: bundle),
-              ],
-              const SizedBox(height: 12),
-              _Calculate(price: price, vp: d.vp, owned: owned),
-              const SizedBox(height: 12),
-              RatingSection(key: ValueKey('rate-${it.id}'), id: it.id),
               if (it.chromas.length > 1) ...[
                 const SizedBox(height: 18),
                 Text('VARIANTS', style: VText.d(18, weight: FontWeight.w900)),
@@ -268,17 +227,50 @@ class _SkinPageState extends State<SkinPage> {
                     ),
                   ),
               ],
-              if (riot != null) ...[
-                const SizedBox(height: 18),
-                Text('IN YOUR SHOP', style: VText.d(18, weight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                Panel(child: Text(
-                  seen == null || seen.count == 0
-                      ? 'Not seen in ${riot.riotId}\'s shop since VALOWISH started recording it.'
-                      : 'Seen ${seen.count} time${seen.count == 1 ? '' : 's'} · last on ${seen.last}${seen.count > 1 ? ' · first on ${seen.first}' : ''}',
-                  style: VText.b(13),
-                )),
+              const SizedBox(height: 14),
+              _ActionRow(item: it, price: price, chroma: ch?.id),
+              if (it.kind != 'bundles') ...[
+                const SizedBox(height: 16),
+                _InMyStores(item: it),
               ],
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (!lockerLocked(s)) _toggle(d, 'owned', it.id, 'OWNED', 'MARK OWNED', Icons.check),
+                _toggle(d, 'favorites', it.id, 'FAVORITE', 'FAVORITE', Icons.star),
+                if (!owned) _toggle(d, 'priority', it.id, 'IN PRIORITY', 'ADD TO PRIORITY', Icons.format_list_numbered),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.edit, size: 18),
+                  label: Text(custom != null ? 'MY PRICE ${fmt(custom)}' : 'SET MY PRICE'),
+                  onPressed: () async {
+                    final v = await askText(context, title: 'YOUR PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
+                    if (v == null) return;
+                    d.setCustomPrice(it.id, v.trim().isEmpty ? null : num.tryParse(v.trim()));
+                  },
+                ),
+              ]),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.playlist_add, size: 18),
+                  label: const Text('ADD TO PLAN'),
+                  onPressed: () {
+                    final n = d.addToPlan([it.id]);
+                    toast(context, n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
+                  },
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Text('NOTES', style: VText.m(10)),
+              const SizedBox(height: 4),
+              NoteBox(key: ValueKey('note-${it.id}'), id: it.id, data: d),
+              if (bundle != null) ...[
+                const SizedBox(height: 16),
+                _BundleRow(bundle: bundle),
+              ],
+              const SizedBox(height: 12),
+              _Calculate(price: price, vp: d.vp, owned: owned),
+              const SizedBox(height: 12),
+              RatingSection(key: ValueKey('rate-${it.id}'), id: it.id),
               if (line.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 Text('SAME LINE', style: VText.d(18, weight: FontWeight.w900)),
@@ -299,13 +291,19 @@ class _SkinPageState extends State<SkinPage> {
         // Desktop: the artwork on the left, everything else beside it.
         return Scaffold(
           backgroundColor: VColors.bg,
+          floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'quick-${it.id}',
+          onPressed: () => showQuickActions(context, it, chroma: ch?.id),
+          icon: const Icon(Icons.bolt),
+          label: const Text('QUICK ACTIONS'),
+        ),
           appBar: AppBar(title: Text(it.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)), actions: [if (it.kind == 'skins') compare, IconButton(tooltip: 'More', icon: const Icon(Icons.more_horiz), onPressed: () => showItemActions(context, it)), share]),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1400),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 6, child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 8, 24), child: art(520))),
-                Expanded(flex: 5, child: ListView(padding: const EdgeInsets.fromLTRB(8, 8, 24, 40), children: details)),
+                Expanded(flex: 5, child: ListView(padding: const EdgeInsets.fromLTRB(8, 8, 24, 110), children: details)),
               ]),
             ),
           ),
@@ -313,6 +311,12 @@ class _SkinPageState extends State<SkinPage> {
       }
       return Scaffold(
         backgroundColor: VColors.bg,
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'quick-${it.id}',
+          onPressed: () => showQuickActions(context, it, chroma: ch?.id),
+          icon: const Icon(Icons.bolt),
+          label: const Text('QUICK ACTIONS'),
+        ),
         body: CustomScrollView(slivers: [
           SliverAppBar(
             pinned: true,
@@ -326,7 +330,7 @@ class _SkinPageState extends State<SkinPage> {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
             sliver: SliverList.list(children: details),
           ),
         ]),
@@ -371,6 +375,129 @@ class _SkinPageState extends State<SkinPage> {
   }
 }
 
+/// The VP calculator (with the price) or RP calculator (with the RP to max) for one item.
+void openItemCalc(BuildContext context, Item it, String mode) {
+  final s = AppScope.of(context);
+  final book = PriceBook.instance;
+  final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
+  Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => Scaffold(
+      backgroundColor: VColors.bg,
+      appBar: AppBar(title: Text(mode == 'rp' ? 'RP FOR ${it.name.toUpperCase()}' : 'VP FOR ${it.name.toUpperCase()}')),
+      body: VpCalculator(initialMode: mode, initialNeed: mode == 'need' ? priceOf(s.data, it) : null, initialRp: mode == 'rp' ? (book.rpToMax(it, have: have) ?? 0) : null),
+    ),
+  ));
+}
+
+/// The floating Quick actions: every option of the skin page in one sheet.
+Future<void> showQuickActions(BuildContext context, Item it, {String? chroma}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: VColors.bg2,
+    builder: (c) => Live(builder: (c, s) {
+      final d = s.data;
+      final owned = d.owns(it.id), wanted = d.wishlist.contains(it.id), fav = d.favorites.contains(it.id), prio = d.priority.contains(it.id);
+      final custom = customPriceOf(d, it);
+      final price = priceOf(d, it);
+      final upgradable = it.kind == 'skins' && (it.levels.length > 1 || it.chromas.length > 1);
+      final bundle = s.catalog.bundleFor(it);
+      void close(VoidCallback run) {
+        Navigator.pop(c);
+        run();
+      }
+
+      Widget act(IconData icon, String label, VoidCallback? onTap, {bool on = false, bool keep = false}) => SizedBox(
+            width: 104,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTap == null ? null : (keep ? onTap : () => close(onTap)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: on ? VColors.red : VColors.red.withValues(alpha: onTap == null ? 0.06 : 0.14)),
+                    child: Icon(icon, color: on ? Colors.white : (onTap == null ? VColors.dim : VColors.red), size: 24),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(label, textAlign: TextAlign.center, maxLines: 2, style: VText.b(11, weight: FontWeight.w700, color: onTap == null ? VColors.dim : VColors.text)),
+                ]),
+              ),
+            ),
+          );
+      Widget group(String title, List<Widget> items) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 4), child: Text(title, style: VText.m(10))),
+            Wrap(spacing: 2, runSpacing: 2, children: items),
+          ]);
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              SizedBox(width: 72, height: 34, child: Art(it, height: 34)),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(it.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
+                Text(priceLabel(d, it), style: VText.m(10, color: VColors.gold)),
+              ])),
+              Text('QUICK ACTIONS', style: VText.m(10, color: VColors.red)),
+            ]),
+            group('YOUR LISTS', [
+              act(owned ? Icons.check_circle : (wanted ? Icons.favorite : Icons.favorite_border), owned ? 'Owned' : (wanted ? 'On wishlist' : 'Wishlist'), owned ? null : () => d.toggle('wishlist', it.id), on: wanted && !owned, keep: true),
+              act(fav ? Icons.star : Icons.star_border, fav ? 'Favorite' : 'Favorite', () => d.toggle('favorites', it.id), on: fav, keep: true),
+              if (!owned) act(Icons.format_list_numbered, prio ? 'In priority' : 'Priority', () => d.toggle('priority', it.id), on: prio, keep: true),
+              if (!lockerLocked(s)) act(owned ? Icons.inventory_2 : Icons.inventory_2_outlined, owned ? 'In Locker' : 'Mark owned', () => d.toggle('owned', it.id), on: owned, keep: true),
+              act(Icons.build, 'Add to Custom', () => showAddToCustom(context, it, chroma: chroma)),
+              act(Icons.leaderboard_outlined, 'Tier list', () => addToTierList(context, [it.id])),
+            ]),
+            group('MONEY', [
+              act(Icons.calculate, 'VP calculator', () => openItemCalc(context, it, 'need')),
+              act(Icons.tune, 'RP calculator', upgradable ? () => openItemCalc(context, it, 'rp') : null),
+              act(Icons.playlist_add, 'Add to plan', () {
+                final n = d.addToPlan([it.id]);
+                showAppToast(n == 0 ? 'Already in your buying plan' : 'Added to your buying plan');
+              }),
+              act(Icons.edit, custom != null ? 'My price ${fmt(custom)}' : 'Set my price', () async {
+                final v = await askText(context, title: 'YOUR PRICE (VP)', initial: custom == null ? '' : '$custom', hint: 'Empty = real price', number: true);
+                if (v == null) return;
+                d.setCustomPrice(it.id, v.trim().isEmpty ? null : num.tryParse(v.trim()));
+              }),
+            ]),
+            group('MORE', [
+              if (it.kind == 'skins')
+                act(Icons.compare_arrows, 'Compare', () async {
+                  final other = await pickItems(context, title: 'COMPARE WITH', kinds: const ['skins'], max: 2, weapon: it.weapon, already: {it.id});
+                  if (other != null && other.isNotEmpty && context.mounted) openCompare(context, [it.id, ...other]);
+                }),
+              if (bundle != null) act(Icons.inventory_2_outlined, 'Open bundle', () => openBundle(context, bundle.id)),
+              act(Icons.sticky_note_2_outlined, 'Note', () async {
+                final v = await askText(context, title: 'NOTE FOR ${it.name.toUpperCase()}', initial: d.noteFor(it.id));
+                if (v != null) d.setNote(it.id, v);
+              }),
+              act(Icons.copy_outlined, 'Copy name', () {
+                Clipboard.setData(ClipboardData(text: it.name));
+                showAppToast('Name copied');
+              }),
+              act(Icons.sell_outlined, 'Copy price', price == null ? null : () {
+                Clipboard.setData(ClipboardData(text: '${fmt(price)} VP'));
+                showAppToast('Price copied');
+              }),
+              act(Icons.ios_share, 'Share', () {
+                Clipboard.setData(ClipboardData(text: '${it.name}${it.edition.isEmpty ? '' : ' · ${it.edition}'} · ${priceLabel(d, it)}'));
+                showAppToast('Copied: paste it anywhere to share');
+              }),
+              act(Icons.checklist, 'Select more', () => Selection.instance.start(context, [it.id])),
+            ]),
+          ]),
+        ),
+      );
+    }),
+  );
+}
+
 /// The round shortcuts under the price: wishlist, VP calculator, RP calculator, Add to Custom.
 class _ActionRow extends StatelessWidget {
   const _ActionRow({required this.item, required this.price, this.chroma});
@@ -386,17 +513,7 @@ class _ActionRow extends StatelessWidget {
     final owned = d.owns(it.id);
     final wanted = d.wishlist.contains(it.id);
     final upgradable = it.kind == 'skins' && (it.levels.length > 1 || it.chromas.length > 1);
-    void calc(String mode) {
-      final book = PriceBook.instance;
-      final have = d.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
-      Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => Scaffold(
-          backgroundColor: VColors.bg,
-          appBar: AppBar(title: Text(mode == 'rp' ? 'RP FOR ${it.name.toUpperCase()}' : 'VP FOR ${it.name.toUpperCase()}')),
-          body: VpCalculator(initialMode: mode, initialNeed: mode == 'need' ? price : null, initialRp: mode == 'rp' ? (book.rpToMax(it, have: have) ?? 0) : null),
-        ),
-      ));
-    }
+    void calc(String mode) => openItemCalc(context, it, mode);
 
     Widget btn(IconData icon, String label, VoidCallback? onTap, {bool on = false}) => Expanded(
           child: InkWell(
@@ -431,6 +548,118 @@ class _ActionRow extends StatelessWidget {
         btn(Icons.tune, 'RP calculator', upgradable ? () => calc('rp') : null),
         btn(Icons.build, 'Add to Custom', () => showAddToCustom(context, it, chroma: chroma)),
       ]),
+    );
+  }
+}
+
+/// "In my stores": how often you were offered this item (daily store, Night
+/// Market, featured bundles), when last, and the lowest price you saw.
+class _InMyStores extends StatefulWidget {
+  const _InMyStores({required this.item});
+  final Item item;
+  @override
+  State<_InMyStores> createState() => _InMyStoresState();
+}
+
+class _InMyStoresState extends State<_InMyStores> {
+  bool all = false;
+
+  static const _m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static String _day(Sighting x, {bool year = false}) => '${_m[x.day.month - 1]} ${x.day.day}${year ? ', ${x.day.year}' : ''}';
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([ShopHistory.instance, BundleBook.instance]),
+      builder: (context, _) {
+        final s = AppScope.of(context);
+        final riot = s.data.isRiotProfile ? s.riot.active : null;
+        if (riot != null) ShopHistory.instance.load(riot.puuid);
+        BundleBook.instance.load();
+        final x = storeSightings(s.data, s.catalog, widget.item, puuid: riot?.puuid);
+        final recent = x.within(90);
+        final low = x.lowest;
+        Widget tile(IconData icon, Color c, String value, String label) => Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: VColors.raised, borderRadius: BorderRadius.circular(16)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon, color: c, size: 24),
+                  const SizedBox(height: 12),
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: VText.d(22, weight: FontWeight.w900))),
+                  const SizedBox(height: 4),
+                  Text(label, style: VText.b(12, color: VColors.muted)),
+                ]),
+              ),
+            );
+        String where(Sighting y) => switch (y.where) {
+              'night' => 'NIGHT MARKET',
+              'bundle' => 'BUNDLE${y.bundle == null ? '' : ' · ${s.catalog.item(y.bundle!).name.toUpperCase()}'}',
+              _ => 'DAILY STORE',
+            };
+        Color whereColor(String w) => switch (w) { 'night' => VColors.violet, 'bundle' => VColors.gold, _ => VColors.red };
+        final shown = all ? x.all : x.all.take(5).toList();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('In my stores', style: VText.b(17, weight: FontWeight.w700, color: VColors.muted)),
+          const SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            tile(Icons.storefront_outlined, VColors.red, '${recent.length} time${recent.length == 1 ? '' : 's'}', 'Seen in 90 days'),
+            const SizedBox(width: 8),
+            tile(Icons.calendar_today_outlined, const Color(0xFF4AA3DF), x.last == null ? 'Never' : _day(x.last!), 'Last seen'),
+            const SizedBox(width: 8),
+            tile(Icons.track_changes, VColors.gold, low == null ? '—' : '${fmt(low.price!)} VP', 'Lowest price'),
+          ]),
+          if (x.all.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Muted(riot == null && s.data.storeChecks.isEmpty
+                  ? 'Not seen yet. VALOWISH records your daily store, Night Market and bundles each time you open your store with a Riot account (or record it in Daily Store Check).'
+                  : 'Not in your daily store, Night Market or bundles since VALOWISH started recording them.', size: 11),
+            )
+          else ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final w in const [('daily', 'DAILY STORE'), ('night', 'NIGHT MARKET'), ('bundle', 'BUNDLES')])
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(border: Border.all(color: whereColor(w.$1).withValues(alpha: 0.5))),
+                  child: Text('${w.$2} · ${x.count(w.$1)}', style: VText.m(10, color: VColors.text)),
+                ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(border: Border.all(color: VColors.line)),
+                child: Text('FIRST SEEN ${_day(x.first!, year: true).toUpperCase()}', style: VText.m(10, color: VColors.text)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            for (final y in shown)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
+                decoration: BoxDecoration(color: VColors.panel, border: Border(left: BorderSide(color: whereColor(y.where), width: 3))),
+                child: Row(children: [
+                  const SizedBox(width: 10),
+                  SizedBox(width: 92, child: Text(_day(y, year: true).toUpperCase(), style: VText.m(10, color: VColors.text))),
+                  Expanded(child: Text(where(y), style: VText.d(14, weight: FontWeight.w800, color: whereColor(y.where)))),
+                  if (y.was != null && y.price != null && y.was! > y.price!) ...[
+                    Text(fmt(y.was!), style: VText.m(10).copyWith(decoration: TextDecoration.lineThrough)),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(y.price == null ? '—' : '${fmt(y.price!)} VP', style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
+                  if (y.off != null) Padding(padding: const EdgeInsets.only(left: 6), child: Text('−${y.off}%', style: VText.m(10, color: VColors.green))),
+                ]),
+              ),
+            if (x.all.length > 5)
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(() => all = !all),
+                  icon: Icon(all ? Icons.expand_less : Icons.expand_more),
+                  label: Text(all ? 'SHOW LESS' : 'SHOW ALL ${x.all.length}'),
+                ),
+              ),
+          ],
+        ]);
+      },
     );
   }
 }
