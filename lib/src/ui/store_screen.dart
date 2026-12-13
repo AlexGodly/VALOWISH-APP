@@ -91,6 +91,10 @@ class _StoreScreenState extends State<StoreScreen> {
                 sp.set(strategy: !sp.strategy);
               } else if (v == 11) {
                 sp.set(badges: !sp.badges);
+              } else if (v == 12) {
+                StorePrefs.instance.put('rate.daily', !StorePrefs.instance.on('rate.daily'));
+              } else if (v == 13) {
+                StorePrefs.instance.put('wish.daily', !StorePrefs.instance.on('wish.daily'));
               } else if (v == 3) {
                 openStoreExperience(context);
               } else {
@@ -101,6 +105,8 @@ class _StoreScreenState extends State<StoreScreen> {
             itemBuilder: (_) => [
               CheckedPopupMenuItem(value: 10, checked: sp.strategy, child: const Text('Strategy')),
               CheckedPopupMenuItem(value: 11, checked: sp.badges, enabled: sp.strategy, child: const Text('Badges on offers')),
+              CheckedPopupMenuItem(value: 12, checked: StorePrefs.instance.on('rate.daily'), enabled: StorePrefs.instance.on('rate.show') && StorePrefs.instance.on('rate.cards'), child: const Text('Ratings on offers')),
+              CheckedPopupMenuItem(value: 13, checked: StorePrefs.instance.on('wish.daily'), child: const Text('Wished items')),
               const PopupMenuDivider(),
               if (sp.strategy)
                 PopupMenuItem(value: 0, child: ListTile(dense: true, leading: const Icon(Icons.tune), title: const Text('Purchase rules'),
@@ -340,7 +346,7 @@ class _Slot extends StatelessWidget {
     final sp = StorePrefs.instance;
     final owned = d.owns(id);
     final wished = d.wishlist.contains(id);
-    final highlight = (wished || d.priority.contains(id)) && sp.on('wish.highlight');
+    final highlight = (wished || d.priority.contains(id)) && sp.on('wish.highlight') && sp.on('wish.daily');
     Widget act(IconData icon, String tip, VoidCallback onTap, {Color? color}) => IconButton(
           tooltip: tip,
           visualDensity: VisualDensity.compact,
@@ -358,7 +364,7 @@ class _Slot extends StatelessWidget {
         onTap: () => showSkin(context, id),
         footer: Row(children: [
           Expanded(child: EditionChip(it, size: 10)),
-          RatingBadge(id),
+          RatingBadge(id, scope: 'daily'),
           SizedBox(
             width: 30,
             height: 30,
@@ -403,7 +409,6 @@ class _Slot extends StatelessWidget {
       onTap: () => showSkin(context, id),
       footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
        if (sp.on('wish.lastSeen')) _SeenLine(id: id),
-       Align(alignment: Alignment.centerLeft, child: RatingBadge(id)),
        // Edition with its icon and full name on its own line, so it never gets cut off.
        Row(children: [
         EditionChip(it, size: 11),
@@ -412,6 +417,7 @@ class _Slot extends StatelessWidget {
        ]),
        // Fixed height so every card keeps the same size, with or without buttons.
        SizedBox(height: 40, child: Row(children: [
+        RatingBadge(id, scope: 'daily'),
         const Spacer(),
         if (!owned) ...[
           act(wished ? Icons.favorite : Icons.favorite_border, wished ? 'Remove from wishlist' : 'Add to wishlist', () => d.toggle('wishlist', id),

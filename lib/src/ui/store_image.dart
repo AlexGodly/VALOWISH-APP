@@ -14,6 +14,7 @@ import 'package:super_clipboard/super_clipboard.dart';
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
+import '../data/ratings.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
 import 'cosmetics.dart';
@@ -225,6 +226,7 @@ class ImageOptions extends StatelessWidget {
             chip('img.price', 'Price'),
             chip('img.edition', 'Edition'),
             chip('img.wish', 'Wishlisted'),
+            chip('img.rating', 'Ratings'),
             chip('img.rank', 'Priority rank'),
             chip('img.badge', 'Strategy badge'),
             chip('img.total', 'Total VP'),
@@ -301,6 +303,7 @@ class StoreImageCard extends StatelessWidget {
     final sections = _sectionsFor(s, kind);
     final single = sections.length == 1 ? sections.first : null;
     final who = riotLive(s) ? s.riot.active!.riotId : d.profileName;
+    if (p.on('img.rating')) Ratings.instance.load();
     final ratio = switch (p.get<String>('img.ratio')) { '9:16' => 9 / 16, '1:1' => 1.0, '16:9' => 16 / 9, _ => 4 / 5 };
     const width = 1080.0;
     final height = width / ratio;
@@ -346,6 +349,11 @@ class StoreImageCard extends StatelessWidget {
             if (recs[o.id] != null) ...[Badge2(recs[o.id]!.label, Color(recs[o.id]!.color)), const SizedBox(width: 8)],
             if (p.on('img.rank') && rank[o.id] != null) Text('#${rank[o.id]}', style: VText.d(big ? 28 : small ? 14 : 20, color: VColors.gold)),
             if (p.on('img.wish') && wanted) ...[const SizedBox(width: 6), Icon(Icons.favorite, color: VColors.red, size: big ? 34 : small ? 16 : 24)],
+            if ((p.on('img.rating') ? Ratings.instance.of(o.id) : null) case final r? when r.count > 0) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.star_rounded, color: VColors.gold, size: big ? 30 : small ? 14 : 20),
+              Text(r.average.toStringAsFixed(1), style: VText.d(big ? 24 : small ? 12 : 18, color: VColors.gold, weight: FontWeight.w800)),
+            ],
             if (o.off != null) ...[const SizedBox(width: 6), Text('−${o.off}%', style: VText.d(big ? 28 : small ? 14 : 20, color: VColors.violet))],
           ]),
           Expanded(child: Padding(padding: EdgeInsets.symmetric(vertical: small ? 4 : 10), child: Center(child: Art(it, height: h * 0.42)))),

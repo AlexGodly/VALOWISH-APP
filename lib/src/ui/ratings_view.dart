@@ -25,14 +25,17 @@ class Stars extends StatelessWidget {
 
 /// "★ 4.2 (12)" on a store card, when rated and switched on.
 class RatingBadge extends StatelessWidget {
-  const RatingBadge(this.id, {super.key});
+  const RatingBadge(this.id, {super.key, this.scope});
   final String id;
+  /// daily · night · accessories: shown only when that store's switch is on.
+  final String? scope;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([Ratings.instance, StorePrefs.instance]),
         builder: (context, _) {
           final p = StorePrefs.instance;
           if (!p.on('rate.show') || !p.on('rate.cards')) return const SizedBox.shrink();
+          if (scope != null && !p.on('rate.$scope')) return const SizedBox.shrink();
           Ratings.instance.load();
           final r = Ratings.instance.of(id);
           if (r == null || r.count == 0) return const SizedBox.shrink();
