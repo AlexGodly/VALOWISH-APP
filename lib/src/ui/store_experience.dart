@@ -152,7 +152,6 @@ class StoreExperienceScreen extends StatelessWidget {
             sw('wish.accessories', 'Wished items in accessories', icon: Icons.style_outlined, enabled: p.on('wish.highlight')),
             sw('wish.lastSeen', 'Show how often an offer was in your store', icon: Icons.history, sub: 'From your Shop History: seen N times, last time.'),
             sw('wish.daysWaited', 'Show days waited', icon: Icons.hourglass_bottom, sub: 'How long ago you wished for an offer.'),
-            sw('wish.askBought', 'Ask if I bought it', icon: Icons.help_outline, sub: 'When a wished skin leaves your store, VALOWISH asks once whether you bought it.'),
             head('RATINGS'),
             sw('rate.show', 'Show ratings and reviews', icon: Icons.star_outline, sub: 'Community ratings on skin pages. Rating needs a VALOWISH account.'),
             sw('rate.cards', 'Ratings on store cards', icon: Icons.star_half, enabled: p.on('rate.show')),

@@ -119,7 +119,6 @@ class _StoreScreenState extends State<StoreScreen> {
         ]),
         const SizedBox(height: 6),
         const RiotStorePanel(),
-        const AskBoughtHook(),
         if (_revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id))) const RevealTip(),
         // Offers and their total on their own line, so nothing covers them.
         Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -475,55 +474,6 @@ int? wishedDays(AppData d, String id) {
     }
   }
   return null;
-}
-
-/// When a wished skin from yesterday's store has left it, ask once whether you
-/// bought it (Store Experience: "Ask if I bought it").
-class AskBoughtHook extends StatefulWidget {
-  const AskBoughtHook({super.key});
-  @override
-  State<AskBoughtHook> createState() => _AskBoughtHookState();
-}
-
-class _AskBoughtHookState extends State<AskBoughtHook> {
-  static String _askedFor = '';
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
-  }
-
-  Future<void> _check() async {
-    if (!mounted || !StorePrefs.instance.on('wish.askBought')) return;
-    final s = AppScope.of(context);
-    final a = s.data.isRiotProfile ? s.riot.active : null;
-    if (a == null || s.riot.store == null) return;
-    final today = todayUtc();
-    final key = '${a.puuid}:$today';
-    if (_askedFor == key) return;
-    _askedFor = key;
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getString('valowish_ask_bought') == key) return;
-    await ShopHistory.instance.load(a.puuid);
-    final days = ShopHistory.instance.days(a.puuid).where((x) => x.date.compareTo(today) < 0).toList();
-    if (days.isEmpty) return;
-    final now = s.data.storeSlots.toSet();
-    final gone = [for (final id in days.first.daily) if (s.data.wishlist.contains(id) && !s.data.owns(id) && !now.contains(id)) id];
-    await prefs.setString('valowish_ask_bought', key);
-    if (gone.isEmpty || !mounted) return;
-    for (final id in gone) {
-      final it = s.catalog.item(id);
-      if (!mounted) return;
-      final bought = await confirm(context, title: 'DID YOU BUY ${it.name.toUpperCase()}?', message: 'It was in your store and has left it. If you bought it, VALOWISH marks it owned and records the purchase.', ok: 'I BOUGHT IT');
-      if (bought) {
-        final price = priceOf(s.data, it) ?? 0;
-        s.data.confirmPurchase(id, it.name, price, storeDate: days.first.date, recsBefore: const {});
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// First time the store opens face down: where to change it.

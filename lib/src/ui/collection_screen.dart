@@ -291,7 +291,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
         if (tab == 'weapons')
           ...weaponsWishlistSlivers(context)
         else if (tab == 'owned' && vaultLook && items.isNotEmpty)
-          ...vaultLookSlivers(context, items, '')
+          ...vaultLookSlivers(context, items, '', mode: prefs.mode, columns: prefs.columns)
         else if (tab == 'extras' && extraKind == 'playertitles' && items.isNotEmpty)
           SliverList.builder(itemCount: items.length, itemBuilder: (c, i) => CosmeticRow(item: items[i], onTap: () => openSkin(context, items[i].id)))
         else if (reorder)

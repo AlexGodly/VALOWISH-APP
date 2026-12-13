@@ -10,6 +10,7 @@ import '../platform/crash_log.dart';
 import '../platform/updater.dart';
 
 import 'battlepass_screen.dart';
+import 'refresh.dart';
 import 'wordmark.dart';
 import 'collection_screen.dart';
 import 'discover_screen.dart';
@@ -203,7 +204,20 @@ class _HomeShellState extends State<HomeShell> {
           },
           // Pages you aren't looking at stay alive but stop animating.
           child: IndexedStack(index: index, children: [
-            for (final (i, p) in _pages.indexed) TickerMode(enabled: i == index, child: p),
+            for (final (i, p) in _pages.indexed)
+              TickerMode(
+                enabled: i == index,
+                // Pull down on any page to reload what it shows (Live and the Battle Pass have their own).
+                child: i == 1 || i == 2
+                    ? p
+                    : RefreshIndicator(
+                        color: VColors.red,
+                        backgroundColor: VColors.panel,
+                        notificationPredicate: (n) => n.metrics.axis == Axis.vertical && n.depth <= 3,
+                        onRefresh: () => refreshEverything(context, page: i),
+                        child: p,
+                      ),
+              ),
           ]),
         ),
       ),
