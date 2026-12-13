@@ -618,7 +618,7 @@ class _LoadoutsScreenState extends State<LoadoutsScreen> {
                                 );
                               }),
                             ])),
-                            if (it != null) ...
+                            if (it != null) ...[
                               Text(d.owns(it.id) ? 'OWNED' : priceLabel(d, it), style: VText.m(10, color: d.owns(it.id) ? VColors.green : VColors.gold)),
                               IconButton(
                                 tooltip: 'Back to default',
