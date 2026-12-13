@@ -17,6 +17,7 @@ import 'cosmetics.dart';
 import 'net_image.dart';
 import 'skin_page.dart';
 import 'item_sorting.dart';
+import 'loadout_tools.dart' show presetToLoadout;
 import 'rate_queue.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -25,7 +26,7 @@ void openMyGear(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGearScreen(), settings: const RouteSettings(name: 'My Gear')));
 
 /// Spray wheel slots in the game's order (top, right, bottom, left).
-const _kSpraySlots = [
+const kSpraySlots = [
   '0814b2fe-4512-60a4-5288-1fbdcec6ca48',
   '04af080a-4071-487b-61c0-5b9c0cfaac74',
   '5863985e-43ac-b05d-cb2d-139e72970014',
@@ -51,7 +52,7 @@ List<_Expr> _expressions(Map lo) {
     }
   }
   out.sort((a, b) {
-    final ia = _kSpraySlots.indexOf(a.slot), ib = _kSpraySlots.indexOf(b.slot);
+    final ia = kSpraySlots.indexOf(a.slot), ib = kSpraySlots.indexOf(b.slot);
     return (ia < 0 ? 9 : ia).compareTo(ib < 0 ? 9 : ib);
   });
   return out;
@@ -677,6 +678,9 @@ class _PresetsState extends State<_Presets> {
                     final made = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => PresetEditor(preset: p)));
                     if (made == null) return;
                     setGearPresets(s, [for (final x in gearPresets(s)) x['id'] == p['id'] ? made : x]);
+                  } else if (v == 'toloadout') {
+                    s.data.setRecords('loadouts', [...s.data.records('loadouts'), presetToLoadout(s, p)], 'Loadout made from a preset');
+                    if (context.mounted) toast(context, '"${p['name']}" added to Loadouts');
                   } else if (v == 'duplicate') {
                     setGearPresets(s, [...all, {...p, 'id': uid(), 'name': '${p['name']} copy', 'at': DateTime.now().toUtc().toIso8601String()}]);
                   } else if (v == 'rename') {
@@ -693,6 +697,7 @@ class _PresetsState extends State<_Presets> {
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'edit', child: Text('Edit without equipping')),
                   PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+                  PopupMenuItem(value: 'toloadout', child: Text('Send to Loadouts')),
                   PopupMenuItem(value: 'rename', child: Text('Rename')),
                   PopupMenuItem(value: 'update', child: Text('Replace with what\'s equipped')),
                   PopupMenuItem(value: 'delete', child: Text('Delete')),
@@ -875,18 +880,18 @@ class _PresetEditorState extends State<PresetEditor> {
         const SizedBox(height: 14),
         Text('// SPRAYS AND FLEX', style: VText.m(11, color: VColors.red)),
         const SizedBox(height: 6),
-        if (sprays.length < _kSpraySlots.length)
+        if (sprays.length < kSpraySlots.length)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: () {
                 final used = {for (final e in sprays) '${e['slot']}'};
-                final free = _kSpraySlots.firstWhere((x) => !used.contains(x), orElse: () => '');
+                final free = kSpraySlots.firstWhere((x) => !used.contains(x), orElse: () => '');
                 if (free.isEmpty) return;
                 setState(() => (p['sprays'] as List).add(<String, dynamic>{'slot': free, 'asset': '', 'kind': 'sprays'}));
               },
               icon: const Icon(Icons.add, size: 18),
-              label: Text('ADD A SPRAY SLOT (${sprays.length}/${_kSpraySlots.length})'),
+              label: Text('ADD A SPRAY SLOT (${sprays.length}/${kSpraySlots.length})'),
             ),
           ),
         for (var i = 0; i < sprays.length; i++)

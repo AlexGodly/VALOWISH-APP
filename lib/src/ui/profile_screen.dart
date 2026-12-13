@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../data/catalog.dart' show editionNamed;
+import '../data/bridge.dart' show priceOf;
+import '../data/catalog.dart';
 import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
 import 'profiles.dart';
@@ -39,7 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('servers', 'SERVER STATUS', Icons.dns_outlined),
       ];
       final Widget body = switch (tab) {
-        'purchases' => const _PurchasesTab(),
+        'purchases' => const PurchasesView(),
         'accounts' => const _AccountsTab(),
         'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
         'matches' => const MyInfoTab(matches: true),
@@ -98,14 +99,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 
 /// Purchases: the ones VALOWISH saw on your Riot account plus the ones you recorded.
-class _PurchasesTab extends StatefulWidget {
-  const _PurchasesTab();
-  @override
-  State<_PurchasesTab> createState() => _PurchasesTabState();
+/// Which store a purchase came from: daily, accessories, night, bundles or other.
+String purchaseStoreOf(Map r, Item it) {
+  final src = '${r['source'] ?? ''}';
+  if (src == 'night' || src == 'accessories') return src;
+  if (src == 'bundle' || src == 'bundles' || it.kind == 'bundles') return 'bundles';
+  if (src == 'daily' || '${r['storeDate'] ?? ''}'.isNotEmpty) return 'daily';
+  return 'other';
 }
 
-class _PurchasesTabState extends State<_PurchasesTab> {
+const kPurchaseStores = [
+  ('all', 'ALL', Icons.receipt_long_outlined, VColors.text),
+  ('daily', 'DAILY STORE', Icons.storefront, VColors.red),
+  ('accessories', 'ACCESSORIES', Icons.style_outlined, VColors.gold),
+  ('night', 'NIGHT MARKET', Icons.nightlight_round, VColors.violet),
+  ('bundles', 'BUNDLES', Icons.inventory_2_outlined, Color(0xFF4AA3DF)),
+  ('other', 'OTHER', Icons.more_horiz, VColors.muted),
+];
+
+/// Purchase history: Profile → Purchases and Store → Purchases.
+class PurchasesView extends StatefulWidget {
+  const PurchasesView({super.key, this.initialStore = 'all'});
+  final String initialStore;
+  @override
+  State<PurchasesView> createState() => _PurchasesViewState();
+}
+
+class _PurchasesViewState extends State<PurchasesView> {
   bool _checked = false;
+  late String store = widget.initialStore;
   String q = '', source = 'all', period = 'all', sort = 'newest';
   final Set<String> kinds = {}, editions = {};
   bool byMonth = true;
@@ -137,8 +159,10 @@ class _PurchasesTabState extends State<_PurchasesTab> {
     final query = q.toLowerCase();
     final shown = rows.where((x) {
       final it = s.catalog.item('${x.r['itemId']}');
+      if (store != 'all' && purchaseStoreOf(x.r, it) != store) return false;
       if (source == 'riot' && !x.fromRiot) return false;
-      if (source == 'recorded' && x.fromRiot) return false;
+      if (source == 'recorded' && (x.fromRiot || x.r['logged'] == true)) return false;
+      if (source == 'logged' && x.r['logged'] != true) return false;
       if (kinds.isNotEmpty && !kinds.contains(it.kind)) return false;
       if (editions.isNotEmpty && !editions.contains(it.editionInfo?.name ?? '')) return false;
       final dt = x.date.toLocal();
@@ -164,8 +188,9 @@ class _PurchasesTabState extends State<_PurchasesTab> {
         shown.sort((a, b) => (s.catalog.item('${b.r['itemId']}').editionInfo?.rank ?? -1).compareTo(s.catalog.item('${a.r['itemId']}').editionInfo?.rank ?? -1));
     }
     num spent = 0, kc = 0;
+    num logged = 0;
     for (final x in shown) {
-      if (x.r['logged'] == true) continue;
+      if (x.r['logged'] == true && x.r['currency'] != 'kc') logged += (x.r['price'] as num?) ?? 0;
       if (x.r['currency'] == 'kc') {
         kc += (x.r['price'] as num?) ?? 0;
       } else {
@@ -176,7 +201,7 @@ class _PurchasesTabState extends State<_PurchasesTab> {
     final kindsHere = {for (final x in rows) s.catalog.item('${x.r['itemId']}').kind}.where((k) => k.isNotEmpty).toList();
     final editionsHere = {for (final x in rows) s.catalog.item('${x.r['itemId']}').editionInfo?.name}.whereType<String>().toList()
       ..sort((a, b) => (editionNamed(a)?.rank ?? 0).compareTo(editionNamed(b)?.rank ?? 0));
-    final filtered = source != 'all' || period != 'all' || kinds.isNotEmpty || editions.isNotEmpty || q.isNotEmpty;
+    final filtered = store != 'all' || source != 'all' || period != 'all' || kinds.isNotEmpty || editions.isNotEmpty || q.isNotEmpty;
     Widget chip(String label, bool on, VoidCallback tap) => Padding(
           padding: const EdgeInsets.only(right: 6, bottom: 6),
           child: FilterChip(label: Text(label), selected: on, showCheckmark: false, onSelected: (_) => setState(tap)),
@@ -187,7 +212,7 @@ class _PurchasesTabState extends State<_PurchasesTab> {
       final m = '${x.date.toLocal().year}-${x.date.toLocal().month.toString().padLeft(2, '0')}';
       if (byMonth && (sort == 'newest' || sort == 'oldest') && m != month) {
         month = m;
-        final inMonth = shown.where((y) => '${y.date.toLocal().year}-${y.date.toLocal().month.toString().padLeft(2, '0')}' == m && y.r['currency'] != 'kc' && y.r['logged'] != true);
+        final inMonth = shown.where((y) => '${y.date.toLocal().year}-${y.date.toLocal().month.toString().padLeft(2, '0')}' == m && y.r['currency'] != 'kc');
         list.add(Padding(
           padding: const EdgeInsets.fromLTRB(2, 10, 2, 6),
           child: Row(children: [
@@ -198,19 +223,91 @@ class _PurchasesTabState extends State<_PurchasesTab> {
       }
       list.add(Padding(padding: const EdgeInsets.only(bottom: 6), child: _PurchaseRow(r: x.r, fromRiot: x.fromRiot, date: x.date)));
     }
+    // Per store: count and VP, over every purchase (not just the filtered ones).
+    final perStore = <String, (int, num)>{};
+    for (final x in rows) {
+      final k = purchaseStoreOf(x.r, s.catalog.item('${x.r['itemId']}'));
+      final vp = x.r['currency'] == 'kc' ? 0 : ((x.r['price'] as num?) ?? 0);
+      for (final key in ['all', k]) {
+        final c = perStore[key] ?? (0, 0);
+        perStore[key] = (c.$1 + 1, c.$2 + vp);
+      }
+    }
+    num thisMonth = 0;
+    for (final x in rows) {
+      final dt = x.date.toLocal();
+      if (dt.year == now.year && dt.month == now.month && x.r['currency'] != 'kc') thisMonth += (x.r['price'] as num?) ?? 0;
+    }
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    Widget storeTile((String, String, IconData, Color) k) {
+      final on = store == k.$1;
+      final c = perStore[k.$1] ?? (0, 0);
+      return InkWell(
+        onTap: () => setState(() => store = k.$1),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          decoration: ShapeDecoration(
+            color: on ? k.$4.withValues(alpha: 0.16) : VColors.panel,
+            shape: cutShape(cut: 9, side: BorderSide(color: on ? k.$4 : VColors.line, width: on ? 1.5 : 1)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Icon(k.$3, size: 16, color: on ? k.$4 : VColors.muted),
+              const SizedBox(width: 6),
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                  child: Text(k.$2, style: VText.d(13, weight: FontWeight.w900, color: on ? VColors.text : VColors.muted)))),
+            ]),
+            const SizedBox(height: 4),
+            Text('${c.$1} · ${fmt(c.$2)} VP', style: VText.m(9, color: on ? k.$4 : VColors.muted)),
+          ]),
+        ),
+      );
+    }
+
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
       Row(children: [
+        Text('// ', style: VText.m(11, color: VColors.red)),
         Expanded(child: Text('PURCHASE HISTORY', style: VText.d(24, weight: FontWeight.w900))),
         if (riot != null)
           s.riot.extrasBusy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : IconButton(tooltip: 'Check my Riot account', icon: const Icon(Icons.refresh, color: VColors.muted), onPressed: () => s.riot.checkPurchases(s.catalog)),
       ]),
-      Text(
-        '${shown.length}${filtered ? ' OF ${rows.length}' : ''} PURCHASE${shown.length == 1 ? '' : 'S'}'
-        '${spent > 0 ? ' · ${vpText(spent)} SPENT' : ''}${kc > 0 ? ' · ${fmt(kc)} KC' : ''}'
-        '${shown.isNotEmpty && spent > 0 ? ' · ${vpText((spent / shown.where((x) => x.r['currency'] != 'kc').length.clamp(1, 1 << 30)).round())} AVERAGE' : ''}',
-        style: VText.m(10),
+      const SizedBox(height: 6),
+      // Totals: logged purchases count too.
+      Row(children: [
+        Expanded(child: StatTile(vpText(spent), filtered ? 'SPENT · SHOWN' : 'SPENT IN TOTAL', color: VColors.gold)),
+        const SizedBox(width: 6),
+        Expanded(child: StatTile('${shown.length}', filtered ? 'OF ${rows.length} PURCHASES' : 'PURCHASES')),
+        const SizedBox(width: 6),
+        Expanded(child: StatTile(vpText(thisMonth), 'THIS MONTH')),
+        if (wide) ...[
+          const SizedBox(width: 6),
+          Expanded(child: StatTile(spent > 0 ? vpText((spent / shown.where((x) => x.r['currency'] != 'kc').length.clamp(1, 1 << 30)).round()) : '—', 'AVERAGE')),
+          if (kc > 0) ...[const SizedBox(width: 6), Expanded(child: StatTile('${fmt(kc)} KC', 'KINGDOM CREDITS'))],
+        ],
+      ]),
+      if (logged > 0 || (!wide && kc > 0))
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text([if (logged > 0) '${vpText(logged)} OF IT LOGGED BY HAND', if (!wide && kc > 0) '${fmt(kc)} KC'].join(' · '), style: VText.m(9)),
+        ),
+      const SizedBox(height: 10),
+      GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: wide ? 6 : 3,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: wide ? 2.6 : 2.1,
+        children: [for (final k in kPurchaseStores) storeTile(k)],
+      ),
+      const SizedBox(height: 8),
+      FilledButton.icon(
+        onPressed: () => logPurchaseDialog(context),
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('LOG A PURCHASE'),
       ),
       const SizedBox(height: 8),
       if (riot != null)
@@ -263,6 +360,7 @@ class _PurchasesTabState extends State<_PurchasesTab> {
           chip('All sources', source == 'all', () => source = 'all'),
           chip('From Riot', source == 'riot', () => source = 'riot'),
           chip('Recorded', source == 'recorded', () => source = 'recorded'),
+          chip('Logged by hand', source == 'logged', () => source = 'logged'),
           for (final k in kindsHere) chip(kKindNames[k] ?? k, kinds.contains(k), () => kinds.contains(k) ? kinds.remove(k) : kinds.add(k)),
           for (final e in editionsHere) chip(e, editions.contains(e), () => editions.contains(e) ? editions.remove(e) : editions.add(e)),
           chip('Group by month', byMonth, () => byMonth = !byMonth),
@@ -271,6 +369,7 @@ class _PurchasesTabState extends State<_PurchasesTab> {
               avatar: const Icon(Icons.close, size: 14),
               label: const Text('Clear'),
               onPressed: () => setState(() {
+                store = 'all';
                 source = 'all';
                 period = 'all';
                 kinds.clear();
@@ -279,7 +378,7 @@ class _PurchasesTabState extends State<_PurchasesTab> {
             ),
         ]),
       ],
-      if (rows.isEmpty) const Muted('No purchases yet.') else if (shown.isEmpty) const Muted('No purchases match these filters.'),
+      if (rows.isEmpty) const Muted('No purchases yet. LOG A PURCHASE adds ones VALOWISH didn\'t record.') else if (shown.isEmpty) const Muted('No purchases match these filters.'),
       ...list,
     ]);
   }
@@ -313,14 +412,19 @@ class _PurchaseRow extends StatelessWidget {
           Text('${r['name'] ?? it.name}', style: const TextStyle(fontWeight: FontWeight.w800), maxLines: 2, overflow: TextOverflow.ellipsis),
           Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             EditionChip(it, size: 9),
-            Text(fromRiot ? 'FROM RIOT ACCOUNT' : 'RECORDED', style: VText.m(8, color: fromRiot ? VColors.green : VColors.muted)),
+            Text(fromRiot ? 'FROM RIOT ACCOUNT' : r['manual'] == true ? 'LOGGED BY HAND' : r['logged'] == true ? 'LOGGED' : 'RECORDED',
+                style: VText.m(8, color: fromRiot ? VColors.green : r['logged'] == true ? VColors.gold : VColors.muted)),
+            Builder(builder: (_) {
+              final st = kPurchaseStores.firstWhere((k) => k.$1 == purchaseStoreOf(r, it));
+              return st.$1 == 'other' ? const SizedBox.shrink() : Text(st.$2, style: VText.m(8, color: st.$4));
+            }),
           ]),
           Muted([
             date.toLocal().toString().substring(0, 10),
             if (price != null) r['currency'] == 'kc' ? '${fmt(price)} KC' : vpText(price),
             if ('${r['from'] ?? ''}'.isNotEmpty) '${r['from']}',
             if ('${r['storeDate'] ?? ''}'.isNotEmpty) 'from store ${r['storeDate']}',
-            if (r['logged'] == true) 'logged (VP unchanged)',
+            if (r['logged'] == true) 'VP unchanged',
             if (!fromRiot && !d.owns(r['itemId'])) 'no longer in Locker',
           ].join(' · '), size: 11),
         ])),
@@ -663,4 +767,65 @@ class LinkedRiotAccounts extends StatelessWidget {
         const Muted('Not logged in: these are saved on this device only. Log in above to keep them in the cloud.', size: 11),
     ]);
   }
+}
+
+
+/// Logs a purchase VALOWISH didn't record: any item, date, price and store.
+Future<void> logPurchaseDialog(BuildContext context) async {
+  final s = AppScope.of(context);
+  final id = await pickSkin(context, title: 'WHAT DID YOU BUY?', kinds: const ['skins', 'bundles', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex']);
+  if (id == null || !context.mounted) return;
+  final it = s.catalog.item(id);
+  final price = TextEditingController(text: '${priceOf(s.data, it) ?? ''}');
+  var date = DateTime.now();
+  var where = it.kind == 'bundles' ? 'bundles' : it.kind == 'skins' ? 'daily' : 'accessories';
+  var kc = false, locker = !s.data.owns(id);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(builder: (c, set) => AlertDialog(
+      title: Text('LOG ${it.name.toUpperCase()}'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: 70, child: Art(it, height: 66)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: TextField(controller: price, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: kc ? 'Kingdom Credits' : 'VP paid'))),
+          const SizedBox(width: 8),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [ButtonSegment(value: false, label: Text('VP')), ButtonSegment(value: true, label: Text('KC'))],
+            selected: {kc},
+            onSelectionChanged: (v) => set(() => kc = v.first),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.event, size: 18),
+          label: Text('BOUGHT ON ${date.toString().substring(0, 10)}'),
+          onPressed: () async {
+            final d = await showDatePicker(context: c, initialDate: date, firstDate: DateTime(2020, 6), lastDate: DateTime.now());
+            if (d != null) set(() => date = d);
+          },
+        ),
+        const SizedBox(height: 10),
+        Text('WHERE FROM', style: VText.m(10)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final k in kPurchaseStores.skip(1))
+            ChoiceChip(label: Text(k.$2), selected: where == k.$1, showCheckmark: false, onSelected: (_) => set(() => where = k.$1)),
+        ]),
+        if (!s.data.owns(id))
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: const Text('Add it to my Locker'), value: locker, onChanged: (v) => set(() => locker = v)),
+        const Muted('Logged purchases count in your totals. Your VP balance stays as it is.', size: 11),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('LOG IT')),
+      ],
+    )),
+  );
+  final n = num.tryParse(price.text.replaceAll(RegExp(r'[,\s]'), '')) ?? 0;
+  price.dispose();
+  if (ok != true) return;
+  s.data.logPastPurchase(id, it.name, n, DateTime(date.year, date.month, date.day, 12), currency: kc ? 'kc' : 'vp', source: where == 'other' ? '' : where, addToLocker: locker);
+  if (context.mounted) toast(context, '${it.name} logged');
 }

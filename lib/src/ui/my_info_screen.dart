@@ -281,10 +281,11 @@ class _Ranks extends StatelessWidget {
     final r = rank;
     final cur = r == null ? null : s.content.rank(r.tier);
     final peak = r == null ? null : s.content.rank(r.peakTier);
-    Widget tile(String label, RankTier? t, {int? rr}) {
+    Widget tile(String label, RankTier? t, {int? rr, String? note}) {
       final c = t == null ? VColors.muted : Color(t.color);
       return Expanded(
         child: Container(
+          constraints: const BoxConstraints(minHeight: 96),
           padding: const EdgeInsets.all(12),
           decoration: ShapeDecoration(
             shape: cutShape(cut: 12, side: BorderSide(color: c.withValues(alpha: 0.55))),
@@ -299,13 +300,17 @@ class _Ranks extends StatelessWidget {
                   : const Icon(Icons.shield_outlined, size: 40, color: VColors.muted),
             ),
             const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(label, style: VText.m(9)),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(t == null ? (loading ? '…' : (r == null ? '—' : 'UNRANKED')) : t.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900, color: t == null ? VColors.text : c)),
               ),
+              if (note != null) ...[
+                const SizedBox(height: 4),
+                Text(note, style: VText.m(9, color: VColors.text)),
+              ],
               if (rr != null && t != null && r!.tier > 2) ...[
                 const SizedBox(height: 4),
                 ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: (rr / 100).clamp(0.0, 1.0), minHeight: 6, backgroundColor: VColors.line, color: c)),
@@ -318,11 +323,14 @@ class _Ranks extends StatelessWidget {
       );
     }
 
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      tile('CURRENT RANK', cur, rr: r?.rr),
-      const SizedBox(width: 8),
-      tile('PEAK RANK', peak),
-    ]);
+    // Both cards always the same size.
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        tile('CURRENT RANK', cur, rr: r?.rr),
+        const SizedBox(width: 8),
+        tile('PEAK RANK', peak, note: peak == null ? null : 'HIGHEST RANK REACHED'),
+      ]),
+    );
   }
 }
 
@@ -1164,9 +1172,9 @@ class _Team extends StatelessWidget {
           ]),
           const SizedBox(height: 4),
           Row(children: [
-            const Expanded(child: SizedBox()),
-            SizedBox(width: 70, child: Text('K / D / A', textAlign: TextAlign.right, style: VText.m(8))),
-            SizedBox(width: 44, child: Text('ACS', textAlign: TextAlign.right, style: VText.m(8))),
+            Expanded(child: Padding(padding: const EdgeInsets.only(left: 50), child: Text('PLAYER', style: VText.m(8)))),
+            for (final h in const ['K', 'D', 'A']) SizedBox(width: 28, child: Text(h, textAlign: TextAlign.center, style: VText.m(8))),
+            SizedBox(width: 40, child: Text('ACS', textAlign: TextAlign.right, style: VText.m(8))),
           ]),
           for (final p in players)
             InkWell(
@@ -1183,16 +1191,32 @@ class _Team extends StatelessWidget {
                   })),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Wrap(spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      Text(p.name.isEmpty ? 'Hidden player' : p.riotId, style: VText.b(13, weight: FontWeight.w600)),
-                      if (p.puuid == x.me) const Badge2('YOU', VColors.red, small: true),
-                      if (partyColor[p.party] != null) Badge2(stackName(x.match.parties[p.party]!.length), partyColor[p.party]!, small: true),
-                      if (p.puuid == x.matchMvp) const Badge2('MATCH MVP', VColors.gold, small: true)
-                      else if (p.puuid == x.teamMvp && mine) const Badge2('TEAM MVP', VColors.gold, small: true),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      // The whole Riot ID on one line: long names shrink instead of wrapping.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(p.name.isEmpty ? 'Hidden player' : p.riotId, maxLines: 1, softWrap: false, style: VText.b(13, weight: FontWeight.w600)),
+                      ),
+                      if (p.puuid == x.me || partyColor[p.party] != null || p.puuid == x.matchMvp || (p.puuid == x.teamMvp && mine))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Wrap(spacing: 4, runSpacing: 2, children: [
+                            if (p.puuid == x.me) const Badge2('YOU', VColors.red, small: true),
+                            if (partyColor[p.party] != null) Badge2(stackName(x.match.parties[p.party]!.length), partyColor[p.party]!, small: true),
+                            if (p.puuid == x.matchMvp) const Badge2('MATCH MVP', VColors.gold, small: true)
+                            else if (p.puuid == x.teamMvp && mine) const Badge2('TEAM MVP', VColors.gold, small: true),
+                          ]),
+                        ),
                     ]),
                   ),
-                  SizedBox(width: 70, child: Text('${p.kills}/${p.deaths}/${p.assists}', textAlign: TextAlign.right, style: VText.d(14, weight: FontWeight.w700))),
-                  SizedBox(width: 44, child: Text('${p.acs.round()}', textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
+                  for (final (i, v) in [p.kills, p.deaths, p.assists].indexed)
+                    SizedBox(
+                      width: 28,
+                      child: Text('$v', textAlign: TextAlign.center,
+                          style: VText.d(14, weight: FontWeight.w700, color: i == 1 ? VColors.muted : VColors.text)),
+                    ),
+                  SizedBox(width: 40, child: Text('${p.acs.round()}', textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
                 ]),
               ),
             ),

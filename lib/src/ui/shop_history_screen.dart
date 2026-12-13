@@ -152,30 +152,11 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
           Tab(icon: Icon(Icons.bar_chart, size: 18), text: 'STATISTICS'),
           Tab(icon: Icon(Icons.favorite_border, size: 18), text: 'WISH RECORDS'),
         ]);
-        final content = a == null
-            ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Store History is kept per Riot account. Switch to a Riot profile to see it.')))
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                // The four stores, VALORANT style, each with how many days it was recorded.
-                _StoreTypeTabs(
-                  selected: tab,
-                  counts: {
-                    'daily': days.where((d) => d.daily.isNotEmpty).length,
-                    'night': days.where((d) => d.night.isNotEmpty).length,
-                    'accessories': days.where((d) => d.accessories.isNotEmpty).length,
-                    'bundles': days.where((d) => d.bundles.isNotEmpty).length,
-                  },
-                  onSelect: (t) => setState(() => tab = t),
-                ),
-                if (tabs.index < 2) _filters(context),
-                Expanded(child: switch (tabs.index) {
-                  0 => _calendarTab(context, s, a.puuid, a.riotId),
-                  1 => _list(context, s, a.puuid),
-                  2 => ShopStatsView(puuid: a.puuid, riotId: a.riotId),
-                  _ => _records(context, s, a.puuid),
-                }),
-              ]);
-        if (widget.embedded) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Everything above the days scrolls away with them, so the page keeps
+        // the whole screen for what you scroll through (it comes back when you
+        // scroll up).
+        final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.embedded) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
               child: Row(children: [
@@ -185,9 +166,34 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
               ]),
             ),
             viewBar,
-            Expanded(child: content),
-          ]);
-        }
+          ],
+          if (a != null) ...[
+            _StoreTypeTabs(
+              selected: tab,
+              counts: {
+                'daily': days.where((d) => d.daily.isNotEmpty).length,
+                'night': days.where((d) => d.night.isNotEmpty).length,
+                'accessories': days.where((d) => d.accessories.isNotEmpty).length,
+                'bundles': days.where((d) => d.bundles.isNotEmpty).length,
+              },
+              onSelect: (t) => setState(() => tab = t),
+            ),
+            if (tabs.index < 2) _filters(context),
+          ],
+        ]);
+        final content = NestedScrollView(
+          floatHeaderSlivers: true,
+          headerSliverBuilder: (context, _) => [SliverToBoxAdapter(child: header)],
+          body: a == null
+              ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Store History is kept per Riot account. Switch to a Riot profile to see it.')))
+              : switch (tabs.index) {
+                  0 => _calendarTab(context, s, a.puuid, a.riotId),
+                  1 => _list(context, s, a.puuid),
+                  2 => ShopStatsView(puuid: a.puuid, riotId: a.riotId),
+                  _ => _records(context, s, a.puuid),
+                },
+        );
+        if (widget.embedded) return content;
         return Scaffold(
           appBar: AppBar(title: const Text('STORE HISTORY'), actions: actions, bottom: viewBar),
           body: content,
@@ -617,15 +623,42 @@ class _StoreTypeTabs extends StatelessWidget {
       );
     }
 
+    if (!wide) {
+      // Phones: one compact row, so the days get the room.
+      Widget small((String, String, IconData, Color) k) {
+        final on = selected == k.$1;
+        return InkWell(
+          onTap: () => onSelect(k.$1),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+            decoration: ShapeDecoration(
+              color: on ? k.$4.withValues(alpha: 0.18) : VColors.panel,
+              shape: cutShape(cut: 7, side: BorderSide(color: on ? k.$4 : VColors.line, width: on ? 1.5 : 1)),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(k.$3, size: 16, color: on ? k.$4 : VColors.muted),
+              const SizedBox(height: 2),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(k.$2, style: VText.d(11, weight: FontWeight.w900, color: on ? VColors.text : VColors.muted))),
+              Text('${counts[k.$1] ?? 0}D', style: VText.m(8, color: on ? k.$4 : VColors.muted)),
+            ]),
+          ),
+        );
+      }
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        child: Row(children: [
+          for (var i = 0; i < kinds.length; i++) ...[
+            if (i > 0) const SizedBox(width: 5),
+            Expanded(child: small(kinds[i])),
+          ],
+        ]),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: wide
-          ? Row(children: [for (final k in kinds) Expanded(child: Padding(padding: const EdgeInsets.only(right: 6), child: one(k)))])
-          : Column(children: [
-              Row(children: [Expanded(child: one(kinds[0])), const SizedBox(width: 6), Expanded(child: one(kinds[1]))]),
-              const SizedBox(height: 6),
-              Row(children: [Expanded(child: one(kinds[2])), const SizedBox(width: 6), Expanded(child: one(kinds[3]))]),
-            ]),
+      child: Row(children: [for (final k in kinds) Expanded(child: Padding(padding: const EdgeInsets.only(right: 6), child: one(k)))]),
     );
   }
 }
