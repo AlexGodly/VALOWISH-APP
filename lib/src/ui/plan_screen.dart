@@ -122,7 +122,7 @@ class _PlanScreenState extends State<PlanScreen> {
 const kVpQuickAddDefaults = [1000, 2500, 5000, 10000];
 
 List<num> vpQuickAdd(AppData d) {
-  final v = [for (final x in asList(asMap(d.db['preferences'])['vpQuickAdd'])) if (x is num && x > 0) x];
+  final v = [for (final x in asList(asMap(d.db['preferences'])['vpQuickAdd'])) if (x is num && x != 0) x];
   return v.isEmpty ? kVpQuickAddDefaults : v;
 }
 
@@ -147,7 +147,11 @@ class VpQuickAdd extends StatelessWidget {
     final d = AppScope.of(context).data;
     final presets = vpQuickAdd(d);
     return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      for (final add in presets) ActionChip(label: Text('+${fmt(add)}'), onPressed: () => onSet(current + add)),
+      for (final add in presets)
+        ActionChip(
+          label: Text(add < 0 ? '−${fmt(-add)}' : '+${fmt(add)}', style: TextStyle(color: add < 0 ? const Color(0xFFFF7B84) : null)),
+          onPressed: () => onSet(current + add < 0 ? 0 : current + add),
+        ),
       ActionChip(
         avatar: const Icon(Icons.edit_outlined, size: 16),
         label: const Text('CUSTOM'),
@@ -215,6 +219,8 @@ class _QuickAddEditor extends StatefulWidget {
 
 class _QuickAddEditorState extends State<_QuickAddEditor> {
   late List<num> values;
+  /// The next amount removes VP (e.g. −1,000) instead of adding it.
+  bool minus = false;
   final ctl = TextEditingController();
 
   @override
@@ -226,14 +232,15 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
   void _save() => setVpQuickAdd(AppScope.of(context).data, [...values]);
 
   void _add() {
-    final n = num.tryParse(ctl.text.replaceAll(',', '').replaceAll(' ', ''));
-    if (n == null || n <= 0) return;
+    final raw = num.tryParse(ctl.text.replaceAll(',', '').replaceAll(' ', '').replaceAll('−', '-'));
+    if (raw == null || raw == 0) return;
+    final n = minus ? -raw.abs() : raw;
     if (values.contains(n)) {
       toast(context, '${fmt(n)} is already there.');
       return;
     }
-    if (values.length >= 8) {
-      toast(context, 'Up to 8 amounts.');
+    if (values.length >= 12) {
+      toast(context, 'Up to 12 amounts.');
       return;
     }
     setState(() {
@@ -250,7 +257,7 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('QUICK-ADD AMOUNTS', style: VText.d(22, weight: FontWeight.w900)),
-        const Muted('The +VP buttons in the Priority plan and the Buying Simulator. Synced with the website.', size: 11),
+        const Muted('The +VP and −VP buttons in the Priority plan and the Buying Simulator. Negative amounts take VP away (e.g. −1,000 or −6,000). Synced with the website.', size: 11),
         const SizedBox(height: 10),
         ReorderableListView(
           shrinkWrap: true,
@@ -270,7 +277,7 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 leading: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_indicator, color: VColors.muted)),
-                title: Text('+${fmt(v)} VP', style: VText.d(18, color: VColors.gold)),
+                title: Text(v < 0 ? '−${fmt(-v)} VP' : '+${fmt(v)} VP', style: VText.d(18, color: v < 0 ? const Color(0xFFFF7B84) : VColors.gold)),
                 trailing: IconButton(
                   tooltip: 'Remove',
                   icon: const Icon(Icons.close, size: 18),
@@ -286,12 +293,19 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
         ),
         const SizedBox(height: 6),
         Row(children: [
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [ButtonSegment(value: false, label: Text('+')), ButtonSegment(value: true, label: Text('−'))],
+            selected: {minus},
+            onSelectionChanged: (x) => setState(() => minus = x.first),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: TextField(
               controller: ctl,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9, ]'))],
-              decoration: const InputDecoration(hintText: 'New amount, e.g. 1375', suffixText: 'VP', isDense: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9, \-−]'))],
+              decoration: InputDecoration(hintText: minus ? 'Amount to take away, e.g. 1000' : 'New amount, e.g. 1375', suffixText: 'VP', isDense: true),
               onSubmitted: (_) => _add(),
             ),
           ),
@@ -703,7 +717,7 @@ class _VpCalculatorState extends State<VpCalculator> {
   late final TextEditingController rpNeed = TextEditingController(text: widget.initialRp == null ? '' : '${widget.initialRp!.ceil()}');
   num discount = 0;
   int result = 0;
-  bool useRpZero = false, useVpZero = false, historyAll = false;
+  bool useRpZero = false, useVpZero = false;
   String itemQuery = '';
 
   num _parse(String v) {
@@ -788,7 +802,38 @@ class _VpCalculatorState extends State<VpCalculator> {
       }
 
       final children = <Widget>[];
-      if (mode == 'rp') {
+      if (mode == 'history') {
+        final hist = calcHistory(d);
+        children.addAll([
+          Row(children: [
+            Expanded(child: Eyebrow('SAVED CALCULATIONS · ${hist.length}')),
+            if (hist.isNotEmpty) TextButton(onPressed: () => _putCalc(d, 'history', const []), child: const Text('CLEAR ALL')),
+          ]),
+          if (hist.isEmpty) const Muted('Nothing saved yet. Tap SAVE on a result to keep it here (up to 30).'),
+          for (final (i, h) in hist.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Panel(
+                padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(h['mode'] == 'budget' ? Icons.account_balance_wallet_outlined : Icons.calculate_outlined, color: VColors.red),
+                  title: Text(h['mode'] == 'budget' ? 'BUDGET ${h['input']} ${h['currency'] ?? ''}' : 'NEED ${fmt(h['need'] as num? ?? 0)} VP', style: VText.d(16, weight: FontWeight.w800)),
+                  subtitle: Text(
+                      'Pay ${_money(h['price'] as num? ?? 0, '${h['currency'] ?? ''}')} for ${fmt(h['vp'] as num? ?? 0)} VP · ${'${h['at'] ?? ''}'.split('T').first}${(h['discount'] as num? ?? 0) > 0 ? ' · ${h['discount']}% off' : ''}',
+                      style: VText.m(10)),
+                  onTap: () => setState(() {
+                    mode = h['mode'] == 'budget' ? 'budget' : 'need';
+                    amount.text = '${h['input'] ?? h['need'] ?? ''}';
+                    discount = h['discount'] as num? ?? 0;
+                  }),
+                  trailing: IconButton(tooltip: 'Remove', icon: const Icon(Icons.close, size: 18), onPressed: () => _putCalc(d, 'history', calcHistory(d)..removeAt(i))),
+                ),
+              ),
+            ),
+        ]);
+      } else if (mode == 'rp') {
         final needRp = _parse(rpNeed.text).round();
         final haveRp = useRpZero ? 0 : (w?.radianite ?? 0);
         final haveVp = useVpZero ? 0 : balance;
@@ -884,6 +929,7 @@ class _VpCalculatorState extends State<VpCalculator> {
                 ButtonSegment(value: 'need', label: Text('VP NEEDED')),
                 ButtonSegment(value: 'budget', label: Text('BUDGET')),
                 ButtonSegment(value: 'rp', label: Text('RP')),
+                ButtonSegment(value: 'history', label: Text('HISTORY')),
               ],
               selected: {mode},
               onSelectionChanged: (v) => setState(() => mode = v.first),
@@ -920,29 +966,6 @@ class _VpCalculatorState extends State<VpCalculator> {
                 }),
               );
             }),
-        if (calcHistory(d).isNotEmpty) ...[
-          const SizedBox(height: 18),
-          Row(children: [
-            const Expanded(child: Eyebrow('HISTORY')),
-            TextButton(onPressed: () => _putCalc(d, 'history', const []), child: const Text('CLEAR')),
-          ]),
-          for (final (i, h) in calcHistory(d).take(historyAll ? 30 : 5).indexed)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(h['mode'] == 'budget' ? Icons.account_balance_wallet_outlined : Icons.calculate_outlined, color: VColors.muted),
-              title: Text('${h['mode'] == 'budget' ? 'Budget ${h['input']}' : 'Need ${fmt(h['need'] as num? ?? 0)} VP'} → ${_money(h['price'] as num? ?? 0, '${h['currency'] ?? ''}')} for ${fmt(h['vp'] as num? ?? 0)} VP'),
-              subtitle: Text('${'${h['at'] ?? ''}'.split('T').first}${(h['discount'] as num? ?? 0) > 0 ? ' · ${h['discount']}% off' : ''}', style: VText.m(10)),
-              onTap: () => setState(() {
-                mode = h['mode'] == 'budget' ? 'budget' : 'need';
-                amount.text = '${h['input'] ?? h['need'] ?? ''}';
-                discount = h['discount'] as num? ?? 0;
-              }),
-              trailing: IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => _putCalc(d, 'history', calcHistory(d)..removeAt(i))),
-            ),
-          if (calcHistory(d).length > 5)
-            TextButton(onPressed: () => setState(() => historyAll = !historyAll), child: Text(historyAll ? 'SHOW LESS' : 'SHOW ALL ${calcHistory(d).length}')),
-        ],
         const SizedBox(height: 18),
         Eyebrow('VP PRICES · ${cfg.template} · $cur'),
         const SizedBox(height: 4),
@@ -1170,10 +1193,43 @@ class _MonthlyTabState extends State<_MonthlyTab> {
       final plan = plans.where((p) => p['month'] == key).firstOrNull ?? {'month': key, 'budget': 0, 'items': <String>[]};
       final saved = {for (final x in asList(plan['items'])) '$x'};
       final sel = picked ?? saved;
-      final budget = (plan['budget'] as num?) ?? 0;
+      final prefsM = asMap(d.db['preferences']);
+      // Simulation options: carry last month's unspent budget, and count skins
+      // planned in earlier months as covered (bought then).
+      final carryVp = prefsM['monthCarryVp'] == true;
+      final carryCovered = prefsM['monthCarryCovered'] == true;
+      final prevKey = _monthKey(DateTime(month.year, month.month - 1));
+      final prevPlan = plans.where((p) => p['month'] == prevKey).firstOrNull;
+      num carried = 0;
+      if (carryVp && prevPlan != null) {
+        final pb = (prevPlan['budget'] as num?) ?? 0;
+        num pp = 0;
+        for (final x in asList(prevPlan['items'])) {
+          if (!d.owns('$x')) pp += priceOf(d, s.catalog.item('$x')) ?? 0;
+        }
+        num pc = 0;
+        for (final p in d.purchases) {
+          final at = DateTime.tryParse('${p['date'] ?? ''}');
+          if (at != null && keyOf(at) == prevKey && ('${p['currency'] ?? 'VP'}' == 'VP')) pc += (p['price'] as num?) ?? 0;
+        }
+        carried = math.max(0, pb - pp - pc);
+      }
+      // Skins planned in an earlier month: covered there.
+      final coveredIn = <String, String>{};
+      if (carryCovered) {
+        for (final p in plans) {
+          final m = '${p['month']}';
+          if (m.compareTo(key) >= 0) continue;
+          for (final x in asList(p['items'])) {
+            final id = '$x';
+            if (coveredIn[id] == null || m.compareTo(coveredIn[id]!) < 0) coveredIn[id] = m;
+          }
+        }
+      }
+      final budget = ((plan['budget'] as num?) ?? 0) + carried;
       num planned = 0;
       for (final id in sel) {
-        if (!d.owns(id)) planned += priceOf(d, s.catalog.item(id)) ?? 0;
+        if (!d.owns(id) && !coveredIn.containsKey(id)) planned += priceOf(d, s.catalog.item(id)) ?? 0;
       }
       // Confirmed spending: purchases recorded or detected this month.
       num confirmed = 0;
@@ -1203,7 +1259,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
       final remaining = budget - planned - confirmed;
       final used = budget <= 0 ? 0.0 : ((planned + confirmed) / budget).clamp(0, 1).toDouble();
       final candidates = [...d.priority, ...d.wishlist.where((x) => !d.priority.contains(x)), ...sel.where((x) => !d.priority.contains(x) && !d.wishlist.contains(x))]
-          .where((id) => !id.contains(':') && !d.owns(id))
+          .where((id) => !id.contains(':') && !d.owns(id) && !coveredIn.containsKey(id))
           .where((id) => !selectedOnly || sel.contains(id))
           .where((id) => query.isEmpty || s.catalog.item(id).name.toLowerCase().contains(query.toLowerCase()))
           .toList();
@@ -1294,10 +1350,11 @@ class _MonthlyTabState extends State<_MonthlyTab> {
             ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: used, minHeight: 8, color: remaining < 0 ? VColors.red : VColors.green, backgroundColor: VColors.line)),
             const SizedBox(height: 6),
             Row(children: [
-              Expanded(child: Muted('VP balance ${fmt(balance)} · Budget ${budget <= 0 ? 'not set' : '${fmt(budget)} VP'} (covers planned + confirmed)', size: 11)),
+              Expanded(child: Muted('VP balance ${fmt(balance)} · Budget ${budget <= 0 ? 'not set' : '${fmt(budget)} VP'}${carried > 0 ? ' (incl. ${fmt(carried)} VP left from ${_monthNames[(month.month + 10) % 12]})' : ''} (covers planned + confirmed)', size: 11)),
               TextButton(
                 onPressed: () async {
-                  final v = await askText(context, title: 'MONTHLY VP BUDGET', initial: budget > 0 ? '${budget.round()}' : '', number: true, hint: 'e.g. 5000');
+                  final own = (plan['budget'] as num?) ?? 0;
+                  final v = await askText(context, title: 'MONTHLY VP BUDGET', initial: own > 0 ? '${own.round()}' : '', number: true, hint: 'e.g. 5000');
                   final n = num.tryParse((v ?? '').replaceAll(',', ''));
                   if (n == null || n < 0) return;
                   d.setRecords('monthPlans', [for (final p in plans) if (p['month'] != key) p, {...plan, 'items': saved.toList(), 'budget': n}], 'Monthly budget set');
@@ -1311,6 +1368,38 @@ class _MonthlyTabState extends State<_MonthlyTab> {
                 icon: const Icon(Icons.calculate_outlined, size: 18),
                 label: const Text('CALCULATE VP TO ADD'),
               )),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        Panel(
+          padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+          child: Column(children: [
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Carry last month\'s remaining VP'),
+              subtitle: Text(carryVp
+                  ? (carried > 0 ? '+${fmt(carried)} VP from ${_monthNames[(month.month + 10) % 12]} added to this month\'s budget' : 'Nothing left over from ${_monthNames[(month.month + 10) % 12]}')
+                  : 'Unspent budget from the month before adds to this one', style: VText.m(10)),
+              value: carryVp,
+              onChanged: (v) {
+                d.db['preferences'] = {...asMap(d.db['preferences']), 'monthCarryVp': v};
+                d.save();
+              },
+            ),
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Count skins planned earlier as covered'),
+              subtitle: Text(carryCovered
+                  ? '${coveredIn.length} skin${coveredIn.length == 1 ? '' : 's'} covered by earlier months (simulated as bought then)'
+                  : 'A skin you planned last month counts as bought then, so it leaves this month\'s list', style: VText.m(10)),
+              value: carryCovered,
+              onChanged: (v) {
+                d.db['preferences'] = {...asMap(d.db['preferences']), 'monthCarryCovered': v};
+                d.save();
+              },
+            ),
           ]),
         ),
         const SizedBox(height: 12),
@@ -1387,14 +1476,31 @@ class _MonthlyTabState extends State<_MonthlyTab> {
               ),
           if (sel.isEmpty && confirmedList.isEmpty) const Muted('Nothing planned or bought this month yet.'),
         ] else ...[
-        Row(children: [
-          Text('SKINS TO PLAN FOR', style: VText.d(18, weight: FontWeight.w900)),
-          const Spacer(),
+        // The title on its own line so the filter buttons never cover it.
+        Text('SKINS TO PLAN FOR', style: VText.d(18, weight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           ChoiceChip(label: const Text('All'), selected: !selectedOnly, onSelected: (_) => setState(() => selectedOnly = false)),
-          const SizedBox(width: 4),
           ChoiceChip(label: Text('Selected ${sel.length}'), selected: selectedOnly, onSelected: (_) => setState(() => selectedOnly = true)),
-          IconButton(tooltip: 'Clear all', icon: const Icon(Icons.clear_all), onPressed: sel.isEmpty ? null : () => setState(() => picked = {})),
+          TextButton.icon(onPressed: sel.isEmpty ? null : () => setState(() => picked = {}), icon: const Icon(Icons.clear_all, size: 18), label: const Text('CLEAR')),
         ]),
+        if (coveredIn.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Panel(
+            accent: VColors.green,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('COVERED BY EARLIER MONTHS · ${coveredIn.length}', style: VText.m(10)),
+              const SizedBox(height: 4),
+              for (final e in coveredIn.entries.where((e) => !d.owns(e.key)))
+                Row(children: [
+                  SizedBox(width: 56, child: Art(s.catalog.item(e.key), height: 20)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(s.catalog.item(e.key).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12))),
+                  Text('PLANNED ${_monthNames[(int.tryParse(e.key.isEmpty ? '' : e.value.split('-').last) ?? 1) - 1]}'.toUpperCase(), style: VText.m(9, color: VColors.green)),
+                ]),
+            ]),
+          ),
+        ],
         TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your wishlist'), onChanged: (v) => setState(() => query = v)),
         const SizedBox(height: 6),
         if (candidates.isEmpty) const Muted('Your Wishlist and Priority skins show up here.'),
