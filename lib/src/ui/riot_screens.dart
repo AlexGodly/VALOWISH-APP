@@ -315,10 +315,37 @@ class RiotAccountsScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 820),
             child: ListenableBuilder(listenable: AccountCards.instance, builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
               const SignInTips(),
-              for (final a in [...r.accounts.where((x) => AccountCards.instance.of(x.puuid).pinned), ...r.accounts.where((x) => !AccountCards.instance.of(x.puuid).pinned)]) ...[
-                _AccountCard(key: ValueKey(a.puuid), account: a),
-                const SizedBox(height: 10),
-              ],
+              if (r.accounts.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('HOLD AND DRAG ≡ TO REORDER · PROFILE AND THE TOP-BAR SWITCHER USE THE SAME ORDER', style: VText.m(10)),
+                ),
+              // Same order as Profile → Riot accounts and the profile switcher.
+              ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorder: (from, to) => r.reorder(from, to > from ? to - 1 : to),
+                children: [
+                  for (final (i, a) in r.accounts.indexed)
+                    Padding(
+                      key: ValueKey(a.puuid),
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Stack(children: [
+                        _AccountCard(account: a),
+                        if (r.accounts.length > 1)
+                          Positioned(
+                            right: 48,
+                            top: 6,
+                            child: ReorderableDragStartListener(
+                              index: i,
+                              child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle, color: VColors.muted)),
+                            ),
+                          ),
+                      ]),
+                    ),
+                ],
+              ),
               FilledButton.icon(
                 onPressed: r.busy ? null : () => riotSignIn(context, newAccount: true),
                 icon: const Icon(Icons.person_add_alt),
@@ -492,7 +519,9 @@ class _AccountCardState extends State<_AccountCard> {
                         final name = await askText(context, title: 'NICKNAME', initial: c.nick, hint: 'Shown on this card, e.g. Main or Smurf (empty = Riot ID)');
                         if (name != null) AccountCards.instance.update(a.puuid, (x) => x.copyWith(nick: name.trim()));
                       case 'pin':
-                        AccountCards.instance.update(a.puuid, (x) => x.copyWith(pinned: !x.pinned));
+                        // Moves the account to the top of your order (everywhere).
+                        final i = r.accounts.indexWhere((x) => x.puuid == a.puuid);
+                        if (i > 0) await r.reorder(i, 0);
                       case 'alerts':
                         openAlertSettings(context, a.puuid);
                       case 'refresh':
@@ -507,7 +536,7 @@ class _AccountCardState extends State<_AccountCard> {
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: 'rename', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Rename'))),
-                    PopupMenuItem(value: 'pin', child: ListTile(dense: true, leading: Icon(c.pinned ? Icons.push_pin : Icons.push_pin_outlined), title: Text(c.pinned ? 'Unpin' : 'Pin to top'))),
+                    PopupMenuItem(value: 'pin', child: ListTile(dense: true, leading: Icon(Icons.vertical_align_top), title: Text('Move to top'))),
                     const PopupMenuItem(value: 'alerts', child: ListTile(dense: true, leading: Icon(Icons.notifications_outlined), title: Text('Alert settings'))),
                     const PopupMenuItem(value: 'refresh', child: ListTile(dense: true, leading: Icon(Icons.refresh), title: Text('Refresh level and rank'))),
                     const PopupMenuItem(value: 'remove', child: ListTile(dense: true, leading: Icon(Icons.delete_outline, color: VColors.red), title: Text('Remove from this device'))),

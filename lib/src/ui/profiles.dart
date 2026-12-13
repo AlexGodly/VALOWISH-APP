@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/account_cards.dart';
 import 'icons.dart';
 import 'riot_screens.dart';
 import 'theme.dart';
@@ -7,14 +8,42 @@ import 'widgets.dart';
 
 /// Switches profile: '' is the VALOWISH profile, otherwise a Riot account's puuid.
 /// A Riot profile also makes that Riot account the active one and loads its store.
+/// Everything is loaded for the new account (store, wallet, Locker, gear,
+/// rank, level, matches), the same from the top bar, Profile or Settings.
 Future<void> activateProfile(AppScope s, String id) async {
   s.data.switchProfile(id);
   if (id.isEmpty) return;
-  if (s.riot.accounts.any((a) => a.puuid == id)) {
-    await s.riot.switchTo(id);
-    final a = s.riot.active;
-    if (a != null && !a.needsSignIn && s.riot.autoLoad) await s.riot.loadStore(s.data, s.catalog);
+  if (!s.riot.accounts.any((a) => a.puuid == id)) return;
+  await s.riot.switchTo(id);
+  final a = s.riot.active;
+  if (a == null || a.needsSignIn) return;
+  await s.riot.loadStore(s.data, s.catalog);
+  Future<void> safe(Future<Object?> f) async {
+    try {
+      await f;
+    } catch (_) {}
   }
+
+  await Future.wait([
+    safe(s.riot.loadOwnedExtras(s.catalog)),
+    safe(s.riot.loadProfile(s.content, force: true)),
+    safe(AccountCards.instance.refresh(s.riot.client, a)),
+  ]);
+}
+
+/// Riot profiles in the order of your Riot accounts (Settings → Riot accounts),
+/// then any profile not signed in on this device.
+List<MapEntry<String, dynamic>> orderedRiotProfiles(AppScope s) {
+  final all = s.data.riotProfiles;
+  final order = [for (final a in s.riot.accounts) a.puuid];
+  final list = all.entries.toList();
+  int pos(String id) {
+    final i = order.indexOf(id);
+    return i < 0 ? 1 << 20 : i;
+  }
+
+  list.sort((a, b) => pos(a.key).compareTo(pos(b.key)));
+  return list;
 }
 
 /// Whether the active profile is a Riot profile signed in on this device.
@@ -56,7 +85,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
     builder: (c) => SafeArea(
       child: Live(builder: (context, s) {
         final d = s.data;
-        final profiles = d.riotProfiles.entries.toList();
+        final profiles = orderedRiotProfiles(s);
         Widget row(String id, String title, String sub, {required bool riot}) {
           final active = d.profileId == id;
           final signedIn = !riot || s.riot.accounts.any((a) => a.puuid == id);
@@ -174,7 +203,7 @@ class _CopyProfilesScreenState extends State<CopyProfilesScreen> {
       appBar: AppBar(title: const Text('COPY BETWEEN PROFILES')),
       body: Live(builder: (context, s) {
         final d = s.data;
-        final options = <(String, String)>[('', 'VALOWISH'), for (final e in d.riotProfiles.entries) (e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}')];
+        final options = <(String, String)>[('', 'VALOWISH'), for (final e in orderedRiotProfiles(s)) (e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}')];
         from ??= d.profileId;
         to ??= options.firstWhere((o) => o.$1 != from, orElse: () => options.first).$1;
         final toRiot = to!.isNotEmpty;
