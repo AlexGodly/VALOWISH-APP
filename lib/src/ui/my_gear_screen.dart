@@ -2,6 +2,7 @@
 // sprays, every weapon with its skin, variant, level and buddy), changed in a
 // tap; equipment presets (saved, previewed, applied, random mix); gear info
 // (what you own and what it's worth); and Rate your items.
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -17,7 +18,8 @@ import 'cosmetics.dart';
 import 'net_image.dart';
 import 'skin_page.dart';
 import 'item_sorting.dart';
-import 'loadout_tools.dart' show presetToLoadout;
+import 'loadout_tools.dart' show presetToLoadout, loadoutToPreset, applyToAccount, riotLoadoutReady;
+import 'profiles.dart' show riotLive;
 import 'rate_queue.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -78,13 +80,17 @@ void _setExpression(Map lo, String slot, String asset) {
 }
 
 class MyGearScreen extends StatefulWidget {
-  const MyGearScreen({super.key});
+  const MyGearScreen({super.key, this.loadoutId});
+  /// Loadout mode: the same screen edits a saved loadout (Collection →
+  /// Loadouts) instead of your account, with any item, owned or not.
+  final String? loadoutId;
   @override
   State<MyGearScreen> createState() => _MyGearScreenState();
 }
 
 class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderStateMixin {
-  late final tabs = TabController(length: 4, vsync: this)..addListener(() => setState(() {}));
+  bool get _lo => widget.loadoutId != null;
+  late final tabs = TabController(length: _lo ? 2 : 4, vsync: this)..addListener(() => setState(() {}));
   Map? loadout;
   String? error;
   bool busy = false;
@@ -103,12 +109,24 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   }
 
   bool _ready(AppScope s) {
+    if (_lo) return true;
     final a = s.riot.active;
     return s.data.isRiotProfile && a != null && a.puuid == s.data.profileId && !a.needsSignIn;
   }
 
+  Map<String, dynamic>? _record(AppScope s) => s.data.records('loadouts').where((l) => l['id'] == widget.loadoutId).firstOrNull;
+
   Future<void> _load() async {
     final s = AppScope.of(context);
+    if (_lo) {
+      await Future.wait([for (final k in const ['skins', 'buddies', 'sprays', 'playercards', 'playertitles', 'flex']) s.catalog.ensure(k)]);
+      if (riotLive(s) && !(s.riot.active?.needsSignIn ?? true)) await s.riot.loadOwnedExtras(s.catalog);
+      final r = _record(s);
+      if (!mounted) return;
+      setState(() => loadout = r == null ? null : loadoutToVirtual(s, r));
+      if (r == null) setState(() => error = 'This loadout was deleted.');
+      return;
+    }
     if (!_ready(s)) return;
     setState(() {
       busy = true;
@@ -132,6 +150,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
 
   /// What you have equipped, kept with this profile (synced) so the website can show it.
   void _snapshot(AppScope s, Map lo) {
+    if (_lo) return;
     final id = (lo['Identity'] as Map?) ?? const {};
     final byWeapon = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
     s.data.db['gearSnapshot'] = {
@@ -156,6 +175,19 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   /// Reads the account's loadout fresh, changes it and saves it to the account.
   Future<void> _apply(String what, void Function(Map lo) change) async {
     final s = AppScope.of(context);
+    if (_lo) {
+      // Loadout mode: change the saved loadout, nothing on your account.
+      final r = _record(s);
+      if (r == null || loadout == null) return;
+      final lo = jsonCopy(loadout!);
+      change(lo);
+      fixExpressionTypes(s, lo);
+      s.data.setRecords('loadouts', [
+        for (final x in s.data.records('loadouts')) x['id'] == r['id'] ? {...x, 'items': virtualToItems(s, lo, asMap(x['items']))} : x,
+      ], '$what set in ${r['name']}');
+      setState(() => loadout = loadoutToVirtual(s, _record(s)!));
+      return;
+    }
     setState(() => busy = true);
     try {
       final lo = Map<String, dynamic>.from(await s.riot.client.loadout(s.riot.active!));
@@ -179,18 +211,20 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final ready = _ready(s);
+      final rec = _lo ? _record(s) : null;
       return Scaffold(
         appBar: AppBar(
-          title: const Text('MY GEAR'),
+          title: Text(_lo ? '${rec?['name'] ?? 'LOADOUT'}'.toUpperCase() : 'MY GEAR'),
           actions: [
             if (busy) const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
-            if (!busy && ready) IconButton(tooltip: 'Reload from your account', icon: const Icon(Icons.refresh), onPressed: _load),
+            if (!busy && ready && !_lo) IconButton(tooltip: 'Reload from your account', icon: const Icon(Icons.refresh), onPressed: _load),
+            if (_lo && rec != null) _loadoutMenu(context, s, rec),
           ],
-          bottom: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
-            Tab(icon: Icon(Icons.checkroom, size: 18), text: 'EQUIPPED'),
-            Tab(icon: Icon(Icons.bookmarks_outlined, size: 18), text: 'PRESETS'),
-            Tab(icon: Icon(Icons.analytics_outlined, size: 18), text: 'GEAR INFO'),
-            Tab(icon: Icon(Icons.star_outline, size: 18), text: 'RATE YOUR ITEMS'),
+          bottom: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(icon: const Icon(Icons.checkroom, size: 18), text: _lo ? 'LOADOUT' : 'EQUIPPED'),
+            const Tab(icon: Icon(Icons.bookmarks_outlined, size: 18), text: 'PRESETS'),
+            if (!_lo) const Tab(icon: Icon(Icons.analytics_outlined, size: 18), text: 'GEAR INFO'),
+            if (!_lo) const Tab(icon: Icon(Icons.star_outline, size: 18), text: 'RATE YOUR ITEMS'),
           ]),
         ),
         body: !ready
@@ -205,12 +239,55 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                     ? const Center(child: CircularProgressIndicator())
                     : switch (tabs.index) {
                         0 => _equipped(context, s, loadout!),
-                        1 => _Presets(loadout: loadout!, apply: _apply),
+                        1 => _Presets(loadout: loadout!, apply: _apply, any: _lo),
                         2 => _GearInfo(loadout: loadout!),
                         _ => const RateQueue(kinds: {'skins'}),
                       },
       );
     });
+  }
+
+  /// Loadout mode: rename, duplicate, send to presets, equip on your account, delete.
+  Widget _loadoutMenu(BuildContext context, AppScope s, Map<String, dynamic> rec) {
+    final list = s.data.records('loadouts');
+    void save(List<Map<String, dynamic>> n, String label) => s.data.setRecords('loadouts', n, label);
+    return PopupMenuButton<String>(
+      onSelected: (v) async {
+        if (v == 'rename') {
+          final n = await askText(context, title: 'RENAME', initial: '${rec['name']}');
+          if (n != null && n.trim().isNotEmpty) save([for (final x in list) x['id'] == rec['id'] ? {...x, 'name': n.trim()} : x], 'Loadout renamed');
+          if (mounted) setState(() {});
+        } else if (v == 'copy') {
+          save([...list, {...jsonCopy(rec), 'id': uid(), 'name': '${rec['name']} Copy'}], 'Loadout duplicated');
+          if (context.mounted) toast(context, 'Duplicated as "${rec['name']} Copy"');
+        } else if (v == 'preset') {
+          setGearPresets(s, [...gearPresets(s), loadoutToPreset(s, rec)]);
+          if (context.mounted) toast(context, '${rec['name']} added to My Gear presets');
+        } else if (v == 'equip') {
+          final ok = await confirm(context, title: 'EQUIP ${'${rec['name']}'.toUpperCase()}?', ok: 'EQUIP',
+              message: 'Puts this loadout on ${s.riot.active!.riotId}: skins, card, title, sprays and flex you own. What you don\'t own is skipped.');
+          if (!ok) return;
+          try {
+            final msg = await applyToAccount(s, asMap(rec['items']), extra: rec);
+            if (context.mounted) toast(context, msg);
+          } catch (e) {
+            if (context.mounted) toast(context, e is RiotException ? e.message : 'Could not equip: $e');
+          }
+        } else if (v == 'delete') {
+          if (await confirm(context, title: 'DELETE ${rec['name']}?', ok: 'DELETE', message: 'Only the loadout is removed.')) {
+            save(list.where((x) => x['id'] != rec['id']).toList(), 'Loadout deleted');
+            if (context.mounted) Navigator.pop(context);
+          }
+        }
+      },
+      itemBuilder: (_) => [
+        if (riotLoadoutReady(s)) const PopupMenuItem(value: 'equip', child: Text('Equip on my account')),
+        const PopupMenuItem(value: 'preset', child: Text('Send to My Gear presets')),
+        const PopupMenuItem(value: 'rename', child: Text('Rename')),
+        const PopupMenuItem(value: 'copy', child: Text('Duplicate')),
+        const PopupMenuItem(value: 'delete', child: Text('Delete')),
+      ],
+    );
   }
 
   // ---------------------------------------------------------------- equipped
@@ -243,8 +320,19 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
         );
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
       Row(children: [
-        const Badge2('EQUIPPED ON YOUR ACCOUNT', VColors.green),
-        const Spacer(),
+        if (_lo) ...[
+          Builder(builder: (_) {
+            final t = loadoutTotals(s, asMap(_record(s)?['items']));
+            return Expanded(child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              const Badge2('LOADOUT', VColors.gold),
+              Text('${fmt(t.$1)} VP', style: VText.d(18, weight: FontWeight.w900, color: VColors.gold)),
+              Text('${fmt(t.$2)} VP STILL TO BUY', style: VText.m(9)),
+            ]));
+          }),
+        ] else ...[
+          const Badge2('EQUIPPED ON YOUR ACCOUNT', VColors.green),
+          const Spacer(),
+        ],
         TextButton.icon(
           onPressed: () => _savePreset(context, s, lo),
           icon: const Icon(Icons.bookmark_add_outlined, size: 18),
@@ -402,6 +490,8 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
             ]),
             SizedBox(height: big ? 90 : 56, child: chroma != null && chroma.render.isNotEmpty ? webImage(chroma.render, fit: BoxFit.contain) : Art(it, height: big ? 90 : 56)),
             Text(it.isDefault || !it.known ? 'Standard ${g.$1.name}' : it.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(big ? 16 : 13, weight: FontWeight.w800)),
+            if (_lo && !it.isDefault && it.known)
+              Text(s.data.owns(it.id) ? 'OWNED' : priceLabel(s.data, it), style: VText.m(8, color: s.data.owns(it.id) ? VColors.green : VColors.gold)),
             if (big)
               Text([
                 if (chroma != null && it.chromas.length > 1) chroma.name.replaceAll(RegExp(r'^.*\n'), ''),
@@ -467,7 +557,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     final items = [
       for (final k in [kind, if (alsoKind != null) alsoKind])
         for (final it in s.catalog.kind(k))
-          if (owned.contains(it.id)) it,
+          if (_lo || owned.contains(it.id)) it,
     ];
     final picked = await showModalBottomSheet<Item>(
       context: context,
@@ -478,12 +568,13 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     if (picked != null && picked.id != current) onPick(picked);
   }
 
+
   Future<void> _customize(BuildContext context, AppScope s, Weapon w, Map gun) async {
-    final res = await showModalBottomSheet<(Item, String, String)>(
+    final res = await showModalBottomSheet<(Item, String, String, String?)>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (c) => _CustomizeSheet(weapon: w, gun: gun),
+      builder: (c) => _CustomizeSheet(weapon: w, gun: gun, any: _lo),
     );
     if (res == null) return;
     await _apply(res.$1.name, (lo) {
@@ -492,6 +583,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
           g['SkinID'] = res.$1.id;
           g['SkinLevelID'] = res.$2;
           g['ChromaID'] = res.$3;
+          if (res.$4 != null) g['CharmID'] = res.$4!.isEmpty ? null : res.$4;
         }
       }
     });
@@ -532,22 +624,22 @@ Map<String, dynamic> presetFrom(Map lo, String name) {
 }
 
 /// Puts a preset on a loadout, only with what this account owns.
-int applyPreset(AppScope s, Map lo, Map preset) {
+int applyPreset(AppScope s, Map lo, Map preset, {bool any = false}) {
   final owned = s.riot.ownedExtras, up = s.riot.ownedUpgrades;
   var n = 0;
   final idn = lo['Identity'] as Map?;
   if (idn != null) {
-    if ('${preset['card'] ?? ''}'.isNotEmpty && owned.contains('playercards:${preset['card']}')) {
+    if ('${preset['card'] ?? ''}'.isNotEmpty && (any || owned.contains('playercards:${preset['card']}'))) {
       idn['PlayerCardID'] = preset['card'];
       n++;
     }
-    if ('${preset['title'] ?? ''}'.isNotEmpty && owned.contains('playertitles:${preset['title']}')) {
+    if ('${preset['title'] ?? ''}'.isNotEmpty && (any || owned.contains('playertitles:${preset['title']}'))) {
       idn['PlayerTitleID'] = preset['title'];
       n++;
     }
   }
   for (final e in asList(preset['sprays']).whereType<Map>()) {
-    if (owned.contains('${e['kind']}:${e['asset']}')) {
+    if (any || owned.contains('${e['kind']}:${e['asset']}')) {
       _setExpression(lo, '${e['slot']}', '${e['asset']}');
       n++;
     }
@@ -558,19 +650,21 @@ int applyPreset(AppScope s, Map lo, Map preset) {
     final skin = '${want['skin'] ?? ''}';
     if (skin.isEmpty) continue;
     final it = s.catalog.item(skin);
-    if (!(s.data.owns(skin) || it.isDefault) || it.levels.isEmpty) continue;
+    if (!(any || s.data.owns(skin) || it.isDefault) || it.levels.isEmpty) continue;
     g['SkinID'] = skin;
     final level = '${want['level'] ?? ''}';
-    g['SkinLevelID'] = up.contains(level) || level == it.levels.first.toLowerCase() ? level : it.levels.first;
+    g['SkinLevelID'] = any || up.contains(level) || level == it.levels.first.toLowerCase() ? level : it.levels.first;
     final chroma = '${want['chroma'] ?? ''}';
-    g['ChromaID'] = up.contains(chroma) || (it.chromas.isNotEmpty && chroma == it.chromas.first.id.toLowerCase()) ? chroma : (it.chromas.isEmpty ? g['ChromaID'] : it.chromas.first.id);
+    g['ChromaID'] = (any && chroma.isNotEmpty) || up.contains(chroma) || (it.chromas.isNotEmpty && chroma == it.chromas.first.id.toLowerCase()) ? chroma : (it.chromas.isEmpty ? g['ChromaID'] : it.chromas.first.id);
     n++;
   }
   return n;
 }
 
 class _Presets extends StatefulWidget {
-  const _Presets({required this.loadout, required this.apply});
+  const _Presets({required this.loadout, required this.apply, this.any = false});
+  /// Loadout mode: presets go on with every item, owned or not.
+  final bool any;
   final Map loadout;
   final Future<void> Function(String what, void Function(Map lo) change) apply;
   @override
@@ -670,7 +764,7 @@ class _PresetsState extends State<_Presets> {
                 Text('${asMap(p['guns']).length} weapons · ${asList(p['sprays']).length} sprays', style: VText.m(9)),
               ])),
               IconButton(tooltip: 'Preview', icon: const Icon(Icons.visibility_outlined), onPressed: () => _preview(context, s, p)),
-              FilledButton(onPressed: () => widget.apply('Preset "${p['name']}"', (lo) => applyPreset(s, lo, p)), child: const Text('APPLY')),
+              FilledButton(onPressed: () => widget.apply('Preset "${p['name']}"', (lo) => applyPreset(s, lo, p, any: widget.any)), child: const Text('APPLY')),
               PopupMenuButton<String>(
                 onSelected: (v) async {
                   final all = gearPresets(s);
@@ -769,7 +863,7 @@ class _PresetsState extends State<_Presets> {
         ]),
       ),
     );
-    if (apply == true) await widget.apply('Preset "${p['name']}"', (lo) => applyPreset(s, lo, p));
+    if (apply == true) await widget.apply('Preset "${p['name']}"', (lo) => applyPreset(s, lo, p, any: widget.any));
     if (mounted) setState(() {});
   }
 }
@@ -1162,9 +1256,11 @@ class _PickSheetState extends State<_PickSheet> {
 
 /// Customize one weapon: owned skins, variant and level, then Equip.
 class _CustomizeSheet extends StatefulWidget {
-  const _CustomizeSheet({required this.weapon, required this.gun});
+  const _CustomizeSheet({required this.weapon, required this.gun, this.any = false});
   final Weapon weapon;
   final Map gun;
+  /// Loadout mode: every skin, level and variant, plus the gun buddy.
+  final bool any;
   @override
   State<_CustomizeSheet> createState() => _CustomizeSheetState();
 }
@@ -1173,6 +1269,7 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
   late String skin = '${widget.gun['SkinID'] ?? ''}'.toLowerCase();
   late String level = '${widget.gun['SkinLevelID'] ?? ''}'.toLowerCase();
   late String chroma = '${widget.gun['ChromaID'] ?? ''}'.toLowerCase();
+  late String buddy = widget.gun['CharmID'] == null ? '' : '${widget.gun['CharmID']}'.toLowerCase();
   String q = '';
   bool grid = true;
   final ItemFilter filter = ItemFilter();
@@ -1184,17 +1281,19 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
     final equipped = '${widget.gun['SkinID'] ?? ''}'.toLowerCase();
     final skins = [
       for (final it in s.catalog.kind('skins'))
-        if (it.weapon == widget.weapon.name && (s.data.owns(it.id) || it.isDefault) && it.levels.isNotEmpty) it,
+        if (it.weapon == widget.weapon.name && (widget.any || s.data.owns(it.id) || it.isDefault) && it.levels.isNotEmpty) it,
     ]..sort((a, b) => a.isDefault ? -1 : b.isDefault ? 1 : a.name.compareTo(b.name));
     bool upgraded(Item x) => x.levels.skip(1).any((l) => up.contains(l.toLowerCase())) || x.chromas.skip(1).any((c) => up.contains(c.id.toLowerCase()));
     final shown = filter.apply(s.data, skins, query: q, upgraded: upgraded, equipped: (x) => x.id.toLowerCase() == equipped);
     final it = s.catalog.item(skin);
-    final ownedLevels = [for (final (i, l) in it.levels.indexed) if (i == 0 || up.contains(l.toLowerCase())) (i, l)];
-    final ownedChromas = [for (final (i, c) in it.chromas.indexed) if (i == 0 || up.contains(c.id.toLowerCase())) c];
-    final changed = skin != equipped || level != '${widget.gun['SkinLevelID'] ?? ''}'.toLowerCase() || chroma != '${widget.gun['ChromaID'] ?? ''}'.toLowerCase();
+    final ownedLevels = [for (final (i, l) in it.levels.indexed) if (widget.any || i == 0 || up.contains(l.toLowerCase())) (i, l)];
+    final ownedChromas = [for (final (i, c) in it.chromas.indexed) if (widget.any || i == 0 || up.contains(c.id.toLowerCase())) c];
+    final buddyWas = widget.gun['CharmID'] == null ? '' : '${widget.gun['CharmID']}'.toLowerCase();
+    final changed = skin != equipped || level != '${widget.gun['SkinLevelID'] ?? ''}'.toLowerCase() || chroma != '${widget.gun['ChromaID'] ?? ''}'.toLowerCase() || buddy != buddyWas;
+    final b = buddy.isEmpty ? null : s.catalog.item(s.catalog.idForRiot('buddies', buddy) ?? 'buddies:$buddy');
     void selectSkin(Item x) => setState(() {
           skin = x.id.toLowerCase();
-          final lv = [for (final (i, l) in x.levels.indexed) if (i == 0 || up.contains(l.toLowerCase())) l];
+          final lv = [for (final (i, l) in x.levels.indexed) if (widget.any || i == 0 || up.contains(l.toLowerCase())) l];
           level = lv.last.toLowerCase();
           chroma = x.chromas.isEmpty ? '' : x.chromas.first.id.toLowerCase();
         });
@@ -1239,16 +1338,46 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
               ChoiceChip(label: Text('LEVEL ${l.$1 + 1}'), selected: level == l.$2.toLowerCase(), onSelected: (_) => setState(() => level = l.$2.toLowerCase())),
           ]),
         ],
+        if (widget.any) ...[
+          const SizedBox(height: 10),
+          Text('GUN BUDDY', style: VText.m(10)),
+          const SizedBox(height: 4),
+          Material(
+            color: VColors.panel2,
+            shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line)),
+            child: InkWell(
+              onTap: () async {
+                s.catalog.ensure('buddies');
+                final pick = await showModalBottomSheet<Item>(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  builder: (c) => _PickSheet(title: 'GUN BUDDY', items: s.catalog.kind('buddies'), current: b?.id ?? ''),
+                );
+                if (pick != null) setState(() => buddy = pick.id.split(':').last.toLowerCase());
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(children: [
+                  SizedBox(width: 44, height: 44, child: b != null && b.known ? Art(b, height: 44) : const Icon(Icons.attachment, color: VColors.muted)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(b != null && b.known ? b.name : 'No buddy · tap to pick one', style: VText.b(13, weight: FontWeight.w700))),
+                  if (buddy.isNotEmpty) IconButton(tooltip: 'Remove buddy', icon: const Icon(Icons.close, size: 16), onPressed: () => setState(() => buddy = '')),
+                ]),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-          onPressed: changed ? () => Navigator.pop(context, (it, level, chroma)) : null,
+          onPressed: changed ? () => Navigator.pop(context, (it, level, chroma, widget.any ? buddy : null)) : null,
           icon: Icon(changed ? Icons.check : Icons.check_circle, size: 18),
-          label: Text(changed ? 'EQUIP' : 'ALREADY EQUIPPED'),
+          label: Text(changed ? (widget.any ? 'SET' : 'EQUIP') : (widget.any ? 'IN THIS LOADOUT' : 'ALREADY EQUIPPED')),
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: Text('YOUR ${widget.weapon.name.toUpperCase()} SKINS · ${skins.length}', style: VText.d(16, weight: FontWeight.w900))),
+          Expanded(child: Text('${widget.any ? 'EVERY' : 'YOUR'} ${widget.weapon.name.toUpperCase()} SKINS · ${skins.length}', style: VText.d(16, weight: FontWeight.w900))),
           IconButton(tooltip: grid ? 'List' : 'Grid', icon: Icon(grid ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => grid = !grid)),
         ]),
         TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search your skins'), onChanged: (v) => setState(() => q = v.trim().toLowerCase())),
@@ -1300,4 +1429,106 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
       ]),
     );
   }
+}
+
+
+// ---------------------------------------------------------------- loadouts in My Gear's shape
+
+const _kSprayType = 'd5f120f8-ff8c-4aac-92ea-f2b5acbe9475';
+const _kFlexType = '03a572de-4234-31ed-d344-ababa488f981';
+const _kFlexSlot = 'loadout-flex';
+
+Map<String, dynamic> jsonCopy(Map m) => Map<String, dynamic>.from(jsonDecode(jsonEncode(m)) as Map);
+
+String _bareId(Object? v) => '${v ?? ''}'.split(':').last.toLowerCase();
+
+/// A saved loadout as a Riot loadout, so My Gear's screen can show and edit it.
+Map<String, dynamic> loadoutToVirtual(AppScope s, Map rec) {
+  final items = asMap(rec['items']);
+  final guns = <Map<String, dynamic>>[];
+  for (final w in s.catalog.weaponList) {
+    final picked = items[w.name] == null ? null : s.catalog.item('${items[w.name]}');
+    final it = picked != null && picked.levels.isNotEmpty
+        ? picked
+        : s.catalog.kind('skins').where((x) => x.weapon == w.name && x.isDefault).firstOrNull;
+    final lv = it == null || it.levels.isEmpty ? '' : it.levels[((items['${w.name}:level'] as num?)?.toInt() ?? it.levels.length).clamp(1, it.levels.length) - 1];
+    final buddy = items['buddy:${w.name}'];
+    guns.add({
+      'ID': w.id,
+      'SkinID': it?.id ?? '',
+      'SkinLevelID': lv,
+      'ChromaID': '${items['${w.name}:chroma'] ?? (it == null || it.chromas.isEmpty ? '' : it.chromas.first.id)}',
+      'CharmID': buddy == null || '$buddy'.isEmpty ? null : _bareId(buddy),
+    });
+  }
+  final exprs = <Map<String, dynamic>>[];
+  for (var i = 0; i < 4; i++) {
+    final v = '${items['cosmetic:spray:${i + 1}'] ?? ''}';
+    exprs.add({'EquipSlotID': kSpraySlots[i], 'AssetID': _bareId(v), 'TypeID': v.startsWith('flex') ? _kFlexType : _kSprayType});
+  }
+  final flex = '${items['cosmetic:flex'] ?? ''}';
+  exprs.add({'EquipSlotID': _kFlexSlot, 'AssetID': _bareId(flex), 'TypeID': flex.startsWith('sprays') ? _kSprayType : _kFlexType});
+  return {
+    'Identity': {'PlayerCardID': _bareId(items['cosmetic:playercard']), 'PlayerTitleID': _bareId(items['cosmetic:title'])},
+    'Guns': guns,
+    'Expressions': exprs,
+  };
+}
+
+/// After a change: a slot holding a flex is a flex, otherwise a spray.
+void fixExpressionTypes(AppScope s, Map lo) {
+  for (final x in (lo['Expressions'] as List? ?? const []).whereType<Map>()) {
+    final a = '${x['AssetID'] ?? ''}';
+    if (a.isEmpty) continue;
+    x['TypeID'] = s.catalog.item('flex:$a').known ? _kFlexType : _kSprayType;
+  }
+}
+
+/// Back from the Riot shape to the loadout's items (website Loadout Studio keys).
+Map<String, dynamic> virtualToItems(AppScope s, Map lo, Map old) {
+  final items = <String, dynamic>{
+    for (final e in old.entries)
+      if (!e.key.startsWith('cosmetic:') && !e.key.startsWith('buddy:') && !s.catalog.weaponList.any((w) => e.key == w.name || e.key.startsWith('${w.name}:'))) e.key: e.value,
+  };
+  final byId = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
+  for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>()) {
+    final w = byId['${g['ID']}'.toLowerCase()];
+    if (w == null) continue;
+    final it = s.catalog.item('${g['SkinID'] ?? ''}');
+    if (!it.isDefault && it.levels.isNotEmpty) {
+      items[w] = it.id;
+      final li = it.levels.indexWhere((l) => l.toLowerCase() == '${g['SkinLevelID'] ?? ''}'.toLowerCase());
+      if (li >= 0 && li < it.levels.length - 1) items['$w:level'] = li + 1;
+      final ch = '${g['ChromaID'] ?? ''}'.toLowerCase();
+      final m = it.chromas.where((c) => c.id.toLowerCase() == ch).firstOrNull;
+      if (m != null && it.chromas.first.id != m.id) items['$w:chroma'] = m.id;
+    }
+    if (g['CharmID'] != null && '${g['CharmID']}'.isNotEmpty) items['buddy:$w'] = 'buddies:${_bareId(g['CharmID'])}';
+  }
+  final id = asMap(lo['Identity']);
+  if ('${id['PlayerCardID'] ?? ''}'.isNotEmpty) items['cosmetic:playercard'] = 'playercards:${_bareId(id['PlayerCardID'])}';
+  if ('${id['PlayerTitleID'] ?? ''}'.isNotEmpty) items['cosmetic:title'] = 'playertitles:${_bareId(id['PlayerTitleID'])}';
+  for (final x in (lo['Expressions'] as List? ?? const []).whereType<Map>()) {
+    final a = '${x['AssetID'] ?? ''}';
+    if (a.isEmpty) continue;
+    final slot = '${x['EquipSlotID'] ?? ''}';
+    final i = kSpraySlots.indexOf(slot);
+    final key = slot == _kFlexSlot ? 'cosmetic:flex' : i >= 0 ? 'cosmetic:spray:${i + 1}' : null;
+    if (key == null) continue;
+    items[key] = '${'${x['TypeID']}' == _kFlexType ? 'flexes' : 'sprays'}:$a';
+  }
+  return items;
+}
+
+/// A loadout's total price and what's still to buy (skins with known prices).
+(num, num) loadoutTotals(AppScope s, Map items) {
+  num total = 0, left = 0;
+  for (final e in items.entries) {
+    if (e.key.contains(':')) continue;
+    final it = s.catalog.item('${e.value}');
+    final p = priceOf(s.data, it) ?? 0;
+    total += p;
+    if (!s.data.owns(it.id)) left += p;
+  }
+  return (total, left);
 }

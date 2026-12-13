@@ -8,15 +8,12 @@ import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
-import '../riot/riot_client.dart' show RiotException;
 import 'bundle_page.dart';
 import 'loadout_tools.dart';
 import 'collection_actions.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
-import 'skin_sheets.dart' show pickSkin;
-import 'my_gear_screen.dart' show gearPresets, setGearPresets;
-import 'loadout_picker.dart';
+import 'my_gear_screen.dart' show gearPresets, MyGearScreen, loadoutTotals;
 import 'plan_screen.dart' show VpQuickAdd;
 import 'theme.dart';
 import 'widgets.dart';
@@ -348,294 +345,99 @@ extension _FirstOrNull<T> on Iterable<T> {
 
 // ---------------------------------------------------------------- Loadouts
 
-/// Collection → Loadouts: a skin for every weapon (the website's Loadout Studio).
-class LoadoutsScreen extends StatefulWidget {
+/// Collection → Loadouts: your saved loadouts. Each opens in the same screen as
+/// My Gear (card, title, sprays, flex, every weapon with variant, level and
+/// buddy, presets), editing the loadout instead of your account.
+class LoadoutsScreen extends StatelessWidget {
   const LoadoutsScreen({super.key});
-  @override
-  State<LoadoutsScreen> createState() => _LoadoutsScreenState();
-}
 
-class _LoadoutsScreenState extends State<LoadoutsScreen> {
-  String active = '';
+  void _open(BuildContext context, String id) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => MyGearScreen(loadoutId: id), settings: const RouteSettings(name: 'Loadout')));
 
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final d = s.data;
-    final list = d.records('loadouts');
-    final cur = list.where((l) => l['id'] == active).firstOrNullCompat ?? (list.isEmpty ? null : list.first);
-    void save(List<Map<String, dynamic>> n, String label) => d.setRecords('loadouts', n, label);
-    Future<void> create() async {
-      final name = await askText(context, title: 'LOADOUT NAME', hint: 'Main loadout');
-      if (name == null || name.trim().isEmpty) return;
-      final l = {'id': uid(), 'name': name.trim(), 'items': <String, dynamic>{}};
-      save([...list, l], 'Loadout created');
-      setState(() => active = '${l['id']}');
-    }
+    return Live(builder: (context, s) {
+      final d = s.data;
+      final list = d.records('loadouts');
+      void save(List<Map<String, dynamic>> n, String label) => d.setRecords('loadouts', n, label);
+      Future<void> create({bool fromEquipped = false, Map<String, dynamic>? equipped}) async {
+        final name = await askText(context, title: fromEquipped ? 'SAVE AS LOADOUT' : 'LOADOUT NAME', initial: fromEquipped ? 'My account loadout' : '', hint: 'Main loadout');
+        if (name == null || name.trim().isEmpty) return;
+        final l = {'id': uid(), 'name': name.trim(), 'items': {...?equipped}};
+        save([...list, l], 'Loadout created');
+        if (context.mounted) _open(context, '${l['id']}');
+      }
 
-    final accountCard = AccountLoadoutCard(onSave: (equipped) async {
-      final name = await askText(context, title: 'SAVE AS LOADOUT', initial: 'My account loadout');
-      if (name == null || name.trim().isEmpty) return;
-      final l = {'id': uid(), 'name': name.trim(), 'items': {...equipped}};
-      save([...list, l], 'Loadout created');
-      setState(() => active = '${l['id']}');
-    });
-    final items = cur == null ? const <String, dynamic>{} : Map<String, dynamic>.from(cur['items'] as Map? ?? const {});
-    num total = 0, remaining = 0;
-    for (final e in items.entries) {
-      if (e.key.contains(':')) continue;
-      final it = s.catalog.item('${e.value}');
-      final p = priceOf(d, it) ?? 0;
-      total += p;
-      if (!d.owns(it.id)) remaining += p;
-    }
-    return Scaffold(
-      appBar: AppBar(title: const Text('LOADOUTS'), actions: [
-        IconButton(
-          tooltip: 'Loadout randomizer',
-          icon: const Icon(Icons.casino_outlined),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
-        ),
-        if (cur != null)
-          PopupMenuButton<String>(
-            onSelected: (v) async {
-              if (v == 'new') {
-                await create();
-              } else if (v == 'rename') {
-                final n = await askText(context, title: 'RENAME', initial: '${cur['name']}');
-                if (n != null && n.trim().isNotEmpty) save([for (final x in list) x['id'] == cur['id'] ? {...x, 'name': n.trim()} : x], 'Loadout renamed');
-              } else if (v == 'copy') {
-                final c = {...cur, 'id': uid(), 'name': '${cur['name']} Copy', 'items': {...items}};
-                save([...list, c], 'Loadout duplicated');
-                setState(() => active = '${c['id']}');
-              } else if (v == 'topreset') {
-                setGearPresets(s, [...gearPresets(s), loadoutToPreset(s, cur)]);
-                if (context.mounted) toast(context, '${cur['name']} added to My Gear presets');
-              } else if (v == 'frompreset') {
-                await _fromPreset(context, s, list, save);
-              } else if (v == 'delete') {
-                if (await confirm(context, title: 'DELETE ${cur['name']}?', ok: 'DELETE', message: 'Only the loadout is removed.')) {
-                  save(list.where((x) => x['id'] != cur['id']).toList(), 'Loadout deleted');
-                }
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'new', child: Text('New loadout')),
-              PopupMenuItem(value: 'rename', child: Text('Rename')),
-              PopupMenuItem(value: 'copy', child: Text('Duplicate')),
-              PopupMenuItem(value: 'topreset', child: Text('Send to My Gear presets')),
-              PopupMenuItem(value: 'frompreset', child: Text('New loadout from a My Gear preset')),
-              PopupMenuItem(value: 'delete', child: Text('Delete')),
-            ],
-          ),
-      ]),
-      body: cur == null
-          ? ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-              if (riotLoadoutReady(s)) ...[accountCard, const SizedBox(height: 16)],
-              const Muted('Pick a skin for every weapon and see what the whole set costs.'),
-              const SizedBox(height: 12),
-              FilledButton.icon(onPressed: create, icon: const Icon(Icons.add), label: const Text('NEW LOADOUT')),
-              const SizedBox(height: 8),
-              if (gearPresets(s).isNotEmpty) ...[
-                OutlinedButton.icon(
-                  onPressed: () => _fromPreset(context, s, list, save),
-                  icon: const Icon(Icons.bookmark_outline),
-                  label: const Text('FROM A MY GEAR PRESET'),
-                ),
-                const SizedBox(height: 8),
-              ],
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
-                icon: const Icon(Icons.casino_outlined),
-                label: const Text('LOADOUT RANDOMIZER'),
-              ),
-            ])
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-              if (riotLoadoutReady(s)) ...[accountCard, const SizedBox(height: 16)],
-              if (list.length > 1)
-                SizedBox(
-                  height: 40,
-                  child: ListView(scrollDirection: Axis.horizontal, children: [
-                    for (final l in list)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(label: Text('${l['name']}'), selected: l['id'] == cur['id'], onSelected: (_) => setState(() => active = '${l['id']}')),
-                      ),
-                  ]),
-                ),
-              Row(children: [
-                Expanded(child: Text('${cur['name']}'.toUpperCase(), style: VText.d(26, weight: FontWeight.w900))),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('${fmt(total)} VP', style: VText.d(20, color: VColors.gold)),
-                  Text('${fmt(remaining)} VP STILL TO BUY', style: VText.m(9)),
-                ]),
-              ]),
-              const SizedBox(height: 4),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                OutlinedButton.icon(
-                  onPressed: () {
-                    setGearPresets(s, [...gearPresets(s), loadoutToPreset(s, cur)]);
-                    toast(context, '${cur['name']} added to My Gear presets');
-                  },
-                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: const Text('SEND TO MY GEAR PRESETS'),
-                ),
-                if (gearPresets(s).isNotEmpty)
-                  OutlinedButton.icon(
-                    onPressed: () => _fromPreset(context, s, list, save),
-                    icon: const Icon(Icons.bookmark_outline, size: 18),
-                    label: const Text('FROM A PRESET'),
-                  ),
-              ]),
-              if (riotLoadoutReady(s) && items.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final ok = await confirm(context, title: 'EQUIP ${'${cur['name']}'.toUpperCase()}?', ok: 'EQUIP',
-                          message: 'Puts this loadout\'s skins, card, title and sprays on ${s.riot.active!.riotId}. What you don\'t own is skipped; weapons and slots left empty keep what they have.');
-                      if (!ok) return;
-                      try {
-                        final msg = await applyToAccount(s, items, extra: cur);
-                        if (context.mounted) toast(context, msg);
-                      } catch (e) {
-                        if (context.mounted) toast(context, e is RiotException ? e.message : 'Could not equip: $e');
-                      }
-                    },
-                    icon: const Icon(Icons.upload),
-                    label: const Text('EQUIP ON MY ACCOUNT'),
-                  ),
-                ),
-              const SizedBox(height: 10),
-              _LoadoutIdentity(loadout: cur, onChange: (next) => save([for (final x in list) x['id'] == cur['id'] ? next : x], 'Loadout updated')),
-              const SizedBox(height: 10),
-              Text('// WEAPONS', style: VText.m(11, color: VColors.red)),
-              const SizedBox(height: 6),
-              for (final w in s.catalog.weaponList)
-                Builder(builder: (context) {
-                  final id = items[w.name];
-                  final it = id == null ? null : s.catalog.item('$id');
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Material(
-                      color: VColors.panel,
-                      shape: cutShape(cut: 8, side: BorderSide(color: it == null ? VColors.line : itemColor(it).withValues(alpha: 0.5))),
-                      child: InkWell(
-                        onTap: () async {
-                          final picked = await pickLoadoutSkin(context, weapon: w.name, current: id == null ? null : '$id',
-                              chroma: items['${w.name}:chroma'] == null ? null : '${items['${w.name}:chroma']}', level: (items['${w.name}:level'] as num?)?.toInt());
-                          if (picked == null) return;
-                          final next = {...items, w.name: picked.id}..remove('${w.name}:chroma')..remove('${w.name}:level');
-                          if (picked.chroma != null) next['${w.name}:chroma'] = picked.chroma;
-                          if (picked.level != null) next['${w.name}:level'] = picked.level;
-                          save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': next} : x], 'Loadout updated');
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          child: Row(children: [
-                            SizedBox(width: 90, child: Text(w.name.toUpperCase(), style: VText.d(15, color: VColors.muted, weight: FontWeight.w800))),
-                            SizedBox(width: 110, height: 40, child: it == null
-                                ? const Center(child: Icon(Icons.add, color: VColors.dim))
-                                : Builder(builder: (context) {
-                                    final ch = it.chromas.where((c) => c.id == '${items['${w.name}:chroma'] ?? ''}').firstOrNull;
-                                    return ch != null && ch.render.isNotEmpty ? webImage(ch.render, height: 40, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 40)) : Art(it, height: 40);
-                                  })),
-                            const SizedBox(width: 10),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(it?.name ?? 'Default', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
-                              // Variants: pick the colour this loadout uses.
-                              if (it != null && it.chromas.length > 1)
-                                SizedBox(
-                                  height: 26,
-                                  child: ListView(scrollDirection: Axis.horizontal, children: [
-                                    for (final (ci, ch) in it.chromas.indexed)
-                                      Padding(
-                                        padding: const EdgeInsets.only(right: 4, top: 2),
-                                        child: InkWell(
-                                          onTap: () => save([
-                                            for (final x in list)
-                                              x['id'] == cur['id'] ? {...x, 'items': ci == 0 ? ({...items}..remove('${w.name}:chroma')) : {...items, '${w.name}:chroma': ch.id}} : x,
-                                          ], 'Variant changed'),
-                                          child: Tooltip(
-                                            message: ch.name,
-                                            child: Container(
-                                              width: 22,
-                                              height: 22,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                border: Border.all(
-                                                    color: (items['${w.name}:chroma'] ?? it.chromas.first.id) == ch.id ? VColors.red : VColors.line, width: 2),
-                                              ),
-                                              child: ClipOval(child: ch.swatch.isEmpty
-                                                  ? Center(child: Text('${ci + 1}', style: VText.m(9)))
-                                                  : webImage(ch.swatch, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text('${ci + 1}', style: VText.m(9))))),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ]),
-                                ),
-                              // Level: which upgrade this loadout equips (the highest you own if it's locked).
-                              if (it != null && it.levels.length > 1)
-                                SizedBox(
-                                  height: 26,
-                                  child: ListView(scrollDirection: Axis.horizontal, children: [
-                                    for (var li = 0; li < it.levels.length; li++)
-                                      Padding(
-                                        padding: const EdgeInsets.only(right: 4, top: 2),
-                                        child: ChoiceChip(
-                                          visualDensity: VisualDensity.compact,
-                                          labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-                                          label: Text(li == it.levels.length - 1 && items['${w.name}:level'] == null ? 'L${li + 1} · MAX' : 'L${li + 1}', style: VText.m(9)),
-                                          selected: (items['${w.name}:level'] as num?)?.toInt() == li + 1 || (items['${w.name}:level'] == null && li == it.levels.length - 1),
-                                          onSelected: (_) => save([
-                                            for (final x in list)
-                                              x['id'] == cur['id'] ? {...x, 'items': li == it.levels.length - 1 ? ({...items}..remove('${w.name}:level')) : {...items, '${w.name}:level': li + 1}} : x,
-                                          ], 'Level changed'),
-                                        ),
-                                      ),
-                                  ]),
-                                ),
-                              // Gun buddy for this weapon (same as the website's Loadout Studio).
-                              Builder(builder: (context) {
-                                final bid = '${items['buddy:${w.name}'] ?? ''}';
-                                final b = bid.isEmpty ? null : s.catalog.item(bid);
-                                return InkWell(
-                                  onTap: () async {
-                                    final pick = await pickSkin(context, title: '${w.name.toUpperCase()} BUDDY', kinds: const ['buddies']);
-                                    if (pick == null) return;
-                                    save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items, 'buddy:${w.name}': pick}} : x], 'Buddy changed');
-                                  },
-                                  onLongPress: b == null ? null : () => save([for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items}..remove('buddy:${w.name}')} : x], 'Buddy removed'),
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 3),
-                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      if (b != null && b.icon.isNotEmpty) SizedBox(width: 18, height: 18, child: webImage(b.icon)) else const Icon(Icons.attachment, size: 14, color: VColors.muted),
-                                      const SizedBox(width: 4),
-                                      Flexible(child: Text(b == null ? 'ADD A BUDDY' : b.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: b == null ? VColors.muted : VColors.text))),
-                                    ]),
-                                  ),
-                                );
-                              }),
-                            ])),
-                            if (it != null) ...[
-                              Text(d.owns(it.id) ? 'OWNED' : priceLabel(d, it), style: VText.m(10, color: d.owns(it.id) ? VColors.green : VColors.gold)),
-                              IconButton(
-                                tooltip: 'Back to default',
-                                icon: const Icon(Icons.close, size: 16, color: VColors.muted),
-                                onPressed: () => save([
-                                  for (final x in list) x['id'] == cur['id'] ? {...x, 'items': {...items}..remove(w.name)} : x,
-                                ], 'Loadout updated'),
-                              ),
-                            ],
-                          ]),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
+      final w = MediaQuery.sizeOf(context).width;
+      Widget card(Map<String, dynamic> l) {
+        final items = asMap(l['items']);
+        final t = loadoutTotals(s, items);
+        final skins = [for (final wp in s.catalog.weaponList) if (items[wp.name] != null) s.catalog.item('${items[wp.name]}')];
+        final hero = skins.isEmpty ? null : (skins.toList()..sort((a, b) => (b.editionInfo?.rank ?? 0).compareTo(a.editionInfo?.rank ?? 0))).first;
+        final cardItem = s.catalog.item('${items['cosmetic:playercard'] ?? 'playercards:'}');
+        final c = hero == null ? VColors.line : itemColor(hero);
+        return InkWell(
+          onTap: () => _open(context, '${l['id']}'),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 14, side: BorderSide(color: c.withValues(alpha: 0.6))),
+              gradient: LinearGradient(colors: [Color.alphaBlend(c.withValues(alpha: 0.2), VColors.panel), VColors.panel2]),
+            ),
+            child: Row(children: [
+              if (cardItem.known) ...[SizedBox(width: 40, height: 96, child: Art(cardItem, height: 96)), const SizedBox(width: 10)],
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${l['name']}'.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900)),
+                Text('${skins.length} WEAPON${skins.length == 1 ? '' : 'S'} · ${fmt(t.$1)} VP · ${fmt(t.$2)} VP TO BUY', style: VText.m(9)),
+                const SizedBox(height: 6),
+                SizedBox(height: 60, child: hero == null ? const Align(alignment: Alignment.centerLeft, child: Muted('Empty: tap to build it', size: 11)) : Art(hero, height: 60)),
+              ])),
+              const Icon(Icons.chevron_right, color: VColors.muted),
             ]),
-    );
+          ),
+        );
+      }
+
+      return Scaffold(
+        appBar: AppBar(title: const Text('LOADOUTS'), actions: [
+          IconButton(
+            tooltip: 'Loadout randomizer',
+            icon: const Icon(Icons.casino_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
+          ),
+        ]),
+        body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+          if (riotLoadoutReady(s)) ...[AccountLoadoutCard(onSave: (equipped) => create(fromEquipped: true, equipped: equipped)), const SizedBox(height: 16)],
+          Row(children: [
+            Text('// ', style: VText.m(11, color: VColors.red)),
+            Expanded(child: Text('YOUR LOADOUTS · ${list.length}', style: VText.d(22, weight: FontWeight.w900))),
+          ]),
+          const Muted('Each loadout works like My Gear: player card, title, sprays, flex and every weapon with its variant, level and buddy. Any item, owned or not.', size: 11),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(onPressed: create, icon: const Icon(Icons.add), label: const Text('NEW LOADOUT')),
+            if (gearPresets(s).isNotEmpty)
+              OutlinedButton.icon(onPressed: () => _fromPreset(context, s, list, save), icon: const Icon(Icons.bookmark_outline), label: const Text('FROM A MY GEAR PRESET')),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
+              icon: const Icon(Icons.casino_outlined),
+              label: const Text('RANDOMIZER'),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          if (list.isEmpty) const Panel(child: Muted('No loadouts yet. Make one, save what you have equipped, or start from a My Gear preset.')),
+          GridView.count(
+            crossAxisCount: w >= 1000 ? 3 : w >= 650 ? 2 : 1,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: w >= 650 ? 2.4 : 2.7,
+            children: [for (final l in list) card(l)],
+          ),
+        ]),
+      );
+    });
   }
 }
 
@@ -665,89 +467,6 @@ Future<void> _fromPreset(BuildContext context, AppScope s, List<Map<String, dyna
   if (p == null) return;
   save([...list, presetToLoadout(s, p)], 'Loadout made from a preset');
   if (context.mounted) toast(context, 'Loadout "${p['name']}" created');
-}
-
-/// A loadout's card, title, sprays and flex, like My Gear and the website's
-/// Loadout Studio (any item; what you own is marked).
-class _LoadoutIdentity extends StatelessWidget {
-  const _LoadoutIdentity({required this.loadout, required this.onChange});
-  final Map<String, dynamic> loadout;
-  final ValueChanged<Map<String, dynamic>> onChange;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final items = Map<String, dynamic>.from(loadout['items'] as Map? ?? const {});
-    final owned = s.riot.ownedExtras;
-    Item itemAt(String key) {
-      final v = '${items[key] ?? ''}';
-      if (v.isEmpty) return s.catalog.item('sprays:');
-      return s.catalog.item(v.startsWith('flexes:') ? 'flex:${v.substring(7)}' : v);
-    }
-
-    void setKey(String key, String? id) {
-      final next = {...items};
-      if (id == null) {
-        next.remove(key);
-      } else {
-        next[key] = id.startsWith('flex:') ? 'flexes:${id.substring(5)}' : id;
-      }
-      onChange({...loadout, 'items': next});
-    }
-
-    Widget slot(String label, String key, List<String> kinds, {double w = 70, double h = 46}) {
-      final it = itemAt(key);
-      final set = it.known;
-      final mine = owned.contains(it.id);
-      return Material(
-        color: VColors.panel,
-        shape: cutShape(cut: 8, side: BorderSide(color: set ? itemColor(it).withValues(alpha: 0.5) : VColors.line)),
-        child: InkWell(
-          onTap: () async {
-            final id = await pickSkin(context, title: label, kinds: kinds);
-            if (id != null) setKey(key, id);
-          },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-            child: Row(children: [
-              SizedBox(width: w, height: h, child: set ? Art(it, height: h) : const Icon(Icons.add, color: VColors.dim)),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(label, style: VText.m(9)),
-                Text(set ? it.name : 'Pick one', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
-                if (set) Text(mine ? 'OWNED' : 'NOT OWNED', style: VText.m(8, color: mine ? VColors.green : VColors.muted)),
-              ])),
-              if (set) IconButton(tooltip: 'Clear', icon: const Icon(Icons.close, size: 16, color: VColors.muted), onPressed: () => setKey(key, null)),
-            ]),
-          ),
-        ),
-      );
-    }
-
-    final wide = MediaQuery.sizeOf(context).width >= 760;
-    final card = slot('PLAYER CARD', 'cosmetic:playercard', const ['playercards'], w: 44, h: 70);
-    final title = slot('TITLE', 'cosmetic:title', const ['playertitles']);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('// IDENTITY', style: VText.m(11, color: VColors.red)),
-      const SizedBox(height: 6),
-      if (wide) Row(children: [Expanded(child: card), const SizedBox(width: 6), Expanded(child: title)]) else ...[card, const SizedBox(height: 6), title],
-      const SizedBox(height: 10),
-      Text('// SPRAYS AND FLEX', style: VText.m(11, color: VColors.red)),
-      const SizedBox(height: 6),
-      GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: wide ? 5 : 2,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-        childAspectRatio: wide ? 2.2 : 2.2,
-        children: [
-          for (var i = 1; i <= 4; i++) slot('SPRAY $i', 'cosmetic:spray:$i', const ['sprays'], w: 44, h: 44),
-          slot('FLEX', 'cosmetic:flex', const ['flex'], w: 44, h: 44),
-        ],
-      ),
-    ]);
-  }
 }
 
 // ---------------------------------------------------------------- Value and rarity

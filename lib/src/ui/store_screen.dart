@@ -112,7 +112,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 PopupMenuItem(value: 0, child: ListTile(dense: true, leading: const Icon(Icons.tune), title: const Text('Purchase rules'),
                     subtitle: Text('Active: ${d.activePreset['name']}', style: VText.m(10)))),
               if (sp.strategy) const PopupMenuItem(value: 1, child: ListTile(dense: true, leading: Icon(Icons.flag_outlined), title: Text('Phases'))),
-              const PopupMenuItem(value: 2, child: ListTile(dense: true, leading: Icon(Icons.history), title: Text('Purchase history'))),
+              const PopupMenuItem(value: 2, child: ListTile(dense: true, leading: Icon(Icons.history), title: Text('Store reviews'))),
               const PopupMenuItem(value: 3, child: ListTile(dense: true, leading: Icon(Icons.style_outlined), title: Text('Store Experience'))),
             ],
           ),
