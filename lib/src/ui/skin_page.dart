@@ -19,6 +19,8 @@ import '../platform/media_cache.dart';
 import 'bundle_page.dart';
 import 'collection_tools.dart';
 import 'collection_actions.dart';
+import 'custom_lists.dart';
+import 'plan_screen.dart' show VpCalculator;
 import 'cosmetics.dart';
 import 'ratings_view.dart';
 import 'theme.dart';
@@ -80,7 +82,6 @@ class _SkinPageState extends State<SkinPage> {
       final price = priceOf(d, it);
       final custom = customPriceOf(d, it);
       final owned = d.owns(it.id);
-      final wanted = d.wishlist.contains(it.id);
       final ch = it.chromas.isEmpty ? null : it.chromas[chroma.clamp(0, it.chromas.length - 1)];
       final render = ch != null && ch.render.isNotEmpty ? ch.render : it.icon;
       final bundle = s.catalog.bundleFor(it);
@@ -142,36 +143,31 @@ class _SkinPageState extends State<SkinPage> {
                 if (rank >= 0) TagChip('Priority #${rank + 1}', color: VColors.red),
               ]),
               const SizedBox(height: 10),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(child: Text(it.name.toUpperCase(), style: VText.d(30, weight: FontWeight.w900))),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(priceLabel(d, it), style: VText.d(24, color: price != null ? VColors.gold : VColors.muted, weight: FontWeight.w800)),
-                  if (source.isNotEmpty) Text(source.toUpperCase(), style: VText.m(9)),
-                  if (it.kind == 'skins' && (it.levels.length > 1 || it.chromas.length > 1))
-                    Builder(builder: (context) {
-                      final book = PriceBook.instance;
-                      final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
-                      final left = book.rpToMax(it, have: have) ?? 0;
-                      final all = book.rpToMax(it) ?? 0;
-                      return Tooltip(
-                        message: '${book.rpVariants ? 'Levels and variants' : 'Levels only'}${book.rpEstimated(it) ? ' · standard costs (10 RP a level, 15 RP a variant) until Riot\'s price list is read' : ' · Riot\'s prices'}',
-                        child: Text('${book.rpEstimated(it) ? '≈ ' : ''}${fmt(left)} RP TO MAX${owned && left < all ? ' · ${fmt(all - left)} DONE' : ''}', style: VText.m(10, color: VColors.text)),
-                      );
-                    }),
-                ]),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Flexible(child: Text(it.name.toUpperCase(), style: VText.d(30, weight: FontWeight.w900))),
+                _copy(context, it.name, 'Name copied'),
+              ]),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                if (price != null) Padding(padding: const EdgeInsets.only(right: 6), child: webImage(currencyIconUrl(Currency.vp), width: 22, height: 22, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                Flexible(child: Text(price != null ? '${fmt(price)} VP' : priceLabel(d, it), style: VText.d(28, color: price != null ? VColors.red : VColors.muted, weight: FontWeight.w900))),
+                if (price != null) _copy(context, '${fmt(price)} VP', 'Price copied'),
+              ]),
+              Wrap(spacing: 10, runSpacing: 2, children: [
+                if (source.isNotEmpty) Text(source.toUpperCase(), style: VText.m(9)),
+                if (it.kind == 'skins' && (it.levels.length > 1 || it.chromas.length > 1))
+                  Builder(builder: (context) {
+                    final book = PriceBook.instance;
+                    final have = s.data.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
+                    final left = book.rpToMax(it, have: have) ?? 0;
+                    final all = book.rpToMax(it) ?? 0;
+                    return Tooltip(
+                      message: '${book.rpVariants ? 'Levels and variants' : 'Levels only'}${book.rpEstimated(it) ? ' · standard costs (10 RP a level, 15 RP a variant) until Riot\'s price list is read' : ' · Riot\'s prices'}',
+                      child: Text('${book.rpEstimated(it) ? '≈ ' : ''}${fmt(left)} RP TO MAX${owned && left < all ? ' · ${fmt(all - left)} DONE' : ''}', style: VText.m(10, color: VColors.text)),
+                    );
+                  }),
               ]),
               const SizedBox(height: 14),
-              Panel(
-                padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: wanted,
-                  onChanged: owned ? null : (_) => d.toggle('wishlist', it.id),
-                  title: Text(owned ? 'YOU OWN THIS SKIN' : 'ON YOUR WISHLIST', style: VText.d(17, weight: FontWeight.w800)),
-                  subtitle: Muted(owned ? (lockerLocked(s) ? 'In your Locker (from your Riot account)' : 'In your Locker') : wanted ? 'You\'ll see it in Wishlist and store recommendations' : 'Add it to track it in your store', size: 11),
-                  secondary: Icon(wanted ? Icons.favorite : Icons.favorite_border, color: VColors.red),
-                ),
-              ),
+              _ActionRow(item: it, price: price, chroma: ch?.id),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (!lockerLocked(s)) _toggle(d, 'owned', it.id, 'OWNED', 'MARK OWNED', Icons.check),
@@ -357,11 +353,85 @@ class _SkinPageState extends State<SkinPage> {
     };
   }
 
+  static Widget _copy(BuildContext context, String text, String done) => IconButton(
+        tooltip: 'Copy',
+        visualDensity: VisualDensity.compact,
+        icon: const Icon(Icons.copy_outlined, size: 20, color: VColors.muted),
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: text));
+          toast(context, done);
+        },
+      );
+
   Widget _toggle(AppData d, String bucket, String id, String on, String off, IconData icon) {
     final has = d.ids(bucket).contains(id);
     return has
         ? FilledButton.icon(onPressed: () => d.toggle(bucket, id), icon: Icon(icon, size: 18), label: Text(on))
         : OutlinedButton.icon(onPressed: () => d.toggle(bucket, id), icon: Icon(icon, size: 18), label: Text(off));
+  }
+}
+
+/// The round shortcuts under the price: wishlist, VP calculator, RP calculator, Add to Custom.
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({required this.item, required this.price, this.chroma});
+  final Item item;
+  final num? price;
+  final String? chroma;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final d = s.data;
+    final it = item;
+    final owned = d.owns(it.id);
+    final wanted = d.wishlist.contains(it.id);
+    final upgradable = it.kind == 'skins' && (it.levels.length > 1 || it.chromas.length > 1);
+    void calc(String mode) {
+      final book = PriceBook.instance;
+      final have = d.isRiotProfile ? s.riot.ownedUpgrades : const <String>{};
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: VColors.bg,
+          appBar: AppBar(title: Text(mode == 'rp' ? 'RP FOR ${it.name.toUpperCase()}' : 'VP FOR ${it.name.toUpperCase()}')),
+          body: VpCalculator(initialMode: mode, initialNeed: mode == 'need' ? price : null, initialRp: mode == 'rp' ? (book.rpToMax(it, have: have) ?? 0) : null),
+        ),
+      ));
+    }
+
+    Widget btn(IconData icon, String label, VoidCallback? onTap, {bool on = false}) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: on ? VColors.red : VColors.red.withValues(alpha: onTap == null ? 0.06 : 0.14)),
+                  child: Icon(icon, color: on ? Colors.white : (onTap == null ? VColors.dim : VColors.red), size: 26),
+                ),
+                const SizedBox(height: 8),
+                Text(label, textAlign: TextAlign.center, maxLines: 2, style: VText.b(12, weight: FontWeight.w700, color: onTap == null ? VColors.dim : VColors.text)),
+              ]),
+            ),
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      decoration: BoxDecoration(color: VColors.raised, borderRadius: BorderRadius.circular(18)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        btn(owned ? Icons.check_circle : (wanted ? Icons.favorite : Icons.favorite_border), owned ? 'Owned' : (wanted ? 'On wishlist' : 'Add to wishlist'),
+            owned ? null : () {
+              d.toggle('wishlist', it.id);
+              toast(context, wanted ? 'Removed from your wishlist' : 'Added to your wishlist');
+            }, on: wanted && !owned),
+        btn(Icons.calculate, 'VP calculator', () => calc('need')),
+        btn(Icons.tune, 'RP calculator', upgradable ? () => calc('rp') : null),
+        btn(Icons.build, 'Add to Custom', () => showAddToCustom(context, it, chroma: chroma)),
+      ]),
+    );
   }
 }
 

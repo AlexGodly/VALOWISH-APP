@@ -13,19 +13,20 @@ import 'widgets.dart';
 /// What was picked: the skin, its variant (null = base colour) and level (null = highest).
 typedef SkinChoice = ({String id, String? chroma, int? level});
 
-Future<SkinChoice?> pickLoadoutSkin(BuildContext context, {required String weapon, String? current, String? chroma, int? level, String action = 'USE IN LOADOUT'}) {
+Future<SkinChoice?> pickLoadoutSkin(BuildContext context, {required String weapon, String? current, String? chroma, int? level, String action = 'USE IN LOADOUT', bool allowSame = false}) {
   return showModalBottomSheet<SkinChoice>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: VColors.bg,
-    builder: (c) => _LoadoutSkinSheet(weapon: weapon, current: current, chroma: chroma, level: level, action: action),
+    builder: (c) => _LoadoutSkinSheet(weapon: weapon, current: current, chroma: chroma, level: level, action: action, allowSame: allowSame),
   );
 }
 
 class _LoadoutSkinSheet extends StatefulWidget {
-  const _LoadoutSkinSheet({required this.weapon, this.current, this.chroma, this.level, required this.action});
+  const _LoadoutSkinSheet({required this.weapon, this.current, this.chroma, this.level, required this.action, this.allowSame = false});
   final String weapon, action;
+  final bool allowSame;
   final String? current, chroma;
   final int? level;
   @override
@@ -49,7 +50,7 @@ class _LoadoutSkinSheetState extends State<_LoadoutSkinSheet> {
     final shown = filter.apply(d, all, query: q);
     final it = skin == null ? null : s.catalog.item(skin!);
     final ch = it == null || it.chromas.isEmpty ? null : it.chromas.where((c) => c.id == chroma).firstOrNull ?? it.chromas.first;
-    final changed = skin != widget.current || chroma != widget.chroma || level != widget.level;
+    final changed = widget.allowSame || skin != widget.current || chroma != widget.chroma || level != widget.level;
     void select(Item x) => setState(() {
           skin = x.id;
           chroma = null;
