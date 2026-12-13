@@ -14,6 +14,7 @@ import 'collection_actions.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
 import 'my_gear_screen.dart' show gearPresets, MyGearScreen, loadoutTotals;
+import 'gear_random.dart' show GearRandomizer;
 import 'plan_screen.dart' show VpQuickAdd;
 import 'theme.dart';
 import 'widgets.dart';
@@ -403,7 +404,7 @@ class LoadoutsScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Loadout randomizer',
             icon: const Icon(Icons.casino_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GearRandomizer())),
           ),
         ]),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
@@ -419,7 +420,7 @@ class LoadoutsScreen extends StatelessWidget {
             if (gearPresets(s).isNotEmpty)
               OutlinedButton.icon(onPressed: () => _fromPreset(context, s, list, save), icon: const Icon(Icons.bookmark_outline), label: const Text('FROM A MY GEAR PRESET')),
             OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoadoutRandomizer())),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GearRandomizer())),
               icon: const Icon(Icons.casino_outlined),
               label: const Text('RANDOMIZER'),
             ),

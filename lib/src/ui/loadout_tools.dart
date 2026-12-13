@@ -1,14 +1,12 @@
 // Loadouts with the Riot account: what's equipped right now, putting a saved
 // loadout on the account, and the loadout randomizer.
 
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../engine/engine.dart' show uid;
 import '../riot/riot_client.dart';
-import 'cosmetics.dart' show itemColor;
 import '../data/json_util.dart';
 import 'my_gear_screen.dart' show applyPreset, kSpraySlots;
 import 'skin_page.dart';
@@ -136,7 +134,7 @@ Map<String, dynamic> loadoutIdentity(Map items) {
   final sprays = <Map<String, dynamic>>[];
   for (var i = 1; i <= 4; i++) {
     final v = items['cosmetic:spray:$i'];
-    if (v != null && '$v'.isNotEmpty) sprays.add({'slot': kSpraySlots[i - 1], 'asset': _bare(v), 'kind': 'sprays'});
+    if (v != null && '$v'.isNotEmpty) sprays.add({'slot': kSpraySlots[i - 1], 'asset': _bare(v), 'kind': '$v'.startsWith('flex') ? 'flex' : 'sprays'});
   }
   final flex = items['cosmetic:flex'];
   if (flex != null && '$flex'.isNotEmpty) {
@@ -168,15 +166,22 @@ Map<String, dynamic> presetToLoadout(AppScope s, Map preset) {
   }
   if ('${preset['card'] ?? ''}'.isNotEmpty) items['cosmetic:playercard'] = 'playercards:${preset['card']}';
   if ('${preset['title'] ?? ''}'.isNotEmpty) items['cosmetic:title'] = 'playertitles:${preset['title']}';
-  var n = 0;
+  // The four wheel slots, each a spray or a flex.
+  final free = [1, 2, 3, 4];
+  final rest = <Map>[];
   for (final e in asList(preset['sprays']).whereType<Map>()) {
     if ('${e['asset'] ?? ''}'.isEmpty) continue;
-    if (e['kind'] == 'flex') {
-      items['cosmetic:flex'] ??= 'flexes:${e['asset']}';
-    } else if (n < 4) {
-      n++;
-      items['cosmetic:spray:$n'] = 'sprays:${e['asset']}';
+    final i = kSpraySlots.indexOf('${e['slot']}') + 1;
+    if (i > 0 && free.contains(i)) {
+      free.remove(i);
+      items['cosmetic:spray:$i'] = '${e['kind'] == 'flex' ? 'flexes' : 'sprays'}:${e['asset']}';
+    } else {
+      rest.add(e);
     }
+  }
+  for (final e in rest) {
+    if (free.isEmpty) break;
+    items['cosmetic:spray:${free.removeAt(0)}'] = '${e['kind'] == 'flex' ? 'flexes' : 'sprays'}:${e['asset']}';
   }
   return {'id': uid(), 'name': '${preset['name'] ?? 'Preset'}', 'items': items};
 }
@@ -342,224 +347,3 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
   }
 }
 
-/// The loadout randomizer: a random skin for every weapon, with locks, filters
-/// and a same-collection mode. Save it, or put it on the account.
-class LoadoutRandomizer extends StatefulWidget {
-  const LoadoutRandomizer({super.key});
-  @override
-  State<LoadoutRandomizer> createState() => _LoadoutRandomizerState();
-}
-
-class _LoadoutRandomizerState extends State<LoadoutRandomizer> {
-  final _rng = Random();
-  final Map<String, String> picks = {};
-  final Set<String> locked = {};
-  final Set<String> editions = {};
-  bool ownedOnly = true;
-  bool sameCollection = false;
-  bool randomVariants = true;
-  bool randomBuddies = true;
-  String collection = '';
-
-  /// "Reaver Vandal" → "Reaver": the name with the weapon at the end taken off.
-  static String collectionOf(Item it) {
-    final n = it.name.trim();
-    if (it.weapon.isNotEmpty && n.toLowerCase().endsWith(it.weapon.toLowerCase())) return n.substring(0, n.length - it.weapon.length).trim();
-    return '';
-  }
-
-  List<Item> _pool(AppScope s, String weapon) => s.catalog
-      .skinsOf(weapon)
-      .where((x) => !x.isDefault)
-      .where((x) => !ownedOnly || !s.data.isRiotProfile && s.data.owned.isEmpty || s.data.owns(x.id))
-      .where((x) => editions.isEmpty || editions.contains(x.editionInfo?.name ?? ''))
-      .toList();
-
-  void _rollAll() {
-    final s = AppScope.of(context);
-    collection = '';
-    if (sameCollection) {
-      // Pick a collection with skins for at least three weapons in the pool.
-      final counts = <String, Set<String>>{};
-      for (final w in s.catalog.weaponList) {
-        for (final it in _pool(s, w.name)) {
-          final c = collectionOf(it);
-          if (c.isNotEmpty) counts.putIfAbsent(c, () => {}).add(w.name);
-        }
-      }
-      final good = counts.entries.where((e) => e.value.length >= 3).map((e) => e.key).toList();
-      if (good.isNotEmpty) collection = good[_rng.nextInt(good.length)];
-    }
-    setState(() {
-      for (final w in s.catalog.weaponList) {
-        if (!locked.contains(w.name)) _roll(s, w.name);
-      }
-    });
-  }
-
-  /// Buddies you can still put on [weapon]: owned ones with a copy left (each
-  /// copy goes on one gun), or any buddy when OWNED ONLY is off.
-  List<Item> _buddyPool(AppScope s, String weapon) {
-    final all = s.catalog.kind('buddies').where((x) => x.levels.isNotEmpty).toList();
-    if (!ownedOnly || !s.data.isRiotProfile) return all;
-    final copies = <String, int>{};
-    for (final x in s.riot.buddyInstances) {
-      final id = s.catalog.idForRiot('buddies', x.$2);
-      if (id != null) copies[id] = (copies[id] ?? 0) + 1;
-    }
-    final used = <String, int>{};
-    for (final e in picks.entries) {
-      if (e.key.startsWith('buddy:') && e.key != 'buddy:$weapon') used[e.value] = (used[e.value] ?? 0) + 1;
-    }
-    return [for (final x in all) if ((copies[x.id] ?? 0) > (used[x.id] ?? 0)) x];
-  }
-
-  void _roll(AppScope s, String weapon) {
-    var pool = _pool(s, weapon);
-    if (collection.isNotEmpty) {
-      final themed = pool.where((x) => collectionOf(x) == collection).toList();
-      if (themed.isNotEmpty) pool = themed;
-    }
-    picks.remove('$weapon:chroma');
-    picks.remove('buddy:$weapon');
-    if (pool.isEmpty) {
-      picks.remove(weapon);
-    } else {
-      final it = pool[_rng.nextInt(pool.length)];
-      picks[weapon] = it.id;
-      if (randomVariants && it.chromas.length > 1) {
-        // Any variant, base included (melee too). With OWNED ONLY on a Riot
-        // account: the base or variants you unlocked.
-        final have = s.riot.ownedUpgrades;
-        final strict = ownedOnly && s.data.isRiotProfile;
-        final ok = it.chromas.where((c) => c.id == it.chromas.first.id || !strict || have.contains(c.id.toLowerCase())).toList();
-        final c = ok[_rng.nextInt(ok.length)];
-        if (c.id != it.chromas.first.id) picks['$weapon:chroma'] = c.id;
-      }
-    }
-    // Melee weapons don't take buddies.
-    final w = s.catalog.weaponList.where((x) => x.name == weapon).firstOrNull;
-    if (randomBuddies && w != null && w.category != 'melee') {
-      final b = _buddyPool(s, weapon);
-      if (b.isNotEmpty) picks['buddy:$weapon'] = b[_rng.nextInt(b.length)].id;
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final s = AppScope.of(context);
-      Future.wait([s.catalog.ensure('skins'), s.catalog.ensure('buddies')]).then((_) {
-        if (mounted) _rollAll();
-      });
-      if (s.data.isRiotProfile) s.riot.loadOwnedExtras(s.catalog);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final d = s.data;
-    final editionNames = (kEditions.values.toList()..sort((a, b) => a.rank.compareTo(b.rank))).map((e) => e.name).toList();
-    return Scaffold(
-      appBar: AppBar(title: const Text('LOADOUT RANDOMIZER')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          FilterChip(label: const Text('OWNED ONLY'), selected: ownedOnly, onSelected: (v) => setState(() => ownedOnly = v)),
-          FilterChip(label: const Text('SAME COLLECTION'), selected: sameCollection, onSelected: (v) => setState(() => sameCollection = v)),
-          FilterChip(label: const Text('RANDOM VARIANTS'), selected: randomVariants, onSelected: (v) => setState(() => randomVariants = v)),
-          FilterChip(label: const Text('RANDOM BUDDIES'), selected: randomBuddies, onSelected: (v) => setState(() => randomBuddies = v)),
-          for (final e in editionNames)
-            FilterChip(label: Text(e.toUpperCase()), selected: editions.contains(e),
-                onSelected: (v) => setState(() => v ? editions.add(e) : editions.remove(e))),
-        ]),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 54,
-          child: FilledButton.icon(
-            onPressed: s.catalog.has('skins') ? _rollAll : null,
-            icon: const Icon(Icons.casino, size: 24),
-            label: Text('ROLL${locked.isEmpty ? '' : ' (${locked.length} LOCKED)'}', style: VText.d(20, weight: FontWeight.w900)),
-          ),
-        ),
-        if (collection.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('COLLECTION: ${collection.toUpperCase()}', style: VText.m(11, color: VColors.gold))),
-        const SizedBox(height: 10),
-        for (final w in s.catalog.weaponList)
-          Builder(builder: (context) {
-            final id = picks[w.name];
-            final it = id == null ? null : s.catalog.item(id);
-            final isLocked = locked.contains(w.name);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Material(
-                color: VColors.panel,
-                shape: cutShape(cut: 8, side: BorderSide(color: isLocked ? VColors.gold : it == null ? VColors.line : itemColor(it).withValues(alpha: 0.5))),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-                  child: Row(children: [
-                    SizedBox(width: 78, child: Text(w.name.toUpperCase(), style: VText.d(14, color: VColors.muted, weight: FontWeight.w800))),
-                    SizedBox(width: 96, height: 36, child: it == null ? const Center(child: Muted('—')) : InkWell(onTap: () => openSkin(context, it.id), child: Builder(builder: (context) {
-                      final ch = it.chromas.where((c) => c.id == picks['${w.name}:chroma']).firstOrNull;
-                      return ch != null && ch.render.isNotEmpty ? webImage(ch.render, height: 36, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: 36)) : Art(it, height: 36);
-                    }))),
-                    const SizedBox(width: 8),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(it?.name ?? (ownedOnly ? 'None owned' : 'No match'), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
-                      Builder(builder: (_) {
-                        final ch = it?.chromas.where((c) => c.id == picks['${w.name}:chroma']).firstOrNull;
-                        final b = picks['buddy:${w.name}'] == null ? null : s.catalog.item(picks['buddy:${w.name}']!);
-                        final bits = [
-                          if (ch != null) ch.name.split('\n').last.replaceAll(RegExp(r'^.*\(|\)$'), '').toUpperCase(),
-                          if (b != null) 'BUDDY: ${b.name.toUpperCase()}',
-                        ];
-                        return bits.isEmpty ? const SizedBox.shrink() : Text(bits.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: VColors.gold));
-                      }),
-                    ])),
-                    if (picks['buddy:${w.name}'] != null)
-                      Padding(padding: const EdgeInsets.only(right: 2), child: SizedBox(width: 26, height: 26, child: Art(s.catalog.item(picks['buddy:${w.name}']!), height: 26))),
-                    IconButton(tooltip: isLocked ? 'Unlock' : 'Lock', visualDensity: VisualDensity.compact,
-                        icon: Icon(isLocked ? Icons.lock : Icons.lock_open, size: 18, color: isLocked ? VColors.gold : VColors.muted),
-                        onPressed: () => setState(() => isLocked ? locked.remove(w.name) : locked.add(w.name))),
-                    IconButton(tooltip: 'Reroll this weapon', visualDensity: VisualDensity.compact, icon: const Icon(Icons.refresh, size: 18),
-                        onPressed: isLocked ? null : () => setState(() => _roll(s, w.name))),
-                  ]),
-                ),
-              ),
-            );
-          }),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(
-            onPressed: picks.isEmpty ? null : () async {
-              final name = await askText(context, title: 'SAVE AS LOADOUT', initial: collection.isNotEmpty ? collection : 'Random loadout');
-              if (name == null || name.trim().isEmpty) return;
-              d.setRecords('loadouts', [...d.records('loadouts'), {'id': uid(), 'name': name.trim(), 'items': {...picks}}], 'Loadout created');
-              if (context.mounted) toast(context, 'Saved to Loadouts');
-            },
-            icon: const Icon(Icons.save_alt, size: 18),
-            label: const Text('SAVE'),
-          )),
-          if (riotLoadoutReady(s)) ...[
-            const SizedBox(width: 10),
-            Expanded(child: FilledButton.icon(
-              onPressed: picks.isEmpty ? null : () async {
-                final ok = await confirm(context, title: 'EQUIP ON ${s.riot.active!.riotId.toUpperCase()}?', ok: 'EQUIP',
-                    message: 'Puts these skins, variants and buddies on your Riot account. What you don\'t own is skipped.');
-                if (!ok) return;
-                try {
-                  final msg = await applyToAccount(s, picks);
-                  if (context.mounted) toast(context, msg);
-                } catch (e) {
-                  if (context.mounted) toast(context, e is RiotException ? e.message : 'Could not equip: $e');
-                }
-              },
-              icon: const Icon(Icons.upload, size: 18),
-              label: const Text('EQUIP'),
-            )),
-          ],
-        ]),
-      ]),
-    );
-  }
-}
