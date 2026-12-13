@@ -447,7 +447,7 @@ class RiotStorePanel extends StatelessWidget {
 /// One Riot account: player card, level, rank, server, status and actions
 /// (use, sign in, reload store, refresh details, rename, pin, alerts, remove).
 class _AccountCard extends StatefulWidget {
-  const _AccountCard({super.key, required this.account});
+  const _AccountCard({required this.account});
   final RiotAccount account;
   @override
   State<_AccountCard> createState() => _AccountCardState();

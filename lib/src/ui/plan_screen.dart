@@ -1223,19 +1223,16 @@ class _MonthlyTabState extends State<_MonthlyTab> {
       final carryCovered = prefsM['monthCarryCovered'] == true;
       final prevKey = _monthKey(DateTime(month.year, month.month - 1));
       final prevPlan = plans.where((p) => p['month'] == prevKey).firstOrNull;
-      num carried = 0;
-      if (carryVp && prevPlan != null) {
-        final pb = (prevPlan['budget'] as num?) ?? 0;
-        num pp = 0;
-        for (final x in asList(prevPlan['items'])) {
-          if (!d.owns('$x')) pp += priceOf(d, s.catalog.item('$x')) ?? 0;
-        }
-        num pc = 0;
-        for (final p in d.purchases) {
-          final at = DateTime.tryParse('${p['date'] ?? ''}');
-          if (at != null && keyOf(at) == prevKey && ('${p['currency'] ?? 'VP'}' == 'VP')) pc += (p['price'] as num?) ?? 0;
-        }
-        carried = math.max(0, pb - pp - pc);
+      // VP purchases per month, and when each item was bought.
+      final spentIn = <String, num>{};
+      final boughtIn = <String, String>{};
+      for (final p in d.purchases) {
+        final at = DateTime.tryParse('${p['date'] ?? ''}');
+        if (at == null) continue;
+        final m = keyOf(at);
+        if ('${p['currency'] ?? 'VP'}' == 'VP') spentIn[m] = (spentIn[m] ?? 0) + ((p['price'] as num?) ?? 0);
+        final id = '${p['itemId'] ?? ''}';
+        if (id.isNotEmpty && (boughtIn[id] == null || m.compareTo(boughtIn[id]!) < 0)) boughtIn[id] = m;
       }
       // Skins planned in an earlier month: covered there.
       final coveredIn = <String, String>{};
@@ -1248,6 +1245,41 @@ class _MonthlyTabState extends State<_MonthlyTab> {
             if (coveredIn[id] == null || m.compareTo(coveredIn[id]!) < 0) coveredIn[id] = m;
           }
         }
+      }
+      // Month by month from the first plan: what's left after the selected
+      // skins are simulated as bought (at their price, even if you bought them
+      // later) plus what you really spent, carries into the next month.
+      num carried = 0;
+      if (carryVp && prevPlan != null) {
+        final months = [for (final p in plans) '${p['month']}'].where((m) => m.compareTo(key) < 0).toList()..sort();
+        final simBought = <String>{};
+        num carry = 0;
+        String? last;
+        for (final m in months) {
+          // A gap month without a plan breaks the chain.
+          if (last != null) {
+            final lp = last.split('-').map(int.parse).toList();
+            if (_monthKey(DateTime(lp[0], lp[1] + 1)) != m) carry = 0;
+          }
+          final p = plans.firstWhere((x) => x['month'] == m);
+          num sim = 0;
+          for (final x in asList(p['items'])) {
+            final id = '$x';
+            if (simBought.contains(id)) continue;
+            // Bought for real before this month, or bought this month (already in the spend).
+            final b = boughtIn[id];
+            if (b != null && b.compareTo(m) <= 0) {
+              simBought.add(id);
+              continue;
+            }
+            if (b == null && d.owns(id)) continue; // owned from the start
+            sim += priceOf(d, s.catalog.item(id)) ?? 0;
+            simBought.add(id);
+          }
+          carry = math.max(0, ((p['budget'] as num?) ?? 0) + carry - sim - (spentIn[m] ?? 0));
+          last = m;
+        }
+        carried = last == prevKey ? carry : 0;
       }
       final budget = ((plan['budget'] as num?) ?? 0) + carried;
       num planned = 0;
@@ -1296,9 +1328,9 @@ class _MonthlyTabState extends State<_MonthlyTab> {
 
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
         Row(children: [
-          IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => setState(() { month = DateTime(month.year, month.month - 1); picked = null; })),
+          IconButton(icon: const Icon(Icons.chevron_left), onPressed: () { if (picked != null) save(); setState(() { month = DateTime(month.year, month.month - 1); picked = null; }); }),
           Expanded(child: Text('${_monthNames[month.month - 1]} 1 – ${_monthNames[month.month - 1]} $lastDay ${month.year}', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900))),
-          IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => setState(() { month = DateTime(month.year, month.month + 1); picked = null; })),
+          IconButton(icon: const Icon(Icons.chevron_right), onPressed: () { if (picked != null) save(); setState(() { month = DateTime(month.year, month.month + 1); picked = null; }); }),
           IconButton(
             tooltip: 'Budget settings',
             icon: Icon(alertOn ? Icons.notifications_active_outlined : Icons.notifications_none),

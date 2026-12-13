@@ -1,7 +1,8 @@
 // Rating items one after another: "Rate your items" (My Gear) and "Rate
 // everything" (Collection), where you choose what to rate. Items you already
 // rated (with this VALOWISH account or this Riot account) are left out, and
-// SKIP and RATE sit right under the stars.
+// SKIP and RATE sit right under the stars. BACK returns to the previous item
+// (rated or skipped) and MY RATINGS lists what you rated so you can change it.
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
@@ -39,6 +40,12 @@ class _RateQueueState extends State<RateQueue> {
   final skipped = <String>{};
   bool sending = false;
   int done = 0;
+  /// Items rated or skipped in this session, newest last (for BACK).
+  final history = <String>[];
+  /// The item shown instead of the next one in the queue (going back, or
+  /// changing a rating from MY RATINGS).
+  String? current;
+  bool showRated = false;
   static const kTags = ['Clean', 'Flashy', 'Great sound', 'Great finisher', 'Worth it', 'Overrated', 'Underrated', 'Classic'];
 
   @override
@@ -51,6 +58,20 @@ class _RateQueueState extends State<RateQueue> {
     stars = 0;
     tags.clear();
     review.clear();
+  }
+
+  void _open(String id) {
+    _reset();
+    current = id;
+    stars = Ratings.instance.mine[id] ?? 0;
+    skipped.remove(id);
+    showRated = false;
+  }
+
+  void _back() {
+    if (history.isEmpty) return;
+    final id = history.removeLast();
+    setState(() => _open(id));
   }
 
   @override
@@ -84,12 +105,65 @@ class _RateQueueState extends State<RateQueue> {
               ),
               if (skipped.isNotEmpty) TextButton(onPressed: () => setState(skipped.clear), child: Text('${skipped.length} SKIPPED · BRING BACK')),
             ]);
+        final ratedItems = pool.where((x) => Ratings.instance.rated(x.id)).toList();
+        Widget modes() => SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, icon: const Icon(Icons.star_half, size: 16), label: Text('TO RATE · ${unrated.length}')),
+                ButtonSegment(value: true, icon: const Icon(Icons.edit_note, size: 16), label: Text('MY RATINGS · ${ratedItems.length}')),
+              ],
+              selected: {showRated},
+              onSelectionChanged: (v) => setState(() {
+                showRated = v.first;
+                if (showRated) current = null;
+              }),
+            );
         if (pool.isEmpty) {
           return Center(child: Padding(padding: const EdgeInsets.all(24), child: Muted(widget.ownedOnly ? 'Nothing owned here yet.' : 'Loading the catalog…')));
         }
-        if (queue.isEmpty) {
+        if (showRated) {
+          // Everything you rated here, with your stars; tap one to change it.
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+            progress(),
+            const SizedBox(height: 10),
+            modes(),
+            const SizedBox(height: 10),
+            if (ratedItems.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('You haven\'t rated anything here yet.'))),
+            for (final r in ratedItems)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Material(
+                  color: VColors.panel2,
+                  shape: cutShape(cut: 10, side: BorderSide(color: itemColor(r).withValues(alpha: 0.45))),
+                  child: InkWell(
+                    customBorder: cutShape(cut: 10),
+                    onTap: () => setState(() => _open(r.id)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Row(children: [
+                        SizedBox(width: 72, height: 40, child: Art(r, height: 40)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(r.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w800)),
+                            Text((kKindNames[r.kind] ?? r.kind).toUpperCase(), style: VText.m(9)),
+                          ]),
+                        ),
+                        Stars((Ratings.instance.mine[r.id] ?? 0).toDouble(), size: 16),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.edit_outlined, size: 18, color: VColors.muted),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]);
+        }
+        if (queue.isEmpty && current == null) {
           return ListView(padding: const EdgeInsets.all(24), children: [
             progress(),
+            const SizedBox(height: 10),
+            modes(),
+            if (history.isNotEmpty) Center(child: TextButton.icon(onPressed: _back, icon: const Icon(Icons.undo), label: const Text('BACK TO THE LAST ONE'))),
             const SizedBox(height: 30),
             const Icon(Icons.emoji_events_outlined, size: 48, color: VColors.gold),
             const SizedBox(height: 8),
@@ -97,7 +171,8 @@ class _RateQueueState extends State<RateQueue> {
             if (skipped.isNotEmpty) Center(child: TextButton(onPressed: () => setState(skipped.clear), child: const Text('RATE THE SKIPPED ONES'))),
           ]);
         }
-        final it = queue.first;
+        final it = current != null ? s.catalog.item(current!) : queue.first;
+        final changing = Ratings.instance.rated(it.id);
         final sum = Ratings.instance.of(it.id);
         Future<void> send() async {
           setState(() => sending = true);
@@ -105,8 +180,15 @@ class _RateQueueState extends State<RateQueue> {
             final text = [if (tags.isNotEmpty) tags.map((t) => '#${t.replaceAll(' ', '')}').join(' '), review.text.trim()].where((x) => x.isNotEmpty).join('\n');
             await Ratings.instance.rate(it.id, stars, text, s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username, riotPuuid: riot);
             done++;
-            showAppToast('Rated ${it.name}');
-            if (mounted) setState(_reset);
+            showAppToast(changing ? 'Changed your rating of ${it.name}' : 'Rated ${it.name}');
+            if (mounted) {
+              setState(() {
+                history.remove(it.id);
+                history.add(it.id);
+                current = null;
+                _reset();
+              });
+            }
           } catch (e) {
             showAppToast(e is StateError ? e.message : 'Couldn\'t save your rating. Try again later.');
           } finally {
@@ -116,7 +198,20 @@ class _RateQueueState extends State<RateQueue> {
 
         return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
           progress(),
+          const SizedBox(height: 10),
+          modes(),
           const SizedBox(height: 12),
+          if (changing)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: ShapeDecoration(shape: cutShape(cut: 6, side: BorderSide(color: VColors.gold.withValues(alpha: 0.6))), color: VColors.gold.withValues(alpha: 0.08)),
+              child: Row(children: [
+                const Icon(Icons.edit_note, size: 18, color: VColors.gold),
+                const SizedBox(width: 6),
+                Expanded(child: Text('YOU RATED THIS ${Ratings.instance.mine[it.id] ?? 0} ★ · PICK NEW STARS TO CHANGE IT', style: VText.m(10, color: VColors.gold))),
+              ]),
+            ),
           Container(
             height: 180,
             decoration: ShapeDecoration(shape: cutShape(cut: 14, side: BorderSide(color: itemColor(it).withValues(alpha: 0.6))), color: VColors.panel2),
@@ -131,15 +226,27 @@ class _RateQueueState extends State<RateQueue> {
           const SizedBox(height: 10),
           // Right under the stars, so you never have to scroll to them.
           Row(children: [
+            SizedBox(
+              width: 52,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), padding: EdgeInsets.zero),
+                onPressed: sending || history.isEmpty ? null : _back,
+                child: const Tooltip(message: 'Back to the previous item', child: Icon(Icons.undo)),
+              ),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                 onPressed: sending ? null : () => setState(() {
-                  skipped.add(it.id);
+                  if (!changing) skipped.add(it.id);
+                  history.remove(it.id);
+                  history.add(it.id);
+                  current = null;
                   _reset();
                 }),
-                icon: const Icon(Icons.skip_next),
-                label: const Text('SKIP'),
+                icon: Icon(changing ? Icons.close : Icons.skip_next),
+                label: Text(changing ? 'KEEP' : 'SKIP'),
               ),
             ),
             const SizedBox(width: 8),
@@ -148,7 +255,7 @@ class _RateQueueState extends State<RateQueue> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                 onPressed: stars == 0 || sending || !signedIn ? null : send,
                 icon: sending ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
-                label: Text(stars == 0 ? 'PICK STARS' : 'RATE $stars ★'),
+                label: Text(stars == 0 ? 'PICK STARS' : changing ? 'CHANGE TO $stars ★' : 'RATE $stars ★'),
               ),
             ),
           ]),
