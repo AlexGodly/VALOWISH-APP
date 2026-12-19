@@ -1,34 +1,69 @@
-// Public profile link (4.0). No copy of your data elsewhere: the public page is
-// read from your own synced VALOWISH data (root['share']), and only the parts
-// you switch on are published, through one read-only database function.
+// Public profile link (6.0). Nothing is copied for it: the link reads your one
+// synced VALOWISH row live, and the database leaves out every part you switched
+// off before anything is sent (supabase/shared_profile_v6.sql).
 //
-// root['share'] = {
-//   on: bool, id: 'abc123…', profile: '<riot puuid>',
-//   sections: {riotId, level, rank, ranked, combat, premier, value, loadout, more},
-//   riot: {…last Riot snapshot, refreshed by the app…},
-//   public: {…only the switched-on sections, what the link shows…},
-// }
+// root['share'] = {on, id, sections: {key: bool}, accounts: {puuid: bool}}
+// root['riotLive'][puuid] = today's stores, wallet, passes, missions, calendar
+//   and stats — small, overwritten in place, only while the link is on.
 import 'dart:math' as math;
 
 import '../riot/riot_profile.dart';
 import '../ui/widgets.dart' show AppScope;
 import '../ui/profile_tools.dart' show myMatches, rankName;
 import 'app_data.dart';
-import 'bridge.dart';
 import 'json_util.dart';
 import 'match_stats.dart' show MyMatch;
 
-const kShareSections = [
-  ('riotId', 'Riot ID', 'Your name and tag'),
-  ('level', 'Account Level', 'Level, player card and title'),
-  ('rank', 'Rank & Peak', 'Current rank, RR and peak rank'),
-  ('ranked', 'Ranked Matches & Acts', 'Rank in every act with wins and games'),
-  ('combat', 'Combat Stats & Agents', 'Win rate, K/D, KDA, HS%, ACS, ADR, agents and maps'),
-  ('premier', 'Premier Team', 'Team, division and record'),
-  ('value', 'Collection Value', 'Skins owned and their value in VP'),
-  ('loadout', 'Loadout', 'Your equipped skins and your My Gear presets'),
-  ('more', 'Buddies, Sprays, Cards & More', 'Equipped sprays and buddies, and how many of each you own'),
+/// Every part of your profile link, by group; each can be shown or hidden.
+const kShareGroups = [
+  ('PROFILE', [
+    ('riotId', 'Riot ID & server', 'Your name, tag and server'),
+    ('level', 'Account level & card', 'Level, player card and title'),
+    ('rank', 'Rank & peak', 'Current rank, RR and peak rank, with icons'),
+    ('ranked', 'Ranked acts', 'Rank in every act with wins and games'),
+    ('combat', 'Combat stats & agents', 'Win rate, K/D, KDA, HS%, ACS, ADR, agents and maps'),
+    ('premier', 'Premier team', 'Team, division and record'),
+  ]),
+  ('STORE', [
+    ('daily', 'Daily Store', "Today's four skins and their prices"),
+    ('night', 'Night Market', 'Your offers and discounts'),
+    ('accessories', 'Accessories store', 'This week\'s accessories in Kingdom Credits'),
+    ('storeBundles', 'Featured bundles', 'Bundles in your store now'),
+    ('calendar', 'Store calendar', 'Your stores of the last weeks, day by day'),
+    ('wallet', 'Wallet', 'VALORANT Points, Kingdom Credits and Radianite'),
+  ]),
+  ('PROGRESS', [
+    ('pass', 'Battle pass', 'Level of your battle and event passes'),
+    ('missions', 'Missions', 'Daily and weekly missions progress'),
+  ]),
+  ('COLLECTION', [
+    ('skins', 'Skins', 'Every weapon skin you own'),
+    ('value', 'Collection value', 'What your skins are worth in VP'),
+    ('sprays', 'Sprays', ''),
+    ('cards', 'Player cards', ''),
+    ('buddies', 'Gun buddies', ''),
+    ('flex', 'Flex', ''),
+    ('titles', 'Titles', ''),
+    ('bundles', 'Bundles owned', ''),
+    ('agents', 'Agents', ''),
+  ]),
+  ('VALOWISH', [
+    ('wishlist', 'Wishlist', ''),
+    ('priority', 'Priority list', ''),
+    ('plan', 'Buying plans', 'Your priority plan and what you are saving for'),
+    ('favorites', 'Favorites', ''),
+    ('loadouts', 'Loadouts & presets', 'Current loadout, My Gear presets and saved loadouts'),
+    ('tierlists', 'Tier lists', ''),
+    ('ratings', 'Ratings', 'Your star ratings'),
+    ('lists', 'My lists', ''),
+    ('purchases', 'Purchases', 'What you bought, where and for how much'),
+  ]),
 ];
+
+const kShareSections = [for (final g in kShareGroups) ...g.$2];
+
+/// Everything starts shown except your wallet and purchases.
+final kShareDefaults = {for (final x in kShareSections) x.$1: x.$1 != 'wallet' && x.$1 != 'purchases'};
 
 String shareUrl(String id) => 'https://alexgodly.github.io/VALOWISH/?u=$id';
 
@@ -41,16 +76,18 @@ String _newId() {
 }
 
 /// Turn sharing on/off and pick sections; rebuilds what the link shows.
-void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newLink = false}) {
+void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newLink = false, String? account, bool? accountOn}) {
   final d = s.data;
   final sh = Map<String, dynamic>.from(shareOf(d));
   if (on != null) sh['on'] = on;
   if ((sh['id'] ?? '').toString().isEmpty || newLink) sh['id'] = _newId();
-  final sec = {for (final x in kShareSections) x.$1: true, ...asMap(sh['sections'])};
+  final sec = {...kShareDefaults, ...asMap(sh['sections'])};
   if (section != null && sectionOn != null) sec[section] = sectionOn;
   sh['sections'] = sec;
-  if ((sh['profile'] ?? '').toString().isEmpty && d.isRiotProfile) sh['profile'] = d.profileId;
-  sh['public'] = buildPublic(s, sh);
+  if (account != null && accountOn != null) sh['accounts'] = {...asMap(sh['accounts']), account: accountOn};
+  // 6.0: no copy of your data for the link; the old one is removed.
+  sh.remove('public');
+  sh.remove('riot');
   d.root['share'] = sh;
   d.save();
 }
@@ -130,84 +167,13 @@ Future<void> refreshShareRiot(AppScope s) async {
       ],
     };
   }
-  final sh = Map<String, dynamic>.from(shareOf(d));
-  sh['riot'] = riot;
-  sh['profile'] = a.puuid;
-  sh['public'] = buildPublic(s, sh);
-  d.root['share'] = sh;
+  // Saved with your Riot account's live part (overwritten in place).
+  final all = Map<String, dynamic>.from(asMap(d.root['riotLive']));
+  final mine = Map<String, dynamic>.from(asMap(all[a.puuid]));
+  mine['stats'] = riot;
+  mine['riotId'] = a.riotId;
+  mine['region'] = a.region;
+  all[a.puuid] = mine;
+  d.root['riotLive'] = all;
   d.save();
-}
-
-/// Only the switched-on sections (what anyone with the link can see).
-Map<String, dynamic> buildPublic(AppScope s, Map<String, dynamic> sh) {
-  final d = s.data;
-  final sec = {for (final x in kShareSections) x.$1: true, ...asMap(sh['sections'])};
-  bool on(String k) => sec[k] == true;
-  final riot = asMap(sh['riot']);
-  final pid = '${sh['profile'] ?? ''}';
-  final prof = pid.isEmpty ? d.root : asMap(asMap(asMap(d.root['riotProfiles'])[pid])['data']);
-  final gear = asMap(prof['gearSnapshot']);
-  final owned = asList(prof['owned']).map((e) => '$e').toList();
-  final out = <String, dynamic>{'v': 1, 'at': DateTime.now().toUtc().toIso8601String()};
-  if (on('riotId')) out['riotId'] = riot['riotId'] ?? asMap(asMap(d.root['riotProfiles'])[pid])['riotId'] ?? '';
-  if (on('level')) {
-    final card = s.catalog.item('playercards:${'${gear['card'] ?? ''}'.toLowerCase()}');
-    final title = s.catalog.item('titles:${'${gear['title'] ?? ''}'.toLowerCase()}');
-    out['level'] = {'level': gear['level'] ?? 0, 'card': card.known ? card.hero.isNotEmpty ? card.hero : card.icon : '', 'cardIcon': card.known ? card.icon : '', 'title': title.known ? title.name : ''};
-  }
-  if (on('rank') && riot['rank'] != null) out['rank'] = riot['rank'];
-  if (on('ranked') && riot['acts'] != null) out['acts'] = riot['acts'];
-  if (on('combat') && riot['combat'] != null) out['combat'] = riot['combat'];
-  if (on('premier') && riot['premier'] != null) out['premier'] = riot['premier'];
-  if (on('value')) {
-    num vp = 0;
-    var skins = 0;
-    for (final id in owned) {
-      final it = s.catalog.item(id);
-      if (!it.known || it.weapon.isEmpty || it.isDefault) continue;
-      skins++;
-      vp += priceOf(d, it) ?? 0;
-    }
-    out['value'] = {'skins': skins, 'vp': vp.round(), 'items': owned.length};
-  }
-  Map gun(Map g, {String weapon = ''}) {
-    final it = s.catalog.item('${g['skin'] ?? ''}'.toLowerCase());
-    final ch = '${g['chroma'] ?? ''}'.toLowerCase();
-    final chroma = it.chromas.where((c) => c.id.toLowerCase() == ch).firstOrNull;
-    final b = '${g['buddy'] ?? ''}';
-    final buddy = b.isEmpty ? null : s.catalog.item(b.contains(':') ? b : 'buddies:$b');
-    return {
-      'weapon': weapon.isNotEmpty ? weapon : (g['weapon'] ?? ''),
-      'skin': it.known ? it.name : '',
-      'icon': chroma != null && chroma.render.isNotEmpty ? chroma.render : (it.known ? it.icon : ''),
-      'tier': it.tierName,
-      if (buddy != null && buddy.known) 'buddy': buddy.name,
-      if (buddy != null && buddy.known) 'buddyIcon': buddy.icon,
-    };
-  }
-
-  final weaponName = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
-  if (on('loadout')) {
-    out['loadout'] = {
-      'guns': [for (final g in asList(gear['guns']).whereType<Map>()) gun(g)],
-      'presets': [
-        for (final p in asList(prof['gearPresets']).whereType<Map>().take(10))
-          {
-            'name': '${p['name'] ?? 'Preset'}',
-            'guns': [for (final e in asMap(p['guns']).entries) if (e.value is Map) gun(e.value as Map, weapon: weaponName['${e.key}'.toLowerCase()] ?? '')],
-          },
-      ],
-    };
-  }
-  if (on('more')) {
-    int count(String kind) => owned.where((i) => i.startsWith('$kind:')).length;
-    out['more'] = {
-      'sprays': [
-        for (final id in asList(gear['sprays']).map((e) => '$e'))
-          if (s.catalog.item(id).known) {'name': s.catalog.item(id).name, 'icon': s.catalog.item(id).icon},
-      ],
-      'counts': {'buddies': count('buddies'), 'sprays': count('sprays'), 'cards': count('playercards'), 'titles': count('titles'), 'flex': count('flex')},
-    };
-  }
-  return out;
 }
