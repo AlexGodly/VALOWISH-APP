@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../data/account_cards.dart';
 import 'icons.dart';
 import 'riot_screens.dart';
+import '../data/json_util.dart';
+import 'profile_tools.dart' show RankPair;
+import 'net_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -86,39 +89,76 @@ Future<void> showProfileSwitcher(BuildContext context) {
       child: Live(builder: (context, s) {
         final d = s.data;
         final profiles = orderedRiotProfiles(s);
+        // One compact row: banner, player card, name, level, server, rank and peak.
         Widget row(String id, String title, String sub, {required bool riot}) {
           final active = d.profileId == id;
-          final signedIn = !riot || s.riot.accounts.any((a) => a.puuid == id);
+          final acc = s.riot.accounts.where((a) => a.puuid == id).firstOrNull;
+          final signedIn = !riot || acc != null;
+          final gear = riot ? asMap(d.profileData(id)['gearSnapshot']) : const <String, dynamic>{};
+          final card = '${gear['card'] ?? ''}'.isEmpty ? null : s.catalog.item('playercards:${'${gear['card']}'.toLowerCase()}');
+          final level = (gear['level'] as num?)?.toInt() ?? 0;
+          final region = (acc?.region ?? '${asMap(d.riotProfiles[id])['region'] ?? ''}').toUpperCase();
+          final i = title.lastIndexOf('#');
           return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 6),
             child: Material(
-              color: Colors.transparent,
-              shape: cutShape(cut: 10),
+              color: VColors.panel,
+              shape: cutShape(cut: 8, side: BorderSide(color: active ? VColors.red : VColors.line)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () async {
                   Navigator.pop(context);
-                  await activateProfile(s, id);
+                  if (riot && !signedIn) {
+                    riotSignIn(context, newAccount: true);
+                  } else {
+                    await activateProfile(s, id);
+                  }
                 },
-                child: Ink(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                  decoration: ShapeDecoration(
-                    shape: cutShape(cut: 10, side: BorderSide(color: active ? VColors.red : VColors.line)),
-                    color: active ? VColors.red.withValues(alpha: 0.10) : VColors.panel,
-                  ),
-                  child: Row(children: [
-                    VIcon(riot ? VGlyph.riot : VGlyph.profile, size: 22, color: active ? VColors.red : VColors.muted, active: active),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title.toUpperCase(), style: VText.d(19, weight: FontWeight.w800)),
-                      Text(sub, style: VText.m(10)),
-                    ])),
-                    if (riot && !signedIn)
-                      TextButton(onPressed: () {
-                        Navigator.pop(context);
-                        riotSignIn(context, newAccount: true);
-                      }, child: const Text('SIGN IN')),
-                    if (active) const Icon(Icons.check, color: VColors.red),
+                child: SizedBox(
+                  height: 58,
+                  child: Stack(children: [
+                    if (card != null && card.known && card.hero.isNotEmpty)
+                      Positioned.fill(child: Opacity(opacity: 0.35, child: webImage(card.hero, fit: BoxFit.cover))),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.95), VColors.panel.withValues(alpha: 0.55)])),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 7, 10, 7),
+                      child: Row(children: [
+                        SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: !riot
+                              ? Center(child: VIcon(VGlyph.profile, size: 22, color: active ? VColors.red : VColors.muted, active: active))
+                              : card != null && card.known && card.small.isNotEmpty
+                                  ? CutClip(cut: 6, child: webImage(card.small, fit: BoxFit.cover))
+                                  : Center(child: VIcon(VGlyph.riot, size: 22, color: VColors.muted)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text.rich(
+                              TextSpan(children: [
+                                TextSpan(text: (i < 0 ? title : title.substring(0, i)).toUpperCase(), style: VText.d(17, weight: FontWeight.w900)),
+                                if (i >= 0) TextSpan(text: ' #${title.substring(i + 1)}', style: VText.b(11, color: VColors.muted)),
+                              ]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              riot ? [if (level > 0) 'LVL $level', if (region.isNotEmpty) region, if (!signedIn) 'TAP TO SIGN IN'].join(' · ') : sub,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: VText.m(9, color: signedIn ? VColors.muted : VColors.amber),
+                            ),
+                          ]),
+                        ),
+                        if (riot && signedIn) RankPair(puuid: id, size: 22, names: false),
+                        if (active) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.check, color: VColors.red, size: 18)),
+                      ]),
+                    ),
                   ]),
                 ),
               ),
@@ -129,12 +169,11 @@ Future<void> showProfileSwitcher(BuildContext context) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('PROFILES', style: VText.d(26, weight: FontWeight.w900)),
-            Text('EACH PROFILE HAS ITS OWN LOCKER, LISTS, RULES AND PURCHASES', style: VText.m(10)),
-            const SizedBox(height: 12),
+            Text('SWITCH ACCOUNT', style: VText.d(22, weight: FontWeight.w900)),
+            const SizedBox(height: 8),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
-                row('', 'VALOWISH', 'YOUR OWN LISTS · SAME AS THE WEBSITE', riot: false),
+                row('', 'VALOWISH', 'YOUR OWN LISTS', riot: false),
                 for (final e in profiles)
                   row(e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}',
                       s.riot.accounts.any((a) => a.puuid == e.key) ? 'RIOT · LOCKER FOLLOWS YOUR ACCOUNT' : 'RIOT · NOT SIGNED IN ON THIS DEVICE',
@@ -172,12 +211,11 @@ Future<void> showProfileSwitcher(BuildContext context) {
                       child: Opacity(
                         opacity: b.$4 == null ? 0.4 : 1,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Column(children: [
-                            Icon(b.$1, color: VColors.red, size: 22),
-                            const SizedBox(height: 4),
-                            Text(b.$2, style: VText.d(15, weight: FontWeight.w900, spacing: 1)),
-                            Text(b.$3.toUpperCase(), style: VText.m(8)),
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(b.$1, color: VColors.red, size: 18),
+                            const SizedBox(width: 6),
+                            Text(b.$2, style: VText.d(14, weight: FontWeight.w900, spacing: 1)),
                           ]),
                         ),
                       ),

@@ -49,8 +49,9 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
       final sh = shareOf(s.data);
       final on = sh['on'] == true;
       final id = '${sh['id'] ?? ''}';
-      final sec = {for (final x in kShareSections) x.$1: true, ...asMap(sh['sections'])};
-      final riot = asMap(sh['riot']);
+      final sec = {...kShareDefaults, ...asMap(sh['sections'])};
+      final accOn = asMap(sh['accounts']);
+      final riot = asMap(asMap(asMap(s.data.root['riotLive'])[s.riot.active?.puuid ?? ''])['stats']);
       final signedIn = s.cloud.user != null;
       final at = DateTime.tryParse('${riot['at'] ?? ''}')?.toLocal();
       return Scaffold(
@@ -77,7 +78,7 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
               Muted(
                   !signedIn
                       ? 'Sign in to your VALOWISH account first: the link reads your synced data.'
-                      : 'Anyone with the link sees the parts you switch on below, live from your synced data. Nothing else is published, and turning this off stops the link right away.',
+                      : 'Anyone with the link sees the parts you switch on below, read live from your synced data: nothing is copied, and the parts you switch off never leave the database. Turning this off stops the link right away.',
                   size: 12),
               if (on && id.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -134,15 +135,38 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
           ]),
           if (!riotLive(s))
             const Padding(padding: EdgeInsets.only(bottom: 6), child: Muted('Rank, acts, combat stats and Premier come from your Riot account: switch to your Riot profile to update them.', size: 11)),
+          for (final g in kShareGroups) ...[
+            Padding(padding: const EdgeInsets.fromLTRB(2, 10, 0, 6), child: Text(g.$1, style: VText.m(10))),
+            Panel(
+              padding: EdgeInsets.zero,
+              child: Column(children: [
+                for (final x in g.$2)
+                  SwitchListTile(
+                    dense: true,
+                    value: sec[x.$1] == true,
+                    onChanged: !signedIn ? null : (v) => setShare(s, section: x.$1, sectionOn: v),
+                    title: Text(x.$2, style: VText.b(14, weight: FontWeight.w700)),
+                    subtitle: x.$3.isEmpty ? null : Text(x.$3, style: VText.b(11, color: VColors.muted)),
+                  ),
+              ]),
+            ),
+          ],
+          Padding(padding: const EdgeInsets.fromLTRB(2, 14, 0, 6), child: Text('ACCOUNTS ON THE PAGE', style: VText.m(10))),
           Panel(
             padding: EdgeInsets.zero,
             child: Column(children: [
-              for (final x in kShareSections)
+              SwitchListTile(
+                dense: true,
+                value: accOn[''] != false,
+                onChanged: !signedIn ? null : (v) => setShare(s, account: '', accountOn: v),
+                title: Text('VALOWISH profile', style: VText.b(14, weight: FontWeight.w700)),
+              ),
+              for (final e in s.data.riotProfiles.entries)
                 SwitchListTile(
-                  value: sec[x.$1] == true,
-                  onChanged: !signedIn ? null : (v) => setShare(s, section: x.$1, sectionOn: v),
-                  title: Text(x.$2, style: VText.b(14, weight: FontWeight.w700)),
-                  subtitle: Text(x.$3, style: VText.b(11, color: VColors.muted)),
+                  dense: true,
+                  value: accOn[e.key] != false,
+                  onChanged: !signedIn ? null : (v) => setShare(s, account: e.key, accountOn: v),
+                  title: Text('${asMap(e.value)['riotId'] ?? 'Riot account'}', style: VText.b(14, weight: FontWeight.w700)),
                 ),
             ]),
           ),

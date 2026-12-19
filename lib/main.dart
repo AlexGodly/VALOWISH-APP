@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'src/data/app_data.dart';
 import 'src/data/bundle_book.dart';
 import 'src/data/queues.dart';
+import 'src/data/riot_live.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
@@ -147,6 +148,9 @@ Future<void> main() async {
   step(0.8, 'Loading game data');
   final updater = Updater();
   final content = GameContent();
+  // Your profile link's live Riot part (store, wallet, pass, missions…), kept current in place.
+  final liveWriter = RiotLiveWriter(data, catalog, riot, content);
+  riot.addListener(liveWriter.update);
   try {
     await AppNotifications.instance.init().timeout(const Duration(seconds: 5));
   } catch (_) {}
