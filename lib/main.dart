@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'src/data/app_data.dart';
+import 'src/data/bundle_book.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
@@ -21,6 +23,7 @@ import 'src/platform/store_check.dart';
 import 'src/platform/updater.dart';
 import 'src/riot/riot_accounts.dart';
 import 'src/riot/riot_web_auth.dart';
+import 'src/ui/backup_screen.dart' show autoBackup;
 import 'src/ui/home_shell.dart';
 import 'src/ui/theme.dart';
 import 'src/ui/widgets.dart';
@@ -87,6 +90,7 @@ Future<void> main() async {
   step(0.08, 'Loading your lists');
   final data = AppData();
   await data.load();
+  if (!kIsWeb) unawaited(autoBackup(data.root));
   step(0.14, 'Your lists ready · ${data.wishlist.length} wishlisted, ${data.owned.length} owned');
   step(0.18, 'Loading prices');
   await PriceBook.instance.load();
@@ -146,8 +150,10 @@ Future<void> main() async {
   StoreCheckTimer(data, catalog, riot).start();
   setupBackgroundStoreCheck(on: riot.accounts.isNotEmpty && riot.autoLoad);
   PriceBook.instance.refreshShared();
+  // Shared bundle contents and prices, so every bundle card has its price.
+  unawaited(BundleBook.instance.load());
   // Every battle pass and event pass, for labels, filters, Discover and Insights.
-  unawaited(content.ensurePasses().then((_) => PassBook.instance.set(content.contracts, catalog)));
+  unawaited(content.ensurePasses().then((_) => PassBook.instance.set(content.contracts, catalog, agents: content.agentNames)));
   // Your real store, if a Riot account is signed in and its login is still valid.
   await riot.renewActive();
   final a = riot.active;

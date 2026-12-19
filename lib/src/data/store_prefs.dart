@@ -32,6 +32,14 @@ class StorePrefs extends ChangeNotifier {
     'reveal.sound': true,
     'reveal.tierSound': true,
     'welcome.done': false,
+    // Live (4.0): turn off everything that acts in your game client (queue,
+    // ready, privacy, invites, agent pick and lock, leaving). On by default.
+    'risky.off': true,
+    'live.autoDetect': true,
+    'live.peakRank': false,
+    'live.openGame': true,
+    'live.score': true,
+    'live.notify': true,
     // Night Market tab: only while a Night Market is open (default), or always
     // (then it shows the last one, waiting for the next).
     'night.alwaysTab': false,

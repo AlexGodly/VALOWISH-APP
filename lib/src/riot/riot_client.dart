@@ -697,6 +697,73 @@ extension RiotGameData on RiotClient {
     return await _json(r!, 'saving your loadout') as Map;
   }
 
+  // ---------------------------------------------------------------- generic requests (4.0 features)
+
+  /// GET a Riot JSON endpoint with this account's login.
+  Future<dynamic> getJson(RiotAccount a, String url, String what) async => _json(await _http.get(Uri.parse(url), headers: await _headers(a)), what);
+
+  /// GET that answers null for 404 (not in a party, no match…).
+  Future<dynamic> getOrNull(RiotAccount a, String url, String what) async {
+    final r = await _http.get(Uri.parse(url), headers: await _headers(a));
+    if (r.statusCode == 404) return null;
+    return _json(r, what);
+  }
+
+  Future<dynamic> postJson(RiotAccount a, String url, String what, [Object? body]) async =>
+      _json(await _http.post(Uri.parse(url), headers: await _headers(a), body: body == null ? null : jsonEncode(body)), what);
+
+  Future<dynamic> putJson(RiotAccount a, String url, String what, Object body) async =>
+      _json(await _http.put(Uri.parse(url), headers: await _headers(a), body: jsonEncode(body)), what);
+
+  Future<dynamic> deleteJson(RiotAccount a, String url, String what) async => _json(await _http.delete(Uri.parse(url), headers: await _headers(a)), what);
+
+  String glz(RiotAccount a) => 'https://glz-${a.region}-1.${a.shard}.a.pvp.net';
+  String sharedHost(RiotAccount a) => 'https://shared.${a.shard}.a.pvp.net';
+
+  // ---------------------------------------------------------------- favorites
+
+  String _favUrl(RiotAccount a) => '${a.pd}/favorites/v1/players/${a.puuid}/favorites';
+
+  /// The items you starred in VALORANT's Collection (skins, variants, cards,
+  /// sprays, buddies), as Riot keeps them for the account. Lowercase item ids.
+  Future<Set<String>> favorites(RiotAccount a) async {
+    final j = await _get(a, _favUrl(a), 'your favorites');
+    final out = <String>{};
+    final fc = j['FavoritedContent'];
+    if (fc is Map) {
+      for (final e in fc.entries) {
+        final v = e.value;
+        final id = v is Map ? '${v['ItemID'] ?? v['FavoriteID'] ?? e.key}' : '${e.key}';
+        if (id.isNotEmpty) out.add(_dashed(id).toLowerCase());
+      }
+    }
+    return out;
+  }
+
+  /// Riot writes favorite ids without dashes in some places.
+  static String _dashed(String id) {
+    final h = id.replaceAll('-', '');
+    if (h.length != 32) return id;
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
+  /// Stars or un-stars an item on the account, like the star in the game.
+  Future<void> setFavorite(RiotAccount a, String itemId, bool on) async {
+    final h = await _headers(a);
+    final id = itemId.toLowerCase();
+    if (on) {
+      final r = await _http.post(Uri.parse(_favUrl(a)), headers: h, body: jsonEncode({'ItemID': id}));
+      if (r.statusCode >= 400) throw RiotException('Riot didn\'t save the favorite (${r.statusCode}).');
+      return;
+    }
+    // Riot's id for a favorite has no dashes; try both spellings.
+    for (final x in [id.replaceAll('-', ''), id]) {
+      final r = await _http.delete(Uri.parse('${_favUrl(a)}/$x'), headers: h);
+      if (r.statusCode < 400) return;
+    }
+    throw RiotException('Riot didn\'t remove the favorite.');
+  }
+
   static const _prefsHost = 'https://player-preferences-usw2.pp.riotgames.com/playerPref/v3';
 
   /// The in-game settings (crosshair, keybinds, sensitivity…) as Riot stores them: an opaque string.

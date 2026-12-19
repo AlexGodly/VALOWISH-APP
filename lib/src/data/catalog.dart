@@ -208,7 +208,20 @@ class Catalog extends ChangeNotifier {
 
   /// Everything that belongs to a bundle by name (skins, buddies, cards, sprays, titles).
   /// Used only when Riot never showed the bundle's real contents.
+  final Map<String, List<Item>> _themedMemo = {};
+  int _themedSig = -1;
   List<Item> themedContents(Item bundle) {
+    // Cached: Insights asks for every bundle, and matching names across every
+    // cosmetic for each one made it lag.
+    final sig = Object.hashAll([for (final k in const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex']) kind(k).length]);
+    if (sig != _themedSig) {
+      _themedSig = sig;
+      _themedMemo.clear();
+    }
+    return _themedMemo.putIfAbsent(bundle.id, () => _themed(bundle));
+  }
+
+  List<Item> _themed(Item bundle) {
     final n = bundle.name.toLowerCase().replaceAll(RegExp(r'\s*(bundle|collection)$'), '').trim();
     if (n.isEmpty) return const [];
     bool named(Item x) => x.name.toLowerCase() == n || x.name.toLowerCase().startsWith('$n ');
@@ -314,8 +327,16 @@ class Catalog extends ChangeNotifier {
       for (final l in i.levels) {
         _skinByLevel[l.toLowerCase()] = i.id;
       }
+      for (final c in i.chromas) {
+        _skinByChroma[c.id.toLowerCase()] = i.id;
+      }
     }
   }
+
+  final Map<String, String> _skinByChroma = {};
+
+  /// The skin a chroma (variant) uuid belongs to.
+  String? skinForChroma(String chromaId) => _skinByChroma[chromaId.toLowerCase()] ?? _skinByLevel[chromaId.toLowerCase()];
 
   Future<dynamic> _get(String path) async {
     final r = await http.get(Uri.parse('$_base/$path')).timeout(const Duration(seconds: 25));

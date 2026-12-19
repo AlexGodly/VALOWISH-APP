@@ -12,6 +12,7 @@ import '../data/json_util.dart';
 import '../data/match_stats.dart';
 import '../riot/riot_client.dart';
 import '../data/game_content.dart' show RankTier;
+import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
 import 'theme.dart';
@@ -1138,7 +1139,15 @@ class _MatchCard extends StatelessWidget {
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                     if (m.teamRounds.length >= 2) Text('${x.my}-${x.other}', style: VText.d(24, weight: FontWeight.w900, color: color)),
                     if (rr != null) Text('${rr! >= 0 ? '+' : ''}$rr RR', style: VText.m(10, color: rr! >= 0 ? VColors.green : VColors.red)),
-                    Icon(open ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Match details: teams, scoreboard, rounds, progress and share',
+                        onPressed: () => openMatchDetails(context, m),
+                        icon: const Icon(Icons.open_in_full, size: 18, color: VColors.text),
+                      ),
+                      Icon(open ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
+                    ]),
                   ]),
                 ),
               ])),

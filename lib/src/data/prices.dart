@@ -5,6 +5,7 @@
 // the VALOWISH website, refreshed daily) → "Price unknown".
 // Riot's offer list also says which skins can show up in the daily store
 // ("in rotation").
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,7 +21,7 @@ import 'catalog.dart';
 enum PriceState { known, notSold, unknown }
 
 /// How an item can be had, for the label shown where a price would be.
-enum Availability { store, battlePass, limited, standard, accessory, notSold }
+enum Availability { store, battlePass, agent, limited, standard, accessory, notSold }
 
 /// Standard Radianite costs when Riot's exact ones aren't known yet.
 const kRpPerLevel = 10, kRpPerVariant = 15;
@@ -101,14 +102,18 @@ class PriceBook extends ChangeNotifier {
 
   /// Battle pass, limited edition, standard, accessory or a store item.
   /// [passOf] gives the battle pass an item comes from (PassBook).
-  Availability availability(Item it, {String? Function(String id)? passOf, bool passesKnown = false}) {
+  Availability availability(Item it, {String? Function(String id)? passOf, String? Function(String id)? agentOf, bool passesKnown = false}) {
     if (it.kind != 'skins') return Availability.accessory;
     if (it.isDefault || it.name.toLowerCase().startsWith('standard ')) return Availability.standard;
     if (passOf?.call(it.id) != null) return Availability.battlePass;
+    if (agentOf?.call(it.id) != null) return Availability.agent;
     // A skin with an edition that Riot's store no longer sells, or no edition and
     // no price at all (event and contract rewards): limited.
     final rot = inRotation(it.id);
     if (rot == false) return Availability.limited;
+    // Every store skin has a price in the shared price list; an edition skin
+    // that has none was only sold for a while (Arcane, VCT capsules…).
+    if (rot == null && price(it.id) == null && (it.tier.isNotEmpty || it.edition.isNotEmpty) && shared.length > 300) return Availability.limited;
     // Until the battle passes are loaded such a skin may still be a battle pass skin.
     if (it.tier.isEmpty && it.edition.isEmpty && price(it.id) == null) return passesKnown ? Availability.limited : Availability.notSold;
     return Availability.store;
@@ -165,6 +170,11 @@ class PriceBook extends ChangeNotifier {
   /// op.gg prices from the website (at most every 12 hours).
   Future<void> refreshShared({bool force = false}) async {
     await load();
+    // Bundle prices and the shared offer list come every launch (small); only
+    // the skin price list waits 12 hours.
+    if (!_fetching && (bundlePrices.isEmpty || cloudRotation.isEmpty || force || sharedAt == null || DateTime.now().difference(sharedAt!) >= const Duration(hours: 12))) {
+      unawaited(Future.wait([_refreshBundlePrices(), _refreshCloudOffers()]));
+    }
     if (_fetching || (!force && sharedAt != null && DateTime.now().difference(sharedAt!) < const Duration(hours: 12))) return;
     _fetching = true;
     try {
@@ -182,7 +192,6 @@ class PriceBook extends ChangeNotifier {
     } finally {
       _fetching = false;
     }
-    await Future.wait([_refreshBundlePrices(), _refreshCloudOffers()]);
   }
 
   Future<void> _refreshBundlePrices() async {

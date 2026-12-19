@@ -1,0 +1,422 @@
+// Riot friends and chat from the phone (4.0), the way Riot's own mobile app
+// does it: Riot's chat server (XMPP over TLS, port 5223) with your Riot login.
+// Friends list with presence (in menus, agent select, in game, party size),
+// messages and history, and incoming friend requests.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:xml/xml.dart';
+
+import 'riot_client.dart';
+
+class RiotFriend {
+  RiotFriend({required this.puuid, required this.jid});
+  final String puuid, jid;
+  String name = '', tag = '', note = '', group = '';
+  String subscription = 'both';
+  /// Latest VALORANT presence (decoded JSON), null when offline or in another game.
+  Map? valorant;
+  bool online = false, onMobile = false;
+  String otherGame = '';
+  DateTime? lastOnline;
+
+  String get riotId => tag.isEmpty ? name : '$name#$tag';
+  bool get request => subscription == 'pending_in';
+  bool get outgoing => subscription == 'pending_out';
+
+  /// MENUS / PREGAME / INGAME, or ''.
+  String get loop => '${valorant?['sessionLoopState'] ?? (valorant?['matchPresenceData'] as Map?)?['sessionLoopState'] ?? ''}';
+  String get status {
+    if (!online) return 'Offline';
+    if (valorant == null) return otherGame.isNotEmpty ? 'Playing $otherGame' : (onMobile ? 'On mobile' : 'Online');
+    final v = valorant!;
+    final party = (v['partySize'] as num?)?.toInt() ?? ((v['partyPresenceData'] as Map?)?['partySize'] as num?)?.toInt() ?? 1;
+    final ps = party > 1 ? ' · party of $party' : '';
+    final q = '${v['queueId'] ?? (v['queueId'] ?? '')}';
+    switch (loop) {
+      case 'INGAME':
+        final a = v['partyOwnerMatchScoreAllyTeam'], b = v['partyOwnerMatchScoreEnemyTeam'];
+        return 'In game${q.isNotEmpty ? ' · $q' : ''}${a != null && b != null ? ' · $a–$b' : ''}$ps';
+      case 'PREGAME':
+        return 'Agent select$ps';
+      default:
+        final mm = '${v['partyState'] ?? ''}' == 'MATCHMAKING';
+        return mm ? 'In queue$ps' : 'In menus$ps';
+    }
+  }
+}
+
+class RiotMessage {
+  RiotMessage({required this.from, required this.to, required this.body, required this.at, required this.mine, this.id = ''});
+  final String from, to, body, id;
+  final DateTime at;
+  final bool mine;
+}
+
+class RiotChat extends ChangeNotifier {
+  RiotChat._();
+  static final RiotChat instance = RiotChat._();
+
+  RiotClient? _client;
+  RiotAccount? _acc;
+  SecureSocket? _socket;
+  StreamSubscription? _sub;
+  final StringBuffer _buf = StringBuffer();
+  String _domain = '', _me = '';
+  int _id = 0;
+  final Map<String, Completer<XmlElement>> _pending = {};
+  Timer? _ping;
+
+  bool connecting = false, connected = false;
+  String? error;
+  final Map<String, RiotFriend> friends = {};
+  final Map<String, List<RiotMessage>> messages = {};
+  final Map<String, int> unread = {};
+  String forPuuid = '';
+
+  List<RiotFriend> get sorted {
+    final l = friends.values.where((f) => !f.request && !f.outgoing).toList();
+    int rank(RiotFriend f) => !f.online ? 3 : f.valorant != null ? 0 : 1;
+    l.sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return l;
+  }
+
+  List<RiotFriend> get requests => friends.values.where((f) => f.request).toList();
+  int get unreadTotal => unread.values.fold(0, (a, b) => a + b);
+
+  static const _hosts = {
+    'as2': 'as2.chat.si.riotgames.com', 'asia': 'jp1.chat.si.riotgames.com', 'br1': 'br.chat.si.riotgames.com', 'eu1': 'ru1.chat.si.riotgames.com',
+    'eu3': 'eu3.chat.si.riotgames.com', 'eun1': 'eun1.chat.si.riotgames.com', 'euw1': 'euw1.chat.si.riotgames.com', 'jp1': 'jp1.chat.si.riotgames.com',
+    'kr1': 'kr1.chat.si.riotgames.com', 'la1': 'la1.chat.si.riotgames.com', 'la2': 'la2.chat.si.riotgames.com', 'na1': 'na2.chat.si.riotgames.com',
+    'oc1': 'oc1.chat.si.riotgames.com', 'ru1': 'ru1.chat.si.riotgames.com', 'sea1': 'sa1.chat.si.riotgames.com', 'sea2': 'sa2.chat.si.riotgames.com',
+    'sea3': 'sa3.chat.si.riotgames.com', 'sea4': 'sa4.chat.si.riotgames.com', 'tr1': 'tr1.chat.si.riotgames.com', 'us2': 'us2.chat.si.riotgames.com',
+  };
+
+  /// Connects for this account (reconnects when the account changed).
+  Future<void> connect(RiotClient client, RiotAccount account) async {
+    if (kIsWeb) {
+      error = 'Riot chat needs the VALOWISH app.';
+      notifyListeners();
+      return;
+    }
+    if ((connected || connecting) && forPuuid == account.puuid) return;
+    await disconnect();
+    _client = client;
+    forPuuid = account.puuid;
+    connecting = true;
+    error = null;
+    notifyListeners();
+    try {
+      final a = await client.fresh(account);
+      _acc = a;
+      final pas = await http.get(Uri.parse('https://riot-geo.pas.si.riotgames.com/pas/v1/service/chat'), headers: {'Authorization': 'Bearer ${a.accessToken}'});
+      if (pas.statusCode != 200) throw RiotException('Riot chat refused the login (${pas.statusCode}). Sign in to Riot again.');
+      final pasToken = pas.body.trim();
+      final claims = _jwt(pasToken);
+      final affinity = '${claims['affinity'] ?? ''}';
+      var host = _hosts[affinity] ?? '', domain = affinity;
+      // Riot's client config has the current servers; the table is a fallback.
+      try {
+        final cfg = await http.get(Uri.parse('https://clientconfig.rpg.riotgames.com/api/v1/config/player?app=Riot%20Client'),
+            headers: {'Authorization': 'Bearer ${a.accessToken}', 'X-Riot-Entitlements-JWT': a.entitlementsToken});
+        if (cfg.statusCode == 200) {
+          final j = jsonDecode(cfg.body) as Map;
+          host = '${(j['chat.affinities'] as Map?)?[affinity] ?? host}';
+          domain = '${(j['chat.affinity_domains'] as Map?)?[affinity] ?? domain}';
+        }
+      } catch (_) {}
+      if (host.isEmpty) throw RiotException('Unknown Riot chat region "$affinity".');
+      _domain = '$domain.pvp.net';
+      _me = '${a.puuid}@$_domain';
+      _socket = await SecureSocket.connect(host, 5223, timeout: const Duration(seconds: 15));
+      _sub = _socket!.cast<List<int>>().transform(utf8.decoder).listen(_onData, onDone: _onClosed, onError: (_) => _onClosed());
+      await _step(_open(), 'stream:features');
+      final authOk = await _step(
+          '<auth mechanism="X-Riot-RSO-PAS" xmlns="urn:ietf:params:xml:ns:xmpp-sasl"><rso_token>${a.accessToken}</rso_token><pas_token>$pasToken</pas_token></auth>', 'success|failure');
+      if (authOk.contains('<failure')) throw RiotException('Riot chat refused the login. Sign in to Riot again.');
+      await _step(_open(), 'stream:features');
+      await _iq('set', '<bind xmlns="urn:ietf:params:xml:ns:xmpp-bind"><resource>RC-VALOWISH</resource></bind>');
+      await _iq('set', '<session xmlns="urn:ietf:params:xml:ns:xmpp-session"/>');
+      await _iq('set', '<entitlements xmlns="urn:riotgames:entitlements"><token>${a.entitlementsToken}</token></entitlements>').catchError((_) => XmlElement(XmlName('x')));
+      connected = true;
+      connecting = false;
+      notifyListeners();
+      final roster = await _iq('get', '<query xmlns="jabber:iq:riotgames:roster" last_state="true"/>');
+      _roster(roster);
+      // Ask for everyone's presence. Shows you as online on mobile, like Riot Mobile.
+      _send('<presence/>');
+      _ping = Timer.periodic(const Duration(seconds: 60), (_) => _send(' '));
+      notifyListeners();
+    } catch (e) {
+      error = e is RiotException ? e.message : 'Could not reach Riot chat: $e';
+      connecting = false;
+      connected = false;
+      await _close();
+      notifyListeners();
+    }
+  }
+
+  Future<void> disconnect() async {
+    await _close();
+    connected = false;
+    connecting = false;
+    friends.clear();
+    messages.clear();
+    unread.clear();
+    notifyListeners();
+  }
+
+  Future<void> _close() async {
+    _ping?.cancel();
+    _ping = null;
+    try {
+      _socket?.write('</stream:stream>');
+    } catch (_) {}
+    await _sub?.cancel();
+    _sub = null;
+    try {
+      await _socket?.close();
+    } catch (_) {}
+    _socket = null;
+    _buf.clear();
+    for (final c in _pending.values) {
+      if (!c.isCompleted) c.completeError(RiotException('Riot chat disconnected.'));
+    }
+    _pending.clear();
+  }
+
+  void _onClosed() {
+    if (!connected) return;
+    connected = false;
+    error = 'Riot chat disconnected. Pull to reconnect.';
+    notifyListeners();
+  }
+
+  String _open() => '<?xml version="1.0"?><stream:stream to="$_domain" version="1.0" xmlns:stream="http://etherx.jabber.org/streams">';
+
+  void _send(String s) {
+    try {
+      _socket?.write(s);
+    } catch (_) {}
+  }
+
+  // Raw waits during the login handshake.
+  Completer<String>? _raw;
+  String _rawWant = '';
+  Future<String> _step(String send, String want) {
+    _raw = Completer<String>();
+    _rawWant = want;
+    _send(send);
+    return _raw!.future.timeout(const Duration(seconds: 15), onTimeout: () => throw RiotException('Riot chat did not answer.'));
+  }
+
+  Future<XmlElement> _iq(String type, String inner, {String to = ''}) {
+    final id = 'vw${_id++}';
+    final c = Completer<XmlElement>();
+    _pending[id] = c;
+    _send('<iq type="$type" id="$id"${to.isEmpty ? '' : ' to="$to"'}>$inner</iq>');
+    return c.future.timeout(const Duration(seconds: 15), onTimeout: () {
+      _pending.remove(id);
+      throw RiotException('Riot chat did not answer.');
+    });
+  }
+
+  void _onData(String d) {
+    _buf.write(d);
+    var s = _buf.toString();
+    final raw = _raw;
+    if (raw != null && !raw.isCompleted) {
+      final ok = _rawWant.split('|').any((w) => s.contains(w == 'stream:features' ? '</stream:features>' : '<$w'));
+      if (ok) {
+        _buf.clear();
+        _raw = null;
+        raw.complete(s);
+      }
+      return;
+    }
+    // Split complete top-level stanzas.
+    while (true) {
+      s = s.trimLeft();
+      if (s.isEmpty) break;
+      final end = _stanzaEnd(s);
+      if (end < 0) break;
+      final one = s.substring(0, end);
+      s = s.substring(end);
+      _handle(one);
+    }
+    _buf
+      ..clear()
+      ..write(s);
+  }
+
+  /// End index of the first complete element in [s], or -1.
+  static int _stanzaEnd(String s) {
+    if (!s.startsWith('<')) {
+      final i = s.indexOf('<');
+      return i < 0 ? s.length : i;
+    }
+    var depth = 0, i = 0;
+    while (i < s.length) {
+      final lt = s.indexOf('<', i);
+      if (lt < 0) return -1;
+      final gt = s.indexOf('>', lt);
+      if (gt < 0) return -1;
+      final tag = s.substring(lt, gt + 1);
+      if (tag.startsWith('<?') || tag.startsWith('<!')) {
+      } else if (tag.startsWith('</')) {
+        depth--;
+      } else if (!tag.endsWith('/>')) {
+        depth++;
+      }
+      i = gt + 1;
+      if (depth <= 0) return i;
+    }
+    return -1;
+  }
+
+  void _handle(String x) {
+    XmlElement e;
+    try {
+      e = XmlDocument.parse(x).rootElement;
+    } catch (_) {
+      return;
+    }
+    switch (e.name.local) {
+      case 'iq':
+        final id = e.getAttribute('id') ?? '';
+        final c = _pending.remove(id);
+        if (c != null && !c.isCompleted) {
+          if (e.getAttribute('type') == 'error') {
+            c.completeError(RiotException('Riot chat: ${e.findAllElements('text').firstOrNull?.innerText ?? 'error'}'));
+          } else {
+            c.complete(e);
+          }
+        } else if (e.getAttribute('type') == 'set') {
+          // Roster pushes (new friend, request, removal).
+          _roster(e, push: true);
+          notifyListeners();
+        }
+      case 'presence':
+        _presence(e);
+      case 'message':
+        _message(e);
+    }
+  }
+
+  void _roster(XmlElement e, {bool push = false}) {
+    for (final it in e.findAllElements('item')) {
+      final jid = it.getAttribute('jid') ?? '';
+      final puuid = it.getAttribute('puuid') ?? jid.split('@').first;
+      if (puuid.isEmpty) continue;
+      if (it.getAttribute('subscription') == 'remove') {
+        friends.remove(puuid);
+        continue;
+      }
+      final f = friends.putIfAbsent(puuid, () => RiotFriend(puuid: puuid, jid: jid.isEmpty ? '$puuid@$_domain' : jid));
+      final id = it.findElements('id').firstOrNull;
+      f.name = id?.getAttribute('name') ?? it.getAttribute('name') ?? f.name;
+      f.tag = id?.getAttribute('tagline') ?? f.tag;
+      f.note = it.findElements('note').firstOrNull?.innerText ?? '';
+      f.group = it.findElements('group').firstOrNull?.innerText ?? '';
+      f.subscription = it.getAttribute('subscription') ?? 'both';
+      final ls = it.findElements('last_state').firstOrNull;
+      final lo = int.tryParse(ls?.getAttribute('last_online') ?? '');
+      if (lo != null && lo > 0) f.lastOnline = DateTime.fromMillisecondsSinceEpoch(lo);
+    }
+    if (!push) notifyListeners();
+  }
+
+  void _presence(XmlElement e) {
+    final from = e.getAttribute('from') ?? '';
+    final puuid = from.split('@').first;
+    final f = friends[puuid];
+    if (f == null) return;
+    if (e.getAttribute('type') == 'unavailable') {
+      f.online = false;
+      f.valorant = null;
+      f.lastOnline = DateTime.now();
+      notifyListeners();
+      return;
+    }
+    f.online = true;
+    final games = e.findElements('games').firstOrNull;
+    f.onMobile = games?.findElements('keystone').firstOrNull?.findElements('st').firstOrNull?.innerText == 'mobile';
+    final val = games?.findElements('valorant').firstOrNull;
+    final p = val?.findElements('p').firstOrNull?.innerText ?? '';
+    if (p.isNotEmpty) {
+      try {
+        f.valorant = jsonDecode(utf8.decode(base64.decode(base64.normalize(p)))) as Map;
+      } catch (_) {}
+    } else {
+      f.valorant = null;
+      final other = games?.childElements.where((g) => g.name.local != 'keystone').firstOrNull;
+      f.otherGame = switch (other?.name.local) { 'league_of_legends' => 'League of Legends', 'bacon' => 'Legends of Runeterra', null => '', _ => other!.name.local };
+    }
+    notifyListeners();
+  }
+
+  void _message(XmlElement e) {
+    final body = e.findElements('body').firstOrNull?.innerText ?? '';
+    if (body.isEmpty) return;
+    final from = (e.getAttribute('from') ?? '').split('/').first;
+    final stamp = DateTime.tryParse(e.getAttribute('stamp') ?? '') ?? DateTime.now();
+    final who = from.split('@').first;
+    final mine = who == _acc?.puuid;
+    final other = mine ? (e.getAttribute('to') ?? '').split('@').first : who;
+    final list = messages.putIfAbsent(other, () => []);
+    final id = e.getAttribute('id') ?? '';
+    if (id.isNotEmpty && list.any((m) => m.id == id)) return;
+    list.add(RiotMessage(from: who, to: other, body: body, at: stamp.toLocal(), mine: mine, id: id));
+    if (!mine) unread[other] = (unread[other] ?? 0) + 1;
+    notifyListeners();
+  }
+
+  /// Older messages with a friend (Riot keeps recent chat history).
+  Future<void> history(RiotFriend f) async {
+    if (!connected) return;
+    try {
+      final r = await _iq('get', '<query xmlns="jabber:iq:riotgames:archive"><with>${f.jid.split('/').first}</with></query>');
+      final list = messages.putIfAbsent(f.puuid, () => []);
+      for (final m in r.findAllElements('message')) {
+        final body = m.findElements('body').firstOrNull?.innerText ?? '';
+        if (body.isEmpty) continue;
+        final id = m.getAttribute('id') ?? '';
+        if (id.isNotEmpty && list.any((x) => x.id == id)) continue;
+        final from = (m.getAttribute('from') ?? '').split('@').first;
+        final at = DateTime.tryParse(m.getAttribute('stamp') ?? '')?.toLocal() ?? DateTime.now();
+        list.add(RiotMessage(from: from, to: f.puuid, body: body, at: at, mine: from == _acc?.puuid, id: id));
+      }
+      list.sort((a, b) => a.at.compareTo(b.at));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void read(String puuid) {
+    if ((unread[puuid] ?? 0) == 0) return;
+    unread.remove(puuid);
+    notifyListeners();
+  }
+
+  void sendMessage(RiotFriend f, String text) {
+    final t = text.trim();
+    if (t.isEmpty || !connected) return;
+    final id = '${DateTime.now().millisecondsSinceEpoch}:${_id++}';
+    _send('<message id="$id" to="${f.jid.split('/').first}" type="chat"><body>${const HtmlEscape(HtmlEscapeMode.element).convert(t)}</body></message>');
+    messages.putIfAbsent(f.puuid, () => []).add(RiotMessage(from: _acc?.puuid ?? '', to: f.puuid, body: t, at: DateTime.now(), mine: true, id: id));
+    notifyListeners();
+  }
+
+  static Map _jwt(String t) {
+    try {
+      return jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(t.split('.')[1])))) as Map;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  String get me => _me;
+  RiotClient? get client => _client;
+}

@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../data/store_prefs.dart';
 import '../riot/live_match.dart';
+import '../riot/party.dart';
+import '../riot/riot_profile.dart';
 import '../riot/riot_client.dart';
 import 'icons.dart';
 import 'match_screen.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
+import 'friends_screen.dart';
+import 'live_party.dart';
+import 'player_profile.dart' show openPlayerProfile;
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
@@ -22,6 +28,10 @@ class LiveScreen extends StatefulWidget {
 class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   LiveTracker? _t;
   bool _foreground = true;
+  /// Party (your lobby) or Game (agent select and in game).
+  String? seg;
+  Map<String, Map<String, Map>> _loadouts = {};
+  String _loadoutsFor = '';
 
   @override
   void initState() {
@@ -109,7 +119,36 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                 icon: const Icon(Icons.refresh, color: VColors.muted),
               )),
               _StatusBar(tracker: t, expired: a.needsSignIn),
+              const SizedBox(height: 10),
+              // Party · Game, like VALORANT's lobby and match.
+              Builder(builder: (context) {
+                final cur = seg ?? (m != null ? 'game' : 'party');
+                return Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(30)),
+                  child: Row(children: [
+                    for (final x in const [('party', 'Party'), ('game', 'Game'), ('friends', 'Friends')])
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(30),
+                          onTap: () => setState(() => seg = x.$1),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: cur == x.$1 ? VColors.red : Colors.transparent, borderRadius: BorderRadius.circular(30)),
+                            child: Text(x.$2, style: VText.b(14, weight: FontWeight.w700)),
+                          ),
+                        ),
+                      ),
+                  ]),
+                );
+              }),
               const SizedBox(height: 12),
+              if ((seg ?? (m != null ? 'game' : 'party')) == 'party' && !a.needsSignIn)
+                LivePartyView(visible: widget.visible && _foreground)
+              else if (seg == 'friends' && !a.needsSignIn)
+                const FriendsView()
+              else ...[
               if (a.needsSignIn)
                 Panel(
                   accent: VColors.amber,
@@ -129,6 +168,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                 const _Idle(),
               ],
               if (m != null) ..._match(context, s, t, m, a.puuid),
+              ],
             ]),
           );
         },
@@ -150,6 +190,12 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       }
     }
     final map = s.content.named('maps', m.map);
+    if (m.phase == LivePhase.ingame && _loadoutsFor != m.id) {
+      _loadoutsFor = m.id;
+      PartyApi(s.riot.client).gameLoadouts(s.riot.active!, m.id).then((l) {
+        if (mounted) setState(() => _loadouts = l);
+      }).catchError((_) {});
+    }
     return [
       _MapBanner(name: map?.name ?? 'Map', image: map?.extra.isNotEmpty == true ? map!.extra : (map?.icon ?? ''), queue: queueName(m.queue), phase: m.phase),
       const SizedBox(height: 10),
@@ -166,13 +212,38 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
         _TeamHeader(mine: team == mine, players: m.players.where((p) => p.team == team).length),
         const SizedBox(height: 6),
         for (final p in m.players.where((p) => p.team == team)) ...[
-          _PlayerRow(player: p, me: p.puuid == me, color: colors[p.puuid], group: groupOf[p.puuid], ownParty: t.own.contains(p.puuid)),
+          _PlayerRow(player: p, me: p.puuid == me, color: colors[p.puuid], group: groupOf[p.puuid], ownParty: t.own.contains(p.puuid), loadout: _loadouts[p.puuid]),
           const SizedBox(height: 6),
         ],
         const SizedBox(height: 12),
       ],
       if (m.phase == LivePhase.pregame)
         const Padding(padding: EdgeInsets.only(bottom: 12), child: Muted('Enemies show up when the game loads in.')),
+      // Risky features (Settings → Live): leave agent select or the match.
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: VColors.red, minimumSize: const Size.fromHeight(46)),
+          icon: const Icon(Icons.logout),
+          label: Text(m.phase == LivePhase.pregame ? 'LEAVE AGENT SELECT' : 'LEAVE MATCH'),
+          onPressed: () async {
+            if (StorePrefs.instance.on('risky.off')) {
+              toast(context, 'Leaving is a risky feature. Turn off "Disable risky features" in Settings → Live to use it.');
+              return;
+            }
+            final ok = await confirm(context, title: m.phase == LivePhase.pregame ? 'LEAVE AGENT SELECT?' : 'LEAVE THE MATCH?', ok: 'LEAVE',
+                message: m.phase == LivePhase.pregame ? 'Dodging can cost RR and a queue penalty.' : 'Leaving a match can give you a penalty and costs RR in ranked.');
+            if (!ok || !context.mounted) return;
+            final acc = s.riot.active!;
+            try {
+              final api = PartyApi(s.riot.client);
+              m.phase == LivePhase.pregame ? await api.quitPregame(acc, m.id) : await api.leaveGame(acc, m.id);
+            } catch (e) {
+              if (context.mounted) toast(context, e is RiotException ? e.message : 'Could not leave: $e');
+            }
+          },
+        ),
+      ),
       const _Legend(),
     ];
   }
@@ -314,8 +385,10 @@ class _TeamHeader extends StatelessWidget {
 }
 
 class _PlayerRow extends StatelessWidget {
-  const _PlayerRow({required this.player, required this.me, required this.color, required this.group, required this.ownParty});
+  const _PlayerRow({required this.player, required this.me, required this.color, required this.group, required this.ownParty, this.loadout});
   final LivePlayer player;
+  /// Their skins in this game (core-game loadouts), shown on their profile.
+  final Map<String, Map>? loadout;
   final bool me, ownParty;
   final Color? color;
   final PartyGroup? group;
@@ -340,9 +413,11 @@ class _PlayerRow extends StatelessWidget {
       if (player.level > 0 && !player.hideLevel) 'LVL ${player.level}',
     ].join(' · ');
     final g = group;
-    final canTrack = !me && !hidden && player.name.isNotEmpty;
+    // Tap: their profile (rank, history, and their skins in this game).
+    final canOpen = me || !hidden;
     return InkWell(
-      onTap: canTrack ? () => openTracker(player.name, player.tag) : null,
+      onTap: canOpen ? () => openPlayerProfile(context, puuid: player.puuid, name: player.name, tag: player.tag, level: player.hideLevel ? 0 : player.level, agent: player.agent, loadout: loadout) : null,
+      onLongPress: !me && !hidden && player.name.isNotEmpty ? () => openTracker(player.name, player.tag) : null,
       child: Container(
       height: 62,
       decoration: ShapeDecoration(
@@ -382,11 +457,35 @@ class _PlayerRow extends StatelessWidget {
                 : webImage(rank.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             Text(player.tier < 3 ? 'UNRANKED' : (rank?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
                 style: VText.m(7.5, spacing: 0.6, color: rank == null ? VColors.muted : Color(rank.color))),
+            if (StorePrefs.instance.on('live.peakRank') && !hidden) _Peak(puuid: player.puuid),
           ]),
         ),
         const SizedBox(width: 6),
       ]),
     ));
+  }
+}
+
+/// Peak rank under the current one (Settings → Live → Show peak rank).
+class _Peak extends StatelessWidget {
+  const _Peak({required this.puuid});
+  final String puuid;
+  static final Map<String, Future<int>> _cache = {};
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final a = s.riot.active;
+    if (a == null) return const SizedBox.shrink();
+    final f = _cache.putIfAbsent(puuid, () => ProfileApi(s.riot.client).rankProfile(a, puuid: puuid).then((r) => r.peakTier).catchError((_) => 0));
+    return FutureBuilder<int>(
+      future: f,
+      builder: (context, snap) {
+        final t = snap.data ?? 0;
+        if (t < 3) return const SizedBox.shrink();
+        final r = s.content.rank(t);
+        return Text('PEAK ${(r?.name ?? '').toUpperCase()}', maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: VText.m(6.5, color: VColors.muted));
+      },
+    );
   }
 }
 

@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 import '../data/store_prefs.dart';
 
 import '../data/app_data.dart';
+import '../data/discover_data.dart';
 import '../data/bridge.dart';
 import '../data/pass_book.dart';
 import '../data/catalog.dart';
@@ -27,6 +28,7 @@ import 'collection_actions.dart';
 import 'custom_lists.dart';
 import 'plan_screen.dart' show VpCalculator;
 import 'cosmetics.dart';
+import 'discover_screen.dart' show AgentPage;
 import 'ratings_view.dart';
 import 'theme.dart';
 import 'valo_tools.dart';
@@ -36,6 +38,11 @@ import 'net_image.dart';
 Future<void> openSkin(BuildContext context, String id) {
   final it = AppScope.of(context).catalog.item(id);
   if (it.kind == 'bundles') return openBundle(context, id);
+  // Agents open their agent page (mastery, rewards, abilities), wherever you tap them.
+  if (it.kind == 'agents') {
+    final a = DiscoverData.instance.agent(it.uuid);
+    if (a != null) return Navigator.of(context).push(MaterialPageRoute(builder: (_) => AgentPage(agent: a)));
+  }
   return Navigator.of(context).push(MaterialPageRoute(builder: (_) => SkinPage(id: id), settings: const RouteSettings(name: 'Skin')));
 }
 
@@ -684,7 +691,9 @@ class _Calculate extends StatelessWidget {
       // Battle pass, limited, standard skins and accessories have no store price.
       if (label != 'Price unknown') {
         if (label.isEmpty) return const SizedBox.shrink();
-        text = switch (label) {
+        text = label.endsWith("'s weapon")
+            ? "$label: an agent gear or mastery reward from ${label.replaceAll("'s weapon", '')}, not sold in the store."
+            : switch (label) {
           'Battle pass skin' => 'Battle pass skin: it comes from a battle pass, not the store${PassBook.instance.passOf(item.id) == null ? '' : ' (${PassBook.instance.passOf(item.id)})'}.',
           'Limited edition' => 'Limited edition: no longer sold in the store.',
           'Not sold' => 'Not sold in the store (a battle pass, contract or event reward).',

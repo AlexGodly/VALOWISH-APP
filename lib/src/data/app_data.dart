@@ -112,7 +112,24 @@ class AppData extends ChangeNotifier {
 
   /// Owned in the Locker, or (on a Riot profile) bought on the account:
   /// accessories and agents count too, wherever they show up.
-  bool owns(String id) => owned.contains(id) || (isRiotProfile && (extraOwned?.call().contains(id) ?? false));
+  // The Locker as a set, rebuilt only when the list changes (owns() is called
+  // thousands of times by Insights, filters and grids; copying and scanning the
+  // whole list each time made them lag).
+  Object? _ownSrc;
+  int _ownLen = -1;
+  Set<String> _ownSet = const {};
+  Set<String> get ownedSet {
+    final raw = db['owned'];
+    final len = raw is List ? raw.length : -1;
+    if (!identical(raw, _ownSrc) || len != _ownLen) {
+      _ownSrc = raw;
+      _ownLen = len;
+      _ownSet = asIds(raw).toSet();
+    }
+    return _ownSet;
+  }
+
+  bool owns(String id) => ownedSet.contains(id) || (isRiotProfile && (extraOwned?.call().contains(id) ?? false));
 
   bool get isRiotProfile => profileId.isNotEmpty && riotProfiles.containsKey(profileId);
   String get profileName => isRiotProfile ? '${asMap(riotProfiles[profileId])['riotId'] ?? 'Riot account'}' : 'VALOWISH';

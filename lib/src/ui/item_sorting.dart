@@ -49,6 +49,8 @@ class ItemFilter {
       if (flags.contains('hideLimited') && itemHas(d, it, 'limited')) return false;
       if (flags.contains('hideBattlepass') && itemHas(d, it, 'battlepass')) return false;
       if (flags.contains('onlyBattlepass') && !itemHas(d, it, 'battlepass')) return false;
+      if (flags.contains('onlyAgent') && !itemHas(d, it, 'agentskin')) return false;
+      if (flags.contains('hideAgent') && itemHas(d, it, 'agentskin')) return false;
       return true;
     }).toList();
     num price(Item it) => priceOf(d, it) ?? -1;
@@ -89,6 +91,8 @@ class ItemFilterBar extends StatelessWidget {
     'hideLimited': 'HIDE LIMITED',
     'hideBattlepass': 'HIDE BATTLE PASS',
     'onlyBattlepass': 'BATTLE PASS ONLY',
+    'onlyAgent': 'AGENT SKINS ONLY',
+    'hideAgent': 'HIDE AGENT SKINS',
   };
 
   @override
@@ -125,7 +129,7 @@ class ItemFilterBar extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         // Every picker can hide skins with an unknown price, limited editions and battle pass items.
-        for (final f in [...flags, 'hideUnknown', 'hideLimited', 'hideBattlepass', 'onlyBattlepass'])
+        for (final f in [...flags, 'hideUnknown', 'hideLimited', 'hideBattlepass', 'onlyBattlepass', 'hideAgent', 'onlyAgent'])
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: FilterChip(

@@ -26,10 +26,16 @@ class PassBook extends ChangeNotifier {
     'Title': 'playertitles',
   };
 
-  void set(List<ContractDef> all, Catalog catalog) {
+  /// Agent contracts (agent gear) and the agent's name for each.
+  List<ContractDef> agentContracts = [];
+  Map<String, String> agentNames = {};
+
+  void set(List<ContractDef> all, Catalog catalog, {Map<String, String> agents = const {}}) {
     final next = [for (final c in all) if (c.relationType == 'Season' || c.relationType == 'Event') if (c.levels.isNotEmpty || c.free.isNotEmpty) c];
-    if (next.isEmpty || (identical(_catalog, catalog) && next.length == passes.length)) return;
+    if (next.isEmpty || (identical(_catalog, catalog) && next.length == passes.length && agents.length == agentNames.length)) return;
     passes = next;
+    agentContracts = [for (final c in all) if (c.relationType == 'Agent') c];
+    agentNames = {for (final e in agents.entries) e.key.toLowerCase(): e.value};
     _catalog = catalog;
     _sig = -1;
     notifyListeners();
@@ -47,7 +53,7 @@ class PassBook extends ChangeNotifier {
   void _build() {
     final c = _catalog;
     if (c == null) return;
-    final sig = Object.hashAll([for (final k in _kinds.values) c.kind(k).length]);
+    final sig = Object.hashAll([for (final k in _kinds.values) c.kind(k).length, agentNames.length, agentContracts.length]);
     if (sig == _sig) return;
     _sig = sig;
     final of = <String, String>{};
@@ -66,6 +72,36 @@ class PassBook extends ChangeNotifier {
     }
     _of = of;
     _items = items;
+    // Agent gear and mastery skins: from the agent's contract, or a skin with
+    // no edition named after the agent ("Hush Ghost").
+    final agent = <String, String>{};
+    for (final p in agentContracts) {
+      final who = agentNames[p.relationUuid.toLowerCase()] ?? p.name.replaceAll(RegExp(r'\s*contract$', caseSensitive: false), '').trim();
+      for (final l in [...p.levels, ...p.free]) {
+        if (l.type != 'EquippableSkinLevel') continue;
+        final id = c.idForRiot('skins', l.uuid);
+        if (id != null) agent[id] = who;
+      }
+    }
+    final names = agentNames.values.toList();
+    for (final x in c.kind('skins')) {
+      if (agent.containsKey(x.id) || x.tier.isNotEmpty || x.edition.isNotEmpty || _of.containsKey(x.id)) continue;
+      for (final n in names) {
+        if (x.name.toLowerCase().startsWith('${n.toLowerCase()} ')) {
+          agent[x.id] = n;
+          break;
+        }
+      }
+    }
+    _agent = agent;
+  }
+
+  Map<String, String> _agent = {};
+
+  /// The agent whose gear or mastery gives this skin ("Clove"), or null.
+  String? agentOf(String itemId) {
+    _build();
+    return _agent[itemId];
   }
 
   /// The pass that gives [itemId], or null.

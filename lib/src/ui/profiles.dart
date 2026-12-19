@@ -153,6 +153,17 @@ Future<void> showProfileSwitcher(BuildContext context) {
               )),
               const SizedBox(width: 8),
               Expanded(child: OutlinedButton.icon(
+                onPressed: s.riot.accounts.length < 2
+                    ? null
+                    : () {
+                        Navigator.pop(context);
+                        showAccountOrder(context);
+                      },
+                icon: const Icon(Icons.swap_vert, size: 18),
+                label: const Text('ORDER'),
+              )),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton.icon(
                 onPressed: profiles.isEmpty
                     ? null
                     : () {
@@ -163,6 +174,50 @@ Future<void> showProfileSwitcher(BuildContext context) {
                 label: const Text('COPY'),
               )),
             ]),
+          ]),
+        );
+      }),
+    ),
+  );
+}
+
+/// Drag your Riot accounts into the order you want in the switcher.
+Future<void> showAccountOrder(BuildContext context) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (c) => SafeArea(
+      child: Live(builder: (context, s) {
+        final list = s.riot.accounts;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('ACCOUNT ORDER', style: VText.d(26, weight: FontWeight.w900)),
+            Text('DRAG TO REORDER · THE SWITCHER FOLLOWS THIS ORDER', style: VText.m(10)),
+            const SizedBox(height: 12),
+            Flexible(
+              child: ReorderableListView(
+                shrinkWrap: true,
+                buildDefaultDragHandles: false,
+                onReorder: (a, b) => s.riot.reorder(a, b > a ? b - 1 : b),
+                children: [
+                  for (var i = 0; i < list.length; i++)
+                    Padding(
+                      key: ValueKey(list[i].puuid),
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Ink(
+                        decoration: ShapeDecoration(shape: cutShape(cut: 10, side: BorderSide(color: list[i].puuid == s.riot.activeId ? VColors.red : VColors.line)), color: VColors.panel),
+                        child: ListTile(
+                          leading: Text('${i + 1}', style: VText.d(22, weight: FontWeight.w900, color: VColors.muted)),
+                          title: Text(list[i].riotId.toUpperCase(), style: VText.d(18, weight: FontWeight.w800)),
+                          subtitle: Text(list[i].region.toUpperCase(), style: VText.m(10)),
+                          trailing: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle, color: VColors.muted)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ]),
         );
       }),

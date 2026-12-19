@@ -146,9 +146,10 @@ const Map<String, String> kStatusFlags = {
   'unknown': 'Unknown price',
   'limited': 'Limited editions',
   'battlepass': 'Battle pass items',
+  'agentskin': 'Agent skins',
 };
 
-Availability _avail(Item x) => PriceBook.instance.availability(x, passOf: PassBook.instance.passOf, passesKnown: PassBook.instance.loaded);
+Availability _avail(Item x) => PriceBook.instance.availability(x, passOf: PassBook.instance.passOf, agentOf: PassBook.instance.agentOf, passesKnown: PassBook.instance.loaded);
 
 bool itemHas(AppData d, Item x, String flag) => switch (flag) {
       'owned' => d.owns(x.id),
@@ -165,6 +166,7 @@ bool itemHas(AppData d, Item x, String flag) => switch (flag) {
       'unknown' => x.kind == 'skins' && priceOf(d, x) == null && _avail(x) == Availability.store,
       'limited' => x.kind == 'skins' && _avail(x) == Availability.limited,
       'battlepass' => PassBook.instance.passOf(x.id) != null,
+      'agentskin' => PassBook.instance.agentOf(x.id) != null,
       _ => false,
     };
 
@@ -259,7 +261,7 @@ class CosmeticCard extends StatelessWidget {
     final pass = PassBook.instance.passOf(item.id) != null;
     final price = priceOverride ?? priceLabel(d, item);
     // The label already says it when there's no price: no duplicate badge then.
-    final label = price == 'Limited edition' || price == 'Battle pass skin';
+    final label = price == 'Limited edition' || price == 'Battle pass skin' || price == 'Not sold' || price.endsWith("'s weapon");
     return LayoutBuilder(builder: (context, box) {
       final tiny = !large && box.maxWidth < 120;
       final small = !large && box.maxWidth < 170;
@@ -303,9 +305,13 @@ class CosmeticCard extends StatelessWidget {
                       ...badges,
                     ]),
                   ),
+                // Full names: up to two lines instead of cutting them off.
                 if (!tiny || box.maxWidth >= 90)
-                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: VText.d(tiny ? 12 : (large ? 22 : (box.maxWidth / 13).clamp(14, 20).toDouble()), weight: FontWeight.w800)),
+                  Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: VText.d(tiny ? 12 : (large ? 22 : (box.maxWidth / 14).clamp(13, 19).toDouble()), weight: FontWeight.w800, height: 1.05)),
+                // Where it comes from (battle pass, an agent, limited…) on its own line, in full.
+                if (label && !tiny)
+                  Text(price, maxLines: 2, style: VText.m(10, color: VColors.violet)),
                 Row(children: [
                   if (!tiny && item.weapon.isNotEmpty && !large)
                     Expanded(child: Text(item.weapon, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)))
@@ -313,7 +319,7 @@ class CosmeticCard extends StatelessWidget {
                     Expanded(child: Text(kKindNames[item.kind] ?? '', style: VText.b(11, color: VColors.muted)))
                   else
                     const Spacer(),
-                  Flexible(
+                  if (!label || tiny) Flexible(
                       child: Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
                           style: VText.d(tiny ? 11 : (box.maxWidth / 16).clamp(13, 17).toDouble(), color: price.endsWith('VP') || price.endsWith('KC') || price == 'Included' ? VColors.gold : label ? VColors.violet : VColors.dim, weight: FontWeight.w700))),
                 ]),

@@ -11,6 +11,7 @@ import '../data/catalog.dart';
 import '../data/discover_data.dart';
 import '../data/patch_notes.dart';
 import '../engine/engine.dart' show fmt;
+import 'agent_mastery.dart';
 import 'battle_passes_page.dart';
 import 'bundle_page.dart';
 import 'cosmetics.dart';
@@ -539,7 +540,7 @@ class _DefaultHome extends StatelessWidget {
       Builder(builder: (context) {
         final passes = PassBook.instance.passes.reversed.take(12).toList();
         if (passes.isEmpty) {
-          s.content.ensurePasses().then((_) => PassBook.instance.set(s.content.contracts, s.catalog));
+          s.content.ensurePasses().then((_) => PassBook.instance.set(s.content.contracts, s.catalog, agents: s.content.agentNames));
           return const SizedBox.shrink();
         }
         return section('BATTLE PASSES', '${PassBook.instance.passes.length}', () => _push(context, const BattlePassesPage()),
@@ -956,10 +957,10 @@ class AgentPage extends StatelessWidget {
           const Spacer(),
           if (riot) TagChip(owned ? 'Owned' : 'Not unlocked', color: owned ? VColors.green : VColors.muted),
         ]),
-        const SizedBox(height: 8),
-        Text(a.description, style: VText.b(14, color: const Color(0xFFC4CCD2))),
+        // Mastery, portrait upgrades and the lifetime reward track (each reward has its page).
+        AgentMasterySection(agent: a),
         const SizedBox(height: 16),
-        Eyebrow('abilities'),
+        Text('Abilities', style: VText.d(22, weight: FontWeight.w900)),
         const SizedBox(height: 6),
         for (final ab in a.abilities)
           Padding(
@@ -975,11 +976,15 @@ class AgentPage extends StatelessWidget {
                     TagChip(ab.key, color: ab.slot == 'Ultimate' ? VColors.gold : VColors.red),
                   ]),
                   const SizedBox(height: 4),
-                  Text(ab.description, style: VText.b(13, color: const Color(0xFFC4CCD2))),
+                  Text(cleanAbility(ab.description), style: VText.b(13, color: const Color(0xFFC4CCD2))),
                 ])),
               ]),
             ),
           ),
+        const SizedBox(height: 16),
+        Text('Biography', style: VText.d(22, weight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        Text(a.description, style: VText.b(14, color: const Color(0xFFC4CCD2))),
       ]),
     );
   }
@@ -1149,7 +1154,16 @@ class BundleCard extends StatelessWidget {
               colors: [Color(0x00080B10), Color(0xDD080B10)]))),
           Positioned(left: 10, right: 10, bottom: 8, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: Text(bundle.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(tall ? 22 : 16, weight: FontWeight.w900))),
-            if (price.isNotEmpty) Text(price, style: VText.d(tall ? 16 : 13, color: VColors.gold)),
+            Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (bundleDiscount(s, bundle) > 0)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  color: VColors.green.withValues(alpha: 0.85),
+                  child: Text('−${bundleDiscount(s, bundle)}%', style: VText.m(9, color: Colors.black, spacing: 0.6)),
+                ),
+              if (price.isNotEmpty) Text(price, style: VText.d(tall ? 16 : 13, color: VColors.gold)),
+            ]),
           ])),
         ]),
       ),

@@ -1,6 +1,7 @@
 import '../engine/engine.dart';
 import 'app_data.dart';
 import 'catalog.dart';
+import 'bundle_book.dart';
 import 'pass_book.dart';
 import 'prices.dart';
 
@@ -21,12 +22,19 @@ num? priceOf(AppData d, Item it) => customPriceOf(d, it) ?? PriceBook.instance.p
 String priceLabel(AppData d, Item it) {
   final p = priceOf(d, it);
   if (p != null) return '${fmt(p)} VP';
+  // Bundles: Riot's price as a VALOWISH player's store showed it, else the bundle price list.
+  if (it.kind == 'bundles') {
+    final real = BundleBook.instance.of(it.id)?.price ?? 0;
+    final listed = PriceBook.instance.bundlePrice(it.name);
+    return real > 0 ? '${fmt(real)} VP' : listed != null ? '${fmt(listed)} VP' : 'Price unknown';
+  }
   return noPriceLabel(it);
 }
 
 /// What to show instead of a price ('' for accessories).
-String noPriceLabel(Item it) => switch (PriceBook.instance.availability(it, passOf: PassBook.instance.passOf, passesKnown: PassBook.instance.loaded)) {
+String noPriceLabel(Item it) => switch (PriceBook.instance.availability(it, passOf: PassBook.instance.passOf, agentOf: PassBook.instance.agentOf, passesKnown: PassBook.instance.loaded)) {
       Availability.battlePass => 'Battle pass skin',
+      Availability.agent => "${PassBook.instance.agentOf(it.id)}'s weapon",
       Availability.limited => 'Limited edition',
       Availability.standard => 'Standard skin',
       Availability.accessory => '',
