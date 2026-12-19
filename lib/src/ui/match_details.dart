@@ -9,7 +9,7 @@ import '../riot/riot_profile.dart';
 import 'match_screen.dart' show queueName, kPartyColors;
 import 'net_image.dart';
 import 'player_profile.dart';
-import 'profile_tools.dart' show RankBadge, rankName, profileApi;
+import 'profile_tools.dart' show RankBadge, RankCache, RankPair, rankName, profileApi;
 import 'store_image.dart' show pictureAction;
 import 'theme.dart';
 import 'widgets.dart';
@@ -240,7 +240,8 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                 const SizedBox(width: 8),
                 Center(child: SizedBox(width: 38, height: 38, child: ag == null ? const Icon(Icons.person) : webImage(ag.icon))),
                 const SizedBox(width: 6),
-                Center(child: RankBadge(tier: p.tier, size: 22, label: false)),
+                // Current and peak rank icons (their rank now; the match's own rank shows below).
+                Center(child: RankPair(puuid: p.puuid, fallbackTier: p.tier, size: 20, names: false)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Padding(
@@ -257,7 +258,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                             child: Text('YOU', style: VText.m(8, color: Colors.white, spacing: 0.5)),
                           ),
                       ]),
-                      Text('${ag?.name ?? 'Agent'} · ${rankName(s, p.tier)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
+                      Text('${ag?.name ?? 'Agent'}${p.tier >= 3 ? ' · ${rankName(s, p.tier)} in this match' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
                     ]),
                   ),
                 ),
@@ -525,7 +526,7 @@ class _PlayerMoreState extends State<_PlayerMore> {
     final a = s.riot.active;
     if (a == null) return;
     final api = profileApi(s);
-    api.rankProfile(a, puuid: widget.player.puuid, currentAct: s.riot.act?.actId ?? '').then((r) {
+    RankCache.of(s, widget.player.puuid).then((r) {
       if (mounted) setState(() => rank = r);
     }).catchError((_) {});
     api.mastery(a, puuid: widget.player.puuid).then((m) {

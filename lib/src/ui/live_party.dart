@@ -15,7 +15,7 @@ import 'match_screen.dart' show queueName;
 import 'friends_screen.dart' show presenceColor;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
-import 'profile_tools.dart' show RankBadge, rankName;
+import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -197,10 +197,7 @@ class _LivePartyViewState extends State<LivePartyView> {
                   ),
               ]),
               subtitle: Text('Level ${m.level}${m.ping > 0 ? ' · ${m.ping} ms' : ''} · ${m.ready ? 'Ready' : 'Not ready'}', style: VText.b(12, color: VColors.muted)),
-              trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                RankBadge(tier: m.tier, size: 24, label: false),
-                Text(rankName(s, m.tier), style: VText.b(10, color: VColors.muted)),
-              ]),
+              trailing: RankPair(puuid: m.puuid, fallbackTier: m.tier, size: 24),
             ),
           if (mine != null)
             SwitchListTile(

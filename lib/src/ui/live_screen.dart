@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../data/store_prefs.dart';
 import '../riot/live_match.dart';
 import '../riot/party.dart';
-import '../riot/riot_profile.dart';
 import '../riot/riot_chat.dart';
 import '../riot/riot_client.dart';
 import 'icons.dart';
@@ -12,6 +11,7 @@ import 'profiles.dart';
 import 'riot_screens.dart';
 import 'friends_screen.dart';
 import 'live_party.dart';
+import 'profile_tools.dart' show RankPair;
 import 'player_profile.dart' show openPlayerProfile;
 import 'theme.dart';
 import 'widgets.dart';
@@ -121,6 +121,22 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
               )),
               _StatusBar(tracker: t, expired: a.needsSignIn),
               const SizedBox(height: 10),
+              // You: current and peak rank with their icons.
+              if (!a.needsSignIn)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line))),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('YOU', style: VText.m(9)),
+                        Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
+                      ]),
+                    ),
+                    RankPair(puuid: a.puuid, size: 30),
+                  ]),
+                ),
               // Party · Game, like VALORANT's lobby and match.
               CutTabs(
                 tabs: const [('party', 'Party'), ('game', 'Game'), ('friends', 'Friends')],
@@ -411,7 +427,6 @@ class _PlayerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final agent = s.content.named('agents', player.agent);
-    final rank = s.content.rank(player.tier);
     final hidden = player.incognito && !ownParty;
     final name = me
         ? 'YOU'
@@ -463,43 +478,11 @@ class _PlayerRow extends StatelessWidget {
               Text(g.exact ? 'EXACT' : 'LIKELY · ${g.together}/${g.shared} GAMES', style: VText.m(8.5)),
             ]),
           ),
-        SizedBox(
-          width: 52,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            SizedBox(width: 30, height: 30, child: rank == null || rank.icon.isEmpty || player.tier < 3
-                ? const SizedBox.shrink()
-                : webImage(rank.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-            Text(player.tier < 3 ? 'UNRANKED' : (rank?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
-                style: VText.m(7.5, spacing: 0.6, color: rank == null ? VColors.muted : Color(rank.color))),
-            if (StorePrefs.instance.on('live.peakRank') && !hidden) _Peak(puuid: player.puuid),
-          ]),
-        ),
+        // Current and peak rank with their icons, always (looked up for everyone).
+        if (!hidden || me) RankPair(puuid: player.puuid, fallbackTier: player.tier, size: 26, peak: StorePrefs.instance.on('live.peakRank')),
         const SizedBox(width: 6),
       ]),
     ));
-  }
-}
-
-/// Peak rank under the current one (Settings → Live → Show peak rank).
-class _Peak extends StatelessWidget {
-  const _Peak({required this.puuid});
-  final String puuid;
-  static final Map<String, Future<int>> _cache = {};
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final a = s.riot.active;
-    if (a == null) return const SizedBox.shrink();
-    final f = _cache.putIfAbsent(puuid, () => ProfileApi(s.riot.client).rankProfile(a, puuid: puuid).then((r) => r.peakTier).catchError((_) => 0));
-    return FutureBuilder<int>(
-      future: f,
-      builder: (context, snap) {
-        final t = snap.data ?? 0;
-        if (t < 3) return const SizedBox.shrink();
-        final r = s.content.rank(t);
-        return Text('PEAK ${(r?.name ?? '').toUpperCase()}', maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: VText.m(6.5, color: VColors.muted));
-      },
-    );
   }
 }
 

@@ -975,3 +975,64 @@ class _RankHistoryScreenState extends State<RankHistoryScreen> {
   }
 }
 
+
+/// Everyone's current and peak rank, looked up once (10 minutes) and shared by
+/// Live, the party, matches and profiles, so a rank never shows "Unranked" by mistake.
+class RankCache {
+  static final Map<String, (DateTime, Future<RankProfile?>)> _m = {};
+  static Future<RankProfile?> of(AppScope s, String puuid) {
+    final hit = _m[puuid];
+    if (hit != null && DateTime.now().difference(hit.$1) < const Duration(minutes: 10)) return hit.$2;
+    final a = s.riot.active;
+    if (a == null || puuid.isEmpty) return Future.value(null);
+    final f = ProfileApi(s.riot.client).rankProfile(a, puuid: puuid, currentAct: s.riot.act?.actId ?? '').then<RankProfile?>((r) => r).catchError((_) => null);
+    _m[puuid] = (DateTime.now(), f);
+    return f;
+  }
+}
+
+/// Current and peak rank icons (and names), always both: Live, party, matches.
+class RankPair extends StatelessWidget {
+  const RankPair({super.key, required this.puuid, this.fallbackTier = 0, this.size = 22, this.names = true, this.vertical = false, this.peak = true});
+  final String puuid;
+  final int fallbackTier;
+  final double size;
+  final bool names, vertical, peak;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    s.content.ensureRanks();
+    return FutureBuilder<RankProfile?>(
+      future: RankCache.of(s, puuid),
+      builder: (context, snap) {
+        final r = snap.data;
+        final cur = r?.tier ?? fallbackTier, peak = r?.peakTier ?? 0;
+        Widget one(String label, int tier, {int? rr}) {
+          final t = s.content.rank(tier);
+          return SizedBox(width: names ? 64 : null, child: Column(crossAxisAlignment: vertical ? CrossAxisAlignment.end : CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: size,
+              height: size,
+              child: snap.connectionState == ConnectionState.waiting && r == null
+                  ? const Padding(padding: EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 1.5))
+                  : t == null || t.icon.isEmpty || tier < 3
+                      ? Icon(Icons.help_outline, size: size * 0.8, color: VColors.muted)
+                      : webImage(t.icon),
+            ),
+            if (names)
+              Text(
+                tier < 3 ? '$label · UNRANKED' : '$label · ${rankName(s, tier).toUpperCase()}${rr != null ? ' · $rr' : ''}',
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: VText.m(7, color: VColors.muted),
+              ),
+          ]));
+        }
+
+        final kids = [one('NOW', cur, rr: r?.rr), if (this.peak) ...[const SizedBox(width: 4, height: 4), one('PEAK', peak)]];
+        return vertical ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: kids) : Row(mainAxisSize: MainAxisSize.min, children: kids);
+      },
+    );
+  }
+}
