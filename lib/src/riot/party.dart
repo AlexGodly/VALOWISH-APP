@@ -81,6 +81,32 @@ class PartyApi {
   Future<void> leave(RiotAccount a, Party p) => c.postJson(a, '${_p(a)}/players/${a.puuid}/leaveparty/${p.id}', 'leave the party');
   Future<void> invite(RiotAccount a, Party p, String name, String tag) =>
       c.postJson(a, '${_p(a)}/parties/${p.id}/invites/name/${Uri.encodeComponent(name)}/tag/${Uri.encodeComponent(tag)}', 'the invite');
+  /// Your servers in this party with your ping to each (best first), and the ones picked now.
+  List<(String, int)> pods(Party p, String puuid) {
+    for (final m in (p.raw['Members'] as List? ?? const []).whereType<Map>()) {
+      if ('${m['Subject']}' != puuid) continue;
+      final l = [
+        for (final x in (m['Pings'] as List? ?? const []).whereType<Map>())
+          if ('${x['GamePodID'] ?? ''}'.isNotEmpty) ('${x['GamePodID']}', (x['Ping'] as num?)?.toInt() ?? 0),
+      ]..sort((a, b) => (a.$2 == 0 ? 9999 : a.$2) - (b.$2 == 0 ? 9999 : b.$2));
+      return l;
+    }
+    return const [];
+  }
+
+  List<String> preferredPods(Party p) => [for (final x in (((p.raw['MatchmakingData'] as Map?)?['PreferredGamePods']) as List? ?? const [])) '$x'];
+
+  /// Picks the servers to queue on (empty = all of them, the game's default).
+  Future<void> setPods(RiotAccount a, Party p, List<String> pods) => c.postJson(a, '${_p(a)}/parties/${p.id}/preferredgamepods', 'the server', {'GamePodIDs': pods});
+
+  /// "aresriot.aws-rclusterprod-euc1-1.eu-gp-frankfurt-1" → "Frankfurt".
+  static String podName(String id) {
+    final last = id.split('.').last.split('-');
+    final words = last.where((w) => w.length > 2 && int.tryParse(w) == null && w != 'gp').toList();
+    if (words.isEmpty) return id;
+    return words.map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
+  }
+
   Future<void> makeCode(RiotAccount a, Party p) => c.postJson(a, '${_p(a)}/parties/${p.id}/invitecode', 'the party code');
   Future<void> revokeCode(RiotAccount a, Party p) => c.deleteJson(a, '${_p(a)}/parties/${p.id}/invitecode', 'the party code');
   Future<void> joinByCode(RiotAccount a, String code) => c.postJson(a, '${_p(a)}/players/joinbycode/${Uri.encodeComponent(code.trim())}', 'joining with the code');

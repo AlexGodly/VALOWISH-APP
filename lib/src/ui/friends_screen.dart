@@ -107,7 +107,7 @@ class FriendRow extends StatelessWidget {
     final level = f.level > 0 ? f.level : f.lastLevel;
     final unread = RiotChat.instance.unread[f.puuid] ?? 0;
     final body = SizedBox(
-      height: 64,
+      height: 70,
       child: Stack(children: [
         if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: f.online ? 0.32 : 0.15, child: webImage(card.hero, fit: BoxFit.cover))),
         Positioned.fill(
@@ -175,7 +175,7 @@ class FriendRow extends StatelessWidget {
                 decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 4)),
                 child: Text('$unread', style: VText.b(11, weight: FontWeight.w800, color: Colors.white)),
               ),
-            if (!compact) RankPair(puuid: f.puuid, fallbackTier: f.tier, size: 22, names: false),
+            if (!compact) RankPair(puuid: f.puuid, fallbackTier: f.tier, size: 22),
           ]),
         ),
       ]),

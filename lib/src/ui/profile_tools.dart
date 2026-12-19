@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import '../data/discover_data.dart';
 import '../data/match_stats.dart';
 import '../engine/engine.dart' show fmt;
+import '../engine/rank_engines.dart';
+import '../data/json_util.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
 import 'vct_screen.dart' show openVct;
@@ -513,6 +515,8 @@ class _RankCalculatorScreenState extends State<RankCalculatorScreen> {
       final tgt = target ?? math.min(cur + 1, ranks.isEmpty ? cur + 1 : ranks.last.tier);
       // Immortal and up don't reset at 100: their RR keeps adding up.
       final need = tgt <= cur ? 0 : (tgt - cur) * 100 - rr;
+      final engine = '${asMap(s.data.db['preferences'])['rankEngine'] ?? 'current'}';
+      final earned = [for (final g in games!) g.earned];
       final recent = games!.take(6).toList();
       final wins = recent.where((m) => m.earned > 0).toList(), losses = recent.where((m) => m.earned < 0).toList();
       final avgWin = wins.isEmpty ? 18.0 : wins.fold<int>(0, (x, m) => x + m.earned) / wins.length;
@@ -553,23 +557,85 @@ class _RankCalculatorScreenState extends State<RankCalculatorScreen> {
             ]),
           ),
           const SizedBox(height: 10),
-          Panel(
-            accent: perMatch > 0 ? VColors.green : VColors.red,
-            child: Column(children: [
-              Text(perMatch > 0 ? 'Climbing' : 'Not climbing right now', style: VText.d(20, weight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              Text(
-                  recent.isEmpty
-                      ? 'No recent ranked matches: play a few and come back.'
-                      : 'Your last ${recent.length} ranked matches average ${perMatch >= 0 ? '+' : ''}${perMatch.toStringAsFixed(1)} RR. ${perMatch > 0 ? 'At this form you reach ${rankName(s, tgt)} in about ${(need / perMatch).ceil()} matches.' : 'At this form you drop instead of ranking up. The win rates below show what it takes.'}',
-                  textAlign: TextAlign.center,
-                  style: VText.b(13, color: VColors.muted)),
-              if (streak >= 2) ...[
+          const SizedBox(height: 14),
+          Text('Prediction engine', style: VText.d(20, weight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final e in kRankEngines)
+              CutChip(
+                label: e.$2.toUpperCase(),
+                selected: engine == e.$1,
+                onTap: () {
+                  final prefs = Map<String, dynamic>.from(asMap(s.data.db['preferences']));
+                  prefs['rankEngine'] = e.$1;
+                  s.data.db['preferences'] = prefs;
+                  s.data.save();
+                },
+              ),
+          ]),
+          const SizedBox(height: 6),
+          Muted(kRankEngines.firstWhere((e) => e.$1 == engine, orElse: () => kRankEngines.first).$3, size: 11),
+          const SizedBox(height: 10),
+          Builder(builder: (context) {
+            final e = rankEstimate(engine, earned, need);
+            final climbing = e.matches != null;
+            return Panel(
+              accent: climbing ? VColors.green : VColors.red,
+              child: Column(children: [
+                Text(e.name.toUpperCase(), style: VText.m(10)),
+                const SizedBox(height: 4),
+                Text(
+                    earned.isEmpty
+                        ? 'No ranked matches yet'
+                        : !climbing
+                            ? 'Not climbing at this pace'
+                            : need <= 0
+                                ? 'Already there'
+                                : e.low != null && e.high != null && e.low != e.high
+                                    ? '${e.matches} matches · ${e.low}–${e.high}'
+                                    : '${e.matches} matches',
+                    textAlign: TextAlign.center,
+                    style: VText.d(26, weight: FontWeight.w900, color: climbing ? VColors.text : VColors.red)),
+                const SizedBox(height: 6),
+                Text(
+                    earned.isEmpty
+                        ? 'Play a few ranked matches and come back.'
+                        : 'About ${e.perMatch >= 0 ? '+' : ''}${e.perMatch.toStringAsFixed(1)} RR a match to reach ${rankName(s, tgt)}${e.chance50 != null ? ' · ${(e.chance50! * 100).round()}% chance within 50 matches' : ''}.',
+                    textAlign: TextAlign.center,
+                    style: VText.b(13, color: VColors.muted)),
                 const SizedBox(height: 8),
-                Text('🔥 $streak wins in a row at about +${avgWin.round()} RR a win', style: VText.b(13, weight: FontWeight.w700)),
-              ],
-            ]),
-          ),
+                ClipRRect(
+                  child: LinearProgressIndicator(value: e.confidence, minHeight: 4, color: e.confidence > 0.7 ? VColors.green : e.confidence > 0.4 ? VColors.amber : VColors.red, backgroundColor: VColors.panel2),
+                ),
+                const SizedBox(height: 3),
+                Text('CONFIDENCE ${(e.confidence * 100).round()}% · ${earned.length} MATCHES READ', style: VText.m(8)),
+                if (streak >= 2) ...[
+                  const SizedBox(height: 8),
+                  Text('🔥 $streak wins in a row at about +${avgWin.round()} RR a win', style: VText.b(13, weight: FontWeight.w700)),
+                ],
+              ]),
+            );
+          }),
+          if (engine == 'all') ...[
+            const SizedBox(height: 10),
+            Panel(
+              padding: EdgeInsets.zero,
+              child: Column(children: [
+                for (final x in kRankEngines)
+                  if (x.$1 != 'all')
+                    Builder(builder: (context) {
+                      final e = rankEstimate(x.$1, earned, need);
+                      return ListTile(
+                        dense: true,
+                        title: Text(x.$2, style: VText.b(14, weight: FontWeight.w700)),
+                        subtitle: Text('${e.perMatch >= 0 ? '+' : ''}${e.perMatch.toStringAsFixed(1)} RR / match', style: VText.m(9)),
+                        trailing: Text(e.matches == null ? "Won't climb" : '${e.matches}${e.low != null && e.high != null && e.low != e.high ? ' (${e.low}–${e.high})' : ''}',
+                            style: VText.b(13, weight: FontWeight.w800, color: e.matches == null ? VColors.red : VColors.text)),
+                      );
+                    }),
+              ]),
+            ),
+          ],
           const SizedBox(height: 14),
           Text('Your form', style: VText.d(20, weight: FontWeight.w900)),
           const SizedBox(height: 8),
@@ -1009,7 +1075,8 @@ class RankPair extends StatelessWidget {
         final cur = r?.tier ?? fallbackTier, peak = r?.peakTier ?? 0;
         Widget one(String label, int tier, {int? rr}) {
           final t = s.content.rank(tier);
-          return SizedBox(width: names ? 64 : null, child: Column(crossAxisAlignment: vertical ? CrossAxisAlignment.end : CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+          final w = names ? (size * 2.6).clamp(60.0, 86.0) : null;
+          return SizedBox(width: w, child: Column(crossAxisAlignment: vertical ? CrossAxisAlignment.end : CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
               width: size,
               height: size,
@@ -1019,14 +1086,18 @@ class RankPair extends StatelessWidget {
                       ? Icon(Icons.help_outline, size: size * 0.8, color: VColors.muted)
                       : webImage(t.icon),
             ),
-            if (names)
-              Text(
-                tier < 3 ? '$label · UNRANKED' : '$label · ${rankName(s, tier).toUpperCase()}${rr != null ? ' · $rr' : ''}',
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-                style: VText.m(7, color: VColors.muted),
+            if (names) ...[
+              const SizedBox(height: 2),
+              // The full rank name always fits: it scales down instead of being cut.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(tier < 3 ? 'UNRANKED' : rankName(s, tier).toUpperCase(), maxLines: 1, softWrap: false, style: VText.b(10, weight: FontWeight.w800, color: tier < 3 ? VColors.muted : VColors.text)),
               ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(rr != null && tier >= 3 ? '$label · $rr RR' : label, maxLines: 1, softWrap: false, style: VText.m(7, color: label == 'PEAK' ? VColors.gold : VColors.muted)),
+              ),
+            ],
           ]));
         }
 
