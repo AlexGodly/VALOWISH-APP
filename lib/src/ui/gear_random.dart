@@ -300,6 +300,47 @@ class _GearRandomizerState extends State<GearRandomizer> {
     if (open) Navigator.of(context).push(MaterialPageRoute(builder: (_) => MyGearScreen(loadoutId: '${l['id']}')));
   }
 
+  /// Random mix: save to My Gear presets and Loadouts (both by default), or one of them.
+  Future<void> _saveMix(AppScope s) async {
+    final ctl = TextEditingController(text: 'Random mix ${gearPresets(s).length + 1}');
+    var where = '${asMap(s.data.db['preferences'])['mixSaveTo'] ?? 'both'}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('SAVE RANDOM MIX'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(controller: ctl, autofocus: true, decoration: const InputDecoration(labelText: 'Name')),
+            const SizedBox(height: 12),
+            Text('SAVE TO', style: VText.m(10)),
+            for (final o in const [('both', 'My Gear presets and Loadouts'), ('presets', 'My Gear presets only'), ('loadouts', 'Loadouts only')])
+              RadioListTile<String>(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: o.$1,
+                groupValue: where,
+                onChanged: (v) => set(() => where = v ?? 'both'),
+                title: Text(o.$2),
+              ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('SAVE')),
+          ],
+        ),
+      ),
+    );
+    final name = ctl.text.trim();
+    ctl.dispose();
+    if (ok != true || name.isEmpty) return;
+    // Remember the choice for next time.
+    s.data.db['preferences'] = {...asMap(s.data.db['preferences']), 'mixSaveTo': where};
+    if (where != 'loadouts') setGearPresets(s, [...gearPresets(s), loadoutToPreset(s, {'name': name, 'items': items})]);
+    if (where != 'presets') s.data.setRecords('loadouts', [...s.data.records('loadouts'), {'id': uid(), 'name': name, 'items': {...items}}], 'Loadout created');
+    s.data.save();
+    if (mounted) toast(context, switch (where) { 'presets' => 'Saved to My Gear presets', 'loadouts' => 'Saved to Loadouts', _ => 'Saved to My Gear presets and Loadouts' });
+  }
+
   Future<void> _savePreset(AppScope s) async {
     final name = await askText(context, title: 'SAVE AS PRESET', initial: widget.mix ? 'Random mix ${gearPresets(s).length + 1}' : 'Random preset');
     if (name == null || name.trim().isEmpty) return;
@@ -384,9 +425,10 @@ class _GearRandomizerState extends State<GearRandomizer> {
         Row(children: [
           Expanded(child: Text(widget.mix ? 'From what you own, one item at a time.' : 'Roll a whole loadout, or one item at a time.', style: VText.m(10))),
           if (riotLoadoutReady(s)) action(Icons.upload, 'Equip on my account', items.isEmpty ? null : () => _equip(s), primary: true),
-          action(Icons.save_alt, 'Save as loadout', items.isEmpty ? null : () => _saveLoadout(s)),
+          if (widget.mix) action(Icons.save_alt, 'Save (My Gear presets and Loadouts)', items.isEmpty ? null : () => _saveMix(s)),
+          if (!widget.mix) action(Icons.save_alt, 'Save as loadout', items.isEmpty ? null : () => _saveLoadout(s)),
           action(Icons.edit_outlined, 'Save and open in the loadout editor', items.isEmpty ? null : () => _saveLoadout(s, open: true)),
-          action(Icons.bookmark_add_outlined, 'Save as My Gear preset', items.isEmpty ? null : () => _savePreset(s)),
+          if (!widget.mix) action(Icons.bookmark_add_outlined, 'Save as My Gear preset', items.isEmpty ? null : () => _savePreset(s)),
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [

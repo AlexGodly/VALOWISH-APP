@@ -516,7 +516,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
         if (it == null) continue;
         g['SkinID'] = it.id;
         g['SkinLevelID'] = [for (final (i, l) in it.levels.indexed) if (i == 0 || up.contains(l.toLowerCase())) l].last;
-        g['ChromaID'] = randomChroma(s, it) ?? '';
+        g['ChromaID'] = randomChroma(s, it) ?? (it.chromas.isEmpty ? '' : it.chromas.first.id);
       }
     });
   }
@@ -795,7 +795,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                 ),
               _dice(() => _rerollSkin(s, g.$1), tip: 'Randomize the skin', size: 14),
             ]),
-            Expanded(child: chroma != null && chroma.render.isNotEmpty ? webImage(chroma.render, fit: BoxFit.contain) : Art(it, height: big ? 80 : 50)),
+            Expanded(child: gunArt(it, chroma, height: big ? 80 : 50)),
             SizedBox(height: big ? 40 : 30, child: FitText(name, maxLines: 2, style: VText.d(big ? 15 : 12, weight: FontWeight.w800))),
             SizedBox(height: big ? 14 : 12, child: FitText(details, maxLines: 1, style: VText.m(big ? 9 : 8, color: VColors.gold))),
             if (!melee)
@@ -1482,6 +1482,19 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
         Row(children: [
           Expanded(child: Text('CUSTOMIZE ${widget.weapon.name.toUpperCase()}', style: VText.d(22, weight: FontWeight.w900))),
           // The skin's full page: demo videos, variants, levels, prices…
+          // Favorite, like in VALORANT: shuffle (⇄) picks between your favorites.
+          if (!it.isDefault && it.known)
+            Builder(builder: (context) {
+              final fav = s.data.favorites.contains(it.id);
+              return Tooltip(
+                message: fav ? 'Remove from favorites' : 'Favorite (used by shuffle ⇄)',
+                child: IconButton.outlined(
+                  onPressed: () => setState(() => s.data.toggle('favorites', it.id)),
+                  icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: fav ? VColors.red : null),
+                ),
+              );
+            }),
+          const SizedBox(width: 6),
           if (!it.isDefault && it.known)
             Tooltip(message: 'Open the skin page (demos, variants, levels)', child: IconButton.outlined(onPressed: () => openSkin(context, it.id), icon: const Icon(Icons.open_in_new))),
         ]),
@@ -1601,7 +1614,23 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                       border: Border.all(color: x.id.toLowerCase() == skin ? VColors.red : x.id.toLowerCase() == equipped ? VColors.green : VColors.line, width: 2),
                     ),
                     child: Column(children: [
-                      Expanded(child: Art(x, height: 60)),
+                      Expanded(
+                        child: Stack(children: [
+                          Positioned.fill(child: Art(x, height: 60)),
+                          if (!x.isDefault)
+                            Positioned(
+                              top: -6,
+                              right: -6,
+                              child: IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: s.data.favorites.contains(x.id) ? 'Remove from favorites' : 'Favorite',
+                                onPressed: () => setState(() => s.data.toggle('favorites', x.id)),
+                                icon: Icon(s.data.favorites.contains(x.id) ? Icons.favorite : Icons.favorite_border, size: 18,
+                                    color: s.data.favorites.contains(x.id) ? VColors.red : VColors.muted),
+                              ),
+                            ),
+                        ]),
+                      ),
                       Text(x.isDefault ? 'Standard' : x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.text)),
                       Text(x.id.toLowerCase() == equipped ? 'EQUIPPED' : [if (x.chromas.length > 1) '${x.chromas.length} VARIANTS', if (upgraded(x)) 'UPGRADED'].join(' · '),
                           style: VText.m(8, color: x.id.toLowerCase() == equipped ? VColors.green : VColors.muted)),
@@ -1615,17 +1644,36 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
             CosmeticRow(
               item: x,
               onTap: () => selectSkin(x),
-              trailing: x.id.toLowerCase() == skin
-                  ? const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.radio_button_checked, color: VColors.red))
-                  : x.id.toLowerCase() == equipped
-                      ? Padding(padding: const EdgeInsets.only(right: 8), child: Text('EQUIPPED', style: VText.m(9, color: VColors.green)))
-                      : null,
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (!x.isDefault)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Favorite',
+                    onPressed: () => setState(() => s.data.toggle('favorites', x.id)),
+                    icon: Icon(s.data.favorites.contains(x.id) ? Icons.favorite : Icons.favorite_border, size: 18,
+                        color: s.data.favorites.contains(x.id) ? VColors.red : VColors.muted),
+                  ),
+                if (x.id.toLowerCase() == skin)
+                  const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.radio_button_checked, color: VColors.red))
+                else if (x.id.toLowerCase() == equipped)
+                  Padding(padding: const EdgeInsets.only(right: 8), child: Text('EQUIPPED', style: VText.m(9, color: VColors.green))),
+              ]),
             ),
       ]),
     );
   }
 }
 
+
+/// A gun's picture: the equipped variant's render, else the base variant's,
+/// else the skin's own art (never an empty card).
+Widget gunArt(Item it, Chroma? chroma, {double height = 80}) {
+  final render = chroma != null && chroma.render.isNotEmpty
+      ? chroma.render
+      : it.chromas.where((c) => c.render.isNotEmpty).map((c) => c.render).firstOrNull ?? '';
+  if (render.isEmpty) return Art(it, height: height);
+  return webImage(render, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: height));
+}
 
 // ---------------------------------------------------------------- loadouts in My Gear's shape
 
