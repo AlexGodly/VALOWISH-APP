@@ -257,7 +257,7 @@ class Catalog extends ChangeNotifier {
 
   Future<File> _cacheFile(String k) async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/catalog_v4_$k.json');
+    return File('${dir.path}/catalog_v5_$k.json');
   }
 
   Future<void> ensure(String k, {bool force = false}) async {
@@ -344,8 +344,8 @@ class Catalog extends ChangeNotifier {
         for (final x in (w['skins'] as List? ?? const []).whereType<Map>()) {
           final name = '${x['displayName'] ?? ''}', uuid = '${x['uuid'] ?? ''}';
           if (uuid.isEmpty || RegExp('random', caseSensitive: false).hasMatch(name)) continue;
+          // Standard (default) skins are kept, with the weapon's model as their picture.
           final isDefault = _isDefaultSkin(name, weapon);
-          if (isDefault && RegExp('standard', caseSensitive: false).hasMatch(name)) continue;
           final chromas = (x['chromas'] as List? ?? const []).whereType<Map>().toList();
           final levels = (x['levels'] as List? ?? const []).whereType<Map>().toList();
           final tier = '${x['contentTierUuid'] ?? ''}'.toLowerCase();

@@ -142,6 +142,8 @@ const Map<String, String> kStatusFlags = {
   'priced': 'Has a price',
   'note': 'Has a note',
   'default': 'Default skins',
+  'unknown': 'Unknown price',
+  'limited': 'Limited editions',
 };
 
 bool itemHas(AppData d, Item x, String flag) => switch (flag) {
@@ -155,6 +157,8 @@ bool itemHas(AppData d, Item x, String flag) => switch (flag) {
       'priced' => priceOf(d, x) != null,
       'note' => d.noteFor(x.id).isNotEmpty,
       'default' => x.isDefault,
+      'unknown' => x.kind == 'skins' && priceOf(d, x) == null,
+      'limited' => x.kind == 'skins' && PriceBook.instance.inRotation(x.id) == false,
       _ => false,
     };
 

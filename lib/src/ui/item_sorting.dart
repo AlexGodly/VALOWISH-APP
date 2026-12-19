@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
+import '../data/prices.dart';
 import 'net_image.dart';
 import 'theme.dart';
 
@@ -44,6 +45,8 @@ class ItemFilter {
       if (flags.contains('variants') && it.chromas.length < 2) return false;
       if (flags.contains('upgraded') && !(upgraded?.call(it) ?? false)) return false;
       if (flags.contains('equipped') && !(equipped?.call(it) ?? false)) return false;
+      if (flags.contains('hideUnknown') && it.kind == 'skins' && priceOf(d, it) == null) return false;
+      if (flags.contains('hideLimited') && it.kind == 'skins' && PriceBook.instance.inRotation(it.id) == false) return false;
       return true;
     }).toList();
     num price(Item it) => priceOf(d, it) ?? -1;
@@ -80,6 +83,8 @@ class ItemFilterBar extends StatelessWidget {
     'variants': 'HAS VARIANTS',
     'upgraded': 'UPGRADED',
     'equipped': 'EQUIPPED',
+    'hideUnknown': 'HIDE UNKNOWN PRICE',
+    'hideLimited': 'HIDE LIMITED',
   };
 
   @override
@@ -115,7 +120,8 @@ class ItemFilterBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        for (final f in flags)
+        // Every picker can hide skins with an unknown price and limited editions.
+        for (final f in [...flags, 'hideUnknown', 'hideLimited'])
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: FilterChip(

@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
+import '../data/store_prefs.dart';
+
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
@@ -733,6 +735,7 @@ class _VideoScreenState extends State<VideoScreen> {
       await _c.initialize();
       if (!mounted) return;
       _c.setLooping(true);
+      await _c.setVolume(_volume);
       _c.play();
       setState(() {});
     } catch (_) {
@@ -754,6 +757,15 @@ class _VideoScreenState extends State<VideoScreen> {
     _ctl?.removeListener(_tick);
     _ctl?.dispose();
     super.dispose();
+  }
+
+  double get _volume => StorePrefs.instance.on('video.muted') ? 0 : StorePrefs.instance.get<int>('video.volume') / 100;
+
+  Future<void> _setVolume(int percent, {bool? muted}) async {
+    await StorePrefs.instance.put('video.volume', percent.clamp(0, 100));
+    if (muted != null) await StorePrefs.instance.put('video.muted', muted);
+    await _c.setVolume(_volume);
+    if (mounted) setState(() {});
   }
 
   void _seek(int seconds) {
@@ -795,6 +807,29 @@ class _VideoScreenState extends State<VideoScreen> {
                   IconButton(onPressed: () => _seek(5), icon: const Icon(Icons.forward_5, color: Colors.white)),
                   const Spacer(),
                   Text(_t(v.duration), style: VText.m(11)),
+                ]),
+                // Volume: mute button and a meter (remembered, quiet by default).
+                Row(children: [
+                  Builder(builder: (_) {
+                    final muted = StorePrefs.instance.on('video.muted');
+                    final vol = StorePrefs.instance.get<int>('video.volume');
+                    return IconButton(
+                      tooltip: muted ? 'Unmute' : 'Mute',
+                      onPressed: () => _setVolume(vol == 0 ? 35 : vol, muted: !muted),
+                      icon: Icon(muted || vol == 0 ? Icons.volume_off : vol < 50 ? Icons.volume_down : Icons.volume_up, color: Colors.white),
+                    );
+                  }),
+                  Expanded(
+                    child: Slider(
+                      value: StorePrefs.instance.on('video.muted') ? 0 : StorePrefs.instance.get<int>('video.volume').toDouble(),
+                      min: 0,
+                      max: 100,
+                      divisions: 20,
+                      label: '${StorePrefs.instance.get<int>('video.volume')}%',
+                      onChanged: (x) => _setVolume(x.round(), muted: false),
+                    ),
+                  ),
+                  SizedBox(width: 40, child: Text(StorePrefs.instance.on('video.muted') ? 'MUTE' : '${StorePrefs.instance.get<int>('video.volume')}%', style: VText.m(10))),
                 ]),
               ]),
             ),

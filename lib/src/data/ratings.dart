@@ -15,7 +15,7 @@ class RatingSummary {
 
 class Review {
   Review(this.stars, this.text, this.author, this.at, {this.mine = false});
-  final int stars;
+  final double stars;
   final String text, author;
   final DateTime? at;
   final bool mine;
@@ -41,7 +41,7 @@ class Ratings extends ChangeNotifier {
 
   /// Your own stars per item: rated by your VALOWISH account or by the Riot
   /// account you're using (one vote each).
-  final Map<String, int> mine = {};
+  final Map<String, double> mine = {};
   String _mineFor = '';
   Future<void>? _mineLoading;
 
@@ -64,13 +64,13 @@ class Ratings extends ChangeNotifier {
         if (me != null) {
           final rows = await c.from('ratings').select('item_id,stars').eq('user_id', me).limit(5000);
           for (final r in rows) {
-            mine['${r['item_id']}'] = ((r['stars'] as num?) ?? 0).toInt();
+            mine['${r['item_id']}'] = ((r['stars'] as num?) ?? 0).toDouble();
           }
         }
         if (riotPuuid != null && riotPuuid.isNotEmpty) {
           final rows = await c.from('ratings').select('item_id,stars').eq('riot_key', riotKey(riotPuuid)).limit(5000);
           for (final r in rows) {
-            mine.putIfAbsent('${r['item_id']}', () => ((r['stars'] as num?) ?? 0).toInt());
+            mine.putIfAbsent('${r['item_id']}', () => ((r['stars'] as num?) ?? 0).toDouble());
           }
         }
       } catch (_) {}
@@ -112,14 +112,16 @@ class Ratings extends ChangeNotifier {
     final rows = await c.from('ratings').select('user_id,stars,review,author,updated_at').eq('item_id', id).order('updated_at', ascending: false).limit(40);
     return [
       for (final r in rows)
-        Review(((r['stars'] as num?) ?? 0).toInt(), '${r['review'] ?? ''}', '${r['author'] ?? ''}', DateTime.tryParse('${r['updated_at'] ?? ''}'),
+        Review(((r['stars'] as num?) ?? 0).toDouble(), '${r['review'] ?? ''}', '${r['author'] ?? ''}', DateTime.tryParse('${r['updated_at'] ?? ''}'),
             mine: me != null && r['user_id'] == me),
     ];
   }
 
   /// One vote per VALOWISH account, and one per Riot account ([riotPuuid]):
   /// rating again changes your vote instead of adding one.
-  Future<void> rate(String id, int stars, String review, String author, {String? riotPuuid}) async {
+  Future<void> rate(String id, double stars, String review, String author, {String? riotPuuid}) async {
+    // Half stars: 0.5 to 5 in steps of 0.5.
+    stars = ((stars * 2).round() / 2).clamp(0.5, 5.0);
     final c = _c;
     final me = c?.auth.currentUser?.id;
     if (c == null || me == null) throw StateError('Sign in to your VALOWISH account to rate.');
@@ -127,7 +129,7 @@ class Ratings extends ChangeNotifier {
     final row = {
       'item_id': id,
       'user_id': me,
-      'stars': stars.clamp(1, 5),
+      'stars': stars,
       'review': review.trim().length > 280 ? review.trim().substring(0, 280) : review.trim(),
       'author': author,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
@@ -137,6 +139,13 @@ class Ratings extends ChangeNotifier {
       await c.from('ratings').upsert(row);
     } on PostgrestException catch (e) {
       if (e.code == '23505') throw StateError('This Riot account already rated this item from another VALOWISH account.');
+      if (e.code == '22P02' || e.code == '23514') {
+        // The cloud doesn't take half stars yet: round to a whole star.
+        await c.from('ratings').upsert(row..['stars'] = stars.round().clamp(1, 5));
+        mine[id] = stars.roundToDouble();
+        await load(force: true);
+        return;
+      }
       if (e.code == '42703' || e.code == 'PGRST204') {
         // The riot_key column isn't there yet: rate per VALOWISH account only.
         await c.from('ratings').upsert(row..remove('riot_key'));
@@ -144,7 +153,7 @@ class Ratings extends ChangeNotifier {
         rethrow;
       }
     }
-    mine[id] = stars.clamp(1, 5);
+    mine[id] = stars;
     await load(force: true);
   }
 

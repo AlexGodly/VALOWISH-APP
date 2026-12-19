@@ -24,6 +24,7 @@ import 'riot_screens.dart';
 import 'server_status_screen.dart';
 import 'bundle_editor.dart';
 import 'theme.dart';
+import 'ui_scale.dart';
 import 'widgets.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -150,6 +151,42 @@ class SettingsScreen extends StatelessWidget {
 
             ]),
             page([
+              SettingsSection(id: 'interface', title: 'INTERFACE', icon: Icons.aspect_ratio, initiallyOpen: true, children: [
+                  ListenableBuilder(
+                    listenable: StorePrefs.instance,
+                    builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('GUI SCALE', style: VText.m(10, color: VColors.text)),
+                      const Muted('How big everything is, like Minecraft\'s GUI scale. Auto makes the computer app the size of the phone app.', size: 11),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        for (final o in kUiScales)
+                          ChoiceChip(
+                            label: Text(o.$1 == 'auto' ? 'AUTO' : '${o.$2} · ${(double.parse(o.$1) * 100).round()}%'),
+                            selected: StorePrefs.instance.get<String>('ui.scale') == o.$1,
+                            onSelected: (_) => StorePrefs.instance.put('ui.scale', o.$1),
+                          ),
+                      ]),
+                      const SizedBox(height: 14),
+                      Text('LOADING SCREEN AT LAUNCH', style: VText.m(10, color: VColors.text)),
+                      const SizedBox(height: 6),
+                      for (final o in const [
+                        ('default', 'Default', 'The full VALOWISH loading screen.'),
+                        ('fast', 'Accelerated', 'The same loading screen, the bar moves much faster.'),
+                        ('instant', 'Instant', 'No loading screen: the app opens as soon as it\'s ready.'),
+                      ])
+                        RadioListTile<String>(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          value: o.$1,
+                          groupValue: StorePrefs.instance.get<String>('launch.loading'),
+                          onChanged: (v) => StorePrefs.instance.put('launch.loading', v!),
+                          title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(o.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                      const Muted('Applies the next time you open VALOWISH.', size: 10),
+                    ])),
+                  ),
+              ]),
               SettingsSection(id: 'store', title: 'DAILY STORE', icon: Icons.storefront, initiallyOpen: true, children: [
                   Panel(child: Column(children: [
                     SwitchListTile(

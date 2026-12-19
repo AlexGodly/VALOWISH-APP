@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -9,6 +10,7 @@ import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
 import 'src/data/prices.dart';
 import 'src/data/store_prefs.dart';
+import 'src/ui/ui_scale.dart';
 import 'src/platform/alerts.dart';
 import 'src/platform/crash_log.dart';
 import 'src/platform/media_cache.dart';
@@ -26,7 +28,8 @@ import 'src/ui/wordmark.dart';
 final ValueNotifier<(double, String)> _boot = ValueNotifier((0, 'Starting'));
 
 /// How long the loading screen runs this time: a random 4 to 15 seconds.
-final int _bootMs = 4000 + math.Random().nextInt(11001);
+/// How long the bar runs: 4–15 s by default, 1.2–2 s accelerated, none for instant.
+int _bootMs = 4000 + math.Random().nextInt(11001);
 
 /// The bar's pace for this run: random stretches of fast and slow loading
 /// (made once per launch), so it feels like it's really loading.
@@ -68,7 +71,12 @@ Future<void> main() async {
   // The splash shows at once; the app opens only when everything is ready,
   // and the splash stays long enough to be seen (a random 4 to 15 seconds).
   final shown = Stopwatch()..start();
-  runApp(const SplashApp());
+  // Settings → Interface → Loading screen: default, accelerated or instant.
+  await StorePrefs.instance.load();
+  final launch = StorePrefs.instance.get<String>('launch.loading');
+  if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
+  if (launch == 'instant') _bootMs = 0;
+  runApp(launch == 'instant' ? const _Blank() : const SplashApp());
   void step(double v, String what) => _boot.value = (v, what);
   CrashLog.instance.install();
   await CrashLog.instance.init();
@@ -80,7 +88,6 @@ Future<void> main() async {
   step(0.14, 'Your lists ready · ${data.wishlist.length} wishlisted, ${data.owned.length} owned');
   step(0.18, 'Loading prices');
   await PriceBook.instance.load();
-  await StorePrefs.instance.load();
   await MediaCache.instance.init();
   final catalog = Catalog();
   step(0.24, 'Prices ready');
@@ -124,10 +131,12 @@ Future<void> main() async {
   final wait = _bootMs - shown.elapsedMilliseconds;
   if (wait > 0) await Future<void>.delayed(Duration(milliseconds: wait));
   step(1, 'Ready');
-  for (var i = 0; i < 40 && !_barFull; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+  if (launch != 'instant') {
+    for (var i = 0; i < 40 && !_barFull; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    await Future<void>.delayed(Duration(milliseconds: launch == 'fast' ? 250 : 800));
   }
-  await Future<void>.delayed(const Duration(milliseconds: 800));
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   updater.startup();
   MediaCache.instance.refreshStats();
@@ -144,6 +153,13 @@ Future<void> main() async {
 /// The loading screen, VALORANT style: the mark cuts in, the wordmark is
 /// scanned in letter by letter, "ALEX GODLY" opens up, and an angular progress
 /// bar fills with a bright head while what's loading shows underneath.
+/// Instant mode: no loading screen, just the app's background until it opens.
+class _Blank extends StatelessWidget {
+  const _Blank();
+  @override
+  Widget build(BuildContext context) => const ColoredBox(color: VColors.bg);
+}
+
 class SplashApp extends StatelessWidget {
   const SplashApp({super.key});
   @override
@@ -471,6 +487,10 @@ class ValowishApp extends StatelessWidget {
         scaffoldMessengerKey: appMessengerKey,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        // Swipe lists with the mouse too (bundle contents, carousels…).
+        scrollBehavior: const MaterialScrollBehavior().copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+        // Settings → Interface → GUI scale, like Minecraft's.
+        builder: (context, child) => UiScale(child: child ?? const SizedBox()),
         home: const HomeShell(),
       ),
     );

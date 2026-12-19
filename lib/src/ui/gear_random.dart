@@ -379,7 +379,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.mix ? 'RANDOM MIX' : 'LOADOUT RANDOMIZER')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 60), children: [
+      body: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 60), children: [
         // Actions as visible icons.
         Row(children: [
           Expanded(child: Text(widget.mix ? 'From what you own, one item at a time.' : 'Roll a whole loadout, or one item at a time.', style: VText.m(10))),
@@ -469,7 +469,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
                         ]),
                       ));
           }),
-      ]),
+      ]))),
     );
   }
 }

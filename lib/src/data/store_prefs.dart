@@ -30,6 +30,7 @@ class StorePrefs extends ChangeNotifier {
     'reveal.oneByOne': false,
     'reveal.effects': true,
     'reveal.sound': true,
+    'reveal.tierSound': true,
     // Night Market tab: only while a Night Market is open (default), or always
     // (then it shows the last one, waiting for the next).
     'night.alwaysTab': false,
@@ -76,6 +77,13 @@ class StorePrefs extends ChangeNotifier {
     'card.afterglow': 'off',
     // First-time tip pointing at the reveal settings.
     'tip.reveal': true,
+    // Demo videos: volume in percent (quiet by default) and mute.
+    'video.volume': 35,
+    'video.muted': false,
+    // Interface size, like Minecraft's GUI scale: 'auto', '0.8', '0.9', '1.0', '1.1', '1.25'.
+    'ui.scale': 'auto',
+    // Launch loading screen: 'default', 'fast' (accelerated) or 'instant' (none).
+    'launch.loading': 'default',
   };
 
   final Map<String, Object> _v = {};

@@ -154,6 +154,24 @@ class Art extends StatelessWidget {
       for (final l in item.levelInfo.take(1)) l.icon,
       if (item.hero.isNotEmpty) item.hero,
     ].where((u) => u.isNotEmpty && u != item.icon).toList();
+    // Titles have no picture: show the title itself on a VALORANT-style plate.
+    if (item.kind == 'playertitles' && item.known) {
+      return SizedBox(
+        height: height,
+        child: Container(
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: height * 0.12, vertical: height * 0.08),
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: (height * 0.14).clamp(4, 14), side: BorderSide(color: VColors.gold.withValues(alpha: 0.7))),
+            gradient: const LinearGradient(colors: [Color(0xFF2A2116), Color(0xFF151A21)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(item.name.toUpperCase(), textAlign: TextAlign.center, maxLines: 2, style: VText.d(28, weight: FontWeight.w900, color: VColors.gold)),
+          ),
+        ),
+      );
+    }
     if (item.icon.isEmpty && others.isEmpty) return fallback;
     return SizedBox(
       height: height,

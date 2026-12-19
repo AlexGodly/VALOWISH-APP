@@ -43,8 +43,10 @@ class _PatchNotesPageState extends State<PatchNotesPage> {
               child: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, widget.embedded ? 140 : 40), children: [
                 if (p.notes.isEmpty && p.loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
                 if (p.notes.isEmpty && p.error.isNotEmpty) Panel(accent: VColors.amber, child: Text(p.error, style: VText.b(13, color: VColors.amber))),
-                for (final (i, n) in p.notes.indexed)
-                  Padding(
+                // Computers: a grid of compact cards instead of full-width banners.
+                Builder(builder: (context) {
+                  final wide = MediaQuery.sizeOf(context).width >= 760;
+                  Widget one(int i, PatchNote n, {bool compact = false}) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Material(
                       color: Colors.transparent,
@@ -57,7 +59,7 @@ class _PatchNotesPageState extends State<PatchNotesPage> {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             if (n.banner.isNotEmpty)
                               AspectRatio(
-                                aspectRatio: i == 0 ? 16 / 9 : 3.2,
+                                aspectRatio: compact ? 16 / 9 : (i == 0 ? 16 / 9 : 3.2),
                                 child: webImage(n.banner, fit: BoxFit.cover, cacheWidth: 1200, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
                               ),
                             Padding(
@@ -69,14 +71,21 @@ class _PatchNotesPageState extends State<PatchNotesPage> {
                                   const Spacer(),
                                   Text(_date(n.date).toUpperCase(), style: VText.m(10)),
                                 ]),
-                                if (n.summary.isNotEmpty) Text(n.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(13, color: const Color(0xFFC4CCD2))),
+                                if (n.summary.isNotEmpty) Text(n.summary, maxLines: compact ? 3 : 2, overflow: TextOverflow.ellipsis, style: VText.b(13, color: const Color(0xFFC4CCD2))),
                               ]),
                             ),
                           ]),
                         ),
                       ),
                     ),
-                  ),
+                  );
+                  if (!wide) return Column(children: [for (final (i, n) in p.notes.indexed) one(i, n)]);
+                  return LayoutBuilder(builder: (context, box) {
+                    final cols = (box.maxWidth / 340).floor().clamp(2, 5);
+                    final w = (box.maxWidth - 10 * (cols - 1)) / cols;
+                    return Wrap(spacing: 10, children: [for (final (i, n) in p.notes.indexed) SizedBox(width: w, child: one(i, n, compact: true))]);
+                  });
+                }),
                 if (p.notes.isNotEmpty)
                   const Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Muted('From playvalorant.com · saved on this device', size: 11))),
               ]),

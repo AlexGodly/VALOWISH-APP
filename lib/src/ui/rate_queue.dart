@@ -34,7 +34,7 @@ class RateQueue extends StatefulWidget {
 }
 
 class _RateQueueState extends State<RateQueue> {
-  int stars = 0;
+  double stars = 0;
   final tags = <String>{};
   final review = TextEditingController();
   final skipped = <String>{};
@@ -148,7 +148,7 @@ class _RateQueueState extends State<RateQueue> {
                             Text((kKindNames[r.kind] ?? r.kind).toUpperCase(), style: VText.m(9)),
                           ]),
                         ),
-                        Stars((Ratings.instance.mine[r.id] ?? 0).toDouble(), size: 16),
+                        Stars(Ratings.instance.mine[r.id] ?? 0, size: 16),
                         const SizedBox(width: 6),
                         const Icon(Icons.edit_outlined, size: 18, color: VColors.muted),
                       ]),
@@ -209,7 +209,7 @@ class _RateQueueState extends State<RateQueue> {
               child: Row(children: [
                 const Icon(Icons.edit_note, size: 18, color: VColors.gold),
                 const SizedBox(width: 6),
-                Expanded(child: Text('YOU RATED THIS ${Ratings.instance.mine[it.id] ?? 0} ★ · PICK NEW STARS TO CHANGE IT', style: VText.m(10, color: VColors.gold))),
+                Expanded(child: Text('YOU RATED THIS ${fmtStars(Ratings.instance.mine[it.id] ?? 0)} ★ · PICK NEW STARS TO CHANGE IT', style: VText.m(10, color: VColors.gold))),
               ]),
             ),
           Container(
@@ -222,7 +222,8 @@ class _RateQueueState extends State<RateQueue> {
           Text([kKindNames[it.kind] ?? it.kind, if (it.weapon.isNotEmpty) it.weapon, if (sum != null) 'COMMUNITY ${sum.average.toStringAsFixed(1)} ★ · ${sum.count}'].join(' · ').toUpperCase(),
               textAlign: TextAlign.center, style: VText.m(10)),
           const SizedBox(height: 10),
-          Center(child: Stars(stars.toDouble(), size: 40, onTap: (v) => setState(() => stars = v))),
+          Center(child: Stars(stars, size: 40, onTap: (v) => setState(() => stars = v))),
+          Center(child: Text(stars == 0 ? 'TAP A STAR · LEFT HALF FOR ½' : '${fmtStars(stars)} ★', style: VText.m(10, color: VColors.gold))),
           const SizedBox(height: 10),
           // Right under the stars, so you never have to scroll to them.
           Row(children: [
@@ -255,7 +256,7 @@ class _RateQueueState extends State<RateQueue> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                 onPressed: stars == 0 || sending || !signedIn ? null : send,
                 icon: sending ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
-                label: Text(stars == 0 ? 'PICK STARS' : changing ? 'CHANGE TO $stars ★' : 'RATE $stars ★'),
+                label: Text(stars == 0 ? 'PICK STARS' : changing ? 'CHANGE TO ${fmtStars(stars)} ★' : 'RATE ${fmtStars(stars)} ★'),
               ),
             ),
           ]),
