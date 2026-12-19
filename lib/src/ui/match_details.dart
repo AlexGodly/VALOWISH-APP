@@ -156,8 +156,8 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
         final parties = m.parties;
         final partyColor = <String, Color>{for (final (i, k) in parties.keys.indexed) k: kPartyColors[i % kPartyColors.length]};
         final when = m.start.toLocal();
-        final head = ClipRRect(
-          borderRadius: BorderRadius.circular(14),
+        final head = CutClip(
+          cut: 14,
           child: SizedBox(
             height: 150,
             child: Stack(fit: StackFit.expand, children: [
@@ -186,25 +186,10 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
             ]),
           ),
         );
-        final tabs = Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(30)),
-          child: Row(children: [
-            for (final t in const [('teams', 'Teams'), ('scoreboard', 'Scoreboard'), ('rounds', 'Rounds'), ('progress', 'Progress')])
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(30),
-                  onTap: () => setState(() => tab = t.$1),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(color: tab == t.$1 ? VColors.red : Colors.transparent, borderRadius: BorderRadius.circular(30)),
-                    alignment: Alignment.center,
-                    child: FittedBox(child: Text(t.$2, style: VText.b(13, weight: FontWeight.w700))),
-                  ),
-                ),
-              ),
-          ]),
+        final tabs = CutTabs(
+          tabs: const [('teams', 'Teams'), ('scoreboard', 'Scoreboard'), ('rounds', 'Rounds'), ('progress', 'Progress')],
+          value: tab,
+          onChanged: (v) => setState(() => tab = v),
         );
         Widget body;
         switch (tab) {
@@ -268,7 +253,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                           Container(
                             margin: const EdgeInsets.only(left: 4),
                             padding: const EdgeInsets.symmetric(horizontal: 5),
-                            decoration: BoxDecoration(color: VColors.red, borderRadius: BorderRadius.circular(8)),
+                            decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 8)),
                             child: Text('YOU', style: VText.m(8, color: Colors.white, spacing: 0.5)),
                           ),
                       ]),
@@ -467,8 +452,8 @@ class MatchShareCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final when = start.toLocal();
     Widget n(String v, String l) => Expanded(child: Column(children: [Text(v, style: VText.d(20, weight: FontWeight.w900)), Text(l, style: VText.m(9, color: VColors.text))]));
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+    return CutClip(
+      cut: 16,
       child: Container(
         width: 360,
         color: VColors.bg,
@@ -502,7 +487,7 @@ class MatchShareCard extends StatelessWidget {
           Container(
             margin: const EdgeInsets.fromLTRB(18, 0, 18, 12),
             padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(12)),
+            decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10)),
             child: Row(children: [n(kda, 'K/D/A'), n(kd, 'K/D'), n(acs, 'ACS'), n(hs, 'HS')]),
           ),
           Padding(

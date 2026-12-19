@@ -49,10 +49,13 @@ List<_Expr> _expressions(Map lo) {
     out.add(_Expr('${x['EquipSlotID'] ?? ''}'.toLowerCase(), '${x['SprayID'] ?? ''}'.toLowerCase(), 'sprays'));
   }
   for (final key in const ['Expressions', 'ActiveExpressions']) {
-    for (final x in (lo[key] as List? ?? const []).whereType<Map>()) {
+    final list = (lo[key] as List? ?? const []).whereType<Map>().toList();
+    for (var i = 0; i < list.length; i++) {
+      final x = list[i];
       final type = '${x['TypeID'] ?? ''}'.toLowerCase();
-      out.add(_Expr('${x['EquipSlotID'] ?? x['SlotID'] ?? out.length}'.toLowerCase(), '${x['AssetID'] ?? x['ExpressionID'] ?? ''}'.toLowerCase(),
-          type.contains('03a572de') ? 'flex' : 'sprays'));
+      // Riot's v3 loadout (ActiveExpressions) has no slot ids: the order is the wheel (top, right, bottom, left).
+      final slot = '${x['EquipSlotID'] ?? x['SlotID'] ?? (i < kSpraySlots.length ? kSpraySlots[i] : '$i')}'.toLowerCase();
+      out.add(_Expr(slot, '${x['AssetID'] ?? x['ExpressionID'] ?? ''}'.toLowerCase(), type.contains('03a572de') ? 'flex' : 'sprays'));
     }
   }
   out.sort((a, b) {
@@ -62,12 +65,20 @@ List<_Expr> _expressions(Map lo) {
   return out;
 }
 
-/// Puts [asset] in the expression slot [slot] (sprays or flex).
-void _setExpression(Map lo, String slot, String asset) {
-  for (final x in (lo['Sprays'] as List? ?? const []).whereType<Map>()) {
-    if ('${x['EquipSlotID']}'.toLowerCase() == slot) {
-      x['SprayID'] = asset;
-      x['SprayLevelID'] = null;
+/// Puts [asset] in the expression slot [slot]: a spray or a flex, in any slot.
+void _setExpression(Map lo, String slot, String asset, {String kind = ''}) {
+  final flex = kind == 'flex';
+  final type = flex ? _kFlexType : _kSprayType;
+  final at = kSpraySlots.indexOf(slot);
+  // Riot's v3 loadout: ActiveExpressions, one per wheel slot in order, no slot ids.
+  if (lo['ActiveExpressions'] is List) {
+    final list = (lo['ActiveExpressions'] as List);
+    final keyed = list.whereType<Map>().any((x) => x['EquipSlotID'] != null);
+    if (!keyed && at >= 0) {
+      while (list.length <= at) {
+        list.add(<String, dynamic>{'TypeID': _kSprayType, 'AssetID': ''});
+      }
+      list[at] = {...Map<String, dynamic>.from(list[at] as Map), 'TypeID': type, 'AssetID': asset};
       return;
     }
   }
@@ -75,8 +86,17 @@ void _setExpression(Map lo, String slot, String asset) {
     for (final x in (lo[key] as List? ?? const []).whereType<Map>()) {
       if ('${x['EquipSlotID'] ?? x['SlotID']}'.toLowerCase() == slot) {
         x['AssetID'] = asset;
+        if (kind.isNotEmpty) x['TypeID'] = type;
         return;
       }
+    }
+  }
+  // Older loadouts: sprays only.
+  for (final x in (lo['Sprays'] as List? ?? const []).whereType<Map>()) {
+    if ('${x['EquipSlotID']}'.toLowerCase() == slot) {
+      x['SprayID'] = asset;
+      x['SprayLevelID'] = null;
+      return;
     }
   }
 }
@@ -103,7 +123,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   Map? loadout;
   String? error;
   bool busy = false;
-  String sprayView = 'grid', weaponView = 'cards', weaponSort = 'game';
+  String sprayView = 'wheel', weaponView = 'cards', weaponSort = 'game';
 
   Timer? _live;
 
@@ -411,7 +431,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   Future<void> _rerollSpray(AppScope s, _Expr e) async {
     final it = pickOne([...randomPool(s, 'sprays', owned: _ownedOnly), ...randomPool(s, 'flex', owned: _ownedOnly)]);
     if (it == null) return toast(context, 'Nothing to roll');
-    await _apply(it.kind == 'flex' ? 'Flex' : 'Spray', (lo) => _setExpression(lo, e.slot, it.uuid));
+    await _apply(it.kind == 'flex' ? 'Flex' : 'Spray', (lo) => _setExpression(lo, e.slot, it.uuid, kind: it.kind == 'flex' ? 'flex' : 'sprays'));
   }
 
   Future<void> _rerollSkin(AppScope s, Weapon w) async {
@@ -724,7 +744,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
         height: sprayView == 'strip' ? size : size + 34,
         child: InkWell(
           onTap: () => _pick(context, s, 'SLOT ${i + 1}', e.kind, current: it.id, alsoKind: e.kind == 'sprays' ? 'flex' : 'sprays',
-              onPick: (x) => _apply(x.kind == 'flex' ? 'Flex' : 'Spray', (lo) => _setExpression(lo, e.slot, x.id.split(':').last))),
+              onPick: (x) => _apply(x.kind == 'flex' ? 'Flex' : 'Spray', (lo) => _setExpression(lo, e.slot, x.id.split(':').last, kind: x.kind == 'flex' ? 'flex' : 'sprays'))),
           child: Column(children: [
             Container(
               width: size,
@@ -1021,7 +1041,7 @@ int applyPreset(AppScope s, Map lo, Map preset, {bool any = false}) {
   }
   for (final e in asList(preset['sprays']).whereType<Map>()) {
     if (any || owned.contains('${e['kind']}:${e['asset']}')) {
-      _setExpression(lo, '${e['slot']}', '${e['asset']}');
+      _setExpression(lo, '${e['slot']}', '${e['asset']}', kind: '${e['kind'] ?? ''}' == 'flex' ? 'flex' : 'sprays');
       n++;
     }
   }
@@ -1413,12 +1433,16 @@ class _PickSheet extends StatefulWidget {
 class _PickSheetState extends State<_PickSheet> {
   String q = '';
   bool grid = true;
+  /// Sprays and flex together in one slot, like the game: all, sprays or flex.
+  String only = 'all';
   final ItemFilter filter = ItemFilter();
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final d = s.data;
-    final list = filter.apply(d, widget.items, query: q, equipped: (x) => x.id == widget.current);
+    final kinds = {for (final it in widget.items) it.kind};
+    final pool = only == 'all' ? widget.items : widget.items.where((it) => it.kind == only).toList();
+    final list = filter.apply(d, pool, query: q, equipped: (x) => x.id == widget.current);
     final cols = MediaQuery.sizeOf(context).width >= 700 ? 5 : 3;
     Widget tile(Item it) {
       final on = it.id == widget.current;
@@ -1448,11 +1472,21 @@ class _PickSheetState extends State<_PickSheet> {
               IconButton(tooltip: grid ? 'List' : 'Grid', icon: Icon(grid ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => grid = !grid)),
             ]),
             const SizedBox(height: 6),
-            TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search'), onChanged: (v) => setState(() => q = v.trim().toLowerCase())),
+            TextField(decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 18), hintText: kinds.length > 1 ? 'Search sprays and flex' : 'Search'), onChanged: (v) => setState(() => q = v.trim().toLowerCase())),
             const SizedBox(height: 6),
-            ItemFilterBar(filter: filter, items: widget.items, onChanged: () => setState(() {}), flags: const ['equipped', 'wishlist', 'favorites']),
+            if (kinds.length > 1) ...[
+              Row(children: [
+                for (final k in [('all', 'ALL', widget.items.length), for (final x in kinds) (x, x == 'flex' ? 'FLEX' : 'SPRAYS', widget.items.where((i) => i.kind == x).length)])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: CutChip(label: '${k.$2} ${k.$3}', selected: only == k.$1, onTap: () => setState(() => only = k.$1)),
+                  ),
+              ]),
+              const SizedBox(height: 6),
+            ],
+            ItemFilterBar(filter: filter, items: pool, onChanged: () => setState(() {}), flags: const ['equipped', 'wishlist', 'favorites']),
             const SizedBox(height: 4),
-            countLine(list.length, widget.items.length, 'items'),
+            countLine(list.length, pool.length, 'items'),
           ]),
         ),
         Expanded(

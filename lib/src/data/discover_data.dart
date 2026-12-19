@@ -137,6 +137,8 @@ class DiscoverData extends ChangeNotifier {
   static const _base = 'https://valorant-api.com/v1';
 
   List<AgentInfo> agents = [];
+  /// Every map Riot has, game modes included (Skirmish, Team Deathmatch, The Range…), for match art.
+  List<MapInfo> allMaps = [];
   List<MapInfo> maps = [];
   List<WeaponStats> weapons = [];
   String error = '';
@@ -194,7 +196,7 @@ class DiscoverData extends ChangeNotifier {
 
   /// The map a match was played on (matches name it by its game path).
   MapInfo? mapByUrl(String url) {
-    for (final m in maps) {
+    for (final m in allMaps.isEmpty ? maps : allMaps) {
       if (m.url.isNotEmpty && m.url.toLowerCase() == url.toLowerCase()) return m;
     }
     return null;
@@ -202,23 +204,23 @@ class DiscoverData extends ChangeNotifier {
 
   Future<void> ensureMaps() async {
     if (maps.isNotEmpty || !_loading.add('maps')) return;
-    final data = await _cached('maps_v2', 'maps', (d) => [
+    final data = await _cached('maps_v3', 'maps', (d) => [
           for (final x in d.whereType<Map>())
-            if ((x['callouts'] as List?)?.isNotEmpty == true && '${x['displayIcon'] ?? ''}'.isNotEmpty)
               () {
                 final xm = _d(x['xMultiplier']), ym = _d(x['yMultiplier']), xs = _d(x['xScalarToAdd']), ys = _d(x['yScalarToAdd']);
                 return MapInfo(
                   id: '${x['uuid']}'.toLowerCase(),
                   name: '${x['displayName'] ?? ''}',
-                  splash: '${x['splash'] ?? ''}',
+                  // Game-mode maps (Skirmish, Team Deathmatch…) may lack a splash: use their other art.
+                  splash: '${x['splash'] ?? x['stylizedBackgroundImage'] ?? x['premierBackgroundImage'] ?? x['listViewIconTall'] ?? x['listViewIcon'] ?? ''}',
                   minimap: '${x['displayIcon'] ?? ''}',
-                  listImage: '${x['listViewIconTall'] ?? x['listViewIcon'] ?? ''}',
+                  listImage: '${x['listViewIconTall'] ?? x['listViewIcon'] ?? x['splash'] ?? x['stylizedBackgroundImage'] ?? ''}',
                   coordinates: '${x['coordinates'] ?? ''}',
                   sites: '${x['tacticalDescription'] ?? ''}',
                   url: '${x['mapUrl'] ?? ''}',
                   xm: xm, ym: ym, xs: xs, ys: ys,
                   callouts: [
-                    for (final c in (x['callouts'] as List).whereType<Map>())
+                    for (final c in (x['callouts'] as List? ?? const []).whereType<Map>())
                       // Game coordinates to minimap position (valorant-api's documented formula).
                       Callout('${c['regionName'] ?? ''}', '${c['superRegionName'] ?? ''}',
                           (_d((c['location'] as Map?)?['y']) * xm + xs).clamp(0, 1).toDouble(),
@@ -227,7 +229,9 @@ class DiscoverData extends ChangeNotifier {
                 ).toJson();
               }(),
         ]);
-    maps = [for (final j in (data ?? const []).whereType<Map>()) MapInfo.fromJson(j)]..sort((a, b) => a.name.compareTo(b.name));
+    allMaps = [for (final j in (data ?? const []).whereType<Map>()) MapInfo.fromJson(j)]..sort((a, b) => a.name.compareTo(b.name));
+    // Discover and the map tools: the real maps, with callouts and a minimap.
+    maps = [for (final m in allMaps) if (m.callouts.isNotEmpty && m.minimap.isNotEmpty) m];
     _loading.remove('maps');
     notifyListeners();
   }

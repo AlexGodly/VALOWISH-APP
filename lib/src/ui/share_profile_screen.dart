@@ -83,7 +83,7 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(color: VColors.panel2, borderRadius: BorderRadius.circular(10)),
+                  decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 10)),
                   child: SelectableText(shareUrl(id), style: VText.b(13, weight: FontWeight.w700)),
                 ),
                 const SizedBox(height: 8),

@@ -79,9 +79,9 @@ class GameContent extends ChangeNotifier {
     }
   }
 
-  Future<void> _named2(String k, String path, Map<String, List<String>> Function(Map x) entries) async {
+  Future<void> _named2(String k, String path, Map<String, List<String>> Function(Map x) entries, {String? cacheKey}) async {
     if (_named.containsKey(k) || !_loading.add(k)) return;
-    final data = await _cached(k, path, (d) {
+    final data = await _cached(cacheKey ?? k, path, (d) {
       final out = <String, List<String>>{};
       for (final x in (d as List).whereType<Map>()) {
         out.addAll(entries(x));
@@ -104,7 +104,7 @@ class GameContent extends ChangeNotifier {
 
   Future<void> ensureMatchData() => Future.wait([
         ensureRanks(),
-        _named2('maps', 'maps', (x) => {'${x['mapUrl']}': ['${x['displayName']}', '${x['listViewIcon'] ?? ''}', '${x['splash'] ?? ''}']}),
+        _named2('maps', 'maps', (x) => {'${x['mapUrl']}': ['${x['displayName']}', '${x['listViewIcon'] ?? x['listViewIconTall'] ?? x['splash'] ?? ''}', '${x['splash'] ?? x['stylizedBackgroundImage'] ?? x['premierBackgroundImage'] ?? x['listViewIconTall'] ?? x['listViewIcon'] ?? ''}']}),
         _named2('agents', 'agents?isPlayableCharacter=true', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['displayIconSmall'] ?? x['displayIcon'] ?? ''}']}),
       ]);
 

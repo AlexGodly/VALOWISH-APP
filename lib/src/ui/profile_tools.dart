@@ -240,9 +240,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                     padding: const EdgeInsets.all(10),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Row(children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: SizedBox(width: 84, height: 46, child: mi == null || mi.listImage.isEmpty ? const ColoredBox(color: VColors.panel2) : webImage(mi.listImage, fit: BoxFit.cover)),
+                        CutClip(cut: 4, child: SizedBox(width: 84, height: 46, child: mi == null || mi.listImage.isEmpty ? const ColoredBox(color: VColors.panel2) : webImage(mi.listImage, fit: BoxFit.cover)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -257,7 +255,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                         ]),
                       ]),
                       const SizedBox(height: 8),
-                      ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: acs / maxAcs, minHeight: 4, color: VColors.red, backgroundColor: VColors.line)),
+                      CutClip(cut: 2, child: LinearProgressIndicator(value: acs / maxAcs, minHeight: 4, color: VColors.red, backgroundColor: VColors.line)),
                       const SizedBox(height: 6),
                       Row(children: [
                         for (final ag in agentsUsed.take(5))

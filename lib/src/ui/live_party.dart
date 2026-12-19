@@ -166,7 +166,7 @@ class _LivePartyViewState extends State<LivePartyView> {
           SizedBox(
             height: 50,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: p.matchmaking ? VColors.panel2 : VColors.red, shape: const StadiumBorder()),
+              style: FilledButton.styleFrom(backgroundColor: p.matchmaking ? VColors.panel2 : VColors.red, shape: cutShape(cut: 10)),
               onPressed: busy || !owner ? null : () => p.matchmaking ? _act('Leaving the queue', (api, a, p) => api.stopQueue(a, p)) : _act('Starting the queue', (api, a, p) => api.startQueue(a, p)),
               icon: Icon(p.matchmaking ? Icons.stop_circle_outlined : Icons.play_circle_outline),
               label: Text(p.matchmaking ? 'LEAVE QUEUE · ${mmss(waited)}' : owner ? 'START QUEUE' : 'THE LEADER STARTS THE QUEUE', style: VText.b(15, weight: FontWeight.w800)),
@@ -192,7 +192,7 @@ class _LivePartyViewState extends State<LivePartyView> {
                   Container(
                     margin: const EdgeInsets.only(left: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
-                    decoration: BoxDecoration(color: VColors.red, borderRadius: BorderRadius.circular(8)),
+                    decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 8)),
                     child: Text('YOU', style: VText.m(8, color: Colors.white, spacing: 0.5)),
                   ),
               ]),
@@ -268,7 +268,7 @@ class _LivePartyViewState extends State<LivePartyView> {
                   return Container(
                     width: 130,
                     padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: VColors.line)),
+                    decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: BorderSide(color: VColors.line))),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
                       Text(f.status, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, color: presenceColor(f))),

@@ -87,9 +87,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
       body: ListenableBuilder(
         listenable: DiscoverData.instance,
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
+          CutClip(cut: 14, child: SizedBox(
               height: 130,
               child: Stack(fit: StackFit.expand, children: [
                 if (card != null && card.hero.isNotEmpty) webImage(card.hero, fit: BoxFit.cover) else const ColoredBox(color: VColors.panel2),
@@ -150,12 +148,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           ),
           const SizedBox(height: 14),
           if (widget.loadout != null)
-            SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: const [ButtonSegment(value: 'matches', label: Text('MATCH HISTORY')), ButtonSegment(value: 'loadout', label: Text('LOADOUT'))],
-              selected: {tab},
-              onSelectionChanged: (v) => setState(() => tab = v.first),
-            ),
+            CutTabs(tabs: const [('matches', 'Match history'), ('loadout', 'Loadout')], value: tab, onChanged: (v) => setState(() => tab = v)),
           const SizedBox(height: 10),
           if (tab == 'loadout' && widget.loadout != null) ..._loadout(s) else ..._history(s),
         ]),
@@ -199,9 +192,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: InkWell(
               onTap: () => openMatchDetails(context, m, me: widget.puuid),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
+              child: CutClip(cut: 12, child: SizedBox(
                   height: 110,
                   child: Stack(fit: StackFit.expand, children: [
                     if (map != null) webImage(map.listImage.isNotEmpty ? map.listImage : map.splash, fit: BoxFit.cover),

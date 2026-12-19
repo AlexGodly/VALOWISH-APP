@@ -121,28 +121,11 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
               _StatusBar(tracker: t, expired: a.needsSignIn),
               const SizedBox(height: 10),
               // Party · Game, like VALORANT's lobby and match.
-              Builder(builder: (context) {
-                final cur = seg ?? (m != null ? 'game' : 'party');
-                return Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(30)),
-                  child: Row(children: [
-                    for (final x in const [('party', 'Party'), ('game', 'Game'), ('friends', 'Friends')])
-                      Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(30),
-                          onTap: () => setState(() => seg = x.$1),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(color: cur == x.$1 ? VColors.red : Colors.transparent, borderRadius: BorderRadius.circular(30)),
-                            child: Text(x.$2, style: VText.b(14, weight: FontWeight.w700)),
-                          ),
-                        ),
-                      ),
-                  ]),
-                );
-              }),
+              CutTabs(
+                tabs: const [('party', 'Party'), ('game', 'Game'), ('friends', 'Friends')],
+                value: seg ?? (m != null ? 'game' : 'party'),
+                onChanged: (v) => setState(() => seg = v),
+              ),
               const SizedBox(height: 12),
               if ((seg ?? (m != null ? 'game' : 'party')) == 'party' && !a.needsSignIn)
                 LivePartyView(visible: widget.visible && _foreground)

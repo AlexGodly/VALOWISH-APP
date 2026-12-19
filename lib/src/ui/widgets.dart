@@ -549,3 +549,70 @@ Future<void> openTracker(String name, String tag) async {
 bool lockerLocked(AppScope s) => s.data.isRiotProfile && !s.riot.allowRiotEdits;
 
 const String kLockerLockedMessage = 'Your Locker follows your Riot account. To change it by hand, turn on "Edit Riot account data" in Settings.';
+
+/// VALORANT-style tab bar: cut corners, red active tab (Live, matches, profiles).
+class CutTabs extends StatelessWidget {
+  const CutTabs({super.key, required this.tabs, required this.value, required this.onChanged});
+  final List<(String, String)> tabs;
+  final String value;
+  final ValueChanged<String> onChanged;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line))),
+        child: Row(children: [
+          for (final t in tabs)
+            Expanded(
+              child: Material(
+                color: Colors.transparent,
+                shape: cutShape(cut: 8),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onChanged(t.$1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: ShapeDecoration(color: value == t.$1 ? VColors.red : Colors.transparent, shape: cutShape(cut: 8)),
+                    alignment: Alignment.center,
+                    child: FittedBox(child: Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w800, spacing: 1))),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+}
+
+/// VALORANT-style filter chip with cut corners.
+class CutChip extends StatelessWidget {
+  const CutChip({super.key, required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.transparent,
+        shape: cutShape(cut: 7),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: ShapeDecoration(
+              color: selected ? VColors.red.withValues(alpha: 0.16) : VColors.panel,
+              shape: cutShape(cut: 7, side: BorderSide(color: selected ? VColors.red : VColors.line)),
+            ),
+            child: Text(label, style: VText.d(14, weight: FontWeight.w800, spacing: 1, color: selected ? VColors.text : VColors.muted)),
+          ),
+        ),
+      );
+}
+
+/// Cut-corner clip for pictures (map banners, match cards).
+class CutClip extends StatelessWidget {
+  const CutClip({super.key, required this.child, this.cut = 12});
+  final Widget child;
+  final double cut;
+  @override
+  Widget build(BuildContext context) => ClipPath(clipper: ShapeBorderClipper(shape: cutShape(cut: cut)), child: child);
+}
