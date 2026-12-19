@@ -9,7 +9,7 @@ import '../data/match_stats.dart';
 import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
-import 'esports_screen.dart' show openEsports;
+import 'vct_screen.dart' show openVct;
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
@@ -347,7 +347,7 @@ class _ProfileToolsViewState extends State<ProfileToolsView> {
         Text('VCT & Premier', style: VText.d(22, weight: FontWeight.w900)),
         const SizedBox(height: 8),
         tool(Icons.shield_outlined, 'Premier', 'Your team, matches, crests and requirements', () => push(const PremierScreen())),
-        tool(Icons.emoji_events_outlined, 'VCT', 'Pro match schedule and results', () => openEsports(context)),
+        tool(Icons.emoji_events_outlined, 'VCT', 'Live matches, upcoming and results', () => openVct(context)),
       ]);
     });
   }

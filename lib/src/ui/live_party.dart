@@ -236,9 +236,18 @@ class _LivePartyViewState extends State<LivePartyView> {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.gps_fixed),
+            title: const Text('The Range'),
+            subtitle: const Text('Start The Range on your PC'),
+            trailing: TextButton(
+              onPressed: busy || p.matchmaking ? null : () => _act('The Range', (api, a, p) => api.startRange(a)),
+              child: const Text('START'),
+            ),
+          ),
+          ListTile(
             leading: const Icon(Icons.tune),
             title: const Text('Custom game'),
-            subtitle: const Text('Turn the lobby into a custom game (The Range needs the game itself)'),
+            subtitle: const Text('Turn the lobby into a custom game'),
             trailing: TextButton(
               onPressed: busy || !owner ? null : () => p.custom ? _act('Leaving custom game', (api, a, p) => api.leaveCustom(a, p, 'unrated')) : _act('Custom game', (api, a, p) => api.customGame(a, p)),
               child: Text(p.custom ? 'LEAVE' : 'START'),

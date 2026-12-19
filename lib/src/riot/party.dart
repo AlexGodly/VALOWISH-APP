@@ -89,6 +89,10 @@ class PartyApi {
   Future<void> customGame(RiotAccount a, Party p) => c.postJson(a, '${_p(a)}/parties/${p.id}/makecustomgame', 'custom game');
   Future<void> leaveCustom(RiotAccount a, Party p, String queue) => c.postJson(a, '${_p(a)}/parties/${p.id}/converttodefault?queueID=$queue', 'leaving custom game');
 
+  /// The Range (or another solo mode) straight from the lobby.
+  Future<void> startRange(RiotAccount a) =>
+      c.postJson(a, '${_p(a)}/players/${a.puuid}/startsoloexperience', 'The Range', {'gameType': 'ShootingRange', 'module': ''});
+
   /// Agent select: pick, lock, and dodge (leave) — risky features.
   Future<void> selectAgent(RiotAccount a, String matchId, String agent) => c.postJson(a, '${c.glz(a)}/pregame/v1/matches/$matchId/select/$agent', 'picking the agent');
   Future<void> lockAgent(RiotAccount a, String matchId, String agent) => c.postJson(a, '${c.glz(a)}/pregame/v1/matches/$matchId/lock/$agent', 'locking the agent');

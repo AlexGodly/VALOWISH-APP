@@ -4,6 +4,7 @@ import '../data/store_prefs.dart';
 import '../riot/live_match.dart';
 import '../riot/party.dart';
 import '../riot/riot_profile.dart';
+import '../riot/riot_chat.dart';
 import '../riot/riot_client.dart';
 import 'icons.dart';
 import 'match_screen.dart';
@@ -182,6 +183,36 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     return [
       _MapBanner(name: map?.name ?? 'Map', image: map?.extra.isNotEmpty == true ? map!.extra : (map?.icon ?? ''), queue: queueName(m.queue), phase: m.phase),
       const SizedBox(height: 10),
+      // Live round score from your own status in Riot chat (Settings → Live).
+      if (m.phase == LivePhase.ingame && StorePrefs.instance.on('live.score'))
+        ListenableBuilder(
+          listenable: RiotChat.instance,
+          builder: (context, _) {
+            final v = RiotChat.instance.selfValorant;
+            final sc = '${presenceField(v, 'sessionLoopState') ?? ''}' == 'INGAME' ? scoreOf(v) : null;
+            if (sc == null) {
+              if (!RiotChat.instance.connected && !RiotChat.instance.connecting) RiotChat.instance.connect(s.riot.client, s.riot.active!);
+              return const SizedBox.shrink();
+            }
+            final ahead = sc.$1 > sc.$2, behind = sc.$1 < sc.$2;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: BorderSide(color: ahead ? VColors.green : behind ? VColors.red : VColors.line))),
+                child: Row(children: [
+                  Text('LIVE SCORE', style: VText.m(10)),
+                  const Spacer(),
+                  Text('${sc.$1}', style: VText.d(30, weight: FontWeight.w900, color: VColors.green)),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('–', style: VText.d(26, color: VColors.muted))),
+                  Text('${sc.$2}', style: VText.d(30, weight: FontWeight.w900, color: VColors.red)),
+                  const Spacer(),
+                  Text('ROUND ${sc.$1 + sc.$2 + 1}', style: VText.m(10)),
+                ]),
+              ),
+            );
+          },
+        ),
       if (t.analysing || t.status != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),

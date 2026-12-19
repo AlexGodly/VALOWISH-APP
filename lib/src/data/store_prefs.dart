@@ -36,7 +36,8 @@ class StorePrefs extends ChangeNotifier {
     // ready, privacy, invites, agent pick and lock, leaving). On by default.
     'risky.off': true,
     'live.autoDetect': true,
-    'live.peakRank': false,
+    'live.peakRank': true,
+    'live.peakRank401': false,
     'live.openGame': true,
     'live.score': true,
     'live.notify': true,

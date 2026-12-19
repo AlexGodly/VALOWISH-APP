@@ -25,6 +25,7 @@ import 'src/riot/riot_accounts.dart';
 import 'src/riot/riot_web_auth.dart';
 import 'src/ui/backup_screen.dart' show autoBackup;
 import 'src/ui/home_shell.dart';
+import 'src/ui/settings_screen.dart' show SettingsSection;
 import 'src/ui/theme.dart';
 import 'src/ui/widgets.dart';
 import 'src/ui/wordmark.dart';
@@ -78,6 +79,12 @@ Future<void> main() async {
   final shown = Stopwatch()..start();
   // Settings → Interface → Loading screen: default, accelerated or instant.
   await StorePrefs.instance.load();
+  // 4.0.1: peak rank shows by default in Live for everyone (once).
+  if (!StorePrefs.instance.on('live.peakRank401')) {
+    await StorePrefs.instance.put('live.peakRank', true);
+    await StorePrefs.instance.put('live.peakRank401', true);
+  }
+  unawaited(SettingsSection.preload());
   final launch = StorePrefs.instance.get<String>('launch.loading');
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
   if (launch == 'instant') _bootMs = 0;

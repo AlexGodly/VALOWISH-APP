@@ -717,6 +717,9 @@ extension RiotGameData on RiotClient {
 
   Future<dynamic> deleteJson(RiotAccount a, String url, String what) async => _json(await _http.delete(Uri.parse(url), headers: await _headers(a)), what);
 
+  /// This account's Riot headers (for hosts outside pd/glz, like the mailbox).
+  Future<Map<String, String>> headersFor(RiotAccount a) => _headers(a);
+
   String glz(RiotAccount a) => 'https://glz-${a.region}-1.${a.shard}.a.pvp.net';
   String sharedHost(RiotAccount a) => 'https://shared.${a.shard}.a.pvp.net';
 

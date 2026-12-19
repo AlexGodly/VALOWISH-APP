@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../riot/riot_chat.dart';
+import 'mailbox_screen.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'theme.dart';
 import 'widgets.dart';
@@ -61,6 +62,19 @@ class _FriendsViewState extends State<FriendsView> {
         final online = all.where((f) => f.online).toList(), offline = all.where((f) => !f.online).toList();
         final req = c.requests;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Material(
+            color: VColors.panel,
+            shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: const Icon(Icons.mail_outline, color: VColors.red),
+              title: Text('Riot Messages', style: VText.b(14, weight: FontWeight.w800)),
+              subtitle: Text('Report feedback and notices from Riot', style: VText.b(11, color: VColors.muted)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MailboxScreen())),
+            ),
+          ),
+          const SizedBox(height: 12),
           TextField(
             onChanged: (v) => setState(() => q = v),
             decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search friends', isDense: true),
