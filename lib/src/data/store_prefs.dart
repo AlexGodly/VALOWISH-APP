@@ -38,6 +38,7 @@ class StorePrefs extends ChangeNotifier {
     'live.autoDetect': true,
     'live.peakRank': true,
     'live.peakRank401': false,
+    'lines.all': false,
     'live.openGame': true,
     'live.score': true,
     'live.notify': true,
