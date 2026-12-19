@@ -208,7 +208,20 @@ class Catalog extends ChangeNotifier {
 
   /// Everything that belongs to a bundle by name (skins, buddies, cards, sprays, titles).
   /// Used only when Riot never showed the bundle's real contents.
+  final Map<String, List<Item>> _themedMemo = {};
+  int _themedSig = -1;
   List<Item> themedContents(Item bundle) {
+    // Cached: Insights asks for every bundle, and matching names across every
+    // cosmetic for each one made it lag.
+    final sig = Object.hashAll([for (final k in const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex']) kind(k).length]);
+    if (sig != _themedSig) {
+      _themedSig = sig;
+      _themedMemo.clear();
+    }
+    return _themedMemo.putIfAbsent(bundle.id, () => _themed(bundle));
+  }
+
+  List<Item> _themed(Item bundle) {
     final n = bundle.name.toLowerCase().replaceAll(RegExp(r'\s*(bundle|collection)$'), '').trim();
     if (n.isEmpty) return const [];
     bool named(Item x) => x.name.toLowerCase() == n || x.name.toLowerCase().startsWith('$n ');

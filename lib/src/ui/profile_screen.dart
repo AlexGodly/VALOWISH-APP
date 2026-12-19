@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../data/bridge.dart' show priceOf;
 import '../data/catalog.dart';
+import '../data/game_content.dart' show ContractDef;
+import '../data/pass_book.dart';
 import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
 import 'profiles.dart';
@@ -15,6 +17,7 @@ import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'my_info_screen.dart';
+import 'net_image.dart';
 import 'server_status_screen.dart';
 
 /// Profile: My Info (with the overview) · Purchases · Riot accounts · Server status. On phones the tabs sit
@@ -460,44 +463,36 @@ class _PurchaseRow extends StatelessWidget {
     final it = s.catalog.item('${r['itemId']}');
     final price = r['price'] as num?;
     final st = kPurchaseStores.firstWhere((k) => k.$1 == purchaseStoreOf(r, it), orElse: () => kPurchaseStores.last);
-    return Panel(
-      padding: const EdgeInsets.all(10),
-      accent: st.$4,
-      child: Row(children: [
-        InkWell(
-          onTap: '${r['itemId']}'.startsWith('battlepass:') ? null : () => showSkin(context, '${r['itemId']}'),
-          child: SizedBox(
-            width: 104,
-            height: 46,
-            child: '${r['itemId']}'.startsWith('battlepass:')
-                ? const Center(child: Icon(Icons.military_tech, size: 34, color: Color(0xFF6FD27C)))
-                : Art(it, height: 46),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${r['name'] ?? it.name}', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            EditionChip(it, size: 10),
-            if (st.$1 != 'other') Text(st.$2, style: VText.m(10, color: st.$4)),
-            Text(fromRiot ? 'FROM RIOT ACCOUNT' : r['manual'] == true ? 'LOGGED BY HAND' : r['logged'] == true ? 'LOGGED' : 'RECORDED',
-                style: VText.m(10, color: fromRiot ? VColors.green : r['logged'] == true ? VColors.gold : VColors.muted)),
-          ]),
-          const SizedBox(height: 2),
-          Muted([
-            date.toLocal().toString().substring(0, 10),
-            if ('${r['from'] ?? ''}'.isNotEmpty) '${r['from']}',
-            if ('${r['storeDate'] ?? ''}'.isNotEmpty) 'from store ${r['storeDate']}',
-            if (r['logged'] == true) 'VP unchanged',
-            if (!fromRiot && !d.owns(r['itemId'])) 'no longer in Locker',
-          ].join(' · '), size: 11),
-        ])),
-        if (price != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: Text(r['currency'] == 'kc' ? '${fmt(price)} KC' : '${fmt(price)} VP', style: VText.d(18, weight: FontWeight.w900, color: VColors.gold)),
-          ),
+    final bp = '${r['itemId']}'.startsWith('battlepass:');
+    final art = InkWell(
+      onTap: bp ? null : () => showSkin(context, '${r['itemId']}'),
+      child: SizedBox(
+        height: 54,
+        child: bp ? const Center(child: Icon(Icons.military_tech, size: 36, color: Color(0xFF6FD27C))) : Art(it, height: 54),
+      ),
+    );
+    final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${r['name'] ?? it.name}', softWrap: true, style: VText.d(17, weight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        EditionChip(it, size: 10),
+        if (st.$1 != 'other') Text(st.$2, style: VText.m(10, color: st.$4)),
+        Text(fromRiot ? 'FROM RIOT ACCOUNT' : r['manual'] == true ? 'LOGGED BY HAND' : r['logged'] == true ? 'LOGGED' : 'RECORDED',
+            style: VText.m(10, color: fromRiot ? VColors.green : r['logged'] == true ? VColors.gold : VColors.muted)),
+      ]),
+      const SizedBox(height: 4),
+      Text([
+        date.toLocal().toString().substring(0, 10),
+        if ('${r['from'] ?? ''}'.isNotEmpty) '${r['from']}',
+        if ('${r['storeDate'] ?? ''}'.isNotEmpty) 'from store ${r['storeDate']}',
+        if (r['logged'] == true) 'VP unchanged',
+        if (!fromRiot && !bp && !d.owns(r['itemId'])) 'no longer in Locker',
+      ].join(' · '), softWrap: true, style: VText.b(12, color: VColors.muted)),
+    ]);
+    final priceText = price == null
+        ? const SizedBox.shrink()
+        : Text(r['currency'] == 'kc' ? '${fmt(price)} KC' : '${fmt(price)} VP', style: VText.d(20, weight: FontWeight.w900, color: VColors.gold));
+    final tools = Row(mainAxisSize: MainAxisSize.min, children: [
         if (r['logged'] == true && !fromRiot)
           IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 18, color: VColors.muted), onPressed: () => logPurchaseDialog(context, edit: r)),
         if (!fromRiot)
@@ -515,7 +510,29 @@ class _PurchaseRow extends StatelessWidget {
             },
             itemBuilder: (_) => const [PopupMenuItem(value: 'undo', child: Text('Undo purchase')), PopupMenuItem(value: 'delete', child: Text('Delete record'))],
           ),
-      ]),
+    ]);
+    return Panel(
+      padding: const EdgeInsets.all(12),
+      accent: st.$4,
+      // On phones: picture, price and actions on top, the full name and details
+      // underneath (never squeezed into a narrow column). Wide: one row.
+      child: LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < 620) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [Expanded(child: Align(alignment: Alignment.centerLeft, child: art)), const SizedBox(width: 8), priceText, tools]),
+            const SizedBox(height: 8),
+            info,
+          ]);
+        }
+        return Row(children: [
+          SizedBox(width: 130, child: art),
+          const SizedBox(width: 12),
+          Expanded(child: info),
+          const SizedBox(width: 8),
+          priceText,
+          tools,
+        ]);
+      }),
     );
   }
 }
@@ -851,6 +868,7 @@ class LinkedRiotAccounts extends StatelessWidget {
 Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit}) async {
   final s = AppScope.of(context);
   String? id = edit == null ? null : '${edit['itemId']}';
+  String? passName;
   if (id == null) {
     // A battle pass or an item.
     final what = await showModalBottomSheet<String>(
@@ -865,7 +883,39 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
     );
     if (what == null || !context.mounted) return;
     if (what == 'bp') {
-      id = 'battlepass:${DateTime.now().millisecondsSinceEpoch}';
+      // Which battle pass exactly (every battle pass and event pass).
+      await s.content.ensurePasses();
+      PassBook.instance.set(s.content.contracts, s.catalog);
+      if (!context.mounted) return;
+      final pass = await showModalBottomSheet<ContractDef>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (c) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.8,
+          builder: (c, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+            Text('WHICH BATTLE PASS?', style: VText.d(20, weight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            if (PassBook.instance.passes.isEmpty) const Muted('Battle passes are loading. Try again in a moment.'),
+            for (final p in PassBook.instance.passes.reversed)
+              Builder(builder: (_) {
+                final items = [for (final i in PassBook.instance.itemsOf(p)) s.catalog.item(i)];
+                final art = items.where((x) => x.kind == 'skins' && x.icon.isNotEmpty).map((x) => x.icon).firstOrNull ?? '';
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: SizedBox(width: 72, height: 36, child: art.isEmpty ? const Icon(Icons.military_tech, color: Color(0xFF6FD27C)) : webImage(art, fit: BoxFit.contain)),
+                  title: Text(PassBook.label(p), style: VText.b(14, weight: FontWeight.w700)),
+                  subtitle: Text(p.relationType == 'Event' ? 'EVENT PASS · ${items.length} items' : 'BATTLE PASS · ${items.length} items', style: VText.m(9)),
+                  onTap: () => Navigator.pop(c, p),
+                );
+              }),
+          ]),
+        ),
+      );
+      if (pass == null || !context.mounted) return;
+      id = 'battlepass:${pass.uuid}:${DateTime.now().millisecondsSinceEpoch}';
+      passName = PassBook.label(pass);
     } else {
       id = await pickSkin(context, title: 'WHAT DID YOU BUY?', kinds: const ['skins', 'bundles', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex']);
     }
@@ -873,7 +923,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
   if (id == null || !context.mounted) return;
   final bp = id.startsWith('battlepass:');
   final it = s.catalog.item(id);
-  final name = TextEditingController(text: edit != null ? '${edit['name'] ?? it.name}' : bp ? 'Battle Pass' : it.name);
+  final name = TextEditingController(text: edit != null ? '${edit['name'] ?? it.name}' : bp ? (passName ?? 'Battle Pass') : it.name);
   final price = TextEditingController(text: edit != null ? '${edit['price'] ?? ''}' : bp ? '1000' : '${priceOf(s.data, it) ?? ''}');
   var date = edit == null ? DateTime.now() : (DateTime.tryParse('${edit['date']}')?.toLocal() ?? DateTime.now());
   var where = edit != null ? purchaseStoreOf(edit, it) : bp ? 'battlepass' : it.kind == 'bundles' ? 'bundles' : it.kind == 'skins' ? 'daily' : 'accessories';
@@ -884,7 +934,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
       title: Text(edit != null ? 'EDIT PURCHASE' : bp ? 'LOG A BATTLE PASS' : 'LOG ${it.name.toUpperCase()}'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(height: 70, child: bp ? const Icon(Icons.military_tech, size: 60, color: Color(0xFF6FD27C)) : Art(it, height: 66)),
-        if (bp || edit != null) TextField(controller: name, decoration: const InputDecoration(labelText: 'Name (e.g. Episode 10 Act 1 Battle Pass)')),
+        if (bp || edit != null) TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: TextField(controller: price, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: kc ? 'Kingdom Credits' : 'VP paid'))),

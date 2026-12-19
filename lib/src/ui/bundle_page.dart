@@ -86,11 +86,21 @@ class BundleLine {
 
 /// Do you own this bundle? Owned or bought as a bundle, or every one of its
 /// weapon skins is in your Locker.
+final Map<String, bool> _ownsMemo = {};
+int _ownsSig = 0;
 bool ownsBundle(AppScope s, Item bundle) {
   final d = s.data;
-  if (d.owns(bundle.id) || d.purchases.any((p) => p['itemId'] == bundle.id)) return true;
-  final skins = bundleContents(s, bundle).lines.where((l) => l.item.kind == 'skins').toList();
-  return skins.isNotEmpty && skins.every((l) => d.owns(l.item.id));
+  // Remembered until your Locker, purchases, bundle edits or the bundle book change.
+  final sig = Object.hash(d.owned.length, d.purchases.length, BundleBook.instance.known.length, s.catalog.kind('skins').length, d.db['bundleEdits'].hashCode);
+  if (sig != _ownsSig) {
+    _ownsSig = sig;
+    _ownsMemo.clear();
+  }
+  return _ownsMemo.putIfAbsent(bundle.id, () {
+    if (d.owns(bundle.id) || d.purchases.any((p) => p['itemId'] == bundle.id)) return true;
+    final skins = bundleContents(s, bundle).lines.where((l) => l.item.kind == 'skins').toList();
+    return skins.isNotEmpty && skins.every((l) => d.owns(l.item.id));
+  });
 }
 
 class BundlePage extends StatelessWidget {
