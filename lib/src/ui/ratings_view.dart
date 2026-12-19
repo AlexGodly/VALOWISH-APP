@@ -11,12 +11,14 @@ class Stars extends StatelessWidget {
   const Stars(this.value, {super.key, this.size = 16, this.onTap});
   final double value;
   final double size;
-  final void Function(int stars)? onTap;
+  /// Tap the left half of a star for a half star, the right half for a whole one.
+  final void Function(double stars)? onTap;
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         for (var i = 1; i <= 5; i++)
           GestureDetector(
-            onTap: onTap == null ? null : () => onTap!(i),
+            behavior: HitTestBehavior.opaque,
+            onTapUp: onTap == null ? null : (d) => onTap!(d.localPosition.dx < size / 2 ? i - 0.5 : i.toDouble()),
             child: Icon(value >= i - 0.25 ? Icons.star_rounded : value >= i - 0.75 ? Icons.star_half_rounded : Icons.star_outline_rounded,
                 size: size, color: VColors.gold),
           ),
@@ -85,7 +87,7 @@ class _RatingSectionState extends State<RatingSection> {
     }
   }
 
-  Future<void> _rate(AppScope s, int stars, Review? mine) async {
+  Future<void> _rate(AppScope s, double stars, Review? mine) async {
     final c = TextEditingController(text: mine?.text ?? '');
     var picked = stars;
     final ok = await showDialog<bool>(
@@ -93,7 +95,8 @@ class _RatingSectionState extends State<RatingSection> {
       builder: (dc) => StatefulBuilder(builder: (dc, set) => AlertDialog(
             title: const Text('YOUR RATING'),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
-              Stars(picked.toDouble(), size: 34, onTap: (v) => set(() => picked = v)),
+              Stars(picked, size: 34, onTap: (v) => set(() => picked = v)),
+              Text(picked == 0 ? 'Tap a star · left half for ½' : '${_fmtStars(picked)} ★', style: VText.m(11, color: VColors.gold)),
               const SizedBox(height: 10),
               TextField(controller: c, maxLength: 280, maxLines: 3, decoration: const InputDecoration(hintText: 'A short review (optional)')),
             ]),
@@ -188,3 +191,8 @@ class _RatingSectionState extends State<RatingSection> {
     );
   }
 }
+
+
+/// 4 → "4", 4.5 → "4.5".
+String _fmtStars(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+String fmtStars(double v) => _fmtStars(v);

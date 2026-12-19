@@ -80,6 +80,9 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
   int _lastStamp = 0;
 
   int get _tier => (widget.item.editionInfo?.rank ?? 1) + 1; // 1 Select … 5 Ultra
+  /// Per-edition sounds (higher tier, bigger sound) or one sound for every reveal.
+  /// Accessories have no edition, so they get the standard reveal sound.
+  String get _burst => StorePrefs.instance.on('reveal.tierSound') && widget.item.editionInfo != null ? 'reveal_burst_${_tier.clamp(1, 5)}' : 'reveal_burst_0';
 
   @override
   void initState() {
@@ -115,7 +118,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
     }
     if (!_burstSound && t >= 0.52) {
       _burstSound = true;
-      RevealSfx.instance.play('reveal_burst_${_tier.clamp(1, 5)}');
+      RevealSfx.instance.play(_burst);
     }
   }
 
@@ -125,7 +128,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
     if (p.isRevealed(widget.scope, widget.cardKey)) return;
     HapticFeedback.mediumImpact();
     if (!p.on('reveal.effects')) {
-      RevealSfx.instance.play('reveal_burst_${_tier.clamp(1, 5)}');
+      RevealSfx.instance.play(_burst);
       p.reveal(widget.scope, [widget.cardKey]);
       return;
     }
@@ -152,7 +155,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
         if (waiting) return IgnorePointer(child: _back(glow, tier?.name ?? '', locked: true));
         if (p.revealMode(widget.night ? 'night' : 'daily') == 'scratch' && !_c.isAnimating) {
           return _Scratch(color: glow, night: widget.night, tier: _tier, onDone: () {
-            RevealSfx.instance.play('reveal_burst_${_tier.clamp(1, 5)}');
+            RevealSfx.instance.play(_burst);
             p.reveal(widget.scope, [widget.cardKey]);
           }, child: widget.child);
         }

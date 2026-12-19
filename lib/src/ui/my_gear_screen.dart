@@ -2,7 +2,9 @@
 // sprays, every weapon with its skin, variant, level and buddy), changed in a
 // tap; equipment presets (saved, previewed, applied, random mix); gear info
 // (what you own and what it's worth); and Rate your items.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -90,6 +92,9 @@ class MyGearScreen extends StatefulWidget {
   State<MyGearScreen> createState() => _MyGearScreenState();
 }
 
+/// Shuffle runs once per launch, when My Gear first opens.
+bool _shuffledThisLaunch = false;
+
 class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderStateMixin {
   bool get _lo => widget.loadoutId != null || widget.presetId != null;
   bool get _preset => widget.presetId != null;
@@ -99,14 +104,34 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   bool busy = false;
   String sprayView = 'grid', weaponView = 'cards', weaponSort = 'game';
 
+  Timer? _live;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    // Live: while My Gear is open it follows your account, so what you change in
+    // VALORANT (or on another device) shows up here within seconds.
+    if (!_lo) _live = Timer.periodic(const Duration(seconds: 15), (_) => _refreshLive());
+  }
+
+  Future<void> _refreshLive() async {
+    if (!mounted || busy || loadout == null) return;
+    final s = AppScope.of(context);
+    if (!_ready(s)) return;
+    try {
+      final fresh = await s.riot.client.loadout(s.riot.active!);
+      if (!mounted || busy) return;
+      if (jsonEncode(fresh) != jsonEncode(loadout)) {
+        setState(() => loadout = fresh);
+        _snapshot(s, fresh);
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _live?.cancel();
     tabs.dispose();
     super.dispose();
   }
@@ -149,6 +174,11 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       if (!mounted) return;
       setState(() => loadout = lo);
       _snapshot(s, lo);
+      if (!_shuffledThisLaunch && _shuffleOn(s).isNotEmpty) {
+        _shuffledThisLaunch = true;
+        busy = false;
+        await _shuffle(s, quiet: true);
+      }
     } on RiotException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (e) {
@@ -255,12 +285,19 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                   ])))
                 : loadout == null
                     ? const Center(child: CircularProgressIndicator())
-                    : switch (tabs.index) {
-                        0 => _equipped(context, s, loadout!),
-                        1 => _Presets(loadout: loadout!, apply: _apply, any: _lo),
-                        2 => _GearInfo(loadout: loadout!),
-                        _ => const RateQueue(kinds: {'skins'}),
-                      },
+                    // On computers the editor keeps a phone-like width instead of stretching.
+                    : Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 860),
+                          child: switch (tabs.index) {
+                            0 => _equipped(context, s, loadout!),
+                            1 => _Presets(loadout: loadout!, apply: _apply, any: _lo),
+                            2 => _GearInfo(loadout: loadout!),
+                            _ => const RateQueue(kinds: {'skins'}),
+                          },
+                        ),
+                      ),
       );
     });
   }
@@ -280,6 +317,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   List<Widget> _actions(BuildContext context, AppScope s, Map lo) {
     if (!_lo) {
       return [
+        _icon(Icons.shuffle, 'Shuffle favorites now (weapons with ⇄ on)', () => _shuffle(s)),
         _icon(Icons.casino_outlined, 'Random mix', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GearRandomizer(mix: true, start: virtualToItems(s, lo, const {}))))),
         _icon(Icons.bookmark_add_outlined, 'Save as preset', () => _savePreset(context, s, lo)),
         _icon(Icons.dashboard_customize_outlined, 'Save as loadout', () {
@@ -439,6 +477,76 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     });
   }
 
+  // ---------------------------------------------------------------- shuffle favorites
+
+  /// Weapons (ids) set to shuffle between your favorite skins, like in VALORANT.
+  Set<String> _shuffleOn(AppScope s) => {for (final x in asList(asMap(s.data.db['preferences'])['gearShuffle'])) '$x'.toLowerCase()};
+
+  void _toggleShuffle(AppScope s, Weapon w) {
+    final on = _shuffleOn(s);
+    final id = w.id.toLowerCase();
+    on.contains(id) ? on.remove(id) : on.add(id);
+    s.data.db['preferences'] = {...asMap(s.data.db['preferences']), 'gearShuffle': on.toList()};
+    s.data.save();
+    final favs = s.data.favorites.where((f) => s.catalog.item(f).weapon == w.name).length;
+    toast(context, on.contains(id)
+        ? 'Shuffle on for ${w.name}: a random favorite each time you open My Gear${favs < 2 ? ' (favorite at least 2 ${w.name} skins)' : ''}'
+        : 'Shuffle off for ${w.name}');
+    setState(() {});
+  }
+
+  /// Puts a random favorite (owned) on every weapon with shuffle on.
+  Future<void> _shuffle(AppScope s, {bool quiet = false}) async {
+    final on = _shuffleOn(s);
+    if (on.isEmpty) {
+      if (!quiet) toast(context, 'Turn on shuffle (⇄) on the weapons you want to shuffle');
+      return;
+    }
+    final byId = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w};
+    final up = s.riot.ownedUpgrades;
+    await _apply('Shuffle', (lo) {
+      for (final g in (lo['Guns'] as List).whereType<Map>()) {
+        final w = byId['${g['ID']}'.toLowerCase()];
+        if (w == null || !on.contains(w.id.toLowerCase())) continue;
+        final pool = [
+          for (final f in s.data.favorites)
+            if (s.catalog.item(f) case final it when it.weapon == w.name && s.data.owns(it.id) && it.levels.isNotEmpty && it.id.toLowerCase() != '${g['SkinID']}'.toLowerCase()) it,
+        ];
+        final it = pickOne(pool);
+        if (it == null) continue;
+        g['SkinID'] = it.id;
+        g['SkinLevelID'] = [for (final (i, l) in it.levels.indexed) if (i == 0 || up.contains(l.toLowerCase())) l].last;
+        g['ChromaID'] = randomChroma(s, it) ?? '';
+      }
+    });
+  }
+
+  /// Tap the buddy on a weapon card: pick another (your own copies on your account).
+  Future<void> _pickBuddy(BuildContext context, AppScope s, Weapon w, Map gun) async {
+    s.catalog.ensure('buddies');
+    final cur = gun['CharmID'] == null ? '' : s.catalog.idForRiot('buddies', '${gun['CharmID']}') ?? '';
+    final pick = await showModalBottomSheet<Item>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => _PickSheet(
+          title: '${w.name.toUpperCase()} · GUN BUDDY',
+          items: [for (final x in s.catalog.kind('buddies')) if (_lo || s.riot.ownedExtras.contains(x.id)) x],
+          current: cur),
+    );
+    if (pick == null || pick.id == cur) return;
+    await _apply(pick.name, (lo) {
+      if (_lo) {
+        for (final g in (lo['Guns'] as List).whereType<Map>()) {
+          if ('${g['ID']}'.toLowerCase() == w.id.toLowerCase()) g['CharmID'] = pick.uuid;
+        }
+      } else {
+        final (_, missing) = applyBuddies(s, lo, {w.id: pick.id});
+        if (missing.isNotEmpty) throw RiotException('No free copy of ${missing.first}: every copy you own is on another gun.');
+      }
+    });
+  }
+
   Widget _dice(VoidCallback on, {String tip = 'Randomize it', double size = 16}) => Tooltip(
         message: tip,
         child: InkWell(
@@ -489,7 +597,11 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
             Text('${fmt(t.$2)} VP STILL TO BUY', style: VText.m(9)),
           ])
         else
-          const Badge2('EQUIPPED ON YOUR ACCOUNT', VColors.green),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Badge2('EQUIPPED ON YOUR ACCOUNT', VColors.green),
+            const SizedBox(width: 6),
+            Tooltip(message: 'Live: follows your account every 15 seconds', child: Text('● LIVE', style: VText.m(9, color: VColors.green))),
+          ]),
         Row(mainAxisSize: MainAxisSize.min, children: _actions(context, s, lo)),
       ]),
       const SizedBox(height: 10),
@@ -663,6 +775,24 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text(g.$1.name.toUpperCase(), style: VText.m(9))),
+              if (!_lo)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Tooltip(
+                    message: 'Shuffle favorites (like in VALORANT)',
+                    child: InkWell(
+                      onTap: () => _toggleShuffle(s, g.$1),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: ShapeDecoration(
+                          color: _shuffleOn(s).contains(g.$1.id.toLowerCase()) ? VColors.red.withValues(alpha: 0.85) : VColors.bg.withValues(alpha: 0.7),
+                          shape: cutShape(cut: 4, side: BorderSide(color: _shuffleOn(s).contains(g.$1.id.toLowerCase()) ? VColors.red : VColors.lineHi)),
+                        ),
+                        child: const Icon(Icons.shuffle, size: 14, color: VColors.text),
+                      ),
+                    ),
+                  ),
+                ),
               _dice(() => _rerollSkin(s, g.$1), tip: 'Randomize the skin', size: 14),
             ]),
             Expanded(child: chroma != null && chroma.render.isNotEmpty ? webImage(chroma.render, fit: BoxFit.contain) : Art(it, height: big ? 80 : 50)),
@@ -674,7 +804,12 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                 child: Row(children: [
                   SizedBox(width: big ? 24 : 18, height: big ? 24 : 18, child: buddy != null && buddy.known ? Art(buddy, height: big ? 24 : 18) : const Icon(Icons.attachment, size: 14, color: VColors.muted)),
                   const SizedBox(width: 6),
-                  Expanded(child: FitText(buddy != null && buddy.known ? buddy.name : 'No buddy', maxLines: big ? 2 : 1, style: VText.m(big ? 9 : 8, color: VColors.text))),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _pickBuddy(context, s, g.$1, g.$2),
+                      child: FitText(buddy != null && buddy.known ? buddy.name : 'No buddy · tap to add', maxLines: big ? 2 : 1, style: VText.m(big ? 9 : 8, color: VColors.text)),
+                    ),
+                  ),
                   _dice(() => _rerollBuddy(s, g.$1, g.$2), tip: 'Randomize the buddy', size: 12),
                 ]),
               )
@@ -685,7 +820,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       );
     }
 
-    final w = MediaQuery.sizeOf(context).width;
+    final w = math.min(MediaQuery.sizeOf(context).width, 860.0);
     switch (weaponView) {
       case 'grid':
         return GridView.count(
@@ -1344,7 +1479,12 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
       expand: false,
       initialChildSize: 0.92,
       builder: (c, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(16, 0, 16, 30), children: [
-        Text('CUSTOMIZE ${widget.weapon.name.toUpperCase()}', style: VText.d(22, weight: FontWeight.w900)),
+        Row(children: [
+          Expanded(child: Text('CUSTOMIZE ${widget.weapon.name.toUpperCase()}', style: VText.d(22, weight: FontWeight.w900))),
+          // The skin's full page: demo videos, variants, levels, prices…
+          if (!it.isDefault && it.known)
+            Tooltip(message: 'Open the skin page (demos, variants, levels)', child: IconButton.outlined(onPressed: () => openSkin(context, it.id), icon: const Icon(Icons.open_in_new))),
+        ]),
         const SizedBox(height: 8),
         Container(
           height: 150,
@@ -1358,6 +1498,15 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
         ),
         const SizedBox(height: 6),
         Text(it.isDefault ? 'Standard ${widget.weapon.name}' : it.name, textAlign: TextAlign.center, style: VText.d(18, weight: FontWeight.w800)),
+        if (b != null && b.known)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              SizedBox(width: 40, height: 40, child: Art(b, height: 40)),
+              const SizedBox(width: 8),
+              Flexible(child: Text('BUDDY: ${b.name.toUpperCase()}', textAlign: TextAlign.center, style: VText.m(10, color: VColors.gold))),
+            ]),
+          ),
         if (ownedChromas.length > 1) ...[
           const SizedBox(height: 10),
           Text('VARIANTS', style: VText.m(10)),

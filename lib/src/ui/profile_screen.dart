@@ -11,6 +11,7 @@ import 'cosmetics.dart';
 import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import '../riot/riot_client.dart' show RiotAccount;
+import 'gear_random.dart' show FitText;
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -102,7 +103,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 /// Which store a purchase came from: daily, accessories, night, bundles or other.
 String purchaseStoreOf(Map r, Item it) {
   final src = '${r['source'] ?? ''}';
-  if (src == 'night' || src == 'accessories') return src;
+  if (src == 'night' || src == 'accessories' || src == 'battlepass') return src;
+  if ('${r['itemId'] ?? ''}'.startsWith('battlepass:')) return 'battlepass';
   if (src == 'bundle' || src == 'bundles' || it.kind == 'bundles') return 'bundles';
   if (src == 'daily' || '${r['storeDate'] ?? ''}'.isNotEmpty) return 'daily';
   return 'other';
@@ -114,6 +116,7 @@ const kPurchaseStores = [
   ('accessories', 'ACCESSORIES', Icons.style_outlined, VColors.gold),
   ('night', 'NIGHT MARKET', Icons.nightlight_round, VColors.violet),
   ('bundles', 'BUNDLES', Icons.inventory_2_outlined, Color(0xFF4AA3DF)),
+  ('battlepass', 'BATTLE PASS', Icons.military_tech_outlined, Color(0xFF6FD27C)),
   ('other', 'OTHER', Icons.more_horiz, VColors.muted),
 ];
 
@@ -233,10 +236,16 @@ class _PurchasesViewState extends State<PurchasesView> {
         perStore[key] = (c.$1 + 1, c.$2 + vp);
       }
     }
-    num thisMonth = 0;
+    // VP spent this week (from Monday), this month and this year.
+    num thisMonth = 0, thisWeek = 0, thisYear = 0;
+    final weekStart = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
     for (final x in rows) {
+      if (x.r['currency'] == 'kc') continue;
       final dt = x.date.toLocal();
-      if (dt.year == now.year && dt.month == now.month && x.r['currency'] != 'kc') thisMonth += (x.r['price'] as num?) ?? 0;
+      final v = (x.r['price'] as num?) ?? 0;
+      if (dt.year == now.year) thisYear += v;
+      if (dt.year == now.year && dt.month == now.month) thisMonth += v;
+      if (!dt.isBefore(weekStart)) thisWeek += v;
     }
     final wide = MediaQuery.sizeOf(context).width >= 760;
     Widget storeTile((String, String, IconData, Color) k) {
@@ -255,11 +264,10 @@ class _PurchasesViewState extends State<PurchasesView> {
             Row(children: [
               Icon(k.$3, size: 16, color: on ? k.$4 : VColors.muted),
               const SizedBox(width: 6),
-              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-                  child: Text(k.$2, style: VText.d(13, weight: FontWeight.w900, color: on ? VColors.text : VColors.muted)))),
+              Expanded(child: FitText(k.$2, maxLines: 1, min: 7, style: VText.d(13, weight: FontWeight.w900, color: on ? VColors.text : VColors.muted))),
             ]),
             const SizedBox(height: 4),
-            Text('${c.$1} · ${fmt(c.$2)} VP', style: VText.m(9, color: on ? k.$4 : VColors.muted)),
+            FitText('${c.$1} · ${fmt(c.$2)} VP', maxLines: 1, min: 6, style: VText.m(9, color: on ? k.$4 : VColors.muted)),
           ]),
         ),
       );
@@ -284,10 +292,22 @@ class _PurchasesViewState extends State<PurchasesView> {
         Expanded(child: StatTile(vpText(thisMonth), 'THIS MONTH')),
         if (wide) ...[
           const SizedBox(width: 6),
+          Expanded(child: StatTile(vpText(thisWeek), 'THIS WEEK')),
+          const SizedBox(width: 6),
+          Expanded(child: StatTile(vpText(thisYear), 'THIS YEAR ${now.year}')),
+          const SizedBox(width: 6),
           Expanded(child: StatTile(spent > 0 ? vpText((spent / shown.where((x) => x.r['currency'] != 'kc').length.clamp(1, 1 << 30)).round()) : '—', 'AVERAGE')),
           if (kc > 0) ...[const SizedBox(width: 6), Expanded(child: StatTile('${fmt(kc)} KC', 'KINGDOM CREDITS'))],
         ],
       ]),
+      if (!wide) ...[
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: StatTile(vpText(thisWeek), 'THIS WEEK')),
+          const SizedBox(width: 6),
+          Expanded(child: StatTile(vpText(thisYear), 'THIS YEAR ${now.year}')),
+        ]),
+      ],
       if (logged > 0 || (!wide && kc > 0))
         Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -300,7 +320,7 @@ class _PurchasesViewState extends State<PurchasesView> {
         crossAxisCount: wide ? 6 : 3,
         mainAxisSpacing: 6,
         crossAxisSpacing: 6,
-        childAspectRatio: wide ? 2.6 : 2.1,
+        childAspectRatio: wide ? 2.3 : 1.9,
         children: [for (final k in kPurchaseStores) storeTile(k)],
       ),
       const SizedBox(height: 8),
@@ -404,12 +424,18 @@ class _PurchaseRow extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       child: Row(children: [
         InkWell(
-          onTap: () => showSkin(context, '${r['itemId']}'),
-          child: SizedBox(width: 104, height: 46, child: Art(it, height: 46)),
+          onTap: '${r['itemId']}'.startsWith('battlepass:') ? null : () => showSkin(context, '${r['itemId']}'),
+          child: SizedBox(
+            width: 104,
+            height: 46,
+            child: '${r['itemId']}'.startsWith('battlepass:')
+                ? const Center(child: Icon(Icons.military_tech, size: 34, color: Color(0xFF6FD27C)))
+                : Art(it, height: 46),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${r['name'] ?? it.name}', style: const TextStyle(fontWeight: FontWeight.w800), maxLines: 2, overflow: TextOverflow.ellipsis),
+          Text('${r['name'] ?? it.name}', style: const TextStyle(fontWeight: FontWeight.w800), softWrap: true),
           Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             EditionChip(it, size: 9),
             Text(fromRiot ? 'FROM RIOT ACCOUNT' : r['manual'] == true ? 'LOGGED BY HAND' : r['logged'] == true ? 'LOGGED' : 'RECORDED',
@@ -428,6 +454,8 @@ class _PurchaseRow extends StatelessWidget {
             if (!fromRiot && !d.owns(r['itemId'])) 'no longer in Locker',
           ].join(' · '), size: 11),
         ])),
+        if (r['logged'] == true && !fromRiot)
+          IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 18, color: VColors.muted), onPressed: () => logPurchaseDialog(context, edit: r)),
         if (!fromRiot)
           PopupMenuButton<String>(
             onSelected: (v) async {
@@ -771,21 +799,43 @@ class LinkedRiotAccounts extends StatelessWidget {
 
 
 /// Logs a purchase VALOWISH didn't record: any item, date, price and store.
-Future<void> logPurchaseDialog(BuildContext context) async {
+Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit}) async {
   final s = AppScope.of(context);
-  final id = await pickSkin(context, title: 'WHAT DID YOU BUY?', kinds: const ['skins', 'bundles', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex']);
+  String? id = edit == null ? null : '${edit['itemId']}';
+  if (id == null) {
+    // A battle pass or an item.
+    final what = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.style_outlined), title: const Text('An item'), subtitle: const Text('Skin, bundle, buddy, card, spray, title or flex'), onTap: () => Navigator.pop(c, 'item')),
+          ListTile(leading: const Icon(Icons.military_tech_outlined, color: Color(0xFF6FD27C)), title: const Text('A battle pass'), subtitle: const Text('1,000 VP by default'), onTap: () => Navigator.pop(c, 'bp')),
+        ]),
+      ),
+    );
+    if (what == null || !context.mounted) return;
+    if (what == 'bp') {
+      id = 'battlepass:${DateTime.now().millisecondsSinceEpoch}';
+    } else {
+      id = await pickSkin(context, title: 'WHAT DID YOU BUY?', kinds: const ['skins', 'bundles', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex']);
+    }
+  }
   if (id == null || !context.mounted) return;
+  final bp = id.startsWith('battlepass:');
   final it = s.catalog.item(id);
-  final price = TextEditingController(text: '${priceOf(s.data, it) ?? ''}');
-  var date = DateTime.now();
-  var where = it.kind == 'bundles' ? 'bundles' : it.kind == 'skins' ? 'daily' : 'accessories';
-  var kc = false, locker = !s.data.owns(id);
+  final name = TextEditingController(text: edit != null ? '${edit['name'] ?? it.name}' : bp ? 'Battle Pass' : it.name);
+  final price = TextEditingController(text: edit != null ? '${edit['price'] ?? ''}' : bp ? '1000' : '${priceOf(s.data, it) ?? ''}');
+  var date = edit == null ? DateTime.now() : (DateTime.tryParse('${edit['date']}')?.toLocal() ?? DateTime.now());
+  var where = edit != null ? purchaseStoreOf(edit, it) : bp ? 'battlepass' : it.kind == 'bundles' ? 'bundles' : it.kind == 'skins' ? 'daily' : 'accessories';
+  var kc = edit?['currency'] == 'kc', locker = edit == null && !bp && !s.data.owns(id);
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => StatefulBuilder(builder: (c, set) => AlertDialog(
-      title: Text('LOG ${it.name.toUpperCase()}'),
+      title: Text(edit != null ? 'EDIT PURCHASE' : bp ? 'LOG A BATTLE PASS' : 'LOG ${it.name.toUpperCase()}'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: 70, child: Art(it, height: 66)),
+        SizedBox(height: 70, child: bp ? const Icon(Icons.military_tech, size: 60, color: Color(0xFF6FD27C)) : Art(it, height: 66)),
+        if (bp || edit != null) TextField(controller: name, decoration: const InputDecoration(labelText: 'Name (e.g. Episode 10 Act 1 Battle Pass)')),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: TextField(controller: price, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: kc ? 'Kingdom Credits' : 'VP paid'))),
@@ -813,19 +863,27 @@ Future<void> logPurchaseDialog(BuildContext context) async {
           for (final k in kPurchaseStores.skip(1))
             ChoiceChip(label: Text(k.$2), selected: where == k.$1, showCheckmark: false, onSelected: (_) => set(() => where = k.$1)),
         ]),
-        if (!s.data.owns(id))
+        if (edit == null && !bp && !s.data.owns(id!))
           SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: const Text('Add it to my Locker'), value: locker, onChanged: (v) => set(() => locker = v)),
         const Muted('Logged purchases count in your totals. Your VP balance stays as it is.', size: 11),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('LOG IT')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(edit != null ? 'SAVE' : 'LOG IT')),
       ],
     )),
   );
   final n = num.tryParse(price.text.replaceAll(RegExp(r'[,\s]'), '')) ?? 0;
+  final label = name.text.trim();
   price.dispose();
+  name.dispose();
   if (ok != true) return;
-  s.data.logPastPurchase(id, it.name, n, DateTime(date.year, date.month, date.day, 12), currency: kc ? 'kc' : 'vp', source: where == 'other' ? '' : where, addToLocker: locker);
-  if (context.mounted) toast(context, '${it.name} logged');
+  final when = DateTime(date.year, date.month, date.day, 12);
+  if (edit != null) {
+    s.data.editLoggedPurchase('${edit['id']}', name: label.isEmpty ? it.name : label, price: n, date: when, currency: kc ? 'kc' : 'vp', source: where == 'other' ? '' : where);
+    if (context.mounted) toast(context, 'Purchase updated');
+    return;
+  }
+  s.data.logPastPurchase(id, bp ? (label.isEmpty ? 'Battle Pass' : label) : it.name, n, when, currency: kc ? 'kc' : 'vp', source: where == 'other' ? '' : where, addToLocker: locker && !bp);
+  if (context.mounted) toast(context, '${bp ? 'Battle pass' : it.name} logged');
 }

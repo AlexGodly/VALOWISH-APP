@@ -212,10 +212,17 @@ class Catalog extends ChangeNotifier {
     final n = bundle.name.toLowerCase().replaceAll(RegExp(r'\s*(bundle|collection)$'), '').trim();
     if (n.isEmpty) return const [];
     bool named(Item x) => x.name.toLowerCase() == n || x.name.toLowerCase().startsWith('$n ');
+    const kinds = ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex'];
+    final byName = [for (final k in kinds) for (final x in kind(k)) if (!x.isDefault && named(x)) x];
+    // Same theme as the named skins: catches items whose name differs a little.
+    final themes = {for (final x in byName) if (x.kind == 'skins' && x.theme.isNotEmpty) x.theme};
+    final ids = {for (final x in byName) x.id};
     return [
-      for (final k in const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles'])
-        for (final x in kind(k))
-          if (!x.isDefault && named(x)) x,
+      ...byName,
+      if (themes.isNotEmpty)
+        for (final k in kinds)
+          for (final x in kind(k))
+            if (!x.isDefault && !ids.contains(x.id) && themes.contains(x.theme) && (k != 'skins' || x.name.toLowerCase().contains(n.split(' ').first))) x,
     ];
   }
 
@@ -257,7 +264,7 @@ class Catalog extends ChangeNotifier {
 
   Future<File> _cacheFile(String k) async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/catalog_v4_$k.json');
+    return File('${dir.path}/catalog_v5_$k.json');
   }
 
   Future<void> ensure(String k, {bool force = false}) async {
@@ -344,8 +351,8 @@ class Catalog extends ChangeNotifier {
         for (final x in (w['skins'] as List? ?? const []).whereType<Map>()) {
           final name = '${x['displayName'] ?? ''}', uuid = '${x['uuid'] ?? ''}';
           if (uuid.isEmpty || RegExp('random', caseSensitive: false).hasMatch(name)) continue;
+          // Standard (default) skins are kept, with the weapon's model as their picture.
           final isDefault = _isDefaultSkin(name, weapon);
-          if (isDefault && RegExp('standard', caseSensitive: false).hasMatch(name)) continue;
           final chromas = (x['chromas'] as List? ?? const []).whereType<Map>().toList();
           final levels = (x['levels'] as List? ?? const []).whereType<Map>().toList();
           final tier = '${x['contentTierUuid'] ?? ''}'.toLowerCase();

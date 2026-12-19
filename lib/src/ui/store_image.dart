@@ -476,3 +476,47 @@ Future<void> sharePicture(GlobalKey key, {required String name, required String 
     showAppToast('Could not make the picture: $e');
   }
 }
+
+
+/// One picture action on any widget: 'copy' (clipboard), 'save' (gallery on
+/// phones, Pictures on computers) or 'share'.
+Future<void> pictureAction(GlobalKey key, {required String name, required String action, String text = ''}) async {
+  try {
+    final b = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (b == null) throw StateError('nothing to capture');
+    final img = await b.toImage(pixelRatio: 2);
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    final png = data!.buffer.asUint8List();
+    switch (action) {
+      case 'copy':
+        final c = SystemClipboard.instance;
+        if (c == null) throw StateError('the clipboard can\'t take pictures here');
+        await c.write([DataWriterItem(suggestedName: '$name.png')..add(Formats.png(png))]);
+        showAppToast('Picture copied to the clipboard');
+      case 'share':
+        final tmp = File('${(await getTemporaryDirectory()).path}/$name.png');
+        await tmp.writeAsBytes(png);
+        await Share.shareXFiles([XFile(tmp.path, mimeType: 'image/png')], text: text);
+      default:
+        if (_phone) {
+          if (!await Gal.hasAccess(toAlbum: true)) await Gal.requestAccess(toAlbum: true);
+          await Gal.putImageBytes(png, album: 'VALOWISH', name: name);
+          showAppToast('Saved to your gallery');
+          return;
+        }
+        Directory? dir;
+        try {
+          dir = await getDownloadsDirectory();
+        } catch (_) {}
+        final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+        final pictures = home == null ? null : Directory('$home${Platform.pathSeparator}Pictures');
+        if (pictures != null && await pictures.exists()) dir = pictures;
+        dir ??= await getApplicationDocumentsDirectory();
+        final f = File('${dir.path}${Platform.pathSeparator}$name.png');
+        await f.writeAsBytes(png);
+        showAppToast('Saved to ${f.path}', seconds: 4);
+    }
+  } catch (e) {
+    showAppToast('Could not make the picture: $e');
+  }
+}

@@ -13,6 +13,7 @@ import 'loadout_tools.dart';
 import 'collection_actions.dart';
 import 'cosmetics.dart';
 import 'skin_page.dart';
+import 'store_image.dart' show pictureAction;
 import 'my_gear_screen.dart' show gearPresets, MyGearScreen, loadoutTotals;
 import 'gear_random.dart' show GearRandomizer;
 import 'plan_screen.dart' show VpQuickAdd;
@@ -204,6 +205,9 @@ class TierListsScreen extends StatelessWidget {
   }
 }
 
+/// The tier list picture (download, copy, share), one capture key per list.
+final Map<String, GlobalKey> _tierShots = {};
+
 class TierListEditor extends StatelessWidget {
   const TierListEditor({super.key, required this.id});
   final String id;
@@ -223,8 +227,13 @@ class TierListEditor extends StatelessWidget {
     final w = MediaQuery.sizeOf(context).width;
     final big = w >= 1100 ? 1.9 : w >= 760 ? 1.45 : 1.0;
 
+    final shot = _tierShots.putIfAbsent(id, GlobalKey.new);
+    final picName = 'VALOWISH-tier-list-${'${t['name']}'.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')}';
     return Scaffold(
       appBar: AppBar(title: Text('${t['name']}'.toUpperCase()), actions: [
+        IconButton(tooltip: 'Download the picture', icon: const Icon(Icons.download_outlined), onPressed: () => pictureAction(shot, name: picName, action: 'save')),
+        IconButton(tooltip: 'Copy the picture', icon: const Icon(Icons.copy_outlined), onPressed: () => pictureAction(shot, name: picName, action: 'copy')),
+        IconButton(tooltip: 'Share the picture', icon: const Icon(Icons.share_outlined), onPressed: () => pictureAction(shot, name: picName, action: 'share', text: 'My VALORANT tier list: ${t['name']}')),
         PopupMenuButton<String>(
           onSelected: (v) async {
             if (v == 'rename') {
@@ -250,8 +259,13 @@ class TierListEditor extends StatelessWidget {
         ),
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 40), children: [
-        const Muted('Tap + to add skins, buddies, cards, sprays, agents or anything else, several at once. Tap an item to move it, long-press to open it.', size: 11),
+        const Muted('Tap + to add skins, buddies, cards, sprays, agents or anything else, several at once. Tap an item to move it, long-press to open it. The ⤓ ⧉ icons save or copy the tier list as a picture.', size: 11),
         const SizedBox(height: 8),
+        RepaintBoundary(key: shot, child: ColoredBox(color: VColors.bg, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(children: [
+          Expanded(child: Text('${t['name']}'.toUpperCase(), style: VText.d(20, weight: FontWeight.w900))),
+          Text('VALOWISH', style: VText.m(10, color: VColors.red)),
+        ])),
         for (var ti = 0; ti < tiers.length; ti++)
           Container(
             margin: const EdgeInsets.only(bottom: 6),
@@ -332,6 +346,7 @@ class TierListEditor extends StatelessWidget {
               ]),
             ),
           ),
+        ]))),
       ]),
     );
   }
