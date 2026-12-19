@@ -160,7 +160,8 @@ class _PurchasesViewState extends State<PurchasesView> {
     // One list, newest first. A purchase you recorded that Riot also showed is listed once.
     final rows = <({DateTime date, Map<String, dynamic> r, bool fromRiot})>[];
     for (final r in recorded) {
-      rows.add((date: DateTime.tryParse('${r['date']}') ?? DateTime(2000), r: r, fromRiot: false));
+      // Purchases VALOWISH saw on your Riot account are saved (and synced) with ids starting "riot-".
+      rows.add((date: DateTime.tryParse('${r['date']}') ?? DateTime(2000), r: r, fromRiot: '${r['id']}'.startsWith('riot-')));
     }
     for (final r in detected) {
       final dt = DateTime.tryParse('${r['date']}') ?? DateTime(2000);
@@ -175,7 +176,7 @@ class _PurchasesViewState extends State<PurchasesView> {
       final it = s.catalog.item('${x.r['itemId']}');
       if (store != 'all' && purchaseStoreOf(x.r, it) != store) return false;
       if (source == 'riot' && !x.fromRiot) return false;
-      if (source == 'recorded' && (x.fromRiot || x.r['logged'] == true)) return false;
+      if (source == 'recorded' && (x.fromRiot || (x.r['logged'] == true && !'${x.r['id']}'.startsWith('riot-')))) return false;
       if (source == 'logged' && x.r['logged'] != true) return false;
       if (kinds.isNotEmpty && !kinds.contains(it.kind)) return false;
       if (editions.isNotEmpty && !editions.contains(it.editionInfo?.name ?? '')) return false;

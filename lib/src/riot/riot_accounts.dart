@@ -8,6 +8,7 @@ import '../data/app_data.dart';
 import '../data/catalog.dart';
 import '../data/game_content.dart';
 import '../data/bundle_book.dart';
+import '../data/pass_book.dart';
 import '../data/prices.dart';
 import '../data/shop_history.dart';
 import 'riot_client.dart';
@@ -242,14 +243,45 @@ class RiotAccounts extends ChangeNotifier {
     _snaps![a.puuid] = owned.toList();
     if (before != null) {
       final had = before.toSet();
-      final fresh = owned.where((x) => !had.contains(x)).toList();
+      // Battle passes owned joined the check in 4.0.1: the first time, they are the starting point, not purchases.
+      final contractsKnown = had.any((x) => x.startsWith('contract:'));
+      final fresh = owned.where((x) => !had.contains(x) && (contractsKnown || !x.startsWith('contract:'))).toList();
       if (fresh.isNotEmpty) {
         final now = DateTime.now().toUtc();
         final today = utcDay(now), yesterday = utcDay(now.subtract(const Duration(days: 1)));
         final days = [ShopHistory.instance.on(a.puuid, today), ShopHistory.instance.on(a.puuid, yesterday)].whereType<ShopDay>();
         final st = storeFor == a.puuid ? store : null;
         final list = _detected!.putIfAbsent(a.puuid, () => []);
+        final pb = PassBook.instance;
+        final done = <String>{};
+        // A whole bundle from your store: one purchase at the bundle's real price.
+        for (final b in st?.bundles ?? const <FeaturedBundle>[]) {
+          final ids = [for (final i in b.items) catalog.idForRiot(i.kind, i.item)].whereType<String>().toSet();
+          final got = fresh.where(ids.contains).toList();
+          if (got.isEmpty || got.length * 2 < ids.length) continue;
+          done.addAll(got);
+          final bid = 'bundles:${b.id.toLowerCase()}';
+          final known = catalog.item(bid);
+          list.insert(0, {
+            'itemId': bid, 'name': known.known ? known.name : 'Bundle', 'date': now.toIso8601String(), 'price': b.price, 'base': b.baseTotal,
+            'currency': 'vp', 'from': 'Bundle', 'items': got,
+          });
+        }
         for (final id in fresh) {
+          if (done.contains(id)) continue;
+          // A premium battle pass or event pass you bought.
+          if (id.startsWith('contract:')) {
+            final uuid = id.substring(9);
+            final pass = pb.passes.where((p) => p.uuid.toLowerCase() == uuid).firstOrNull;
+            if (pass == null) continue;
+            list.insert(0, {
+              'itemId': 'battlepass:${pass.uuid}:${now.millisecondsSinceEpoch}', 'name': PassBook.label(pass), 'date': now.toIso8601String(),
+              'price': 1000, 'currency': 'vp', 'from': 'Battle Pass',
+            });
+            continue;
+          }
+          // Battle pass rewards unlock as you level up: not purchases.
+          if (pb.passOf(id) != null) continue;
           String? from;
           int? price;
           var currency = 'vp';
@@ -271,20 +303,19 @@ class RiotAccounts extends ChangeNotifier {
                 currency = 'kc';
               }
             }
-            for (final b in st.bundles) {
-              for (final i in b.items) {
-                if (catalog.idForRiot(i.kind, i.item) == id) from ??= 'Bundle';
-              }
-            }
           }
           if (id.startsWith('agents:')) {
             from ??= 'Agent';
+          } else if (pb.agentOf(id) != null && from == null) {
+            from = 'Agent gear';
+            currency = 'kc';
           }
           price ??= currency == 'vp' && !id.startsWith('agents:') ? PriceBook.instance.price(id) : null;
           list.insert(0, {'itemId': id, 'date': now.toIso8601String(), 'price': price, 'currency': currency, 'from': from});
         }
         if (list.length > 400) list.removeRange(400, list.length);
         await _prefs!.setString(_detectedKey, jsonEncode(_detected));
+        notifyListeners();
       }
     }
     await _prefs!.setString(_snapKey, jsonEncode(_snaps));
@@ -658,10 +689,17 @@ class RiotAccounts extends ChangeNotifier {
       }
       ownedUpgrades = ups;
       ownedExtras = out;
+      // Battle and event passes you own (premium), for purchase detection.
+      final contracts = <String>{};
+      try {
+        for (final c in await client.ownedOf(a, 'f85cb6f7-33e5-4dc8-b609-ec7212301948')) {
+          contracts.add('contract:$c');
+        }
+      } catch (_) {}
       try {
         await catalog.ensure('skins');
         final skins = {for (final l in ups) catalog.skinForLevel(l)}.whereType<String>();
-        if (ups.isNotEmpty) await _detect(a, {...out, ...skins}, catalog);
+        if (ups.isNotEmpty) await _detect(a, {...out, ...skins, ...contracts}, catalog);
       } catch (e) {
         debugPrint('Purchase check failed: $e');
       }

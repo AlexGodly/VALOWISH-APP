@@ -120,6 +120,18 @@ Future<void> main() async {
   AppData.extraOwned = () => riot.ownedExtras;
   if (riotWebViewSupported) riot.webReauth = webReauth;
   await riot.load();
+  // Purchases seen on your Riot accounts are saved with each Riot profile (synced).
+  final seenCounts = <String, int>{};
+  void importSeen() {
+    for (final a in riot.accounts) {
+      final l = riot.detectedFor(a.puuid);
+      if (seenCounts[a.puuid] == l.length) continue;
+      seenCounts[a.puuid] = l.length;
+      data.importRiotPurchases(a.puuid, l, (id) => catalog.item(id).name);
+    }
+  }
+  riot.addListener(importSeen);
+  importSeen();
   // Every Riot account signed in on this device has its own profile; the active profile picks the account.
   for (final a in riot.accounts) {
     data.ensureRiotProfile(a.puuid, a.riotId, a.region, device: deviceKind());
