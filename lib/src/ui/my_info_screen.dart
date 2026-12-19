@@ -719,7 +719,7 @@ class _CombatStatsState extends State<_CombatStats> {
     final best = l.isEmpty ? null : l.reduce((p, q) => q.kills > p.kills ? q : p);
     String pct(num v) => '${(v * 100).toStringAsFixed(1)}%';
     String f2(num v) => v.toStringAsFixed(2);
-    Widget tile(String v, String label, {Color? color}) => StatTile(v, label, color: color);
+    Widget tile(String v, String label, {Color color = VColors.text}) => StatTile(v, label, color: color);
     Widget grid(List<Widget> tiles) => LayoutBuilder(builder: (context, box) {
           final cols = box.maxWidth >= 700 ? 4 : 2;
           final w = (box.maxWidth - 6 * (cols - 1)) / cols;
