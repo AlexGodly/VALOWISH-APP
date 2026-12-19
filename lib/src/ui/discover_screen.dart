@@ -11,6 +11,7 @@ import '../data/catalog.dart';
 import '../data/discover_data.dart';
 import '../data/patch_notes.dart';
 import '../engine/engine.dart' show fmt;
+import 'agent_mastery.dart';
 import 'battle_passes_page.dart';
 import 'bundle_page.dart';
 import 'cosmetics.dart';
@@ -956,10 +957,10 @@ class AgentPage extends StatelessWidget {
           const Spacer(),
           if (riot) TagChip(owned ? 'Owned' : 'Not unlocked', color: owned ? VColors.green : VColors.muted),
         ]),
-        const SizedBox(height: 8),
-        Text(a.description, style: VText.b(14, color: const Color(0xFFC4CCD2))),
+        // Mastery, portrait upgrades and the lifetime reward track (each reward has its page).
+        AgentMasterySection(agent: a),
         const SizedBox(height: 16),
-        Eyebrow('abilities'),
+        Text('Abilities', style: VText.d(22, weight: FontWeight.w900)),
         const SizedBox(height: 6),
         for (final ab in a.abilities)
           Padding(
@@ -975,11 +976,15 @@ class AgentPage extends StatelessWidget {
                     TagChip(ab.key, color: ab.slot == 'Ultimate' ? VColors.gold : VColors.red),
                   ]),
                   const SizedBox(height: 4),
-                  Text(ab.description, style: VText.b(13, color: const Color(0xFFC4CCD2))),
+                  Text(cleanAbility(ab.description), style: VText.b(13, color: const Color(0xFFC4CCD2))),
                 ])),
               ]),
             ),
           ),
+        const SizedBox(height: 16),
+        Text('Biography', style: VText.d(22, weight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        Text(a.description, style: VText.b(14, color: const Color(0xFFC4CCD2))),
       ]),
     );
   }

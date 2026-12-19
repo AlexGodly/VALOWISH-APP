@@ -324,3 +324,106 @@ int bundleDiscount(AppScope s, Item bundle) {
   if (p == null || b == null || b <= p) return 0;
   return ((1 - p / b) * 100).round();
 }
+
+/// Collection → Bundles: every bundle you own part of, with how much of it you
+/// own and its items (owned ones checked, the rest with their price).
+class OwnedBundlesPage extends StatefulWidget {
+  const OwnedBundlesPage({super.key});
+  @override
+  State<OwnedBundlesPage> createState() => _OwnedBundlesPageState();
+}
+
+class _OwnedBundlesPageState extends State<OwnedBundlesPage> {
+  String q = '', show = 'started';
+
+  @override
+  Widget build(BuildContext context) {
+    return Live(builder: (context, s) {
+      s.catalog.ensure('bundles');
+      BundleBook.instance.load();
+      final d = s.data;
+      final rows = <(Item, List<BundleLine>, int)>[];
+      for (final b in s.catalog.kind('bundles')) {
+        if (q.isNotEmpty && !b.name.toLowerCase().contains(q)) continue;
+        final lines = bundleContents(s, b).lines.where((l) => l.item.kind == 'skins').toList();
+        if (lines.isEmpty) continue;
+        final owned = lines.where((l) => d.owns(l.item.id)).length;
+        if (show == 'started' && owned == 0) continue;
+        if (show == 'complete' && owned < lines.length) continue;
+        if (show == 'missing' && (owned == 0 || owned == lines.length)) continue;
+        rows.add((b, lines, owned));
+      }
+      rows.sort((x, y) => (y.$3 / y.$2.length).compareTo(x.$3 / x.$2.length));
+      return Scaffold(
+        appBar: AppBar(title: Text('BUNDLES (${rows.length})')),
+        body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+          TextField(
+            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search bundles', isDense: true),
+            onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, children: [
+            for (final o in const [('started', 'OWNED SOME'), ('missing', 'NOT COMPLETE'), ('complete', 'COMPLETE'), ('all', 'ALL')])
+              ChoiceChip(label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
+          ]),
+          const SizedBox(height: 10),
+          if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('No bundles here.'))),
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  InkWell(
+                    onTap: () => openBundle(context, r.$1.id),
+                    child: Row(children: [
+                      Expanded(child: Text(r.$1.name, style: VText.d(18, weight: FontWeight.w900))),
+                      Text('${r.$3}/${r.$2.length}', style: VText.b(14, weight: FontWeight.w800)),
+                    ]),
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(value: r.$3 / r.$2.length, minHeight: 6, color: r.$3 == r.$2.length ? VColors.gold : VColors.red, backgroundColor: VColors.line),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 96,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: r.$2.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (c, i) {
+                        final l = r.$2[i];
+                        final own = d.owns(l.item.id);
+                        return InkWell(
+                          onTap: () => openSkin(context, l.item.id),
+                          child: SizedBox(
+                            width: 120,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Expanded(
+                                child: Container(
+                                  decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 8)),
+                                  padding: const EdgeInsets.all(6),
+                                  child: Stack(children: [
+                                    Positioned.fill(child: Opacity(opacity: own ? 1 : 0.45, child: Art(l.item, height: 40))),
+                                    Positioned(right: 0, top: 0, child: Icon(own ? Icons.check_circle : Icons.lock_outline, size: 16, color: own ? VColors.green : VColors.muted)),
+                                  ]),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(l.item.weapon.isEmpty ? l.item.name : l.item.weapon, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700)),
+                              if (!own && (l.price ?? priceOf(d, l.item)) != null) Text('${fmt((l.price ?? priceOf(d, l.item))!)} VP', style: VText.b(11, color: VColors.gold)),
+                            ]),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+        ]),
+      );
+    });
+  }
+}

@@ -10,6 +10,7 @@ import 'collection_actions.dart';
 import 'insights.dart';
 import 'rank_row.dart';
 import 'collection_tools.dart';
+import 'bundle_page.dart' show OwnedBundlesPage;
 import 'cosmetics.dart';
 import 'shell_tabs.dart';
 import 'skin_page.dart';
@@ -129,6 +130,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
             TabEntry(t.$1, t.$1 == 'extras' ? 'Accessories' : t.$2, t.$3,
                 count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' ? null : d.ids(t.$1).where((i) => !i.contains(':')).length),
           const TabEntry('tierlists', 'Tier lists', Icons.leaderboard_outlined, action: true),
+          const TabEntry('bundleprog', 'Bundles', Icons.inventory_2_outlined, action: true),
           const TabEntry('loadouts', 'Loadouts', Icons.view_quilt_outlined, action: true),
           const TabEntry('lists', 'My Lists', Icons.playlist_add_check, action: true),
           const TabEntry('rate', 'Rate everything', Icons.star_rate_outlined, action: true),
@@ -139,6 +141,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomListsScreen()));
           } else if (id == 'rate') {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RateEverythingScreen()));
+          } else if (id == 'bundleprog') {
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnedBundlesPage()));
           } else if (id == 'tierlists' || id == 'loadouts') {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => id == 'tierlists' ? const TierListsScreen() : const LoadoutsScreen()));
           } else {
@@ -227,7 +231,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                         onSelected: (_) => setState(() => tab = t.$1),
                       ),
                     ),
-                  for (final tool in [('TIER LISTS', Icons.leaderboard_outlined, const TierListsScreen()), ('LOADOUTS', Icons.view_quilt_outlined, const LoadoutsScreen()), ('MY LISTS', Icons.playlist_add_check, const CustomListsScreen()), ('RATE EVERYTHING', Icons.star_rate_outlined, const RateEverythingScreen())])
+                  for (final tool in [('BUNDLES', Icons.inventory_2_outlined, const OwnedBundlesPage()), ('TIER LISTS', Icons.leaderboard_outlined, const TierListsScreen()), ('LOADOUTS', Icons.view_quilt_outlined, const LoadoutsScreen()), ('MY LISTS', Icons.playlist_add_check, const CustomListsScreen()), ('RATE EVERYTHING', Icons.star_rate_outlined, const RateEverythingScreen())])
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ActionChip(
