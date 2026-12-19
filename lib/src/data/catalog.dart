@@ -277,7 +277,7 @@ class Catalog extends ChangeNotifier {
 
   Future<File> _cacheFile(String k) async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/catalog_v5_$k.json');
+    return File('${dir.path}/catalog_v6_$k.json');
   }
 
   Future<void> ensure(String k, {bool force = false}) async {
@@ -386,7 +386,8 @@ class Catalog extends ChangeNotifier {
             tierName: tiers[tier] ?? '',
             tier: tier,
             theme: '${x['themeUuid'] ?? ''}',
-            icon: skinImage(x, weaponIcon: weaponIcon),
+            // Standard skins: the weapon's own model (their level icon is valorant-api's grey "X").
+            icon: isDefault && weaponIcon.isNotEmpty ? weaponIcon : skinImage(x, weaponIcon: weaponIcon),
             isDefault: isDefault,
             levels: [for (final l in levels) if (l['uuid'] != null) '${l['uuid']}'],
             levelInfo: [

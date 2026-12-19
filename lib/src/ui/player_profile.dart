@@ -1,6 +1,11 @@
 // Any player's profile (from a match, the live game or the leaderboard): card,
 // level, rank now and peak, rank history and recent matches you can open.
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../riot/riot_web_auth.dart' show riotWebViewSupported;
 
 import '../data/discover_data.dart';
 import '../riot/riot_client.dart';
@@ -147,13 +152,48 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
             ]),
           ),
           const SizedBox(height: 14),
-          if (widget.loadout != null)
-            CutTabs(tabs: const [('matches', 'Match history'), ('loadout', 'Loadout')], value: tab, onChanged: (v) => setState(() => tab = v)),
+          CutTabs(
+            tabs: [('matches', 'Match history'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
+            value: tab,
+            onChanged: (v) => setState(() => tab = v),
+          ),
           const SizedBox(height: 10),
-          if (tab == 'loadout' && widget.loadout != null) ..._loadout(s) else ..._history(s),
+          if (tab == 'tracker')
+            ..._tracker(name, tag)
+          else if (tab == 'loadout' && widget.loadout != null)
+            ..._loadout(s)
+          else
+            ..._history(s),
         ]),
       ),
     );
+  }
+
+  /// Their tracker.gg page, right inside the profile.
+  List<Widget> _tracker(String name, String tag) {
+    if (name.isEmpty) return [const Muted('This player hides their name, so tracker.gg can\'t be opened.')];
+    final url = 'https://tracker.gg/valorant/profile/riot/${Uri.encodeComponent(tag.isEmpty ? name : '$name#$tag')}/overview';
+    return [
+      Row(children: [
+        Expanded(child: Text('tracker.gg', style: VText.d(20, weight: FontWeight.w900))),
+        TextButton.icon(onPressed: () => openTracker(name, tag), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN IN BROWSER')),
+      ]),
+      const SizedBox(height: 6),
+      if (riotWebViewSupported)
+        SizedBox(
+          height: MediaQuery.of(context).size.height * 0.78,
+          child: CutClip(
+            cut: 10,
+            child: InAppWebView(
+              initialUrlRequest: URLRequest(url: WebUri(url)),
+              initialSettings: InAppWebViewSettings(transparentBackground: true, javaScriptEnabled: true),
+              gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
+            ),
+          ),
+        )
+      else
+        const Muted('Open it in your browser on this device.'),
+    ];
   }
 
   List<Widget> _history(AppScope s) {
