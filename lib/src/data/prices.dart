@@ -20,7 +20,7 @@ import 'catalog.dart';
 enum PriceState { known, notSold, unknown }
 
 /// How an item can be had, for the label shown where a price would be.
-enum Availability { store, battlePass, limited, standard, accessory }
+enum Availability { store, battlePass, limited, standard, accessory, notSold }
 
 /// Standard Radianite costs when Riot's exact ones aren't known yet.
 const kRpPerLevel = 10, kRpPerVariant = 15;
@@ -101,7 +101,7 @@ class PriceBook extends ChangeNotifier {
 
   /// Battle pass, limited edition, standard, accessory or a store item.
   /// [passOf] gives the battle pass an item comes from (PassBook).
-  Availability availability(Item it, {String? Function(String id)? passOf}) {
+  Availability availability(Item it, {String? Function(String id)? passOf, bool passesKnown = false}) {
     if (it.kind != 'skins') return Availability.accessory;
     if (it.isDefault || it.name.toLowerCase().startsWith('standard ')) return Availability.standard;
     if (passOf?.call(it.id) != null) return Availability.battlePass;
@@ -109,7 +109,8 @@ class PriceBook extends ChangeNotifier {
     // no price at all (event and contract rewards): limited.
     final rot = inRotation(it.id);
     if (rot == false) return Availability.limited;
-    if (it.tier.isEmpty && it.edition.isEmpty && price(it.id) == null) return Availability.limited;
+    // Until the battle passes are loaded such a skin may still be a battle pass skin.
+    if (it.tier.isEmpty && it.edition.isEmpty && price(it.id) == null) return passesKnown ? Availability.limited : Availability.notSold;
     return Availability.store;
   }
 

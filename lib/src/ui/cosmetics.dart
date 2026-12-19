@@ -148,7 +148,7 @@ const Map<String, String> kStatusFlags = {
   'battlepass': 'Battle pass items',
 };
 
-Availability _avail(Item x) => PriceBook.instance.availability(x, passOf: PassBook.instance.passOf);
+Availability _avail(Item x) => PriceBook.instance.availability(x, passOf: PassBook.instance.passOf, passesKnown: PassBook.instance.loaded);
 
 bool itemHas(AppData d, Item x, String flag) => switch (flag) {
       'owned' => d.owns(x.id),

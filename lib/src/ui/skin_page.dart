@@ -687,6 +687,7 @@ class _Calculate extends StatelessWidget {
         text = switch (label) {
           'Battle pass skin' => 'Battle pass skin: it comes from a battle pass, not the store${PassBook.instance.passOf(item.id) == null ? '' : ' (${PassBook.instance.passOf(item.id)})'}.',
           'Limited edition' => 'Limited edition: no longer sold in the store.',
+          'Not sold' => 'Not sold in the store (a battle pass, contract or event reward).',
           _ => 'Standard skin: every player has it.',
         };
         color = VColors.violet;

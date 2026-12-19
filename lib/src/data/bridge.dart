@@ -25,11 +25,12 @@ String priceLabel(AppData d, Item it) {
 }
 
 /// What to show instead of a price ('' for accessories).
-String noPriceLabel(Item it) => switch (PriceBook.instance.availability(it, passOf: PassBook.instance.passOf)) {
+String noPriceLabel(Item it) => switch (PriceBook.instance.availability(it, passOf: PassBook.instance.passOf, passesKnown: PassBook.instance.loaded)) {
       Availability.battlePass => 'Battle pass skin',
       Availability.limited => 'Limited edition',
       Availability.standard => 'Standard skin',
       Availability.accessory => '',
+      Availability.notSold => 'Not sold',
       Availability.store => 'Price unknown',
     };
 
