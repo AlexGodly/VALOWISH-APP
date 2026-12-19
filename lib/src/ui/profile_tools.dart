@@ -9,7 +9,7 @@ import '../data/match_stats.dart';
 import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
-import 'esports_screen.dart' show openEsports;
+import 'vct_screen.dart' show openVct;
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
@@ -240,9 +240,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                     padding: const EdgeInsets.all(10),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Row(children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: SizedBox(width: 84, height: 46, child: mi == null || mi.listImage.isEmpty ? const ColoredBox(color: VColors.panel2) : webImage(mi.listImage, fit: BoxFit.cover)),
+                        CutClip(cut: 4, child: SizedBox(width: 84, height: 46, child: mi == null || mi.listImage.isEmpty ? const ColoredBox(color: VColors.panel2) : webImage(mi.listImage, fit: BoxFit.cover)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -257,7 +255,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                         ]),
                       ]),
                       const SizedBox(height: 8),
-                      ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: acs / maxAcs, minHeight: 4, color: VColors.red, backgroundColor: VColors.line)),
+                      CutClip(cut: 2, child: LinearProgressIndicator(value: acs / maxAcs, minHeight: 4, color: VColors.red, backgroundColor: VColors.line)),
                       const SizedBox(height: 6),
                       Row(children: [
                         for (final ag in agentsUsed.take(5))
@@ -349,7 +347,7 @@ class _ProfileToolsViewState extends State<ProfileToolsView> {
         Text('VCT & Premier', style: VText.d(22, weight: FontWeight.w900)),
         const SizedBox(height: 8),
         tool(Icons.shield_outlined, 'Premier', 'Your team, matches, crests and requirements', () => push(const PremierScreen())),
-        tool(Icons.emoji_events_outlined, 'VCT', 'Pro match schedule and results', () => openEsports(context)),
+        tool(Icons.emoji_events_outlined, 'VCT', 'Live matches, upcoming and results', () => openVct(context)),
       ]);
     });
   }
@@ -977,3 +975,64 @@ class _RankHistoryScreenState extends State<RankHistoryScreen> {
   }
 }
 
+
+/// Everyone's current and peak rank, looked up once (10 minutes) and shared by
+/// Live, the party, matches and profiles, so a rank never shows "Unranked" by mistake.
+class RankCache {
+  static final Map<String, (DateTime, Future<RankProfile?>)> _m = {};
+  static Future<RankProfile?> of(AppScope s, String puuid) {
+    final hit = _m[puuid];
+    if (hit != null && DateTime.now().difference(hit.$1) < const Duration(minutes: 10)) return hit.$2;
+    final a = s.riot.active;
+    if (a == null || puuid.isEmpty) return Future.value(null);
+    final f = ProfileApi(s.riot.client).rankProfile(a, puuid: puuid, currentAct: s.riot.act?.actId ?? '').then<RankProfile?>((r) => r).catchError((_) => null);
+    _m[puuid] = (DateTime.now(), f);
+    return f;
+  }
+}
+
+/// Current and peak rank icons (and names), always both: Live, party, matches.
+class RankPair extends StatelessWidget {
+  const RankPair({super.key, required this.puuid, this.fallbackTier = 0, this.size = 22, this.names = true, this.vertical = false, this.peak = true});
+  final String puuid;
+  final int fallbackTier;
+  final double size;
+  final bool names, vertical, peak;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    s.content.ensureRanks();
+    return FutureBuilder<RankProfile?>(
+      future: RankCache.of(s, puuid),
+      builder: (context, snap) {
+        final r = snap.data;
+        final cur = r?.tier ?? fallbackTier, peak = r?.peakTier ?? 0;
+        Widget one(String label, int tier, {int? rr}) {
+          final t = s.content.rank(tier);
+          return SizedBox(width: names ? 64 : null, child: Column(crossAxisAlignment: vertical ? CrossAxisAlignment.end : CrossAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: size,
+              height: size,
+              child: snap.connectionState == ConnectionState.waiting && r == null
+                  ? const Padding(padding: EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 1.5))
+                  : t == null || t.icon.isEmpty || tier < 3
+                      ? Icon(Icons.help_outline, size: size * 0.8, color: VColors.muted)
+                      : webImage(t.icon),
+            ),
+            if (names)
+              Text(
+                tier < 3 ? '$label · UNRANKED' : '$label · ${rankName(s, tier).toUpperCase()}${rr != null ? ' · $rr' : ''}',
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: VText.m(7, color: VColors.muted),
+              ),
+          ]));
+        }
+
+        final kids = [one('NOW', cur, rr: r?.rr), if (this.peak) ...[const SizedBox(width: 4, height: 4), one('PEAK', peak)]];
+        return vertical ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: kids) : Row(mainAxisSize: MainAxisSize.min, children: kids);
+      },
+    );
+  }
+}

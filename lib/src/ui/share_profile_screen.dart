@@ -83,7 +83,7 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(color: VColors.panel2, borderRadius: BorderRadius.circular(10)),
+                  decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 10)),
                   child: SelectableText(shareUrl(id), style: VText.b(13, weight: FontWeight.w700)),
                 ),
                 const SizedBox(height: 8),
@@ -98,6 +98,19 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
                     label: const Text('COPY'),
                   ),
                   OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(shareUrl(id)), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN')),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: VColors.red),
+                    onPressed: () async {
+                      final ok = await confirm(context, title: 'DELETE WEB PROFILE?', ok: 'DELETE', message: 'The link stops working and what it showed is removed. You can make a new one any time.');
+                      if (!ok) return;
+                      setShare(s, on: false, newLink: true);
+                      final sh = Map<String, dynamic>.from(shareOf(s.data))..remove('public');
+                      s.data.root['share'] = sh;
+                      s.data.save();
+                    },
+                    icon: const Icon(Icons.delete_outline, size: 16),
+                    label: const Text('DELETE WEB PROFILE'),
+                  ),
                   TextButton(
                     onPressed: () async {
                       final ok = await confirm(context, title: 'NEW LINK?', ok: 'NEW LINK', message: 'The old link stops working. Anyone you shared it with needs the new one.');

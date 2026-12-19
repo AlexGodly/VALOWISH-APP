@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'src/data/app_data.dart';
 import 'src/data/bundle_book.dart';
+import 'src/data/queues.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
@@ -25,6 +26,7 @@ import 'src/riot/riot_accounts.dart';
 import 'src/riot/riot_web_auth.dart';
 import 'src/ui/backup_screen.dart' show autoBackup;
 import 'src/ui/home_shell.dart';
+import 'src/ui/settings_screen.dart' show SettingsSection;
 import 'src/ui/theme.dart';
 import 'src/ui/widgets.dart';
 import 'src/ui/wordmark.dart';
@@ -78,6 +80,12 @@ Future<void> main() async {
   final shown = Stopwatch()..start();
   // Settings → Interface → Loading screen: default, accelerated or instant.
   await StorePrefs.instance.load();
+  // 4.0.1: peak rank shows by default in Live for everyone (once).
+  if (!StorePrefs.instance.on('live.peakRank401')) {
+    await StorePrefs.instance.put('live.peakRank', true);
+    await StorePrefs.instance.put('live.peakRank401', true);
+  }
+  unawaited(SettingsSection.preload());
   final launch = StorePrefs.instance.get<String>('launch.loading');
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
   if (launch == 'instant') _bootMs = 0;
@@ -113,6 +121,18 @@ Future<void> main() async {
   AppData.extraOwned = () => riot.ownedExtras;
   if (riotWebViewSupported) riot.webReauth = webReauth;
   await riot.load();
+  // Purchases seen on your Riot accounts are saved with each Riot profile (synced).
+  final seenCounts = <String, int>{};
+  void importSeen() {
+    for (final a in riot.accounts) {
+      final l = riot.detectedFor(a.puuid);
+      if (seenCounts[a.puuid] == l.length) continue;
+      seenCounts[a.puuid] = l.length;
+      data.importRiotPurchases(a.puuid, l, (id) => catalog.item(id).name);
+    }
+  }
+  riot.addListener(importSeen);
+  importSeen();
   // Every Riot account signed in on this device has its own profile; the active profile picks the account.
   for (final a in riot.accounts) {
     data.ensureRiotProfile(a.puuid, a.riotId, a.region, device: deviceKind());
@@ -152,6 +172,7 @@ Future<void> main() async {
   PriceBook.instance.refreshShared();
   // Shared bundle contents and prices, so every bundle card has its price.
   unawaited(BundleBook.instance.load());
+  unawaited(Queues.instance.ensure());
   // Every battle pass and event pass, for labels, filters, Discover and Insights.
   unawaited(content.ensurePasses().then((_) => PassBook.instance.set(content.contracts, catalog, agents: content.agentNames)));
   // Your real store, if a Riot account is signed in and its login is still valid.

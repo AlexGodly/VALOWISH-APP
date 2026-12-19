@@ -24,6 +24,7 @@ import 'riot_screens.dart';
 import 'server_status_screen.dart';
 import 'bundle_editor.dart';
 import 'backup_screen.dart';
+import 'live_agents.dart' show InstalockerSettings;
 import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
@@ -34,23 +35,31 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('SETTINGS'),
           bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
             Tab(icon: Icon(Icons.person_outline, size: 18), text: 'ACCOUNT'),
             Tab(icon: Icon(Icons.storefront_outlined, size: 18), text: 'STORE'),
+            Tab(icon: Icon(Icons.sensors, size: 18), text: 'LIVE'),
             Tab(icon: Icon(Icons.phone_android, size: 18), text: 'APP'),
             Tab(icon: Icon(Icons.info_outline, size: 18), text: 'ABOUT'),
           ]),
         ),
         body: Live(builder: (context, s) {
           final r = s.riot;
+          var n = 0;
+          // Not lazy, and the scroll offset is kept per tab: sections no longer
+          // rebuild while you scroll, so the page stops jumping back up.
           Widget page(List<Widget> children) => Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 860),
-                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: children),
+                  child: SingleChildScrollView(
+                    key: PageStorageKey('settings-page-${n++}'),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                  ),
                 ),
               );
           return TabBarView(children: [
@@ -128,66 +137,53 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ])),
               ]),
-              SettingsSection(id: 'reminders', title: 'REMINDERS', icon: Icons.lightbulb_outline, initiallyOpen: false, children: [
+              SettingsSection(id: 'backup', title: 'BACKUP', icon: Icons.backup_outlined, initiallyOpen: false, children: [
                   Panel(child: Column(children: [
-                    FutureBuilder<SharedPreferences>(
-                      future: SharedPreferences.getInstance(),
-                      builder: (c, snap) {
-                        final p = snap.data;
-                        final until = p?.getInt('valowish_account_note_until') ?? 0;
-                        return StatefulBuilder(builder: (c, set) => SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              value: until <= DateTime.now().millisecondsSinceEpoch,
-                              onChanged: p == null ? null : (v) async {
-                                await p.setInt('valowish_account_note_until', v ? 0 : 8640000000000000);
-                                set(() {});
-                              },
-                              title: const Text('"No VALOWISH account" note', style: TextStyle(fontWeight: FontWeight.w700)),
-                              subtitle: const Text('The note at the top when you aren\'t signed in (shows again after a restart)', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                            ));
-                      },
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(s.cloud.user == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined, color: s.cloud.user == null ? VColors.amber : VColors.green),
+                      title: const Text('Cloud backup', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                          s.cloud.user == null
+                              ? 'Log in to your VALOWISH account to keep every profile in the cloud: lists, rules, plans, loadouts, presets, purchases and shop history. Never your password or Riot tokens.'
+                              : 'On: every change is saved to your VALOWISH account, so another phone, PC or the website gets it back when you log in.',
+                          style: const TextStyle(fontSize: 11, color: VColors.muted)),
                     ),
+                    if (s.cloud.user != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.schedule, color: VColors.muted),
+                        title: const Text('Last backup', style: TextStyle(fontWeight: FontWeight.w700)),
+                        trailing: Text(() {
+                          final t = DateTime.tryParse(s.cloud.lastSync);
+                          if (t == null) return '—';
+                          final d = DateTime.now().toUtc().difference(t);
+                          return d.inMinutes < 1 ? 'just now' : d.inHours < 1 ? '${d.inMinutes}m ago' : d.inDays < 1 ? '${d.inHours}h ago' : '${d.inDays}d ago';
+                        }(), style: VText.b(12, color: VColors.muted)),
+                      ),
+                    if (s.cloud.user != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.sync, color: VColors.muted),
+                        title: const Text('Sync now', style: TextStyle(fontWeight: FontWeight.w700)),
+                        onTap: () async {
+                          await s.cloud.syncNow();
+                          if (context.mounted) toast(context, 'Synced');
+                        },
+                      ),
                   ])),
+                  const SizedBox(height: 8),
+                  Panel(child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.backup_outlined, color: VColors.red),
+                    title: const Text('Backups', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Save, restore, share or import all your VALOWISH data. One is made automatically each day', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
+                  )),
               ]),
-
             ]),
             page([
-              SettingsSection(id: 'interface', title: 'INTERFACE', icon: Icons.aspect_ratio, initiallyOpen: true, children: [
-                  ListenableBuilder(
-                    listenable: StorePrefs.instance,
-                    builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('GUI SCALE', style: VText.m(10, color: VColors.text)),
-                      const Muted('How big everything is, like Minecraft\'s GUI scale. Auto makes the computer app the size of the phone app.', size: 11),
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
-                        for (final o in kUiScales)
-                          ChoiceChip(
-                            label: Text(o.$1 == 'auto' ? 'AUTO' : '${o.$2} · ${(double.parse(o.$1) * 100).round()}%'),
-                            selected: StorePrefs.instance.get<String>('ui.scale') == o.$1,
-                            onSelected: (_) => StorePrefs.instance.put('ui.scale', o.$1),
-                          ),
-                      ]),
-                      const SizedBox(height: 14),
-                      Text('LOADING SCREEN AT LAUNCH', style: VText.m(10, color: VColors.text)),
-                      const SizedBox(height: 6),
-                      for (final o in const [
-                        ('default', 'Default', 'The full VALOWISH loading screen.'),
-                        ('fast', 'Accelerated', 'The same loading screen, the bar moves much faster.'),
-                        ('instant', 'Instant', 'No loading screen: the app opens as soon as it\'s ready.'),
-                      ])
-                        RadioListTile<String>(
-                          contentPadding: EdgeInsets.zero,
-                          dense: true,
-                          value: o.$1,
-                          groupValue: StorePrefs.instance.get<String>('launch.loading'),
-                          onChanged: (v) => StorePrefs.instance.put('launch.loading', v!),
-                          title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text(o.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
-                        ),
-                      const Muted('Applies the next time you open VALOWISH.', size: 10),
-                    ])),
-                  ),
-              ]),
               SettingsSection(id: 'store', title: 'DAILY STORE', icon: Icons.storefront, initiallyOpen: true, children: [
                   Panel(child: Column(children: [
                     SwitchListTile(
@@ -235,60 +231,6 @@ class SettingsScreen extends StatelessWidget {
                       onTap: () => openActivityHistory(context),
                     ),
                   ])),
-              ]),
-              SettingsSection(id: 'live', title: 'LIVE GAME', icon: Icons.sensors, initiallyOpen: false, children: [
-                  ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(children: [
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: StorePrefs.instance.on('live.autoDetect'),
-                        onChanged: (v) => StorePrefs.instance.put('live.autoDetect', v),
-                        title: const Text("Auto-detect game and party", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("The Live tab follows your lobby, agent select and match every few seconds while it is open", style: TextStyle(fontSize: 11, color: VColors.muted)),
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: StorePrefs.instance.on('live.openGame'),
-                        onChanged: (v) => StorePrefs.instance.put('live.openGame', v),
-                        title: const Text("Open the game automatically", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("Jump to the Live tab when agent select starts", style: TextStyle(fontSize: 11, color: VColors.muted)),
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: StorePrefs.instance.on('live.peakRank'),
-                        onChanged: (v) => StorePrefs.instance.put('live.peakRank', v),
-                        title: const Text("Show peak rank", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("Show each player's peak rank next to their current rank", style: TextStyle(fontSize: 11, color: VColors.muted)),
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: StorePrefs.instance.on('live.notify'),
-                        onChanged: (v) => StorePrefs.instance.put('live.notify', v),
-                        title: const Text("Match notification", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("Notify me when a match is found", style: TextStyle(fontSize: 11, color: VColors.muted)),
-                      ),
-                  ]))),
-              ]),
-              SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
-                  ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: StorePrefs.instance.on('risky.off'),
-                        onChanged: (v) => StorePrefs.instance.put('risky.off', v),
-                        title: const Text("Disable risky features", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("On by default. Blocks everything that acts in your game from the phone: start or leave queue, ready, party privacy and code, invites, joining with a code, custom game, leaving agent select or a match", style: TextStyle(fontSize: 11, color: VColors.muted)),
-                      ),
-                      const Muted('Riot does not officially support controlling the game from another device. Use these at your own risk.', size: 10),
-                  ]))),
-              ]),
-              SettingsSection(id: 'backup', title: 'BACKUP', icon: Icons.backup_outlined, initiallyOpen: false, children: [
-                  Panel(child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.backup_outlined, color: VColors.red),
-                    title: const Text('Backups', style: TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Save, restore, share or import all your VALOWISH data. One is made automatically each day', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
-                  )),
               ]),
               SettingsSection(id: 'bundles', title: 'BUNDLE EDITING', icon: Icons.inventory_2_outlined, initiallyOpen: false, children: [
                   Live(builder: (context, s) {
@@ -363,6 +305,20 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
+                          value: n.isOn('mailbox'),
+                          onChanged: (v) => n.setOn('mailbox', v),
+                          title: const Text('Mailbox', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: const Text('When Riot sends a new message to your VALORANT mailbox (report feedback, notices). Checked in the background about once an hour, so it can come later', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: n.isOn('news'),
+                          onChanged: (v) => n.setOn('news', v),
+                          title: const Text('News & announcements', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: const Text('Messages from VALOWISH about new features and important changes. Sent rarely', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
                           value: n.isOn('reset'),
                           onChanged: (v) => n.setOn('reset', v),
                           title: const Text('Store reset', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -373,9 +329,164 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
               ]),
-
             ]),
             page([
+              SettingsSection(id: 'instalock', title: 'INSTALOCKER', icon: Icons.bolt, initiallyOpen: false, children: const [InstalockerSettings()]),
+              SettingsSection(id: 'live', title: 'LIVE GAME', icon: Icons.sensors, initiallyOpen: false, children: [
+                  ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(children: [
+                      InfoSwitch(
+                        icon: Icons.sensors,
+                        title: 'Auto-detect game & party',
+                        info: 'While Live is open, VALOWISH asks Riot every few seconds whether you are in a lobby, agent select or a match. Off: nothing refreshes by itself; pull down to refresh.',
+                        value: StorePrefs.instance.on('live.autoDetect'),
+                        onChanged: (v) => StorePrefs.instance.put('live.autoDetect', v),
+                      ),
+                      InfoSwitch(
+                        icon: Icons.open_in_new,
+                        title: 'Open game automatically',
+                        info: 'When a match starts (agent select), VALOWISH jumps to Live by itself. Only while the app is open and Auto-detect is on.',
+                        value: StorePrefs.instance.on('live.openGame'),
+                        onChanged: (v) => StorePrefs.instance.put('live.openGame', v),
+                      ),
+                      InfoSwitch(
+                        icon: Icons.bar_chart,
+                        title: 'Live match score',
+                        info: "During a match VALOWISH connects to Riot's chat and reads the round score your game shares, live in the Game view. Off: no score and no chat connection for it; friends and chat keep working.",
+                        value: StorePrefs.instance.on('live.score'),
+                        onChanged: (v) => StorePrefs.instance.put('live.score', v),
+                      ),
+                      InfoSwitch(
+                        icon: Icons.trending_up,
+                        title: 'Show peak rank in game details',
+                        info: 'Every player shows their peak rank and its icon next to their current rank, in Live, your party and matches.',
+                        value: StorePrefs.instance.on('live.peakRank'),
+                        onChanged: (v) => StorePrefs.instance.put('live.peakRank', v),
+                      ),
+                      InfoSwitch(
+                        icon: Icons.phone_android,
+                        title: 'Match notification',
+                        info: 'A notification when a match is found (agent select starts) while VALOWISH is open on another tab.',
+                        value: StorePrefs.instance.on('live.notify'),
+                        onChanged: (v) => StorePrefs.instance.put('live.notify', v),
+                      ),
+                  ]))),
+              ]),
+              SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
+                  ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      InfoSwitch(
+                        icon: Icons.shield_outlined,
+                        title: 'Disable risky features',
+                        info: 'Turns off everything that acts in your game for you: picking and locking an agent, the Instalocker, leaving a match, starting or stopping the queue, changing the queue, ready, custom game and The Range. Party code, invites and open/closed stay on. Ranks, players and matches stay visible.',
+                        value: StorePrefs.instance.on('risky.off'),
+                        onChanged: (v) => StorePrefs.instance.put('risky.off', v),
+                      ),
+                      const Muted('Riot does not officially support controlling the game from another device. Use these at your own risk.', size: 10),
+                      const Divider(height: 20),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.devices_other, color: VColors.muted),
+                        title: const Text('Platform', style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text('Which queues and modes Live shows: PC or console', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        trailing: DropdownButton<bool>(
+                          value: StorePrefs.instance.on('platform.console'),
+                          items: const [DropdownMenuItem(value: false, child: Text('PC')), DropdownMenuItem(value: true, child: Text('Console'))],
+                          onChanged: (v) => StorePrefs.instance.put('platform.console', v ?? false),
+                        ),
+                      ),
+                  ]))),
+              ]),
+            ]),
+            page([
+              SettingsSection(id: 'interface', title: 'INTERFACE', icon: Icons.aspect_ratio, initiallyOpen: true, children: [
+                  ListenableBuilder(
+                    listenable: StorePrefs.instance,
+                    builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('GUI SCALE', style: VText.m(10, color: VColors.text)),
+                      const Muted('How big everything is, like Minecraft\'s GUI scale. Auto makes the computer app the size of the phone app.', size: 11),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        for (final o in kUiScales)
+                          ChoiceChip(
+                            label: Text(o.$1 == 'auto' ? 'AUTO' : '${o.$2} · ${(double.parse(o.$1) * 100).round()}%'),
+                            selected: StorePrefs.instance.get<String>('ui.scale') == o.$1,
+                            onSelected: (_) => StorePrefs.instance.put('ui.scale', o.$1),
+                          ),
+                      ]),
+                      const SizedBox(height: 14),
+                      Text('LOADING SCREEN AT LAUNCH', style: VText.m(10, color: VColors.text)),
+                      const SizedBox(height: 6),
+                      for (final o in const [
+                        ('default', 'Default', 'The full VALOWISH loading screen.'),
+                        ('fast', 'Accelerated', 'The same loading screen, the bar moves much faster.'),
+                        ('instant', 'Instant', 'No loading screen: the app opens as soon as it\'s ready.'),
+                      ])
+                        RadioListTile<String>(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          value: o.$1,
+                          groupValue: StorePrefs.instance.get<String>('launch.loading'),
+                          onChanged: (v) => StorePrefs.instance.put('launch.loading', v!),
+                          title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(o.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                      const Muted('Applies the next time you open VALOWISH.', size: 10),
+                    ])),
+                  ),
+              ]),
+              SettingsSection(id: 'reminders', title: 'REMINDERS', icon: Icons.lightbulb_outline, initiallyOpen: false, children: [
+                  Panel(child: Column(children: [
+                    FutureBuilder<SharedPreferences>(
+                      future: SharedPreferences.getInstance(),
+                      builder: (c, snap) {
+                        final p = snap.data;
+                        final until = p?.getInt('valowish_account_note_until') ?? 0;
+                        return StatefulBuilder(builder: (c, set) => SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: until <= DateTime.now().millisecondsSinceEpoch,
+                              onChanged: p == null ? null : (v) async {
+                                await p.setInt('valowish_account_note_until', v ? 0 : 8640000000000000);
+                                set(() {});
+                              },
+                              title: const Text('"No VALOWISH account" note', style: TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: const Text('The note at the top when you aren\'t signed in (shows again after a restart)', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                            ));
+                      },
+                    ),
+                  ])),
+              ]),
+              SettingsSection(id: 'offline', title: 'OFFLINE & STORAGE', icon: Icons.offline_pin_outlined, initiallyOpen: false, children: [
+                  Panel(
+                    padding: EdgeInsets.zero,
+                    child: ListenableBuilder(
+                      listenable: MediaCache.instance,
+                      builder: (context, _) {
+                        final st = MediaCache.instance.stats;
+                        return ListTile(
+                          leading: const Icon(Icons.offline_pin_outlined, color: VColors.red),
+                          title: const Text('Offline & storage', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(st == null ? 'Artwork and demo videos for offline use' : 'Artwork and videos kept on this device: ${formatBytes(st.total)}',
+                              style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openOfflineScreen(context),
+                        );
+                      },
+                    ),
+                  ),
+              ]),
+              SettingsSection(id: 'catalog', title: 'GAME CATALOG', icon: Icons.dataset_outlined, initiallyOpen: false, children: [
+                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${s.catalog.kind('skins').length} skins loaded', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const Muted('From valorant-api.com (unofficial, public). Refreshed automatically every 18 hours.', size: 11),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: s.catalog.isLoading('skins') ? null : () async {
+                        await s.catalog.ensure('skins', force: true);
+                        if (context.mounted) toast(context, s.catalog.error ?? 'Catalog refreshed');
+                      },
+                      child: Text(s.catalog.isLoading('skins') ? 'REFRESHING…' : 'REFRESH NOW'),
+                    ),
+                  ])),
+              ]),
               SettingsSection(id: 'updates', title: 'UPDATES', icon: Icons.system_update_outlined, initiallyOpen: true, children: [
                   Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -425,52 +536,6 @@ class SettingsScreen extends StatelessWidget {
                     Muted('Checks on every launch${s.updater.every == 0 ? ', and every 15 minutes while VALOWISH is open' : ' when it\'s due, and while VALOWISH is open'}.${s.updater.lastChecked == null ? '' : ' Last check: ${_clockOf(s.updater.lastChecked!)}.'}', size: 11),
                   ])),
               ]),
-              SettingsSection(id: 'offline', title: 'OFFLINE & STORAGE', icon: Icons.offline_pin_outlined, initiallyOpen: false, children: [
-                  Panel(
-                    padding: EdgeInsets.zero,
-                    child: ListenableBuilder(
-                      listenable: MediaCache.instance,
-                      builder: (context, _) {
-                        final st = MediaCache.instance.stats;
-                        return ListTile(
-                          leading: const Icon(Icons.offline_pin_outlined, color: VColors.red),
-                          title: const Text('Offline & storage', style: TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text(st == null ? 'Artwork and demo videos for offline use' : 'Artwork and videos kept on this device: ${formatBytes(st.total)}',
-                              style: const TextStyle(fontSize: 11, color: VColors.muted)),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => openOfflineScreen(context),
-                        );
-                      },
-                    ),
-                  ),
-              ]),
-              SettingsSection(id: 'catalog', title: 'GAME CATALOG', icon: Icons.dataset_outlined, initiallyOpen: false, children: [
-                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${s.catalog.kind('skins').length} skins loaded', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const Muted('From valorant-api.com (unofficial, public). Refreshed automatically every 18 hours.', size: 11),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: s.catalog.isLoading('skins') ? null : () async {
-                        await s.catalog.ensure('skins', force: true);
-                        if (context.mounted) toast(context, s.catalog.error ?? 'Catalog refreshed');
-                      },
-                      child: Text(s.catalog.isLoading('skins') ? 'REFRESHING…' : 'REFRESH NOW'),
-                    ),
-                  ])),
-              ]),
-              SettingsSection(id: 'servers', title: 'VALORANT SERVERS', icon: Icons.dns_outlined, initiallyOpen: false, children: [
-                  Panel(
-                    padding: EdgeInsets.zero,
-                    child: ListTile(
-                      leading: const Icon(Icons.dns_outlined, color: VColors.red),
-                      title: const Text('Server status', style: TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: const Text('Riot\'s live issues and maintenance for each region', style: TextStyle(fontSize: 11, color: VColors.muted)),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openServerStatus(context, region: AppScope.of(context).riot.active?.region),
-                    ),
-                  ),
-              ]),
-
             ]),
             page([
               SettingsSection(id: 'about', title: 'ABOUT', icon: Icons.info_outline, initiallyOpen: true, children: [
@@ -509,6 +574,18 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ])),
               ]),
+              SettingsSection(id: 'servers', title: 'VALORANT SERVERS', icon: Icons.dns_outlined, initiallyOpen: false, children: [
+                  Panel(
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(Icons.dns_outlined, color: VColors.red),
+                      title: const Text('Server status', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Riot\'s live issues and maintenance for each region', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openServerStatus(context, region: AppScope.of(context).riot.active?.region),
+                    ),
+                  ),
+              ]),
               SettingsSection(id: 'crashes', title: 'CRASH REPORTS', icon: Icons.bug_report_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(
                     listenable: CrashLog.instance,
@@ -541,6 +618,7 @@ class SettingsScreen extends StatelessWidget {
 
 /// A settings section that folds open and closed (remembered on this device).
 class SettingsSection extends StatefulWidget {
+  static Future<void> preload() async => _SettingsSectionState.prefs ??= await SharedPreferences.getInstance();
   const SettingsSection({super.key, required this.id, required this.title, required this.icon, required this.children, this.initiallyOpen = false});
   final String id, title;
   final IconData icon;
@@ -551,14 +629,18 @@ class SettingsSection extends StatefulWidget {
 }
 
 class _SettingsSectionState extends State<SettingsSection> {
-  late bool open = widget.initiallyOpen;
+  /// Read once at startup, so sections open in their saved state without a jump.
+  static SharedPreferences? prefs;
+  late bool open = prefs?.getBool('settings.open.${widget.id}') ?? widget.initiallyOpen;
 
   @override
   void initState() {
     super.initState();
+    if (prefs != null) return;
     SharedPreferences.getInstance().then((p) {
+      prefs = p;
       final v = p.getBool('settings.open.${widget.id}');
-      if (v != null && mounted) setState(() => open = v);
+      if (v != null && v != open && mounted) setState(() => open = v);
     });
   }
 

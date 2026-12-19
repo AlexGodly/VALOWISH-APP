@@ -141,38 +141,51 @@ Future<void> showProfileSwitcher(BuildContext context) {
                       riot: true),
               ]),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
+            // Three actions on one line, as tiles: add, reorder, copy.
             Row(children: [
-              Expanded(child: OutlinedButton.icon(
-                onPressed: () {
+              for (final b in [
+                (Icons.person_add_alt_1, 'ADD RIOT', 'account', () {
                   Navigator.pop(context);
                   riotSignIn(context, newAccount: true);
-                },
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('RIOT ACCOUNT'),
-              )),
-              const SizedBox(width: 8),
-              Expanded(child: OutlinedButton.icon(
-                onPressed: s.riot.accounts.length < 2
+                }),
+                (Icons.swap_vert, 'REORDER', 'accounts', s.riot.accounts.length < 2
                     ? null
                     : () {
                         Navigator.pop(context);
                         showAccountOrder(context);
-                      },
-                icon: const Icon(Icons.swap_vert, size: 18),
-                label: const Text('ORDER'),
-              )),
-              const SizedBox(width: 8),
-              Expanded(child: OutlinedButton.icon(
-                onPressed: profiles.isEmpty
+                      }),
+                (Icons.copy_all, 'COPY', 'lists', profiles.isEmpty
                     ? null
                     : () {
                         Navigator.pop(context);
                         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CopyProfilesScreen()));
-                      },
-                icon: const Icon(Icons.copy_all, size: 18),
-                label: const Text('COPY'),
-              )),
+                      }),
+              ]) ...[
+                Expanded(
+                  child: Material(
+                    color: VColors.panel,
+                    shape: cutShape(cut: 9, side: const BorderSide(color: VColors.line)),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: b.$4,
+                      child: Opacity(
+                        opacity: b.$4 == null ? 0.4 : 1,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Column(children: [
+                            Icon(b.$1, color: VColors.red, size: 22),
+                            const SizedBox(height: 4),
+                            Text(b.$2, style: VText.d(15, weight: FontWeight.w900, spacing: 1)),
+                            Text(b.$3.toUpperCase(), style: VText.m(8)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (b.$2 != 'COPY') const SizedBox(width: 8),
+              ],
             ]),
           ]),
         );

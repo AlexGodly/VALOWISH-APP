@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 import '../data/store_prefs.dart';
 import '../riot/live_match.dart';
 import '../riot/party.dart';
-import '../riot/riot_profile.dart';
+import '../riot/riot_chat.dart';
 import '../riot/riot_client.dart';
 import 'icons.dart';
 import 'match_screen.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
 import 'friends_screen.dart';
+import 'live_agents.dart';
 import 'live_party.dart';
+import 'profile_tools.dart' show RankPair;
 import 'player_profile.dart' show openPlayerProfile;
 import 'theme.dart';
 import 'widgets.dart';
@@ -31,6 +33,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   /// Party (your lobby) or Game (agent select and in game).
   String? seg;
   Map<String, Map<String, Map>> _loadouts = {};
+  String _preTab = 'agents';
   String _loadoutsFor = '';
 
   @override
@@ -120,29 +123,28 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
               )),
               _StatusBar(tracker: t, expired: a.needsSignIn),
               const SizedBox(height: 10),
-              // Party · Game, like VALORANT's lobby and match.
-              Builder(builder: (context) {
-                final cur = seg ?? (m != null ? 'game' : 'party');
-                return Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(30)),
+              // You: current and peak rank with their icons.
+              if (!a.needsSignIn)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line))),
                   child: Row(children: [
-                    for (final x in const [('party', 'Party'), ('game', 'Game'), ('friends', 'Friends')])
-                      Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(30),
-                          onTap: () => setState(() => seg = x.$1),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(color: cur == x.$1 ? VColors.red : Colors.transparent, borderRadius: BorderRadius.circular(30)),
-                            child: Text(x.$2, style: VText.b(14, weight: FontWeight.w700)),
-                          ),
-                        ),
-                      ),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('YOU', style: VText.m(9)),
+                        Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
+                      ]),
+                    ),
+                    RankPair(puuid: a.puuid, size: 30),
                   ]),
-                );
-              }),
+                ),
+              // Party · Game, like VALORANT's lobby and match.
+              CutTabs(
+                tabs: const [('party', 'Party'), ('game', 'Game'), ('friends', 'Friends')],
+                value: seg ?? (m != null ? 'game' : 'party'),
+                onChanged: (v) => setState(() => seg = v),
+              ),
               const SizedBox(height: 12),
               if ((seg ?? (m != null ? 'game' : 'party')) == 'party' && !a.needsSignIn)
                 LivePartyView(visible: widget.visible && _foreground)
@@ -199,6 +201,36 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     return [
       _MapBanner(name: map?.name ?? 'Map', image: map?.extra.isNotEmpty == true ? map!.extra : (map?.icon ?? ''), queue: queueName(m.queue), phase: m.phase),
       const SizedBox(height: 10),
+      // Live round score from your own status in Riot chat (Settings → Live).
+      if (m.phase == LivePhase.ingame && StorePrefs.instance.on('live.score'))
+        ListenableBuilder(
+          listenable: RiotChat.instance,
+          builder: (context, _) {
+            final v = RiotChat.instance.selfValorant;
+            final sc = '${presenceField(v, 'sessionLoopState') ?? ''}' == 'INGAME' ? scoreOf(v) : null;
+            if (sc == null) {
+              if (!RiotChat.instance.connected && !RiotChat.instance.connecting) RiotChat.instance.connect(s.riot.client, s.riot.active!);
+              return const SizedBox.shrink();
+            }
+            final ahead = sc.$1 > sc.$2, behind = sc.$1 < sc.$2;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: BorderSide(color: ahead ? VColors.green : behind ? VColors.red : VColors.line))),
+                child: Row(children: [
+                  Text('LIVE SCORE', style: VText.m(10)),
+                  const Spacer(),
+                  Text('${sc.$1}', style: VText.d(30, weight: FontWeight.w900, color: VColors.green)),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('–', style: VText.d(26, color: VColors.muted))),
+                  Text('${sc.$2}', style: VText.d(30, weight: FontWeight.w900, color: VColors.red)),
+                  const Spacer(),
+                  Text('ROUND ${sc.$1 + sc.$2 + 1}', style: VText.m(10)),
+                ]),
+              ),
+            );
+          },
+        ),
       if (t.analysing || t.status != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -208,7 +240,16 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             Expanded(child: Text((t.status ?? '').toUpperCase(), style: VText.m(10, color: VColors.text))),
           ]),
         ),
-      for (final team in teams) ...[
+      // Agent select: the game's agent grid (tap to hover, hold to lock) or your team.
+      if (m.phase == LivePhase.pregame) ...[
+        CutTabs(tabs: const [('agents', 'Agents'), ('team', 'Your team')], value: _preTab, onChanged: (v) => setState(() => _preTab = v)),
+        const SizedBox(height: 10),
+      ],
+      if (m.phase == LivePhase.pregame && _preTab == 'agents')
+        AgentSelectGrid(matchId: m.id, current: m.player(me)?.agent ?? '', locked: m.player(me)?.locked ?? false),
+      if (m.phase == LivePhase.pregame && _preTab == 'agents') const SizedBox(height: 14),
+      for (final team in teams)
+        if (!(m.phase == LivePhase.pregame && _preTab == 'agents')) ...[
         _TeamHeader(mine: team == mine, players: m.players.where((p) => p.team == team).length),
         const SizedBox(height: 6),
         for (final p in m.players.where((p) => p.team == team)) ...[
@@ -397,7 +438,6 @@ class _PlayerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final agent = s.content.named('agents', player.agent);
-    final rank = s.content.rank(player.tier);
     final hidden = player.incognito && !ownParty;
     final name = me
         ? 'YOU'
@@ -449,43 +489,11 @@ class _PlayerRow extends StatelessWidget {
               Text(g.exact ? 'EXACT' : 'LIKELY · ${g.together}/${g.shared} GAMES', style: VText.m(8.5)),
             ]),
           ),
-        SizedBox(
-          width: 52,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            SizedBox(width: 30, height: 30, child: rank == null || rank.icon.isEmpty || player.tier < 3
-                ? const SizedBox.shrink()
-                : webImage(rank.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-            Text(player.tier < 3 ? 'UNRANKED' : (rank?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
-                style: VText.m(7.5, spacing: 0.6, color: rank == null ? VColors.muted : Color(rank.color))),
-            if (StorePrefs.instance.on('live.peakRank') && !hidden) _Peak(puuid: player.puuid),
-          ]),
-        ),
+        // Current and peak rank with their icons, always (looked up for everyone).
+        if (!hidden || me) RankPair(puuid: player.puuid, fallbackTier: player.tier, size: 26, peak: StorePrefs.instance.on('live.peakRank')),
         const SizedBox(width: 6),
       ]),
     ));
-  }
-}
-
-/// Peak rank under the current one (Settings → Live → Show peak rank).
-class _Peak extends StatelessWidget {
-  const _Peak({required this.puuid});
-  final String puuid;
-  static final Map<String, Future<int>> _cache = {};
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final a = s.riot.active;
-    if (a == null) return const SizedBox.shrink();
-    final f = _cache.putIfAbsent(puuid, () => ProfileApi(s.riot.client).rankProfile(a, puuid: puuid).then((r) => r.peakTier).catchError((_) => 0));
-    return FutureBuilder<int>(
-      future: f,
-      builder: (context, snap) {
-        final t = snap.data ?? 0;
-        if (t < 3) return const SizedBox.shrink();
-        final r = s.content.rank(t);
-        return Text('PEAK ${(r?.name ?? '').toUpperCase()}', maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: VText.m(6.5, color: VColors.muted));
-      },
-    );
   }
 }
 

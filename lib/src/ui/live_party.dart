@@ -7,19 +7,18 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/store_prefs.dart';
+import '../data/queues.dart';
 import '../riot/party.dart';
 import '../riot/riot_chat.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
-import 'match_screen.dart' show queueName;
 import 'friends_screen.dart' show presenceColor;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
-import 'profile_tools.dart' show RankBadge, rankName;
+import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
 
-const kQueueChoices = ['unrated', 'competitive', 'swiftplay', 'spikerush', 'deathmatch', 'ggteam', 'hurm', 'premier'];
 
 class LivePartyView extends StatefulWidget {
   const LivePartyView({super.key, required this.visible});
@@ -95,9 +94,10 @@ class _LivePartyViewState extends State<LivePartyView> {
     }
   }
 
-  Future<void> _act(String what, Future<void> Function(PartyApi api, RiotAccount a, Party p) f) async {
+  Future<void> _act(String what, Future<void> Function(PartyApi api, RiotAccount a, Party p) f, {bool risky = true}) async {
     final s = AppScope.of(context);
-    if (StorePrefs.instance.on('risky.off')) {
+    // Party code, joining with a code, invites and open/closed don't touch your game: never blocked.
+    if (risky && StorePrefs.instance.on('risky.off')) {
       toast(context, '$what is a risky feature. Turn off "Disable risky features" in Settings → Live to use it.');
       return;
     }
@@ -147,14 +147,14 @@ class _LivePartyViewState extends State<LivePartyView> {
           child: Row(children: [
             const Icon(Icons.shield_outlined, color: VColors.amber),
             const SizedBox(width: 8),
-            Expanded(child: Text('Risky features are off: you can see your party, but queue, ready, privacy and invites need "Disable risky features" turned off in Settings → Live.', style: VText.b(12))),
+            Expanded(child: Text('Risky features are off: party code, invites and privacy work, but queue, ready, custom game and The Range need "Disable risky features" turned off in Settings → Live.', style: VText.b(12))),
           ]),
         ),
       const SizedBox(height: 8),
       Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text(_title(queueName(p.queue)), style: VText.d(24, weight: FontWeight.w900))),
+            Expanded(child: Text(p.queue.isEmpty ? 'Lobby' : Queues.instance.name(p.queue), style: VText.d(24, weight: FontWeight.w900))),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: VColors.red),
               onPressed: busy ? null : () => _act('Leaving the party', (api, a, p) => api.leave(a, p)),
@@ -166,7 +166,7 @@ class _LivePartyViewState extends State<LivePartyView> {
           SizedBox(
             height: 50,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: p.matchmaking ? VColors.panel2 : VColors.red, shape: const StadiumBorder()),
+              style: FilledButton.styleFrom(backgroundColor: p.matchmaking ? VColors.panel2 : VColors.red, shape: cutShape(cut: 10) as OutlinedBorder),
               onPressed: busy || !owner ? null : () => p.matchmaking ? _act('Leaving the queue', (api, a, p) => api.stopQueue(a, p)) : _act('Starting the queue', (api, a, p) => api.startQueue(a, p)),
               icon: Icon(p.matchmaking ? Icons.stop_circle_outlined : Icons.play_circle_outline),
               label: Text(p.matchmaking ? 'LEAVE QUEUE · ${mmss(waited)}' : owner ? 'START QUEUE' : 'THE LEADER STARTS THE QUEUE', style: VText.b(15, weight: FontWeight.w800)),
@@ -192,15 +192,12 @@ class _LivePartyViewState extends State<LivePartyView> {
                   Container(
                     margin: const EdgeInsets.only(left: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 5),
-                    decoration: BoxDecoration(color: VColors.red, borderRadius: BorderRadius.circular(8)),
+                    decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 8)),
                     child: Text('YOU', style: VText.m(8, color: Colors.white, spacing: 0.5)),
                   ),
               ]),
               subtitle: Text('Level ${m.level}${m.ping > 0 ? ' · ${m.ping} ms' : ''} · ${m.ready ? 'Ready' : 'Not ready'}', style: VText.b(12, color: VColors.muted)),
-              trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                RankBadge(tier: m.tier, size: 24, label: false),
-                Text(rankName(s, m.tier), style: VText.b(10, color: VColors.muted)),
-              ]),
+              trailing: RankPair(puuid: m.puuid, fallbackTier: m.tier, size: 24),
             ),
           if (mine != null)
             SwitchListTile(
@@ -219,12 +216,11 @@ class _LivePartyViewState extends State<LivePartyView> {
           ListTile(
             leading: const Icon(Icons.sports_esports_outlined),
             title: const Text('Queue'),
-            trailing: DropdownButton<String>(
-              value: p.queue.isEmpty ? null : p.queue,
-              hint: const Text('—'),
-              items: [for (final q in {...(p.eligibleQueues.isEmpty ? kQueueChoices : p.eligibleQueues), if (p.queue.isNotEmpty) p.queue}) DropdownMenuItem(value: q, child: Text(_title(queueName(q))))],
-              onChanged: busy || !owner || p.matchmaking ? null : (v) => v == null ? null : _act('Changing the queue', (api, a, p) => api.setQueue(a, p, v)),
-            ),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(Queues.instance.name(p.queue), style: VText.b(13, weight: FontWeight.w700)),
+              const Icon(Icons.unfold_more, size: 18, color: VColors.muted),
+            ]),
+            onTap: busy || !owner || p.matchmaking ? null : () => _pickQueue(p),
           ),
           ListTile(
             leading: const Icon(Icons.lock_outline),
@@ -232,13 +228,22 @@ class _LivePartyViewState extends State<LivePartyView> {
             trailing: DropdownButton<bool>(
               value: p.open,
               items: const [DropdownMenuItem(value: false, child: Text('Closed')), DropdownMenuItem(value: true, child: Text('Open'))],
-              onChanged: busy || !owner ? null : (v) => v == null ? null : _act('Changing the privacy', (api, a, p) => api.setOpen(a, p, v)),
+              onChanged: busy || !owner ? null : (v) => v == null ? null : _act('Changing the privacy', (api, a, p) => api.setOpen(a, p, v), risky: false),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.gps_fixed),
+            title: const Text('The Range'),
+            subtitle: const Text('Start The Range on your PC'),
+            trailing: TextButton(
+              onPressed: busy || p.matchmaking ? null : () => _act('The Range', (api, a, p) => api.startRange(a)),
+              child: const Text('START'),
             ),
           ),
           ListTile(
             leading: const Icon(Icons.tune),
             title: const Text('Custom game'),
-            subtitle: const Text('Turn the lobby into a custom game (The Range needs the game itself)'),
+            subtitle: const Text('Turn the lobby into a custom game'),
             trailing: TextButton(
               onPressed: busy || !owner ? null : () => p.custom ? _act('Leaving custom game', (api, a, p) => api.leaveCustom(a, p, 'unrated')) : _act('Custom game', (api, a, p) => api.customGame(a, p)),
               child: Text(p.custom ? 'LEAVE' : 'START'),
@@ -268,7 +273,7 @@ class _LivePartyViewState extends State<LivePartyView> {
                   return Container(
                     width: 130,
                     padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: VColors.line)),
+                    decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: BorderSide(color: VColors.line))),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
                       Text(f.status, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, color: presenceColor(f))),
@@ -278,7 +283,7 @@ class _LivePartyViewState extends State<LivePartyView> {
                         width: double.infinity,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                          onPressed: busy ? null : () => _act('Inviting', (api, a, p) => api.invite(a, p, f.name, f.tag)),
+                          onPressed: busy ? null : () => _act('Inviting', (api, a, p) => api.invite(a, p, f.name, f.tag), risky: false),
                           child: const Text('INVITE'),
                         ),
                       ),
@@ -310,9 +315,9 @@ class _LivePartyViewState extends State<LivePartyView> {
                   icon: const Icon(Icons.ios_share, size: 16),
                   label: const Text('SHARE'),
                 ),
-                FilledButton(onPressed: busy ? null : () => _act('Revoking the code', (api, a, p) => api.revokeCode(a, p)), child: const Text('REVOKE')),
+                FilledButton(onPressed: busy ? null : () => _act('Revoking the code', (api, a, p) => api.revokeCode(a, p), risky: false), child: const Text('REVOKE')),
               ] else
-                FilledButton(onPressed: busy ? null : () => _act('Making a code', (api, a, p) => api.makeCode(a, p)), child: const Text('MAKE CODE')),
+                FilledButton(onPressed: busy ? null : () => _act('Making a code', (api, a, p) => api.makeCode(a, p), risky: false), child: const Text('MAKE CODE')),
             ]),
           ),
           ListTile(
@@ -321,7 +326,7 @@ class _LivePartyViewState extends State<LivePartyView> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
               final code = await askText(context, title: 'JOIN WITH CODE', hint: 'Party code');
-              if (code != null && code.trim().isNotEmpty) await _act('Joining a party', (api, a, p) => api.joinByCode(a, code));
+              if (code != null && code.trim().isNotEmpty) await _act('Joining a party', (api, a, p) => api.joinByCode(a, code), risky: false);
             },
           ),
           ListTile(
@@ -332,7 +337,7 @@ class _LivePartyViewState extends State<LivePartyView> {
               final id = await askText(context, title: 'INVITE PLAYER', hint: 'Name#TAG');
               if (id == null || !id.contains('#')) return;
               final i = id.lastIndexOf('#');
-              await _act('Inviting', (api, a, p) => api.invite(a, p, id.substring(0, i).trim(), id.substring(i + 1).trim()));
+              await _act('Inviting', (api, a, p) => api.invite(a, p, id.substring(0, i).trim(), id.substring(i + 1).trim()), risky: false);
               if (mounted) toast(context, 'Invite sent to $id');
             },
           ),
@@ -341,5 +346,63 @@ class _LivePartyViewState extends State<LivePartyView> {
     ]);
   }
 
-  static String _title(String s) => s.isEmpty ? 'Lobby' : s[0] + s.substring(1).toLowerCase();
+  /// The play menu, like the game: Core, Limited time, Warm up, Arcade, Custom.
+  Future<void> _pickQueue(Party p) async {
+    final s = AppScope.of(context);
+    final a = s.riot.active!;
+    final all = await PartyApi(s.riot.client).enabledQueues(a).catchError((_) => <String>[]);
+    // PC or console queues (Settings → Live → Platform).
+    final console = StorePrefs.instance.on('platform.console');
+    final ids = {...all, ...p.eligibleQueues, if (p.queue.isNotEmpty) p.queue}.where((q) => q.startsWith('console_') == console && q != 'custom' && q != 'console_custom').toList();
+    if (!mounted) return;
+    const order = ['CORE', 'LIMITED TIME', 'WARM UP', 'ARCADE'];
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.8),
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), shrinkWrap: true, children: [
+            for (final g in order)
+              if (ids.any((q) => Queues.instance.group(q) == g)) ...[
+                Padding(padding: const EdgeInsets.fromLTRB(0, 10, 0, 6), child: Text(g, style: VText.d(22, weight: FontWeight.w900))),
+                for (final q in ids.where((q) => Queues.instance.group(q) == g).toList()
+                  ..sort((x, y) => (Queues.core.indexOf(x.replaceFirst('console_', '')) < 0 ? 99 : Queues.core.indexOf(x.replaceFirst('console_', ''))).compareTo(Queues.core.indexOf(y.replaceFirst('console_', '')) < 0 ? 99 : Queues.core.indexOf(y.replaceFirst('console_', '')))))
+                  Builder(builder: (c) {
+                    final can = p.eligibleQueues.isEmpty || p.eligibleQueues.contains(q);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Material(
+                        color: q == p.queue ? VColors.red.withValues(alpha: 0.18) : VColors.panel2,
+                        shape: cutShape(cut: 6, side: BorderSide(color: q == p.queue ? VColors.red : Colors.transparent)),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          dense: true,
+                          enabled: can,
+                          title: Text(Queues.instance.name(q).toUpperCase(), style: VText.b(13, weight: FontWeight.w800, color: can ? VColors.text : VColors.muted)),
+                          trailing: q == p.queue ? const Icon(Icons.check, color: VColors.text) : (can ? null : const Icon(Icons.lock, size: 16, color: VColors.muted)),
+                          onTap: () => Navigator.pop(c, q),
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            Padding(padding: const EdgeInsets.fromLTRB(0, 10, 0, 6), child: Text('CUSTOM', style: VText.d(22, weight: FontWeight.w900))),
+            Material(
+              color: VColors.panel2,
+              shape: cutShape(cut: 6),
+              child: ListTile(dense: true, title: Text('CUSTOM GAME', style: VText.b(13, weight: FontWeight.w800)), onTap: () => Navigator.pop(c, 'custom')),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (pick == null || pick == p.queue) return;
+    if (pick == 'custom') {
+      await _act('Custom game', (api, a, p) => api.customGame(a, p));
+    } else {
+      await _act('Changing the queue', (api, a, p) => api.setQueue(a, p, pick));
+    }
+  }
+
 }

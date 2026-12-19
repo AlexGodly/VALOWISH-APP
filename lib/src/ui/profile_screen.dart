@@ -15,6 +15,7 @@ import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
+import 'player_profile.dart' show openPlayerProfile;
 import 'share_profile_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -93,6 +94,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(tooltip: 'Share profile', icon: const Icon(Icons.ios_share, color: VColors.muted), onPressed: () => openShareProfile(context)),
+            if (riotLive(s))
+              IconButton(
+                tooltip: 'My player profile and tracker.gg',
+                icon: const Icon(Icons.person_search_outlined, color: VColors.muted),
+                onPressed: () {
+                  final a = s.riot.active!;
+                  final i = a.riotId.lastIndexOf('#');
+                  openPlayerProfile(context, puuid: a.puuid, name: i < 0 ? a.riotId : a.riotId.substring(0, i), tag: i < 0 ? '' : a.riotId.substring(i + 1));
+                },
+              ),
             IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {
               final v = await askText(context, title: 'YOUR NAME', initial: d.name);
               if (v != null) d.setName(v);
@@ -160,7 +171,8 @@ class _PurchasesViewState extends State<PurchasesView> {
     // One list, newest first. A purchase you recorded that Riot also showed is listed once.
     final rows = <({DateTime date, Map<String, dynamic> r, bool fromRiot})>[];
     for (final r in recorded) {
-      rows.add((date: DateTime.tryParse('${r['date']}') ?? DateTime(2000), r: r, fromRiot: false));
+      // Purchases VALOWISH saw on your Riot account are saved (and synced) with ids starting "riot-".
+      rows.add((date: DateTime.tryParse('${r['date']}') ?? DateTime(2000), r: r, fromRiot: '${r['id']}'.startsWith('riot-')));
     }
     for (final r in detected) {
       final dt = DateTime.tryParse('${r['date']}') ?? DateTime(2000);
@@ -175,7 +187,7 @@ class _PurchasesViewState extends State<PurchasesView> {
       final it = s.catalog.item('${x.r['itemId']}');
       if (store != 'all' && purchaseStoreOf(x.r, it) != store) return false;
       if (source == 'riot' && !x.fromRiot) return false;
-      if (source == 'recorded' && (x.fromRiot || x.r['logged'] == true)) return false;
+      if (source == 'recorded' && (x.fromRiot || (x.r['logged'] == true && !'${x.r['id']}'.startsWith('riot-')))) return false;
       if (source == 'logged' && x.r['logged'] != true) return false;
       if (kinds.isNotEmpty && !kinds.contains(it.kind)) return false;
       if (editions.isNotEmpty && !editions.contains(it.editionInfo?.name ?? '')) return false;

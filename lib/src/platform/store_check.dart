@@ -5,12 +5,16 @@
 //  * While VALOWISH is open (every platform): a timer at 00:01 UTC.
 //  * Android, in the background: a periodic job (Workmanager) every few hours
 //    that checks once per store day, even when the app is closed.
+
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../data/app_data.dart';
@@ -18,7 +22,9 @@ import '../data/catalog.dart';
 import '../data/patch_notes.dart';
 import '../data/prices.dart';
 import '../data/shop_history.dart';
+import '../riot/mailbox.dart';
 import '../riot/riot_accounts.dart';
+import '../riot/riot_client.dart';
 import 'alerts.dart';
 import 'notifications.dart';
 
@@ -33,10 +39,18 @@ Future<bool> runStoreCheck(AppData data, Catalog catalog, RiotAccounts riot, {bo
   try {
     await PatchNotes.instance.load();
   } catch (_) {}
+  // VALOWISH news & announcements (rare; only while that notification is on).
+  try {
+    await checkNews();
+  } catch (_) {}
   if (riot.accounts.isEmpty) return false;
   final a = riot.byId(data.profileId) ?? riot.active;
   if (a == null || a.needsSignIn) return false;
   if (riot.active?.puuid != a.puuid) await riot.switchTo(a.puuid);
+  // New Riot Messages in your mailbox.
+  try {
+    await checkMailbox(riot, a);
+  } catch (_) {}
   await AccountAlerts.instance.load();
   await AccountAlerts.instance.remind(riot);
   await ShopHistory.instance.load(a.puuid);
@@ -109,5 +123,35 @@ Future<void> setupBackgroundStoreCheck({required bool on}) async {
     }
   } catch (e) {
     debugPrint('Background store check unavailable: $e');
+  }
+}
+
+/// Notifies once per new Riot Messages mail (Settings → Notifications → Mailbox).
+Future<void> checkMailbox(RiotAccounts riot, RiotAccount a) async {
+  final n = AppNotifications.instance;
+  if (!n.isOn('mailbox')) return;
+  final p = await SharedPreferences.getInstance();
+  final key = 'mail.seen.${a.puuid}';
+  final seen = p.getStringList(key);
+  final mails = await MailboxApi(riot.client).mails(a);
+  final fresh = [for (final m in mails) if (m.isNew && !(seen ?? const []).contains(m.id)) m];
+  await p.setStringList(key, [for (final m in mails) m.id]);
+  if (seen == null || fresh.isEmpty) return; // first check: just remember what's there
+  await n.show('mailbox', fresh.length == 1 ? fresh.first.title : '${fresh.length} new Riot Messages', fresh.length == 1 ? fresh.first.body : 'Open Live → Friends → Riot Messages in VALOWISH.');
+}
+
+/// VALOWISH news & announcements, published with the website (data/news.json).
+Future<void> checkNews() async {
+  final n = AppNotifications.instance;
+  if (!n.isOn('news')) return;
+  final r = await http.get(Uri.parse('https://alexgodly.github.io/VALOWISH/data/news.json')).timeout(const Duration(seconds: 15));
+  if (r.statusCode != 200) return;
+  final list = (jsonDecode(r.body) as List? ?? const []).whereType<Map>().toList();
+  final p = await SharedPreferences.getInstance();
+  final seen = p.getStringList('news.seen');
+  await p.setStringList('news.seen', [for (final x in list) '${x['id']}']);
+  if (seen == null) return;
+  for (final x in list.where((x) => !seen.contains('${x['id']}')).take(2)) {
+    await n.show('news', '${x['title'] ?? 'VALOWISH'}', '${x['body'] ?? ''}');
   }
 }

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../riot/riot_chat.dart';
+import 'mailbox_screen.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'theme.dart';
 import 'widgets.dart';
@@ -61,6 +62,19 @@ class _FriendsViewState extends State<FriendsView> {
         final online = all.where((f) => f.online).toList(), offline = all.where((f) => !f.online).toList();
         final req = c.requests;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Material(
+            color: VColors.panel,
+            shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: const Icon(Icons.mail_outline, color: VColors.red),
+              title: Text('Riot Messages', style: VText.b(14, weight: FontWeight.w800)),
+              subtitle: Text('Report feedback and notices from Riot', style: VText.b(11, color: VColors.muted)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MailboxScreen())),
+            ),
+          ),
+          const SizedBox(height: 12),
           TextField(
             onChanged: (v) => setState(() => q = v),
             decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search friends', isDense: true),
@@ -138,7 +152,7 @@ class _FriendList extends StatelessWidget {
           ListTile(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(friend: f))),
             leading: Stack(clipBehavior: Clip.none, children: [
-              CircleAvatar(backgroundColor: VColors.panel2, child: Text(f.name.isEmpty ? '?' : f.name[0].toUpperCase(), style: VText.d(18, weight: FontWeight.w900))),
+              Container(width: 40, height: 40, alignment: Alignment.center, decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 8)), child: Text(f.name.isEmpty ? '?' : f.name[0].toUpperCase(), style: VText.d(18, weight: FontWeight.w900))),
               Positioned(
                 right: -1,
                 bottom: -1,
@@ -159,7 +173,7 @@ class _FriendList extends StatelessWidget {
               if ((c.unread[f.puuid] ?? 0) > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(color: VColors.red, borderRadius: BorderRadius.circular(10)),
+                  decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 10)),
                   child: Text('${c.unread[f.puuid]}', style: VText.b(11, weight: FontWeight.w800, color: Colors.white)),
                 ),
               IconButton(
@@ -237,7 +251,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
                       margin: const EdgeInsets.symmetric(vertical: 3),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(color: m.mine ? VColors.red : VColors.panel2, borderRadius: BorderRadius.circular(14)),
+                      decoration: ShapeDecoration(color: m.mine ? VColors.red : VColors.panel2, shape: cutShape(cut: 10)),
                       child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
                         SelectableText(m.body, style: VText.b(14, color: Colors.white)),
                         const SizedBox(height: 2),

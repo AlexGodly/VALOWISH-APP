@@ -28,25 +28,45 @@ class RiotFriend {
   bool get outgoing => subscription == 'pending_out';
 
   /// MENUS / PREGAME / INGAME, or ''.
-  String get loop => '${valorant?['sessionLoopState'] ?? (valorant?['matchPresenceData'] as Map?)?['sessionLoopState'] ?? ''}';
+  String get loop => '${presenceField(valorant, 'sessionLoopState') ?? ''}';
   String get status {
     if (!online) return 'Offline';
     if (valorant == null) return otherGame.isNotEmpty ? 'Playing $otherGame' : (onMobile ? 'On mobile' : 'Online');
     final v = valorant!;
-    final party = (v['partySize'] as num?)?.toInt() ?? ((v['partyPresenceData'] as Map?)?['partySize'] as num?)?.toInt() ?? 1;
+    final party = (presenceField(v, 'partySize') as num?)?.toInt() ?? 1;
     final ps = party > 1 ? ' · party of $party' : '';
-    final q = '${v['queueId'] ?? (v['queueId'] ?? '')}';
+    final q = '${presenceField(v, 'queueId') ?? ''}';
+    final qn = q.isEmpty ? '' : ' · ${q[0].toUpperCase()}${q.substring(1)}';
     switch (loop) {
       case 'INGAME':
-        final a = v['partyOwnerMatchScoreAllyTeam'], b = v['partyOwnerMatchScoreEnemyTeam'];
-        return 'In game${q.isNotEmpty ? ' · $q' : ''}${a != null && b != null ? ' · $a–$b' : ''}$ps';
+        final sc = scoreOf(v);
+        return 'In game$qn${sc == null ? '' : ' · ${sc.$1}–${sc.$2}'}$ps';
       case 'PREGAME':
-        return 'Agent select$ps';
+        return 'Agent select$qn$ps';
       default:
-        final mm = '${v['partyState'] ?? ''}' == 'MATCHMAKING';
-        return mm ? 'In queue$ps' : 'In menus$ps';
+        final mm = '${presenceField(v, 'partyState') ?? ''}' == 'MATCHMAKING';
+        return mm ? 'In queue$qn$ps' : 'In menus$ps';
     }
   }
+
+}
+
+/// A field from a VALORANT presence, old flat shape or the newer nested one.
+dynamic presenceField(Map? v, String key) {
+  if (v == null) return null;
+  if (v[key] != null) return v[key];
+  for (final k in const ['matchPresenceData', 'partyPresenceData', 'playerPresenceData', 'premierPresenceData']) {
+    final m = v[k];
+    if (m is Map && m[key] != null) return m[key];
+  }
+  return null;
+}
+
+/// The live round score (your team, enemy team) from a presence, if Riot shares it.
+(int, int)? scoreOf(Map? v) {
+  final a = presenceField(v, 'partyOwnerMatchScoreAllyTeam'), b = presenceField(v, 'partyOwnerMatchScoreEnemyTeam');
+  if (a is! num || b is! num) return null;
+  return (a.toInt(), b.toInt());
 }
 
 class RiotMessage {
@@ -329,9 +349,25 @@ class RiotChat extends ChangeNotifier {
     if (!push) notifyListeners();
   }
 
+  /// Your own VALORANT presence (from the game on your PC): the live score.
+  Map? selfValorant;
+
   void _presence(XmlElement e) {
     final from = e.getAttribute('from') ?? '';
     final puuid = from.split('@').first;
+    if (puuid == _acc?.puuid) {
+      final p = e.findElements('games').firstOrNull?.findElements('valorant').firstOrNull?.findElements('p').firstOrNull?.innerText ?? '';
+      if (p.isNotEmpty) {
+        try {
+          selfValorant = jsonDecode(utf8.decode(base64.decode(base64.normalize(p)))) as Map;
+          notifyListeners();
+        } catch (_) {}
+      } else if (e.getAttribute('type') == 'unavailable') {
+        selfValorant = null;
+        notifyListeners();
+      }
+      return;
+    }
     final f = friends[puuid];
     if (f == null) return;
     if (e.getAttribute('type') == 'unavailable') {

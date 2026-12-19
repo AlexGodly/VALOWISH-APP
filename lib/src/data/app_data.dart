@@ -184,6 +184,56 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// Purchases VALOWISH saw on a Riot account, saved with that Riot profile so
+  /// they sync to the website and your other devices. Returns how many were new.
+  int importRiotPurchases(String puuid, List<Map<String, dynamic>> detected, String Function(String id) nameOf) {
+    final rp = root['riotProfiles'];
+    if (rp is! Map || rp[puuid] is! Map) return 0;
+    final prof = rp[puuid] as Map;
+    if (prof['data'] is! Map) return 0;
+    final data = prof['data'] as Map;
+    final list = data['purchases'] is List ? data['purchases'] as List : <dynamic>[];
+    final ids = {for (final r in list.whereType<Map>()) '${r['id']}'};
+    var n = 0;
+    for (final x in detected.reversed) {
+      final itemId = '${x['itemId'] ?? ''}';
+      if (itemId.isEmpty) continue;
+      final key = 'riot-${(itemId.startsWith('battlepass:') ? itemId.split(':').take(2).join(':') : itemId).hashCode.toUnsigned(32).toRadixString(36)}-${'${x['date']}'.hashCode.toUnsigned(32).toRadixString(36)}';
+      if (ids.contains(key)) continue;
+      final dt = DateTime.tryParse('${x['date']}') ?? DateTime.now();
+      // Already logged by hand around then: keep yours.
+      final base = itemId.startsWith('battlepass:') ? itemId.split(':').take(2).join(':') : itemId;
+      final dup = list.whereType<Map>().any((r) {
+        final rid = '${r['itemId'] ?? ''}';
+        final same = rid == itemId || (rid.startsWith('battlepass:') && rid.split(':').take(2).join(':') == base);
+        return same && ((DateTime.tryParse('${r['date']}') ?? DateTime(2000)).difference(dt).inDays.abs() <= 2);
+      });
+      if (dup) continue;
+      final from = '${x['from'] ?? ''}';
+      final source = switch (from) {
+        'Daily Store' => 'daily',
+        'Night Market' => 'night',
+        'Accessory Store' => 'accessories',
+        'Bundle' => 'bundle',
+        'Battle Pass' => 'battlepass',
+        _ => '',
+      };
+      list.insert(0, {
+        'id': key, 'itemId': itemId, 'name': '${x['name'] ?? nameOf(itemId)}', 'price': (x['price'] as num?) ?? 0,
+        'date': dt.toUtc().toIso8601String(), 'storeDate': '', 'prev': null, 'logged': true,
+        if (x['currency'] == 'kc') 'currency': 'kc',
+        if (source.isNotEmpty) 'source': source,
+      });
+      ids.add(key);
+      n++;
+    }
+    if (n > 0) {
+      data['purchases'] = list;
+      save();
+    }
+    return n;
+  }
+
   Map<String, dynamic> profileData(String id) {
     if (id.isEmpty) return root;
     return asMap(asMap(riotProfiles[id])['data']);
