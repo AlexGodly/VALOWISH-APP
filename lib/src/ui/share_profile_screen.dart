@@ -82,23 +82,41 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
                   size: 12),
               if (on && id.isNotEmpty) ...[
                 const SizedBox(height: 12),
+                // Link: your VALOWISH username or a random code.
+                Row(children: [
+                  for (final x in [(false, 'RANDOM CODE'), (true, 'MY USERNAME')])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6, bottom: 8),
+                      child: CutChip(
+                        label: x.$2,
+                        selected: (sh['byName'] == true) == x.$1,
+                        onTap: () {
+                          if (x.$1 && s.cloud.username.isEmpty) {
+                            toast(context, 'Set a VALOWISH username first (Settings → Account).');
+                            return;
+                          }
+                          setShare(s, byName: x.$1);
+                        },
+                      ),
+                    ),
+                ]),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 10)),
-                  child: SelectableText(shareUrl(id), style: VText.b(13, weight: FontWeight.w700)),
+                  child: SelectableText(shareLink(s), style: VText.b(13, weight: FontWeight.w700)),
                 ),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  FilledButton.icon(onPressed: () => Share.share('My VALORANT profile on VALOWISH: ${shareUrl(id)}'), icon: const Icon(Icons.ios_share, size: 16), label: const Text('SHARE')),
+                  FilledButton.icon(onPressed: () => Share.share('My VALORANT profile on VALOWISH: ${shareLink(s)}'), icon: const Icon(Icons.ios_share, size: 16), label: const Text('SHARE')),
                   OutlinedButton.icon(
                     onPressed: () {
-                      Clipboard.setData(ClipboardData(text: shareUrl(id)));
+                      Clipboard.setData(ClipboardData(text: shareLink(s)));
                       toast(context, 'Link copied');
                     },
                     icon: const Icon(Icons.copy, size: 16),
                     label: const Text('COPY'),
                   ),
-                  OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(shareUrl(id)), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN')),
+                  OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(shareLink(s)), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN')),
                   TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: VColors.red),
                     onPressed: () async {
@@ -143,7 +161,7 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
                 for (final x in g.$2)
                   SwitchListTile(
                     dense: true,
-                    value: sec[x.$1] == true,
+                    value: shareSection(sec, x.$1),
                     onChanged: !signedIn ? null : (v) => setShare(s, section: x.$1, sectionOn: v),
                     title: Text(x.$2, style: VText.b(14, weight: FontWeight.w700)),
                     subtitle: x.$3.isEmpty ? null : Text(x.$3, style: VText.b(11, color: VColors.muted)),
@@ -151,25 +169,38 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
               ]),
             ),
           ],
-          Padding(padding: const EdgeInsets.fromLTRB(2, 14, 0, 6), child: Text('ACCOUNTS ON THE PAGE', style: VText.m(10))),
-          Panel(
-            padding: EdgeInsets.zero,
-            child: Column(children: [
-              SwitchListTile(
-                dense: true,
-                value: accOn[''] != false,
-                onChanged: !signedIn ? null : (v) => setShare(s, account: '', accountOn: v),
-                title: Text('VALOWISH profile', style: VText.b(14, weight: FontWeight.w700)),
+          Padding(padding: const EdgeInsets.fromLTRB(2, 14, 0, 6), child: Text('ACCOUNTS ON THE PAGE · DRAG TO ORDER', style: VText.m(10))),
+          Builder(builder: (context) {
+            final ids = ['', ...s.data.riotProfiles.keys];
+            final saved = [for (final x in (sh['order'] as List? ?? const [])) '$x'].where(ids.contains).toList();
+            final order = [...saved, ...ids.where((x) => !saved.contains(x))];
+            return Panel(
+              padding: EdgeInsets.zero,
+              child: ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorder: (a, b) {
+                  final l = [...order];
+                  final x = l.removeAt(a);
+                  l.insert(b > a ? b - 1 : b, x);
+                  setShare(s, order: l);
+                },
+                children: [
+                  for (var i = 0; i < order.length; i++)
+                    SwitchListTile(
+                      key: ValueKey('acc-${order[i]}'),
+                      dense: true,
+                      secondary: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle, color: VColors.muted)),
+                      value: accOn[order[i]] != false,
+                      onChanged: !signedIn ? null : (v) => setShare(s, account: order[i], accountOn: v),
+                      title: Text(order[i].isEmpty ? 'VALOWISH profile' : '${asMap(s.data.riotProfiles[order[i]])['riotId'] ?? 'Riot account'}',
+                          style: VText.b(14, weight: FontWeight.w700)),
+                    ),
+                ],
               ),
-              for (final e in s.data.riotProfiles.entries)
-                SwitchListTile(
-                  dense: true,
-                  value: accOn[e.key] != false,
-                  onChanged: !signedIn ? null : (v) => setShare(s, account: e.key, accountOn: v),
-                  title: Text('${asMap(e.value)['riotId'] ?? 'Riot account'}', style: VText.b(14, weight: FontWeight.w700)),
-                ),
-            ]),
-          ),
+            );
+          }),
         ]),
       );
     });

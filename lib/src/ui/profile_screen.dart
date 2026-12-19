@@ -17,6 +17,8 @@ import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'share_profile_screen.dart';
+import '../data/identity.dart';
+import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
 import 'my_info_screen.dart';
@@ -109,6 +111,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
               if (v != null) d.setName(v);
             }),
           ])),
+      if (riot != null) ...[
+        Builder(builder: (context) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => Identities.refresh(s));
+          s.catalog.ensure('playercards');
+          s.catalog.ensure('playertitles');
+          final ident = Identities.of(s, riot.puuid);
+          final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
+          final title = ident.title.isEmpty ? null : s.catalog.item('playertitles:${ident.title}');
+          return CutClip(
+            cut: 14,
+            child: SizedBox(
+              height: 118,
+              child: Stack(fit: StackFit.expand, children: [
+                if (card != null && card.known && card.hero.isNotEmpty) webImage(card.hero, fit: BoxFit.cover) else const ColoredBox(color: VColors.panel2),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF00A0F15), Color(0x660A0F15)]))),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2)),
+                      child: card != null && card.known && card.small.isNotEmpty ? webImage(card.small, fit: BoxFit.cover) : const Icon(Icons.person, size: 40, color: VColors.muted),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text.rich(TextSpan(children: [
+                          TextSpan(text: riot.gameName.toUpperCase(), style: VText.d(24, weight: FontWeight.w900)),
+                          TextSpan(text: ' #${riot.riotId.split('#').last}', style: VText.b(13, color: VColors.muted)),
+                        ]), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (title != null && title.known) Text(title.name, style: VText.b(12, color: VColors.gold)),
+                        Text([if (ident.level > 0) 'LEVEL ${ident.level}', riot.region.toUpperCase()].join(' · '), style: VText.m(10)),
+                      ]),
+                    ),
+                    RankPair(puuid: riot.puuid, size: 30),
+                  ]),
+                ),
+              ]),
+            ),
+          );
+        }),
+        const SizedBox(height: 10),
+      ],
       Row(children: [
         stat('OWNED', fmt(d.owned.length)),
         const SizedBox(width: 8),

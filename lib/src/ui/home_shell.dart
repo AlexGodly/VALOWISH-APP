@@ -24,6 +24,7 @@ import 'plan_screen.dart';
 import 'profile_screen.dart';
 import 'profiles.dart';
 import 'settings_screen.dart';
+import 'social_screen.dart';
 import 'shell_tabs.dart';
 import 'store_tabs.dart';
 import 'theme.dart';
@@ -116,8 +117,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     (VGlyph.discover, 'Discover'),
     (VGlyph.plan, 'Plan'),
     (VGlyph.profile, 'Profile'),
+    (VGlyph.social, 'Social'),
   ];
-  List<Widget> get _pages => [const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(), const PlanScreen(), const ProfileScreen()];
+  List<Widget> get _pages => [const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(), const PlanScreen(), const ProfileScreen(), SocialScreen(visible: index == 7)];
 
   void _go(int i) {
     CrashLog.instance.setScreen(_tabs[i].$2);

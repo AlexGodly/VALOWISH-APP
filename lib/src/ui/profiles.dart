@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/account_cards.dart';
 import 'icons.dart';
 import 'riot_screens.dart';
+import '../data/identity.dart';
 import '../data/json_util.dart';
 import 'profile_tools.dart' show RankPair;
 import 'net_image.dart';
@@ -89,14 +90,17 @@ Future<void> showProfileSwitcher(BuildContext context) {
       child: Live(builder: (context, s) {
         final d = s.data;
         final profiles = orderedRiotProfiles(s);
+        // Cards, titles and levels straight from Riot, for every signed-in account.
+        WidgetsBinding.instance.addPostFrameCallback((_) => Identities.refresh(s));
+        s.catalog.ensure('playercards');
         // One compact row: banner, player card, name, level, server, rank and peak.
         Widget row(String id, String title, String sub, {required bool riot}) {
           final active = d.profileId == id;
           final acc = s.riot.accounts.where((a) => a.puuid == id).firstOrNull;
           final signedIn = !riot || acc != null;
-          final gear = riot ? asMap(d.profileData(id)['gearSnapshot']) : const <String, dynamic>{};
-          final card = '${gear['card'] ?? ''}'.isEmpty ? null : s.catalog.item('playercards:${'${gear['card']}'.toLowerCase()}');
-          final level = (gear['level'] as num?)?.toInt() ?? 0;
+          final ident = riot ? Identities.of(s, id) : const Identity('', '', 0);
+          final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
+          final level = ident.level;
           final region = (acc?.region ?? '${asMap(d.riotProfiles[id])['region'] ?? ''}').toUpperCase();
           final i = title.lastIndexOf('#');
           return Padding(

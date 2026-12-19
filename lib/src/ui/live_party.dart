@@ -222,6 +222,20 @@ class _LivePartyViewState extends State<LivePartyView> {
             ]),
             onTap: busy || !owner || p.matchmaking ? null : () => _pickQueue(p),
           ),
+          Builder(builder: (context) {
+            final api = PartyApi(AppScope.of(context).riot.client);
+            final pods = api.pods(p, AppScope.of(context).riot.active?.puuid ?? '');
+            final pref = api.preferredPods(p);
+            if (pods.isEmpty) return const SizedBox();
+            final label = pref.isEmpty ? 'Any (best ping)' : pref.map(PartyApi.podName).join(', ');
+            return ListTile(
+              leading: const Icon(Icons.dns_outlined),
+              title: const Text('Server'),
+              subtitle: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.unfold_more, size: 18, color: VColors.muted),
+              onTap: busy || !owner || p.matchmaking ? null : () => _pickServer(p, pods, pref),
+            );
+          }),
           ListTile(
             leading: const Icon(Icons.lock_outline),
             title: const Text('Privacy'),
@@ -347,6 +361,45 @@ class _LivePartyViewState extends State<LivePartyView> {
   }
 
   /// The play menu, like the game: Core, Limited time, Warm up, Arcade, Custom.
+  /// Lobby server picker: your ping to every server; pick one or more, or let the game choose.
+  Future<void> _pickServer(Party p, List<(String, int)> pods, List<String> pref) async {
+    final chosen = {...pref};
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.8),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('SERVER', style: VText.d(22, weight: FontWeight.w900))),
+              const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: Muted('Pick the servers to queue on. None picked = the game picks the best one.', size: 11)),
+              Flexible(
+                child: ListView(shrinkWrap: true, children: [
+                  CheckboxListTile(
+                    value: chosen.isEmpty,
+                    onChanged: (_) => set(chosen.clear),
+                    title: Text('Any (best ping)', style: VText.b(14, weight: FontWeight.w700)),
+                  ),
+                  for (final x in pods)
+                    CheckboxListTile(
+                      value: chosen.contains(x.$1),
+                      onChanged: (v) => set(() => v == true ? chosen.add(x.$1) : chosen.remove(x.$1)),
+                      title: Text(PartyApi.podName(x.$1), style: VText.b(14, weight: FontWeight.w700)),
+                      secondary: Text(x.$2 == 0 ? '—' : '${x.$2} ms',
+                          style: VText.m(11, color: x.$2 == 0 ? VColors.muted : x.$2 < 50 ? VColors.green : x.$2 < 90 ? VColors.amber : VColors.red)),
+                    ),
+                ]),
+              ),
+              Padding(padding: const EdgeInsets.all(16), child: FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('USE THESE SERVERS'))),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (ok == true) await _act('Changing the server', (api, a, p) => api.setPods(a, p, chosen.toList()));
+  }
+
   Future<void> _pickQueue(Party p) async {
     final s = AppScope.of(context);
     final a = s.riot.active!;
