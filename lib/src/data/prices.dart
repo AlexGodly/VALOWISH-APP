@@ -152,15 +152,27 @@ class PriceBook extends ChangeNotifier {
     for (final l in skin.levels.skip(1)) {
       if (!have.contains(l.toLowerCase())) sum += rp[l.toLowerCase()] ?? kRpPerLevel;
     }
-    for (final c in withVariants ? skin.chromas.skip(1) : const <Chroma>[]) {
-      if (!have.contains(c.id.toLowerCase())) sum += rp[c.id.toLowerCase()] ?? kRpPerVariant;
+    // Every variant except the base one (not always listed first), each at
+    // Riot's price or the standard 15 RP when Riot's list doesn't have it.
+    for (final c in withVariants ? variantsOf(skin) : const <Chroma>[]) {
+      if (have.contains(c.id.toLowerCase())) continue;
+      final cost = rp[c.id.toLowerCase()] ?? 0;
+      sum += cost > 0 ? cost : kRpPerVariant;
     }
     return sum;
   }
 
+  /// A skin's paid variants: every chroma but the base one.
+  static List<Chroma> variantsOf(Item skin) {
+    if (skin.chromas.length < 2) return const [];
+    final n = skin.name.trim().toLowerCase();
+    final base = skin.chromas.firstWhere((c) => c.name.trim().toLowerCase() == n, orElse: () => skin.chromas.first);
+    return [for (final c in skin.chromas) if (c.id != base.id) c];
+  }
+
   /// The skin's Radianite cost uses standard costs for at least one upgrade.
   bool rpEstimated(Item skin) =>
-      skin.levels.skip(1).any((l) => !rp.containsKey(l.toLowerCase())) || skin.chromas.skip(1).any((c) => !rp.containsKey(c.id.toLowerCase()));
+      skin.levels.skip(1).any((l) => !rp.containsKey(l.toLowerCase())) || variantsOf(skin).any((c) => !rp.containsKey(c.id.toLowerCase()));
 
   /// Riot's whole offer list: real prices and the daily store's rotation.
   void setRiot(Map<String, int> prices, Set<String> inRotation, {Map<String, int> rp = const {}}) {

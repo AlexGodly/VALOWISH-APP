@@ -212,10 +212,17 @@ class Catalog extends ChangeNotifier {
     final n = bundle.name.toLowerCase().replaceAll(RegExp(r'\s*(bundle|collection)$'), '').trim();
     if (n.isEmpty) return const [];
     bool named(Item x) => x.name.toLowerCase() == n || x.name.toLowerCase().startsWith('$n ');
+    const kinds = ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex'];
+    final byName = [for (final k in kinds) for (final x in kind(k)) if (!x.isDefault && named(x)) x];
+    // Same theme as the named skins: catches items whose name differs a little.
+    final themes = {for (final x in byName) if (x.kind == 'skins' && x.theme.isNotEmpty) x.theme};
+    final ids = {for (final x in byName) x.id};
     return [
-      for (final k in const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles'])
-        for (final x in kind(k))
-          if (!x.isDefault && named(x)) x,
+      ...byName,
+      if (themes.isNotEmpty)
+        for (final k in kinds)
+          for (final x in kind(k))
+            if (!x.isDefault && !ids.contains(x.id) && themes.contains(x.theme) && (k != 'skins' || x.name.toLowerCase().contains(n.split(' ').first))) x,
     ];
   }
 

@@ -14,6 +14,7 @@ import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
+import 'bundle_page.dart' show ownsBundle;
 
 const kMilestones = [10, 25, 50, 75, 100];
 
@@ -297,7 +298,9 @@ class _CompletionSectionState extends State<CompletionSection> {
               Builder(builder: (context) {
                 if (k.$1 == 'skins') return CompletionBar(label: k.$2.toUpperCase(), owned: plainOwned, total: plainTotal);
                 final items = s.catalog.kind(k.$1);
-                return CompletionBar(label: k.$2.toUpperCase(), owned: items.where((x) => d.owns(x.id)).length, total: items.length);
+                // Bundles count when you own them (or all their skins).
+                final owned = k.$1 == 'bundles' ? items.where((x) => ownsBundle(s, x)).length : items.where((x) => d.owns(x.id)).length;
+                return CompletionBar(label: k.$2.toUpperCase(), owned: owned, total: items.length);
               }),
           ]),
         ),
@@ -398,10 +401,11 @@ class WishlistProgress extends StatelessWidget {
       final d = s.data;
       final all = [for (final id in d.wishlist) s.catalog.item(id)];
       if (all.isEmpty) return const SizedBox.shrink();
-      final got = all.where((x) => d.owns(x.id)).length;
+      bool has(Item x) => x.kind == 'bundles' ? ownsBundle(s, x) : d.owns(x.id);
+      final got = all.where(has).length;
       final byKind = <String, (int, int)>{}, byWeapon = <String, (int, int)>{};
       for (final x in all) {
-        final o = d.owns(x.id) ? 1 : 0;
+        final o = has(x) ? 1 : 0;
         final k = byKind[x.kind] ?? (0, 0);
         byKind[x.kind] = (k.$1 + o, k.$2 + 1);
         if (x.kind == 'skins' && x.weapon.isNotEmpty) {

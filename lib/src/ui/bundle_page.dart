@@ -63,13 +63,25 @@ class BundleLine {
     return (lines: lines, price: real.price > 0 ? real.price : null, baseTotal: real.baseTotal > 0 ? real.baseTotal : null, confirmed: true, edited: false);
   }
   final themed = s.catalog.themedContents(bundle);
+  // Not seen in a store yet: the matching items, and an estimated price (the
+  // sum of the weapon skins' prices; Riot's bundle price is usually close).
+  final lines = [for (final it in themed) BundleLine(it, priceOf(s.data, it)?.round())];
   return (
-    lines: [for (final it in themed) BundleLine(it, priceOf(s.data, it)?.round())],
+    lines: lines,
     price: null,
     baseTotal: null,
     confirmed: false,
     edited: false,
   );
+}
+
+/// Do you own this bundle? Owned or bought as a bundle, or every one of its
+/// weapon skins is in your Locker.
+bool ownsBundle(AppScope s, Item bundle) {
+  final d = s.data;
+  if (d.owns(bundle.id) || d.purchases.any((p) => p['itemId'] == bundle.id)) return true;
+  final skins = bundleContents(s, bundle).lines.where((l) => l.item.kind == 'skins').toList();
+  return skins.isNotEmpty && skins.every((l) => d.owns(l.item.id));
 }
 
 class BundlePage extends StatelessWidget {

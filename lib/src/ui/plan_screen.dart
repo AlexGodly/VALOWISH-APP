@@ -28,6 +28,7 @@ import 'skin_page.dart';
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'profile_screen.dart' show PurchasesView;
 
 const _tabs = [
   ('priority', 'Priority plan', Icons.format_list_numbered),
@@ -37,6 +38,7 @@ const _tabs = [
   ('goals', 'Saving goals', Icons.savings_outlined),
   ('reserves', 'Bundle reserves', Icons.inventory_2_outlined),
   ('spent', 'Money spent', Icons.payments_outlined),
+  ('purchases', 'Purchases', Icons.receipt_long_outlined),
   ('insights', 'Insights', Icons.insights_outlined),
 ];
 
@@ -84,6 +86,7 @@ class _PlanScreenState extends State<PlanScreen> {
       'goals' => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: const [GoalsPanel()]),
       'reserves' => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: const [BundleReservePanel()]),
       'spent' => const _MoneySpentTab(),
+      'purchases' => const PurchasesView(),
       'insights' => const _InsightsTab(),
       _ => const _PriorityPlanTab(),
     };
@@ -1323,7 +1326,10 @@ class _MonthlyTabState extends State<_MonthlyTab> {
       final extra = math.max(0, planned - balance);
       final remaining = budget - planned - confirmed;
       final used = budget <= 0 ? 0.0 : ((planned + confirmed) / budget).clamp(0, 1).toDouble();
-      final candidates = [...d.priority, ...d.wishlist.where((x) => !d.priority.contains(x)), ...sel.where((x) => !d.priority.contains(x) && !d.wishlist.contains(x))]
+      // Like the Priority plan: your Priority list only, unless you add the
+      // wishlist yourself (so random wished skins don't pile up at the end).
+      final withWish = prefsM['monthWithWishlist'] == true;
+      final candidates = [...d.priority, if (withWish) ...d.wishlist.where((x) => !d.priority.contains(x)), ...sel.where((x) => !d.priority.contains(x) && !(withWish && d.wishlist.contains(x)))]
           .where((id) => !id.contains(':') && !d.owns(id) && !coveredIn.containsKey(id))
           .where((id) => !selectedOnly || sel.contains(id))
           .where((id) => query.isEmpty || s.catalog.item(id).name.toLowerCase().contains(query.toLowerCase()))
@@ -1595,6 +1601,15 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           ChoiceChip(label: const Text('All'), selected: !selectedOnly, onSelected: (_) => setState(() => selectedOnly = false)),
           ChoiceChip(label: Text('Selected ${sel.length}'), selected: selectedOnly, onSelected: (_) => setState(() => selectedOnly = true)),
+          FilterChip(
+            label: const Text('+ WISHLIST'),
+            tooltip: 'Priority only by default; add your wishlist under it',
+            selected: withWish,
+            onSelected: (v) {
+              d.db['preferences'] = {...asMap(d.db['preferences']), 'monthWithWishlist': v};
+              d.save();
+            },
+          ),
           TextButton.icon(onPressed: sel.isEmpty ? null : () => setState(() => picked = {}), icon: const Icon(Icons.clear_all, size: 18), label: const Text('CLEAR')),
         ]),
         if (coveredIn.isNotEmpty) ...[
@@ -1616,7 +1631,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         ],
         TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your wishlist'), onChanged: (v) => setState(() => query = v)),
         const SizedBox(height: 6),
-        if (candidates.isEmpty) const Muted('Your Wishlist and Priority skins show up here.'),
+        if (candidates.isEmpty) Muted(withWish ? 'Your Priority and Wishlist skins show up here.' : 'Your Priority skins show up here. Tap + WISHLIST to add wished skins.'),
         for (final id in candidates)
           CheckboxListTile(
             dense: true,
@@ -1939,32 +1954,36 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
           ]),
         ),
         if (rates != null) ..._accounts(d, target),
-        if (rates != null && vp > 0 && converted > 0) ..._purchaseValues(s, d, converted / vp, target),
         const SizedBox(height: 10),
+        // The button first, then the switch between your top-ups (money in) and your purchases (in money).
         FilledButton.icon(onPressed: () => _add(d, cfg), icon: const Icon(Icons.add), label: const Text('LOG A TOP-UP')),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: [
+            ButtonSegment(value: 'topups', icon: const Icon(Icons.payments_outlined, size: 18), label: Text('TOP-UPS · ${list.length}')),
+            const ButtonSegment(value: 'purchases', icon: Icon(Icons.receipt_long_outlined, size: 18), label: Text('PURCHASES IN MONEY')),
+          ],
+          selected: {spentView},
+          onSelectionChanged: (v) => setState(() => spentView = v.first),
+        ),
         const SizedBox(height: 6),
         const Muted('Rates: open.er-api.com, refreshed daily. Saved to your VALOWISH account, so the website shows the same.', size: 11),
         const SizedBox(height: 8),
-        for (final t in list)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.payments_outlined, color: VColors.gold),
-            title: Text('${_money((t['amount'] as num?) ?? 0, '${t['currency']}')} → ${fmt((t['vp'] as num?) ?? 0)} VP'),
-            subtitle: Text('${'${t['date']}'.split('T').first}${'${t['where']}'.isEmpty ? '' : ' · ${t['where']}'}', style: VText.m(10)),
-            onTap: () => _add(d, cfg, t),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () async {
-              if (await confirm(context, title: 'DELETE THIS TOP-UP?', message: 'It leaves your money-spent totals.', ok: 'DELETE')) {
-                d.setRecords('topups', list.where((x) => x['id'] != t['id']).toList(), 'Top-up deleted');
-              }
-            }),
-          ),
-      ]);
+        if (spentView == 'purchases') ...[
+          if (rates != null && vp > 0 && converted > 0)
+            ..._purchaseValues(s, d, converted / vp, target)
+          else
+            const Muted('Log your top-ups first: your purchases are valued at your average price per VP.'),
+        ] else ...[
+          if (list.isEmpty) const Muted('No top-ups yet. LOG A TOP-UP adds what you paid and the VP you got.'),
+          for (final t in list)      ]);
     });
   }
 }
 
 mixin _SpentExtras on State<_MoneySpentTab> {
   Map<String, num>? rates;
+  String spentView = 'topups';
   bool showAllValues = false;
 
   /// Totals for every profile (each Riot account keeps its own top-ups).

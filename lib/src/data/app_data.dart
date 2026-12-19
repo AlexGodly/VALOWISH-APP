@@ -704,6 +704,19 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// Changes a purchase you logged by hand (name, price, date, currency, store).
+  void editLoggedPurchase(String id, {required String name, required num price, required DateTime date, String currency = 'vp', String source = ''}) {
+    db['purchases'] = [
+      for (final r in (db['purchases'] as List))
+        if (r is Map && '${r['id']}' == id)
+          {...Map<String, dynamic>.from(r), 'name': name, 'price': price, 'date': date.toUtc().toIso8601String(), 'currency': currency == 'kc' ? 'kc' : null, 'source': source.isEmpty ? null : source}
+            ..removeWhere((k, v) => v == null)
+        else
+          r,
+    ];
+    save();
+  }
+
   /// Undo: back out of the Locker, VP refunded, restored to the lists it was on.
   void revertPurchase(String purchaseId) {
     final r = purchases.where((x) => x['id'] == purchaseId).firstOrNone;
