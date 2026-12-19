@@ -12,7 +12,6 @@ import '../riot/party.dart';
 import '../riot/riot_chat.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
-import 'match_screen.dart' show queueName;
 import 'friends_screen.dart' show presenceColor;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
