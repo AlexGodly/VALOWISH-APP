@@ -137,57 +137,104 @@ class _InstalockerSettingsState extends State<InstalockerSettings> {
     });
   }
 
-  Future<String?> _pickAgent(BuildContext context, String current) {
+  /// Edit an agent queue: tap agents to add them in order, drag to reorder.
+  Future<List<String>?> _editQueue(BuildContext context, String title, List<String> start) {
     final s = AppScope.of(context);
     final own = ownedAgents(s);
     final agents = [...DiscoverData.instance.agents]..sort((a, b) => a.name.compareTo(b.name));
-    return showModalBottomSheet<String>(
+    AgentInfo? byId(String id) => agents.where((a) => a.id.toLowerCase() == id).firstOrNull;
+    final q = [...start];
+    return showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('PICK AN AGENT', style: VText.d(22, weight: FontWeight.w900)),
-            const SizedBox(height: 10),
-            Flexible(
-              child: GridView.count(
-                crossAxisCount: 5,
-                shrinkWrap: true,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-                childAspectRatio: 0.8,
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(c, ''),
-                    child: Container(
-                      decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6)),
-                      alignment: Alignment.center,
-                      child: Text('NONE', style: VText.b(11, weight: FontWeight.w800)),
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.88),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(title, style: VText.d(22, weight: FontWeight.w900)),
+                const Muted('Tap agents to add them in order. If the first is already locked by a teammate, the next one is used. Drag to reorder.', size: 11),
+                const SizedBox(height: 10),
+                if (q.isEmpty)
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Muted('No agent: the Instalocker skips this.', size: 12))
+                else
+                  SizedBox(
+                    height: 74,
+                    child: ReorderableListView(
+                      scrollDirection: Axis.horizontal,
+                      buildDefaultDragHandles: true,
+                      onReorder: (a, b) => set(() {
+                        final x = q.removeAt(a);
+                        q.insert(b > a ? b - 1 : b, x);
+                      }),
+                      children: [
+                        for (var i = 0; i < q.length; i++)
+                          Padding(
+                            key: ValueKey(q[i]),
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Container(
+                              width: 64,
+                              decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6, side: BorderSide(color: i == 0 ? VColors.red : VColors.line))),
+                              padding: const EdgeInsets.all(4),
+                              child: Stack(children: [
+                                Column(children: [
+                                  Expanded(child: webImage(byId(q[i])?.icon ?? '')),
+                                  Text('${i + 1}. ${byId(q[i])?.name ?? 'Agent'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, weight: FontWeight.w700)),
+                                ]),
+                                Positioned(
+                                  right: -6,
+                                  top: -6,
+                                  child: IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    iconSize: 14,
+                                    onPressed: () => set(() => q.removeAt(i)),
+                                    icon: const Icon(Icons.close, color: VColors.muted),
+                                  ),
+                                ),
+                              ]),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  for (final a in agents)
-                    Opacity(
-                      opacity: own.contains(a.id.toLowerCase()) ? 1 : 0.4,
-                      child: InkWell(
-                        onTap: () => Navigator.pop(c, a.id.toLowerCase()),
-                        child: Container(
-                          decoration: ShapeDecoration(
-                            color: VColors.panel2,
-                            shape: cutShape(cut: 6, side: BorderSide(color: a.id.toLowerCase() == current ? VColors.red : Colors.transparent)),
+                const SizedBox(height: 10),
+                Flexible(
+                  child: GridView.count(
+                    crossAxisCount: 5,
+                    shrinkWrap: true,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    childAspectRatio: 0.8,
+                    children: [
+                      for (final a in agents)
+                        Opacity(
+                          opacity: own.contains(a.id.toLowerCase()) ? (q.contains(a.id.toLowerCase()) ? 0.35 : 1) : 0.3,
+                          child: InkWell(
+                            onTap: q.contains(a.id.toLowerCase()) ? null : () => set(() => q.add(a.id.toLowerCase())),
+                            child: Container(
+                              decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6)),
+                              padding: const EdgeInsets.all(4),
+                              child: Column(children: [
+                                Expanded(child: webImage(a.icon)),
+                                Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9)),
+                              ]),
+                            ),
                           ),
-                          padding: const EdgeInsets.all(4),
-                          child: Column(children: [
-                            Expanded(child: webImage(a.icon)),
-                            Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9)),
-                          ]),
                         ),
-                      ),
-                    ),
-                ],
-              ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(children: [
+                  TextButton(onPressed: () => set(q.clear), child: const Text('CLEAR')),
+                  const Spacer(),
+                  FilledButton(onPressed: () => Navigator.pop(c, q), child: const Text('SAVE')),
+                ]),
+              ]),
             ),
-          ]),
+          ),
         ),
       ),
     );
@@ -204,11 +251,14 @@ class _InstalockerSettingsState extends State<InstalockerSettings> {
         String agentIcon(String id) => dd.agents.where((a) => a.id.toLowerCase() == id).firstOrNull?.icon ?? '';
         final per = Instalocker.perMap();
         final maps = [...dd.maps]..sort((a, b) => a.name.compareTo(b.name));
-        final def = p.get<String>('insta.agent');
-        Widget agentChip(String id) => Row(mainAxisSize: MainAxisSize.min, children: [
-              if (agentIcon(id).isNotEmpty) SizedBox(width: 26, height: 26, child: webImage(agentIcon(id))),
-              const SizedBox(width: 6),
-              Text(agentName(id), style: VText.b(13, weight: FontWeight.w700)),
+        final def = Instalocker.defaults;
+        // The queue as small agent icons, first one first.
+        Widget agentChip(List<String> ids) => Row(mainAxisSize: MainAxisSize.min, children: [
+              if (ids.isEmpty) Text('None', style: VText.b(13, color: VColors.muted)),
+              for (final id in ids.take(4))
+                Padding(padding: const EdgeInsets.only(left: 3), child: SizedBox(width: 24, height: 24, child: agentIcon(id).isEmpty ? const SizedBox() : webImage(agentIcon(id)))),
+              if (ids.length > 4) Text(' +${ids.length - 4}', style: VText.b(11, color: VColors.muted)),
+              if (ids.length == 1) Padding(padding: const EdgeInsets.only(left: 6), child: Text(agentName(ids.first), style: VText.b(13, weight: FontWeight.w700))),
               const Icon(Icons.unfold_more, size: 16, color: VColors.muted),
             ]);
         return Panel(
@@ -216,7 +266,7 @@ class _InstalockerSettingsState extends State<InstalockerSettings> {
             InfoSwitch(
               icon: Icons.bolt,
               title: 'Instalocker',
-              info: 'When agent select starts, VALOWISH picks your agent for that map (or your default agent) and locks it. Works while VALOWISH is open, on any tab. Needs "Disable risky features" off.',
+              info: 'When agent select starts, VALOWISH picks the first agent of your queue for that map (or your default queue) that no teammate has locked, and locks it. Works while VALOWISH is open, on any tab. Needs "Disable risky features" off.',
               value: p.on('insta.on'),
               onChanged: (v) => p.put('insta.on', v),
             ),
@@ -244,25 +294,25 @@ class _InstalockerSettingsState extends State<InstalockerSettings> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.person_outline, color: VColors.muted),
-              title: Text('Default agent', style: VText.b(14, weight: FontWeight.w700)),
-              subtitle: const Text('For every map without its own agent', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              title: Text('Default agents', style: VText.b(14, weight: FontWeight.w700)),
+              subtitle: const Text('In order, for every map without its own', style: TextStyle(fontSize: 11, color: VColors.muted)),
               trailing: agentChip(def),
               onTap: () async {
-                final v = await _pickAgent(context, def);
-                if (v != null) p.put('insta.agent', v);
+                final v = await _editQueue(context, 'DEFAULT AGENTS', def);
+                if (v != null) await Instalocker.setDefaults(v);
               },
             ),
             const Divider(),
-            Text('AGENT PER MAP', style: VText.m(10)),
+            Text('AGENTS PER MAP · IN ORDER', style: VText.m(10)),
             for (final m in maps)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 leading: SizedBox(width: 56, height: 32, child: CutClip(cut: 5, child: webImage(m.listImage.isNotEmpty ? m.listImage : m.splash, fit: BoxFit.cover))),
                 title: Text(m.name, style: VText.b(13, weight: FontWeight.w700)),
-                trailing: agentChip(per[m.url] ?? ''),
+                trailing: agentChip(per[m.url] ?? const []),
                 onTap: () async {
-                  final v = await _pickAgent(context, per[m.url] ?? '');
+                  final v = await _editQueue(context, m.name.toUpperCase(), per[m.url] ?? const []);
                   if (v != null) await Instalocker.setMap(m.url, v);
                 },
               ),
