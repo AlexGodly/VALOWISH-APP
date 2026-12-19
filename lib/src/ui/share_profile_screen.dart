@@ -1,0 +1,140 @@
+// Profile → Share profile (4.0): a live public link to your VALOWISH profile,
+// with every section switchable. Same screen as the website's.
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../data/json_util.dart';
+import '../data/share_profile.dart';
+import 'profiles.dart' show riotLive;
+import 'theme.dart';
+import 'widgets.dart';
+
+Future<void> openShareProfile(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareProfileScreen()));
+
+class ShareProfileScreen extends StatefulWidget {
+  const ShareProfileScreen({super.key});
+  @override
+  State<ShareProfileScreen> createState() => _ShareProfileScreenState();
+}
+
+class _ShareProfileScreenState extends State<ShareProfileScreen> {
+  bool busy = false;
+
+  Future<void> _refresh() async {
+    final s = AppScope.of(context);
+    if (!riotLive(s)) return;
+    setState(() => busy = true);
+    try {
+      await refreshShareRiot(s);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final s = AppScope.of(context);
+      final sh = shareOf(s.data);
+      if (sh['on'] == true) _refresh();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Live(builder: (context, s) {
+      final sh = shareOf(s.data);
+      final on = sh['on'] == true;
+      final id = '${sh['id'] ?? ''}';
+      final sec = {for (final x in kShareSections) x.$1: true, ...asMap(sh['sections'])};
+      final riot = asMap(sh['riot']);
+      final signedIn = s.cloud.user != null;
+      final at = DateTime.tryParse('${riot['at'] ?? ''}')?.toLocal();
+      return Scaffold(
+        appBar: AppBar(title: const Text('Share profile')),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          Panel(
+            accent: on ? VColors.green : null,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                const Icon(Icons.public, color: VColors.red),
+                const SizedBox(width: 10),
+                Expanded(child: Text('PUBLIC PROFILE LINK', style: VText.d(20, weight: FontWeight.w900))),
+                Switch(
+                  value: on,
+                  onChanged: !signedIn
+                      ? null
+                      : (v) async {
+                          setShare(s, on: v);
+                          if (v) await _refresh();
+                        },
+                ),
+              ]),
+              const SizedBox(height: 4),
+              Muted(
+                  !signedIn
+                      ? 'Sign in to your VALOWISH account first: the link reads your synced data.'
+                      : 'Anyone with the link sees the parts you switch on below, live from your synced data. Nothing else is published, and turning this off stops the link right away.',
+                  size: 12),
+              if (on && id.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: VColors.panel2, borderRadius: BorderRadius.circular(10)),
+                  child: SelectableText(shareUrl(id), style: VText.b(13, weight: FontWeight.w700)),
+                ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  FilledButton.icon(onPressed: () => Share.share('My VALORANT profile on VALOWISH: ${shareUrl(id)}'), icon: const Icon(Icons.ios_share, size: 16), label: const Text('SHARE')),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: shareUrl(id)));
+                      toast(context, 'Link copied');
+                    },
+                    icon: const Icon(Icons.copy, size: 16),
+                    label: const Text('COPY'),
+                  ),
+                  OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(shareUrl(id)), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN')),
+                  TextButton(
+                    onPressed: () async {
+                      final ok = await confirm(context, title: 'NEW LINK?', ok: 'NEW LINK', message: 'The old link stops working. Anyone you shared it with needs the new one.');
+                      if (ok) setShare(s, newLink: true);
+                    },
+                    child: const Text('NEW LINK'),
+                  ),
+                ]),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: Text('What to show', style: VText.d(20, weight: FontWeight.w900))),
+            if (riotLive(s))
+              TextButton.icon(
+                onPressed: busy ? null : _refresh,
+                icon: busy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, size: 16),
+                label: Text(at == null ? 'UPDATE RIOT DATA' : 'UPDATED ${TimeOfDay.fromDateTime(at).format(context)}'),
+              ),
+          ]),
+          if (!riotLive(s))
+            const Padding(padding: EdgeInsets.only(bottom: 6), child: Muted('Rank, acts, combat stats and Premier come from your Riot account: switch to your Riot profile to update them.', size: 11)),
+          Panel(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              for (final x in kShareSections)
+                SwitchListTile(
+                  value: sec[x.$1] == true,
+                  onChanged: !signedIn ? null : (v) => setShare(s, section: x.$1, sectionOn: v),
+                  title: Text(x.$2, style: VText.b(14, weight: FontWeight.w700)),
+                  subtitle: Text(x.$3, style: VText.b(11, color: VColors.muted)),
+                ),
+            ]),
+          ),
+        ]),
+      );
+    });
+  }
+}

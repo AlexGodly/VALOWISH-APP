@@ -15,6 +15,7 @@ import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
+import 'share_profile_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'my_info_screen.dart';
@@ -90,10 +91,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Widget stat(String label, String value) => Expanded(child: StatTile(value, label));
     return [
       ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
-          trailing: IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {
-            final v = await askText(context, title: 'YOUR NAME', initial: d.name);
-            if (v != null) d.setName(v);
-          })),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: 'Share profile', icon: const Icon(Icons.ios_share, color: VColors.muted), onPressed: () => openShareProfile(context)),
+            IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {
+              final v = await askText(context, title: 'YOUR NAME', initial: d.name);
+              if (v != null) d.setName(v);
+            }),
+          ])),
       Row(children: [
         stat('OWNED', fmt(d.owned.length)),
         const SizedBox(width: 8),
