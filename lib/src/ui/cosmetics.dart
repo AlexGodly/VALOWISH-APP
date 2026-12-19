@@ -313,7 +313,9 @@ class CosmeticCard extends StatelessWidget {
                     Expanded(child: Text(kKindNames[item.kind] ?? '', style: VText.b(11, color: VColors.muted)))
                   else
                     const Spacer(),
-                  Text(price, style: VText.d(tiny ? 11 : (box.maxWidth / 16).clamp(13, 17).toDouble(), color: price.endsWith('VP') || price.endsWith('KC') || price == 'Included' ? VColors.gold : label ? VColors.violet : VColors.dim, weight: FontWeight.w700)),
+                  Flexible(
+                      child: Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
+                          style: VText.d(tiny ? 11 : (box.maxWidth / 16).clamp(13, 17).toDouble(), color: price.endsWith('VP') || price.endsWith('KC') || price == 'Included' ? VColors.gold : label ? VColors.violet : VColors.dim, weight: FontWeight.w700))),
                 ]),
               ]),
             ),
