@@ -23,6 +23,7 @@ import 'offline_screen.dart';
 import 'riot_screens.dart';
 import 'server_status_screen.dart';
 import 'bundle_editor.dart';
+import 'backup_screen.dart';
 import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
@@ -278,6 +279,16 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const Muted('Riot does not officially support controlling the game from another device. Use these at your own risk.', size: 10),
                   ]))),
+              ]),
+              SettingsSection(id: 'backup', title: 'BACKUP', icon: Icons.backup_outlined, initiallyOpen: false, children: [
+                  Panel(child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.backup_outlined, color: VColors.red),
+                    title: const Text('Backups', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Save, restore, share or import all your VALOWISH data. One is made automatically each day', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
+                  )),
               ]),
               SettingsSection(id: 'bundles', title: 'BUNDLE EDITING', icon: Icons.inventory_2_outlined, initiallyOpen: false, children: [
                   Live(builder: (context, s) {

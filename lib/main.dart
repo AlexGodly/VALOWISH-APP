@@ -22,6 +22,7 @@ import 'src/platform/store_check.dart';
 import 'src/platform/updater.dart';
 import 'src/riot/riot_accounts.dart';
 import 'src/riot/riot_web_auth.dart';
+import 'src/ui/backup_screen.dart' show autoBackup;
 import 'src/ui/home_shell.dart';
 import 'src/ui/theme.dart';
 import 'src/ui/widgets.dart';
@@ -88,6 +89,7 @@ Future<void> main() async {
   step(0.08, 'Loading your lists');
   final data = AppData();
   await data.load();
+  if (!kIsWeb) unawaited(autoBackup(data.root));
   step(0.14, 'Your lists ready · ${data.wishlist.length} wishlisted, ${data.owned.length} owned');
   step(0.18, 'Loading prices');
   await PriceBook.instance.load();
