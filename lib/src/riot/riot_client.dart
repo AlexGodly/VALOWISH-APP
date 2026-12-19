@@ -697,6 +697,29 @@ extension RiotGameData on RiotClient {
     return await _json(r!, 'saving your loadout') as Map;
   }
 
+  // ---------------------------------------------------------------- generic requests (4.0 features)
+
+  /// GET a Riot JSON endpoint with this account's login.
+  Future<dynamic> getJson(RiotAccount a, String url, String what) async => _json(await _http.get(Uri.parse(url), headers: await _headers(a)), what);
+
+  /// GET that answers null for 404 (not in a party, no match…).
+  Future<dynamic> getOrNull(RiotAccount a, String url, String what) async {
+    final r = await _http.get(Uri.parse(url), headers: await _headers(a));
+    if (r.statusCode == 404) return null;
+    return _json(r, what);
+  }
+
+  Future<dynamic> postJson(RiotAccount a, String url, String what, [Object? body]) async =>
+      _json(await _http.post(Uri.parse(url), headers: await _headers(a), body: body == null ? null : jsonEncode(body)), what);
+
+  Future<dynamic> putJson(RiotAccount a, String url, String what, Object body) async =>
+      _json(await _http.put(Uri.parse(url), headers: await _headers(a), body: jsonEncode(body)), what);
+
+  Future<dynamic> deleteJson(RiotAccount a, String url, String what) async => _json(await _http.delete(Uri.parse(url), headers: await _headers(a)), what);
+
+  String glz(RiotAccount a) => 'https://glz-${a.region}-1.${a.shard}.a.pvp.net';
+  String sharedHost(RiotAccount a) => 'https://shared.${a.shard}.a.pvp.net';
+
   // ---------------------------------------------------------------- favorites
 
   String _favUrl(RiotAccount a) => '${a.pd}/favorites/v1/players/${a.puuid}/favorites';
@@ -729,7 +752,7 @@ extension RiotGameData on RiotClient {
     final h = await _headers(a);
     final id = itemId.toLowerCase();
     if (on) {
-      final r = await _http.post(Uri.parse(_favUrl(a)), headers: h, body: jsonEncode({'FavoriteID': id, 'ItemID': id}));
+      final r = await _http.post(Uri.parse(_favUrl(a)), headers: h, body: jsonEncode({'ItemID': id}));
       if (r.statusCode >= 400) throw RiotException('Riot didn\'t save the favorite (${r.statusCode}).');
       return;
     }

@@ -8,6 +8,7 @@ import '../data/game_content.dart' show ContractDef;
 import '../data/pass_book.dart';
 import '../data/cloud.dart';
 import '../engine/engine.dart' show fmt;
+import 'profile_tools.dart';
 import 'profiles.dart';
 import 'cosmetics.dart';
 import 'riot_screens.dart';
@@ -37,7 +38,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final riot = riotLive(s) ? s.riot.active : null;
       final tabs = [
         ('myinfo', 'MY INFO', Icons.person_outline),
+        ('stats', 'STATISTICS', Icons.bar_chart),
         ('matches', 'MATCHES', Icons.sports_esports_outlined),
+        ('tools', 'RANK & TOOLS', Icons.military_tech_outlined),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
         ('accounts', 'RIOT ACCOUNTS', Icons.switch_account_outlined),
         ('servers', 'SERVER STATUS', Icons.dns_outlined),
@@ -47,11 +50,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'accounts' => const _AccountsTab(),
         'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
         'matches' => const MyInfoTab(matches: true),
+        'stats' => const StatisticsView(),
+        'tools' => const ProfileToolsView(),
         _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;
