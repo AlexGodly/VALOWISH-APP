@@ -60,7 +60,7 @@ const kShareGroups = [
   ]),
 ];
 
-const kShareSections = [for (final g in kShareGroups) ...g.$2];
+final kShareSections = [for (final g in kShareGroups) ...g.$2];
 
 /// Everything starts shown except your wallet and purchases.
 final kShareDefaults = {for (final x in kShareSections) x.$1: x.$1 != 'wallet' && x.$1 != 'purchases'};
