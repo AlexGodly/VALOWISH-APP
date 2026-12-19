@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/app_data.dart';
@@ -21,7 +22,7 @@ import 'net_image.dart';
 class AppScope extends InheritedNotifier<Listenable> {
   AppScope({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable,
       required this.riot, required this.updater, required this.content, required super.child})
-      : super(notifier: Listenable.merge([data, catalog, cloud, riot, updater, content, PriceBook.instance, ShopHistory.instance, BundleBook.instance, StorePrefs.instance]));
+      : super(notifier: FrameCoalesced(Listenable.merge([data, catalog, cloud, riot, updater, content, PriceBook.instance, ShopHistory.instance, BundleBook.instance, StorePrefs.instance])));
   final AppData data;
   final Catalog catalog;
   final CloudSync cloud;
@@ -33,6 +34,32 @@ class AppScope extends InheritedNotifier<Listenable> {
   static AppScope of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!;
 }
 
+/// Passes on a burst of changes (prices, catalog, prefs, sync…) as one change
+/// per frame, so the screens rebuild once instead of once for every change.
+class FrameCoalesced extends ChangeNotifier {
+  FrameCoalesced(this.source) {
+    source.addListener(_changed);
+  }
+  final Listenable source;
+  bool _pending = false;
+
+  void _changed() {
+    if (_pending) return;
+    _pending = true;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _pending = false;
+      notifyListeners();
+    });
+    SchedulerBinding.instance.scheduleFrame();
+  }
+
+  @override
+  void dispose() {
+    source.removeListener(_changed);
+    super.dispose();
+  }
+}
+
 /// Rebuilds when data, catalog or sync status change.
 class Live extends StatelessWidget {
   const Live({super.key, required this.builder});
@@ -40,7 +67,7 @@ class Live extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return ListenableBuilder(listenable: Listenable.merge([s.data, s.catalog, s.cloud, s.riot, s.updater, s.content, PriceBook.instance]), builder: (c, _) => builder(c, s));
+    return ListenableBuilder(listenable: s.notifier!, builder: (c, _) => builder(c, s));
   }
 }
 

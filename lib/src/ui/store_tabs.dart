@@ -219,6 +219,35 @@ class _EsportsTab extends StatelessWidget {
   }
 }
 
+/// A text that refreshes itself every second (only this text rebuilds).
+class TickText extends StatefulWidget {
+  const TickText(this.text, {super.key, this.style});
+  final String Function() text;
+  final TextStyle? style;
+  @override
+  State<TickText> createState() => _TickTextState();
+}
+
+class _TickTextState extends State<TickText> {
+  late final Timer _t = Timer.periodic(const Duration(seconds: 1), (_) {
+    if (mounted) setState(() {});
+  });
+  @override
+  void initState() {
+    super.initState();
+    _t;
+  }
+
+  @override
+  void dispose() {
+    _t.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(widget.text(), style: widget.style);
+}
+
 /// A countdown that ticks every second.
 class Countdown extends StatefulWidget {
   const Countdown({super.key, required this.store, required this.seconds, this.style});
@@ -630,13 +659,16 @@ class _NightMarketTab extends StatefulWidget {
 
 class _NightMarketTabState extends State<_NightMarketTab> {
   Timer? _tick;
+  bool _ended = false;
   String get scope => '${widget.owner}:night:${widget.offers.map((o) => o.itemId).join().hashCode}';
 
   @override
   void initState() {
     super.initState();
+    // Only the countdown text ticks (the whole tab used to rebuild every second).
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      final e = widget.endsAt;
+      if (mounted && e != null && e.difference(DateTime.now()).isNegative != _ended) setState(() {});
     });
   }
 
@@ -659,6 +691,7 @@ class _NightMarketTabState extends State<_NightMarketTab> {
     final sp = StorePrefs.instance;
     final left = widget.endsAt?.difference(DateTime.now());
     final ended = left != null && left.isNegative;
+    _ended = ended;
     final tap = sp.revealFor('night') && !ended;
     final keys = [for (var i = 0; i < night.length; i++) '$i'];
     final revealed = keys.where((k) => sp.isRevealed(scope, k)).length;
@@ -680,6 +713,7 @@ class _NightMarketTabState extends State<_NightMarketTab> {
       _NightBanner(
         title: 'NIGHT MARKET',
         sub: ended ? 'ENDED · Waiting for the next Night Market' : (left == null ? 'Your six discounted offers' : 'Ends in ${_left(left)}'),
+        live: ended || widget.endsAt == null ? null : () => 'Ends in ${_left(widget.endsAt!.difference(DateTime.now()))}',
         ended: ended,
         stats: [
           ('YOU PAY', '${fmt(pay)} VP'),
@@ -751,8 +785,10 @@ class _NightMarketTabState extends State<_NightMarketTab> {
 /// The Night Market's header: a violet night sky with a moon, the title, time
 /// left (or ENDED) and the totals.
 class _NightBanner extends StatelessWidget {
-  const _NightBanner({required this.title, required this.sub, this.ended = false, this.stats = const [], this.trailing});
+  const _NightBanner({required this.title, required this.sub, this.ended = false, this.stats = const [], this.trailing, this.live});
   final String title, sub;
+  /// A text that refreshes every second on its own (the countdown).
+  final String Function()? live;
   final bool ended;
   final List<(String, String)> stats;
   final Widget? trailing;
@@ -785,7 +821,9 @@ class _NightBanner extends StatelessWidget {
               if (trailing != null) trailing!,
               const SizedBox(width: 40),
             ]),
-            Text(sub, style: VText.m(11, color: ended ? VColors.amber : const Color(0xFFE5D5FF))),
+            live == null
+                ? Text(sub, style: VText.m(11, color: ended ? VColors.amber : const Color(0xFFE5D5FF)))
+                : TickText(live!, style: VText.m(11, color: const Color(0xFFE5D5FF))),
             if (stats.isNotEmpty) ...[
               const SizedBox(height: 10),
               Wrap(spacing: 18, runSpacing: 6, children: [
