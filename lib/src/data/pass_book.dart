@@ -28,7 +28,7 @@ class PassBook extends ChangeNotifier {
 
   void set(List<ContractDef> all, Catalog catalog) {
     final next = [for (final c in all) if (c.relationType == 'Season' || c.relationType == 'Event') if (c.levels.isNotEmpty || c.free.isNotEmpty) c];
-    if (next.isEmpty) return;
+    if (next.isEmpty || (identical(_catalog, catalog) && next.length == passes.length)) return;
     passes = next;
     _catalog = catalog;
     _sig = -1;

@@ -6,11 +6,13 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/pass_book.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/discover_data.dart';
 import '../data/patch_notes.dart';
 import '../engine/engine.dart' show fmt;
+import 'battle_passes_page.dart';
 import 'bundle_page.dart';
 import 'cosmetics.dart';
 import 'command_center.dart';
@@ -535,6 +537,15 @@ class _DefaultHome extends StatelessWidget {
       section('MAPS', '${dd.maps.length}', () => _push(context, const MapsPage()), strip(dd.maps.length, 110, (i) => SizedBox(width: 200, child: MapCard(map: dd.maps[i])))),
       section('BUNDLES', '${s.catalog.kind('bundles').length}', () => _push(context, const BundlesPage()),
           strip(bundles.length, 120, (i) => SizedBox(width: 210, child: BundleCard(bundle: bundles[i])))),
+      Builder(builder: (context) {
+        final passes = PassBook.instance.passes.reversed.take(12).toList();
+        if (passes.isEmpty) {
+          s.content.ensurePasses().then((_) => PassBook.instance.set(s.content.contracts, s.catalog));
+          return const SizedBox.shrink();
+        }
+        return section('BATTLE PASSES', '${PassBook.instance.passes.length}', () => _push(context, const BattlePassesPage()),
+            strip(passes.length, 170, (i) => SizedBox(width: 180, child: PassCard(pass: passes[i]))));
+      }),
       section('ACCESSORIES', '', () => _push(context, const AccessoriesPage()), const AccessoryTiles()),
       const SizedBox(height: 26),
       const _AgentOfTheDay(),
