@@ -89,6 +89,20 @@ class PartyApi {
   Future<void> customGame(RiotAccount a, Party p) => c.postJson(a, '${_p(a)}/parties/${p.id}/makecustomgame', 'custom game');
   Future<void> leaveCustom(RiotAccount a, Party p, String queue) => c.postJson(a, '${_p(a)}/parties/${p.id}/converttodefault?queueID=$queue', 'leaving custom game');
 
+  static List<String>? _enabled;
+
+  /// Every queue Riot has switched on right now (the game's play menu).
+  Future<List<String>> enabledQueues(RiotAccount a) async {
+    if (_enabled != null) return _enabled!;
+    final j = await c.getOrNull(a, '${c.glz(a)}/matchmaking/v1/queues/configs', 'the queues');
+    final l = [
+      for (final q in (j is List ? j : const []).whereType<Map>())
+        if (q['Enabled'] != false && '${q['QueueID'] ?? ''}'.isNotEmpty && !'${q['QueueID']}'.startsWith('console_')) '${q['QueueID']}',
+    ];
+    if (l.isNotEmpty) _enabled = l;
+    return l;
+  }
+
   /// The Range (or another solo mode) straight from the lobby.
   Future<void> startRange(RiotAccount a) =>
       c.postJson(a, '${_p(a)}/players/${a.puuid}/startsoloexperience', 'The Range', {'gameType': 'ShootingRange', 'module': ''});

@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'src/data/app_data.dart';
 import 'src/data/bundle_book.dart';
+import 'src/data/queues.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
@@ -171,6 +172,7 @@ Future<void> main() async {
   PriceBook.instance.refreshShared();
   // Shared bundle contents and prices, so every bundle card has its price.
   unawaited(BundleBook.instance.load());
+  unawaited(Queues.instance.ensure());
   // Every battle pass and event pass, for labels, filters, Discover and Insights.
   unawaited(content.ensurePasses().then((_) => PassBook.instance.set(content.contracts, catalog, agents: content.agentNames)));
   // Your real store, if a Riot account is signed in and its login is still valid.

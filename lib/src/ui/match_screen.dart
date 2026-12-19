@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/queues.dart';
+
 import '../riot/riot_client.dart';
 import 'battlepass_screen.dart' show Bar;
 import 'theme.dart';
@@ -11,18 +13,7 @@ const List<Color> kPartyColors = [Color(0xFFF2B33D), Color(0xFF4FD1E8), Color(0x
 
 String stackName(int n) => switch (n) { 2 => 'DUO', 3 => 'TRIO', 4 => '4-STACK', 5 => '5-STACK', _ => '$n-STACK' };
 
-String queueName(String q) => switch (q) {
-      'competitive' => 'COMPETITIVE',
-      'unrated' => 'UNRATED',
-      'swiftplay' => 'SWIFTPLAY',
-      'spikerush' => 'SPIKE RUSH',
-      'deathmatch' => 'DEATHMATCH',
-      'ggteam' => 'ESCALATION',
-      'hurm' => 'TEAM DEATHMATCH',
-      'premier' => 'PREMIER',
-      '' => 'CUSTOM',
-      _ => q.toUpperCase(),
-    };
+String queueName(String q) => Queues.instance.name(q).toUpperCase();
 
 /// Rank and recent matches for the signed-in Riot account (Profile tab).
 class RiotProfileSection extends StatelessWidget {
