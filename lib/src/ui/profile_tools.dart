@@ -14,6 +14,7 @@ import 'match_screen.dart' show queueName;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'profiles.dart' show riotLive;
+import '../data/share_profile.dart' show refreshShareRiot;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -83,7 +84,18 @@ class _StatisticsViewState extends State<StatisticsView> {
     super.initState();
     DiscoverData.instance.ensureAgents();
     DiscoverData.instance.ensureMaps();
+    // Once per launch: sync rank, acts, stats and Premier to your VALOWISH
+    // account, so the website's Statistics page and your profile link match.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _synced) return;
+      final s = AppScope.of(context);
+      if (!riotLive(s) || s.cloud.user == null) return;
+      _synced = true;
+      refreshShareRiot(s).catchError((_) {});
+    });
   }
+
+  static bool _synced = false;
 
   @override
   Widget build(BuildContext context) {
