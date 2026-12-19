@@ -102,6 +102,15 @@ class RiotAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Your order for the account switcher (4.0).
+  Future<void> reorder(int from, int to) async {
+    if (from < 0 || from >= accounts.length) return;
+    final a = accounts.removeAt(from);
+    accounts.insert(to.clamp(0, accounts.length), a);
+    await _persist();
+    notifyListeners();
+  }
+
   RiotAccount? byId(String puuid) {
     for (final a in accounts) {
       if (a.puuid == puuid) return a;

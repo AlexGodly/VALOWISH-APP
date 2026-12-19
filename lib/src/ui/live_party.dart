@@ -8,9 +8,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/store_prefs.dart';
 import '../riot/party.dart';
+import '../riot/riot_chat.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
 import 'match_screen.dart' show queueName;
+import 'friends_screen.dart' show presenceColor;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'profile_tools.dart' show RankBadge, rankName;
@@ -72,6 +74,7 @@ class _LivePartyViewState extends State<LivePartyView> {
     final s = AppScope.of(context);
     final a = s.riot.active;
     if (a == null || a.needsSignIn) return;
+    if (!RiotChat.instance.connected && !RiotChat.instance.connecting && RiotChat.instance.error == null) RiotChat.instance.connect(s.riot.client, a);
     try {
       final p = await PartyApi(s.riot.client).current(a);
       final missing = [for (final m in p?.members ?? const <PartyMember>[]) if (!_names.containsKey(m.puuid)) m.puuid];
@@ -242,6 +245,50 @@ class _LivePartyViewState extends State<LivePartyView> {
             ),
           ),
         ]),
+      ),
+      // Friends in VALORANT right now, one tap to invite (Riot chat).
+      ListenableBuilder(
+        listenable: RiotChat.instance,
+        builder: (context, _) {
+          final inParty = {for (final m in p.members) m.puuid};
+          final on = RiotChat.instance.sorted.where((f) => f.valorant != null && !inParty.contains(f.puuid) && f.name.isNotEmpty).toList();
+          if (on.isEmpty) return const SizedBox.shrink();
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SizedBox(height: 14),
+            Text('Online friends ${on.length}', style: VText.d(20, weight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 92,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: on.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final f = on[i];
+                  return Container(
+                    width: 130,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: VColors.line)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
+                      Text(f.status, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, color: presenceColor(f))),
+                      const Spacer(),
+                      SizedBox(
+                        height: 28,
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+                          onPressed: busy ? null : () => _act('Inviting', (api, a, p) => api.invite(a, p, f.name, f.tag)),
+                          child: const Text('INVITE'),
+                        ),
+                      ),
+                    ]),
+                  );
+                },
+              ),
+            ),
+          ]);
+        },
       ),
       const SizedBox(height: 14),
       Text('Invite', style: VText.d(20, weight: FontWeight.w900)),

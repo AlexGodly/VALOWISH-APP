@@ -30,6 +30,7 @@ dependencies:
   android_intent_plus: ^5.3.0
   pdf: ^3.11.1
   crypto: ^3.0.6
+  xml: ^6.5.0
 
 # image 4.6+ needs a newer archive than the other packages allow.
 dependency_overrides:

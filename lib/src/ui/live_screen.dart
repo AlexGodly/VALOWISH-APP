@@ -9,6 +9,7 @@ import 'icons.dart';
 import 'match_screen.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
+import 'friends_screen.dart';
 import 'live_party.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'theme.dart';
@@ -126,7 +127,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(color: VColors.panel, borderRadius: BorderRadius.circular(30)),
                   child: Row(children: [
-                    for (final x in const [('party', 'Party'), ('game', 'Game')])
+                    for (final x in const [('party', 'Party'), ('game', 'Game'), ('friends', 'Friends')])
                       Expanded(
                         child: InkWell(
                           borderRadius: BorderRadius.circular(30),
@@ -145,6 +146,8 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
               const SizedBox(height: 12),
               if ((seg ?? (m != null ? 'game' : 'party')) == 'party' && !a.needsSignIn)
                 LivePartyView(visible: widget.visible && _foreground)
+              else if (seg == 'friends' && !a.needsSignIn)
+                const FriendsView()
               else ...[
               if (a.needsSignIn)
                 Panel(
