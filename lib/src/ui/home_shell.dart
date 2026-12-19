@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/store_prefs.dart';
 import '../platform/notifications.dart';
+import '../riot/instalocker.dart';
 import '../riot/live_match.dart' show LiveWatch;
 import '../platform/crash_log.dart';
 import '../platform/updater.dart';
@@ -45,17 +46,29 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     final s = AppScope.of(context);
     final p = StorePrefs.instance;
-    final want = _fg && index != 1 && riotLive(s) && p.on('live.autoDetect') && (p.on('live.openGame') || p.on('live.notify'));
+    final insta = Instalocker.active;
+    // The Instalocker watches on every tab; open-game and notification only off the Live tab.
+    final want = _fg && riotLive(s) && p.on('live.autoDetect') && (insta || (index != 1 && (p.on('live.openGame') || p.on('live.notify'))));
     if (!want) {
       _watch?.stop();
       return;
     }
-    _watch ??= LiveWatch(s.riot, onMatch: (_) {
+    _watch ??= LiveWatch(s.riot, onMatch: (id) async {
       if (!mounted) return;
-      if (StorePrefs.instance.on('live.notify')) AppNotifications.instance.show('match', 'Match found', 'Agent select has started. Open Live to see the lobby.', force: true);
-      if (StorePrefs.instance.on('live.openGame')) _go(1);
+      final sc = AppScope.of(context);
+      if (Instalocker.active) {
+        try {
+          final agent = await Instalocker.run(sc.riot.client, sc.riot.active!, id);
+          if (agent != null && mounted) toast(context, 'Instalocker: ${sc.content.named('agents', agent)?.name ?? 'agent'} ${StorePrefs.instance.on('insta.lock') ? 'locked' : 'picked'}');
+        } catch (e) {
+          if (mounted) toast(context, 'Instalocker: $e');
+        }
+      }
+      if (!mounted) return;
+      if (StorePrefs.instance.on('live.notify') && index != 1) AppNotifications.instance.show('match', 'Match found', 'Agent select has started. Open Live to see the lobby.', force: true);
+      if (StorePrefs.instance.on('live.openGame') && index != 1) _go(1);
     });
-    _watch!.start();
+    _watch!.start(fast: insta);
   }
 
   @override

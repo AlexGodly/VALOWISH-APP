@@ -40,6 +40,12 @@ class StorePrefs extends ChangeNotifier {
     'live.peakRank401': false,
     'lines.all': false,
     'platform.console': false,
+    // Instalocker (5.0): pick and lock your agent the moment agent select starts.
+    'insta.on': false,
+    'insta.agent': '',
+    'insta.maps': '{}',
+    'insta.delay': 0,
+    'insta.lock': true,
     'live.openGame': true,
     'live.score': true,
     'live.notify': true,

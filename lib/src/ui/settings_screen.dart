@@ -24,6 +24,7 @@ import 'riot_screens.dart';
 import 'server_status_screen.dart';
 import 'bundle_editor.dart';
 import 'backup_screen.dart';
+import 'live_agents.dart' show InstalockerSettings;
 import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
@@ -330,6 +331,7 @@ class SettingsScreen extends StatelessWidget {
               ]),
             ]),
             page([
+              SettingsSection(id: 'instalock', title: 'INSTALOCKER', icon: Icons.bolt, initiallyOpen: false, children: const [InstalockerSettings()]),
               SettingsSection(id: 'live', title: 'LIVE GAME', icon: Icons.sensors, initiallyOpen: false, children: [
                   ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(children: [
                       InfoSwitch(

@@ -10,6 +10,7 @@ import 'match_screen.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
 import 'friends_screen.dart';
+import 'live_agents.dart';
 import 'live_party.dart';
 import 'profile_tools.dart' show RankPair;
 import 'player_profile.dart' show openPlayerProfile;
@@ -32,6 +33,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   /// Party (your lobby) or Game (agent select and in game).
   String? seg;
   Map<String, Map<String, Map>> _loadouts = {};
+  String _preTab = 'agents';
   String _loadoutsFor = '';
 
   @override
@@ -238,7 +240,16 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             Expanded(child: Text((t.status ?? '').toUpperCase(), style: VText.m(10, color: VColors.text))),
           ]),
         ),
-      for (final team in teams) ...[
+      // Agent select: the game's agent grid (tap to hover, hold to lock) or your team.
+      if (m.phase == LivePhase.pregame) ...[
+        CutTabs(tabs: const [('agents', 'Agents'), ('team', 'Your team')], value: _preTab, onChanged: (v) => setState(() => _preTab = v)),
+        const SizedBox(height: 10),
+      ],
+      if (m.phase == LivePhase.pregame && _preTab == 'agents')
+        AgentSelectGrid(matchId: m.id, current: m.player(me)?.agent ?? '', locked: m.player(me)?.locked ?? false),
+      if (m.phase == LivePhase.pregame && _preTab == 'agents') const SizedBox(height: 14),
+      for (final team in teams)
+        if (!(m.phase == LivePhase.pregame && _preTab == 'agents')) ...[
         _TeamHeader(mine: team == mine, players: m.players.where((p) => p.team == team).length),
         const SizedBox(height: 6),
         for (final p in m.players.where((p) => p.team == team)) ...[

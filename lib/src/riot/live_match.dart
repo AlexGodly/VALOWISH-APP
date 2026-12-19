@@ -444,9 +444,16 @@ class LiveWatch {
   String _last = '';
   bool _busy = false;
 
-  void start() {
-    _t ??= Timer.periodic(const Duration(seconds: 20), (_) => _check());
+  /// Every 20 seconds, or every 2 seconds while the Instalocker is on.
+  void start({bool fast = false}) {
+    final every = Duration(seconds: fast ? 2 : 20);
+    if (_t != null && _every == every) return;
+    _t?.cancel();
+    _every = every;
+    _t = Timer.periodic(every, (_) => _check());
   }
+
+  Duration? _every;
 
   void stop() {
     _t?.cancel();
