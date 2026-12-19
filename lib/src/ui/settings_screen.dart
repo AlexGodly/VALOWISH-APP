@@ -137,6 +137,41 @@ class SettingsScreen extends StatelessWidget {
                   ])),
               ]),
               SettingsSection(id: 'backup', title: 'BACKUP', icon: Icons.backup_outlined, initiallyOpen: false, children: [
+                  Panel(child: Column(children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(s.cloud.user == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined, color: s.cloud.user == null ? VColors.amber : VColors.green),
+                      title: const Text('Cloud backup', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                          s.cloud.user == null
+                              ? 'Log in to your VALOWISH account to keep every profile in the cloud: lists, rules, plans, loadouts, presets, purchases and shop history. Never your password or Riot tokens.'
+                              : 'On: every change is saved to your VALOWISH account, so another phone, PC or the website gets it back when you log in.',
+                          style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                    ),
+                    if (s.cloud.user != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.schedule, color: VColors.muted),
+                        title: const Text('Last backup', style: TextStyle(fontWeight: FontWeight.w700)),
+                        trailing: Text(() {
+                          final t = DateTime.tryParse(s.cloud.lastSync);
+                          if (t == null) return '—';
+                          final d = DateTime.now().toUtc().difference(t);
+                          return d.inMinutes < 1 ? 'just now' : d.inHours < 1 ? '${d.inMinutes}m ago' : d.inDays < 1 ? '${d.inHours}h ago' : '${d.inDays}d ago';
+                        }(), style: VText.b(12, color: VColors.muted)),
+                      ),
+                    if (s.cloud.user != null)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.sync, color: VColors.muted),
+                        title: const Text('Sync now', style: TextStyle(fontWeight: FontWeight.w700)),
+                        onTap: () async {
+                          await s.cloud.syncNow();
+                          if (context.mounted) toast(context, 'Synced');
+                        },
+                      ),
+                  ])),
+                  const SizedBox(height: 8),
                   Panel(child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.backup_outlined, color: VColors.red),
@@ -269,6 +304,20 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
+                          value: n.isOn('mailbox'),
+                          onChanged: (v) => n.setOn('mailbox', v),
+                          title: const Text('Mailbox', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: const Text('When Riot sends a new message to your VALORANT mailbox (report feedback, notices). Checked in the background about once an hour, so it can come later', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: n.isOn('news'),
+                          onChanged: (v) => n.setOn('news', v),
+                          title: const Text('News & announcements', style: TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: const Text('Messages from VALOWISH about new features and important changes. Sent rarely', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
                           value: n.isOn('reset'),
                           onChanged: (v) => n.setOn('reset', v),
                           title: const Text('Store reset', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -283,53 +332,65 @@ class SettingsScreen extends StatelessWidget {
             page([
               SettingsSection(id: 'live', title: 'LIVE GAME', icon: Icons.sensors, initiallyOpen: false, children: [
                   ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(children: [
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
+                      InfoSwitch(
+                        icon: Icons.sensors,
+                        title: 'Auto-detect game & party',
+                        info: 'While Live is open, VALOWISH asks Riot every few seconds whether you are in a lobby, agent select or a match. Off: nothing refreshes by itself; pull down to refresh.',
                         value: StorePrefs.instance.on('live.autoDetect'),
                         onChanged: (v) => StorePrefs.instance.put('live.autoDetect', v),
-                        title: const Text("Auto-detect game and party", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("The Live tab follows your lobby, agent select and match every few seconds while it is open", style: TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
+                      InfoSwitch(
+                        icon: Icons.open_in_new,
+                        title: 'Open game automatically',
+                        info: 'When a match starts (agent select), VALOWISH jumps to Live by itself. Only while the app is open and Auto-detect is on.',
                         value: StorePrefs.instance.on('live.openGame'),
                         onChanged: (v) => StorePrefs.instance.put('live.openGame', v),
-                        title: const Text("Open the game automatically", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("Jump to the Live tab when agent select starts", style: TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
+                      InfoSwitch(
+                        icon: Icons.bar_chart,
+                        title: 'Live match score',
+                        info: "During a match VALOWISH connects to Riot's chat and reads the round score your game shares, live in the Game view. Off: no score and no chat connection for it; friends and chat keep working.",
                         value: StorePrefs.instance.on('live.score'),
                         onChanged: (v) => StorePrefs.instance.put('live.score', v),
-                        title: const Text("Live match score", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("The round score of your match, from your Riot status", style: TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
+                      InfoSwitch(
+                        icon: Icons.trending_up,
+                        title: 'Show peak rank in game details',
+                        info: 'Every player shows their peak rank and its icon next to their current rank, in Live, your party and matches.',
                         value: StorePrefs.instance.on('live.peakRank'),
                         onChanged: (v) => StorePrefs.instance.put('live.peakRank', v),
-                        title: const Text("Show peak rank", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("Show each player's peak rank next to their current rank", style: TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
+                      InfoSwitch(
+                        icon: Icons.phone_android,
+                        title: 'Match notification',
+                        info: 'A notification when a match is found (agent select starts) while VALOWISH is open on another tab.',
                         value: StorePrefs.instance.on('live.notify'),
                         onChanged: (v) => StorePrefs.instance.put('live.notify', v),
-                        title: const Text("Match notification", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("Notify me when a match is found", style: TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
                   ]))),
               ]),
               SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
+                      InfoSwitch(
+                        icon: Icons.shield_outlined,
+                        title: 'Disable risky features',
+                        info: 'Turns off everything that acts in your game for you: picking and locking an agent, the Instalocker, leaving a match, starting or stopping the queue, changing the queue, ready, custom game and The Range. Party code, invites and open/closed stay on. Ranks, players and matches stay visible.',
                         value: StorePrefs.instance.on('risky.off'),
                         onChanged: (v) => StorePrefs.instance.put('risky.off', v),
-                        title: const Text("Disable risky features", style: TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: const Text("On by default. Blocks everything that acts in your game from the phone: start or leave queue, ready, party privacy and code, invites, joining with a code, custom game, leaving agent select or a match", style: TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
                       const Muted('Riot does not officially support controlling the game from another device. Use these at your own risk.', size: 10),
+                      const Divider(height: 20),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.devices_other, color: VColors.muted),
+                        title: const Text('Platform', style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text('Which queues and modes Live shows: PC or console', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                        trailing: DropdownButton<bool>(
+                          value: StorePrefs.instance.on('platform.console'),
+                          items: const [DropdownMenuItem(value: false, child: Text('PC')), DropdownMenuItem(value: true, child: Text('Console'))],
+                          onChanged: (v) => StorePrefs.instance.put('platform.console', v ?? false),
+                        ),
+                      ),
                   ]))),
               ]),
             ]),

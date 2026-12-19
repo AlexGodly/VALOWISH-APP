@@ -97,7 +97,7 @@ class PartyApi {
     final j = await c.getOrNull(a, '${c.glz(a)}/matchmaking/v1/queues/configs', 'the queues');
     final l = [
       for (final q in (j is List ? j : const []).whereType<Map>())
-        if (q['Enabled'] != false && '${q['QueueID'] ?? ''}'.isNotEmpty && !'${q['QueueID']}'.startsWith('console_')) '${q['QueueID']}',
+        if (q['Enabled'] != false && '${q['QueueID'] ?? ''}'.isNotEmpty) '${q['QueueID']}',
     ];
     if (l.isNotEmpty) _enabled = l;
     return l;

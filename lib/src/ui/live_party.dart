@@ -351,7 +351,9 @@ class _LivePartyViewState extends State<LivePartyView> {
     final s = AppScope.of(context);
     final a = s.riot.active!;
     final all = await PartyApi(s.riot.client).enabledQueues(a).catchError((_) => <String>[]);
-    final ids = {...all, ...p.eligibleQueues, if (p.queue.isNotEmpty) p.queue}.where((q) => !q.startsWith('console_') && q != 'custom').toList();
+    // PC or console queues (Settings → Live → Platform).
+    final console = StorePrefs.instance.on('platform.console');
+    final ids = {...all, ...p.eligibleQueues, if (p.queue.isNotEmpty) p.queue}.where((q) => q.startsWith('console_') == console && q != 'custom' && q != 'console_custom').toList();
     if (!mounted) return;
     const order = ['CORE', 'LIMITED TIME', 'WARM UP', 'ARCADE'];
     final pick = await showModalBottomSheet<String>(
@@ -365,7 +367,7 @@ class _LivePartyViewState extends State<LivePartyView> {
               if (ids.any((q) => Queues.instance.group(q) == g)) ...[
                 Padding(padding: const EdgeInsets.fromLTRB(0, 10, 0, 6), child: Text(g, style: VText.d(22, weight: FontWeight.w900))),
                 for (final q in ids.where((q) => Queues.instance.group(q) == g).toList()
-                  ..sort((x, y) => (Queues.core.indexOf(x) < 0 ? 99 : Queues.core.indexOf(x)).compareTo(Queues.core.indexOf(y) < 0 ? 99 : Queues.core.indexOf(y))))
+                  ..sort((x, y) => (Queues.core.indexOf(x.replaceFirst('console_', '')) < 0 ? 99 : Queues.core.indexOf(x.replaceFirst('console_', ''))).compareTo(Queues.core.indexOf(y.replaceFirst('console_', '')) < 0 ? 99 : Queues.core.indexOf(y.replaceFirst('console_', '')))))
                   Builder(builder: (c) {
                     final can = p.eligibleQueues.isEmpty || p.eligibleQueues.contains(q);
                     return Padding(

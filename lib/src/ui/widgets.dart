@@ -616,3 +616,43 @@ class CutClip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipPath(clipper: ShapeBorderClipper(shape: cutShape(cut: cut)), child: child);
 }
+
+/// A settings switch with an icon and a chevron that opens a longer
+/// explanation under it (like the game companion apps).
+class InfoSwitch extends StatefulWidget {
+  const InfoSwitch({super.key, required this.icon, required this.title, required this.info, required this.value, required this.onChanged});
+  final IconData icon;
+  final String title, info;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  State<InfoSwitch> createState() => _InfoSwitchState();
+}
+
+class _InfoSwitchState extends State<InfoSwitch> {
+  bool open = false;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => setState(() => open = !open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(children: [
+              Icon(widget.icon, size: 20, color: VColors.muted),
+              const SizedBox(width: 12),
+              Expanded(child: Text(widget.title, style: VText.b(14, weight: FontWeight.w700))),
+              Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: VColors.muted),
+              const SizedBox(width: 4),
+              Switch(value: widget.value, onChanged: widget.onChanged),
+            ]),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 160),
+          alignment: Alignment.topCenter,
+          child: open
+              ? Padding(padding: const EdgeInsets.fromLTRB(32, 0, 8, 10), child: Text(widget.info, style: VText.b(12, color: VColors.muted)))
+              : const SizedBox(width: double.infinity),
+        ),
+      ]);
+}

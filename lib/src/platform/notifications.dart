@@ -21,9 +21,9 @@ class AppNotifications extends ChangeNotifier {
   Timer? _desktopReset;
   SharedPreferences? _prefs;
 
-  static const _ids = {'update': 40, 'reset': 41, 'wishlist': 42, 'night': 43, 'patch': 44, 'daily': 45, 'premium': 46, 'reminder': 47, 'bundle': 48, 'match': 49, 'test': 99};
+  static const _ids = {'update': 40, 'reset': 41, 'wishlist': 42, 'night': 43, 'patch': 44, 'daily': 45, 'premium': 46, 'reminder': 47, 'bundle': 48, 'match': 49, 'mailbox': 50, 'news': 51, 'test': 99};
   // daily, premium, reminder and bundle are chosen per Riot account (alerts.dart).
-  static const _defaults = {'update': true, 'reset': false, 'wishlist': true, 'night': true, 'patch': true, 'daily': true, 'premium': true, 'reminder': true, 'bundle': true};
+  static const _defaults = {'update': true, 'reset': false, 'wishlist': true, 'night': true, 'patch': true, 'daily': true, 'premium': true, 'reminder': true, 'bundle': true, 'mailbox': true, 'news': true, 'match': true};
 
   bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isWindows);
 
@@ -76,7 +76,7 @@ class AppNotifications extends ChangeNotifier {
 
   NotificationDetails _details(String key) {
     final channel = const {'update': 'Updates', 'reset': 'Store reset', 'wishlist': 'Wishlist in your store', 'night': 'Night Market', 'patch': 'VALORANT patch notes',
-          'daily': 'Daily Store', 'premium': 'Premium skins in your store', 'reminder': 'Store reminder', 'bundle': 'New bundles'}[key] ?? 'Test';
+          'daily': 'Daily Store', 'premium': 'Premium skins in your store', 'reminder': 'Store reminder', 'bundle': 'New bundles', 'mailbox': 'Riot Messages', 'news': 'VALOWISH news', 'match': 'Match found'}[key] ?? 'Test';
     return NotificationDetails(
       android: AndroidNotificationDetails(key, channel, channelDescription: channel, importance: Importance.defaultImportance),
       iOS: const DarwinNotificationDetails(),
