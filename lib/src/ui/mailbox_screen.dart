@@ -6,13 +6,21 @@ import '../riot/riot_client.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-class MailboxScreen extends StatefulWidget {
+class MailboxScreen extends StatelessWidget {
   const MailboxScreen({super.key});
   @override
-  State<MailboxScreen> createState() => _MailboxScreenState();
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('RIOT MESSAGES')), body: const MailboxView());
 }
 
-class _MailboxScreenState extends State<MailboxScreen> {
+/// The mailbox list on its own (Social → Mail, and the Riot Messages page).
+class MailboxView extends StatefulWidget {
+  const MailboxView({super.key, this.padding = const EdgeInsets.all(16)});
+  final EdgeInsets padding;
+  @override
+  State<MailboxView> createState() => _MailboxViewState();
+}
+
+class _MailboxViewState extends State<MailboxView> {
   List<RiotMail>? mails;
   String? error;
   final Set<String> open = {};
@@ -41,11 +49,9 @@ class _MailboxScreenState extends State<MailboxScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final l = mails;
-    return Scaffold(
-      appBar: AppBar(title: const Text('RIOT MESSAGES')),
-      body: RefreshIndicator(
+    return RefreshIndicator(
         onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
+        child: ListView(padding: widget.padding, children: [
           if (error != null) Panel(accent: VColors.amber, child: Text(error!, style: VText.b(13))),
           if (l == null && error == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
           if (l != null && l.isEmpty)
@@ -96,7 +102,6 @@ class _MailboxScreenState extends State<MailboxScreen> {
                 ),
               ),
         ]),
-      ),
-    );
+      );
   }
 }

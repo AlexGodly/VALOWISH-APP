@@ -11,6 +11,8 @@ import '../riot/riot_web_auth.dart' show riotWebViewSupported;
 import '../data/discover_data.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
+import 'friends_screen.dart' show invitePlayer, openChat;
+import '../riot/riot_chat.dart';
 import 'match_details.dart';
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
@@ -111,7 +113,12 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     final title = tag.isEmpty ? (name.isEmpty ? 'Player' : name) : '$name#$tag';
     final ag = dd.agent(widget.agent);
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: [
+        if (name.isNotEmpty && tag.isNotEmpty && widget.puuid != s.riot.active?.puuid)
+          IconButton(tooltip: 'Invite to party', icon: const Icon(Icons.person_add_alt_1), onPressed: () => invitePlayer(context, name, tag)),
+        if (RiotChat.instance.friends[widget.puuid] != null)
+          IconButton(tooltip: 'Chat', icon: const Icon(Icons.chat_bubble_outline), onPressed: () => openChat(context, RiotChat.instance.friends[widget.puuid]!)),
+      ]),
       body: ListenableBuilder(
         listenable: DiscoverData.instance,
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
