@@ -121,6 +121,8 @@ class _MyInfoTabState extends State<MyInfoTab> {
             const SizedBox(height: 14),
             _Insights(list: all, rr: r.rrByMatch, mapName: mapName, agentName: agentName),
             const SizedBox(height: 14),
+            _CombatStats(list: all, agentOf: (x) => dd.agents.where((g) => g.id.toLowerCase() == x.agent.toLowerCase()).firstOrNull),
+            const SizedBox(height: 14),
             _EngagementMap(
               list: all,
               mapName: mapName,
@@ -683,6 +685,196 @@ class _Insights extends StatelessWidget {
           if (box.maxWidth < 620) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 14), m]);
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 20), Expanded(child: m)]);
         }),
+      ]),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ combat stats (tracker-style)
+
+/// Your numbers over the loaded matches, like tracker.gg: K/D, KDA, ADR, ACS,
+/// headshot rate, first bloods, multi-kills; accuracy per weapon (head, body,
+/// legs, damage, kills) and your abilities per agent (casts and kills).
+class _CombatStats extends StatefulWidget {
+  const _CombatStats({required this.list, required this.agentOf});
+  final List<MyMatch> list;
+  final AgentInfo? Function(MyMatch) agentOf;
+  @override
+  State<_CombatStats> createState() => _CombatStatsState();
+}
+
+class _CombatStatsState extends State<_CombatStats> {
+  String tab = 'overview';
+  bool allWeapons = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.list;
+    int sum(int Function(MyMatch) f) => l.fold(0, (a, x) => a + f(x));
+    final k = sum((x) => x.kills), d = sum((x) => x.deaths), a = sum((x) => x.assists), rounds = sum((x) => x.rounds);
+    final dmg = sum((x) => x.damage), score = sum((x) => x.score), h = sum((x) => x.head), b = sum((x) => x.body), lg = sum((x) => x.legs);
+    final shots = h + b + lg;
+    final fk = sum((x) => x.firstKills), fd = sum((x) => x.firstDeaths), multi = sum((x) => x.multiKillRounds);
+    final plants = sum((x) => x.plants), defuses = sum((x) => x.defuses);
+    final best = l.isEmpty ? null : l.reduce((p, q) => q.kills > p.kills ? q : p);
+    String pct(num v) => '${(v * 100).toStringAsFixed(1)}%';
+    String f2(num v) => v.toStringAsFixed(2);
+    Widget tile(String v, String label, {Color? color}) => StatTile(v, label, color: color);
+    Widget grid(List<Widget> tiles) => LayoutBuilder(builder: (context, box) {
+          final cols = box.maxWidth >= 700 ? 4 : 2;
+          final w = (box.maxWidth - 6 * (cols - 1)) / cols;
+          return Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+        });
+
+    Widget overview() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          grid([
+            tile(d == 0 ? '$k' : f2(k / d), 'K/D RATIO', color: k >= d ? VColors.green : VColors.red),
+            tile(d == 0 ? '${k + a}' : f2((k + a) / d), 'KDA RATIO'),
+            tile('$k / $d / $a', 'KILLS / DEATHS / ASSISTS'),
+            tile(rounds == 0 ? '—' : (k / rounds).toStringAsFixed(2), 'KILLS PER ROUND'),
+            tile(rounds == 0 ? '—' : (dmg / rounds).round().toString(), 'ADR (DAMAGE / ROUND)'),
+            tile(rounds == 0 ? '—' : (score / rounds).round().toString(), 'ACS (COMBAT SCORE)'),
+            tile(shots == 0 ? '—' : pct(h / shots), 'HEADSHOT %', color: VColors.gold),
+            tile('$fk / $fd', 'FIRST BLOODS / FIRST DEATHS'),
+            tile('$multi', '3K+ ROUNDS'),
+            tile('$plants / $defuses', 'PLANTS / DEFUSES'),
+            tile(l.isEmpty ? '—' : (k / l.length).toStringAsFixed(1), 'KILLS PER MATCH'),
+            tile(best == null ? '—' : '${best.kills}', 'MOST KILLS IN A MATCH'),
+          ]),
+          const SizedBox(height: 12),
+          Text('WHERE YOU HIT', style: VText.m(10, color: VColors.text)),
+          const SizedBox(height: 6),
+          for (final (label, v, c) in [('HEAD', h, VColors.gold), ('BODY', b, VColors.text), ('LEGS', lg, VColors.muted)])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(children: [
+                SizedBox(width: 48, child: Text(label, style: VText.m(10))),
+                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: shots == 0 ? 0 : v / shots, minHeight: 9, backgroundColor: VColors.line, color: c))),
+                SizedBox(width: 92, child: Text(shots == 0 ? '—' : '${pct(v / shots)} · $v', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
+              ]),
+            ),
+        ]);
+
+    Widget weapons() {
+      final hits = <String, List<int>>{}, kills = <String, int>{};
+      for (final x in l) {
+        for (final e in x.weaponHits.entries) {
+          final t = hits.putIfAbsent(e.key, () => [0, 0, 0, 0, 0]);
+          for (var i = 0; i < 5; i++) {
+            t[i] += e.value[i];
+          }
+        }
+        for (final e in x.killsByWeapon.entries) {
+          kills[e.key] = (kills[e.key] ?? 0) + e.value;
+        }
+      }
+      final names = {...hits.keys, ...kills.keys}.where((n) => n != 'Abilities' && n != 'Spike' && n != 'Other').toList()
+        ..sort((p, q) => (kills[q] ?? 0).compareTo(kills[p] ?? 0));
+      final shown = allWeapons ? names : names.take(8).toList();
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Muted('Hits count for the weapon you carried that round, like tracker.gg.', size: 10),
+        const SizedBox(height: 6),
+        Row(children: [
+          const Expanded(child: SizedBox()),
+          for (final hd in const ['KILLS', 'HS%', 'BODY%', 'LEGS%', 'DMG/RND'])
+            SizedBox(width: 54, child: Text(hd, textAlign: TextAlign.right, style: VText.m(8))),
+        ]),
+        for (final n in shown)
+          Builder(builder: (_) {
+            final t = hits[n] ?? [0, 0, 0, 0, 0];
+            final tot = t[0] + t[1] + t[2];
+            String p(int v) => tot == 0 ? '—' : '${(v * 100 / tot).round()}%';
+            return Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6)),
+              child: Row(children: [
+                Expanded(child: Text(n.toUpperCase(), style: VText.d(14, weight: FontWeight.w800))),
+                SizedBox(width: 54, child: Text('${kills[n] ?? 0}', textAlign: TextAlign.right, style: VText.d(14, weight: FontWeight.w700))),
+                SizedBox(width: 54, child: Text(p(t[0]), textAlign: TextAlign.right, style: VText.m(11, color: VColors.gold))),
+                SizedBox(width: 54, child: Text(p(t[1]), textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
+                SizedBox(width: 54, child: Text(p(t[2]), textAlign: TextAlign.right, style: VText.m(11))),
+                SizedBox(width: 54, child: Text(t[4] == 0 ? '—' : '${(t[3] / t[4]).round()}', textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
+              ]),
+            );
+          }),
+        if (names.length > 8)
+          TextButton(onPressed: () => setState(() => allWeapons = !allWeapons), child: Text(allWeapons ? 'SHOW FEWER' : 'SHOW ALL ${names.length} WEAPONS')),
+        if (names.isEmpty) const Muted('No weapon data in these matches.'),
+      ]);
+    }
+
+    Widget abilities() {
+      // Per agent: casts per ability slot and kills with it.
+      final byAgent = <String, (AgentInfo?, Map<String, int>, Map<String, int>, int)>{};
+      const castKey = {'Grenade': 'grenadeCasts', 'Ability1': 'ability1Casts', 'Ability2': 'ability2Casts', 'Ultimate': 'ultimateCasts'};
+      const killKey = {'Grenade': 'GrenadeAbility', 'Ability1': 'Ability1', 'Ability2': 'Ability2', 'Ultimate': 'Ultimate'};
+      for (final x in l) {
+        final ag = widget.agentOf(x);
+        final e = byAgent[x.agent] ?? (ag, <String, int>{}, <String, int>{}, 0);
+        for (final c in castKey.entries) {
+          e.$2[c.key] = (e.$2[c.key] ?? 0) + (x.casts[c.value] ?? 0);
+        }
+        for (final c in killKey.entries) {
+          e.$3[c.key] = (e.$3[c.key] ?? 0) + (x.abilityKills[c.value] ?? 0);
+        }
+        byAgent[x.agent] = (e.$1, e.$2, e.$3, e.$4 + 1);
+      }
+      final agents = byAgent.values.toList()..sort((p, q) => q.$4.compareTo(p.$4));
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final g in agents)
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.all(8),
+            decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                if (g.$1 != null && g.$1!.icon.isNotEmpty) SizedBox(width: 30, height: 30, child: webImage(g.$1!.icon)),
+                const SizedBox(width: 8),
+                Expanded(child: Text((g.$1?.name ?? 'Agent').toUpperCase(), style: VText.d(16, weight: FontWeight.w900))),
+                Text('${g.$4} MATCH${g.$4 == 1 ? '' : 'ES'}', style: VText.m(9)),
+              ]),
+              const SizedBox(height: 6),
+              for (final slot in const ['Grenade', 'Ability1', 'Ability2', 'Ultimate'])
+                Builder(builder: (_) {
+                  final ab = g.$1?.abilities.where((x) => x.slot == slot).firstOrNull;
+                  final casts = g.$2[slot] ?? 0, kills = g.$3[slot] ?? 0;
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(children: [
+                      SizedBox(width: 26, height: 26, child: ab != null && ab.icon.isNotEmpty ? webImage(ab.icon) : const Icon(Icons.bolt, size: 18, color: VColors.muted)),
+                      const SizedBox(width: 8),
+                      SizedBox(width: 22, child: Text(ab?.key ?? '', style: VText.m(10, color: VColors.red))),
+                      Expanded(child: Text(ab?.name ?? slot, style: VText.b(13, weight: FontWeight.w700))),
+                      SizedBox(width: 70, child: Text('$casts CASTS', textAlign: TextAlign.right, style: VText.m(9, color: VColors.text))),
+                      SizedBox(width: 74, child: Text(g.$4 == 0 ? '' : '${(casts / g.$4).toStringAsFixed(1)} / MATCH', textAlign: TextAlign.right, style: VText.m(9))),
+                      SizedBox(width: 60, child: Text(kills > 0 ? '$kills KILLS' : '', textAlign: TextAlign.right, style: VText.m(9, color: VColors.gold))),
+                    ]),
+                  );
+                }),
+            ]),
+          ),
+        if (agents.isEmpty) const Muted('No ability data in these matches.'),
+      ]);
+    }
+
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('MY COMBAT STATS', style: VText.d(16, weight: FontWeight.w900)),
+        Muted('Over the ${l.length} matches loaded here.', size: 10),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: 'overview', label: Text('OVERVIEW'), icon: Icon(Icons.query_stats, size: 16)),
+            ButtonSegment(value: 'weapons', label: Text('WEAPONS'), icon: Icon(Icons.gps_fixed, size: 16)),
+            ButtonSegment(value: 'abilities', label: Text('ABILITIES'), icon: Icon(Icons.bolt, size: 16)),
+          ],
+          selected: {tab},
+          onSelectionChanged: (v) => setState(() => tab = v.first),
+        ),
+        const SizedBox(height: 10),
+        switch (tab) { 'weapons' => weapons(), 'abilities' => abilities(), _ => overview() },
       ]),
     );
   }

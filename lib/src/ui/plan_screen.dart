@@ -1976,7 +1976,21 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
             const Muted('Log your top-ups first: your purchases are valued at your average price per VP.'),
         ] else ...[
           if (list.isEmpty) const Muted('No top-ups yet. LOG A TOP-UP adds what you paid and the VP you got.'),
-          for (final t in list)      ]);
+          for (final t in list)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.payments_outlined, color: VColors.gold),
+              title: Text('${_money((t['amount'] as num?) ?? 0, '${t['currency']}')} → ${fmt((t['vp'] as num?) ?? 0)} VP'),
+              subtitle: Text('${'${t['date']}'.split('T').first}${'${t['where']}'.isEmpty ? '' : ' · ${t['where']}'}', style: VText.m(10)),
+              onTap: () => _add(d, cfg, t),
+              trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () async {
+                if (await confirm(context, title: 'DELETE THIS TOP-UP?', message: 'It leaves your money-spent totals.', ok: 'DELETE')) {
+                  d.setRecords('topups', list.where((x) => x['id'] != t['id']).toList(), 'Top-up deleted');
+                }
+              }),
+            ),
+        ],
+      ]);
     });
   }
 }

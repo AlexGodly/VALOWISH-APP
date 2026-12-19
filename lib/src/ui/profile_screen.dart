@@ -863,7 +863,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
           for (final k in kPurchaseStores.skip(1))
             ChoiceChip(label: Text(k.$2), selected: where == k.$1, showCheckmark: false, onSelected: (_) => set(() => where = k.$1)),
         ]),
-        if (edit == null && !bp && !s.data.owns(id!))
+        if (edit == null && !bp && !s.data.owns(id))
           SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: const Text('Add it to my Locker'), value: locker, onChanged: (v) => set(() => locker = v)),
         const Muted('Logged purchases count in your totals. Your VP balance stays as it is.', size: 11),
       ])),
@@ -884,6 +884,6 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
     if (context.mounted) toast(context, 'Purchase updated');
     return;
   }
-  s.data.logPastPurchase(id!, bp ? (label.isEmpty ? 'Battle Pass' : label) : it.name, n, when, currency: kc ? 'kc' : 'vp', source: where == 'other' ? '' : where, addToLocker: locker && !bp);
+  s.data.logPastPurchase(id, bp ? (label.isEmpty ? 'Battle Pass' : label) : it.name, n, when, currency: kc ? 'kc' : 'vp', source: where == 'other' ? '' : where, addToLocker: locker && !bp);
   if (context.mounted) toast(context, '${bp ? 'Battle pass' : it.name} logged');
 }

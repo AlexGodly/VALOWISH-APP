@@ -42,6 +42,10 @@ class MyMatch {
   int head = 0, body = 0, legs = 0, damage = 0;
   int firstKills = 0, firstDeaths = 0, multiKillRounds = 0, plants = 0, defuses = 0;
   final Map<String, int> killsByWeapon = {};
+  /// Per weapon (the one you carried that round): head, body and leg hits and damage.
+  final Map<String, List<int>> weaponHits = {};
+  /// Kills by ability slot (Ability1, Ability2, GrenadeAbility, Ultimate).
+  final Map<String, int> abilityKills = {};
   final Map<String, int> casts = {};
   final List<RoundInfo> roundList = [];
   final List<int> lead = [];
@@ -156,11 +160,21 @@ class MyMatch {
           myLoadout = (eco['loadoutValue'] as num?)?.toInt() ?? 0;
           spent = (eco['spent'] as num?)?.toInt() ?? 0;
           remaining = (eco['remaining'] as num?)?.toInt() ?? 0;
+          final carried = '${eco['weapon'] ?? ''}'.toLowerCase();
+          final wName = carried.isEmpty ? 'Classic' : (weaponName?.call(carried) ?? 'Weapon');
+          final wh = s.weaponHits.putIfAbsent(wName, () => [0, 0, 0, 0, 0]);
+          wh[4]++;
           for (final d in (ps['damage'] as List? ?? const []).whereType<Map>()) {
-            s.damage += (d['damage'] as num?)?.toInt() ?? 0;
-            s.head += (d['headshots'] as num?)?.toInt() ?? 0;
-            s.body += (d['bodyshots'] as num?)?.toInt() ?? 0;
-            s.legs += (d['legshots'] as num?)?.toInt() ?? 0;
+            final dmg = (d['damage'] as num?)?.toInt() ?? 0, hh = (d['headshots'] as num?)?.toInt() ?? 0;
+            final bb = (d['bodyshots'] as num?)?.toInt() ?? 0, ll = (d['legshots'] as num?)?.toInt() ?? 0;
+            s.damage += dmg;
+            s.head += hh;
+            s.body += bb;
+            s.legs += ll;
+            wh[0] += hh;
+            wh[1] += bb;
+            wh[2] += ll;
+            wh[3] += dmg;
           }
         } else if (teamOf != null && teamOf != p.team) {
           enemy.add((eco['loadoutValue'] as num?)?.toInt() ?? 0);
@@ -179,6 +193,7 @@ class MyMatch {
               _ => type.isEmpty ? 'Other' : type,
             };
             s.killsByWeapon[name] = (s.killsByWeapon[name] ?? 0) + 1;
+            if (type == 'Ability') s.abilityKills[item] = (s.abilityKills[item] ?? 0) + 1;
           }
         }
       }
