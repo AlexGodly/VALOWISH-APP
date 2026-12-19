@@ -684,7 +684,9 @@ class _Calculate extends StatelessWidget {
       // Battle pass, limited, standard skins and accessories have no store price.
       if (label != 'Price unknown') {
         if (label.isEmpty) return const SizedBox.shrink();
-        text = switch (label) {
+        text = label.endsWith("'s weapon")
+            ? "$label: an agent gear or mastery reward from ${label.replaceAll("'s weapon", '')}, not sold in the store."
+            : switch (label) {
           'Battle pass skin' => 'Battle pass skin: it comes from a battle pass, not the store${PassBook.instance.passOf(item.id) == null ? '' : ' (${PassBook.instance.passOf(item.id)})'}.',
           'Limited edition' => 'Limited edition: no longer sold in the store.',
           'Not sold' => 'Not sold in the store (a battle pass, contract or event reward).',

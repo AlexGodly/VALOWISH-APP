@@ -885,7 +885,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
     if (what == 'bp') {
       // Which battle pass exactly (every battle pass and event pass).
       await s.content.ensurePasses();
-      PassBook.instance.set(s.content.contracts, s.catalog);
+      PassBook.instance.set(s.content.contracts, s.catalog, agents: s.content.agentNames);
       if (!context.mounted) return;
       final pass = await showModalBottomSheet<ContractDef>(
         context: context,

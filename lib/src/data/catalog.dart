@@ -327,8 +327,16 @@ class Catalog extends ChangeNotifier {
       for (final l in i.levels) {
         _skinByLevel[l.toLowerCase()] = i.id;
       }
+      for (final c in i.chromas) {
+        _skinByChroma[c.id.toLowerCase()] = i.id;
+      }
     }
   }
+
+  final Map<String, String> _skinByChroma = {};
+
+  /// The skin a chroma (variant) uuid belongs to.
+  String? skinForChroma(String chromaId) => _skinByChroma[chromaId.toLowerCase()] ?? _skinByLevel[chromaId.toLowerCase()];
 
   Future<dynamic> _get(String path) async {
     final r = await http.get(Uri.parse('$_base/$path')).timeout(const Duration(seconds: 25));

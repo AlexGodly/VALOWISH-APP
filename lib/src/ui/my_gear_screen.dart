@@ -94,6 +94,7 @@ class MyGearScreen extends StatefulWidget {
 
 /// Shuffle runs once per launch, when My Gear first opens.
 bool _shuffledThisLaunch = false;
+bool _favSynced = false;
 
 class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderStateMixin {
   bool get _lo => widget.loadoutId != null || widget.presetId != null;
@@ -174,6 +175,11 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       if (!mounted) return;
       setState(() => loadout = lo);
       _snapshot(s, lo);
+      // The stars you set in the game come here too.
+      if (!_favSynced) {
+        _favSynced = true;
+        unawaited(syncGearFavorites(s));
+      }
       if (!_shuffledThisLaunch && _shuffleOn(s).isNotEmpty) {
         _shuffledThisLaunch = true;
         busy = false;
@@ -521,6 +527,24 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     });
   }
 
+  /// The Random favorite tile: turns shuffle on for the weapon (off if it was
+  /// on) and equips a random starred skin right away.
+  Future<void> _randomFavorite(AppScope s, Weapon w) async {
+    final on = _shuffleOn(s);
+    final id = w.id.toLowerCase();
+    if (on.contains(id)) {
+      _toggleShuffle(s, w);
+      return;
+    }
+    final favs = s.data.favorites.where((f) => s.catalog.item(f).weapon == w.name && s.data.owns(f)).length;
+    if (favs == 0) {
+      toast(context, 'Star (★) at least one ${w.name} skin first');
+      return;
+    }
+    _toggleShuffle(s, w);
+    await _shuffle(s, quiet: true);
+  }
+
   /// Tap the buddy on a weapon card: pick another (your own copies on your account).
   Future<void> _pickBuddy(BuildContext context, AppScope s, Weapon w, Map gun) async {
     s.catalog.ensure('buddies');
@@ -795,7 +819,26 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                 ),
               _dice(() => _rerollSkin(s, g.$1), tip: 'Randomize the skin', size: 14),
             ]),
-            Expanded(child: gunArt(it, chroma, height: big ? 80 : 50)),
+            Expanded(
+              child: Stack(fit: StackFit.expand, children: [
+                gunArt(it, chroma, height: big ? 80 : 50),
+                // Random favorite on: the skin it picked, marked like in the game.
+                if (!_lo && _shuffleOn(s).contains(g.$1.id.toLowerCase()))
+                  Positioned(
+                    left: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      color: VColors.red.withValues(alpha: 0.9),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.shuffle, size: 11, color: Colors.white),
+                        const SizedBox(width: 3),
+                        Text('RANDOM FAVORITE', style: VText.m(7, color: Colors.white, spacing: 0.8)),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
             SizedBox(height: big ? 40 : 30, child: FitText(name, maxLines: 2, style: VText.d(big ? 15 : 12, weight: FontWeight.w800))),
             SizedBox(height: big ? 14 : 12, child: FitText(details, maxLines: 1, style: VText.m(big ? 9 : 8, color: VColors.gold))),
             if (!melee)
@@ -891,7 +934,18 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (c) => _CustomizeSheet(weapon: w, gun: gun, any: _lo),
+      builder: (c) => _CustomizeSheet(
+        weapon: w,
+        gun: gun,
+        any: _lo,
+        shuffleOn: !_lo && _shuffleOn(s).contains(w.id.toLowerCase()),
+        onShuffle: _lo
+            ? null
+            : () {
+                Navigator.pop(c);
+                _randomFavorite(s, w);
+              },
+      ),
     );
     if (res == null) return;
     await _apply(res.$1.name, (lo) {
@@ -1434,9 +1488,12 @@ class _PickSheetState extends State<_PickSheet> {
 
 /// Customize one weapon: owned skins, variant and level, then Equip.
 class _CustomizeSheet extends StatefulWidget {
-  const _CustomizeSheet({required this.weapon, required this.gun, this.any = false});
+  const _CustomizeSheet({required this.weapon, required this.gun, this.any = false, this.shuffleOn = false, this.onShuffle});
   final Weapon weapon;
   final Map gun;
+  /// Random favorite (account only): on for this weapon, and what tapping the tile does.
+  final bool shuffleOn;
+  final VoidCallback? onShuffle;
   /// Loadout mode: every skin, level and variant, plus the gun buddy.
   final bool any;
   @override
@@ -1487,10 +1544,13 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
             Builder(builder: (context) {
               final fav = s.data.favorites.contains(it.id);
               return Tooltip(
-                message: fav ? 'Remove from favorites' : 'Favorite (used by shuffle ⇄)',
+                message: fav ? 'Remove from favorites' : 'Favorite (★, like in VALORANT): Random favorite picks between them',
                 child: IconButton.outlined(
-                  onPressed: () => setState(() => s.data.toggle('favorites', it.id)),
-                  icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: fav ? VColors.red : null),
+                  onPressed: () async {
+                    await toggleGearFavorite(context, s, it.id);
+                    if (mounted) setState(() {});
+                  },
+                  icon: Icon(fav ? Icons.star : Icons.star_border, color: fav ? VColors.red : null),
                 ),
               );
             }),
@@ -1511,6 +1571,27 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
         ),
         const SizedBox(height: 6),
         Text(it.isDefault ? 'Standard ${widget.weapon.name}' : it.name, textAlign: TextAlign.center, style: VText.d(18, weight: FontWeight.w800)),
+        // Demos, like on the skin page: the selected variant and each level.
+        Builder(builder: (_) {
+          final ch = it.chromas.where((x) => x.id.toLowerCase() == chroma).firstOrNull;
+          final demos = <(String, String)>[
+            if (ch != null && ch.video.isNotEmpty) (ch.name.split('\n').last.trim().isEmpty ? 'VARIANT' : 'VARIANT', ch.video),
+            for (final (i, l) in it.levelInfo.indexed)
+              if (l.video.isNotEmpty) ('LEVEL ${i + 1}${l.kind.isEmpty ? '' : ' · ${l.kind.replaceAll('EEquippableSkinLevelItem::', '').toUpperCase()}'}', l.video),
+          ];
+          if (demos.isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+              for (final d in demos)
+                ActionChip(
+                  avatar: const Icon(Icons.play_arrow, size: 16, color: VColors.red),
+                  label: Text(d.$1),
+                  onPressed: () => playVideo(context, d.$2, title: it.name),
+                ),
+            ]),
+          );
+        }),
         if (b != null && b.known)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -1604,6 +1685,22 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
             crossAxisSpacing: 8,
             childAspectRatio: 1.3,
             children: [
+              // Random favorite, the first tile like in VALORANT's Collection.
+              if (widget.onShuffle != null)
+                InkWell(
+                  onTap: widget.onShuffle,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: widget.shuffleOn ? VColors.red : VColors.line, width: 2)),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.shuffle, size: 34, color: widget.shuffleOn ? VColors.red : VColors.text),
+                      const SizedBox(height: 6),
+                      Text('RANDOM FAVORITE', style: VText.m(9, color: VColors.text)),
+                      Text('${skins.where((x) => s.data.favorites.contains(x.id)).length} ★ · ${widget.shuffleOn ? 'ON' : 'TAP TO TURN ON'}',
+                          style: VText.m(8, color: widget.shuffleOn ? VColors.red : VColors.muted)),
+                    ]),
+                  ),
+                ),
               for (final x in shown)
                 InkWell(
                   onTap: () => selectSkin(x),
@@ -1624,8 +1721,11 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                               child: IconButton(
                                 visualDensity: VisualDensity.compact,
                                 tooltip: s.data.favorites.contains(x.id) ? 'Remove from favorites' : 'Favorite',
-                                onPressed: () => setState(() => s.data.toggle('favorites', x.id)),
-                                icon: Icon(s.data.favorites.contains(x.id) ? Icons.favorite : Icons.favorite_border, size: 18,
+                                onPressed: () async {
+                                  await toggleGearFavorite(context, s, x.id);
+                                  if (mounted) setState(() {});
+                                },
+                                icon: Icon(s.data.favorites.contains(x.id) ? Icons.star : Icons.star_border, size: 18,
                                     color: s.data.favorites.contains(x.id) ? VColors.red : VColors.muted),
                               ),
                             ),
@@ -1649,8 +1749,11 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Favorite',
-                    onPressed: () => setState(() => s.data.toggle('favorites', x.id)),
-                    icon: Icon(s.data.favorites.contains(x.id) ? Icons.favorite : Icons.favorite_border, size: 18,
+                    onPressed: () async {
+                                  await toggleGearFavorite(context, s, x.id);
+                                  if (mounted) setState(() {});
+                                },
+                    icon: Icon(s.data.favorites.contains(x.id) ? Icons.star : Icons.star_border, size: 18,
                         color: s.data.favorites.contains(x.id) ? VColors.red : VColors.muted),
                   ),
                 if (x.id.toLowerCase() == skin)
@@ -1664,6 +1767,36 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
   }
 }
 
+
+/// Stars a skin (VALORANT's favorites): in VALOWISH and, with a Riot account,
+/// on the account itself so the game shows the same stars.
+Future<void> toggleGearFavorite(BuildContext context, AppScope s, String itemId) async {
+  final on = !s.data.favorites.contains(itemId);
+  s.data.toggle('favorites', itemId);
+  final a = riotLive(s) ? s.riot.active : null;
+  if (a == null) return;
+  try {
+    await s.riot.client.setFavorite(a, itemId, on);
+  } catch (e) {
+    if (context.mounted) toast(context, 'Starred in VALOWISH. Riot didn\'t take it: ${e is RiotException ? e.message : e}');
+  }
+}
+
+/// Riot's stars for the account's weapon skins, copied into VALOWISH (both ways once).
+Future<void> syncGearFavorites(AppScope s) async {
+  final a = riotLive(s) ? s.riot.active : null;
+  if (a == null) return;
+  try {
+    final riot = await s.riot.client.favorites(a);
+    final add = <String>[];
+    for (final id in riot) {
+      final skin = s.catalog.item(id).kind == 'skins' ? id : s.catalog.skinForChroma(id);
+      if (skin != null && !s.data.favorites.contains(skin)) add.add(skin);
+    }
+    if (add.isNotEmpty) s.data.db['favorites'] = [...add, ...s.data.favorites];
+    if (add.isNotEmpty) s.data.save();
+  } catch (_) {}
+}
 
 /// A gun's picture: the equipped variant's render, else the base variant's,
 /// else the skin's own art (never an empty card).

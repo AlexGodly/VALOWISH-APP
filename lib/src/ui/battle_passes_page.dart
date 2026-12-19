@@ -30,7 +30,7 @@ void _ensureKinds(AppScope s) {
   for (final k in const ['buddies', 'playercards', 'sprays', 'playertitles']) {
     s.catalog.ensure(k);
   }
-  s.content.ensurePasses().then((_) => PassBook.instance.set(s.content.contracts, s.catalog));
+  s.content.ensurePasses().then((_) => PassBook.instance.set(s.content.contracts, s.catalog, agents: s.content.agentNames));
 }
 
 /// One pass as a card: art, name, owned / total and a bar.

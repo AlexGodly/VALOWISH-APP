@@ -99,6 +99,9 @@ class GameContent extends ChangeNotifier {
 
   Named? named(String kind, String id) => _named[kind]?[id.toLowerCase()];
 
+  /// Every agent: uuid → name (once the agents are loaded).
+  Map<String, String> get agentNames => {for (final e in (_named['agents'] ?? const <String, Named>{}).entries) e.key: e.value.name};
+
   Future<void> ensureMatchData() => Future.wait([
         ensureRanks(),
         _named2('maps', 'maps', (x) => {'${x['mapUrl']}': ['${x['displayName']}', '${x['listViewIcon'] ?? ''}', '${x['splash'] ?? ''}']}),
@@ -147,7 +150,10 @@ class GameContent extends ChangeNotifier {
       ]);
 
   /// Every battle pass and event pass (for labels, filters and Discover).
-  Future<void> ensurePasses() => _ensureContracts();
+  Future<void> ensurePasses() => Future.wait([
+        _ensureContracts(),
+        _named2('agents', 'agents?isPlayableCharacter=true', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['displayIconSmall'] ?? x['displayIcon'] ?? ''}']}),
+      ]);
 
   Future<void> _ensureContracts() async {
     if (contracts.isNotEmpty || !_loading.add('contracts')) return;
