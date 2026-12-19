@@ -6,6 +6,9 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/store_prefs.dart';
+import '../platform/notifications.dart';
+import '../riot/live_match.dart' show LiveWatch;
 import '../platform/crash_log.dart';
 import '../platform/updater.dart';
 
@@ -33,7 +36,34 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  LiveWatch? _watch;
+  bool _fg = true;
+
+  /// Match found while you are on another tab: jump to Live and/or notify.
+  void _syncWatch() {
+    if (!mounted) return;
+    final s = AppScope.of(context);
+    final p = StorePrefs.instance;
+    final want = _fg && index != 1 && riotLive(s) && p.on('live.autoDetect') && (p.on('live.openGame') || p.on('live.notify'));
+    if (!want) {
+      _watch?.stop();
+      return;
+    }
+    _watch ??= LiveWatch(s.riot, onMatch: (_) {
+      if (!mounted) return;
+      if (StorePrefs.instance.on('live.notify')) AppNotifications.instance.show('match', 'Match found', 'Agent select has started. Open Live to see the lobby.', force: true);
+      if (StorePrefs.instance.on('live.openGame')) _go(1);
+    });
+    _watch!.start();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _fg = state == AppLifecycleState.resumed;
+    _syncWatch();
+  }
+
   int index = 0;
   bool dockHidden = false;
 
@@ -82,10 +112,14 @@ class _HomeShellState extends State<HomeShell> {
       index = i;
       dockHidden = false;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    StorePrefs.instance.removeListener(_syncWatch);
+    _watch?.stop();
     shellGo.removeListener(_shellGo);
     super.dispose();
   }
@@ -93,6 +127,9 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    StorePrefs.instance.addListener(_syncWatch);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
     shellGo.addListener(_shellGo);
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;

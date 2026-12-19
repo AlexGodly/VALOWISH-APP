@@ -21,7 +21,7 @@ class AppNotifications extends ChangeNotifier {
   Timer? _desktopReset;
   SharedPreferences? _prefs;
 
-  static const _ids = {'update': 40, 'reset': 41, 'wishlist': 42, 'night': 43, 'patch': 44, 'daily': 45, 'premium': 46, 'reminder': 47, 'bundle': 48, 'test': 99};
+  static const _ids = {'update': 40, 'reset': 41, 'wishlist': 42, 'night': 43, 'patch': 44, 'daily': 45, 'premium': 46, 'reminder': 47, 'bundle': 48, 'match': 49, 'test': 99};
   // daily, premium, reminder and bundle are chosen per Riot account (alerts.dart).
   static const _defaults = {'update': true, 'reset': false, 'wishlist': true, 'night': true, 'patch': true, 'daily': true, 'premium': true, 'reminder': true, 'bundle': true};
 

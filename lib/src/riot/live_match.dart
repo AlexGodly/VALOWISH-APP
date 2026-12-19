@@ -431,3 +431,41 @@ class LiveTracker extends ChangeNotifier {
     super.dispose();
   }
 }
+
+
+/// Watches for a found match while VALOWISH is open on another tab
+/// (Settings → Live: auto-detect, open the game automatically, match
+/// notification). Light: one request every 20 seconds, only in the foreground.
+class LiveWatch {
+  LiveWatch(this.riot, {required this.onMatch});
+  final RiotAccounts riot;
+  final void Function(String matchId) onMatch;
+  Timer? _t;
+  String _last = '';
+  bool _busy = false;
+
+  void start() {
+    _t ??= Timer.periodic(const Duration(seconds: 20), (_) => _check());
+  }
+
+  void stop() {
+    _t?.cancel();
+    _t = null;
+  }
+
+  Future<void> _check() async {
+    final a = riot.active;
+    if (_busy || a == null || a.needsSignIn) return;
+    _busy = true;
+    try {
+      final id = await riot.client.pregameMatchId(a);
+      if (id != null && id.isNotEmpty && id != _last) {
+        _last = id;
+        onMatch(id);
+      }
+    } catch (_) {
+    } finally {
+      _busy = false;
+    }
+  }
+}

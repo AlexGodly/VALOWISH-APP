@@ -1,0 +1,298 @@
+// Live → Party (4.0): your party, its members, queue and privacy, party code,
+// invites, and Start Queue / Ready — like VALORANT's lobby, from the phone.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../data/store_prefs.dart';
+import '../riot/party.dart';
+import '../riot/riot_client.dart';
+import '../riot/riot_profile.dart';
+import 'match_screen.dart' show queueName;
+import 'net_image.dart';
+import 'player_profile.dart' show openPlayerProfile;
+import 'profile_tools.dart' show RankBadge, rankName;
+import 'theme.dart';
+import 'widgets.dart';
+
+const kQueueChoices = ['unrated', 'competitive', 'swiftplay', 'spikerush', 'deathmatch', 'ggteam', 'hurm', 'premier'];
+
+class LivePartyView extends StatefulWidget {
+  const LivePartyView({super.key, required this.visible});
+  final bool visible;
+  @override
+  State<LivePartyView> createState() => _LivePartyViewState();
+}
+
+class _LivePartyViewState extends State<LivePartyView> {
+  Party? party;
+  bool loaded = false, busy = false;
+  String? error;
+  Timer? _poll, _tick;
+  final Map<String, (String, String)> _names = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && (party?.matchmaking ?? false)) setState(() {});
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(LivePartyView old) {
+    super.didUpdateWidget(old);
+    _schedule();
+  }
+
+  void _schedule() {
+    _poll?.cancel();
+    if (!widget.visible) return;
+    _load();
+    // Every 5 seconds while you look at it (Settings → Live → Auto-detect).
+    if (StorePrefs.instance.on('live.autoDetect')) _poll = Timer.periodic(const Duration(seconds: 5), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final s = AppScope.of(context);
+    final a = s.riot.active;
+    if (a == null || a.needsSignIn) return;
+    try {
+      final p = await PartyApi(s.riot.client).current(a);
+      final missing = [for (final m in p?.members ?? const <PartyMember>[]) if (!_names.containsKey(m.puuid)) m.puuid];
+      if (missing.isNotEmpty) _names.addAll(await ProfileApi(s.riot.client).names(a, missing).catchError((_) => <String, (String, String)>{}));
+      for (final m in p?.members ?? const <PartyMember>[]) {
+        m.name = _names[m.puuid]?.$1 ?? '';
+        m.tag = _names[m.puuid]?.$2 ?? '';
+      }
+      if (mounted) {
+        setState(() {
+          party = p;
+          loaded = true;
+          error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e is RiotException ? e.message : '$e');
+    }
+  }
+
+  Future<void> _act(String what, Future<void> Function(PartyApi api, RiotAccount a, Party p) f) async {
+    final s = AppScope.of(context);
+    if (StorePrefs.instance.on('risky.off')) {
+      toast(context, '$what is a risky feature. Turn off "Disable risky features" in Settings → Live to use it.');
+      return;
+    }
+    final a = s.riot.active, p = party;
+    if (a == null || p == null) return;
+    setState(() => busy = true);
+    try {
+      await f(PartyApi(s.riot.client), a, p);
+      await _load();
+    } catch (e) {
+      if (mounted) toast(context, e is RiotException ? e.message : 'Could not: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final p = party;
+    final risky = StorePrefs.instance.on('risky.off');
+    if (!loaded && error == null) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
+    if (p == null) {
+      return Column(children: [
+        const SizedBox(height: 40),
+        const Icon(Icons.sports_esports_outlined, size: 48, color: VColors.muted),
+        const SizedBox(height: 8),
+        Text('Not in a lobby', style: VText.d(22, weight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 30),
+            child: Muted('Start VALORANT on your PC or console. Your party and queue show up here as soon as you are in the lobby.', size: 13)),
+        if (error != null) Padding(padding: const EdgeInsets.all(12), child: Text(error!, style: VText.b(12, color: VColors.amber))),
+      ]);
+    }
+    final me = s.riot.active!.puuid;
+    final mine = p.members.where((m) => m.puuid == me).firstOrNull;
+    final owner = mine?.owner ?? false;
+    final since = p.queueSince;
+    final waited = since == null ? Duration.zero : DateTime.now().toUtc().difference(since.toUtc());
+    String mmss(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (risky)
+        Panel(
+          accent: VColors.amber,
+          padding: const EdgeInsets.all(10),
+          child: Row(children: [
+            const Icon(Icons.shield_outlined, color: VColors.amber),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Risky features are off: you can see your party, but queue, ready, privacy and invites need "Disable risky features" turned off in Settings → Live.', style: VText.b(12))),
+          ]),
+        ),
+      const SizedBox(height: 8),
+      Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(_title(queueName(p.queue)), style: VText.d(24, weight: FontWeight.w900))),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: VColors.red),
+              onPressed: busy ? null : () => _act('Leaving the party', (api, a, p) => api.leave(a, p)),
+              icon: const Icon(Icons.logout, size: 16),
+              label: const Text('LEAVE'),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 50,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: p.matchmaking ? VColors.panel2 : VColors.red, shape: const StadiumBorder()),
+              onPressed: busy || !owner ? null : () => p.matchmaking ? _act('Leaving the queue', (api, a, p) => api.stopQueue(a, p)) : _act('Starting the queue', (api, a, p) => api.startQueue(a, p)),
+              icon: Icon(p.matchmaking ? Icons.stop_circle_outlined : Icons.play_circle_outline),
+              label: Text(p.matchmaking ? 'LEAVE QUEUE · ${mmss(waited)}' : owner ? 'START QUEUE' : 'THE LEADER STARTS THE QUEUE', style: VText.b(15, weight: FontWeight.w800)),
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      Text('Members ${p.members.length}', style: VText.d(20, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      Panel(
+        padding: EdgeInsets.zero,
+        child: Column(children: [
+          for (final m in p.members)
+            ListTile(
+              onTap: () => openPlayerProfile(context, puuid: m.puuid, name: m.name, tag: m.tag, level: m.level, card: m.card),
+              leading: SizedBox(width: 40, height: 40, child: m.card.isEmpty ? const Icon(Icons.person) : webImage(s.catalog.item('playercards:${m.card.toLowerCase()}').icon)),
+              title: Row(children: [
+                Flexible(child: Text(m.name.isEmpty ? 'Player' : '${m.name}#${m.tag}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
+                if (m.owner) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.star, size: 14, color: VColors.gold)),
+                if (m.ready) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check_circle, size: 14, color: VColors.green)),
+                if (m.puuid == me)
+                  Container(
+                    margin: const EdgeInsets.only(left: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(color: VColors.red, borderRadius: BorderRadius.circular(8)),
+                    child: Text('YOU', style: VText.m(8, color: Colors.white, spacing: 0.5)),
+                  ),
+              ]),
+              subtitle: Text('Level ${m.level}${m.ping > 0 ? ' · ${m.ping} ms' : ''} · ${m.ready ? 'Ready' : 'Not ready'}', style: VText.b(12, color: VColors.muted)),
+              trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                RankBadge(tier: m.tier, size: 24, label: false),
+                Text(rankName(s, m.tier), style: VText.b(10, color: VColors.muted)),
+              ]),
+            ),
+          if (mine != null)
+            SwitchListTile(
+              title: Text('Ready', style: VText.b(14, weight: FontWeight.w700)),
+              value: mine.ready,
+              onChanged: busy ? null : (v) => _act('Ready', (api, a, p) => api.setReady(a, p, v)),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      Text('Settings', style: VText.d(20, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      Panel(
+        padding: EdgeInsets.zero,
+        child: Column(children: [
+          ListTile(
+            leading: const Icon(Icons.sports_esports_outlined),
+            title: const Text('Queue'),
+            trailing: DropdownButton<String>(
+              value: p.queue.isEmpty ? null : p.queue,
+              hint: const Text('—'),
+              items: [for (final q in {...(p.eligibleQueues.isEmpty ? kQueueChoices : p.eligibleQueues), if (p.queue.isNotEmpty) p.queue}) DropdownMenuItem(value: q, child: Text(_title(queueName(q))))],
+              onChanged: busy || !owner || p.matchmaking ? null : (v) => v == null ? null : _act('Changing the queue', (api, a, p) => api.setQueue(a, p, v)),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('Privacy'),
+            trailing: DropdownButton<bool>(
+              value: p.open,
+              items: const [DropdownMenuItem(value: false, child: Text('Closed')), DropdownMenuItem(value: true, child: Text('Open'))],
+              onChanged: busy || !owner ? null : (v) => v == null ? null : _act('Changing the privacy', (api, a, p) => api.setOpen(a, p, v)),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.tune),
+            title: const Text('Custom game'),
+            subtitle: const Text('Turn the lobby into a custom game (The Range needs the game itself)'),
+            trailing: TextButton(
+              onPressed: busy || !owner ? null : () => p.custom ? _act('Leaving custom game', (api, a, p) => api.leaveCustom(a, p, 'unrated')) : _act('Custom game', (api, a, p) => api.customGame(a, p)),
+              child: Text(p.custom ? 'LEAVE' : 'START'),
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      Text('Invite', style: VText.d(20, weight: FontWeight.w900)),
+      const SizedBox(height: 6),
+      Panel(
+        padding: EdgeInsets.zero,
+        child: Column(children: [
+          ListTile(
+            leading: const Icon(Icons.key),
+            title: const Text('Party code'),
+            subtitle: Text(p.inviteCode.isEmpty ? 'No code yet' : p.inviteCode, style: VText.b(14, weight: FontWeight.w800)),
+            trailing: Wrap(spacing: 6, children: [
+              if (p.inviteCode.isNotEmpty) ...[
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: p.inviteCode));
+                    Share.share('Join my VALORANT party with code ${p.inviteCode}');
+                  },
+                  icon: const Icon(Icons.ios_share, size: 16),
+                  label: const Text('SHARE'),
+                ),
+                FilledButton(onPressed: busy ? null : () => _act('Revoking the code', (api, a, p) => api.revokeCode(a, p)), child: const Text('REVOKE')),
+              ] else
+                FilledButton(onPressed: busy ? null : () => _act('Making a code', (api, a, p) => api.makeCode(a, p)), child: const Text('MAKE CODE')),
+            ]),
+          ),
+          ListTile(
+            leading: const Icon(Icons.login),
+            title: const Text('Join with code'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final code = await askText(context, title: 'JOIN WITH CODE', hint: 'Party code');
+              if (code != null && code.trim().isNotEmpty) await _act('Joining a party', (api, a, p) => api.joinByCode(a, code));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_add_alt),
+            title: const Text('Invite player'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final id = await askText(context, title: 'INVITE PLAYER', hint: 'Name#TAG');
+              if (id == null || !id.contains('#')) return;
+              final i = id.lastIndexOf('#');
+              await _act('Inviting', (api, a, p) => api.invite(a, p, id.substring(0, i).trim(), id.substring(i + 1).trim()));
+              if (mounted) toast(context, 'Invite sent to $id');
+            },
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  static String _title(String s) => s.isEmpty ? 'Lobby' : s[0] + s.substring(1).toLowerCase();
+}

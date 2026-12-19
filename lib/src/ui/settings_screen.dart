@@ -235,6 +235,50 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ])),
               ]),
+              SettingsSection(id: 'live', title: 'LIVE GAME', icon: Icons.sensors, initiallyOpen: false, children: [
+                  ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: StorePrefs.instance.on('live.autoDetect'),
+                        onChanged: (v) => StorePrefs.instance.put('live.autoDetect', v),
+                        title: const Text("Auto-detect game and party", style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text("The Live tab follows your lobby, agent select and match every few seconds while it is open", style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: StorePrefs.instance.on('live.openGame'),
+                        onChanged: (v) => StorePrefs.instance.put('live.openGame', v),
+                        title: const Text("Open the game automatically", style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text("Jump to the Live tab when agent select starts", style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: StorePrefs.instance.on('live.peakRank'),
+                        onChanged: (v) => StorePrefs.instance.put('live.peakRank', v),
+                        title: const Text("Show peak rank", style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text("Show each player's peak rank next to their current rank", style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: StorePrefs.instance.on('live.notify'),
+                        onChanged: (v) => StorePrefs.instance.put('live.notify', v),
+                        title: const Text("Match notification", style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text("Notify me when a match is found", style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      ),
+                  ]))),
+              ]),
+              SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
+                  ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: StorePrefs.instance.on('risky.off'),
+                        onChanged: (v) => StorePrefs.instance.put('risky.off', v),
+                        title: const Text("Disable risky features", style: TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: const Text("On by default. Blocks everything that acts in your game from the phone: start or leave queue, ready, party privacy and code, invites, joining with a code, custom game, leaving agent select or a match", style: TextStyle(fontSize: 11, color: VColors.muted)),
+                      ),
+                      const Muted('Riot does not officially support controlling the game from another device. Use these at your own risk.', size: 10),
+                  ]))),
+              ]),
               SettingsSection(id: 'bundles', title: 'BUNDLE EDITING', icon: Icons.inventory_2_outlined, initiallyOpen: false, children: [
                   Live(builder: (context, s) {
                     final d = s.data;
