@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// VALOWISH's own tab icons: sharp, angular shapes in VALORANT's style,
 /// drawn on a 24×24 grid. [active] fills them.
-enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot, live, discover }
+enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot, live, discover, social }
 
 class VIcon extends StatelessWidget {
   const VIcon(this.glyph, {super.key, this.size = 24, this.color, this.active = false});
@@ -116,6 +116,16 @@ class _GlyphPainter extends CustomPainter {
         canvas.drawPath(ring, active ? soft : (Paint()..color = color.withValues(alpha: 0)));
         if (active) canvas.drawPath(ring, stroke);
         canvas.drawRect(const Rect.fromLTWH(10.5, 10.5, 3, 3), fill);
+      case VGlyph.social:
+        // Two cut-corner heads with shoulders, the front one filled when active.
+        final back = poly([14.5, 3.5, 19.5, 3.5, 20.5, 4.5, 20.5, 9.5, 15.5, 9.5, 14.5, 8.5]);
+        final front = poly([5.5, 6.5, 11.5, 6.5, 12.5, 7.5, 12.5, 13, 6.5, 13, 5.5, 12]);
+        canvas.drawPath(back, stroke);
+        canvas.drawPath(front, active ? fill : stroke);
+        canvas.drawPath(poly([13.5, 19, 14.5, 13.5, 21.5, 13.5, 22.5, 19]), stroke);
+        final body = poly([1.5, 21.5, 3, 15.5, 15, 15.5, 16.5, 21.5]);
+        if (active) canvas.drawPath(body, soft);
+        canvas.drawPath(body, stroke);
       case VGlyph.discover:
         // Compass: a diamond frame with a needle.
         canvas.drawPath(poly([12, 2.5, 21.5, 12, 12, 21.5, 2.5, 12]), stroke);

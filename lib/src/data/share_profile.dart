@@ -23,6 +23,7 @@ const kShareGroups = [
     ('ranked', 'Ranked acts', 'Rank in every act with wins and games'),
     ('combat', 'Combat stats & agents', 'Win rate, K/D, KDA, HS%, ACS, ADR, agents and maps'),
     ('premier', 'Premier team', 'Team, division and record'),
+    ('matches', 'Recent matches', 'Map, agent, K/D/A, ACS and RR change of your last games'),
   ]),
   ('STORE', [
     ('daily', 'Daily Store', "Today's four skins and their prices"),
@@ -52,7 +53,8 @@ const kShareGroups = [
     ('priority', 'Priority list', ''),
     ('plan', 'Buying plans', 'Your priority plan and what you are saving for'),
     ('favorites', 'Favorites', ''),
-    ('loadouts', 'Loadouts & presets', 'Current loadout, My Gear presets and saved loadouts'),
+    ('gear', 'Current loadout', 'What you have equipped right now'),
+    ('loadouts', 'Saved loadouts & presets', 'Your My Gear presets and saved loadouts'),
     ('tierlists', 'Tier lists', ''),
     ('ratings', 'Ratings', 'Your star ratings'),
     ('lists', 'My lists', ''),
@@ -65,7 +67,17 @@ final kShareSections = [for (final g in kShareGroups) ...g.$2];
 /// Everything starts shown except your wallet and purchases.
 final kShareDefaults = {for (final x in kShareSections) x.$1: x.$1 != 'wallet' && x.$1 != 'purchases'};
 
+/// Old links showed loadouts as one switch: current loadout follows it.
+bool shareSection(Map sec, String k) => sec[k] ?? (k == 'gear' ? sec['loadouts'] ?? true : kShareDefaults[k] ?? false) == true;
+
 String shareUrl(String id) => 'https://alexgodly.github.io/VALOWISH/?u=$id';
+
+/// The link you hand out: your username if you chose it, else the random code.
+String shareLink(AppScope s) {
+  final sh = shareOf(s.data);
+  final name = s.cloud.username;
+  return shareUrl(sh['byName'] == true && name.isNotEmpty ? name : '${sh['id'] ?? ''}');
+}
 
 Map<String, dynamic> shareOf(AppData d) => asMap(d.root['share']);
 
@@ -76,7 +88,7 @@ String _newId() {
 }
 
 /// Turn sharing on/off and pick sections; rebuilds what the link shows.
-void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newLink = false, String? account, bool? accountOn}) {
+void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newLink = false, String? account, bool? accountOn, bool? byName, List<String>? order}) {
   final d = s.data;
   final sh = Map<String, dynamic>.from(shareOf(d));
   if (on != null) sh['on'] = on;
@@ -85,6 +97,8 @@ void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newL
   if (section != null && sectionOn != null) sec[section] = sectionOn;
   sh['sections'] = sec;
   if (account != null && accountOn != null) sh['accounts'] = {...asMap(sh['accounts']), account: accountOn};
+  if (byName != null) sh['byName'] = byName;
+  if (order != null) sh['order'] = order;
   // 6.0: no copy of your data for the link; the old one is removed.
   sh.remove('public');
   sh.remove('riot');
@@ -167,6 +181,32 @@ Future<void> refreshShareRiot(AppScope s) async {
       ],
     };
   }
+  // Recent matches and RR changes (like the game's career page).
+  try {
+    final hist = await api.rankedHistory(a, count: 10);
+    final rr = {for (final h in hist) h.matchId: h};
+    riot['rrHistory'] = [
+      for (final h in hist.take(10))
+        {'tier': h.tierAfter, 'icon': s.content.rank(h.tierAfter)?.icon ?? '', 'rr': h.rrAfter, 'earned': h.earned, 'map': s.content.named('maps', h.mapId)?.name ?? ''},
+    ];
+    riot['matches'] = [
+      for (final m in l.take(10))
+        {
+          'map': s.content.named('maps', m.match.map)?.name ?? 'Map',
+          'mapArt': s.content.named('maps', m.match.map)?.icon ?? '',
+          'agent': s.content.named('agents', m.agent)?.name ?? '',
+          'agentIcon': s.content.named('agents', m.agent)?.icon ?? '',
+          'queue': m.match.queue,
+          'date': m.match.start.toUtc().toIso8601String(),
+          'k': m.kills, 'd': m.deaths, 'a': m.assists,
+          'acs': m.rounds == 0 ? 0 : (m.score / m.rounds).round(),
+          'score': '${m.my}–${m.other}',
+          'won': m.won,
+          if (rr[m.match.id] != null) 'rr': rr[m.match.id]!.earned,
+          if (rr[m.match.id] != null) 'tierIcon': s.content.rank(rr[m.match.id]!.tierAfter)?.icon ?? '',
+        },
+    ];
+  } catch (_) {}
   // Saved with your Riot account's live part (overwritten in place).
   final all = Map<String, dynamic>.from(asMap(d.root['riotLive']));
   final mine = Map<String, dynamic>.from(asMap(all[a.puuid]));
