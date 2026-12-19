@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
 
+import '../data/queues.dart';
 import 'riot_client.dart';
 
 class RiotFriend {
@@ -24,6 +25,14 @@ class RiotFriend {
   DateTime? lastOnline;
 
   String get riotId => tag.isEmpty ? name : '$name#$tag';
+  /// From their VALORANT status: player card, title, level and rank.
+  String get card => '${presenceField(valorant, 'playerCardId') ?? ''}'.toLowerCase();
+  String get titleId => '${presenceField(valorant, 'playerTitleId') ?? ''}'.toLowerCase();
+  int get level => (presenceField(valorant, 'accountLevel') as num?)?.toInt() ?? 0;
+  int get tier => (presenceField(valorant, 'competitiveTier') as num?)?.toInt() ?? 0;
+  /// Remembered from the last time they were in VALORANT, so offline friends keep their card.
+  String lastCard = '';
+  int lastLevel = 0;
   bool get request => subscription == 'pending_in';
   bool get outgoing => subscription == 'pending_out';
 
@@ -36,7 +45,8 @@ class RiotFriend {
     final party = (presenceField(v, 'partySize') as num?)?.toInt() ?? 1;
     final ps = party > 1 ? ' · party of $party' : '';
     final q = '${presenceField(v, 'queueId') ?? ''}';
-    final qn = q.isEmpty ? '' : ' · ${q[0].toUpperCase()}${q.substring(1)}';
+    // The real mode name ("Gauntlet: Glitched", not "abilitydraftarena").
+    final qn = q.isEmpty ? '' : ' · ${Queues.instance.name(q)}';
     switch (loop) {
       case 'INGAME':
         final sc = scoreOf(v);
@@ -385,6 +395,8 @@ class RiotChat extends ChangeNotifier {
     if (p.isNotEmpty) {
       try {
         f.valorant = jsonDecode(utf8.decode(base64.decode(base64.normalize(p)))) as Map;
+        if (f.card.isNotEmpty) f.lastCard = f.card;
+        if (f.level > 0) f.lastLevel = f.level;
       } catch (_) {}
     } else {
       f.valorant = null;
@@ -443,6 +455,36 @@ class RiotChat extends ChangeNotifier {
     _send('<message id="$id" to="${f.jid.split('/').first}" type="chat"><body>${const HtmlEscape(HtmlEscapeMode.element).convert(t)}</body></message>');
     messages.putIfAbsent(f.puuid, () => []).add(RiotMessage(from: _acc?.puuid ?? '', to: f.puuid, body: t, at: DateTime.now(), mine: true, id: id));
     notifyListeners();
+  }
+
+  /// Accept or decline an in-game friend request (Riot chat roster).
+  Future<void> answerRequest(RiotFriend f, bool accept) async {
+    if (!connected) return;
+    final jid = f.jid.split('/').first;
+    // Riot's roster call, plus the standard XMPP answer.
+    _send('<iq type="set" id="vw${_id++}"><query xmlns="jabber:iq:riotgames:roster"><item jid="$jid"${accept ? '' : ' subscription="remove"'}/></query></iq>');
+    if (accept) {
+      _send('<presence to="${f.jid.split('/').first}" type="subscribed"/>');
+      _send('<presence to="${f.jid.split('/').first}" type="subscribe"/>');
+      f.subscription = 'both';
+    } else {
+      _send('<presence to="${f.jid.split('/').first}" type="unsubscribed"/>');
+      friends.remove(f.puuid);
+    }
+    notifyListeners();
+  }
+
+  /// Sends a friend request by Riot ID.
+  void addFriend(String name, String tag) {
+    if (!connected) return;
+    _send('<iq type="set" id="vw${_id++}"><query xmlns="jabber:iq:riotgames:roster"><item subscription="pending_out"><id name="${const HtmlEscape(HtmlEscapeMode.attribute).convert(name)}" tagline="${const HtmlEscape(HtmlEscapeMode.attribute).convert(tag)}"/></item></query></iq>');
+  }
+
+  /// Friends you've chatted with, newest conversation first.
+  List<RiotFriend> get conversations {
+    final l = [for (final e in messages.entries) if (e.value.isNotEmpty && friends[e.key] != null) friends[e.key]!];
+    l.sort((a, b) => messages[b.puuid]!.last.at.compareTo(messages[a.puuid]!.last.at));
+    return l;
   }
 
   static Map _jwt(String t) {

@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../data/identity.dart';
 import '../riot/riot_web_auth.dart' show riotWebViewSupported;
 
 import '../data/discover_data.dart';
@@ -84,7 +85,29 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     final dd = DiscoverData.instance;
     dd.ensureAgents();
     dd.ensureMaps();
-    final card = widget.card.isEmpty ? null : s.catalog.item('playercards:${widget.card.toLowerCase()}');
+    s.catalog.ensure('playercards');
+    // Their card: passed in, yours from Riot, or from one of their recent matches.
+    var cardId = widget.card.toLowerCase();
+    if (cardId.isEmpty) cardId = Identities.of(s, widget.puuid).card;
+    if (cardId.isEmpty) {
+      for (final m in matches ?? const <MatchDetail>[]) {
+        for (final p in (m.raw['players'] as List? ?? const []).whereType<Map>()) {
+          if ('${p['subject']}' == widget.puuid && '${p['playerCard'] ?? ''}'.isNotEmpty) cardId = '${p['playerCard']}'.toLowerCase();
+        }
+        if (cardId.isNotEmpty) break;
+      }
+    }
+    var level = widget.level;
+    if (level == 0) level = Identities.of(s, widget.puuid).level;
+    if (level == 0) {
+      for (final m in matches ?? const <MatchDetail>[]) {
+        for (final p in (m.raw['players'] as List? ?? const []).whereType<Map>()) {
+          if ('${p['subject']}' == widget.puuid && (p['accountLevel'] as num?) != null) level = (p['accountLevel'] as num).toInt();
+        }
+        if (level > 0) break;
+      }
+    }
+    final card = cardId.isEmpty ? null : s.catalog.item('playercards:$cardId');
     final title = tag.isEmpty ? (name.isEmpty ? 'Player' : name) : '$name#$tag';
     final ag = dd.agent(widget.agent);
     return Scaffold(
@@ -113,7 +136,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                           TextSpan(text: name.isEmpty ? 'Player' : name, style: VText.d(22, weight: FontWeight.w900)),
                           if (tag.isNotEmpty) TextSpan(text: '#$tag', style: VText.b(14, color: VColors.muted)),
                         ])),
-                        if (widget.level > 0) Text('Level ${widget.level}', style: VText.b(13, color: VColors.text)),
+                        if (level > 0) Text('Level $level', style: VText.b(13, color: VColors.text)),
                       ]),
                     ),
                   ]),
