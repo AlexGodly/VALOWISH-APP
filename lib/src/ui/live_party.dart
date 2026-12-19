@@ -166,7 +166,7 @@ class _LivePartyViewState extends State<LivePartyView> {
           SizedBox(
             height: 50,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: p.matchmaking ? VColors.panel2 : VColors.red, shape: cutShape(cut: 10)),
+              style: FilledButton.styleFrom(backgroundColor: p.matchmaking ? VColors.panel2 : VColors.red, shape: cutShape(cut: 10) as OutlinedBorder),
               onPressed: busy || !owner ? null : () => p.matchmaking ? _act('Leaving the queue', (api, a, p) => api.stopQueue(a, p)) : _act('Starting the queue', (api, a, p) => api.startQueue(a, p)),
               icon: Icon(p.matchmaking ? Icons.stop_circle_outlined : Icons.play_circle_outline),
               label: Text(p.matchmaking ? 'LEAVE QUEUE · ${mmss(waited)}' : owner ? 'START QUEUE' : 'THE LEADER STARTS THE QUEUE', style: VText.b(15, weight: FontWeight.w800)),
