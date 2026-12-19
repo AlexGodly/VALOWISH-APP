@@ -13,6 +13,7 @@ import '../data/store_prefs.dart';
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
+import '../data/pass_book.dart';
 import '../data/catalog.dart';
 import '../data/prices.dart';
 import '../data/shop_history.dart';
@@ -232,7 +233,8 @@ class _SkinPageState extends State<SkinPage> {
               ],
               const SizedBox(height: 14),
               _ActionRow(item: it, price: price, chroma: ch?.id),
-              if (it.kind != 'bundles') ...[
+              // Agents and flexes aren't sold in your daily store, Night Market or bundles.
+              if (it.kind != 'bundles' && it.kind != 'agents' && it.kind != 'flex' && it.kind != 'flexes') ...[
                 const SizedBox(height: 16),
                 _InMyStores(item: it),
               ],
@@ -271,7 +273,7 @@ class _SkinPageState extends State<SkinPage> {
                 _BundleRow(bundle: bundle),
               ],
               const SizedBox(height: 12),
-              _Calculate(price: price, vp: d.vp, owned: owned),
+              _Calculate(price: price, vp: d.vp, owned: owned, item: it),
               const SizedBox(height: 12),
               RatingSection(key: ValueKey('rate-${it.id}'), id: it.id),
               if (line.isNotEmpty) ...[
@@ -556,12 +558,15 @@ class _InMyStoresState extends State<_InMyStores> {
         final recent = x.within(90);
         final low = x.lowest;
         Widget tile(IconData icon, Color c, String value, String label) => Expanded(child: VStat(icon: icon, color: c, value: value, label: label));
+        final acc = widget.item.kind != 'skins';
+        String unit(Sighting y) => y.where == 'accessory' ? 'KC' : 'VP';
         String where(Sighting y) => switch (y.where) {
+              'accessory' => 'ACCESSORY STORE',
               'night' => 'NIGHT MARKET',
               'bundle' => 'BUNDLE${y.bundle == null ? '' : ' · ${s.catalog.item(y.bundle!).name.toUpperCase()}'}',
               _ => 'DAILY STORE',
             };
-        Color whereColor(String w) => switch (w) { 'night' => VColors.violet, 'bundle' => VColors.gold, _ => VColors.red };
+        Color whereColor(String w) => switch (w) { 'night' => VColors.violet, 'bundle' => VColors.gold, 'accessory' => VColors.green, _ => VColors.red };
         final shown = all ? x.all : x.all.take(5).toList();
         return VPanel(title: 'In my stores', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -569,19 +574,21 @@ class _InMyStoresState extends State<_InMyStores> {
             const SizedBox(width: 8),
             tile(Icons.calendar_today_outlined, const Color(0xFF4AA3DF), x.last == null ? 'Never' : _day(x.last!), 'Last seen'),
             const SizedBox(width: 8),
-            tile(Icons.track_changes, VColors.gold, low == null ? '—' : '${fmt(low.price!)} VP', 'Lowest price'),
+            tile(Icons.track_changes, VColors.gold, low == null ? '—' : '${fmt(low.price!)} ${unit(low)}', 'Lowest price'),
           ]),
           if (x.all.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Muted(riot == null && s.data.storeChecks.isEmpty
-                  ? 'Not seen yet. VALOWISH records your daily store, Night Market and bundles each time you open your store with a Riot account (or record it in Daily Store Check).'
-                  : 'Not in your daily store, Night Market or bundles since VALOWISH started recording them.', size: 11),
+                  ? 'Not seen yet. VALOWISH records your daily store, Night Market, bundles and accessory store each time you open your store with a Riot account (or record it in Daily Store Check).'
+                  : acc
+                      ? 'Not in your accessory store or bundles since VALOWISH started recording them.'
+                      : 'Not in your daily store, Night Market or bundles since VALOWISH started recording them.', size: 11),
             )
           else ...[
             const SizedBox(height: 10),
             Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final w in const [('daily', 'DAILY STORE'), ('night', 'NIGHT MARKET'), ('bundle', 'BUNDLES')])
+              for (final w in acc ? const [('accessory', 'ACCESSORY STORE'), ('bundle', 'BUNDLES')] : const [('daily', 'DAILY STORE'), ('night', 'NIGHT MARKET'), ('bundle', 'BUNDLES')])
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(border: Border.all(color: whereColor(w.$1).withValues(alpha: 0.5))),
@@ -607,7 +614,7 @@ class _InMyStoresState extends State<_InMyStores> {
                     Text(fmt(y.was!), style: VText.m(10).copyWith(decoration: TextDecoration.lineThrough)),
                     const SizedBox(width: 6),
                   ],
-                  Text(y.price == null ? '—' : '${fmt(y.price!)} VP', style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
+                  Text(y.price == null ? '—' : '${fmt(y.price!)} ${unit(y)}', style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
                   if (y.off != null) Padding(padding: const EdgeInsets.only(left: 6), child: Text('−${y.off}%', style: VText.m(10, color: VColors.green))),
                 ]),
               ),
@@ -661,7 +668,8 @@ class _BundleRow extends StatelessWidget {
 }
 
 class _Calculate extends StatelessWidget {
-  const _Calculate({required this.price, required this.vp, required this.owned});
+  const _Calculate({required this.price, required this.vp, required this.owned, required this.item});
+  final Item item;
   final num? price;
   final num vp;
   final bool owned;
@@ -672,8 +680,20 @@ class _Calculate extends StatelessWidget {
     final String text;
     final Color color;
     if (p == null) {
-      text = 'Price unknown: set your own price to see if you can afford it.';
-      color = VColors.muted;
+      final label = noPriceLabel(item);
+      // Battle pass, limited, standard skins and accessories have no store price.
+      if (label != 'Price unknown') {
+        if (label.isEmpty) return const SizedBox.shrink();
+        text = switch (label) {
+          'Battle pass skin' => 'Battle pass skin: it comes from a battle pass, not the store${PassBook.instance.passOf(item.id) == null ? '' : ' (${PassBook.instance.passOf(item.id)})'}.',
+          'Limited edition' => 'Limited edition: no longer sold in the store.',
+          _ => 'Standard skin: every player has it.',
+        };
+        color = VColors.violet;
+      } else {
+        text = 'Price unknown: set your own price to see if you can afford it.';
+        color = VColors.muted;
+      }
     } else if (vp <= 0) {
       text = 'Set your VP balance (Plan) to see if you can buy it.';
       color = VColors.muted;

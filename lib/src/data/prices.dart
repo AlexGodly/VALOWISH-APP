@@ -11,12 +11,16 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 import 'catalog.dart';
 
 /// Why a skin has no VP price.
 enum PriceState { known, notSold, unknown }
+
+/// How an item can be had, for the label shown where a price would be.
+enum Availability { store, battlePass, limited, standard, accessory }
 
 /// Standard Radianite costs when Riot's exact ones aren't known yet.
 const kRpPerLevel = 10, kRpPerVariant = 15;
@@ -42,6 +46,27 @@ class PriceBook extends ChangeNotifier {
   Map<String, String> sharedTiers = {};
   DateTime? sharedAt;
 
+  /// Riot's offer list as another VALOWISH player read it (shared through the
+  /// VALOWISH cloud): the same for everyone, so it fills in for players without
+  /// a Riot account — prices and which skins the daily store still sells.
+  Map<String, int> cloudRiot = {};
+  Set<String> cloudRotation = {};
+  DateTime? cloudAt;
+
+  /// Real bundle prices by bundle name (data/bundles.json on the website).
+  Map<String, int> bundlePrices = {};
+
+  /// Bundle name the way the price list keys it.
+  static String bundleKey(String name) => name
+      .toLowerCase()
+      .replaceAll(RegExp(r'\b(bundle|collection|set|capsule)\b'), ' ')
+      .replaceAll('//', ' ')
+      .replaceAll('&', ' and ')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim();
+
+  int? bundlePrice(String name) => bundlePrices[bundleKey(name)];
+
   bool _loaded = false, _fetching = false;
 
   /// For tests: start from known data.
@@ -64,14 +89,29 @@ class PriceBook extends ChangeNotifier {
   }
 
   /// The real price of [id], or null when nobody knows it.
-  int? price(String id) => riot[id] ?? shared[id];
+  int? price(String id) => riot[id] ?? cloudRiot[id] ?? shared[id];
 
   /// Where the price comes from: 'Riot', 'op.gg' or ''.
-  String source(String id) => riot.containsKey(id) ? 'Riot' : shared.containsKey(id) ? 'op.gg' : '';
+  String source(String id) => riot.containsKey(id) || cloudRiot.containsKey(id) ? 'Riot' : shared.containsKey(id) ? 'op.gg' : '';
 
-  /// Known only once Riot's offer list has been read on this device.
-  bool get rotationKnown => rotationFull && rotation.length > 50;
-  bool? inRotation(String skinId) => rotationKnown ? rotation.contains(skinId) : null;
+  bool get _ownRotation => rotationFull && rotation.length > 50;
+  /// Known once Riot's offer list was read on this device or shared by another player.
+  bool get rotationKnown => _ownRotation || cloudRotation.length > 50;
+  bool? inRotation(String skinId) => _ownRotation ? rotation.contains(skinId) : cloudRotation.length > 50 ? cloudRotation.contains(skinId) : null;
+
+  /// Battle pass, limited edition, standard, accessory or a store item.
+  /// [passOf] gives the battle pass an item comes from (PassBook).
+  Availability availability(Item it, {String? Function(String id)? passOf}) {
+    if (it.kind != 'skins') return Availability.accessory;
+    if (it.isDefault || it.name.toLowerCase().startsWith('standard ')) return Availability.standard;
+    if (passOf?.call(it.id) != null) return Availability.battlePass;
+    // A skin with an edition that Riot's store no longer sells, or no edition and
+    // no price at all (event and contract rewards): limited.
+    final rot = inRotation(it.id);
+    if (rot == false) return Availability.limited;
+    if (it.tier.isEmpty && it.edition.isEmpty && price(it.id) == null) return Availability.limited;
+    return Availability.store;
+  }
 
   PriceState state(Item it, {num? custom}) {
     if (custom != null || price(it.id) != null) return PriceState.known;
@@ -100,6 +140,10 @@ class PriceBook extends ChangeNotifier {
         sharedTiers = {for (final e in ((j['sharedTiers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'};
         sharedAt = DateTime.tryParse('${j['sharedAt'] ?? ''}');
         rpVariants = j['rpVariants'] != false;
+        cloudRiot = {for (final e in ((j['cloudRiot'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
+        cloudRotation = {for (final x in (j['cloudRotation'] as List? ?? const [])) '$x'};
+        cloudAt = DateTime.tryParse('${j['cloudAt'] ?? ''}');
+        bundlePrices = {for (final e in ((j['bundlePrices'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
       }
     } catch (e) {
       debugPrint('Price cache unreadable: $e');
@@ -112,6 +156,7 @@ class PriceBook extends ChangeNotifier {
       await (await _file()).writeAsString(jsonEncode({
         'riot': riot, 'rp': rp, 'rotation': rotation.toList(), 'riotAt': riotAt?.toIso8601String(), 'rotationFull': rotationFull,
         'shared': shared, 'sharedTiers': sharedTiers, 'sharedAt': sharedAt?.toIso8601String(), 'rpVariants': rpVariants,
+        'cloudRiot': cloudRiot, 'cloudRotation': cloudRotation.toList(), 'cloudAt': cloudAt?.toIso8601String(), 'bundlePrices': bundlePrices,
       }));
     } catch (_) {}
   }
@@ -135,6 +180,64 @@ class PriceBook extends ChangeNotifier {
       debugPrint('Shared prices unavailable: $e');
     } finally {
       _fetching = false;
+    }
+    await Future.wait([_refreshBundlePrices(), _refreshCloudOffers()]);
+  }
+
+  Future<void> _refreshBundlePrices() async {
+    try {
+      final r = await http.get(Uri.parse('${kWebsiteUrl}data/bundles.json')).timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) return;
+      final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+      final next = {
+        for (final e in ((j['bundles'] as Map?) ?? const {}).entries)
+          if (e.value is Map && (e.value as Map)['price'] is num) '${e.key}': ((e.value as Map)['price'] as num).toInt(),
+      };
+      if (next.isEmpty) return;
+      bundlePrices = next;
+      await _save();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Bundle prices unavailable: $e');
+    }
+  }
+
+  SupabaseClient? get _cloud {
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Riot's offer list shared by other VALOWISH players.
+  Future<void> _refreshCloudOffers() async {
+    try {
+      final rows = await _cloud?.from('store_offers').select('data,updated_at').eq('id', 'riot').limit(1);
+      if (rows == null || rows.isEmpty || rows.first['data'] is! Map) return;
+      final d = rows.first['data'] as Map;
+      cloudRiot = {for (final e in ((d['prices'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
+      cloudRotation = {for (final x in (d['rotation'] as List? ?? const [])) '$x'};
+      cloudAt = DateTime.tryParse('${rows.first['updated_at'] ?? ''}');
+      await _save();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Shared offers unavailable: $e');
+    }
+  }
+
+  /// Shares this device's freshly read offer list (signed-in VALOWISH accounts only).
+  Future<void> _shareOffers() async {
+    try {
+      final c = _cloud;
+      if (c == null || c.auth.currentUser == null || rotation.length < 300 || riot.length < 300) return;
+      await c.from('store_offers').upsert({
+        'id': 'riot',
+        'data': {'prices': riot, 'rotation': rotation.toList()},
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('Sharing offers failed: $e');
     }
   }
 
@@ -185,6 +288,7 @@ class PriceBook extends ChangeNotifier {
     lastError = '';
     _save();
     notifyListeners();
+    _shareOffers();
   }
 
   /// A few real prices seen elsewhere (today's offers, bundle items). Doesn't touch the rotation.

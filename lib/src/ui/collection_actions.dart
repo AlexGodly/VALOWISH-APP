@@ -270,7 +270,7 @@ Future<void> showItemActions(BuildContext context, Item it) {
             ListTile(
               leading: SizedBox(width: 72, child: Art(it, height: 30)),
               title: Text(it.name, style: VText.b(15, weight: FontWeight.w800)),
-              subtitle: Text('${it.weapon.isEmpty ? kKindNames[it.kind] ?? '' : it.weapon} · ${priceLabel(d, it)}', style: VText.m(10)),
+              subtitle: Text([it.weapon.isEmpty ? kKindNames[it.kind] ?? '' : it.weapon, priceLabel(d, it)].where((x) => x.isNotEmpty).join(' · '), style: VText.m(10)),
             ),
             const Divider(height: 1),
             row(Icons.open_in_new, 'Open', () => openSkin(context, it.id)),

@@ -467,7 +467,7 @@ class _DailySpotlight extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const _SectionLabel('// Spotlight'),
       if (bundle != null)
-        card('BUNDLE', bundle.name, priceLabel(s.data, bundle), webImage(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        card('BUNDLE', bundle.name, bundlePriceLabel(s, bundle), webImage(bundle.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             () => _push(context, BundlePage(id: bundle.id))),
       if (skin != null)
         card('SKIN', skin.name, '${skin.weapon} · ${skin.tierName}',
@@ -1126,7 +1126,7 @@ class BundleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final price = priceLabel(s.data, bundle);
+    final price = bundlePriceLabel(s, bundle);
     return Material(
       color: Colors.transparent,
       shape: cutShape(cut: 10),

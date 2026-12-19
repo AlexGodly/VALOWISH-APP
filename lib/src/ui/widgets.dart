@@ -7,6 +7,7 @@ import '../data/catalog.dart';
 import '../data/cloud.dart';
 import '../data/game_content.dart';
 import '../data/bundle_book.dart';
+import '../data/pass_book.dart';
 import '../data/prices.dart';
 import '../data/shop_history.dart';
 import '../data/store_prefs.dart';
@@ -22,7 +23,7 @@ import 'net_image.dart';
 class AppScope extends InheritedNotifier<Listenable> {
   AppScope({super.key, required this.data, required this.catalog, required this.cloud, required this.cloudAvailable,
       required this.riot, required this.updater, required this.content, required super.child})
-      : super(notifier: FrameCoalesced(Listenable.merge([data, catalog, cloud, riot, updater, content, PriceBook.instance, ShopHistory.instance, BundleBook.instance, StorePrefs.instance])));
+      : super(notifier: FrameCoalesced(Listenable.merge([data, catalog, cloud, riot, updater, content, PriceBook.instance, ShopHistory.instance, BundleBook.instance, StorePrefs.instance, PassBook.instance])));
   final AppData data;
   final Catalog catalog;
   final CloudSync cloud;

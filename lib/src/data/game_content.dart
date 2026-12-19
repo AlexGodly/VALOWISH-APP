@@ -146,6 +146,9 @@ class GameContent extends ChangeNotifier {
         _named2('agents', 'agents?isPlayableCharacter=true', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['displayIconSmall'] ?? x['displayIcon'] ?? ''}']}),
       ]);
 
+  /// Every battle pass and event pass (for labels, filters and Discover).
+  Future<void> ensurePasses() => _ensureContracts();
+
   Future<void> _ensureContracts() async {
     if (contracts.isNotEmpty || !_loading.add('contracts')) return;
     final data = await _cached('contracts_v2', 'contracts', (d) => [

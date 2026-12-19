@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/bridge.dart';
 import '../data/bundle_book.dart';
 import '../data/catalog.dart';
+import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
 import '../data/json_util.dart';
@@ -63,13 +64,21 @@ class BundleLine {
     return (lines: lines, price: real.price > 0 ? real.price : null, baseTotal: real.baseTotal > 0 ? real.baseTotal : null, confirmed: true, edited: false);
   }
   final themed = s.catalog.themedContents(bundle);
-  // Not seen in a store yet: the matching items, and an estimated price (the
-  // sum of the weapon skins' prices; Riot's bundle price is usually close).
-  final lines = [for (final it in themed) BundleLine(it, priceOf(s.data, it)?.round())];
+  // Not seen in a VALOWISH player's store yet: the items of its collection, the
+  // real bundle price from the shared bundle price list, and what the items
+  // cost one by one (so the discount shows). Accessories come with the bundle.
+  final lines = [
+    for (final it in themed)
+      it.kind == 'skins'
+          ? BundleLine(it, priceOf(s.data, it)?.round())
+          : BundleLine(it, null, basePrice: priceOf(s.data, it)?.round(), included: true),
+  ];
+  final price = PriceBook.instance.bundlePrice(bundle.name);
+  final base = lines.fold<int>(0, (a, l) => a + (l.included ? (l.basePrice ?? 0) : (l.price ?? 0)));
   return (
     lines: lines,
-    price: null,
-    baseTotal: null,
+    price: price,
+    baseTotal: price != null && base > price ? base : null,
     confirmed: false,
     edited: false,
   );
@@ -151,6 +160,10 @@ class BundlePage extends StatelessWidget {
                     Text(price != null ? '${fmt(price)} VP' : (sum > 0 ? '${fmt(sum)} VP' : 'Price unknown'),
                         style: VText.d(24, color: price != null || sum > 0 ? VColors.gold : VColors.muted)),
                     if (price == null && sum > 0) Text('ITEMS ADDED UP', style: VText.m(9)),
+                    if (price != null && c.baseTotal != null && c.baseTotal! > price)
+                      Text('−${((1 - price / c.baseTotal!) * 100).round()}% · SAVE ${fmt(c.baseTotal! - price)} VP', style: VText.m(10, color: VColors.green)),
+                    if (custom == null && price != null && !c.confirmed) Text('PRICE FROM THE BUNDLE LIST', style: VText.m(8)),
+                    if (custom == null && c.confirmed && !c.edited) Text("RIOT'S OWN CONTENTS AND PRICES", style: VText.m(8, color: VColors.green)),
                   ]),
                 ]),
                 if (live != null) ...[
@@ -281,4 +294,23 @@ class BundlePage extends StatelessWidget {
       );
     });
   }
+}
+
+/// The bundle's price for cards and lists: Riot's real one when known, else
+/// "Price unknown" (bundles are always sold for VP).
+String bundlePriceLabel(AppScope s, Item bundle) {
+  final c = bundleContents(s, bundle);
+  final custom = customPriceOf(s.data, bundle);
+  final p = custom?.round() ?? c.price;
+  if (p != null) return '${fmt(p)} VP';
+  return 'Price unknown';
+}
+
+/// The discount of a bundle against buying its items one by one (0 when unknown).
+int bundleDiscount(AppScope s, Item bundle) {
+  final c = bundleContents(s, bundle);
+  final p = customPriceOf(s.data, bundle)?.round() ?? c.price;
+  final b = c.baseTotal;
+  if (p == null || b == null || b <= p) return 0;
+  return ((1 - p / b) * 100).round();
 }

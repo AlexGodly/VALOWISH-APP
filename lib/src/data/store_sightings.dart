@@ -13,7 +13,7 @@ class Sighting {
   Sighting(this.date, this.where, this.price, {this.was, this.off, this.bundle});
   /// UTC day yyyy-mm-dd.
   final String date;
-  /// daily · night · bundle
+  /// daily · night · bundle · accessory (the accessory store, priced in KC)
   final String where;
   final int? price, was, off;
   /// The bundle id, for a bundle sighting.
@@ -48,12 +48,20 @@ StoreSightings storeSightings(AppData d, Catalog catalog, Item it, {String? puui
   final out = <String, Sighting>{};
   final normal = priceOf(d, it)?.round();
   void add(Sighting x) => out.putIfAbsent('${x.date}|${x.where}|${x.bundle ?? ''}', () => x);
+  // Accessory ids can be spelled flex: or flexes:.
+  final alt = it.id.startsWith('flex:') ? 'flexes:${it.id.substring(5)}' : it.id.startsWith('flexes:') ? 'flex:${it.id.substring(7)}' : it.id;
+  bool same(String id) => id == it.id || id == alt;
   for (final c in d.storeChecks) {
     final date = '${c['date'] ?? ''}';
     if (date.length != 10) continue;
     if (asList(c['items']).map((x) => '$x').contains(it.id)) add(Sighting(date, 'daily', normal));
     for (final n in asList(c['night']).whereType<Map>()) {
       if ('${n['id']}' == it.id) add(Sighting(date, 'night', (n['price'] as num?)?.round(), was: (n['was'] as num?)?.round(), off: (n['off'] as num?)?.round()));
+    }
+    // The accessory store (Kingdom Credits).
+    for (final a in asList(c['accessories'])) {
+      final id = a is Map ? '${a['id']}' : '$a';
+      if (same(id)) add(Sighting(date, 'accessory', a is Map ? (a['kc'] as num?)?.round() : null));
     }
     for (final b in asList(c['bundles']).whereType<Map>()) {
       for (final i in asList(b['items']).whereType<Map>()) {
@@ -68,6 +76,7 @@ StoreSightings storeSightings(AppData d, Catalog catalog, Item it, {String? puui
     for (final day in ShopHistory.instance.days(puuid)) {
       if (day.daily.contains(it.id)) add(Sighting(day.date, 'daily', normal));
       if (day.night.contains(it.id)) add(Sighting(day.date, 'night', null));
+      if (day.accessories.any(same)) add(Sighting(day.date, 'accessory', null));
       for (final b in day.bundles) {
         final real = BundleBook.instance.of(b);
         if (real == null) continue;

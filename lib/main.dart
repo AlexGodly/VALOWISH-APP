@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -8,6 +9,7 @@ import 'src/data/app_data.dart';
 import 'src/data/catalog.dart';
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
+import 'src/data/pass_book.dart';
 import 'src/data/prices.dart';
 import 'src/data/store_prefs.dart';
 import 'src/ui/ui_scale.dart';
@@ -144,6 +146,8 @@ Future<void> main() async {
   StoreCheckTimer(data, catalog, riot).start();
   setupBackgroundStoreCheck(on: riot.accounts.isNotEmpty && riot.autoLoad);
   PriceBook.instance.refreshShared();
+  // Every battle pass and event pass, for labels, filters, Discover and Insights.
+  unawaited(content.ensurePasses().then((_) => PassBook.instance.set(content.contracts, catalog)));
   // Your real store, if a Riot account is signed in and its login is still valid.
   await riot.renewActive();
   final a = riot.active;
