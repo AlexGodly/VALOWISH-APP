@@ -208,6 +208,19 @@ class TierListsScreen extends StatelessWidget {
 /// The tier list picture (download, copy, share), one capture key per list.
 final Map<String, GlobalKey> _tierShots = {};
 
+/// True while the tier list picture is taken: the + buttons are left out of it.
+final ValueNotifier<bool> _tierCapturing = ValueNotifier(false);
+
+Future<void> _tierPicture(GlobalKey shot, {required String name, required String action, String text = ''}) async {
+  _tierCapturing.value = true;
+  await WidgetsBinding.instance.endOfFrame;
+  try {
+    await pictureAction(shot, name: name, action: action, text: text);
+  } finally {
+    _tierCapturing.value = false;
+  }
+}
+
 class TierListEditor extends StatelessWidget {
   const TierListEditor({super.key, required this.id});
   final String id;
@@ -231,9 +244,9 @@ class TierListEditor extends StatelessWidget {
     final picName = 'VALOWISH-tier-list-${'${t['name']}'.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')}';
     return Scaffold(
       appBar: AppBar(title: Text('${t['name']}'.toUpperCase()), actions: [
-        IconButton(tooltip: 'Download the picture', icon: const Icon(Icons.download_outlined), onPressed: () => pictureAction(shot, name: picName, action: 'save')),
-        IconButton(tooltip: 'Copy the picture', icon: const Icon(Icons.copy_outlined), onPressed: () => pictureAction(shot, name: picName, action: 'copy')),
-        IconButton(tooltip: 'Share the picture', icon: const Icon(Icons.share_outlined), onPressed: () => pictureAction(shot, name: picName, action: 'share', text: 'My VALORANT tier list: ${t['name']}')),
+        IconButton(tooltip: 'Download the picture', icon: const Icon(Icons.download_outlined), onPressed: () => _tierPicture(shot, name: picName, action: 'save')),
+        IconButton(tooltip: 'Copy the picture', icon: const Icon(Icons.copy_outlined), onPressed: () => _tierPicture(shot, name: picName, action: 'copy')),
+        IconButton(tooltip: 'Share the picture', icon: const Icon(Icons.share_outlined), onPressed: () => _tierPicture(shot, name: picName, action: 'share', text: 'My VALORANT tier list: ${t['name']}')),
         PopupMenuButton<String>(
           onSelected: (v) async {
             if (v == 'rename') {
@@ -322,7 +335,10 @@ class TierListEditor extends StatelessWidget {
                             ),
                           ),
                         ),
-                      SizedBox(
+                      ValueListenableBuilder<bool>(
+                        valueListenable: _tierCapturing,
+                        builder: (context, capturing, button) => capturing ? const SizedBox.shrink() : button!,
+                        child: SizedBox(
                         width: 56 * big,
                         height: 56 * big,
                         child: OutlinedButton(
@@ -339,6 +355,7 @@ class TierListEditor extends StatelessWidget {
                           },
                           child: const Icon(Icons.add),
                         ),
+                      ),
                       ),
                     ]),
                   ),

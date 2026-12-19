@@ -11,7 +11,6 @@ import 'cosmetics.dart';
 import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import '../riot/riot_client.dart' show RiotAccount;
-import 'gear_random.dart' show FitText;
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -248,28 +247,65 @@ class _PurchasesViewState extends State<PurchasesView> {
       if (!dt.isBefore(weekStart)) thisWeek += v;
     }
     final wide = MediaQuery.sizeOf(context).width >= 760;
+    final totalVp = (perStore['all'] ?? (0, 0)).$2;
     Widget storeTile((String, String, IconData, Color) k) {
       final on = store == k.$1;
       final c = perStore[k.$1] ?? (0, 0);
-      return InkWell(
-        onTap: () => setState(() => store = k.$1),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-          decoration: ShapeDecoration(
-            color: on ? k.$4.withValues(alpha: 0.16) : VColors.panel,
-            shape: cutShape(cut: 9, side: BorderSide(color: on ? k.$4 : VColors.line, width: on ? 1.5 : 1)),
+      final share = k.$1 == 'all' || totalVp <= 0 ? null : c.$2 / totalVp;
+      return Material(
+        color: on ? k.$4.withValues(alpha: 0.16) : VColors.panel,
+        shape: cutShape(cut: 9, side: BorderSide(color: on ? k.$4 : VColors.line, width: on ? 1.5 : 1)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() => store = k.$1),
+          child: SizedBox(
+            height: 74,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Row(children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: ShapeDecoration(color: k.$4.withValues(alpha: on ? 0.3 : 0.14), shape: cutShape(cut: 6)),
+                  child: Icon(k.$3, size: 19, color: k.$4),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(k.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w900, color: on ? VColors.text : VColors.dim)),
+                    Text('${fmt(c.$2)} VP', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w800, color: c.$2 > 0 ? VColors.gold : VColors.muted)),
+                    Text('${c.$1} PURCHASE${c.$1 == 1 ? '' : 'S'}${share == null || share == 0 ? '' : ' · ${(share * 100).round()}%'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: VColors.text)),
+                  ]),
+                ),
+              ]),
+            ),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Icon(k.$3, size: 16, color: on ? k.$4 : VColors.muted),
-              const SizedBox(width: 6),
-              Expanded(child: FitText(k.$2, maxLines: 1, min: 7, style: VText.d(13, weight: FontWeight.w900, color: on ? VColors.text : VColors.muted))),
-            ]),
-            const SizedBox(height: 4),
-            FitText('${c.$1} · ${fmt(c.$2)} VP', maxLines: 1, min: 6, style: VText.m(9, color: on ? k.$4 : VColors.muted)),
-          ]),
         ),
+      );
+    }
+
+    // Where the VP went: one bar split by store.
+    Widget shareBar() {
+      final parts = [for (final k in kPurchaseStores) if (k.$1 != 'all' && (perStore[k.$1]?.$2 ?? 0) > 0) (k, perStore[k.$1]!.$2)];
+      if (parts.isEmpty || totalVp <= 0) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: SizedBox(height: 10, child: Row(children: [for (final p in parts) Expanded(flex: (p.$2 * 1000 / totalVp).round().clamp(1, 1000), child: ColoredBox(color: p.$1.$4))])),
+          ),
+          const SizedBox(height: 6),
+          Wrap(spacing: 12, runSpacing: 4, children: [
+            for (final p in parts)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 8, height: 8, color: p.$1.$4),
+                const SizedBox(width: 5),
+                Text('${p.$1.$2} ${(p.$2 * 100 / totalVp).round()}%', style: VText.m(10, color: VColors.text)),
+              ]),
+          ]),
+        ]),
       );
     }
 
@@ -314,15 +350,18 @@ class _PurchasesViewState extends State<PurchasesView> {
           child: Text([if (logged > 0) '${vpText(logged)} OF IT LOGGED BY HAND', if (!wide && kc > 0) '${fmt(kc)} KC'].join(' · '), style: VText.m(9)),
         ),
       const SizedBox(height: 10),
-      GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: wide ? 6 : 3,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-        childAspectRatio: wide ? 2.3 : 1.9,
-        children: [for (final k in kPurchaseStores) storeTile(k)],
-      ),
+      Text('BY STORE', style: VText.m(10, color: VColors.text, spacing: 1.5)),
+      const SizedBox(height: 6),
+      LayoutBuilder(builder: (context, box) {
+        // Every store fits on one or two rows, each tile wide enough for its text.
+        final n = kPurchaseStores.length;
+        final perRow = (box.maxWidth / 170).floor().clamp(2, n);
+        final rows = (n / perRow).ceil();
+        final cols = (n / rows).ceil();
+        final w = (box.maxWidth - 6 * (cols - 1)) / cols;
+        return Wrap(spacing: 6, runSpacing: 6, children: [for (final k in kPurchaseStores) SizedBox(width: w, child: storeTile(k))]);
+      }),
+      shareBar(),
       const SizedBox(height: 8),
       FilledButton.icon(
         onPressed: () => logPurchaseDialog(context),
@@ -420,8 +459,10 @@ class _PurchaseRow extends StatelessWidget {
     final d = s.data;
     final it = s.catalog.item('${r['itemId']}');
     final price = r['price'] as num?;
+    final st = kPurchaseStores.firstWhere((k) => k.$1 == purchaseStoreOf(r, it), orElse: () => kPurchaseStores.last);
     return Panel(
       padding: const EdgeInsets.all(10),
+      accent: st.$4,
       child: Row(children: [
         InkWell(
           onTap: '${r['itemId']}'.startsWith('battlepass:') ? null : () => showSkin(context, '${r['itemId']}'),
@@ -435,25 +476,28 @@ class _PurchaseRow extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${r['name'] ?? it.name}', style: const TextStyle(fontWeight: FontWeight.w800), softWrap: true),
-          Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            EditionChip(it, size: 9),
+          Text('${r['name'] ?? it.name}', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            EditionChip(it, size: 10),
+            if (st.$1 != 'other') Text(st.$2, style: VText.m(10, color: st.$4)),
             Text(fromRiot ? 'FROM RIOT ACCOUNT' : r['manual'] == true ? 'LOGGED BY HAND' : r['logged'] == true ? 'LOGGED' : 'RECORDED',
-                style: VText.m(8, color: fromRiot ? VColors.green : r['logged'] == true ? VColors.gold : VColors.muted)),
-            Builder(builder: (_) {
-              final st = kPurchaseStores.firstWhere((k) => k.$1 == purchaseStoreOf(r, it));
-              return st.$1 == 'other' ? const SizedBox.shrink() : Text(st.$2, style: VText.m(8, color: st.$4));
-            }),
+                style: VText.m(10, color: fromRiot ? VColors.green : r['logged'] == true ? VColors.gold : VColors.muted)),
           ]),
+          const SizedBox(height: 2),
           Muted([
             date.toLocal().toString().substring(0, 10),
-            if (price != null) r['currency'] == 'kc' ? '${fmt(price)} KC' : vpText(price),
             if ('${r['from'] ?? ''}'.isNotEmpty) '${r['from']}',
             if ('${r['storeDate'] ?? ''}'.isNotEmpty) 'from store ${r['storeDate']}',
             if (r['logged'] == true) 'VP unchanged',
             if (!fromRiot && !d.owns(r['itemId'])) 'no longer in Locker',
           ].join(' · '), size: 11),
         ])),
+        if (price != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Text(r['currency'] == 'kc' ? '${fmt(price)} KC' : '${fmt(price)} VP', style: VText.d(18, weight: FontWeight.w900, color: VColors.gold)),
+          ),
         if (r['logged'] == true && !fromRiot)
           IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 18, color: VColors.muted), onPressed: () => logPurchaseDialog(context, edit: r)),
         if (!fromRiot)
