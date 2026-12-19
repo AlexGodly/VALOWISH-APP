@@ -201,8 +201,6 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
               ),
             );
           }),
-            ]),
-          ),
         ]),
       );
     });
