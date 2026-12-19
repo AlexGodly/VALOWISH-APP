@@ -23,6 +23,7 @@ import 'settings_screen.dart';
 import 'shell_tabs.dart';
 import 'store_tabs.dart';
 import 'theme.dart';
+import 'welcome_screen.dart';
 import 'widgets.dart';
 
 /// Store · Live · Battle Pass · Collection · Plan · Profile, with Settings top right.
@@ -96,6 +97,10 @@ class _HomeShellState extends State<HomeShell> {
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;
       if (mounted && until > DateTime.now().millisecondsSinceEpoch) setState(() => accountNoteHidden = true);
+    });
+    // New players: create an account, log in or continue without one (once).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && shouldWelcome(AppScope.of(context))) showWelcome(context);
     });
     CrashLog.instance.setScreen(_tabs[index].$2);
     final crash = CrashLog.instance.lastSessionCrash;

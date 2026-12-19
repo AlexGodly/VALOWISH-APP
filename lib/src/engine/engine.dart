@@ -154,6 +154,36 @@ Map<String, dynamic> blankPreset([String? name]) {
   });
 }
 
+/// The default purchase rules since 3.7.0: "VALOWISH". Fixed id so the app and
+/// the website make identical data.
+Map<String, dynamic> valowishPreset() => _json({
+      'id': 'valowish', 'name': 'VALOWISH', 'template': 'valowish',
+      // What counts: all on.
+      'wishlistOnly': true, 'skipOwned': true, 'useTierLevels': true,
+      // Weapons: off.
+      'weapons': {'enabled': false, 'mode': 'relative', 'step': 3, 'groups': <Map<String, dynamic>>[]},
+      // Limits: across the whole list, buy now top 3, high top 6, consider top 6.
+      'thresholds': {'scope': 'overall', 'buy': 3, 'high': 6, 'consider': 6},
+      // VP and budget: your VP balance, no reserve, no caps, 30-day period;
+      // save VP for higher skins on, delaying a higher priority off, affordable lower-priority skins on.
+      'budget': {'reserve': 0, 'maxPerPurchase': 0, 'maxPerPeriod': 0, 'periodDays': 30,
+        'saveForHigher': true, 'allowLowerPriority': true, 'allowDelay': false},
+      // Phases: off.
+      'phases': {'enabled': false, 'autoAdvance': true, 'activeId': '', 'list': <Map<String, dynamic>>[]},
+      // Custom rules: the highest rule in the list wins.
+      'rules': <Map<String, dynamic>>[], 'conflict': 'first',
+    });
+
+/// Once per profile: VALOWISH becomes the active purchase rules (added if
+/// missing). A flag in the synced preferences makes it happen only once, so a
+/// player who switches back keeps their choice.
+Map<String, dynamic> applyValowishDefault(Map<String, dynamic> strategy, Map<String, dynamic> prefs) {
+  if (prefs['valowishRules'] == true) return strategy;
+  final presets = [for (final p in (strategy['presets'] as List? ?? const [])) if (p is Map && p['id'] != 'valowish') p];
+  prefs['valowishRules'] = true;
+  return {'activeId': 'valowish', 'presets': [valowishPreset(), ...presets]};
+}
+
 /// The website's default strategy, with fixed ids so both apps produce identical data.
 Map<String, dynamic> defaultStrategy() {
   final p = wishlistFirst();

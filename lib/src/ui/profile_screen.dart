@@ -576,14 +576,18 @@ class _AccountsTab extends StatelessWidget {
 }
 
 class CloudCard extends StatefulWidget {
-  const CloudCard({super.key});
+  const CloudCard({super.key, this.startSigningUp = false, this.onSignedIn});
+  /// Open on "Create account" instead of "Log in".
+  final bool startSigningUp;
+  /// Called once the account is signed in (the welcome screen closes then).
+  final VoidCallback? onSignedIn;
   @override
   State<CloudCard> createState() => _CloudCardState();
 }
 
 class _CloudCardState extends State<CloudCard> {
   final email = TextEditingController(), password = TextEditingController(), contact = TextEditingController();
-  bool signingUp = false;
+  late bool signingUp = widget.startSigningUp;
   bool busy = false;
   String? error;
 
@@ -607,6 +611,7 @@ class _CloudCardState extends State<CloudCard> {
         error = e;
       });
     }
+    if (e == null && mounted && AppScope.of(context).cloud.user != null) widget.onSignedIn?.call();
   }
 
   @override
