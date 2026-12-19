@@ -60,6 +60,10 @@ Map<String, dynamic> _shapeProfile(dynamic raw) {
   out['vp'] = vp is num && vp.isFinite ? math.max<num>(0, vp) : (num.tryParse('${vp ?? ''}') ?? 0);
   out['name'] = a['name'] is String ? a['name'] : '';
   out['strategy'] = eng.cleanStrategy(a['strategy'], a['storeDecisionRules']);
+  // Since 3.7.0 the default purchase rules are "VALOWISH" (once per profile).
+  final prefs = asMap(out['preferences']);
+  out['strategy'] = eng.applyValowishDefault(out['strategy'] as Map<String, dynamic>, prefs);
+  out['preferences'] = prefs;
   out.remove('undoStack');
   out.remove('redoStack');
   return tidyJson(out) as Map<String, dynamic>;

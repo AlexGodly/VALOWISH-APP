@@ -1,6 +1,7 @@
 import '../engine/engine.dart';
 import 'app_data.dart';
 import 'catalog.dart';
+import 'pass_book.dart';
 import 'prices.dart';
 
 /// Your own price for [it], if you set one.
@@ -14,12 +15,24 @@ num? customPriceOf(AppData d, Item it) {
 /// it (shown as "Price unknown" and left out of totals) — never a guess.
 num? priceOf(AppData d, Item it) => customPriceOf(d, it) ?? PriceBook.instance.price(it.id);
 
-/// Price text for a card: "1,775 VP", "Not sold" or "Price unknown".
+/// Price text for a card: "1,775 VP", or where it comes from when it has no
+/// price: "Battle pass skin", "Limited edition", "Standard skin". Accessories
+/// without a price show nothing (they're never "Price unknown").
 String priceLabel(AppData d, Item it) {
   final p = priceOf(d, it);
   if (p != null) return '${fmt(p)} VP';
-  return PriceBook.instance.state(it) == PriceState.notSold ? 'Not sold' : 'Price unknown';
+  return noPriceLabel(it);
 }
+
+/// What to show instead of a price ('' for accessories).
+String noPriceLabel(Item it) => switch (PriceBook.instance.availability(it, passOf: PassBook.instance.passOf, passesKnown: PassBook.instance.loaded)) {
+      Availability.battlePass => 'Battle pass skin',
+      Availability.limited => 'Limited edition',
+      Availability.standard => 'Standard skin',
+      Availability.accessory => '',
+      Availability.notSold => 'Not sold',
+      Availability.store => 'Price unknown',
+    };
 
 String skinCollection(Item it) {
   final n = it.name, w = it.weapon;

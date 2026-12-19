@@ -73,9 +73,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
   /// The reveal itself.
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
   /// The face-down card's idle life: light sweep, twinkles, emblem pulse.
-  late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600))..repeat();
-  Offset _tilt = Offset.zero;
-  bool _pressed = false;
+  late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600));
   bool _flipSound = false, _burstSound = false;
   int _lastStamp = 0;
 
@@ -96,6 +94,8 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
     revealRequest.removeListener(_onRequest);
     _c.dispose();
     _idle.dispose();
+    _tiltN.dispose();
+    _pressN.dispose();
     super.dispose();
   }
 
@@ -147,7 +147,12 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
       listenable: StorePrefs.instance,
       builder: (context, _) {
         final p = StorePrefs.instance;
-        if (p.isRevealed(widget.scope, widget.cardKey) && !_c.isAnimating) return afterglow(widget.item, widget.child, revealed: true);
+        if (p.isRevealed(widget.scope, widget.cardKey) && !_c.isAnimating) {
+          // A revealed card has no idle life: stop its loop (it kept the app drawing 60 frames a second).
+          if (_idle.isAnimating) _idle.stop();
+          return afterglow(widget.item, widget.child, revealed: true);
+        }
+        if (!_idle.isAnimating) _idle.repeat();
         final tier = p.on('reveal.hideTier') ? null : widget.item.editionInfo;
         final glow = cardTheme(widget.item, night: widget.night, hideTier: tier == null);
         final q = widget.queue;
@@ -159,11 +164,12 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
             p.reveal(widget.scope, [widget.cardKey]);
           }, child: widget.child);
         }
+        final idleBack = _back(glow, tier?.name ?? '');
         return AnimatedBuilder(
           animation: _c,
           builder: (context, _) {
             final t = _c.value;
-            if (t == 0) return _hoverable(_back(glow, tier?.name ?? ''));
+            if (t == 0) return _hoverable(idleBack);
             // 0 – .15 anticipation (shake, glow) · .15 – .28 lift · .28 – .58 turn
             // · .52 – 1 burst: rays, shockwave, sparkles · .58 – 1 the front lands.
             double seg(double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
@@ -186,7 +192,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
                     ..rotateY(angle),
                   child: front
                       ? Stack(fit: StackFit.passthrough, children: [
-                          widget.child,
+                          RepaintBoundary(child: widget.child),
                           // A sweep of light across the new card.
                           Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ShinePainter(seg(0.66, 0.95), Colors.white)))),
                         ])
@@ -205,30 +211,41 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
     );
   }
 
-  /// Tilts toward the mouse and presses down on touch.
+  /// Tilts toward the mouse and presses down on touch (only the transform
+  /// follows the mouse; the card itself isn't rebuilt).
+  final ValueNotifier<Offset> _tiltN = ValueNotifier(Offset.zero);
+  final ValueNotifier<bool> _pressN = ValueNotifier(false);
   Widget _hoverable(Widget child) => MouseRegion(
         cursor: SystemMouseCursors.click,
         onHover: (e) {
           final size = context.size;
           if (size == null || size.isEmpty) return;
-          setState(() => _tilt = Offset(e.localPosition.dx / size.width - 0.5, e.localPosition.dy / size.height - 0.5));
+          _tiltN.value = Offset(e.localPosition.dx / size.width - 0.5, e.localPosition.dy / size.height - 0.5);
         },
-        onExit: (_) => setState(() => _tilt = Offset.zero),
+        onExit: (_) => _tiltN.value = Offset.zero,
         child: GestureDetector(
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapCancel: () => setState(() => _pressed = false),
-          onTapUp: (_) => setState(() => _pressed = false),
+          onTapDown: (_) => _pressN.value = true,
+          onTapCancel: () => _pressN.value = false,
+          onTapUp: (_) => _pressN.value = false,
           onTap: _open,
-          child: AnimatedScale(
-            scale: _pressed ? 0.96 : 1,
-            duration: const Duration(milliseconds: 120),
-            child: Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0012)
-                ..rotateX(-_tilt.dy * 0.18)
-                ..rotateY(_tilt.dx * 0.18),
-              child: child,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _pressN,
+            child: child,
+            builder: (context, pressed, child) => AnimatedScale(
+              scale: pressed ? 0.96 : 1,
+              duration: const Duration(milliseconds: 120),
+              child: ValueListenableBuilder<Offset>(
+                valueListenable: _tiltN,
+                child: child,
+                builder: (context, tilt, child) => Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateX(-tilt.dy * 0.18)
+                    ..rotateY(tilt.dx * 0.18),
+                  child: child,
+                ),
+              ),
             ),
           ),
         ),
@@ -236,47 +253,57 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
 
   Widget _back(Color glow, String tierName, {bool locked = false, double charge = 0}) {
     final flair = StorePrefs.instance.get<String>('card.flair');
-    return RepaintBoundary(child: AnimatedBuilder(
-      animation: _idle,
-      builder: (context, _) {
-        final t = _idle.value;
-        final pulse = 0.5 + 0.5 * math.sin(t * math.pi * 2);
-        return Container(
-          constraints: BoxConstraints(minHeight: widget.minHeight),
-          decoration: ShapeDecoration(
-            shape: cutShape(cut: 12, side: BorderSide(color: glow.withValues(alpha: locked ? 0.35 : 0.7 + 0.3 * charge), width: 1.5)),
-            shadows: locked ? const [] : [BoxShadow(color: glow.withValues(alpha: 0.18 + 0.15 * pulse + 0.45 * charge), blurRadius: 18 + 22 * charge, spreadRadius: 1)],
-          ),
-          child: ClipPath(
-            clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
-            child: Stack(fit: StackFit.passthrough, children: [
-              // The still parts (sky, hex pattern, moon) are drawn once and cached.
-              Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _StaticBack(glow: glow, night: widget.night, charge: charge)))),
-              Positioned.fill(child: CustomPaint(painter: _BackPainter(t: t, glow: glow, night: widget.night, sparkle: flair != 'none', extra: flair == 'sparkle', charge: charge, dim: locked, still: false))),
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    // The emblem: a diamond frame with the VALOWISH mark, breathing.
-                    SizedBox(
+    // The card is built once; only the painter and the emblem follow the idle
+    // loop (the whole card used to rebuild, shadows included, every frame).
+    final pulse = _idle.drive(const _Wave());
+    return RepaintBoundary(
+      child: Container(
+        constraints: BoxConstraints(minHeight: widget.minHeight),
+        decoration: ShapeDecoration(
+          shape: cutShape(cut: 12, side: BorderSide(color: glow.withValues(alpha: locked ? 0.35 : 0.7 + 0.3 * charge), width: 1.5)),
+          shadows: locked ? const [] : [BoxShadow(color: glow.withValues(alpha: 0.26 + 0.45 * charge), blurRadius: 18 + 22 * charge, spreadRadius: 1)],
+        ),
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
+          child: Stack(fit: StackFit.passthrough, children: [
+            // The still parts (sky, hex pattern, moon) are drawn once and cached.
+            Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _StaticBack(glow: glow, night: widget.night, charge: charge)))),
+            Positioned.fill(
+                child: RepaintBoundary(
+                    child: CustomPaint(
+                        painter: _BackPainter(anim: _idle, glow: glow, night: widget.night, sparkle: flair != 'none', extra: flair == 'sparkle', charge: charge, dim: locked, still: false)))),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  // The emblem: a diamond frame with the VALOWISH mark, breathing.
+                  RepaintBoundary(
+                    child: SizedBox(
                       width: 78,
                       height: 78,
                       child: Stack(alignment: Alignment.center, children: [
-                        Transform.rotate(
-                          angle: math.pi / 4 + t * math.pi * 2 * 0.05,
-                          child: Container(
-                            width: 52 + 4 * pulse + 10 * charge,
-                            height: 52 + 4 * pulse + 10 * charge,
-                            decoration: BoxDecoration(
-                              border: Border.all(color: glow.withValues(alpha: 0.9), width: 1.6),
-                              gradient: RadialGradient(colors: [glow.withValues(alpha: 0.35 + 0.3 * charge), glow.withValues(alpha: 0.04)]),
-                              boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.35 + 0.25 * pulse + 0.4 * charge), blurRadius: 18 + 10 * pulse)],
-                            ),
-                          ),
+                        AnimatedBuilder(
+                          animation: _idle,
+                          builder: (context, _) {
+                            final t = _idle.value, p = pulse.value;
+                            final size = 52 + 4 * p + 10 * charge;
+                            return Transform.rotate(
+                              angle: math.pi / 4 + t * math.pi * 2 * 0.05,
+                              child: Container(
+                                width: size,
+                                height: size,
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: glow.withValues(alpha: 0.9), width: 1.6),
+                                  gradient: RadialGradient(colors: [glow.withValues(alpha: 0.35 + 0.3 * charge), glow.withValues(alpha: 0.04)]),
+                                  boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.45 + 0.4 * charge), blurRadius: 22)],
+                                ),
+                              ),
+                            );
+                          },
                         ),
                         Transform.rotate(
                           angle: math.pi / 4,
-                          child: Container(width: 66, height: 66, decoration: BoxDecoration(border: Border.all(color: glow.withValues(alpha: 0.25 + 0.2 * pulse), width: 1))),
+                          child: Container(width: 66, height: 66, decoration: BoxDecoration(border: Border.all(color: glow.withValues(alpha: 0.35), width: 1))),
                         ),
                         locked
                             ? Icon(Icons.lock_outline, color: glow, size: 26)
@@ -285,35 +312,47 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
                                 : Image.asset('assets/branding/valowish-mark-256.png', width: 30, height: 30, errorBuilder: (_, __, ___) => Icon(Icons.auto_awesome, color: glow)),
                       ]),
                     ),
-                    const SizedBox(height: 10),
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (!locked) Opacity(opacity: 0.35 + 0.65 * pulse, child: Icon(Icons.chevron_right, size: 14, color: glow)),
-                      Text(locked ? 'NEXT' : widget.label, style: VText.m(10, color: VColors.text, spacing: 2)),
-                      if (!locked) Opacity(opacity: 0.35 + 0.65 * pulse, child: Icon(Icons.chevron_left, size: 14, color: glow)),
-                    ]),
-                    if (tierName.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: glow.withValues(alpha: 0.16), border: Border.all(color: glow.withValues(alpha: 0.7))),
-                        child: Text('${tierName.toUpperCase()} EDITION', style: VText.m(8, color: glow, spacing: 1.6)),
-                      ),
-                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (!locked) FadeTransition(opacity: pulse.drive(Tween(begin: 0.35, end: 1.0)), child: Icon(Icons.chevron_right, size: 14, color: glow)),
+                    Text(locked ? 'NEXT' : widget.label, style: VText.m(10, color: VColors.text, spacing: 2)),
+                    if (!locked) FadeTransition(opacity: pulse.drive(Tween(begin: 0.35, end: 1.0)), child: Icon(Icons.chevron_left, size: 14, color: glow)),
                   ]),
-                ),
+                  if (tierName.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: glow.withValues(alpha: 0.16), border: Border.all(color: glow.withValues(alpha: 0.7))),
+                      child: Text('${tierName.toUpperCase()} EDITION', style: VText.m(8, color: glow, spacing: 1.6)),
+                    ),
+                  ],
+                ]),
               ),
-            ]),
-          ),
-        );
-      },
-    ));
+            ),
+          ]),
+        ),
+      ),
+    );
   }
+}
+
+/// 0 → 1 → 0 over one loop (the old sine pulse).
+class _Wave extends Animatable<double> {
+  const _Wave();
+  @override
+  double transform(double t) => 0.5 + 0.5 * math.sin(t * math.pi * 2);
 }
 
 /// The face-down card: sky, hex grid, twinkles, a moving light sweep and HUD corners.
 class _BackPainter extends CustomPainter {
-  _BackPainter({required this.t, required this.glow, required this.night, required this.sparkle, required this.extra, required this.charge, required this.dim, this.still = true});
-  final double t, charge;
+  _BackPainter({double t = 0, this.anim, required this.glow, required this.night, required this.sparkle, required this.extra, required this.charge, required this.dim, this.still = true})
+      : _t = t,
+        super(repaint: anim);
+  final double _t, charge;
+  /// Drives the painter straight from the idle loop (repaints without rebuilding the card).
+  final Animation<double>? anim;
+  double get t => anim?.value ?? _t;
   final Color glow;
   final bool night, sparkle, extra, dim;
   /// Also draw the still layer (used where nothing is cached, like the scratch cover).
@@ -380,7 +419,7 @@ class _BackPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BackPainter o) => o.t != t || o.charge != charge || o.glow != glow;
+  bool shouldRepaint(_BackPainter o) => o.anim != anim || o.t != t || o.charge != charge || o.glow != glow;
 }
 
 /// The still layer of a face-down card: sky, glow, hex pattern and the moon.

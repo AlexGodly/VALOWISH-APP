@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -159,13 +161,21 @@ class _StoreScreenState extends State<StoreScreen> {
         ],
         const SizedBox(height: 8),
         LayoutBuilder(builder: (c, box) {
-          final cols = small ? (box.maxWidth > 900 ? 4 : 2) : (box.maxWidth > 900 ? 4 : box.maxWidth > 560 ? 2 : 1);
+          // Compact is a 2 × 2 grid everywhere (on desktop too, kept to a
+          // comfortable width); detailed puts the offers in one row on wide screens.
+          final cols = small ? 2 : (box.maxWidth > 900 ? 4 : box.maxWidth > 560 ? 2 : 1);
           final gap = small ? 8.0 : 10.0;
-          final w = (box.maxWidth - (cols - 1) * gap) / cols;
-          return Wrap(spacing: gap, runSpacing: gap, children: [
-            for (var i = 0; i < slots.length; i++)
-              SizedBox(width: w, child: _revealable(s, i, slots[i], slots, _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small))),
-          ]);
+          final width = small ? math.min(box.maxWidth, 820.0) : box.maxWidth;
+          final w = (width - (cols - 1) * gap) / cols;
+          return Center(
+            child: SizedBox(
+              width: width,
+              child: Wrap(spacing: gap, runSpacing: gap, children: [
+                for (var i = 0; i < slots.length; i++)
+                  SizedBox(width: w, child: _revealable(s, i, slots[i], slots, _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small))),
+              ]),
+            ),
+          );
         }),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [

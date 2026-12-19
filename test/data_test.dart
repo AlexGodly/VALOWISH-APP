@@ -26,7 +26,9 @@ void main() {
 
     test('v31 decision settings move into the default preset', () {
       final out = ensureShape({'storeDecisionRules': {'skipOwned': false, 'vpThreshold': 500}});
-      final p = ((out['strategy'] as Map)['presets'] as List).first as Map;
+      // The legacy settings go into the old default preset (VALOWISH is added first since 3.7.0).
+      final p = ((out['strategy'] as Map)['presets'] as List).firstWhere((x) => (x as Map)['id'] == 'wishlist-first') as Map;
+      expect(((out['strategy'] as Map)['presets'] as List).first['id'], 'valowish');
       expect(p['skipOwned'], isFalse);
       expect((p['budget'] as Map)['reserve'], 500);
     });

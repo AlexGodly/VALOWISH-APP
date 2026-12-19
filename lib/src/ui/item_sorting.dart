@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
-import '../data/prices.dart';
+import 'cosmetics.dart' show itemHas;
 import 'net_image.dart';
 import 'theme.dart';
 
@@ -45,8 +45,10 @@ class ItemFilter {
       if (flags.contains('variants') && it.chromas.length < 2) return false;
       if (flags.contains('upgraded') && !(upgraded?.call(it) ?? false)) return false;
       if (flags.contains('equipped') && !(equipped?.call(it) ?? false)) return false;
-      if (flags.contains('hideUnknown') && it.kind == 'skins' && priceOf(d, it) == null) return false;
-      if (flags.contains('hideLimited') && it.kind == 'skins' && PriceBook.instance.inRotation(it.id) == false) return false;
+      if (flags.contains('hideUnknown') && itemHas(d, it, 'unknown')) return false;
+      if (flags.contains('hideLimited') && itemHas(d, it, 'limited')) return false;
+      if (flags.contains('hideBattlepass') && itemHas(d, it, 'battlepass')) return false;
+      if (flags.contains('onlyBattlepass') && !itemHas(d, it, 'battlepass')) return false;
       return true;
     }).toList();
     num price(Item it) => priceOf(d, it) ?? -1;
@@ -85,6 +87,8 @@ class ItemFilterBar extends StatelessWidget {
     'equipped': 'EQUIPPED',
     'hideUnknown': 'HIDE UNKNOWN PRICE',
     'hideLimited': 'HIDE LIMITED',
+    'hideBattlepass': 'HIDE BATTLE PASS',
+    'onlyBattlepass': 'BATTLE PASS ONLY',
   };
 
   @override
@@ -120,8 +124,8 @@ class ItemFilterBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        // Every picker can hide skins with an unknown price and limited editions.
-        for (final f in [...flags, 'hideUnknown', 'hideLimited'])
+        // Every picker can hide skins with an unknown price, limited editions and battle pass items.
+        for (final f in [...flags, 'hideUnknown', 'hideLimited', 'hideBattlepass', 'onlyBattlepass'])
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: FilterChip(

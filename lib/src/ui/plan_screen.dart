@@ -26,6 +26,7 @@ import 'profiles.dart';
 import 'shell_tabs.dart';
 import 'skin_page.dart';
 import 'skin_sheets.dart';
+import 'battle_passes_page.dart' show PassInsights;
 import 'theme.dart';
 import 'widgets.dart';
 import 'profile_screen.dart' show PurchasesView;
@@ -2091,6 +2092,8 @@ class _InsightsTab extends StatelessWidget {
         ]),
         const SizedBox(height: 14),
         const CompletionSection(),
+        const SizedBox(height: 12),
+        const PassInsights(),
         const SizedBox(height: 12),
         const WishlistProgress(),
         const SizedBox(height: 12),

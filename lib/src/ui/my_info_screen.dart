@@ -39,6 +39,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
     super.initState();
     DiscoverData.instance.ensureMaps();
     DiscoverData.instance.ensureAgents();
+    DiscoverData.instance.ensureWeapons();
     AccountCards.instance.load();
   }
 
@@ -68,7 +69,9 @@ class _MyInfoTabState extends State<MyInfoTab> {
             if (!widget.matches) ...[const SizedBox(height: 14), ...widget.bottom],
           ]);
         }
-        if (r.rankInfo == null && !r.profileBusy && r.profileError == null && !a.needsSignIn) {
+        // Once per account per session (it used to ask again on every rebuild
+        // when Riot had no rank to give, which made My Info lag).
+        if (r.rankInfo == null && !r.profileBusy && r.profileError == null && !a.needsSignIn && _askedProfile.add(a.puuid)) {
           WidgetsBinding.instance.addPostFrameCallback((_) => r.loadProfile(s.content));
         }
         String weaponName(String id) {
@@ -101,11 +104,11 @@ class _MyInfoTabState extends State<MyInfoTab> {
           if (!widget.matches) ...[
             ...widget.top,
             if (widget.top.isNotEmpty) const SizedBox(height: 12),
-            _ProfileCard(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null),
+            RepaintBoundary(child: _ProfileCard(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null)),
             const SizedBox(height: 12),
-            _Ranks(rank: r.profileFor == a.puuid ? r.rankInfo : null, loading: r.profileBusy),
+            RepaintBoundary(child: _Ranks(rank: r.profileFor == a.puuid ? r.rankInfo : null, loading: r.profileBusy)),
             const SizedBox(height: 12),
-            LevelPanel(account: a),
+            RepaintBoundary(child: LevelPanel(account: a)),
             const SizedBox(height: 14),
           ],
           Row(children: [
@@ -117,11 +120,11 @@ class _MyInfoTabState extends State<MyInfoTab> {
           ]),
           if (all.isEmpty && !r.profileBusy) const Muted('No recent matches.'),
           if (all.isNotEmpty && !widget.matches) ...[
-            _LastFive(list: all.take(5).toList()),
+            RepaintBoundary(child: _LastFive(list: all.take(5).toList())),
             const SizedBox(height: 14),
-            _Insights(list: all, rr: r.rrByMatch, mapName: mapName, agentName: agentName),
+            RepaintBoundary(child: _Insights(list: all, rr: r.rrByMatch, mapName: mapName, agentName: agentName)),
             const SizedBox(height: 14),
-            _CombatStats(list: all, agentOf: (x) => dd.agents.where((g) => g.id.toLowerCase() == x.agent.toLowerCase()).firstOrNull),
+            RepaintBoundary(child: _CombatStats(list: all, agentOf: (x) => dd.agents.where((g) => g.id.toLowerCase() == x.agent.toLowerCase()).firstOrNull)),
             const SizedBox(height: 14),
             _EngagementMap(
               list: all,
@@ -206,6 +209,8 @@ class _MyInfoTabState extends State<MyInfoTab> {
 
 /// Accounts whose level was asked for this session (so a failure doesn't loop).
 final Set<String> _askedXp = {};
+/// Accounts whose profile (rank, matches) was asked for this session.
+final Set<String> _askedProfile = {};
 
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.account, required this.rank});
@@ -258,6 +263,23 @@ class _ProfileCard extends StatelessWidget {
                   ]),
                   _kv('SERVER', account.region.toUpperCase()),
                 ]),
+                if (c.xp != null && c.xp!.level > 0) ...[
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Text('LV ${c.xp!.level}', style: VText.m(10, color: VColors.gold)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(value: c.xp!.progress, minHeight: 8, backgroundColor: Colors.white.withValues(alpha: 0.12), color: VColors.gold),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('LV ${c.xp!.level + 1}', style: VText.m(10, color: VColors.muted)),
+                  ]),
+                  const SizedBox(height: 3),
+                  Text('${fmtInt(c.xp!.xp)} / ${fmtInt(kXpPerLevel)} XP · ${fmtInt(c.xp!.toNext)} XP TO LEVEL ${c.xp!.level + 1}', style: VText.m(9, color: VColors.text)),
+                ],
               ])),
             ]),
           ),
@@ -771,37 +793,59 @@ class _CombatStatsState extends State<_CombatStats> {
       final names = {...hits.keys, ...kills.keys}.where((n) => n != 'Abilities' && n != 'Spike' && n != 'Other').toList()
         ..sort((p, q) => (kills[q] ?? 0).compareTo(kills[p] ?? 0));
       final shown = allWeapons ? names : names.take(8).toList();
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Muted('Hits count for the weapon you carried that round, like tracker.gg.', size: 10),
-        const SizedBox(height: 6),
-        Row(children: [
-          const Expanded(child: SizedBox()),
-          for (final hd in const ['KILLS', 'HS%', 'BODY%', 'LEGS%', 'DMG/RND'])
-            SizedBox(width: 54, child: Text(hd, textAlign: TextAlign.right, style: VText.m(8))),
-        ]),
-        for (final n in shown)
-          Builder(builder: (_) {
-            final t = hits[n] ?? [0, 0, 0, 0, 0];
-            final tot = t[0] + t[1] + t[2];
-            String p(int v) => tot == 0 ? '—' : '${(v * 100 / tot).round()}%';
-            return Container(
-              margin: const EdgeInsets.only(top: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6)),
-              child: Row(children: [
-                Expanded(child: Text(n.toUpperCase(), style: VText.d(14, weight: FontWeight.w800))),
-                SizedBox(width: 54, child: Text('${kills[n] ?? 0}', textAlign: TextAlign.right, style: VText.d(14, weight: FontWeight.w700))),
-                SizedBox(width: 54, child: Text(p(t[0]), textAlign: TextAlign.right, style: VText.m(11, color: VColors.gold))),
-                SizedBox(width: 54, child: Text(p(t[1]), textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
-                SizedBox(width: 54, child: Text(p(t[2]), textAlign: TextAlign.right, style: VText.m(11))),
-                SizedBox(width: 54, child: Text(t[4] == 0 ? '—' : '${(t[3] / t[4]).round()}', textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
-              ]),
-            );
-          }),
+      String icon(String n) => DiscoverData.instance.weapons.where((w) => w.name.toLowerCase() == n.toLowerCase()).firstOrNull?.icon ?? '';
+      return LayoutBuilder(builder: (context, box) {
+        final narrow = box.maxWidth < 520;
+        const heads = ['KILLS', 'HS%', 'BODY%', 'LEGS%', 'DMG/RND'];
+        Widget stat(String v, String label, Color c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(v, maxLines: 1, style: VText.d(14, weight: FontWeight.w800, color: c)),
+              if (narrow) Text(label, style: VText.m(7)),
+            ]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Muted('Hits count for the weapon you carried that round, like tracker.gg.', size: 10),
+          const SizedBox(height: 6),
+          if (!narrow)
+            Row(children: [
+              const Expanded(child: SizedBox()),
+              for (final hd in heads) SizedBox(width: 62, child: Text(hd, textAlign: TextAlign.right, style: VText.m(8))),
+            ]),
+          for (final n in shown)
+            Builder(builder: (_) {
+              final t = hits[n] ?? [0, 0, 0, 0, 0];
+              final tot = t[0] + t[1] + t[2];
+              String p(int v) => tot == 0 ? '—' : '${(v * 100 / tot).round()}%';
+              final vals = [('${kills[n] ?? 0}', VColors.text), (p(t[0]), VColors.gold), (p(t[1]), VColors.text), (p(t[2]), VColors.muted), (t[4] == 0 ? '—' : '${(t[3] / t[4]).round()}', VColors.text)];
+              final ic = icon(n);
+              final name = Row(children: [
+                SizedBox(
+                  width: 64,
+                  height: 22,
+                  child: ic.isEmpty ? const Icon(Icons.gps_fixed, size: 16, color: VColors.muted) : webImage(ic, fit: BoxFit.contain, cacheWidth: 160, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(n.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: VText.d(15, weight: FontWeight.w800))),
+              ]);
+              return Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6)),
+                child: narrow
+                    ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        name,
+                        const SizedBox(height: 6),
+                        Row(children: [for (var i = 0; i < 5; i++) Expanded(child: Align(alignment: Alignment.centerRight, child: stat(vals[i].$1, heads[i], vals[i].$2)))]),
+                      ])
+                    : Row(children: [
+                        Expanded(child: name),
+                        for (var i = 0; i < 5; i++) SizedBox(width: 62, child: Align(alignment: Alignment.centerRight, child: stat(vals[i].$1, heads[i], vals[i].$2))),
+                      ]),
+              );
+            }),
         if (names.length > 8)
           TextButton(onPressed: () => setState(() => allWeapons = !allWeapons), child: Text(allWeapons ? 'SHOW FEWER' : 'SHOW ALL ${names.length} WEAPONS')),
         if (names.isEmpty) const Muted('No weapon data in these matches.'),
-      ]);
+        ]);
+      });
     }
 
     Widget abilities() {
@@ -840,15 +884,30 @@ class _CombatStatsState extends State<_CombatStats> {
                   final ab = g.$1?.abilities.where((x) => x.slot == slot).firstOrNull;
                   final casts = g.$2[slot] ?? 0, kills = g.$3[slot] ?? 0;
                   return Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: 6),
                     child: Row(children: [
-                      SizedBox(width: 26, height: 26, child: ab != null && ab.icon.isNotEmpty ? webImage(ab.icon) : const Icon(Icons.bolt, size: 18, color: VColors.muted)),
-                      const SizedBox(width: 8),
-                      SizedBox(width: 22, child: Text(ab?.key ?? '', style: VText.m(10, color: VColors.red))),
-                      Expanded(child: Text(ab?.name ?? slot, style: VText.b(13, weight: FontWeight.w700))),
-                      SizedBox(width: 70, child: Text('$casts CASTS', textAlign: TextAlign.right, style: VText.m(9, color: VColors.text))),
-                      SizedBox(width: 74, child: Text(g.$4 == 0 ? '' : '${(casts / g.$4).toStringAsFixed(1)} / MATCH', textAlign: TextAlign.right, style: VText.m(9))),
-                      SizedBox(width: 60, child: Text(kills > 0 ? '$kills KILLS' : '', textAlign: TextAlign.right, style: VText.m(9, color: VColors.gold))),
+                      Container(
+                        width: 34,
+                        height: 34,
+                        padding: const EdgeInsets.all(4),
+                        decoration: ShapeDecoration(color: VColors.bg, shape: cutShape(cut: 5, side: const BorderSide(color: VColors.line))),
+                        child: ab != null && ab.icon.isNotEmpty ? webImage(ab.icon, fit: BoxFit.contain, cacheWidth: 96) : const Icon(Icons.bolt, size: 18, color: VColors.muted),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            if ((ab?.key ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: Text(ab!.key, style: VText.m(10, color: VColors.red))),
+                            Expanded(child: Text((ab?.name ?? slot).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w800))),
+                          ]),
+                          const SizedBox(height: 2),
+                          Text([
+                            '$casts CASTS',
+                            if (g.$4 > 0) '${(casts / g.$4).toStringAsFixed(1)} / MATCH',
+                            if (kills > 0) '$kills KILL${kills == 1 ? '' : 'S'}',
+                          ].join(' · '), style: VText.m(9, color: kills > 0 ? VColors.gold : VColors.text)),
+                        ]),
+                      ),
                     ]),
                   );
                 }),
@@ -863,16 +922,36 @@ class _CombatStatsState extends State<_CombatStats> {
         Text('MY COMBAT STATS', style: VText.d(16, weight: FontWeight.w900)),
         Muted('Over the ${l.length} matches loaded here.', size: 10),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 'overview', label: Text('OVERVIEW'), icon: Icon(Icons.query_stats, size: 16)),
-            ButtonSegment(value: 'weapons', label: Text('WEAPONS'), icon: Icon(Icons.gps_fixed, size: 16)),
-            ButtonSegment(value: 'abilities', label: Text('ABILITIES'), icon: Icon(Icons.bolt, size: 16)),
-          ],
-          selected: {tab},
-          onSelectionChanged: (v) => setState(() => tab = v.first),
-        ),
+        // One line on every screen size: three equal tabs.
+        Row(children: [
+          for (final t in const [('overview', 'OVERVIEW', Icons.query_stats), ('weapons', 'WEAPONS', Icons.gps_fixed), ('abilities', 'ABILITIES', Icons.bolt)])
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: t.$1 == 'abilities' ? 0 : 6),
+                child: Material(
+                  color: tab == t.$1 ? VColors.red.withValues(alpha: 0.18) : VColors.panel2,
+                  shape: cutShape(cut: 6, side: BorderSide(color: tab == t.$1 ? VColors.red : VColors.line)),
+                  child: InkWell(
+                    onTap: () => setState(() => tab = t.$1),
+                    child: SizedBox(
+                      height: 38,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.red : VColors.muted),
+                            const SizedBox(width: 6),
+                            Text(t.$2, style: VText.m(11, color: tab == t.$1 ? VColors.text : VColors.muted, spacing: 1)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
         const SizedBox(height: 10),
         switch (tab) { 'weapons' => weapons(), 'abilities' => abilities(), _ => overview() },
       ]),

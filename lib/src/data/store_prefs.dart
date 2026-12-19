@@ -12,9 +12,9 @@ class StorePrefs extends ChangeNotifier {
   static final StorePrefs instance = StorePrefs._();
 
   /// Strategy (presets, recommendations, buy/skip calls). Off = a plain store.
-  bool strategy = true;
+  bool strategy = false;
   /// The BUY NOW / SKIP / … badges on each offer.
-  bool badges = true;
+  bool badges = false;
 
   bool get showBadges => strategy && badges;
 
@@ -31,6 +31,7 @@ class StorePrefs extends ChangeNotifier {
     'reveal.effects': true,
     'reveal.sound': true,
     'reveal.tierSound': true,
+    'welcome.done': false,
     // Night Market tab: only while a Night Market is open (default), or always
     // (then it shows the last one, waiting for the next).
     'night.alwaysTab': false,
@@ -100,8 +101,23 @@ class StorePrefs extends ChangeNotifier {
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    strategy = p.getBool('valowish_store_strategy') ?? true;
-    badges = p.getBool('valowish_store_badges') ?? true;
+    // Since 3.7.0: strategy, badges and ratings on offers start off (only the
+    // wished marks are on) — for new players and, once, for everyone else too.
+    if (p.getBool('valowish_store_defaults_v370') != true) {
+      await p.setBool('valowish_store_strategy', false);
+      await p.setBool('valowish_store_badges', false);
+      try {
+        final j = Map<String, dynamic>.from(jsonDecode(p.getString('valowish_store_experience_v1') ?? '{}') as Map);
+        for (final k in const ['daily', 'night', 'accessories']) {
+          j['rate.$k'] = false;
+          j['wish.$k'] = true;
+        }
+        await p.setString('valowish_store_experience_v1', jsonEncode(j));
+      } catch (_) {}
+      await p.setBool('valowish_store_defaults_v370', true);
+    }
+    strategy = p.getBool('valowish_store_strategy') ?? false;
+    badges = p.getBool('valowish_store_badges') ?? false;
     try {
       final j = jsonDecode(p.getString('valowish_store_experience_v1') ?? '{}') as Map;
       for (final e in j.entries) {

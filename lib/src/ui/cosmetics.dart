@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
+import '../data/pass_book.dart';
 import '../data/prices.dart';
 import 'collection_actions.dart';
 import 'theme.dart';
@@ -144,7 +145,10 @@ const Map<String, String> kStatusFlags = {
   'default': 'Default skins',
   'unknown': 'Unknown price',
   'limited': 'Limited editions',
+  'battlepass': 'Battle pass items',
 };
+
+Availability _avail(Item x) => PriceBook.instance.availability(x, passOf: PassBook.instance.passOf, passesKnown: PassBook.instance.loaded);
 
 bool itemHas(AppData d, Item x, String flag) => switch (flag) {
       'owned' => d.owns(x.id),
@@ -157,8 +161,10 @@ bool itemHas(AppData d, Item x, String flag) => switch (flag) {
       'priced' => priceOf(d, x) != null,
       'note' => d.noteFor(x.id).isNotEmpty,
       'default' => x.isDefault,
-      'unknown' => x.kind == 'skins' && priceOf(d, x) == null,
-      'limited' => x.kind == 'skins' && PriceBook.instance.inRotation(x.id) == false,
+      // Unknown means a store skin nobody knows the price of (not battle pass, limited or standard skins).
+      'unknown' => x.kind == 'skins' && priceOf(d, x) == null && _avail(x) == Availability.store,
+      'limited' => x.kind == 'skins' && _avail(x) == Availability.limited,
+      'battlepass' => PassBook.instance.passOf(x.id) != null,
       _ => false,
     };
 
@@ -248,8 +254,12 @@ class CosmeticCard extends StatelessWidget {
     final c = itemColor(item);
     final owned = d.owns(item.id);
     final wanted = d.wishlist.contains(item.id);
-    final limited = item.kind == 'skins' && PriceBook.instance.inRotation(item.id) == false;
+    final av = item.kind == 'skins' ? _avail(item) : Availability.accessory;
+    final limited = av == Availability.limited;
+    final pass = PassBook.instance.passOf(item.id) != null;
     final price = priceOverride ?? priceLabel(d, item);
+    // The label already says it when there's no price: no duplicate badge then.
+    final label = price == 'Limited edition' || price == 'Battle pass skin';
     return LayoutBuilder(builder: (context, box) {
       final tiny = !large && box.maxWidth < 120;
       final small = !large && box.maxWidth < 170;
@@ -283,12 +293,13 @@ class CosmeticCard extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: tiny ? 2 : 6),
                   child: LayoutBuilder(builder: (c, b) => Center(child: Art(item, height: b.maxHeight.isFinite ? b.maxHeight : 80))),
                 )),
-                if (!tiny && (owned || limited || badges.isNotEmpty))
+                if (!tiny && (owned || ((limited || pass) && !label) || badges.isNotEmpty))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Wrap(spacing: 4, runSpacing: 4, children: [
                       if (owned) const TagChip('Owned', color: VColors.green),
-                      if (limited) const TagChip('Limited edition', color: VColors.violet),
+                      if (limited && !label) const TagChip('Limited edition', color: VColors.violet),
+                      if (pass && !label) const TagChip('Battle pass', color: VColors.green),
                       ...badges,
                     ]),
                   ),
@@ -302,7 +313,9 @@ class CosmeticCard extends StatelessWidget {
                     Expanded(child: Text(kKindNames[item.kind] ?? '', style: VText.b(11, color: VColors.muted)))
                   else
                     const Spacer(),
-                  Text(price, style: VText.d(tiny ? 11 : (box.maxWidth / 16).clamp(13, 17).toDouble(), color: price.endsWith('VP') || price.endsWith('KC') || price == 'Included' ? VColors.gold : VColors.dim, weight: FontWeight.w700)),
+                  Flexible(
+                      child: Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
+                          style: VText.d(tiny ? 11 : (box.maxWidth / 16).clamp(13, 17).toDouble(), color: price.endsWith('VP') || price.endsWith('KC') || price == 'Included' ? VColors.gold : label ? VColors.violet : VColors.dim, weight: FontWeight.w700))),
                 ]),
               ]),
             ),
@@ -357,7 +370,7 @@ class CosmeticRow extends StatelessWidget {
               Row(children: [
                 EditionChip(item, size: 9, iconOnly: true),
                 const SizedBox(width: 4),
-                Flexible(child: Text([if (item.weapon.isNotEmpty) item.weapon else kKindNames[item.kind] ?? '', priceLabel(d, item)].join(' · '),
+                Flexible(child: Text([if (item.weapon.isNotEmpty) item.weapon else kKindNames[item.kind] ?? '', priceLabel(d, item)].where((x) => x.isNotEmpty).join(' · '),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted))),
               ]),
             ])),
