@@ -1,0 +1,265 @@
+// Any player's profile (from a match, the live game or the leaderboard): card,
+// level, rank now and peak, rank history and recent matches you can open.
+import 'package:flutter/material.dart';
+
+import '../data/discover_data.dart';
+import '../riot/riot_client.dart';
+import '../riot/riot_profile.dart';
+import 'match_details.dart';
+import 'match_screen.dart' show queueName;
+import 'net_image.dart';
+import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScreen;
+import 'theme.dart';
+import 'widgets.dart';
+
+Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout}) =>
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PlayerProfileScreen(puuid: puuid, name: name, tag: tag, level: level, agent: agent, card: card, loadout: loadout)));
+
+class PlayerProfileScreen extends StatefulWidget {
+  const PlayerProfileScreen({super.key, required this.puuid, this.name = '', this.tag = '', this.level = 0, this.agent = '', this.card = '', this.loadout});
+  final String puuid, name, tag, agent, card;
+  final int level;
+  /// The player's loadout from a live game (weapon id → gun), when known.
+  final Map<String, Map>? loadout;
+  @override
+  State<PlayerProfileScreen> createState() => _PlayerProfileScreenState();
+}
+
+class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
+  RankProfile? rank;
+  List<MatchDetail>? matches;
+  String tab = 'matches', queue = '';
+  String name = '', tag = '';
+  bool asked = false;
+
+  void _load(AppScope s) {
+    asked = true;
+    name = widget.name;
+    tag = widget.tag;
+    final a = s.riot.active;
+    if (a == null) return;
+    final api = profileApi(s);
+    api.rankProfile(a, puuid: widget.puuid, currentAct: s.riot.act?.actId ?? '').then((r) {
+      if (mounted) setState(() => rank = r);
+    }).catchError((_) {});
+    if (name.isEmpty) {
+      api.names(a, [widget.puuid]).then((n) {
+        if (mounted && n[widget.puuid] != null) {
+          setState(() {
+            name = n[widget.puuid]!.$1;
+            tag = n[widget.puuid]!.$2;
+          });
+        }
+      }).catchError((_) {});
+    }
+    _matches(s, a);
+  }
+
+  Future<void> _matches(AppScope s, RiotAccount a) async {
+    try {
+      final ids = await profileApi(s).matchIds(a, widget.puuid, count: 8, queue: queue);
+      final out = <MatchDetail>[];
+      for (final id in ids) {
+        try {
+          out.add(MatchDetail.fromJson(await s.riot.client.matchJson(a, id)));
+        } catch (_) {}
+        if (mounted) setState(() => matches = [...out]);
+      }
+      if (mounted) setState(() => matches = out);
+    } catch (_) {
+      if (mounted) setState(() => matches = const []);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    if (!asked) _load(s);
+    final dd = DiscoverData.instance;
+    dd.ensureAgents();
+    dd.ensureMaps();
+    final card = widget.card.isEmpty ? null : s.catalog.item('playercards:${widget.card.toLowerCase()}');
+    final title = tag.isEmpty ? (name.isEmpty ? 'Player' : name) : '$name#$tag';
+    final ag = dd.agent(widget.agent);
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListenableBuilder(
+        listenable: DiscoverData.instance,
+        builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              height: 130,
+              child: Stack(fit: StackFit.expand, children: [
+                if (card != null && card.hero.isNotEmpty) webImage(card.hero, fit: BoxFit.cover) else const ColoredBox(color: VColors.panel2),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xEE080B10), Color(0x55080B10)]))),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2)),
+                      child: card != null && card.icon.isNotEmpty ? webImage(card.icon, fit: BoxFit.cover) : const Icon(Icons.person, size: 36),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text.rich(TextSpan(children: [
+                          TextSpan(text: name.isEmpty ? 'Player' : name, style: VText.d(22, weight: FontWeight.w900)),
+                          if (tag.isNotEmpty) TextSpan(text: '#$tag', style: VText.b(14, color: VColors.muted)),
+                        ])),
+                        if (widget.level > 0) Text('Level ${widget.level}', style: VText.b(13, color: VColors.text)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+          if (ag != null) ...[
+            const SizedBox(height: 14),
+            Text('Agent', style: VText.d(20, weight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Panel(padding: const EdgeInsets.all(10), child: Row(children: [SizedBox(width: 36, height: 36, child: webImage(ag.icon)), const SizedBox(width: 10), Text(ag.name, style: VText.b(15, weight: FontWeight.w800))])),
+          ],
+          const SizedBox(height: 14),
+          Text('Rank', style: VText.d(20, weight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          Panel(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: rank == null
+                    ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                    : Row(children: [
+                        Expanded(child: Column(children: [Text('Current', style: VText.b(12, color: VColors.muted)), RankBadge(tier: rank!.tier, size: 48, label: false), Text(rankName(s, rank!.tier), style: VText.b(14, weight: FontWeight.w800)), Text('${rank!.rr} RR', style: VText.b(12, color: VColors.muted))])),
+                        Expanded(child: Column(children: [Text('Peak', style: VText.b(12, color: VColors.muted)), RankBadge(tier: rank!.peakTier, size: 48, label: false), Text(rankName(s, rank!.peakTier), style: VText.b(14, weight: FontWeight.w800))])),
+                      ]),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                title: Text('Rank History', style: VText.b(14, weight: FontWeight.w800)),
+                subtitle: Text('Every act, peak and act rank badge', style: VText.b(12, color: VColors.muted)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RankHistoryScreen(puuid: widget.puuid, title: title.toUpperCase()))),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          if (widget.loadout != null)
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: const [ButtonSegment(value: 'matches', label: Text('MATCH HISTORY')), ButtonSegment(value: 'loadout', label: Text('LOADOUT'))],
+              selected: {tab},
+              onSelectionChanged: (v) => setState(() => tab = v.first),
+            ),
+          const SizedBox(height: 10),
+          if (tab == 'loadout' && widget.loadout != null) ..._loadout(s) else ..._history(s),
+        ]),
+      ),
+    );
+  }
+
+  List<Widget> _history(AppScope s) {
+    final dd = DiscoverData.instance;
+    return [
+      Row(children: [
+        Expanded(child: Text('Match History', style: VText.d(20, weight: FontWeight.w900))),
+        PopupMenuButton<String>(
+          initialValue: queue,
+          onSelected: (v) {
+            setState(() {
+              queue = v;
+              matches = null;
+            });
+            final a = s.riot.active;
+            if (a != null) _matches(s, a);
+          },
+          itemBuilder: (_) => [
+            for (final q in const ['', 'competitive', 'unrated', 'swiftplay', 'spikerush', 'deathmatch', 'premier']) PopupMenuItem(value: q, child: Text(q.isEmpty ? 'All' : queueName(q))),
+          ],
+          child: Chip(label: Text(queue.isEmpty ? 'ALL' : queueName(queue))),
+        ),
+      ]),
+      const SizedBox(height: 6),
+      if (matches == null) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+      if (matches != null && matches!.isEmpty) const Muted('No recent matches (or the profile is private).'),
+      for (final m in matches ?? const <MatchDetail>[])
+        Builder(builder: (_) {
+          final p = m.player(widget.puuid);
+          final map = dd.mapByUrl(m.map);
+          final my = p == null ? 0 : m.teamRounds[p.team] ?? 0;
+          final other = p == null ? 0 : m.teamRounds.entries.where((e) => e.key != p.team).fold<int>(0, (x, e) => e.value > x ? e.value : x);
+          final won = p == null ? null : m.teamWon[p.team];
+          final ago = DateTime.now().difference(m.start);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              onTap: () => openMatchDetails(context, m, me: widget.puuid),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 110,
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (map != null) webImage(map.listImage.isNotEmpty ? map.listImage : map.splash, fit: BoxFit.cover),
+                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xEE080B10)]))),
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 10,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text.rich(TextSpan(children: [
+                              TextSpan(text: '${map?.name ?? 'Match'}  $my - $other  ', style: VText.d(18, weight: FontWeight.w900)),
+                              TextSpan(text: won == true ? 'Victory' : won == false ? 'Defeat' : '', style: VText.b(12, weight: FontWeight.w800, color: won == true ? VColors.green : VColors.red)),
+                            ])),
+                            Text('K/D/A: ${p?.kills ?? 0}/${p?.deaths ?? 0}/${p?.assists ?? 0} · ${ago.inHours < 24 ? '${ago.inHours}h ago' : '${ago.inDays}d ago'}', style: VText.b(12, color: VColors.text)),
+                          ]),
+                        ),
+                        Text(queueName(m.queue), style: VText.m(9, color: VColors.text)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        }),
+    ];
+  }
+
+  List<Widget> _loadout(AppScope s) {
+    final guns = widget.loadout!;
+    final weapons = s.catalog.weaponList;
+    return [
+      for (final w in weapons)
+        if (guns[w.id.toLowerCase()] != null)
+          Builder(builder: (_) {
+            final g = guns[w.id.toLowerCase()]!;
+            final skin = s.catalog.item('${g['skin'] ?? ''}'.toLowerCase());
+            final buddy = g['buddy'] == null ? null : s.catalog.item(s.catalog.idForRiot('buddies', '${g['buddy']}') ?? '');
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Panel(
+                padding: const EdgeInsets.all(10),
+                child: Row(children: [
+                  SizedBox(width: 90, height: 40, child: skin.icon.isEmpty ? Icon(Icons.gps_fixed, color: VColors.muted) : webImage(skin.icon, fit: BoxFit.contain)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(w.name, style: VText.b(14, weight: FontWeight.w800)),
+                      Text(skin.known && !skin.isDefault ? skin.name : 'Standard ${w.name}', style: VText.b(12, color: VColors.muted)),
+                    ]),
+                  ),
+                  if (buddy != null && buddy.icon.isNotEmpty) SizedBox(width: 28, height: 28, child: webImage(buddy.icon)),
+                ]),
+              ),
+            );
+          }),
+    ];
+  }
+}

@@ -12,6 +12,7 @@ import '../riot/riot_profile.dart';
 import 'esports_screen.dart' show openEsports;
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
+import 'player_profile.dart' show openPlayerProfile;
 import 'profiles.dart' show riotLive;
 import 'theme.dart';
 import 'widgets.dart';
@@ -668,7 +669,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               ),
               const SizedBox(height: 8),
               for (final e in b.entries)
-                Container(
+                InkWell(
+                  onTap: e.anonymized || e.puuid.isEmpty ? null : () => openPlayerProfile(context, puuid: e.puuid, name: e.name, tag: e.tag, card: e.card),
+                  child: Container(
                   margin: const EdgeInsets.only(bottom: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 6)),
@@ -693,6 +696,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     const SizedBox(width: 8),
                     Text('${fmt(e.rr)} RR', style: VText.d(14, weight: FontWeight.w900)),
                   ]),
+                ),
                 ),
               if (b.entries.length < b.total && query.isEmpty)
                 Center(child: OutlinedButton(onPressed: busy ? null : () => _load(more: true), child: Text(busy ? 'LOADING…' : 'LOAD 100 MORE'))),
