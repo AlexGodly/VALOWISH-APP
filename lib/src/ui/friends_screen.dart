@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import '../riot/party.dart';
 import '../riot/riot_chat.dart';
 import '../riot/riot_client.dart';
+import '../riot/riot_profile.dart' show ProfileApi;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'mailbox_screen.dart';
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
@@ -57,6 +59,22 @@ Future<void> invitePlayer(BuildContext context, String name, String tag) async {
   }
 }
 
+Future<void> confirmUnfriend(BuildContext context, RiotFriend f) async {
+  final ok = await confirm(context, title: 'UNFRIEND ${f.name.toUpperCase()}?', message: '${f.riotId} will be removed from your Riot friends list, in the game too.', ok: 'UNFRIEND', danger: true);
+  if (ok && context.mounted) {
+    RiotChat.instance.removeFriend(f);
+    toast(context, 'Removed ${f.riotId}');
+  }
+}
+
+Future<void> confirmBlock(BuildContext context, RiotFriend f) async {
+  final ok = await confirm(context, title: 'BLOCK ${f.name.toUpperCase()}?', body: '${f.riotId} will be removed from your friends and blocked: they can\'t message you or send you requests. You can unblock them in the Riot Client.', ok: 'BLOCK', danger: true);
+  if (ok && context.mounted) {
+    RiotChat.instance.blockPlayer(f);
+    toast(context, 'Blocked ${f.riotId}');
+  }
+}
+
 void openChat(BuildContext context, RiotFriend f) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(friend: f)));
 
 /// Hold a friend: invite, chat, profile, tracker.gg, copy Riot ID.
@@ -77,6 +95,8 @@ Future<void> friendMenu(BuildContext context, RiotFriend f) {
               Clipboard.setData(ClipboardData(text: f.riotId));
               toast(context, 'Copied ${f.riotId}');
             }),
+            (Icons.person_remove_outlined, 'Unfriend', () => confirmUnfriend(context, f)),
+            (Icons.block, 'Block', () => confirmBlock(context, f)),
           ])
             ListTile(
               leading: Icon(x.$1, color: VColors.red),
@@ -94,9 +114,9 @@ Future<void> friendMenu(BuildContext context, RiotFriend f) {
 
 /// One friend: banner from their card, card, name, status, level, rank and peak.
 class FriendRow extends StatelessWidget {
-  const FriendRow({super.key, required this.friend, this.compact = false, this.onTap});
+  const FriendRow({super.key, required this.friend, this.compact = false, this.onTap, this.leader = false});
   final RiotFriend friend;
-  final bool compact;
+  final bool compact, leader;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
@@ -153,6 +173,7 @@ class FriendRow extends StatelessWidget {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text.rich(
                   TextSpan(children: [
+                    if (leader) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.workspace_premium, size: 14, color: VColors.gold))),
                     TextSpan(text: f.name.isEmpty ? f.puuid.substring(0, 8) : f.name, style: VText.b(14, weight: FontWeight.w800)),
                     if (f.tag.isNotEmpty) TextSpan(text: ' #${f.tag}', style: VText.b(11, color: VColors.muted)),
                   ]),
@@ -200,16 +221,156 @@ class FriendsView extends StatefulWidget {
   State<FriendsView> createState() => _FriendsViewState();
 }
 
+/// Sections you collapsed, remembered while the app runs and on the device.
+final Set<String> _collapsed = {'offline'};
+bool _collapsedLoaded = false;
+
 class _FriendsViewState extends State<FriendsView> {
   String q = '';
-  bool showOffline = false;
+  Party? _mine;
+  String _mineFor = '';
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _connect(context);
     AppScope.of(context).catalog.ensure('playercards');
+    if (!_collapsedLoaded) {
+      _collapsedLoaded = true;
+      SharedPreferences.getInstance().then((p) {
+        final l = p.getStringList('friends_collapsed');
+        if (l != null && mounted) {
+          setState(() => _collapsed
+            ..clear()
+            ..addAll(l));
+        }
+      });
+    }
   }
+
+  void _toggle(String k) {
+    setState(() => _collapsed.contains(k) ? _collapsed.remove(k) : _collapsed.add(k));
+    SharedPreferences.getInstance().then((p) => p.setStringList('friends_collapsed', _collapsed.toList()));
+  }
+
+  /// Your own party, fetched once per party, so non-friends in it get names too.
+  void _loadMine(String partyId) {
+    if (partyId.isEmpty || partyId == _mineFor) return;
+    _mineFor = partyId;
+    final s = AppScope.of(context);
+    final a = s.riot.active;
+    if (a == null) return;
+    PartyApi(s.riot.client).current(a).then((p) async {
+      if (p == null) return;
+      final miss = [for (final m in p.members) m.puuid];
+      final n = await ProfileApi(s.riot.client).names(a, miss).catchError((_) => <String, (String, String)>{});
+      for (final m in p.members) {
+        m.name = n[m.puuid]?.$1 ?? '';
+        m.tag = n[m.puuid]?.$2 ?? '';
+      }
+      if (mounted) setState(() => _mine = p);
+    }).catchError((_) {});
+  }
+
+  Widget _section(String key, String title, int count, Color color, List<Widget> body) {
+    final open = !_collapsed.contains(key) || q.isNotEmpty;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      InkWell(
+        onTap: () => _toggle(key),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
+            Container(width: 3, height: 16, color: color),
+            const SizedBox(width: 8),
+            Text('$title ', style: VText.d(18, weight: FontWeight.w900)),
+            Text('$count', style: VText.m(11, color: VColors.muted)),
+            const Spacer(),
+            Icon(open ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
+          ]),
+        ),
+      ),
+      if (open) ...[
+        if (body.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 8), child: Muted('Nobody here right now.', size: 12)),
+        ...body,
+      ],
+      const SizedBox(height: 4),
+    ]);
+  }
+
+  /// Friends in the same party show together: leader first, open/closed, size, and anyone in it who isn't your friend.
+  List<Widget> _grouped(List<RiotFriend> list) {
+    final c = RiotChat.instance;
+    final myParty = '${presenceField(c.selfValorant, 'partyId') ?? ''}';
+    final groups = <String, List<RiotFriend>>{};
+    final solo = <RiotFriend>[];
+    for (final f in list) {
+      if (f.partyId.isNotEmpty && (f.partySize > 1 || f.partyId == myParty)) {
+        groups.putIfAbsent(f.partyId, () => []).add(f);
+      } else {
+        solo.add(f);
+      }
+    }
+    final out = <Widget>[];
+    for (final e in groups.entries) {
+      final fs = e.value..sort((a, b) => (b.partyLeader ? 1 : 0) - (a.partyLeader ? 1 : 0));
+      final lead = fs.first;
+      final withMe = e.key == myParty;
+      if (withMe) _loadMine(e.key);
+      final mine = withMe && _mine?.id == e.key ? _mine : null;
+      final known = {for (final f in fs) f.puuid, c.forPuuid};
+      final strangers = mine == null ? <PartyMember>[] : mine.members.where((m) => !known.contains(m.puuid)).toList();
+      final size = mine?.members.length ?? lead.partySize;
+      final unknown = size - fs.length - (withMe ? 1 : 0) - strangers.length;
+      final leaderPuuid = mine?.members.where((m) => m.owner).firstOrNull?.puuid ?? (lead.partyLeader ? lead.puuid : '');
+      final open = mine?.open ?? lead.partyOpen;
+      out.add(Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+          decoration: ShapeDecoration(color: VColors.panel2.withValues(alpha: 0.5), shape: cutShape(cut: 10, side: BorderSide(color: withMe ? VColors.red : VColors.line))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                const Icon(Icons.groups_2_outlined, size: 16, color: VColors.red),
+                Text(withMe ? 'YOUR PARTY' : 'PARTY', style: VText.d(15, weight: FontWeight.w900)),
+                _tag('$size/${lead.partyMax}', VColors.text),
+                _tag(open ? 'OPEN' : 'CLOSED', open ? VColors.green : VColors.muted),
+                if (leaderPuuid.isNotEmpty)
+                  Text('Leader: ${leaderPuuid == c.forPuuid ? 'you' : (c.friends[leaderPuuid]?.name ?? mine?.members.where((m) => m.puuid == leaderPuuid).firstOrNull?.name ?? 'not your friend')}',
+                      style: VText.m(9, color: VColors.gold)),
+              ]),
+            ),
+            for (final f in fs) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f, leader: f.puuid == leaderPuuid)),
+            for (final m in strangers)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _StrangerRow(member: m, leader: m.puuid == leaderPuuid),
+              ),
+            if (unknown > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                child: Row(children: [
+                  const Icon(Icons.person_off_outlined, size: 16, color: VColors.muted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('+$unknown ${unknown == 1 ? 'player' : 'players'} not on your friends list', style: VText.b(12, color: VColors.muted))),
+                ]),
+              ),
+          ]),
+        ),
+      ));
+    }
+    for (final f in solo) {
+      out.add(Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f)));
+    }
+    return out;
+  }
+
+  Widget _tag(String t, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(border: Border.all(color: c.withValues(alpha: 0.6))),
+        child: Text(t, style: VText.m(9, color: c)),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +391,11 @@ class _FriendsViewState extends State<FriendsView> {
           );
         }
         final all = c.sorted.where((f) => q.isEmpty || f.riotId.toLowerCase().contains(q.toLowerCase()) || f.note.toLowerCase().contains(q.toLowerCase())).toList();
-        final online = all.where((f) => f.online).toList(), offline = all.where((f) => !f.online).toList();
+        final inVal = all.where((f) => f.online && f.valorant != null && !f.console).toList();
+        final console = all.where((f) => f.online && f.console).toList();
+        final other = all.where((f) => f.online && f.valorant == null && !f.console && f.otherGame.isNotEmpty).toList();
+        final online = all.where((f) => f.online && f.valorant == null && !f.console && f.otherGame.isEmpty).toList();
+        final offline = all.where((f) => !f.online).toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.showMail) ...[
             Material(
@@ -260,25 +425,59 @@ class _FriendsViewState extends State<FriendsView> {
             Expanded(child: StatTile('${c.sorted.length}', 'FRIENDS')),
           ]),
           const SizedBox(height: 6),
-          const Muted('Tap to chat · hold for invite, profile and more', size: 11),
-          const SizedBox(height: 10),
-          Text('ONLINE ${online.length}', style: VText.d(18, weight: FontWeight.w900)),
+          const Muted('Tap to chat · hold for invite, profile, unfriend, block · tap a section to fold it', size: 11),
           const SizedBox(height: 6),
-          if (online.isEmpty) const Muted('No friends online right now.', size: 12),
-          for (final f in online) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f)),
-          const SizedBox(height: 10),
-          InkWell(
-            onTap: () => setState(() => showOffline = !showOffline),
-            child: Row(children: [
-              Text('OFFLINE ${offline.length}', style: VText.d(18, weight: FontWeight.w900)),
-              Icon(showOffline ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
-            ]),
-          ),
-          const SizedBox(height: 6),
-          if (showOffline || q.isNotEmpty)
-            for (final f in offline) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f)),
+          _section('valorant', 'IN VALORANT', inVal.length, VColors.red, _grouped(inVal)),
+          if (console.isNotEmpty || q.isEmpty) _section('console', 'ON CONSOLE', console.length, VColors.amber, _grouped(console)),
+          _section('other', 'OTHER GAMES', other.length, VColors.muted, [for (final f in other) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f))]),
+          _section('online', 'ONLINE', online.length, VColors.green, [for (final f in online) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f))]),
+          _section('offline', 'OFFLINE', offline.length, VColors.dim, [for (final f in offline) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f))]),
         ]);
       },
+    );
+  }
+}
+
+/// Someone in a party with you who isn't on your friends list.
+class _StrangerRow extends StatelessWidget {
+  const _StrangerRow({required this.member, required this.leader});
+  final PartyMember member;
+  final bool leader;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final card = member.card.isEmpty ? null : s.catalog.item('playercards:${member.card.toLowerCase()}');
+    final name = member.incognito || member.name.isEmpty ? 'Player' : member.name;
+    return Material(
+      color: VColors.panel,
+      shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openPlayerProfile(context, puuid: member.puuid, name: member.name, tag: member.tag, card: member.card, level: member.level),
+        child: SizedBox(
+          height: 70,
+          child: Stack(children: [
+            if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.22, child: webImage(card.hero, fit: BoxFit.cover))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Row(children: [
+                SizedBox(width: 46, height: 46, child: CutClip(cut: 6, child: card != null && card.known && card.small.isNotEmpty ? webImage(card.small, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel2))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      if (leader) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.workspace_premium, size: 14, color: VColors.gold)),
+                      Flexible(child: Text('$name${member.tag.isNotEmpty && !member.incognito ? ' #${member.tag}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
+                    ]),
+                    Text('Not your friend${member.level > 0 ? ' · level ${member.level}' : ''}', style: VText.b(11, color: VColors.amber)),
+                  ]),
+                ),
+                RankPair(puuid: member.puuid, fallbackTier: member.tier, size: 22),
+              ]),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -499,6 +698,21 @@ class _ChatScreenState extends State<ChatScreen> {
             tooltip: 'Profile',
             icon: const Icon(Icons.person_outline),
             onPressed: () => openPlayerProfile(context, puuid: f.puuid, name: f.name, tag: f.tag, card: f.card.isNotEmpty ? f.card : f.lastCard),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'unfriend') await confirmUnfriend(context, f);
+              if (v == 'block') await confirmBlock(context, f);
+              if (v == 'forget' && context.mounted && await confirm(context, title: 'DELETE THIS CHAT?', message: 'Deletes this conversation from this device. Riot may still show recent messages.', ok: 'DELETE', danger: true)) {
+                RiotChat.instance.forgetChat(f.puuid);
+              }
+              if ((v == 'unfriend' || v == 'block') && context.mounted && RiotChat.instance.friends[f.puuid] == null) Navigator.of(context).maybePop();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'forget', child: Text('Delete chat from this device')),
+              PopupMenuItem(value: 'unfriend', child: Text('Unfriend')),
+              PopupMenuItem(value: 'block', child: Text('Block')),
+            ],
           ),
         ],
       ),
