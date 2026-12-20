@@ -517,7 +517,13 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         out.add(_subTabs(subs));
         List<Map> rows(String k) => asList(st[k]).map(asMap).toList();
         String subOf(List<Map> l, String id, {String cur = 'VP'}) {
-          final x = l.firstWhere((y) => '${y['id']}' == id, orElse: () => {});
+          Map x = const {};
+          for (final y in l) {
+            if ('${y['id']}' == id) {
+              x = y;
+              break;
+            }
+          }
           return x.isEmpty ? '' : '${cur == 'VP' ? '◈ ' : ''}${fmt((x['price'] as num?) ?? 0)}${cur == 'KC' ? ' KC' : ''}${x['off'] != null ? '  −${x['off']}%' : ''}';
         }
         switch (sub) {

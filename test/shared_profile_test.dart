@@ -64,6 +64,14 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
         expect(tester.takeException(), isNull, reason: 'store sub tab $sub');
       }
+      for (final tab in ['HOME', 'LOADOUT', 'SKINS', 'BUNDLES', 'LISTS', 'PURCHASES', 'BUDDIES', 'CARDS', 'SPRAYS', 'TITLES']) {
+        final f = find.text(tab);
+        if (f.evaluate().isEmpty) continue;
+        await tester.ensureVisible(f.first);
+        await tester.tap(f.first, warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tester.takeException(), isNull, reason: 'tab $tab');
+      }
     });
   }
 }
