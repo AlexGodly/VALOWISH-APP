@@ -21,13 +21,26 @@ import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScr
 import 'theme.dart';
 import 'widgets.dart';
 
-Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout}) =>
+Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout, bool page = false}) =>
     Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => PlayerProfileScreen(puuid: puuid, name: name, tag: tag, level: level, agent: agent, card: card, loadout: loadout)));
+        builder: (_) => PlayerProfileScreen(puuid: puuid, name: name, tag: tag, level: level, agent: agent, card: card, loadout: loadout, page: page)));
+
+/// "View my page" (8.2): your own player profile, opened on its VALOWISH tab.
+Future<void> openMyProfile(BuildContext context) {
+  final s = AppScope.of(context);
+  final a = s.riot.active;
+  if (a == null || a.puuid.isEmpty) {
+    toast(context, 'Sign in to a Riot account to see your profile.');
+    return Future.value();
+  }
+  return openPlayerProfile(context, puuid: a.puuid, name: a.gameName, tag: a.tagLine, page: true);
+}
 
 class PlayerProfileScreen extends StatefulWidget {
-  const PlayerProfileScreen({super.key, required this.puuid, this.name = '', this.tag = '', this.level = 0, this.agent = '', this.card = '', this.loadout});
+  const PlayerProfileScreen({super.key, required this.puuid, this.name = '', this.tag = '', this.level = 0, this.agent = '', this.card = '', this.loadout, this.page = false});
   final String puuid, name, tag, agent, card;
+  /// Open on the VALOWISH tab when they have a page.
+  final bool page;
   final int level;
   /// The player's loadout from a live game (weapon id → gun), when known.
   final Map<String, Map>? loadout;
@@ -48,8 +61,15 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     asked = true;
     name = widget.name;
     tag = widget.tag;
-    sharedProfileForRiot(widget.puuid).then((r) {
-      if (mounted && r != null) setState(() => _vw = r);
+    sharedProfileForRiot(widget.puuid, fresh: widget.puuid == s.riot.active?.puuid).then((r) {
+      if (mounted && r != null) {
+        setState(() {
+          _vw = r;
+          if (widget.page) tab = 'valowish';
+        });
+      } else if (mounted && widget.page) {
+        toast(context, 'Your page is off or this account isn\'t on it: turn it on in Share profile.');
+      }
     });
     final a = s.riot.active;
     if (a == null) return;

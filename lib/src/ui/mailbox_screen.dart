@@ -14,8 +14,10 @@ class MailboxScreen extends StatelessWidget {
 
 /// The mailbox list on its own (Social → Mail, and the Riot Messages page).
 class MailboxView extends StatefulWidget {
-  const MailboxView({super.key, this.padding = const EdgeInsets.all(16)});
+  const MailboxView({super.key, this.padding = const EdgeInsets.all(16), this.embedded = false});
   final EdgeInsets padding;
+  /// Inside another scrolling page (Social): no scroll of its own.
+  final bool embedded;
   @override
   State<MailboxView> createState() => _MailboxViewState();
 }
@@ -49,9 +51,25 @@ class _MailboxViewState extends State<MailboxView> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final l = mails;
-    return RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: widget.padding, children: [
+    final list = ListView(
+        padding: widget.padding,
+        shrinkWrap: widget.embedded,
+        physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
+        children: [
+          if (widget.embedded)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      mails = null;
+                      error = null;
+                    });
+                    _load();
+                  },
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('REFRESH')),
+            ),
           if (error != null) Panel(accent: VColors.amber, child: Text(error!, style: VText.b(13))),
           if (l == null && error == null) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
           if (l != null && l.isEmpty)
@@ -101,7 +119,7 @@ class _MailboxViewState extends State<MailboxView> {
                   ),
                 ),
               ),
-        ]),
-      );
+        ]);
+    return widget.embedded ? list : RefreshIndicator(onRefresh: _load, child: list);
   }
 }

@@ -386,6 +386,7 @@ class _LivePartyViewState extends State<LivePartyView> {
     final s = AppScope.of(context);
     final a = s.riot.active!;
     final all = await PartyApi(s.riot.client).enabledQueues(a).catchError((_) => <String>[]);
+    await Queues.instance.ensure();
     // PC or console queues (Settings → Live → Platform).
     final console = StorePrefs.instance.on('platform.console');
     final ids = {...all, ...p.eligibleQueues, if (p.queue.isNotEmpty) p.queue}.where((q) => q.startsWith('console_') == console && q != 'custom' && q != 'console_custom').toList();
@@ -405,18 +406,38 @@ class _LivePartyViewState extends State<LivePartyView> {
                   ..sort((x, y) => (Queues.core.indexOf(x.replaceFirst('console_', '')) < 0 ? 99 : Queues.core.indexOf(x.replaceFirst('console_', ''))).compareTo(Queues.core.indexOf(y.replaceFirst('console_', '')) < 0 ? 99 : Queues.core.indexOf(y.replaceFirst('console_', '')))))
                   Builder(builder: (c) {
                     final can = p.eligibleQueues.isEmpty || p.eligibleQueues.contains(q);
+                    final on = q == p.queue;
+                    final banner = Queues.instance.banner(q), icon = Queues.instance.icon(q), about = Queues.instance.about(q);
+                    // Each mode as its own card: its banner behind, its icon, name and what it is.
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 6),
                       child: Material(
-                        color: q == p.queue ? VColors.red.withValues(alpha: 0.18) : VColors.panel2,
-                        shape: cutShape(cut: 6, side: BorderSide(color: q == p.queue ? VColors.red : Colors.transparent)),
+                        color: VColors.panel2,
+                        shape: cutShape(cut: 10, side: BorderSide(color: on ? VColors.red : VColors.line, width: on ? 2 : 1)),
                         clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          dense: true,
-                          enabled: can,
-                          title: Text(Queues.instance.name(q).toUpperCase(), style: VText.b(13, weight: FontWeight.w800, color: can ? VColors.text : VColors.muted)),
-                          trailing: q == p.queue ? const Icon(Icons.check, color: VColors.text) : (can ? null : const Icon(Icons.lock, size: 16, color: VColors.muted)),
-                          onTap: () => Navigator.pop(c, q),
+                        child: InkWell(
+                          onTap: can ? () => Navigator.pop(c, q) : null,
+                          child: SizedBox(
+                            height: 76,
+                            child: Stack(children: [
+                              if (banner.isNotEmpty) Positioned.fill(child: Opacity(opacity: can ? 0.75 : 0.3, child: webImage(banner, fit: BoxFit.cover, alignment: const Alignment(0, -0.35)))),
+                              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20F1923), Color(0xB30F1923), Color(0x330F1923)])))),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                child: Row(children: [
+                                  SizedBox(width: 40, height: 40, child: icon.isEmpty ? const Icon(Icons.sports_esports, color: VColors.muted) : Opacity(opacity: can ? 1 : 0.4, child: webImage(icon))),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text(Queues.instance.name(q).toUpperCase(), style: VText.d(18, weight: FontWeight.w900, color: can ? VColors.text : VColors.muted)),
+                                      if (about.isNotEmpty) Text(about, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(10, color: VColors.muted)),
+                                    ]),
+                                  ),
+                                  if (on) const Icon(Icons.check_circle, color: VColors.red) else if (!can) const Icon(Icons.lock, size: 16, color: VColors.muted),
+                                ]),
+                              ),
+                            ]),
+                          ),
                         ),
                       ),
                     );

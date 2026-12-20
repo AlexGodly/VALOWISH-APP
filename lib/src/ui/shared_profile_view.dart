@@ -32,7 +32,9 @@ Future<Map?> loadSharedProfile(String link) async {
 
 /// The page of the VALOWISH user who owns this Riot account, if they share it.
 final Map<String, Future<Map?>> _byRiot = {};
-Future<Map?> sharedProfileForRiot(String puuid) => _byRiot.putIfAbsent(puuid, () async {
+Future<Map?> sharedProfileForRiot(String puuid, {bool fresh = false}) {
+  if (fresh) _byRiot.remove(puuid);
+  return _byRiot.putIfAbsent(puuid, () async {
       try {
         final r = await Supabase.instance.client.rpc('shared_profile_for_riot', params: {'riot_puuid': puuid});
         return r is Map && r['accounts'] is Map ? r : null;
@@ -41,6 +43,7 @@ Future<Map?> sharedProfileForRiot(String puuid) => _byRiot.putIfAbsent(puuid, ()
         return null;
       }
     });
+}
 
 Future<List<Map>> searchValowishUsers(String q) async {
   final r = await Supabase.instance.client.rpc('search_valowish_users', params: {'q': q});

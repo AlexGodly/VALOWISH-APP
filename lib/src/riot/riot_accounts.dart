@@ -481,7 +481,8 @@ class RiotAccounts extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Riot price list unavailable: $e');
-      book.failed('$e');
+      // Riot removed the full price list (store/v1/offers answers 404 for everyone).
+      book.failed('$e'.contains('404') ? 'removed' : '$e');
     }
   }
 

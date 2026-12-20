@@ -11,6 +11,7 @@ import 'dart:async';
 
 import '../config.dart' show kWebsiteUrl;
 import 'friends_screen.dart';
+import 'player_profile.dart' show openMyProfile;
 import 'shared_profile_view.dart';
 import 'mailbox_screen.dart';
 import 'net_image.dart';
@@ -80,7 +81,7 @@ class _SocialScreenState extends State<SocialScreen> {
               switch (tab) {
                 'inbox' => const InboxView(),
                 'requests' => const RequestsView(),
-                'mail' => const MailboxView(padding: EdgeInsets.zero),
+                'mail' => const MailboxView(padding: EdgeInsets.zero, embedded: true),
                 'valowish' => const ValowishFriendsView(),
                 _ => const FriendsView(showMail: false),
               },
@@ -201,7 +202,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
             OutlinedButton.icon(onPressed: () => openShareProfile(context), icon: const Icon(Icons.tune, size: 16), label: const Text('SHARE SETTINGS')),
             if (sh['on'] == true)
               FilledButton.icon(
-                onPressed: () => openProfileLink(context, sh['byName'] == true && s.cloud.username.isNotEmpty ? s.cloud.username : '${sh['id']}'),
+                onPressed: () => openMyProfile(context),
                 icon: const Icon(Icons.visibility_outlined, size: 16),
                 label: const Text('VIEW MY PAGE'),
               ),
