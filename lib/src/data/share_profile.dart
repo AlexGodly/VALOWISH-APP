@@ -70,7 +70,7 @@ final kShareDefaults = {for (final x in kShareSections) x.$1: x.$1 != 'wallet' &
 /// Old links showed loadouts as one switch: current loadout follows it.
 bool shareSection(Map sec, String k) => sec[k] ?? (k == 'gear' ? sec['loadouts'] ?? true : kShareDefaults[k] ?? false) == true;
 
-String shareUrl(String id) => 'https://alexgodly.github.io/VALOWISH/?u=$id';
+String shareUrl(String id) => 'https://alexgodly.github.io/VALOWISH/gamer/$id';
 
 /// The link you hand out: your username if you chose it, else the random code.
 String shareLink(AppScope s) {

@@ -14,9 +14,10 @@ import '../riot/riot_profile.dart';
 import 'friends_screen.dart' show invitePlayer, openChat;
 import '../riot/riot_chat.dart';
 import 'match_details.dart';
+import 'shared_profile_view.dart';
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
-import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScreen;
+import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScreen, RankCache;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -40,17 +41,22 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   String tab = 'matches', queue = '';
   String name = '', tag = '';
   bool asked = false;
+  /// Their VALOWISH page, when they share it and use VALOWISH (8.0).
+  Map? _vw;
 
   void _load(AppScope s) {
     asked = true;
     name = widget.name;
     tag = widget.tag;
+    sharedProfileForRiot(widget.puuid).then((r) {
+      if (mounted && r != null) setState(() => _vw = r);
+    });
     final a = s.riot.active;
     if (a == null) return;
     final api = profileApi(s);
-    api.rankProfile(a, puuid: widget.puuid, currentAct: s.riot.act?.actId ?? '').then((r) {
-      if (mounted) setState(() => rank = r);
-    }).catchError((_) {});
+    RankCache.of(s, widget.puuid).then((r) {
+      if (mounted && r != null) setState(() => rank = r);
+    });
     if (name.isEmpty) {
       api.names(a, [widget.puuid]).then((n) {
         if (mounted && n[widget.puuid] != null) {
@@ -183,12 +189,14 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           ),
           const SizedBox(height: 14),
           CutTabs(
-            tabs: [('matches', 'Match history'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
+            tabs: [if (_vw != null) ('valowish', 'VALOWISH'), ('matches', 'Match history'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
             value: tab,
             onChanged: (v) => setState(() => tab = v),
           ),
           const SizedBox(height: 10),
-          if (tab == 'tracker')
+          if (tab == 'valowish' && _vw != null)
+            SharedProfileView(data: _vw!, focus: widget.puuid)
+          else if (tab == 'tracker')
             ..._tracker(name, tag)
           else if (tab == 'loadout' && widget.loadout != null)
             ..._loadout(s)
