@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/game_content.dart';
 import '../engine/engine.dart' show fmt;
 import '../riot/riot_client.dart';
-import 'cosmetics.dart' show TagChip;
+import '../data/catalog.dart' show Catalog;
+import 'cosmetics.dart' show TagChip, kKindNames;
 import 'icons.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
@@ -54,8 +55,27 @@ PassReward passReward(AppScope s, ContractLevel l, {String Function(String)? ski
       return PassReward(name: n.name, kind: 'Currency', art: 'https://media.valorant-api.com/currencies/${l.uuid.toLowerCase()}/largeicon.png', small: n.icon);
     case 'Character':
       return PassReward(name: n.name, kind: 'Agent', art: 'https://media.valorant-api.com/agents/${l.uuid.toLowerCase()}/fullportrait.png', small: n.icon);
+    case 'Totem':
+    case 'Flex':
+    case 'EquippableFlex':
+      // Riot calls flex items "Totem" inside contracts.
+      return _flex(c, l.uuid, n.name);
   }
+  // A reward type Riot adds later: find the item in any cosmetic kind by its id.
+  final u = l.uuid.toLowerCase();
+  for (final k in const ['flex', 'sprays', 'playercards', 'playertitles']) {
+    final it = c.item('$k:$u');
+    if (it.known) return k == 'flex' ? _flex(c, u, n.name) : PassReward(name: it.name, kind: kKindNames[k] ?? n.extra, art: it.icon, itemId: it.id);
+  }
+  final b = c.idForRiot('buddies', l.uuid);
+  if (b != null && c.item(b).known) return PassReward(name: c.item(b).name, kind: 'Gun Buddy', art: c.item(b).icon, itemId: b);
   return PassReward(name: n.name, kind: n.extra, art: n.icon);
+}
+
+PassReward _flex(Catalog c, String uuid, String fallback) {
+  final it = c.item('flex:${uuid.toLowerCase()}');
+  final icon = it.icon.isNotEmpty ? it.icon : 'https://media.valorant-api.com/flex/${uuid.toLowerCase()}/displayicon.png';
+  return PassReward(name: it.known ? it.name : (fallback == 'Totem' || fallback.isEmpty ? 'Flex' : fallback), kind: 'Flex', art: icon, itemId: 'flex:${uuid.toLowerCase()}');
 }
 
 /// A reward's picture: right fit for its kind, never cropped, with fallbacks.
