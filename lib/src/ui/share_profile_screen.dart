@@ -9,6 +9,7 @@ import '../data/json_util.dart';
 import '../data/share_profile.dart';
 import 'profiles.dart' show riotLive;
 import 'theme.dart';
+import 'shared_profile_view.dart' show openProfileLink;
 import 'widgets.dart';
 
 Future<void> openShareProfile(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareProfileScreen()));
@@ -123,7 +124,12 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
                     icon: const Icon(Icons.copy, size: 16),
                     label: const Text('COPY'),
                   ),
-                  OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(shareLink(s)), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN')),
+                  FilledButton.icon(
+                    onPressed: () => openProfileLink(context, sh['byName'] == true && s.cloud.username.isNotEmpty ? s.cloud.username : '${sh['id']}'),
+                    icon: const Icon(Icons.visibility_outlined, size: 16),
+                    label: const Text('VIEW MY PAGE'),
+                  ),
+                  OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(shareLink(s)), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN WEBSITE')),
                   TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: VColors.red),
                     onPressed: () async {

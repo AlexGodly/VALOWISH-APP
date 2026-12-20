@@ -82,7 +82,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
   late DateTime month;
   late String selected;
   late final TabController tabs = TabController(length: 4, vsync: this, initialIndex: widget.initialTab)..addListener(() => setState(() {}));
-  String tab = 'daily'; // daily · accessories · bundles · night
+  String tab = 'all'; // all · daily · accessories · bundles · night
   bool wishesOnly = false;
   String source = 'all'; // all · app · auto
   String query = '';
@@ -171,6 +171,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
             _StoreTypeTabs(
               selected: tab,
               counts: {
+                'all': days.length,
                 'daily': days.where((d) => d.daily.isNotEmpty).length,
                 'night': days.where((d) => d.night.isNotEmpty).length,
                 'accessories': days.where((d) => d.accessories.isNotEmpty).length,
@@ -232,7 +233,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
     );
   }
 
-  List<String> _ids(ShopDay d) => switch (tab) { 'accessories' => d.accessories, 'bundles' => d.bundles, 'night' => d.night, _ => d.daily };
+  List<String> _ids(ShopDay d) => switch (tab) { 'accessories' => d.accessories, 'bundles' => d.bundles, 'night' => d.night, 'all' => [...d.daily, ...d.night, ...d.accessories, ...d.bundles], _ => d.daily };
 
   /// The day passes the filters: source, wishes only and search.
   bool _keep(AppScope s, ShopDay d, Set<String> wish) {
@@ -313,22 +314,74 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
         child: Muted('UTC days (the store resets at 00:00 UTC). Red: a wished skin · violet: Night Market that day.', size: 10),
       ),
     ];
+    // Previous / next recorded day (8.1): arrows, or swipe the day left and right.
+    final recorded = days.keys.toList()..sort();
+    void step(int dir) {
+      String? to;
+      if (dir < 0) {
+        to = recorded.lastWhere((x) => x.compareTo(selected) < 0, orElse: () => '');
+      } else {
+        to = recorded.firstWhere((x) => x.compareTo(selected) > 0, orElse: () => '');
+      }
+      if (to.isEmpty) {
+        toast(context, dir < 0 ? 'No earlier store recorded.' : 'No later store recorded.');
+        return;
+      }
+      final d = DateTime.parse('${to}T12:00:00Z');
+      setState(() {
+        selected = to!;
+        month = DateTime.utc(d.year, d.month);
+      });
+    }
+
+    Widget section(String title, IconData icon, Color color, Widget body) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 6),
+              Text(title, style: VText.d(16, weight: FontWeight.w900)),
+            ]),
+            const SizedBox(height: 6),
+            body,
+          ]),
+        );
+    Widget bundles(ShopDay day) => Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final b in day.bundles) ActionChip(label: Text(s.catalog.item(b).known ? s.catalog.item(b).name : 'Bundle'), onPressed: () => openSkin(context, b)),
+        ]);
     final dayPart = <Widget>[
       Row(children: [
-        Expanded(child: Text('STORE ON ${niceDay(selected).toUpperCase()}', style: VText.d(18, weight: FontWeight.w900))),
-        if (day != null) TagChip(_howLabel(day.how), color: day.how == 'auto' ? VColors.green : day.how == 'restored' ? VColors.gold : VColors.muted),
+        IconButton(tooltip: 'Previous day', onPressed: () => step(-1), icon: const Icon(Icons.chevron_left)),
+        Expanded(child: Text('STORE ON ${niceDay(selected).toUpperCase()}', textAlign: TextAlign.center, style: VText.d(18, weight: FontWeight.w900))),
+        IconButton(tooltip: 'Next day', onPressed: () => step(1), icon: const Icon(Icons.chevron_right)),
       ]),
+      if (day != null) Center(child: TagChip(_howLabel(day.how), color: day.how == 'auto' ? VColors.green : day.how == 'restored' ? VColors.gold : VColors.muted)),
+      const Center(child: Muted('Swipe left or right for the next or previous day.', size: 10)),
       const SizedBox(height: 8),
-      if (day == null)
-        const Panel(child: Muted('No store recorded that day.'))
-      else if (_ids(day).isEmpty)
-        Panel(child: Muted(switch (tab) { 'night' => 'No Night Market that day.', 'bundles' => 'No bundles recorded that day.', 'accessories' => 'No accessories recorded that day.', _ => 'No daily offers recorded that day.' }))
-      else if (tab == 'bundles')
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final b in day.bundles) ActionChip(label: Text(s.catalog.item(b).known ? s.catalog.item(b).name : 'Bundle'), onPressed: () => openSkin(context, b)),
-        ])
-      else
-        _offers(context, s, puuid, _ids(day), day.date, night: tab == 'night'),
+      GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: (e) {
+          final v = e.primaryVelocity ?? 0;
+          if (v.abs() < 250) return;
+          step(v < 0 ? 1 : -1);
+        },
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (day == null)
+            const Panel(child: Muted('No store recorded that day.'))
+          else if (tab == 'all') ...[
+            if (day.daily.isNotEmpty) section('DAILY STORE', Icons.storefront, VColors.red, _offers(context, s, puuid, day.daily, day.date)),
+            if (day.accessories.isNotEmpty) section('ACCESSORIES', Icons.style_outlined, VColors.gold, _offers(context, s, puuid, day.accessories, day.date)),
+            if (day.night.isNotEmpty) section('NIGHT MARKET', Icons.nightlight_round, VColors.violet, _offers(context, s, puuid, day.night, day.date, night: true)),
+            if (day.bundles.isNotEmpty) section('BUNDLES', Icons.inventory_2_outlined, const Color(0xFF4AA3DF), bundles(day)),
+            if (_ids(day).isEmpty) const Panel(child: Muted('Nothing recorded that day.')),
+          ] else if (_ids(day).isEmpty)
+            Panel(child: Muted(switch (tab) { 'night' => 'No Night Market that day.', 'bundles' => 'No bundles recorded that day.', 'accessories' => 'No accessories recorded that day.', _ => 'No daily offers recorded that day.' }))
+          else if (tab == 'bundles')
+            bundles(day)
+          else
+            _offers(context, s, puuid, _ids(day), day.date, night: tab == 'night'),
+        ]),
+      ),
     ];
     final monthPart = <Widget>[
       Text('THIS MONTH', style: VText.d(18, weight: FontWeight.w900)),
@@ -421,7 +474,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
                       ),
                     )
                 else
-                  Expanded(child: Text('${ids.length} ${switch (tab) { 'night' => 'NIGHT MARKET OFFERS', 'accessories' => 'ACCESSORIES', 'bundles' => 'BUNDLES', _ => 'DAILY OFFERS' }}', style: VText.m(10))),
+                  Expanded(child: Text('${ids.length} ${switch (tab) { 'night' => 'NIGHT MARKET OFFERS', 'accessories' => 'ACCESSORIES', 'bundles' => 'BUNDLES', 'all' => 'OFFERS', _ => 'DAILY OFFERS' }}', style: VText.m(10))),
                 AnimatedRotation(turns: open ? 0.5 : 0, duration: const Duration(milliseconds: 200), child: const Icon(Icons.expand_more, color: VColors.muted)),
               ]),
             ),
@@ -533,7 +586,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
     try {
       final wish = {...s.data.wishlist, ...s.data.priority};
       final days = ShopHistory.instance.days(puuid).where((d) => _keep(s, d, wish)).toList();
-      final what = switch (tab) { 'night' => 'Night Market', 'accessories' => 'Accessories', 'bundles' => 'Bundles', _ => 'Daily Store' };
+      final what = switch (tab) { 'night' => 'Night Market', 'accessories' => 'Accessories', 'bundles' => 'Bundles', 'all' => 'Every store', _ => 'Daily Store' };
       final bytes = await buildStoreHistoryPdf(
         title: 'VALOWISH · Store History · $what',
         subtitle: '$riotId · ${days.length} day${days.length == 1 ? '' : 's'}${wishesOnly ? ' · wishes only' : ''}${query.isEmpty ? '' : ' · "$query"'}',
@@ -589,6 +642,7 @@ class _StoreTypeTabs extends StatelessWidget {
   final ValueChanged<String> onSelect;
 
   static const kinds = [
+    ('all', 'ALL', Icons.dashboard_outlined, VColors.text),
     ('daily', 'DAILY STORE', Icons.storefront, VColors.red),
     ('accessories', 'ACCESSORIES', Icons.style_outlined, VColors.gold),
     ('night', 'NIGHT MARKET', Icons.nightlight_round, VColors.violet),
