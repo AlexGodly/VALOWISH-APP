@@ -68,7 +68,7 @@ Future<void> confirmUnfriend(BuildContext context, RiotFriend f) async {
 }
 
 Future<void> confirmBlock(BuildContext context, RiotFriend f) async {
-  final ok = await confirm(context, title: 'BLOCK ${f.name.toUpperCase()}?', body: '${f.riotId} will be removed from your friends and blocked: they can\'t message you or send you requests. You can unblock them in the Riot Client.', ok: 'BLOCK', danger: true);
+  final ok = await confirm(context, title: 'BLOCK ${f.name.toUpperCase()}?', message: '${f.riotId} will be removed from your friends and blocked: they can\'t message you or send you requests. You can unblock them in the Riot Client.', ok: 'BLOCK', danger: true);
   if (ok && context.mounted) {
     RiotChat.instance.blockPlayer(f);
     toast(context, 'Blocked ${f.riotId}');
