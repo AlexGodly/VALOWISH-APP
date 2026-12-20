@@ -6,14 +6,20 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/bundle_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
+import 'bundle_page.dart' show bundleContents, openBundle;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
+
+const kVpIcon = 'https://media.valorant-api.com/currencies/85ad13f7-3d1b-5128-9eb2-7cd8ee0b5741/displayicon.png';
+const kKcIcon = 'https://media.valorant-api.com/currencies/85ca954a-41f2-ce94-9b45-8ca3dd39a00d/displayicon.png';
+const kRadIcon = 'https://media.valorant-api.com/currencies/e59aa87c-4cbf-517a-5983-6e81511be9b7/displayicon.png';
 
 /// Opens a page by its link (username or random code).
 void openProfileLink(BuildContext context, String link) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileLinkScreen(link: link)));
@@ -153,7 +159,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         if (a['store'] is Map && (asMap(a['store']).keys.any((k) => ['daily', 'night', 'accessories', 'bundles'].contains(k))) || a['calendar'] != null) ('store', 'Store'),
         if (asList(asMap(a['gearSnapshot'])['guns']).isNotEmpty || asList(a['gearPresets']).isNotEmpty || asList(a['loadouts']).isNotEmpty) ('loadout', 'Loadout'),
         for (final k in _kinds)
-          if (owned.any((id) => k.$3.contains(kindOf(id)))) (k.$1, k.$2),
+          if (k.$1 == 'bundles' ? _bundles(s, a, owned).isNotEmpty : owned.any((id) => k.$3.contains(kindOf(id)))) (k.$1, k.$2),
         if (['wishlist', 'priority', 'plans', 'favorites', 'tierLists', 'customLists'].any((k) => a[k] != null) || asMap(d['ratings']).isNotEmpty) ('lists', 'Lists'),
         if (a['purchases'] != null) ('purchases', 'Purchases'),
       ];
@@ -254,6 +260,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       if (owned.isNotEmpty) ('ITEMS', fmt(owned.length), 'ALL KINDS'),
       if (asList(a['favorites']).isNotEmpty) ('FAVORITES', '${asList(a['favorites']).length}', ''),
     ];
+    final w = asMap(a['wallet']);
     return CutClip(
       cut: 14,
       child: Stack(children: [
@@ -316,6 +323,8 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                     ),
                 ]),
               ),
+            if (w.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(top: 8), child: _wallet(w)),
             if (chips.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -747,13 +756,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           case 'progress':
             final w = asMap(a['wallet']);
             if (w.isNotEmpty) {
-              out.add(_block('Wallet', '', Row(children: [
-                Expanded(child: StatTile('◈ ${fmt(w['vp'] ?? 0)}', 'VP')),
-                const SizedBox(width: 6),
-                Expanded(child: StatTile(fmt(w['kc'] ?? 0), 'KC')),
-                const SizedBox(width: 6),
-                Expanded(child: StatTile(fmt(w['rad'] ?? 0), 'RADIANITE')),
-              ])));
+              out.add(_block('Wallet', '', _wallet(w, big: true)));
             }
             for (final p in asList(a['passes']).map(asMap)) {
               final lv = (p['level'] as num? ?? 0), max = (p['levels'] as num? ?? 0);
@@ -782,6 +785,38 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             }
         }
         if (subs.isEmpty) out.add(const Padding(padding: EdgeInsets.all(30), child: Center(child: Muted('Nothing shared on Home. Try another tab.'))));
+      case 'bundles':
+        final all = _bundles(s, a, owned);
+        final subs = [('some', 'Owned some'), ('complete', 'Complete'), ('bought', 'Bought')].where((x) => all.any((b) => _bundleIn(b, x.$1))).toList();
+        out.add(_subTabs(subs));
+        final l = all.where((b) => _bundleIn(b, sub) && (q.isEmpty || b.$1.name.toLowerCase().contains(q.toLowerCase()))).toList();
+        out.add(TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search bundles', isDense: true)));
+        out.add(const SizedBox(height: 8));
+        out.add(_block('Bundles', '${l.length}', Column(children: [
+          for (final b in l)
+            InkWell(
+              onTap: () => openBundle(context, b.$1.id),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: b.$2 == b.$3 && b.$3 > 0 ? VColors.green : VColors.line)),
+                child: Row(children: [
+                  SizedBox(width: 130, height: 64, child: b.$1.icon.isEmpty ? const SizedBox() : webImage(b.$1.hero.isNotEmpty ? b.$1.hero : b.$1.icon, fit: BoxFit.cover)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(b.$1.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      if (b.$3 > 0)
+                        LinearProgressIndicator(value: b.$2 / b.$3, minHeight: 4, color: b.$2 == b.$3 ? VColors.green : VColors.red, backgroundColor: VColors.panel),
+                      const SizedBox(height: 2),
+                      Text([if (b.$3 > 0) '${b.$2}/${b.$3} SKINS OWNED', if (b.$4) 'BOUGHT'].join(' · '), style: VText.m(8, color: b.$4 ? VColors.gold : VColors.muted)),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                ]),
+              ),
+            ),
+        ])));
       default:
         final k = _kinds.firstWhere((k) => k.$1 == tab);
         final all = owned.where((id) => k.$3.contains(kindOf(id)) && !s.catalog.item(id).isDefault).toList();
@@ -790,6 +825,54 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         out.add(_block(k.$2, '${l.length}${l.length != all.length ? ' OF ${all.length}' : ''}', _grid(s, l, tall: k.$1 == 'cards', sub: k.$1 == 'skins' ? _price : null)));
     }
     return out;
+  }
+
+  /// The bundles they own skins from (from Riot's real contents), plus bundles they bought.
+  /// (bundle, skins owned, skins in it, bought)
+  List<(Item, int, int, bool)> _bundles(AppScope s, Map a, List<String> owned) {
+    s.catalog.ensure('bundles');
+    BundleBook.instance.load();
+    final have = owned.toSet();
+    final bought = {
+      for (final p in asList(a['purchases']).map(asMap))
+        if ('${p['itemId']}'.startsWith('bundles:')) '${p['itemId']}'.toLowerCase(),
+    };
+    final out = <(Item, int, int, bool)>[];
+    for (final b in s.catalog.kind('bundles')) {
+      final lines = bundleContents(s, b, own: false).lines.where((l) => l.item.kind == 'skins').toList();
+      final n = lines.where((l) => have.contains(l.item.id)).length;
+      final isBought = bought.contains(b.id.toLowerCase());
+      if (n == 0 && !isBought) continue;
+      out.add((b, n, lines.length, isBought));
+    }
+    out.sort((x, y) => (y.$3 == 0 ? 0 : y.$2 / y.$3).compareTo(x.$3 == 0 ? 0 : x.$2 / x.$3));
+    return out;
+  }
+
+  bool _bundleIn((Item, int, int, bool) b, String sub) => switch (sub) {
+        'complete' => b.$3 > 0 && b.$2 == b.$3,
+        'bought' => b.$4,
+        _ => b.$2 > 0,
+      };
+
+  Widget _wallet(Map w, {bool big = false}) {
+    Widget one(String icon, String value, String label, Color color) => Container(
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: big ? 10 : 6),
+          decoration: BoxDecoration(color: const Color(0xB30A0F15), border: Border.all(color: color.withValues(alpha: 0.4))),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: big ? 26 : 18, height: big ? 26 : 18, child: webImage(icon)),
+            const SizedBox(width: 6),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(value, style: VText.d(big ? 20 : 15, weight: FontWeight.w900)),
+              Text(label, style: VText.m(7, color: color)),
+            ]),
+          ]),
+        );
+    return Wrap(spacing: 6, runSpacing: 6, children: [
+      if (w['vp'] != null) one(kVpIcon, fmt(w['vp'] ?? 0), 'VALORANT POINTS', VColors.red),
+      if (w['rad'] != null) one(kRadIcon, fmt(w['rad'] ?? 0), 'RADIANITE', const Color(0xFF7FE0D0)),
+      if (w['kc'] != null) one(kKcIcon, fmt(w['kc'] ?? 0), 'KINGDOM CREDITS', VColors.gold),
+    ]);
   }
 
   Widget _guns(AppScope s, List<Map> guns) {

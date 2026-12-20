@@ -37,23 +37,42 @@ class _SocialScreenState extends State<SocialScreen> {
         builder: (context, _) {
           final c = RiotChat.instance;
           final tabs = [
-            ('friends', 'Friends'),
-            ('inbox', c.unreadTotal > 0 ? 'Inbox ${c.unreadTotal}' : 'Inbox'),
-            ('requests', c.requests.isNotEmpty ? 'Requests ${c.requests.length}' : 'Requests'),
-            ('mail', 'Mail'),
-            ('valowish', 'VALOWISH'),
+            ('friends', 'Friends', Icons.people_alt_outlined, 0),
+            ('inbox', 'Inbox', Icons.forum_outlined, c.unreadTotal),
+            ('requests', 'Requests', Icons.person_add_alt_1, c.requests.length),
+            ('mail', 'Riot Messages', Icons.mail_outline, 0),
+            ('valowish', 'VALOWISH', Icons.public, 0),
           ];
           final needsRiot = tab != 'valowish';
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
             ScreenTitle('Social', eyebrow: 'friends · chat · messages'),
             const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (final t in tabs)
-                  Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: t.$2.toUpperCase(), selected: tab == t.$1, onTap: () => setState(() => tab = t.$1))),
-              ]),
-            ),
+            // Every section is visible at once (8.1): nothing hides off the edge.
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final t in tabs)
+                Material(
+                  color: tab == t.$1 ? VColors.red.withValues(alpha: 0.18) : VColors.panel,
+                  shape: cutShape(cut: 8, side: BorderSide(color: tab == t.$1 ? VColors.red : VColors.line)),
+                  child: InkWell(
+                    onTap: () => setState(() => tab = t.$1),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.red : VColors.muted),
+                        const SizedBox(width: 6),
+                        Text(t.$2.toUpperCase(), style: VText.b(12, weight: FontWeight.w800, color: tab == t.$1 ? VColors.text : VColors.muted)),
+                        if (t.$4 > 0)
+                          Container(
+                            margin: const EdgeInsets.only(left: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 3)),
+                            child: Text('${t.$4}', style: VText.b(10, weight: FontWeight.w800, color: Colors.white)),
+                          ),
+                      ]),
+                    ),
+                  ),
+                ),
+            ]),
             const SizedBox(height: 12),
             if (needsRiot && !riot)
               const Panel(child: Muted('Switch to a signed-in Riot profile to see your friends, chats and Riot Messages.', size: 13))

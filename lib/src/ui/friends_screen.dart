@@ -428,8 +428,8 @@ class _FriendsViewState extends State<FriendsView> {
           const Muted('Tap to chat · hold for invite, profile, unfriend, block · tap a section to fold it', size: 11),
           const SizedBox(height: 6),
           _section('valorant', 'IN VALORANT', inVal.length, VColors.red, _grouped(inVal)),
-          if (console.isNotEmpty || q.isEmpty) _section('console', 'ON CONSOLE', console.length, VColors.amber, _grouped(console)),
           _section('other', 'OTHER GAMES', other.length, VColors.muted, [for (final f in other) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f))]),
+          if (console.isNotEmpty || q.isEmpty) _section('console', 'ON CONSOLE', console.length, VColors.amber, _grouped(console)),
           _section('online', 'ONLINE', online.length, VColors.green, [for (final f in online) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f))]),
           _section('offline', 'OFFLINE', offline.length, VColors.dim, [for (final f in offline) Padding(padding: const EdgeInsets.only(bottom: 6), child: FriendRow(friend: f))]),
         ]);
@@ -482,7 +482,7 @@ class _StrangerRow extends StatelessWidget {
   }
 }
 
-/// Social → Inbox: every conversation, newest first.
+/// Social → Inbox: every conversation, newest first, with search (8.1).
 class InboxView extends StatefulWidget {
   const InboxView({super.key});
   @override
@@ -490,62 +490,137 @@ class InboxView extends StatefulWidget {
 }
 
 class _InboxViewState extends State<InboxView> {
+  String q = '';
+  bool unreadOnly = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _connect(context);
   }
 
+  String _when(BuildContext context, DateTime t) {
+    final now = DateTime.now();
+    if (t.year == now.year && t.month == now.month && t.day == now.day) return TimeOfDay.fromDateTime(t).format(context);
+    final d = DateTime(now.year, now.month, now.day).difference(DateTime(t.year, t.month, t.day)).inDays;
+    if (d == 1) return 'Yesterday';
+    if (d < 7) return const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][t.weekday - 1];
+    return '${t.day}/${t.month}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final s = AppScope.of(context);
     return ListenableBuilder(
       listenable: RiotChat.instance,
       builder: (context, _) {
         final c = RiotChat.instance;
-        final convs = c.conversations;
-        if (!c.connected && c.connecting) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
-        if (convs.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(30),
-            child: Center(child: Muted('No conversations yet. Messages from your friends show up here as they come in, and opening a friend loads your chat history.', size: 12)),
-          );
-        }
+        final all = c.conversations;
+        final lq = q.toLowerCase();
+        final convs = all.where((f) {
+          if (unreadOnly && (c.unread[f.puuid] ?? 0) == 0) return false;
+          if (lq.isEmpty) return true;
+          return f.riotId.toLowerCase().contains(lq) || (c.messages[f.puuid] ?? const []).any((m) => m.body.toLowerCase().contains(lq));
+        }).toList();
+        if (!c.connected && c.connecting && all.isEmpty) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TextField(
+            onChanged: (v) => setState(() => q = v.trim()),
+            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search chats and messages', isDense: true),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            CutChip(label: 'ALL ${all.length}', selected: !unreadOnly, onTap: () => setState(() => unreadOnly = false)),
+            const SizedBox(width: 6),
+            CutChip(label: 'UNREAD ${c.unreadTotal}', selected: unreadOnly, onTap: () => setState(() => unreadOnly = true)),
+          ]),
+          const SizedBox(height: 10),
+          if (all.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(30),
+              child: Center(child: Muted('No conversations yet. Messages from your friends show up here, and stay on this device after you close the app.', size: 12)),
+            )
+          else if (convs.isEmpty)
+            Padding(padding: const EdgeInsets.all(20), child: Center(child: Muted(unreadOnly ? 'No unread chats.' : 'Nothing matches "$q".', size: 12))),
           for (final f in convs)
             Builder(builder: (context) {
-              final last = c.messages[f.puuid]!.last;
+              final msgs = c.messages[f.puuid]!;
+              final last = msgs.last;
+              final un = c.unread[f.puuid] ?? 0;
+              final hit = lq.isEmpty ? null : msgs.reversed.where((m) => m.body.toLowerCase().contains(lq)).firstOrNull;
+              final shown = hit ?? last;
+              final cardId = f.card.isNotEmpty ? f.card : f.lastCard;
+              final card = cardId.isEmpty ? null : s.catalog.item('playercards:$cardId');
               return Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Material(
                   color: VColors.panel,
-                  shape: cutShape(cut: 8, side: BorderSide(color: (c.unread[f.puuid] ?? 0) > 0 ? VColors.red : VColors.line)),
+                  shape: cutShape(cut: 8, side: BorderSide(color: un > 0 ? VColors.red : VColors.line)),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => openChat(context, f),
                     onLongPress: () => friendMenu(context, f),
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Row(children: [
-                        Container(width: 3, height: 38, color: presenceColor(f)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(children: [
-                              Expanded(child: Text(f.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
-                              Text(TimeOfDay.fromDateTime(last.at).format(context), style: VText.m(9)),
+                    child: Stack(children: [
+                      if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.14, child: webImage(card.hero, fit: BoxFit.cover))),
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Row(children: [
+                          SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Stack(clipBehavior: Clip.none, children: [
+                              Positioned.fill(
+                                child: CutClip(
+                                  cut: 6,
+                                  child: card != null && card.known && card.small.isNotEmpty
+                                      ? webImage(card.small, fit: BoxFit.cover)
+                                      : Container(color: VColors.panel2, alignment: Alignment.center, child: Text(f.name.isEmpty ? '?' : f.name[0].toUpperCase(), style: VText.d(20, weight: FontWeight.w900))),
+                                ),
+                              ),
+                              Positioned(
+                                right: -3,
+                                bottom: -3,
+                                child: Container(width: 12, height: 12, decoration: BoxDecoration(color: presenceColor(f), shape: BoxShape.circle, border: Border.all(color: VColors.panel, width: 2))),
+                              ),
                             ]),
-                            Text('${last.mine ? 'You: ' : ''}${last.body}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
-                          ]),
-                        ),
-                        if ((c.unread[f.puuid] ?? 0) > 0)
-                          Container(
-                            margin: const EdgeInsets.only(left: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 4)),
-                            child: Text('${c.unread[f.puuid]}', style: VText.b(11, weight: FontWeight.w800, color: Colors.white)),
                           ),
-                      ]),
-                    ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Row(children: [
+                                Expanded(
+                                  child: Text.rich(
+                                    TextSpan(children: [
+                                      TextSpan(text: f.name, style: VText.b(14, weight: un > 0 ? FontWeight.w900 : FontWeight.w800)),
+                                      if (f.tag.isNotEmpty) TextSpan(text: ' #${f.tag}', style: VText.b(11, color: VColors.muted)),
+                                    ]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Text(_when(context, shown.at), style: VText.m(9, color: un > 0 ? VColors.red : VColors.muted)),
+                              ]),
+                              const SizedBox(height: 2),
+                              Row(children: [
+                                if (shown.mine) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.done_all, size: 13, color: VColors.muted)),
+                                Expanded(
+                                  child: Text(shown.body, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: VText.b(12, color: un > 0 ? VColors.text : VColors.muted, weight: un > 0 ? FontWeight.w700 : FontWeight.w400)),
+                                ),
+                                if (un > 0)
+                                  Container(
+                                    margin: const EdgeInsets.only(left: 8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 4)),
+                                    child: Text('$un', style: VText.b(11, weight: FontWeight.w800, color: Colors.white)),
+                                  ),
+                              ]),
+                              Text(f.online ? f.status : 'Offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: presenceColor(f))),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                    ]),
                   ),
                 ),
               );
@@ -556,7 +631,7 @@ class _InboxViewState extends State<InboxView> {
   }
 }
 
-/// Social → Requests: in-game friend requests (accept / decline), sent ones, and add by Riot ID.
+/// Social → Requests: incoming and sent, as two tabs, plus add by Riot ID (8.1).
 class RequestsView extends StatefulWidget {
   const RequestsView({super.key});
   @override
@@ -564,11 +639,31 @@ class RequestsView extends StatefulWidget {
 }
 
 class _RequestsViewState extends State<RequestsView> {
+  String tab = 'in';
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _connect(context);
   }
+
+  Widget _row(RiotFriend f, Widget trailing, {required IconData icon, required Color color}) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Panel(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+          child: Row(children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: f.name.isEmpty ? 'Player' : f.name, style: VText.b(14, weight: FontWeight.w800)),
+                if (f.tag.isNotEmpty) TextSpan(text: ' #${f.tag}', style: VText.b(11, color: VColors.muted)),
+              ])),
+            ),
+            trailing,
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -585,45 +680,42 @@ class _RequestsViewState extends State<RequestsView> {
               final i = id.lastIndexOf('#');
               c.addFriend(id.substring(0, i).trim(), id.substring(i + 1).trim());
               if (context.mounted) toast(context, 'Friend request sent to $id');
+              setState(() => tab = 'out');
             },
             icon: const Icon(Icons.person_add_alt_1),
             label: const Text('ADD FRIEND BY RIOT ID'),
           ),
-          const SizedBox(height: 14),
-          Text('INCOMING ${incoming.length}', style: VText.d(18, weight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          if (incoming.isEmpty) const Muted('No friend requests.', size: 12),
-          for (final f in incoming)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Panel(
-                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                child: Row(children: [
-                  const Icon(Icons.person_add_alt_1, color: VColors.amber),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(f.riotId, style: VText.b(14, weight: FontWeight.w800))),
+          const SizedBox(height: 12),
+          CutTabs(tabs: [('in', 'Incoming ${incoming.length}'), ('out', 'Sent ${sent.length}')], value: tab, onChanged: (v) => setState(() => tab = v)),
+          const SizedBox(height: 10),
+          if (tab == 'in') ...[
+            if (incoming.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('No friend requests.', size: 12))),
+            for (final f in incoming)
+              _row(
+                f,
+                Row(mainAxisSize: MainAxisSize.min, children: [
                   TextButton(onPressed: () => c.answerRequest(f, false), child: const Text('DECLINE')),
                   FilledButton(onPressed: () => c.answerRequest(f, true), child: const Text('ACCEPT')),
                 ]),
+                icon: Icons.person_add_alt_1,
+                color: VColors.amber,
               ),
-            ),
-          const SizedBox(height: 14),
-          Text('SENT ${sent.length}', style: VText.d(18, weight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          if (sent.isEmpty) const Muted('No pending requests you sent.', size: 12),
-          for (final f in sent)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Panel(
-                padding: const EdgeInsets.all(12),
-                child: Row(children: [
-                  const Icon(Icons.schedule_send, color: VColors.muted),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(f.riotId, style: VText.b(14, weight: FontWeight.w700))),
-                  Text('PENDING', style: VText.m(10)),
-                ]),
+          ] else ...[
+            if (sent.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('No pending requests you sent.', size: 12))),
+            for (final f in sent)
+              _row(
+                f,
+                TextButton(
+                  onPressed: () {
+                    c.removeFriend(f);
+                    toast(context, 'Request to ${f.riotId} cancelled');
+                  },
+                  child: const Text('CANCEL'),
+                ),
+                icon: Icons.schedule_send,
+                color: VColors.muted,
               ),
-            ),
+          ],
         ]);
       },
     );

@@ -49,7 +49,7 @@ class RiotFriend {
   String get loop => '${presenceField(valorant, 'sessionLoopState') ?? ''}';
   String get status {
     if (!online) return 'Offline';
-    if (valorant == null) return otherGame.isNotEmpty ? 'Playing $otherGame' : (onMobile ? 'On mobile' : 'Online');
+    if (valorant == null) return otherGame.isNotEmpty ? 'Playing $otherGame' : (onMobile ? 'On Riot Mobile' : 'In the Riot Client');
     final v = valorant!;
     final party = (presenceField(v, 'partySize') as num?)?.toInt() ?? 1;
     final ps = party > 1 ? ' · party of $party' : '';
@@ -69,6 +69,18 @@ class RiotFriend {
   }
 
 }
+
+/// A Riot game's proper name from its chat key ('' for the Riot Client itself).
+String gameName(String? key) => switch (key) {
+      null || '' || 'riot_client' || 'keystone' => '',
+      'league_of_legends' => 'League of Legends',
+      'bacon' => 'Legends of Runeterra',
+      'tft' || 'teamfight_tactics' => 'Teamfight Tactics',
+      'lion' => '2XKO',
+      'wildrift' || 'wild_rift' => 'Wild Rift',
+      'valorant' => 'VALORANT',
+      _ => key.split(RegExp(r'[_\-]')).where((w) => w.isNotEmpty).map((w) => w[0].toUpperCase() + w.substring(1)).join(' '),
+    };
 
 /// A field from a VALORANT presence, old flat shape or the newer nested one.
 dynamic presenceField(Map? v, String key) {
@@ -412,8 +424,8 @@ class RiotChat extends ChangeNotifier {
       } catch (_) {}
     } else {
       f.valorant = null;
-      final other = games?.childElements.where((g) => g.name.local != 'keystone').firstOrNull;
-      f.otherGame = switch (other?.name.local) { 'league_of_legends' => 'League of Legends', 'bacon' => 'Legends of Runeterra', null => '', _ => other!.name.local };
+      final other = games?.childElements.where((g) => gameName(g.name.local).isNotEmpty).firstOrNull;
+      f.otherGame = gameName(other?.name.local);
     }
     notifyListeners();
   }
