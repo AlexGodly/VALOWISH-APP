@@ -303,17 +303,37 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
             final g = guns[w.id.toLowerCase()]!;
             final skin = s.catalog.item('${g['skin'] ?? ''}'.toLowerCase());
             final buddy = g['buddy'] == null ? null : s.catalog.item(s.catalog.idForRiot('buddies', '${g['buddy']}') ?? '');
+            // Their variant: its picture and name (the first chroma is the base look).
+            final chromaId = '${g['chroma'] ?? ''}';
+            final ci = skin.chromas.indexWhere((c) => c.id.toLowerCase() == chromaId);
+            final chroma = ci > 0 ? skin.chromas[ci] : null;
+            final lv = skin.levelInfo.indexWhere((l) => l.id.toLowerCase() == '${g['level'] ?? ''}');
+            final art = chroma != null && chroma.render.isNotEmpty ? chroma.render : skin.icon;
             return Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Panel(
                 padding: const EdgeInsets.all(10),
                 child: Row(children: [
-                  SizedBox(width: 90, height: 40, child: skin.icon.isEmpty ? Icon(Icons.gps_fixed, color: VColors.muted) : webImage(skin.icon, fit: BoxFit.contain)),
+                  SizedBox(width: 110, height: 48, child: art.isEmpty ? Icon(Icons.gps_fixed, color: VColors.muted) : webImage(art, fit: BoxFit.contain)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(w.name, style: VText.b(14, weight: FontWeight.w800)),
                       Text(skin.known && !skin.isDefault ? skin.name : 'Standard ${w.name}', style: VText.b(12, color: VColors.muted)),
+                      if (chroma != null || lv > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Row(children: [
+                            if (chroma != null && chroma.swatch.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 5), child: SizedBox(width: 14, height: 14, child: webImage(chroma.swatch))),
+                            Flexible(
+                              child: Text(
+                                  [if (chroma != null) 'Variant ${ci + 1}: ${chroma.name.replaceFirst(skin.name, '').replaceAll(RegExp(r'^[\s\-–(]+|[)\s]+$'), '').trim().isEmpty ? chroma.name : chroma.name.replaceFirst(skin.name, '').replaceAll(RegExp(r'^[\s\-–(]+|[)\s]+$'), '').trim()}', if (lv > 0) 'Level ${lv + 1}'].join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: VText.m(9, color: VColors.gold)),
+                            ),
+                          ]),
+                        ),
                     ]),
                   ),
                   if (buddy != null && buddy.icon.isNotEmpty) SizedBox(width: 28, height: 28, child: webImage(buddy.icon)),

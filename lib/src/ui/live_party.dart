@@ -178,27 +178,9 @@ class _LivePartyViewState extends State<LivePartyView> {
       Text('Members ${p.members.length}', style: VText.d(20, weight: FontWeight.w900)),
       const SizedBox(height: 6),
       Panel(
-        padding: EdgeInsets.zero,
+        padding: const EdgeInsets.all(8),
         child: Column(children: [
-          for (final m in p.members)
-            ListTile(
-              onTap: () => openPlayerProfile(context, puuid: m.puuid, name: m.name, tag: m.tag, level: m.level, card: m.card),
-              leading: SizedBox(width: 40, height: 40, child: m.card.isEmpty ? const Icon(Icons.person) : webImage(s.catalog.item('playercards:${m.card.toLowerCase()}').icon)),
-              title: Row(children: [
-                Flexible(child: Text(m.name.isEmpty ? 'Player' : '${m.name}#${m.tag}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
-                if (m.owner) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.star, size: 14, color: VColors.gold)),
-                if (m.ready) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check_circle, size: 14, color: VColors.green)),
-                if (m.puuid == me)
-                  Container(
-                    margin: const EdgeInsets.only(left: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 8)),
-                    child: Text('YOU', style: VText.m(8, color: Colors.white, spacing: 0.5)),
-                  ),
-              ]),
-              subtitle: Text('Level ${m.level}${m.ping > 0 ? ' · ${m.ping} ms' : ''} · ${m.ready ? 'Ready' : 'Not ready'}', style: VText.b(12, color: VColors.muted)),
-              trailing: RankPair(puuid: m.puuid, fallbackTier: m.tier, size: 24),
-            ),
+          for (final m in p.members) Padding(padding: const EdgeInsets.only(bottom: 8), child: PartyMemberCard(member: m, me: m.puuid == me)),
           if (mine != null)
             SwitchListTile(
               title: Text('Ready', style: VText.b(14, weight: FontWeight.w700)),
@@ -458,4 +440,87 @@ class _LivePartyViewState extends State<LivePartyView> {
     }
   }
 
+}
+
+
+/// A party member, VALORANT lobby style (8.0): their player card's banner behind,
+/// the card as their picture with the account level, full Riot ID, leader, ready,
+/// ping, and current and peak rank.
+class PartyMemberCard extends StatelessWidget {
+  const PartyMemberCard({super.key, required this.member, required this.me});
+  final PartyMember member;
+  final bool me;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final m = member;
+    final card = m.card.isEmpty ? null : s.catalog.item('playercards:${m.card.toLowerCase()}');
+    Widget chip(String t, Color bg, {Color fg = Colors.white}) => Container(
+          margin: const EdgeInsets.only(right: 4, top: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: ShapeDecoration(color: bg, shape: cutShape(cut: 4)),
+          child: Text(t, style: VText.m(9, color: fg, spacing: 0.5)),
+        );
+    return Material(
+      color: VColors.panel2,
+      shape: cutShape(cut: 10, side: BorderSide(color: me ? VColors.red : VColors.line)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openPlayerProfile(context, puuid: m.puuid, name: m.name, tag: m.tag, level: m.level, card: m.card),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 100),
+          child: Stack(children: [
+            if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: webImage(card.hero, fit: BoxFit.cover)),
+            const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20F1923), Color(0xB30F1923), Color(0x660F1923)])))),
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(children: [
+                SizedBox(
+                  width: 72,
+                  height: 80,
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(border: Border.all(color: m.owner ? VColors.gold : Colors.white24, width: 2)),
+                        child: card != null && card.known && card.small.isNotEmpty ? webImage(card.small, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel, child: Icon(Icons.person, color: VColors.muted)),
+                      ),
+                    ),
+                    if (m.level > 0)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: -8,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                            decoration: BoxDecoration(color: const Color(0xF0000000), border: Border.all(color: Colors.white24)),
+                            child: Text('${m.level}', style: VText.m(10, color: VColors.text)),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(m.incognito && !me ? 'Player' : (m.name.isEmpty ? 'Loading…' : m.name), softWrap: true, style: VText.d(19, weight: FontWeight.w900)),
+                    if (m.tag.isNotEmpty && (!m.incognito || me)) Text('#${m.tag}', style: VText.b(12, color: VColors.muted)),
+                    Wrap(children: [
+                      if (me) chip('YOU', VColors.red),
+                      if (m.owner) chip('LEADER', VColors.gold, fg: Colors.black),
+                      chip(m.ready ? 'READY' : 'NOT READY', m.ready ? VColors.green.withValues(alpha: 0.85) : Colors.white12, fg: m.ready ? Colors.black : VColors.muted),
+                      if (m.level > 0) chip('LEVEL ${m.level}', Colors.white12, fg: VColors.text),
+                      if (m.ping > 0) chip('${m.ping} MS', Colors.white12, fg: m.ping < 50 ? VColors.green : m.ping < 90 ? VColors.amber : VColors.red),
+                    ]),
+                  ]),
+                ),
+                const SizedBox(width: 6),
+                RankPair(puuid: m.puuid, fallbackTier: m.tier, size: 30),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }

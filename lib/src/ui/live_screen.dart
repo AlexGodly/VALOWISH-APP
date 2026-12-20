@@ -440,13 +440,14 @@ class _PlayerRow extends StatelessWidget {
     final agent = s.content.named('agents', player.agent);
     final hidden = player.incognito && !ownParty;
     final name = me
-        ? 'YOU'
+        ? (player.name.isNotEmpty ? player.name : 'YOU')
         : hidden
             ? (agent?.name ?? 'Hidden player')
             : (player.name.isEmpty ? (agent?.name ?? 'Player') : player.name);
     final sub = [
+      if (me) 'YOU',
       if (!me && hidden) 'NAME HIDDEN',
-      if (!me && !hidden && player.tag.isNotEmpty) '#${player.tag}',
+      if (!hidden && player.tag.isNotEmpty) '#${player.tag}',
       if (agent != null && !hidden) agent.name.toUpperCase(),
       if (agent == null) 'PICKING',
       if (agent != null && !player.locked) 'HOVERING',
@@ -459,26 +460,29 @@ class _PlayerRow extends StatelessWidget {
       onTap: canOpen ? () => openPlayerProfile(context, puuid: player.puuid, name: player.name, tag: player.tag, level: player.hideLevel ? 0 : player.level, agent: player.agent, loadout: loadout) : null,
       onLongPress: !me && !hidden && player.name.isNotEmpty ? () => openTracker(player.name, player.tag) : null,
       child: Container(
-      height: 62,
+      constraints: const BoxConstraints(minHeight: 62),
       decoration: ShapeDecoration(
         shape: cutShape(cut: 9, side: BorderSide(color: (color ?? VColors.line).withValues(alpha: color == null ? 1 : 0.6))),
         gradient: LinearGradient(colors: [(color ?? VColors.panel).withValues(alpha: color == null ? 1 : 0.16), VColors.panel2]),
       ),
-      child: Row(children: [
+      child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(width: 4, color: color ?? Colors.transparent),
         const SizedBox(width: 8),
-        SizedBox(
+        Center(child: SizedBox(
           width: 44,
           height: 44,
           child: agent == null || agent.icon.isEmpty
               ? const Center(child: Icon(Icons.help_outline, color: VColors.dim))
               : Opacity(opacity: player.locked ? 1 : 0.45, child: webImage(agent.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-        ),
+        )),
         const SizedBox(width: 10),
         Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: VText.d(18, weight: FontWeight.w800, color: me ? VColors.red : VColors.text)),
-          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9.5)),
+          // The whole name, on two lines if it needs them (never cut off).
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(name.toUpperCase(), softWrap: true, style: VText.d(17, weight: FontWeight.w800, color: me ? VColors.red : VColors.text)),
+          ),
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(sub, softWrap: true, style: VText.m(9.5))),
         ])),
         if (g != null)
           Padding(
@@ -490,9 +494,9 @@ class _PlayerRow extends StatelessWidget {
             ]),
           ),
         // Current and peak rank with their icons, always (looked up for everyone).
-        if (!hidden || me) RankPair(puuid: player.puuid, fallbackTier: player.tier, size: 26, peak: StorePrefs.instance.on('live.peakRank')),
+        if (!hidden || me) Center(child: RankPair(puuid: player.puuid, fallbackTier: player.tier, size: 26, peak: StorePrefs.instance.on('live.peakRank'))),
         const SizedBox(width: 6),
-      ]),
+      ])),
     ));
   }
 }

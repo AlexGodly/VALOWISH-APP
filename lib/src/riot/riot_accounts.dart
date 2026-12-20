@@ -538,6 +538,20 @@ class RiotAccounts extends ChangeNotifier {
     act = await client.currentAct(a);
   }
 
+  /// The current act id, loaded once (ranks need it to read the right act).
+  Future<String> currentActId(RiotAccount a) async {
+    if (act != null) return act!.actId;
+    try {
+      _actLoad ??= client.currentAct(a);
+      act = await _actLoad;
+    } catch (_) {
+      _actLoad = null;
+    }
+    return act?.actId ?? '';
+  }
+
+  Future? _actLoad;
+
   void _resetFor(RiotAccount a) {
     if (profileFor == a.puuid) return;
     profileFor = a.puuid;

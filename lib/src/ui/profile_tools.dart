@@ -1,5 +1,6 @@
 // Profile (4.0): Statistics from your recent matches, and the profile tools —
 // Ranked Rewind, Rank-up Calculator, Leaderboard, Premier, Rank History, VCT.
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -1046,12 +1047,49 @@ class _RankHistoryScreenState extends State<RankHistoryScreen> {
 /// Live, the party, matches and profiles, so a rank never shows "Unranked" by mistake.
 class RankCache {
   static final Map<String, (DateTime, Future<RankProfile?>)> _m = {};
+  static final Map<String, RankProfile> _good = {};
+  static int _running = 0;
+  static final List<Completer<void>> _wait = [];
+
+  /// Riot rate-limits rank lookups, so at most 3 run at once (a full lobby is 10).
+  static Future<T> _slot<T>(Future<T> Function() run) async {
+    while (_running >= 3) {
+      final c = Completer<void>();
+      _wait.add(c);
+      await c.future;
+    }
+    _running++;
+    try {
+      return await run();
+    } finally {
+      _running--;
+      if (_wait.isNotEmpty) _wait.removeAt(0).complete();
+    }
+  }
+
   static Future<RankProfile?> of(AppScope s, String puuid) {
     final hit = _m[puuid];
     if (hit != null && DateTime.now().difference(hit.$1) < const Duration(minutes: 10)) return hit.$2;
     final a = s.riot.active;
     if (a == null || puuid.isEmpty) return Future.value(null);
-    final f = ProfileApi(s.riot.client).rankProfile(a, puuid: puuid, currentAct: s.riot.act?.actId ?? '').then<RankProfile?>((r) => r).catchError((_) => null);
+    Future<RankProfile?> load() async {
+      // Tries twice: a rate-limited or failed lookup is retried, never shown as Unranked.
+      for (var i = 0; i < 2; i++) {
+        try {
+          final act = await s.riot.currentActId(a);
+          final r = await _slot(() => ProfileApi(s.riot.client).rankProfile(a, puuid: puuid, currentAct: act));
+          _good[puuid] = r;
+          return r;
+        } catch (_) {
+          await Future.delayed(Duration(milliseconds: 1500 * (i + 1)));
+        }
+      }
+      // Failed: keep the last good answer, and try again in 30 seconds instead of 10 minutes.
+      _m[puuid] = (DateTime.now().subtract(const Duration(minutes: 9, seconds: 30)), Future.value(_good[puuid]));
+      return _good[puuid];
+    }
+
+    final f = load();
     _m[puuid] = (DateTime.now(), f);
     return f;
   }
@@ -1072,7 +1110,9 @@ class RankPair extends StatelessWidget {
       future: RankCache.of(s, puuid),
       builder: (context, snap) {
         final r = snap.data;
-        final cur = r?.tier ?? fallbackTier, peak = r?.peakTier ?? 0;
+        // The game's own number (party, presence, match) wins when Riot's rank lookup came back empty.
+        final cur = (r == null || r.tier < 3) && fallbackTier >= 3 ? fallbackTier : (r?.tier ?? fallbackTier);
+        final peak = math.max(r?.peakTier ?? 0, cur);
         Widget one(String label, int tier, {int? rr}) {
           final t = s.content.rank(tier);
           final w = names ? (size * 2.6).clamp(60.0, 86.0) : null;
