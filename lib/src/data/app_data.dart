@@ -511,6 +511,30 @@ class AppData extends ChangeNotifier {
       db['priorityViews'] = _cleanViews(p);
     }
     _history('${exists ? 'Removed from' : 'Added to'} $bucket', bucket, id);
+    // The date you wished for it, kept for good (history keeps only 500 changes).
+    if ((bucket == 'wishlist' || bucket == 'priority') && !exists) {
+      final w = Map<String, dynamic>.from(db['wishedAt'] as Map? ?? const {});
+      w[id] = DateTime.now().toUtc().toIso8601String();
+      db['wishedAt'] = w;
+    }
+    save();
+  }
+
+  /// When each skin was added to the wishlist (8.4), and your own edits of wish records.
+  Map<String, dynamic> get wishedAt => Map<String, dynamic>.from(db['wishedAt'] as Map? ?? const {});
+  Map<String, dynamic> get wishEdits => Map<String, dynamic>.from(db['wishEdits'] as Map? ?? const {});
+
+  /// Changes one wish record: any of wished / seen / bought (ISO dates, '' to clear) and status ('auto', 'waiting', 'seen', 'bought').
+  void editWish(String id, Map<String, dynamic> changes) {
+    final all = wishEdits;
+    final e = Map<String, dynamic>.from(all[id] as Map? ?? const {})..addAll(changes);
+    e.removeWhere((k, v) => v == null || (k == 'status' && v == 'auto'));
+    if (e.isEmpty) {
+      all.remove(id);
+    } else {
+      all[id] = e;
+    }
+    db['wishEdits'] = all;
     save();
   }
 
