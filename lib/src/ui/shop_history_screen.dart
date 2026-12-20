@@ -86,6 +86,8 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
   late final TabController tabs = TabController(length: 4, vsync: this, initialIndex: widget.initialTab)..addListener(() => setState(() {}));
   String tab = 'all'; // all · daily · accessories · bundles · night
   bool wishesOnly = false;
+  /// Wish records: only skins on your wishlist now (default all).
+  bool recordsNowOnly = false;
   String source = 'all'; // all · app · auto
   String query = '';
   bool bigRecords = true;
@@ -505,7 +507,21 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
   }
 
   Widget _records(BuildContext context, AppScope s, String puuid) {
-    final recs = wishRecords(s, puuid);
+    final all = wishRecords(s, puuid);
+    // Currently wished only, or every skin you ever wished for (8.3).
+    final now = {...s.data.wishlist, ...s.data.priority};
+    final recs = recordsNowOnly ? all.where((r) => now.contains(r.id)).toList() : all;
+    final switcher = CutTabs(
+      tabs: [('now', 'Wished now ${all.where((r) => now.contains(r.id)).length}'), ('all', 'All ${all.length}')],
+      value: recordsNowOnly ? 'now' : 'all',
+      onChanged: (v) => setState(() => recordsNowOnly = v == 'now'),
+    );
+    if (recs.isEmpty && all.isNotEmpty) {
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+        switcher,
+        const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('None of the skins you wished for is on your wishlist now.'))),
+      ]);
+    }
     if (recs.isEmpty) {
       return const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('Wish records start when you add a skin to your wishlist: VALOWISH then notes when it shows up in your store and when you buy it.')));
     }
@@ -517,6 +533,8 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
     final longest = [if (waits.isNotEmpty) waits.last, stillWaiting].fold<int>(0, (a, b) => a > b ? a : b);
     String d(num? v) => v == null ? '—' : '${v is double ? v.toStringAsFixed(1) : v}d';
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+      switcher,
+      const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         SizedBox(width: 160, child: StatTile(d(avg), 'AVG WAIT')),
         SizedBox(width: 160, child: StatTile('$bought', 'BOUGHT ($bought ${bought == 1 ? 'TIME' : 'TIMES'})')),

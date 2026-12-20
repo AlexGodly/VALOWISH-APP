@@ -238,6 +238,7 @@ class FriendRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap ?? () => openChat(context, f),
         onLongPress: () => friendMenu(context, f),
+        onSecondaryTap: () => friendMenu(context, f),
         child: body,
       ),
     );
@@ -592,6 +593,7 @@ class _InboxViewState extends State<InboxView> {
                   child: InkWell(
                     onTap: () => openChat(context, f),
                     onLongPress: () => friendMenu(context, f),
+                    onSecondaryTap: () => friendMenu(context, f),
                     child: Stack(children: [
                       if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.3, child: webImage(card.hero, fit: BoxFit.cover))),
                       Padding(

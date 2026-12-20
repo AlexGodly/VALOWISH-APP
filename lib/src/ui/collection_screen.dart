@@ -484,6 +484,7 @@ class _PriorityListState extends State<_PriorityList> {
           child: InkWell(
             onTap: picked.isNotEmpty ? () => setState(() => on ? picked.remove(ids[i]) : picked.add(ids[i])) : () => openSkin(context, ids[i]),
             onLongPress: () => setState(() => on ? picked.remove(ids[i]) : picked.add(ids[i])),
+            onSecondaryTap: () => setState(() => on ? picked.remove(ids[i]) : picked.add(ids[i])),
             child: RankRow(
               rank: i + 1,
               item: it,

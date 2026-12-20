@@ -93,6 +93,7 @@ class _AgentSelectGridState extends State<AgentSelectGrid> {
                     child: InkWell(
                       onTap: !has || widget.locked || busy.isNotEmpty ? null : () => _go(a.id, lock: false),
                       onLongPress: !has || widget.locked || busy.isNotEmpty ? null : () => _go(a.id, lock: true),
+                      onSecondaryTap: !has || widget.locked || busy.isNotEmpty ? null : () => _go(a.id, lock: true),
                       child: Padding(
                         padding: const EdgeInsets.all(6),
                         child: Column(children: [
