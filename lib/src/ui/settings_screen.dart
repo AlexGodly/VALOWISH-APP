@@ -186,16 +186,6 @@ class SettingsScreen extends StatelessWidget {
             ]),
             page([
               SettingsSection(id: 'store', title: 'DAILY STORE', icon: Icons.storefront, initiallyOpen: true, children: [
-                Panel(
-                  child: InfoSwitch(
-                    icon: Icons.history,
-                    title: 'Store History: show wishlisted skins never seen',
-                    info: 'In Store History → Stats, "Your wishlist in the shop" lists only wishlisted skins that have been in your store. On: it also lists the ones never seen (marked NEVER), like before.',
-                    value: StorePrefs.instance.on('history.wishNever'),
-                    onChanged: (v) => StorePrefs.instance.put('history.wishNever', v),
-                  ),
-                ),
-                const SizedBox(height: 10),
                   Panel(child: Column(children: [
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,

@@ -19,7 +19,9 @@ class Queues {
   /// Each queue's icon and banner (valorant-api, 8.2).
   final Map<String, String> _icons = {}, _banners = {}, _about = {};
 
-  String icon(String id) => _icons[id] ?? _icons[id.replaceFirst('console_', '')] ?? _icons['unrated'] ?? '';
+  String icon(String id) => _icons[id] ?? _icons[id.replaceFirst('console_', '')] ?? (Queues.core.contains(id.replaceFirst('console_', '')) ? kStandardIcon : '');
+
+  static const kStandardIcon = 'https://media.valorant-api.com/gamemodes/96bd3920-4f36-d026-2b28-c683eb0bcac5/displayicon.png';
   String banner(String id) => _banners[id] ?? _banners[id.replaceFirst('console_', '')] ?? '';
   String about(String id) => _about[id] ?? _about[id.replaceFirst('console_', '')] ?? '';
 
@@ -43,6 +45,13 @@ class Queues {
     try {
       final r = await http.get(Uri.parse('https://valorant-api.com/v1/gamemodes')).timeout(const Duration(seconds: 15));
       final modes = ((jsonDecode(r.body) as Map)['data'] as List? ?? const []).whereType<Map>().toList();
+      // Unrated, Competitive and Premier are the Standard mode in the game files.
+      final standard = modes.where((m) => '${m['displayName']}' == 'Standard').firstOrNull;
+      if (standard != null && '${standard['displayIcon'] ?? ''}'.startsWith('http')) {
+        for (final q in const ['unrated', 'competitive', 'premier', 'swiftplay']) {
+          _icons.putIfAbsent(q, () => '${standard['displayIcon']}');
+        }
+      }
       for (final e in _names.entries) {
         if (_icons.containsKey(e.key)) continue;
         final m = modes.where((m) => '${m['displayName']}'.toLowerCase() == e.value.toLowerCase() || e.value.toLowerCase().startsWith('${m['displayName']}'.toLowerCase())).firstOrNull;

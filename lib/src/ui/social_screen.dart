@@ -41,39 +41,56 @@ class _SocialScreenState extends State<SocialScreen> {
             ('friends', 'Friends', Icons.people_alt_outlined, 0),
             ('inbox', 'Inbox', Icons.forum_outlined, c.unreadTotal),
             ('requests', 'Requests', Icons.person_add_alt_1, c.requests.length),
-            ('mail', 'Riot Messages', Icons.mail_outline, 0),
-            ('valowish', 'VALOWISH', Icons.public, 0),
+            ('mail', 'Riot Mail', Icons.mail_outline, 0),
+            ('valowish', 'VALOWISH', null, 0),
           ];
           final needsRiot = tab != 'valowish';
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
             ScreenTitle('Social', eyebrow: 'friends · chat · messages'),
             const SizedBox(height: 8),
-            // Every section is visible at once (8.1): nothing hides off the edge.
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final t in tabs)
-                Material(
-                  color: tab == t.$1 ? VColors.red.withValues(alpha: 0.18) : VColors.panel,
-                  shape: cutShape(cut: 8, side: BorderSide(color: tab == t.$1 ? VColors.red : VColors.line)),
-                  child: InkWell(
-                    onTap: () => setState(() => tab = t.$1),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.red : VColors.muted),
-                        const SizedBox(width: 6),
-                        Text(t.$2.toUpperCase(), style: VText.b(12, weight: FontWeight.w800, color: tab == t.$1 ? VColors.text : VColors.muted)),
-                        if (t.$4 > 0)
-                          Container(
-                            margin: const EdgeInsets.only(left: 6),
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                            decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 3)),
-                            child: Text('${t.$4}', style: VText.b(10, weight: FontWeight.w800, color: Colors.white)),
-                          ),
-                      ]),
+            // Sub tabs (8.2.1): one bar, each section its own tab.
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line))),
+              child: Row(children: [
+                for (final t in tabs)
+                  Expanded(
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: cutShape(cut: 8),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => setState(() => tab = t.$1),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                          decoration: ShapeDecoration(color: tab == t.$1 ? VColors.red : Colors.transparent, shape: cutShape(cut: 8)),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Stack(clipBehavior: Clip.none, children: [
+                              t.$3 == null
+                                  // VALOWISH: its own mark.
+                                  ? Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: tab == t.$1 ? Colors.white : null)
+                                  : Icon(t.$3, size: 20, color: tab == t.$1 ? Colors.white : VColors.muted),
+                              if (t.$4 > 0)
+                                Positioned(
+                                  right: -10,
+                                  top: -6,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    decoration: ShapeDecoration(color: tab == t.$1 ? Colors.white : VColors.red, shape: cutShape(cut: 3)),
+                                    child: Text('${t.$4}', style: VText.b(9, weight: FontWeight.w800, color: tab == t.$1 ? VColors.red : Colors.white)),
+                                  ),
+                                ),
+                            ]),
+                            const SizedBox(height: 3),
+                            FittedBox(child: Text(t.$2.toUpperCase(), maxLines: 1, style: VText.d(12, weight: FontWeight.w800, color: tab == t.$1 ? Colors.white : VColors.muted))),
+                          ]),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-            ]),
+              ]),
+            ),
             const SizedBox(height: 12),
             if (needsRiot && !riot)
               const Panel(child: Muted('Switch to a signed-in Riot profile to see your friends, chats and Riot Messages.', size: 13))
