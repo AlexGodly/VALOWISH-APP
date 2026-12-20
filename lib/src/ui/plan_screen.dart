@@ -1992,7 +1992,7 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: InkWell(onTap: () => setState(() => period = x.$1), child: StatTile(_money(moneyOf(everything.where((t) => inPeriod(t, x.$1))), target), x.$2, color: period == x.$1 ? VColors.gold : null)),
+                  child: InkWell(onTap: () => setState(() => period = x.$1), child: StatTile(_money(moneyOf(everything.where((t) => inPeriod(t, x.$1))), target), x.$2, color: period == x.$1 ? VColors.gold : VColors.text)),
                 ),
               ),
           ]),
