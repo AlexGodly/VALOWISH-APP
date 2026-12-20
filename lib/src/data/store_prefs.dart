@@ -37,7 +37,6 @@ class StorePrefs extends ChangeNotifier {
     'risky.off': true,
     'live.autoDetect': true,
     'live.peakRank': true,
-    'history.wishNever': false,
     'live.peakRank401': false,
     'lines.all': false,
     'platform.console': false,

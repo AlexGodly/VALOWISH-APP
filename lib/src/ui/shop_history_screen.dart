@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../data/shop_history.dart';
-import '../data/store_prefs.dart';
 import '../platform/history_pdf.dart';
 import 'bundle_page.dart' show BundlePage, bundleContents;
 import 'cosmetics.dart';
@@ -735,6 +734,8 @@ class ShopStatsView extends StatefulWidget {
 }
 
 class _ShopStatsViewState extends State<ShopStatsView> {
+  /// Your wishlist in the shop: 'seen', 'never' or 'all'.
+  String wishView = 'seen';
   int period = 30; // days; 0 = all time
 
   @override
@@ -753,8 +754,10 @@ class _ShopStatsViewState extends State<ShopStatsView> {
         final seen = ShopHistory.instance.seen(widget.puuid, id);
         gaps.add((s.catalog.item(id), seen.last == null ? null : now.difference(DateTime.parse('${seen.last}T00:00:00Z')).inDays));
       }
-      // Never-seen ones only when asked (Settings → Daily Store).
-      if (!StorePrefs.instance.on('history.wishNever')) gaps.removeWhere((g) => g.$2 == null);
+      final seenCount = gaps.where((g) => g.$2 != null).length, neverCount = gaps.length - seenCount;
+      // Seen, never seen, or both (8.2.1): picked right on this page.
+      if (wishView == 'seen') gaps.removeWhere((g) => g.$2 == null);
+      if (wishView == 'never') gaps.removeWhere((g) => g.$2 != null);
       gaps.sort((a, b) => (b.$2 ?? 1 << 30).compareTo(a.$2 ?? 1 << 30));
       Widget bars(Map<String, int> m, Color Function(String) color) {
         if (m.isEmpty) return const Muted('Nothing recorded yet.');
@@ -819,11 +822,18 @@ class _ShopStatsViewState extends State<ShopStatsView> {
                 child: Text('${e.value}×', style: VText.d(16, color: VColors.gold)),
               )),
           ],
-          if (gaps.isNotEmpty) ...[
+          if (seenCount + neverCount > 0) ...[
             const SizedBox(height: 16),
             Text('YOUR WISHLIST IN THE SHOP', style: VText.d(18, weight: FontWeight.w900)),
             const Muted('Days since each wishlisted skin was last in your daily store.', size: 11),
+            const SizedBox(height: 8),
+            CutTabs(
+              tabs: [('seen', 'Seen $seenCount'), ('never', 'Never seen $neverCount'), ('all', 'Both ${seenCount + neverCount}')],
+              value: wishView,
+              onChanged: (v) => setState(() => wishView = v),
+            ),
             const SizedBox(height: 6),
+            if (gaps.isEmpty) Padding(padding: const EdgeInsets.all(12), child: Muted(wishView == 'never' ? 'Every wishlisted skin has been in your store.' : 'None of your wishlisted skins has been in your store yet.', size: 12)),
             for (final g in gaps.take(15))
               CosmeticRow(item: g.$1, onTap: () => openSkin(context, g.$1.id), trailing: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
