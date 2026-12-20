@@ -88,7 +88,7 @@ String _newId() {
 }
 
 /// Turn sharing on/off and pick sections; rebuilds what the link shows.
-void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newLink = false, String? account, bool? accountOn, bool? byName, List<String>? order}) {
+void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newLink = false, String? account, bool? accountOn, bool? byName, List<String>? order, bool? findable}) {
   final d = s.data;
   final sh = Map<String, dynamic>.from(shareOf(d));
   if (on != null) sh['on'] = on;
@@ -99,6 +99,7 @@ void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newL
   if (account != null && accountOn != null) sh['accounts'] = {...asMap(sh['accounts']), account: accountOn};
   if (byName != null) sh['byName'] = byName;
   if (order != null) sh['order'] = order;
+  if (findable != null) sh['findable'] = findable;
   // 6.0: no copy of your data for the link; the old one is removed.
   sh.remove('public');
   sh.remove('riot');

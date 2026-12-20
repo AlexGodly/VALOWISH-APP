@@ -414,6 +414,8 @@ class SettingsScreen extends StatelessWidget {
                             onSelected: (_) => StorePrefs.instance.put('ui.scale', o.$1),
                           ),
                       ]),
+                      const SizedBox(height: 8),
+                      const _ScaleSlider(),
                       const SizedBox(height: 14),
                       Text('LOADING SCREEN AT LAUNCH', style: VText.m(10, color: VColors.text)),
                       const SizedBox(height: 6),
@@ -796,4 +798,39 @@ class _KeepChatsState extends State<_KeepChats> {
                 },
         ),
       );
+}
+
+
+/// Any GUI scale from 60% to 150% (8.0). It applies when you let go, so the
+/// screen doesn't jump around while you drag.
+class _ScaleSlider extends StatefulWidget {
+  const _ScaleSlider();
+  @override
+  State<_ScaleSlider> createState() => _ScaleSliderState();
+}
+
+class _ScaleSliderState extends State<_ScaleSlider> {
+  double? drag;
+  @override
+  Widget build(BuildContext context) {
+    final v = drag ?? uiScaleValue().clamp(0.6, 1.5);
+    return Row(children: [
+      Text('${(v * 100).round()}%', style: VText.d(18, weight: FontWeight.w900)),
+      Expanded(
+        child: Slider(
+          value: v,
+          min: 0.6,
+          max: 1.5,
+          divisions: 18,
+          label: '${(v * 100).round()}%',
+          onChanged: (x) => setState(() => drag = x),
+          onChangeEnd: (x) {
+            StorePrefs.instance.put('ui.scale', x.toStringAsFixed(2));
+            setState(() => drag = null);
+          },
+        ),
+      ),
+      TextButton(onPressed: () => StorePrefs.instance.put('ui.scale', '1.0'), child: const Text('RESET')),
+    ]);
+  }
 }
