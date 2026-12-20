@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../data/shop_history.dart';
+import '../data/store_prefs.dart';
 import '../platform/history_pdf.dart';
+import 'bundle_page.dart' show BundlePage, bundleContents;
 import 'cosmetics.dart';
+import 'net_image.dart';
 import 'profiles.dart';
 import 'skin_page.dart';
 import 'theme.dart';
@@ -346,8 +349,8 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
             body,
           ]),
         );
-    Widget bundles(ShopDay day) => Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final b in day.bundles) ActionChip(label: Text(s.catalog.item(b).known ? s.catalog.item(b).name : 'Bundle'), onPressed: () => openSkin(context, b)),
+    Widget bundles(ShopDay day) => Column(children: [
+          for (final b in day.bundles) Padding(padding: const EdgeInsets.only(bottom: 10), child: HistoryBundleCard(id: b)),
         ]);
     final dayPart = <Widget>[
       Row(children: [
@@ -750,6 +753,8 @@ class _ShopStatsViewState extends State<ShopStatsView> {
         final seen = ShopHistory.instance.seen(widget.puuid, id);
         gaps.add((s.catalog.item(id), seen.last == null ? null : now.difference(DateTime.parse('${seen.last}T00:00:00Z')).inDays));
       }
+      // Never-seen ones only when asked (Settings → Daily Store).
+      if (!StorePrefs.instance.on('history.wishNever')) gaps.removeWhere((g) => g.$2 == null);
       gaps.sort((a, b) => (b.$2 ?? 1 << 30).compareTo(a.$2 ?? 1 << 30));
       Widget bars(Map<String, int> m, Color Function(String) color) {
         if (m.isEmpty) return const Muted('Nothing recorded yet.');
@@ -849,5 +854,81 @@ class _ShopStatsViewState extends State<ShopStatsView> {
           const Muted('Store rotations are random: these numbers describe your past stores, they don\'t predict the next one.', size: 11),
         ])));
     });
+  }
+}
+
+
+/// A bundle in Store History, shown like the Store's Bundles tab (8.2): the whole
+/// banner, its name and price, what you own, and every item with its price.
+class HistoryBundleCard extends StatelessWidget {
+  const HistoryBundleCard({super.key, required this.id});
+  final String id;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final item = s.catalog.item(id.startsWith('bundles:') ? id : 'bundles:$id');
+    final c = bundleContents(s, item);
+    final owned = c.lines.where((l) => s.data.owns(l.item.id)).length;
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BundlePage(id: item.id))),
+          child: AspectRatio(
+            aspectRatio: 1.78,
+            child: Stack(fit: StackFit.expand, children: [
+              if (item.icon.isNotEmpty) webImage(item.icon, fit: BoxFit.cover, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink()) else const ColoredBox(color: VColors.raised),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00080B10), Color(0xE6080B10)]))),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 10,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: Text(item.known ? item.name.toUpperCase() : 'BUNDLE', style: VText.d(24, weight: FontWeight.w900))),
+                  if (c.price != null) CurrencyAmount(Currency.vp, c.price!, size: 16, color: VColors.gold),
+                ]),
+              ),
+              if (c.lines.isNotEmpty)
+                Positioned(
+                  left: 12,
+                  top: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    color: const Color(0xCC080B10),
+                    child: Text('$owned/${c.lines.length} OWNED', style: VText.m(10, color: owned == c.lines.length ? VColors.green : VColors.text)),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        if (c.lines.isNotEmpty)
+          SizedBox(
+            height: 96,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.all(8),
+              itemCount: c.lines.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (context, i) {
+                final l = c.lines[i];
+                final mine = s.data.owns(l.item.id);
+                return InkWell(
+                  onTap: () => openSkin(context, l.item.id),
+                  child: Container(
+                    width: 120,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: mine ? VColors.green : VColors.line)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: Center(child: l.item.icon.isEmpty ? const SizedBox() : webImage(l.item.icon, fit: BoxFit.contain))),
+                      Text(l.item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w700)),
+                      Text(mine ? 'OWNED' : (l.included ? 'INCLUDED' : (l.price ?? l.basePrice) == null ? '' : '${l.price ?? l.basePrice} VP'), style: VText.m(8, color: mine ? VColors.green : VColors.gold)),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+      ]),
+    );
   }
 }

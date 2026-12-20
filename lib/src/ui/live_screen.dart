@@ -478,9 +478,14 @@ class _PlayerRow extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
           // The whole name, on two lines if it needs them (never cut off).
+          // The whole name on one line, as written (case kept): it shrinks to fit instead of being cut.
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(name.toUpperCase(), softWrap: true, style: VText.d(17, weight: FontWeight.w800, color: me ? VColors.red : VColors.text)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(name, maxLines: 1, softWrap: false, style: VText.b(16, weight: FontWeight.w800, color: me ? VColors.red : VColors.text)),
+            ),
           ),
           Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(sub, softWrap: true, style: VText.m(9.5))),
         ])),

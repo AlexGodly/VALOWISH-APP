@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xml/xml.dart';
 
 import '../data/queues.dart';
+import 'live_match.dart' show RiotLive;
 import 'riot_client.dart';
 
 class RiotFriend {
@@ -195,6 +196,7 @@ class RiotChat extends ChangeNotifier {
       connected = true;
       connecting = false;
       await _loadLocal();
+      await _loadCards();
       notifyListeners();
       final roster = await _iq('get', '<query xmlns="jabber:iq:riotgames:roster" last_state="true"/>');
       _roster(roster);
@@ -367,7 +369,7 @@ class RiotChat extends ChangeNotifier {
         friends.remove(puuid);
         continue;
       }
-      final f = friends.putIfAbsent(puuid, () => RiotFriend(puuid: puuid, jid: jid.isEmpty ? '$puuid@$_domain' : jid));
+      final f = friends.putIfAbsent(puuid, () => _withCard(RiotFriend(puuid: puuid, jid: jid.isEmpty ? '$puuid@$_domain' : jid)));
       final id = it.findElements('id').firstOrNull;
       f.name = id?.getAttribute('name') ?? it.getAttribute('name') ?? f.name;
       f.tag = id?.getAttribute('tagline') ?? f.tag;
@@ -421,6 +423,7 @@ class RiotChat extends ChangeNotifier {
         f.console = presenceField(f.valorant, 'isConsole') == true || RegExp(r'xbox|playstation|ps5|console').hasMatch(plat);
         if (f.card.isNotEmpty) f.lastCard = f.card;
         if (f.level > 0) f.lastLevel = f.level;
+        _rememberCard(f);
       } catch (_) {}
     } else {
       f.valorant = null;
@@ -520,6 +523,87 @@ class RiotChat extends ChangeNotifier {
     } catch (_) {
       return const {};
     }
+  }
+
+  // --- Friends' cards remembered on this device (8.2) ---------------------------
+  // Riot only says a friend's card and level while they're in VALORANT, so the
+  // last ones seen are kept: offline friends, friends in other games and chats
+  // still show their picture and banner.
+  static Map<String, List>? _cards;
+  Timer? _cardT;
+
+  Future<void> _loadCards() async {
+    if (_cards != null) return;
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString('friend_cards_v1');
+      _cards = raw == null ? {} : {for (final e in (jsonDecode(raw) as Map).entries) '${e.key}': e.value as List};
+    } catch (_) {
+      _cards = {};
+    }
+    for (final f in friends.values) {
+      _withCard(f);
+    }
+  }
+
+  RiotFriend _withCard(RiotFriend f) {
+    final c = _cards?[f.puuid];
+    if (c != null && c.length >= 2) {
+      if (f.lastCard.isEmpty) f.lastCard = '${c[0]}';
+      if (f.lastLevel == 0) f.lastLevel = (c[1] as num?)?.toInt() ?? 0;
+    }
+    return f;
+  }
+
+  void _rememberCard(RiotFriend f) {
+    if (f.lastCard.isEmpty) return;
+    final m = _cards ??= {};
+    final now = [f.lastCard, f.lastLevel];
+    final old = m[f.puuid];
+    if (old != null && old.length >= 2 && old[0] == now[0] && old[1] == now[1]) return;
+    m[f.puuid] = now;
+    _cardT?.cancel();
+    _cardT = Timer(const Duration(seconds: 3), () async {
+      try {
+        await (await SharedPreferences.getInstance()).setString('friend_cards_v1', jsonEncode(m));
+      } catch (_) {}
+    });
+  }
+
+  /// For friends never seen in VALORANT on this device: their card and level from
+  /// their latest match, one at a time and slowly (Riot rate-limits).
+  final Set<String> _asked = {};
+  final List<RiotFriend> _cardQueue = [];
+  bool _cardBusy = false;
+
+  void lookupCard(RiotFriend f) {
+    if (f.lastCard.isNotEmpty || f.card.isNotEmpty || !_asked.add(f.puuid)) return;
+    _cardQueue.add(f);
+    _pumpCards();
+  }
+
+  Future<void> _pumpCards() async {
+    if (_cardBusy) return;
+    _cardBusy = true;
+    while (_cardQueue.isNotEmpty) {
+      final f = _cardQueue.removeAt(0);
+      final c = _client, a = _acc;
+      if (c == null || a == null) break;
+      try {
+        final ids = await c.historyOf(a, f.puuid, count: 1);
+        if (ids.isNotEmpty) {
+          final m = await c.matchOrNull(a, ids.first);
+          final p = (m?['players'] as List? ?? const []).whereType<Map>().where((p) => '${p['subject']}' == f.puuid).firstOrNull;
+          if (p != null) {
+            f.lastCard = '${p['playerCard'] ?? ''}'.toLowerCase();
+            f.lastLevel = (p['accountLevel'] as num?)?.toInt() ?? f.lastLevel;
+            _rememberCard(f);
+            notifyListeners();
+          }
+        }
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 1600));
+    }
+    _cardBusy = false;
   }
 
   // --- Chats kept on this device (8.0) ---------------------------------------

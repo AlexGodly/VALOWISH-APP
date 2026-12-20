@@ -17,6 +17,16 @@ import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
 
+/// A Riot game's short badge and brand colours: (badge, accent, dark).
+(String, Color, Color) gameStyle(String game) => switch (game) {
+      'League of Legends' => ('LoL', const Color(0xFFC89B3C), const Color(0xFF091428)),
+      'Teamfight Tactics' => ('TFT', const Color(0xFFE8A33B), const Color(0xFF1A1435)),
+      'Legends of Runeterra' => ('LoR', const Color(0xFFD4A542), const Color(0xFF0D2B3E)),
+      '2XKO' => ('2XKO', const Color(0xFFFF3C5F), const Color(0xFF1A0B2E)),
+      'Wild Rift' => ('WR', const Color(0xFF39C0FF), const Color(0xFF0A1A2E)),
+      _ => (game.split(' ').where((w) => w.isNotEmpty).map((w) => w[0]).take(3).join().toUpperCase(), const Color(0xFF9AA3AD), const Color(0xFF151C24)),
+    };
+
 Color presenceColor(RiotFriend f) => !f.online
     ? VColors.dim
     : f.valorant == null
@@ -124,15 +134,28 @@ class FriendRow extends StatelessWidget {
     final f = friend;
     final cardId = f.card.isNotEmpty ? f.card : f.lastCard;
     final card = cardId.isEmpty ? null : s.catalog.item('playercards:$cardId');
+    if (cardId.isEmpty) RiotChat.instance.lookupCard(f);
     final level = f.level > 0 ? f.level : f.lastLevel;
     final unread = RiotChat.instance.unread[f.puuid] ?? 0;
+    final game = f.online && f.valorant == null && f.otherGame.isNotEmpty ? gameStyle(f.otherGame) : null;
     final body = SizedBox(
       height: 70,
       child: Stack(children: [
-        if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: f.online ? 0.32 : 0.15, child: webImage(card.hero, fit: BoxFit.cover))),
+        if (game != null) Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [game.$3, game.$2.withValues(alpha: 0.55)])))),
+        if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: game != null ? 0.18 : (f.online ? 0.32 : 0.15), child: webImage(card.hero, fit: BoxFit.cover))),
         Positioned.fill(
-          child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.96), VColors.panel.withValues(alpha: 0.5)]))),
+          child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.96), VColors.panel.withValues(alpha: game != null ? 0.2 : 0.5)]))),
         ),
+        if (game != null)
+          Positioned(
+            right: 8,
+            top: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(color: game.$3, border: Border.all(color: game.$2)),
+              child: Text(game.$1, style: VText.d(11, weight: FontWeight.w900, color: game.$2)),
+            ),
+          ),
         Positioned(left: 0, top: 0, bottom: 0, child: Container(width: 3, color: presenceColor(f))),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
@@ -146,11 +169,18 @@ class FriendRow extends StatelessWidget {
                     cut: 6,
                     child: card != null && card.known && card.small.isNotEmpty
                         ? Opacity(opacity: f.online ? 1 : 0.55, child: webImage(card.small, fit: BoxFit.cover))
-                        : Container(
-                            color: VColors.panel2,
-                            alignment: Alignment.center,
-                            child: Text(f.name.isEmpty ? '?' : f.name[0].toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-                          ),
+                        : game != null
+                            // The game's badge when we don't know their VALORANT card yet.
+                            ? Container(
+                                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [game.$2, game.$3])),
+                                alignment: Alignment.center,
+                                child: Text(game.$1, style: VText.d(14, weight: FontWeight.w900, color: Colors.white)),
+                              )
+                            : Container(
+                                color: VColors.panel2,
+                                alignment: Alignment.center,
+                                child: Text(f.name.isEmpty ? '?' : f.name[0].toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
+                              ),
                   ),
                 ),
                 if (level > 0)
@@ -497,6 +527,7 @@ class _InboxViewState extends State<InboxView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _connect(context);
+    AppScope.of(context).catalog.ensure('playercards');
   }
 
   String _when(BuildContext context, DateTime t) {
@@ -551,6 +582,7 @@ class _InboxViewState extends State<InboxView> {
               final shown = hit ?? last;
               final cardId = f.card.isNotEmpty ? f.card : f.lastCard;
               final card = cardId.isEmpty ? null : s.catalog.item('playercards:$cardId');
+              if (cardId.isEmpty) c.lookupCard(f);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Material(
@@ -561,7 +593,7 @@ class _InboxViewState extends State<InboxView> {
                     onTap: () => openChat(context, f),
                     onLongPress: () => friendMenu(context, f),
                     child: Stack(children: [
-                      if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.14, child: webImage(card.hero, fit: BoxFit.cover))),
+                      if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.3, child: webImage(card.hero, fit: BoxFit.cover))),
                       Padding(
                         padding: const EdgeInsets.all(10),
                         child: Row(children: [

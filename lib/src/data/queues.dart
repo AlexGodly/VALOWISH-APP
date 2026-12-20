@@ -16,17 +16,37 @@ class Queues {
     'dodgeball': 'Knockout', 'fortcollins': 'Retake', 'newmap': 'Summit', 'skirmish2v2': 'Skirmish: 2v2',
     'skirmishascension1v1': 'Skirmish: Ascension 1v1', 'skirmishascension2v2': 'Skirmish: Ascension 2v2', 'custom': 'Custom Game',
   };
-  bool _loading = false;
+  /// Each queue's icon and banner (valorant-api, 8.2).
+  final Map<String, String> _icons = {}, _banners = {}, _about = {};
 
-  Future<void> ensure() async {
-    if (_loading) return;
-    _loading = true;
+  String icon(String id) => _icons[id] ?? _icons[id.replaceFirst('console_', '')] ?? _icons['unrated'] ?? '';
+  String banner(String id) => _banners[id] ?? _banners[id.replaceFirst('console_', '')] ?? '';
+  String about(String id) => _about[id] ?? _about[id.replaceFirst('console_', '')] ?? '';
+
+  Future<void>? _load;
+  Future<void> ensure() => _load ??= _fetch();
+
+  Future<void> _fetch() async {
     try {
       final r = await http.get(Uri.parse('https://valorant-api.com/v1/gamemodes/queues')).timeout(const Duration(seconds: 15));
       for (final q in ((jsonDecode(r.body) as Map)['data'] as List? ?? const []).whereType<Map>()) {
         final id = '${q['queueId'] ?? ''}';
         final n = '${q['dropdownText'] ?? q['displayName'] ?? ''}';
         if (id.isNotEmpty && n.isNotEmpty) _names[id] = n;
+        if (id.isEmpty) continue;
+        if ('${q['displayIcon'] ?? ''}'.startsWith('http')) _icons[id] = '${q['displayIcon']}';
+        if ('${q['listViewIconTall'] ?? ''}'.startsWith('http')) _banners[id] = '${q['listViewIconTall']}';
+        if ('${q['description'] ?? ''}'.isNotEmpty && q['description'] != null) _about[id] = '${q['description']}';
+      }
+    } catch (_) {}
+    // Modes whose queue has no icon borrow their game mode's icon.
+    try {
+      final r = await http.get(Uri.parse('https://valorant-api.com/v1/gamemodes')).timeout(const Duration(seconds: 15));
+      final modes = ((jsonDecode(r.body) as Map)['data'] as List? ?? const []).whereType<Map>().toList();
+      for (final e in _names.entries) {
+        if (_icons.containsKey(e.key)) continue;
+        final m = modes.where((m) => '${m['displayName']}'.toLowerCase() == e.value.toLowerCase() || e.value.toLowerCase().startsWith('${m['displayName']}'.toLowerCase())).firstOrNull;
+        if (m != null && '${m['displayIcon'] ?? ''}'.startsWith('http')) _icons[e.key] = '${m['displayIcon']}';
       }
     } catch (_) {}
   }

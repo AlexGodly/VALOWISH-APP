@@ -377,7 +377,9 @@ class RiotAccountsScreen extends StatelessWidget {
               Panel(child: Text(
                 book.rotationKnown
                     ? 'Riot\'s price list: ${book.rotation.length} skins can show up in the daily store (read ${book.riotAt == null ? '' : _clock(book.riotAt!)}).'
-                    : book.lastError.isNotEmpty
+                    : book.lastError == 'removed' || book.lastError.contains('404')
+                        ? 'Riot no longer gives out its full price list (it was removed from the game\'s servers, for every app). Nothing is wrong with your account. VALOWISH still knows prices from every store it sees (yours and other VALOWISH players\'), Riot\'s standard prices for each edition, and the bundle price lists, so prices keep working.'
+                        : book.lastError.isNotEmpty
                         ? 'Riot\'s price list couldn\'t be read: ${book.lastError}'
                         : 'Riot\'s price list is read once a day with a signed-in account.',
                 style: VText.b(12),
