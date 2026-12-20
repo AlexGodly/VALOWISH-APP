@@ -10,9 +10,91 @@ import 'cosmetics.dart' show TagChip;
 import 'icons.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
+import 'skin_page.dart' show openSkin;
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
+
+/// One pass reward, resolved for showing (8.3): the best-quality art for its kind,
+/// the player card's three looks, a title's real text, and the item page it opens.
+class PassReward {
+  PassReward({required this.name, required this.kind, required this.art, this.itemId, this.small = '', this.wide = '', this.tall = '', this.anim = ''});
+  final String name, kind, art, small, wide, tall, anim;
+  final String? itemId;
+  bool get isTitle => kind == 'Player Title';
+  bool get isCard => kind == 'Player Card';
+}
+
+PassReward passReward(AppScope s, ContractLevel l, {String Function(String)? skinName, String Function(String)? skinIcon}) {
+  final n = s.content.reward(l.type, l.uuid, skinName: skinName, skinIcon: skinIcon);
+  final c = s.catalog;
+  switch (l.type) {
+    case 'EquippableSkinLevel':
+      final id = c.skinForLevel(l.uuid);
+      final it = id == null ? null : c.item(id);
+      // The full render is the sharpest picture of a skin.
+      final render = it == null || it.chromas.isEmpty ? '' : it.chromas.first.render;
+      return PassReward(name: it != null && it.known ? it.name : n.name, kind: 'Weapon Skin', art: render.isNotEmpty ? render : (n.icon.isNotEmpty ? n.icon : it?.icon ?? ''), itemId: id);
+    case 'EquippableCharmLevel':
+      final id = c.idForRiot('buddies', l.uuid);
+      final it = id == null ? null : c.item(id);
+      return PassReward(name: it != null && it.known ? it.name : n.name, kind: 'Gun Buddy', art: it != null && it.icon.isNotEmpty ? it.icon : n.icon, itemId: id);
+    case 'PlayerCard':
+      final it = c.item('playercards:${l.uuid.toLowerCase()}');
+      return PassReward(
+          name: it.known ? it.name : n.name, kind: 'Player Card', art: it.icon.isNotEmpty ? it.icon : n.icon, itemId: it.known ? it.id : null, small: it.small, wide: it.hero, tall: it.icon);
+    case 'Spray':
+      final it = c.item('sprays:${l.uuid.toLowerCase()}');
+      return PassReward(name: it.known ? it.name : n.name, kind: 'Spray', art: it.icon.isNotEmpty ? it.icon : n.icon, itemId: it.known ? it.id : null, anim: it.hero);
+    case 'Title':
+      final it = c.item('playertitles:${l.uuid.toLowerCase()}');
+      return PassReward(name: it.known ? it.name : n.name, kind: 'Player Title', art: '', itemId: it.known ? it.id : null);
+    case 'Currency':
+      // The large icon is the clean, sharp Radianite logo.
+      return PassReward(name: n.name, kind: 'Currency', art: 'https://media.valorant-api.com/currencies/${l.uuid.toLowerCase()}/largeicon.png', small: n.icon);
+    case 'Character':
+      return PassReward(name: n.name, kind: 'Agent', art: 'https://media.valorant-api.com/agents/${l.uuid.toLowerCase()}/fullportrait.png', small: n.icon);
+  }
+  return PassReward(name: n.name, kind: n.extra, art: n.icon);
+}
+
+/// A reward's picture: right fit for its kind, never cropped, with fallbacks.
+class PassArt extends StatelessWidget {
+  const PassArt(this.r, {super.key, this.big = false, this.view = 'card'});
+  final PassReward r;
+  final bool big;
+  /// For player cards: 'pfp', 'banner' or 'card'.
+  final String view;
+  @override
+  Widget build(BuildContext context) {
+    if (r.isTitle) {
+      return Center(
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: big ? 22 : 8, vertical: big ? 14 : 8),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF2B3644), Color(0xFF151C24)]),
+            border: Border.all(color: VColors.gold.withValues(alpha: 0.6)),
+          ),
+          child: Text(r.name.toUpperCase(), textAlign: TextAlign.center, maxLines: big ? 2 : 3, overflow: TextOverflow.ellipsis,
+              style: VText.d(big ? 30 : 15, weight: FontWeight.w900, color: VColors.gold)),
+        ),
+      );
+    }
+    var src = r.art;
+    if (r.isCard) src = view == 'pfp' ? (r.small.isNotEmpty ? r.small : r.art) : view == 'banner' ? (r.wide.isNotEmpty ? r.wide : r.art) : (r.tall.isNotEmpty ? r.tall : r.art);
+    if (src.isEmpty) return Center(child: Text(r.kind.toUpperCase(), style: VText.m(9, color: VColors.dim)));
+    final fallbacks = [if (r.small.isNotEmpty && r.small != src) r.small];
+    return webImage(src, fit: BoxFit.contain, fallbacks: fallbacks, filterQuality: FilterQuality.high, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+  }
+}
+
+Future<void> openPassReward(BuildContext context, PassReward r) async {
+  if (r.itemId == null) {
+    toast(context, '${r.kind}s have no page of their own.');
+    return;
+  }
+  await openSkin(context, r.itemId!);
+}
 
 /// Battle Pass level, rewards and missions from your Riot account.
 class BattlePassScreen extends StatelessWidget {
@@ -124,6 +206,8 @@ class _PassChaptersState extends State<_PassChapters> {
   late int chapter;
   /// The picked reward: premium level index, or a free reward index (negative: -1 - i).
   late int picked;
+  String cardView = 'card';
+  bool sprayAnim = false;
 
   @override
   void initState() {
@@ -151,52 +235,66 @@ class _PassChaptersState extends State<_PassChapters> {
     final free = [for (var i = 0; i < def.free.length; i++) if (def.free[i].chapter == chapter) i];
     final chapterDone = premium.isNotEmpty && level > premium.last;
     final epilogue = premium.isNotEmpty && def.levels[premium.first].epilogue;
-    Named nameOf(ContractLevel l) => s.content.reward(l.type, l.uuid, skinName: widget.skinName, skinIcon: widget.skinIcon);
+    for (final k in const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles']) {
+      s.catalog.ensure(k);
+    }
+    PassReward rewardOf(ContractLevel l) => passReward(s, l, skinName: widget.skinName, skinIcon: widget.skinIcon);
 
     final pickedLevel = picked >= 0 ? def.levels[picked] : def.free[-1 - picked];
-    final pickedName = nameOf(pickedLevel);
+    final pr = rewardOf(pickedLevel);
     final pickedDone = picked >= 0 ? picked < level : level > (premium.isEmpty ? 0 : premium.last);
     final chapterLabel = epilogue ? 'Epilogue' : 'Chapter ${chapter + 1}';
+    final width = MediaQuery.sizeOf(context).width;
+    final desk = width >= 840;
 
-    Widget tile(int index, ContractLevel l, {required bool isFree}) {
-      final n = nameOf(l);
+    Widget tile(int index, ContractLevel l, {required bool isFree, required double w}) {
+      final r = rewardOf(l);
       final key = isFree ? -1 - index : index;
       final done = isFree ? chapterDone : index < level;
       final current = !isFree && index == level;
       final sel = picked == key;
-      return Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: Column(children: [
-            InkWell(
+      return SizedBox(
+        width: w,
+        child: Column(children: [
+          Material(
+            color: done ? const Color(0x1458C7A7) : VColors.raised,
+            shape: cutShape(cut: 6, side: BorderSide(color: sel ? VColors.gold : current ? VColors.red : VColors.line, width: sel ? 2 : 1)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
               onTap: () => setState(() => picked = key),
-              child: AspectRatio(
-                aspectRatio: 0.92,
-                child: Container(
-                  decoration: ShapeDecoration(
-                    color: done ? const Color(0x1458C7A7) : VColors.raised,
-                    shape: cutShape(cut: 6, side: BorderSide(color: sel ? VColors.gold : current ? VColors.red : VColors.line, width: sel ? 2 : 1)),
-                  ),
-                  padding: const EdgeInsets.all(6),
-                  child: Stack(children: [
-                    Positioned.fill(
-                      child: n.icon.isEmpty
-                          ? Center(child: Text(n.extra.toUpperCase(), textAlign: TextAlign.center, style: VText.m(8, color: VColors.dim)))
-                          : webImage(n.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              // Hold (or right-click) opens the item's page.
+              onLongPress: () => openPassReward(context, r),
+              onSecondaryTap: () => openPassReward(context, r),
+              child: SizedBox(
+                height: w * (r.isCard ? 1.45 : 1.0),
+                child: Stack(children: [
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.all(r.isCard ? 0 : w * 0.08),
+                      child: r.isCard && r.tall.isNotEmpty ? webImage(r.tall, fit: BoxFit.cover, filterQuality: FilterQuality.high) : PassArt(r),
                     ),
-                    if (done) const Positioned(right: 0, top: 0, child: Icon(Icons.check_circle, size: 14, color: VColors.green)),
-                  ]),
-                ),
+                  ),
+                  if (done) const Positioned(right: 4, top: 4, child: Icon(Icons.check_circle, size: 16, color: VColors.green)),
+                ]),
               ),
             ),
-            const SizedBox(height: 4),
-            Text(isFree ? 'FREE' : 'LV ${index + 1}',
-                style: VText.d(13, color: sel ? VColors.gold : current ? VColors.red : VColors.muted, weight: FontWeight.w800)),
-          ]),
-        ),
+          ),
+          const SizedBox(height: 4),
+          Text(isFree ? 'FREE' : 'LV ${index + 1}', style: VText.d(13, color: sel ? VColors.gold : current ? VColors.red : VColors.muted, weight: FontWeight.w800)),
+          Text(r.kind.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(7)),
+        ]),
       );
     }
 
+    Widget track(List<int> idx, List<ContractLevel> src, {required bool isFree}) => LayoutBuilder(builder: (context, box) {
+          // Never huge on desktop: at most 170 px a reward, five to a row like the game.
+          final w = ((box.maxWidth - 4 * 8) / 5).clamp(56.0, 170.0);
+          return Wrap(spacing: 8, runSpacing: 10, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.start, children: [
+            for (final i in idx) tile(i, src[i], isFree: isFree, w: w),
+          ]);
+        });
+
+    final previewH = desk ? 230.0 : 170.0;
     return Panel(
       tint: VColors.red,
       padding: const EdgeInsets.all(16),
@@ -211,74 +309,95 @@ class _PassChaptersState extends State<_PassChapters> {
           Text('TOTAL ${fmt(totalXp)} XP', style: VText.m(10)),
         ]),
         const SizedBox(height: 14),
-        // Preview of the picked reward.
-        SizedBox(
-          height: 170,
-          child: pickedName.icon.isEmpty
-              ? Center(child: Text(pickedName.extra.toUpperCase(), style: VText.m(12, color: VColors.dim)))
-              : webImage(pickedName.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        // The picked reward, big, like the game's reward preview.
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: SizedBox(
+              height: pr.isCard && cardView == 'card' ? previewH * 1.25 : previewH,
+              child: pr.anim.isNotEmpty && sprayAnim ? webImage(pr.anim, fit: BoxFit.contain) : PassArt(pr, big: true, view: cardView),
+            ),
+          ),
         ),
+        if (pr.isCard)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Center(
+              child: SizedBox(
+                width: 330,
+                child: CutTabs(tabs: const [('pfp', 'Picture'), ('banner', 'Banner'), ('card', 'Card')], value: cardView, onChanged: (v) => setState(() => cardView = v)),
+              ),
+            ),
+          ),
+        if (pr.anim.isNotEmpty)
+          Center(child: TextButton.icon(onPressed: () => setState(() => sprayAnim = !sprayAnim), icon: Icon(sprayAnim ? Icons.image_outlined : Icons.play_circle_outline, size: 18), label: Text(sprayAnim ? 'STILL' : 'ANIMATED'))),
         const SizedBox(height: 8),
-        Text(pickedName.name, textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
+        Text(pr.name, textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
         Text(
           [
             picked >= 0 ? 'PREMIUM · LV ${picked + 1}' : 'FREE TRACK',
-            pickedName.extra.toUpperCase(),
+            pr.kind.toUpperCase(),
             if (pickedLevel.amount > 1) '× ${fmt(pickedLevel.amount)}',
             pickedDone ? 'UNLOCKED' : picked >= 0 ? 'LOCKED' : 'COMPLETE $chapterLabel TO UNLOCK'.toUpperCase(),
           ].join(' · '),
           textAlign: TextAlign.center,
           style: VText.m(10, color: pickedDone ? VColors.green : VColors.gold),
         ),
+        if (pr.itemId != null)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton.icon(onPressed: () => openPassReward(context, pr), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN PAGE')),
+            ),
+          ),
         const SizedBox(height: 16),
         Text(chapterLabel.toUpperCase(), textAlign: TextAlign.center, style: VText.d(20, color: VColors.gold, weight: FontWeight.w800)),
         const SizedBox(height: 8),
         // Chapter dots.
         SizedBox(
           height: 38,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: chapters,
-            separatorBuilder: (_, __) => const SizedBox(width: 6),
-            itemBuilder: (c, i) {
-              final sel = i == chapter;
-              final first = def.levels.indexWhere((l) => l.chapter == i);
-              final last = def.levels.lastIndexWhere((l) => l.chapter == i);
-              final done = last >= 0 && level > last;
-              final epi = first >= 0 && def.levels[first].epilogue;
-              return InkWell(
-                onTap: () => setState(() {
-                  chapter = i;
-                  picked = first < 0 ? picked : (level >= first && level <= last ? level : first);
-                }),
-                child: Container(
-                  width: 38,
-                  alignment: Alignment.center,
-                  decoration: sel
-                      ? ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: VColors.gold, width: 2)))
-                      : BoxDecoration(shape: BoxShape.circle, color: done ? const Color(0x2258C7A7) : null, border: Border.all(color: done ? VColors.green : VColors.line)),
-                  child: Text(epi ? 'E' : '${i + 1}', style: VText.d(15, color: sel ? VColors.gold : VColors.text, weight: FontWeight.w800)),
-                ),
-              );
-            },
+          child: Center(
+            child: ListView.separated(
+              shrinkWrap: true,
+              scrollDirection: Axis.horizontal,
+              itemCount: chapters,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (c, i) {
+                final sel = i == chapter;
+                final first = def.levels.indexWhere((l) => l.chapter == i);
+                final last = def.levels.lastIndexWhere((l) => l.chapter == i);
+                final done = last >= 0 && level > last;
+                final epi = first >= 0 && def.levels[first].epilogue;
+                return InkWell(
+                  onTap: () => setState(() {
+                    chapter = i;
+                    picked = first < 0 ? picked : (level >= first && level <= last ? level : first);
+                  }),
+                  child: Container(
+                    width: 38,
+                    alignment: Alignment.center,
+                    decoration: sel
+                        ? ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: VColors.gold, width: 2)))
+                        : BoxDecoration(shape: BoxShape.circle, color: done ? const Color(0x2258C7A7) : null, border: Border.all(color: done ? VColors.green : VColors.line)),
+                    child: Text(epi ? 'E' : '${i + 1}', style: VText.d(15, color: sel ? VColors.gold : VColors.text, weight: FontWeight.w800)),
+                  ),
+                );
+              },
+            ),
           ),
         ),
         const SizedBox(height: 14),
         Text('PREMIUM', style: VText.m(11, color: VColors.gold)),
         const SizedBox(height: 6),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final i in premium) tile(i, def.levels[i], isFree: false),
-          for (var k = premium.length; k < 5; k++) const Expanded(child: SizedBox.shrink()),
-        ]),
+        track(premium, def.levels, isFree: false),
         if (free.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('FREE TRACK', style: VText.m(11)),
           const SizedBox(height: 6),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final i in free) tile(i, def.free[i], isFree: true),
-            for (var k = free.length; k < 5; k++) const Expanded(child: SizedBox.shrink()),
-          ]),
+          track(free, def.free, isFree: true),
         ],
+        const SizedBox(height: 6),
+        const Center(child: Muted('Tap a reward to see it · hold or right-click to open its page', size: 10)),
       ]),
     );
   }
@@ -326,19 +445,13 @@ class _AllRewards extends StatelessWidget {
             for (var i = 0; i < def.levels.length; i++)
               Builder(builder: (context) {
                 final l = def.levels[i];
-                final n = s.content.reward(l.type, l.uuid, skinName: skinName, skinIcon: skinIcon);
+                final r = passReward(s, l, skinName: skinName, skinIcon: skinIcon);
                 final done = i < prog.level;
                 return ListTile(
-                  dense: true,
-                  leading: SizedBox(
-                    width: 44,
-                    height: 36,
-                    child: n.icon.isEmpty
-                        ? Center(child: Text('${i + 1}', style: VText.d(18, color: VColors.muted)))
-                        : webImage(n.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                  ),
-                  title: Text(n.name, style: VText.b(13, weight: FontWeight.w600, color: done ? VColors.muted : VColors.text)),
-                  subtitle: Text('LEVEL ${i + 1} · ${n.extra.toUpperCase()}${l.epilogue ? ' · EPILOGUE' : ''}', style: VText.m(10)),
+                  onTap: r.itemId == null ? null : () => openPassReward(context, r),
+                  leading: SizedBox(width: r.isTitle ? 90 : 64, height: r.isCard ? 64 : 44, child: r.isCard && r.tall.isNotEmpty ? webImage(r.tall, fit: BoxFit.contain) : PassArt(r)),
+                  title: Text(r.name, style: VText.b(13, weight: FontWeight.w700, color: done ? VColors.muted : VColors.text)),
+                  subtitle: Text('LEVEL ${i + 1} · ${r.kind.toUpperCase()}${l.epilogue ? ' · EPILOGUE' : ''}', style: VText.m(10)),
                   trailing: done ? const Icon(Icons.check_circle, color: VColors.green, size: 20) : Text('${fmt(l.xp)} XP', style: VText.m(10)),
                 );
               }),
@@ -836,11 +949,17 @@ class _RewardsScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text('ALL REWARDS', style: VText.d(22, weight: FontWeight.w900))),
         body: VBackground(
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-            _PassChapters(key: ValueKey(def.uuid), def: def, prog: prog, actName: actName, skinName: skinName, skinIcon: skinIcon),
-            const SizedBox(height: 18),
-            _AllRewards(def: def, prog: prog, skinName: skinName, skinIcon: skinIcon),
-          ]),
+          // Kept to a comfortable width on desktop, like the game's pass screen.
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+                _PassChapters(key: ValueKey(def.uuid), def: def, prog: prog, actName: actName, skinName: skinName, skinIcon: skinIcon),
+                const SizedBox(height: 18),
+                _AllRewards(def: def, prog: prog, skinName: skinName, skinIcon: skinIcon),
+              ]),
+            ),
+          ),
         ),
       );
 }
