@@ -76,7 +76,7 @@ class _SocialScreenState extends State<SocialScreen> {
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                           Stack(clipBehavior: Clip.none, children: [
                             t.$3 == null
-                                ? Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: tab == t.$1 ? Colors.white : null)
+                                ? Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: tab == t.$1 ? Colors.white : VColors.muted, colorBlendMode: BlendMode.srcIn)
                                 : Icon(t.$3, size: 20, color: tab == t.$1 ? Colors.white : VColors.muted),
                             if (t.$4 > 0)
                               Positioned(

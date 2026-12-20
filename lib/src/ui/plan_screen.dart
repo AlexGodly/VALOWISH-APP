@@ -1858,6 +1858,8 @@ class _MoneySpentTab extends StatefulWidget {
 
 class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
   String show = '';
+  /// Period (8.4): all, week, month, year, y:YYYY, ym:YYYY-MM. Sort: newest, oldest, amount.
+  String period = 'all', sort = 'newest', q = '';
 
   @override
   void initState() {
@@ -1919,8 +1921,35 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
     return Live(builder: (context, s) {
       final d = s.data;
       final cfg = CalcSettings.of(d);
-      final list = d.records('topups')..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
+      final everything = d.records('topups')..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
       final target = show.isEmpty ? cfg.currency : show;
+      final now = DateTime.now();
+      final weekStart = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+      bool inPeriod(Map t, String p) {
+        final dt = (DateTime.tryParse('${t['date']}') ?? DateTime(2000)).toLocal();
+        return switch (p) {
+          'week' => !dt.isBefore(weekStart),
+          'month' => dt.year == now.year && dt.month == now.month,
+          'year' => dt.year == now.year,
+          _ when p.startsWith('y:') => '${dt.year}' == p.substring(2),
+          _ when p.startsWith('ym:') => '${dt.year}-${dt.month.toString().padLeft(2, '0')}' == p.substring(3),
+          _ => true,
+        };
+      }
+
+      num moneyOf(Iterable<Map> l) {
+        num sum = 0;
+        for (final t in l) {
+          final x = rates == null ? null : Rates.convert(rates!, (t['amount'] as num?) ?? 0, '${t['currency']}', target);
+          sum += x ?? 0;
+        }
+        return sum;
+      }
+
+      final list = everything.where((t) => inPeriod(t, period) && (q.isEmpty || '${t['where']} ${t['currency']} ${t['amount']} ${t['vp']}'.toLowerCase().contains(q.toLowerCase()))).toList();
+      if (sort == 'oldest') list.sort((a, b) => '${a['date']}'.compareTo('${b['date']}'));
+      if (sort == 'amount') list.sort((a, b) => (Rates.convert(rates ?? const {'USD': 1}, (b['amount'] as num?) ?? 0, '${b['currency']}', target) ?? 0).compareTo(Rates.convert(rates ?? const {'USD': 1}, (a['amount'] as num?) ?? 0, '${a['currency']}', target) ?? 0));
+      final years = {for (final t in everything) (DateTime.tryParse('${t['date']}') ?? DateTime(2000)).toLocal().year}.toList()..sort((a, b) => b.compareTo(a));
       final perCur = <String, num>{};
       num vp = 0, converted = 0;
       var missing = false;
@@ -1941,7 +1970,7 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Muted('REAL MONEY SPENT ON VP', size: 10),
             Text(rates == null ? '…' : _money(converted, target), style: VText.d(34, color: VColors.gold, weight: FontWeight.w900)),
-            Muted('${fmt(vp)} VP from ${list.length} top-up${list.length == 1 ? '' : 's'}'
+            Muted('${period == 'all' ? '' : 'In this period · '}${fmt(vp)} VP from ${list.length} top-up${list.length == 1 ? '' : 's'}'
                 '${vp > 0 && rates != null ? ' · ${(converted / vp * 1000).toStringAsFixed(2)} $target per 1,000 VP' : ''}'
                 '${missing ? ' · some currencies could not be converted' : ''}', size: 11),
             const SizedBox(height: 6),
@@ -1955,6 +1984,48 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
             ],
           ]),
         ),
+        const SizedBox(height: 8),
+        // Spent in total, this year, this month and this week.
+        if (rates != null)
+          Row(children: [
+            for (final x in [('all', 'TOTAL'), ('year', 'THIS YEAR'), ('month', 'THIS MONTH'), ('week', 'THIS WEEK')])
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: InkWell(onTap: () => setState(() => period = x.$1), child: StatTile(_money(moneyOf(everything.where((t) => inPeriod(t, x.$1))), target), x.$2, color: period == x.$1 ? VColors.gold : VColors.text)),
+                ),
+              ),
+          ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final p in [('all', 'All time'), ('week', 'This week'), ('month', 'This month'), ('year', 'This year'), for (final y in years) ('y:$y', '$y')])
+            ChoiceChip(label: Text(p.$2), selected: period == p.$1 || (p.$1.startsWith('y:') && period.startsWith('ym:${p.$1.substring(2)}')), onSelected: (_) => setState(() => period = p.$1)),
+        ]),
+        if (period.startsWith('y:') || period.startsWith('ym:'))
+          Builder(builder: (context) {
+            final y = period.startsWith('y:') ? period.substring(2) : period.substring(3, 7);
+            final months = {for (final t in everything) if ('${(DateTime.tryParse('${t['date']}') ?? DateTime(2000)).toLocal().year}' == y) (DateTime.tryParse('${t['date']}') ?? DateTime(2000)).toLocal().month}.toList()..sort();
+            const short = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(spacing: 6, runSpacing: 6, children: [
+                ChoiceChip(label: Text('Whole $y'), selected: period == 'y:$y', onSelected: (_) => setState(() => period = 'y:$y')),
+                for (final m in months)
+                  ChoiceChip(label: Text(short[m - 1]), selected: period == 'ym:$y-${m.toString().padLeft(2, '0')}', onSelected: (_) => setState(() => period = 'ym:$y-${m.toString().padLeft(2, '0')}')),
+              ]),
+            );
+          }),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search top-ups (store, currency…)', isDense: true), onChanged: (v) => setState(() => q = v.trim()))),
+          const SizedBox(width: 8),
+          DropdownButton<String>(
+            value: sort,
+            items: const [DropdownMenuItem(value: 'newest', child: Text('Newest')), DropdownMenuItem(value: 'oldest', child: Text('Oldest')), DropdownMenuItem(value: 'amount', child: Text('Amount'))],
+            onChanged: (v) => setState(() => sort = v ?? 'newest'),
+          ),
+        ]),
+        const SizedBox(height: 10),
         if (rates != null) ..._accounts(d, target),
         const SizedBox(height: 10),
         // The button first, then the switch between your top-ups (money in) and your purchases (in money).
@@ -1972,8 +2043,9 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
         const Muted('Rates: open.er-api.com, refreshed daily. Saved to your VALOWISH account, so the website shows the same.', size: 11),
         const SizedBox(height: 8),
         if (spentView == 'purchases') ...[
-          if (rates != null && vp > 0 && converted > 0)
-            ..._purchaseValues(s, d, converted / vp, target)
+          if (rates != null && everything.fold<num>(0, (a, t) => a + ((t['vp'] as num?) ?? 0)) > 0)
+            // Valued at your all-time average price per VP; the period picks which purchases.
+            ..._purchaseValues(s, d, moneyOf(everything) / everything.fold<num>(0, (a, t) => a + ((t['vp'] as num?) ?? 0)), target, (p) => inPeriod(p, period))
           else
             const Muted('Log your top-ups first: your purchases are valued at your average price per VP.'),
         ] else ...[
@@ -2038,12 +2110,12 @@ mixin _SpentExtras on State<_MoneySpentTab> {
   }
 
   /// What each recorded purchase cost in real money, at your average price per VP.
-  List<Widget> _purchaseValues(AppScope s, AppData d, num perVp, String target) {
+  List<Widget> _purchaseValues(AppScope s, AppData d, num perVp, String target, bool Function(Map) keep) {
     final detected = d.isRiotProfile ? s.riot.detectedFor(d.profileId) : const <Map<String, dynamic>>[];
     final seen = <String>{};
     final list = [
       for (final p in [...d.purchases, ...detected])
-        if ((p['price'] as num? ?? 0) > 0 && ('${p['currency'] ?? 'VP'}' == 'VP') && seen.add('${p['itemId']}')) p,
+        if ((p['price'] as num? ?? 0) > 0 && ('${p['currency'] ?? 'VP'}' == 'VP') && keep(p) && seen.add('${p['itemId']}')) p,
     ]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
     if (list.isEmpty) return const [];
     final total = list.fold<num>(0, (a, p) => a + (p['price'] as num));

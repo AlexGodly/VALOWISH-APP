@@ -208,6 +208,7 @@ class _PassChaptersState extends State<_PassChapters> {
   late int picked;
   String cardView = 'card';
   bool sprayAnim = false;
+  int variant = 0;
 
   @override
   void initState() {
@@ -261,17 +262,21 @@ class _PassChaptersState extends State<_PassChapters> {
             shape: cutShape(cut: 6, side: BorderSide(color: sel ? VColors.gold : current ? VColors.red : VColors.line, width: sel ? 2 : 1)),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => setState(() => picked = key),
+              onTap: () => setState(() {
+                picked = key;
+                variant = 0;
+              }),
               // Hold (or right-click) opens the item's page.
               onLongPress: () => openPassReward(context, r),
               onSecondaryTap: () => openPassReward(context, r),
               child: SizedBox(
-                height: w * (r.isCard ? 1.45 : 1.0),
+                height: w,
                 child: Stack(children: [
                   Positioned.fill(
                     child: Padding(
                       padding: EdgeInsets.all(r.isCard ? 0 : w * 0.08),
-                      child: r.isCard && r.tall.isNotEmpty ? webImage(r.tall, fit: BoxFit.cover, filterQuality: FilterQuality.high) : PassArt(r),
+                      // Cards are square like the rest: their picture art.
+                      child: r.isCard && r.small.isNotEmpty ? webImage(r.small, fit: BoxFit.cover, filterQuality: FilterQuality.high) : PassArt(r),
                     ),
                   ),
                   if (done) const Positioned(right: 4, top: 4, child: Icon(Icons.check_circle, size: 16, color: VColors.green)),
@@ -286,15 +291,33 @@ class _PassChaptersState extends State<_PassChapters> {
       );
     }
 
-    Widget track(List<int> idx, List<ContractLevel> src, {required bool isFree}) => LayoutBuilder(builder: (context, box) {
-          // Never huge on desktop: at most 170 px a reward, five to a row like the game.
-          final w = ((box.maxWidth - 4 * 8) / 5).clamp(56.0, 170.0);
-          return Wrap(spacing: 8, runSpacing: 10, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.start, children: [
-            for (final i in idx) tile(i, src[i], isFree: isFree, w: w),
+    // Premium and free on one line, like the game: premium first, then the free track.
+    Widget tracks() => LayoutBuilder(builder: (context, box) {
+          final n = premium.length + free.length;
+          const gap = 8.0, split = 24.0;
+          final fit = (box.maxWidth - (n - 1) * gap - (free.isEmpty ? 0 : split)) / (n == 0 ? 1 : n);
+          final w = fit.clamp(84.0, 150.0);
+          Widget group(String label, Color color, List<Widget> tiles) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(label, style: VText.m(11, color: color)),
+                const SizedBox(height: 6),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  for (final (k, tw) in tiles.indexed) Padding(padding: EdgeInsets.only(left: k == 0 ? 0 : gap), child: tw),
+                ]),
+              ]);
+          final row = Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            group('PREMIUM', VColors.gold, [for (final i in premium) tile(i, def.levels[i], isFree: false, w: w)]),
+            if (free.isNotEmpty) ...[
+              Container(width: 1, height: w + 40, margin: const EdgeInsets.symmetric(horizontal: (split - 1) / 2), color: VColors.line),
+              group('FREE TRACK', VColors.muted, [for (final i in free) tile(i, def.free[i], isFree: true, w: w)]),
+            ],
           ]);
+          // Narrow screens: the line scrolls sideways instead of shrinking the rewards.
+          return fit < 84 ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: row) : Center(child: row);
         });
 
     final previewH = desk ? 230.0 : 170.0;
+    final chromas = pr.kind == 'Weapon Skin' && pr.itemId != null ? s.catalog.item(pr.itemId!).chromas : const [];
+    if (variant >= chromas.length) variant = 0;
     return Panel(
       tint: VColors.red,
       padding: const EdgeInsets.all(16),
@@ -315,7 +338,11 @@ class _PassChaptersState extends State<_PassChapters> {
             constraints: const BoxConstraints(maxWidth: 720),
             child: SizedBox(
               height: pr.isCard && cardView == 'card' ? previewH * 1.25 : previewH,
-              child: pr.anim.isNotEmpty && sprayAnim ? webImage(pr.anim, fit: BoxFit.contain) : PassArt(pr, big: true, view: cardView),
+              child: pr.anim.isNotEmpty && sprayAnim
+                  ? webImage(pr.anim, fit: BoxFit.contain)
+                  : chromas.length > 1 && variant > 0 && chromas[variant].render.isNotEmpty
+                      ? webImage(chromas[variant].render, fit: BoxFit.contain, filterQuality: FilterQuality.high)
+                      : PassArt(pr, big: true, view: cardView),
             ),
           ),
         ),
@@ -328,6 +355,32 @@ class _PassChaptersState extends State<_PassChapters> {
                 child: CutTabs(tabs: const [('pfp', 'Picture'), ('banner', 'Banner'), ('card', 'Card')], value: cardView, onChanged: (v) => setState(() => cardView = v)),
               ),
             ),
+          ),
+        // A skin's variants (chromas): tap one to see it.
+        if (chromas.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+              for (final (i, ch) in chromas.indexed)
+                Tooltip(
+                  message: ch.name,
+                  child: InkWell(
+                    onTap: () => setState(() => variant = i),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(border: Border.all(color: variant == i ? VColors.gold : VColors.line, width: variant == i ? 2 : 1)),
+                      child: ch.swatch.isEmpty ? Center(child: Text('${i + 1}', style: VText.d(14))) : webImage(ch.swatch, fit: BoxFit.cover),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        if (chromas.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(variant == 0 ? 'BASE · ${chromas.length - 1} VARIANT${chromas.length == 2 ? '' : 'S'}' : 'VARIANT $variant · ${chromas[variant].name}'.toUpperCase(), textAlign: TextAlign.center, style: VText.m(9, color: VColors.gold)),
           ),
         if (pr.anim.isNotEmpty)
           Center(child: TextButton.icon(onPressed: () => setState(() => sprayAnim = !sprayAnim), icon: Icon(sprayAnim ? Icons.image_outlined : Icons.play_circle_outline, size: 18), label: Text(sprayAnim ? 'STILL' : 'ANIMATED'))),
@@ -387,15 +440,7 @@ class _PassChaptersState extends State<_PassChapters> {
           ),
         ),
         const SizedBox(height: 14),
-        Text('PREMIUM', style: VText.m(11, color: VColors.gold)),
-        const SizedBox(height: 6),
-        track(premium, def.levels, isFree: false),
-        if (free.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text('FREE TRACK', style: VText.m(11)),
-          const SizedBox(height: 6),
-          track(free, def.free, isFree: true),
-        ],
+        tracks(),
         const SizedBox(height: 6),
         const Center(child: Muted('Tap a reward to see it · hold or right-click to open its page', size: 10)),
       ]),

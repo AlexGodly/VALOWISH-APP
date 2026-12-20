@@ -188,6 +188,11 @@ const kPurchaseStores = [
   ('other', 'OTHER', Icons.more_horiz, VColors.muted),
 ];
 
+const kMonthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/// Monday 00:00 of this week (local time).
+DateTime startOfWeek(DateTime now) => DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+
 /// Purchase history: Profile → Purchases and Store → Purchases.
 class PurchasesView extends StatefulWidget {
   const PurchasesView({super.key, this.initialStore = 'all'});
@@ -242,6 +247,8 @@ class _PurchasesViewState extends State<PurchasesView> {
       if (period == '30' && now.difference(dt).inDays > 30) return false;
       if (period == 'year' && dt.year != now.year) return false;
       if (period.startsWith('y:') && '${dt.year}' != period.substring(2)) return false;
+      if (period == 'week' && dt.isBefore(startOfWeek(now))) return false;
+      if (period.startsWith('ym:') && '${dt.year}-${dt.month.toString().padLeft(2, '0')}' != period.substring(3)) return false;
       if (query.isNotEmpty && !'${x.r['name'] ?? it.name} ${it.weapon}'.toLowerCase().contains(query)) return false;
       return true;
     }).toList();
@@ -454,9 +461,20 @@ class _PurchasesViewState extends State<PurchasesView> {
         const SizedBox(height: 8),
         // Periods wrap on their own lines; the sort sits on its own row so it never covers them.
         Wrap(children: [
-          for (final p in [('all', 'All time'), ('month', 'This month'), ('30', 'Last 30 days'), ('year', 'This year'), for (final y in years.skip(1)) ('y:$y', '$y')])
-            chip(p.$2, period == p.$1, () => period = p.$1),
+          for (final p in [('all', 'All time'), ('week', 'This week'), ('month', 'This month'), ('30', 'Last 30 days'), ('year', 'This year'), for (final y in years) ('y:$y', '$y')])
+            chip(p.$2, period == p.$1 || (p.$1.startsWith('y:') && period.startsWith('ym:${p.$1.substring(2)}')), () => period = p.$1),
         ]),
+        // A year picked: its months (only months with purchases).
+        if (period.startsWith('y:') || period.startsWith('ym:'))
+          Builder(builder: (context) {
+            final y = period.startsWith('y:') ? period.substring(2) : period.substring(3, 7);
+            final months = {for (final x in rows) if ('${x.date.toLocal().year}' == y) x.date.toLocal().month}.toList()..sort();
+            return Wrap(children: [
+              Padding(padding: const EdgeInsets.only(right: 6, top: 8), child: Text('$y ·', style: VText.m(10))),
+              chip('Whole year', period == 'y:$y', () => period = 'y:$y'),
+              for (final m in months) chip(kMonthShort[m - 1], period == 'ym:$y-${m.toString().padLeft(2, '0')}', () => period = 'ym:$y-${m.toString().padLeft(2, '0')}'),
+            ]);
+          }),
         Row(children: [
           Text('SORT', style: VText.m(10)),
           const SizedBox(width: 6),

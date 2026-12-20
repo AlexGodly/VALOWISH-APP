@@ -131,7 +131,7 @@ class _Tab extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: selected ? 10 : 9),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (entry.asset != null)
-                Image.asset(entry.asset!, width: sub ? 18 : 21, height: sub ? 18 : 21, opacity: AlwaysStoppedAnimation(selected ? 1 : 0.6))
+                Image.asset(entry.asset!, width: sub ? 18 : 21, height: sub ? 18 : 21, color: selected ? color : entry.action ? VColors.text : VColors.muted, colorBlendMode: BlendMode.srcIn)
               else
                 Icon(entry.icon, size: sub ? 18 : 21, color: selected ? color : entry.action ? VColors.text : VColors.muted),
               // Only the open tab spells its name out; the rest are icons.
