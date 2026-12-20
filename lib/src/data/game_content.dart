@@ -152,8 +152,40 @@ class GameContent extends ChangeNotifier {
   /// Every battle pass and event pass (for labels, filters and Discover).
   Future<void> ensurePasses() => Future.wait([
         _ensureContracts(),
+        _ensureStarts(),
         _named2('agents', 'agents?isPlayableCharacter=true', (x) => {'${x['uuid']}': ['${x['displayName']}', '${x['displayIconSmall'] ?? x['displayIcon'] ?? ''}']}),
       ]);
+
+  /// When each act and event started (uuid → ISO date): passes sort newest first (8.0).
+  Map<String, String> starts = {};
+  Future<void> _ensureStarts() async {
+    if (starts.isNotEmpty || !_loading.add('starts')) return;
+    try {
+      final out = <String, String>{};
+      for (final path in const ['seasons', 'events']) {
+        final d = await _cached('starts_$path', path, (d) => [for (final x in (d as List).whereType<Map>()) [x['uuid'], x['startTime']]]);
+        if (d is List) {
+          for (final x in d.whereType<List>()) {
+            out['${x[0]}'.toLowerCase()] = '${x[1] ?? ''}';
+          }
+        }
+      }
+      starts = out;
+    } catch (_) {}
+    _loading.remove('starts');
+  }
+
+  /// Battle and event passes, the latest first.
+  List<ContractDef> passesNewestFirst(List<ContractDef> passes) {
+    final l = [...passes];
+    final idx = {for (final (i, p) in passes.indexed) p.uuid: i};
+    l.sort((a, b) {
+      final sa = starts[a.relationUuid.toLowerCase()] ?? '', sb = starts[b.relationUuid.toLowerCase()] ?? '';
+      if (sa.isNotEmpty && sb.isNotEmpty && sa != sb) return sb.compareTo(sa);
+      return (idx[b.uuid] ?? 0) - (idx[a.uuid] ?? 0);
+    });
+    return l;
+  }
 
   Future<void> _ensureContracts() async {
     if (contracts.isNotEmpty || !_loading.add('contracts')) return;

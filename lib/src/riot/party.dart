@@ -145,6 +145,7 @@ class PartyApi {
     final out = <String, Map<String, Map>>{};
     if (j is! Map) return out;
     const skinSocket = 'bcef87d6-209b-46c6-8b19-fbe40bd95abc', buddySocket = '77258665-71d1-4623-bc72-44db9bd5b3b3';
+    const chromaSocket = '3ad1b2b2-acdb-4524-852f-954a76ddae0a', levelSocket = 'e7c63390-eda7-46e0-bb7a-a6abdacd2433';
     for (final l in (j['Loadouts'] as List? ?? const []).whereType<Map>()) {
       final who = '${(l['Loadout'] as Map?)?['Subject'] ?? ''}';
       final items = ((l['Loadout'] as Map?)?['Items'] as Map?) ?? const {};
@@ -154,6 +155,9 @@ class PartyApi {
         guns['${e.key}'.toLowerCase()] = {
           'skin': '${((sockets[skinSocket] as Map?)?['Item'] as Map?)?['ID'] ?? ''}',
           if (sockets[buddySocket] != null) 'buddy': '${((sockets[buddySocket] as Map?)?['Item'] as Map?)?['ID'] ?? ''}',
+          // The variant (chroma) and upgrade level they use.
+          if (sockets[chromaSocket] != null) 'chroma': '${((sockets[chromaSocket] as Map?)?['Item'] as Map?)?['ID'] ?? ''}'.toLowerCase(),
+          if (sockets[levelSocket] != null) 'level': '${((sockets[levelSocket] as Map?)?['Item'] as Map?)?['ID'] ?? ''}'.toLowerCase(),
         };
       }
       if (who.isNotEmpty) out[who] = guns;

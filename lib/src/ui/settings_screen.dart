@@ -25,6 +25,7 @@ import 'server_status_screen.dart';
 import 'bundle_editor.dart';
 import 'backup_screen.dart';
 import 'live_agents.dart' show InstalockerSettings;
+import '../riot/riot_chat.dart';
 import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
@@ -371,6 +372,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                   ]))),
               ]),
+              SettingsSection(id: 'social', title: 'FRIENDS & CHAT', icon: Icons.forum_outlined, initiallyOpen: false, children: const [_KeepChats()]),
               SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       InfoSwitch(
@@ -412,6 +414,8 @@ class SettingsScreen extends StatelessWidget {
                             onSelected: (_) => StorePrefs.instance.put('ui.scale', o.$1),
                           ),
                       ]),
+                      const SizedBox(height: 8),
+                      const _ScaleSlider(),
                       const SizedBox(height: 14),
                       Text('LOADING SCREEN AT LAUNCH', style: VText.m(10, color: VColors.text)),
                       const SizedBox(height: 6),
@@ -760,4 +764,73 @@ String _clockOf(DateTime t) {
   final now = DateTime.now();
   final today = t.year == now.year && t.month == now.month && t.day == now.day;
   return '${today ? 'today' : '${t.day}/${t.month}'} ${two(t.hour)}:${two(t.minute)}';
+}
+
+
+/// Keep Riot chats on this device (8.0).
+class _KeepChats extends StatefulWidget {
+  const _KeepChats();
+  @override
+  State<_KeepChats> createState() => _KeepChatsState();
+}
+
+class _KeepChatsState extends State<_KeepChats> {
+  bool? on;
+  @override
+  void initState() {
+    super.initState();
+    RiotChat.keepChats().then((v) => mounted ? setState(() => on = v) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        child: InfoSwitch(
+          icon: Icons.save_outlined,
+          title: 'Keep chats on this device',
+          info: 'Your Riot conversations stay in Inbox after you close the app, saved only on this device (never in the cloud), up to 500 messages per chat. Off: only what Riot still has shows up, and the saved chats are deleted from this device.',
+          value: on ?? true,
+          onChanged: on == null
+              ? null
+              : (v) async {
+                  if (!v && !await confirm(context, title: 'DELETE SAVED CHATS?', message: 'Turning this off deletes the chats saved on this device.', ok: 'TURN OFF', danger: true)) return;
+                  await RiotChat.instance.setKeepChats(v);
+                  if (mounted) setState(() => on = v);
+                },
+        ),
+      );
+}
+
+
+/// Any GUI scale from 60% to 150% (8.0). It applies when you let go, so the
+/// screen doesn't jump around while you drag.
+class _ScaleSlider extends StatefulWidget {
+  const _ScaleSlider();
+  @override
+  State<_ScaleSlider> createState() => _ScaleSliderState();
+}
+
+class _ScaleSliderState extends State<_ScaleSlider> {
+  double? drag;
+  @override
+  Widget build(BuildContext context) {
+    final v = drag ?? uiScaleValue().clamp(0.6, 1.5);
+    return Row(children: [
+      Text('${(v * 100).round()}%', style: VText.d(18, weight: FontWeight.w900)),
+      Expanded(
+        child: Slider(
+          value: v,
+          min: 0.6,
+          max: 1.5,
+          divisions: 18,
+          label: '${(v * 100).round()}%',
+          onChanged: (x) => setState(() => drag = x),
+          onChangeEnd: (x) {
+            StorePrefs.instance.put('ui.scale', x.toStringAsFixed(2));
+            setState(() => drag = null);
+          },
+        ),
+      ),
+      TextButton(onPressed: () => StorePrefs.instance.put('ui.scale', '1.0'), child: const Text('RESET')),
+    ]);
+  }
 }

@@ -518,6 +518,13 @@ String _monthName(DateTime d) {
   return '${m[d.month - 1]} ${d.year}';
 }
 
+bool _passesAsked = false;
+void _loadPasses(AppScope s) {
+  if (_passesAsked) return;
+  _passesAsked = true;
+  s.content.ensurePasses().then((_) => PassBook.instance.set(s.content.contracts, s.catalog, agents: s.content.agentNames));
+}
+
 class _PurchaseRow extends StatelessWidget {
   const _PurchaseRow({required this.r, required this.fromRiot, required this.date});
   final Map<String, dynamic> r;
@@ -531,17 +538,52 @@ class _PurchaseRow extends StatelessWidget {
     final price = r['price'] as num?;
     final st = kPurchaseStores.firstWhere((k) => k.$1 == purchaseStoreOf(r, it), orElse: () => kPurchaseStores.last);
     final bp = '${r['itemId']}'.startsWith('battlepass:');
+    // Accessories need their kind loaded to show their real name and picture.
+    if (!it.known && it.kind.isNotEmpty) s.catalog.ensure(it.kind);
+    if (bp && !PassBook.instance.loaded) _loadPasses(s);
+    // A battle pass shows one of its skins (8.0), not just a badge.
+    String passArt = '';
+    if (bp) {
+      final uuid = '${r['itemId']}'.split(':').elementAtOrNull(1) ?? '';
+      final pass = PassBook.instance.passes.where((p) => p.uuid == uuid).firstOrNull;
+      if (pass != null) {
+        final items = [for (final i in PassBook.instance.itemsOf(pass)) s.catalog.item(i)];
+        // The last skin is usually the pass's headline (final tier) skin.
+        passArt = items.where((x) => x.kind == 'skins' && x.icon.isNotEmpty).map((x) => x.icon).lastOrNull ?? '';
+      }
+    }
     final art = InkWell(
       onTap: bp ? null : () => showSkin(context, '${r['itemId']}'),
-      child: SizedBox(
-        height: 54,
-        child: bp ? const Center(child: Icon(Icons.military_tech, size: 36, color: Color(0xFF6FD27C))) : Art(it, height: 54),
-      ),
+      child: bp
+          ? SizedBox(
+              height: 54,
+              child: Stack(children: [
+                Positioned.fill(child: passArt.isEmpty ? const Center(child: Icon(Icons.military_tech, size: 36, color: Color(0xFF6FD27C))) : webImage(passArt, fit: BoxFit.contain)),
+                if (passArt.isNotEmpty) const Positioned(right: 0, bottom: 0, child: Icon(Icons.military_tech, size: 18, color: Color(0xFF6FD27C))),
+              ]),
+            )
+          : it.kind == 'playercards' && it.icon.isNotEmpty
+              // Player cards: the tall card, as the game shows it.
+              ? Align(alignment: Alignment.centerLeft, child: SizedBox(width: 52, height: 120, child: ClipRRect(child: webImage(it.icon, fit: BoxFit.cover))))
+              : it.kind == 'playertitles'
+                  ? Container(
+                      height: 54,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF2A3440), Color(0xFF151C24)])),
+                      child: Text(it.known ? it.name.toUpperCase() : 'TITLE', textAlign: TextAlign.center, maxLines: 2, style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
+                    )
+                  : SizedBox(height: 54, child: Art(it, height: 54)),
     );
+    final kindLabel = bp ? (('${r['name'] ?? ''}').toLowerCase().contains('event') ? 'Event Pass' : 'Battle Pass') : (kKindNames[it.kind] ?? '');
+    final rawName = '${r['name'] ?? ''}';
+    final shownName = it.known ? it.name : (rawName.isNotEmpty && !rawName.startsWith('Saved cosmetic') ? rawName : (bp ? 'Battle Pass' : 'Loading ${kindLabel.toLowerCase()}…'));
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('${r['name'] ?? it.name}', softWrap: true, style: VText.d(17, weight: FontWeight.w800)),
+      Text(bp ? (rawName.isEmpty ? 'Battle Pass' : rawName) : shownName, softWrap: true, style: VText.d(17, weight: FontWeight.w800)),
       const SizedBox(height: 4),
       Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (kindLabel.isNotEmpty) Text(kindLabel.toUpperCase(), style: VText.m(10, color: VColors.text)),
+        if (it.weapon.isNotEmpty && it.kind == 'skins') Text(it.weapon.toUpperCase(), style: VText.m(10)),
         EditionChip(it, size: 10),
         if (st.$1 != 'other') Text(st.$2, style: VText.m(10, color: st.$4)),
         Text(fromRiot ? 'FROM RIOT ACCOUNT' : r['manual'] == true ? 'LOGGED BY HAND' : r['logged'] == true ? 'LOGGED' : 'RECORDED',
@@ -965,7 +1007,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
             Text('WHICH BATTLE PASS?', style: VText.d(20, weight: FontWeight.w900)),
             const SizedBox(height: 8),
             if (PassBook.instance.passes.isEmpty) const Muted('Battle passes are loading. Try again in a moment.'),
-            for (final p in PassBook.instance.passes.reversed)
+            for (final p in s.content.passesNewestFirst(PassBook.instance.passes))
               Builder(builder: (_) {
                 final items = [for (final i in PassBook.instance.itemsOf(p)) s.catalog.item(i)];
                 final art = items.where((x) => x.kind == 'skins' && x.icon.isNotEmpty).map((x) => x.icon).firstOrNull ?? '';

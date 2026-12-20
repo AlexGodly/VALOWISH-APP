@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xml/xml.dart';
 
 import '../data/queues.dart';
@@ -33,6 +34,14 @@ class RiotFriend {
   /// Remembered from the last time they were in VALORANT, so offline friends keep their card.
   String lastCard = '';
   int lastLevel = 0;
+  /// Party from their VALORANT status (8.0): id, size, open/closed, leader.
+  String get partyId => '${presenceField(valorant, 'partyId') ?? ''}';
+  int get partySize => (presenceField(valorant, 'partySize') as num?)?.toInt() ?? 1;
+  int get partyMax => (presenceField(valorant, 'maxPartySize') as num?)?.toInt() ?? 5;
+  bool get partyOpen => '${presenceField(valorant, 'partyAccessibility') ?? ''}'.toUpperCase() == 'OPEN';
+  bool get partyLeader => presenceField(valorant, 'isPartyOwner') == true;
+  /// Playing VALORANT on console (Xbox / PlayStation).
+  bool console = false;
   bool get request => subscription == 'pending_in';
   bool get outgoing => subscription == 'pending_out';
 
@@ -173,6 +182,7 @@ class RiotChat extends ChangeNotifier {
       await _iq('set', '<entitlements xmlns="urn:riotgames:entitlements"><token>${a.entitlementsToken}</token></entitlements>').catchError((_) => XmlElement(XmlName('x')));
       connected = true;
       connecting = false;
+      await _loadLocal();
       notifyListeners();
       final roster = await _iq('get', '<query xmlns="jabber:iq:riotgames:roster" last_state="true"/>');
       _roster(roster);
@@ -395,6 +405,8 @@ class RiotChat extends ChangeNotifier {
     if (p.isNotEmpty) {
       try {
         f.valorant = jsonDecode(utf8.decode(base64.decode(base64.normalize(p)))) as Map;
+        final plat = '${presenceField(f.valorant, 'platform') ?? presenceField(f.valorant, 'platformType') ?? ''} ${val?.childElements.map((c) => c.innerText).where((x) => x.length < 40).join(' ') ?? ''}'.toLowerCase();
+        f.console = presenceField(f.valorant, 'isConsole') == true || RegExp(r'xbox|playstation|ps5|console').hasMatch(plat);
         if (f.card.isNotEmpty) f.lastCard = f.card;
         if (f.level > 0) f.lastLevel = f.level;
       } catch (_) {}
@@ -419,6 +431,7 @@ class RiotChat extends ChangeNotifier {
     if (id.isNotEmpty && list.any((m) => m.id == id)) return;
     list.add(RiotMessage(from: who, to: other, body: body, at: stamp.toLocal(), mine: mine, id: id));
     if (!mine) unread[other] = (unread[other] ?? 0) + 1;
+    _saveLocal();
     notifyListeners();
   }
 
@@ -438,6 +451,7 @@ class RiotChat extends ChangeNotifier {
         list.add(RiotMessage(from: from, to: f.puuid, body: body, at: at, mine: from == _acc?.puuid, id: id));
       }
       list.sort((a, b) => a.at.compareTo(b.at));
+      _saveLocal();
       notifyListeners();
     } catch (_) {}
   }
@@ -454,6 +468,7 @@ class RiotChat extends ChangeNotifier {
     final id = '${DateTime.now().millisecondsSinceEpoch}:${_id++}';
     _send('<message id="$id" to="${f.jid.split('/').first}" type="chat"><body>${const HtmlEscape(HtmlEscapeMode.element).convert(t)}</body></message>');
     messages.putIfAbsent(f.puuid, () => []).add(RiotMessage(from: _acc?.puuid ?? '', to: f.puuid, body: t, at: DateTime.now(), mine: true, id: id));
+    _saveLocal();
     notifyListeners();
   }
 
@@ -493,6 +508,92 @@ class RiotChat extends ChangeNotifier {
     } catch (_) {
       return const {};
     }
+  }
+
+  // --- Chats kept on this device (8.0) ---------------------------------------
+  // Riot only keeps recent history, so VALOWISH stores your conversations on the
+  // device (never in the cloud), per Riot account. Settings → Live can turn it off.
+  static const kKeepChats = 'chat_keep_local';
+  Timer? _saveT;
+  String get _key => 'chat_log_v1_$forPuuid';
+
+  static Future<bool> keepChats() async => (await SharedPreferences.getInstance()).getBool(kKeepChats) ?? true;
+
+  Future<void> _loadLocal() async {
+    try {
+      if (!await keepChats()) return;
+      final raw = (await SharedPreferences.getInstance()).getString(_key);
+      if (raw == null) return;
+      final j = jsonDecode(raw) as Map;
+      for (final e in j.entries) {
+        final list = messages.putIfAbsent('${e.key}', () => []);
+        for (final m in (e.value as List).whereType<Map>()) {
+          final id = '${m['i'] ?? ''}';
+          if (id.isNotEmpty && list.any((x) => x.id == id)) continue;
+          final mine = m['m'] == true;
+          list.add(RiotMessage(from: mine ? forPuuid : '${e.key}', to: mine ? '${e.key}' : forPuuid, body: '${m['b']}', at: DateTime.fromMillisecondsSinceEpoch((m['t'] as num).toInt()), mine: mine, id: id));
+        }
+        list.sort((a, b) => a.at.compareTo(b.at));
+      }
+    } catch (_) {}
+  }
+
+  void _saveLocal() {
+    _saveT?.cancel();
+    _saveT = Timer(const Duration(seconds: 2), () async {
+      try {
+        if (!await keepChats() || forPuuid.isEmpty) return;
+        final out = {
+          for (final e in messages.entries)
+            if (e.value.isNotEmpty)
+              e.key: [
+                for (final m in e.value.length > 500 ? e.value.sublist(e.value.length - 500) : e.value) {'b': m.body, 't': m.at.millisecondsSinceEpoch, 'm': m.mine, 'i': m.id}
+              ]
+        };
+        await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(out));
+      } catch (_) {}
+    });
+  }
+
+  /// Turning it off deletes what was kept on this device.
+  Future<void> setKeepChats(bool on) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(kKeepChats, on);
+    if (!on) {
+      for (final k in p.getKeys().where((k) => k.startsWith('chat_log_v1_')).toList()) {
+        await p.remove(k);
+      }
+    } else {
+      _saveLocal();
+    }
+  }
+
+  /// Deletes one conversation from this device.
+  void forgetChat(String puuid) {
+    messages.remove(puuid);
+    unread.remove(puuid);
+    _saveLocal();
+    notifyListeners();
+  }
+
+  // --- Unfriend and block (8.0) ----------------------------------------------
+  void removeFriend(RiotFriend f) {
+    if (!connected) return;
+    final jid = f.jid.split('/').first;
+    _send('<iq type="set" id="vw${_id++}"><query xmlns="jabber:iq:riotgames:roster"><item jid="$jid" subscription="remove"/></query></iq>');
+    _send('<presence to="$jid" type="unsubscribe"/>');
+    _send('<presence to="$jid" type="unsubscribed"/>');
+    friends.remove(f.puuid);
+    notifyListeners();
+  }
+
+  /// Blocks a player: they can't message you or send requests (Riot's block list).
+  void blockPlayer(RiotFriend f) {
+    if (!connected) return;
+    final jid = f.jid.split('/').first;
+    _send('<iq type="set" id="vw${_id++}"><query xmlns="jabber:iq:privacy"><list name="LOL"><item type="jid" value="$jid" action="deny" order="${DateTime.now().millisecondsSinceEpoch ~/ 1000}"><message/><presence-in/><presence-out/><iq/></item></list></query></iq>');
+    _send('<iq type="set" id="vw${_id++}"><block xmlns="urn:xmpp:blocking"><item jid="$jid"/></block></iq>');
+    removeFriend(f);
   }
 
   String get me => _me;

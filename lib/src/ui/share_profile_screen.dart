@@ -105,6 +105,13 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
                   decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 10)),
                   child: SelectableText(shareLink(s), style: VText.b(13, weight: FontWeight.w700)),
                 ),
+                InfoSwitch(
+                  icon: Icons.travel_explore,
+                  title: 'Show my page on my Riot profile',
+                  info: 'When someone opens one of your Riot accounts in VALOWISH (a friend, a teammate, a player in your match), they see your VALOWISH page there too, only the parts and accounts you share. Off: only people with your link see it.',
+                  value: sh['findable'] != false,
+                  onChanged: (v) => setShare(s, findable: v),
+                ),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   FilledButton.icon(onPressed: () => Share.share('My VALORANT profile on VALOWISH: ${shareLink(s)}'), icon: const Icon(Icons.ios_share, size: 16), label: const Text('SHARE')),
