@@ -13,6 +13,7 @@ import '../config.dart' show kWebsiteUrl;
 import 'friends_screen.dart';
 import 'player_profile.dart' show openMyProfile;
 import 'shared_profile_view.dart';
+import 'shell_tabs.dart';
 import 'mailbox_screen.dart';
 import 'net_image.dart';
 import 'share_profile_screen.dart' show openShareProfile;
@@ -45,53 +46,59 @@ class _SocialScreenState extends State<SocialScreen> {
             ('valowish', 'VALOWISH', null, 0),
           ];
           final needsRiot = tab != 'valowish';
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 120), children: [
-            ScreenTitle('Social', eyebrow: 'friends · chat · messages'),
-            const SizedBox(height: 8),
-            // Sub tabs (8.2.1): one bar, each section its own tab.
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line))),
-              child: Row(children: [
-                for (final t in tabs)
-                  Expanded(
-                    child: Material(
-                      color: Colors.transparent,
-                      shape: cutShape(cut: 8),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => setState(() => tab = t.$1),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-                          decoration: ShapeDecoration(color: tab == t.$1 ? VColors.red : Colors.transparent, shape: cutShape(cut: 8)),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Stack(clipBehavior: Clip.none, children: [
-                              t.$3 == null
-                                  // VALOWISH: its own mark.
-                                  ? Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: tab == t.$1 ? Colors.white : null)
-                                  : Icon(t.$3, size: 20, color: tab == t.$1 ? Colors.white : VColors.muted),
-                              if (t.$4 > 0)
-                                Positioned(
-                                  right: -10,
-                                  top: -6,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    decoration: ShapeDecoration(color: tab == t.$1 ? Colors.white : VColors.red, shape: cutShape(cut: 3)),
-                                    child: Text('${t.$4}', style: VText.b(9, weight: FontWeight.w800, color: tab == t.$1 ? VColors.red : Colors.white)),
-                                  ),
+          // Phones: the sub tabs sit above the dock while Social is open (8.3).
+          final bottom = ShellTabs.bottom(context);
+          if (widget.visible) {
+            ShellTabs.publish('Social', !bottom
+                ? const []
+                : [
+                    TabRowSpec([
+                      for (final t in tabs) TabEntry(t.$1, t.$2, t.$3 ?? Icons.public, count: t.$4 > 0 ? t.$4 : null, asset: t.$3 == null ? 'assets/branding/valowish-mark-256.png' : null),
+                    ], tab, (id) => setState(() => tab = id)),
+                  ]);
+          }
+          final bar = Container(
+            padding: const EdgeInsets.all(3),
+            decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line))),
+            child: Row(children: [
+              for (final t in tabs)
+                Expanded(
+                  child: Material(
+                    color: Colors.transparent,
+                    shape: cutShape(cut: 8),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => setState(() => tab = t.$1),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                        decoration: ShapeDecoration(color: tab == t.$1 ? VColors.red : Colors.transparent, shape: cutShape(cut: 8)),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Stack(clipBehavior: Clip.none, children: [
+                            t.$3 == null
+                                ? Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: tab == t.$1 ? Colors.white : null)
+                                : Icon(t.$3, size: 20, color: tab == t.$1 ? Colors.white : VColors.muted),
+                            if (t.$4 > 0)
+                              Positioned(
+                                right: -10,
+                                top: -6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  decoration: ShapeDecoration(color: tab == t.$1 ? Colors.white : VColors.red, shape: cutShape(cut: 3)),
+                                  child: Text('${t.$4}', style: VText.b(9, weight: FontWeight.w800, color: tab == t.$1 ? VColors.red : Colors.white)),
                                 ),
-                            ]),
-                            const SizedBox(height: 3),
-                            FittedBox(child: Text(t.$2.toUpperCase(), maxLines: 1, style: VText.d(12, weight: FontWeight.w800, color: tab == t.$1 ? Colors.white : VColors.muted))),
+                              ),
                           ]),
-                        ),
+                          const SizedBox(height: 3),
+                          FittedBox(child: Text(t.$2.toUpperCase(), maxLines: 1, style: VText.d(12, weight: FontWeight.w800, color: tab == t.$1 ? Colors.white : VColors.muted))),
+                        ]),
                       ),
                     ),
                   ),
-              ]),
-            ),
-            const SizedBox(height: 12),
+                ),
+            ]),
+          );
+          final body = <Widget>[
             if (needsRiot && !riot)
               const Panel(child: Muted('Switch to a signed-in Riot profile to see your friends, chats and Riot Messages.', size: 13))
             else
@@ -102,6 +109,16 @@ class _SocialScreenState extends State<SocialScreen> {
                 'valowish' => const ValowishFriendsView(),
                 _ => const FriendsView(showMail: false),
               },
+          ];
+          // Desktop: the sub tabs stay at the top while the page scrolls.
+          // Phones: they sit above the dock (published to the shell above).
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: ScreenTitle('Social', eyebrow: 'friends · chat · messages'),
+            ),
+            if (!bottom) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: bar),
+            Expanded(child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, bottom ? 180 : 60), children: body)),
           ]);
         },
       );

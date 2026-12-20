@@ -193,6 +193,7 @@ class _SkinPageState extends State<SkinPage> {
                       return GestureDetector(
                         onTap: () => setState(() => chroma = i),
                         onLongPress: x.video.isEmpty ? null : () => playVideo(context, x.video, title: x.name),
+                        onSecondaryTap: x.video.isEmpty ? null : () => playVideo(context, x.video, title: x.name),
                         child: Container(
                           width: 64,
                           decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 8, side: BorderSide(color: on ? c : VColors.line, width: on ? 2 : 1))),

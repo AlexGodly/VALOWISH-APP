@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 class TabEntry {
-  const TabEntry(this.id, this.label, this.icon, {this.count, this.action = false, this.color});
+  const TabEntry(this.id, this.label, this.icon, {this.count, this.action = false, this.color, this.asset});
   final String id, label;
   final IconData icon;
+  /// A picture instead of the icon (the VALOWISH mark).
+  final String? asset;
   final int? count;
   /// Opens something (a screen) instead of switching tabs.
   final bool action;
@@ -128,7 +130,10 @@ class _Tab extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: selected ? 10 : 9),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(entry.icon, size: sub ? 18 : 21, color: selected ? color : entry.action ? VColors.text : VColors.muted),
+              if (entry.asset != null)
+                Image.asset(entry.asset!, width: sub ? 18 : 21, height: sub ? 18 : 21, opacity: AlwaysStoppedAnimation(selected ? 1 : 0.6))
+              else
+                Icon(entry.icon, size: sub ? 18 : 21, color: selected ? color : entry.action ? VColors.text : VColors.muted),
               // Only the open tab spells its name out; the rest are icons.
               if (selected) ...[
                 const SizedBox(width: 6),

@@ -311,6 +311,7 @@ class TierListEditor extends StatelessWidget {
                       for (final itemId in itemsOf(tiers[ti]))
                         GestureDetector(
                           onLongPress: () => openSkin(context, itemId),
+                          onSecondaryTap: () => openSkin(context, itemId),
                           child: PopupMenuButton<int>(
                             tooltip: s.catalog.item(itemId).name,
                             onSelected: (to) {

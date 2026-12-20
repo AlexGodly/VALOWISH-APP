@@ -459,6 +459,7 @@ class _PlayerRow extends StatelessWidget {
     return InkWell(
       onTap: canOpen ? () => openPlayerProfile(context, puuid: player.puuid, name: player.name, tag: player.tag, level: player.hideLevel ? 0 : player.level, agent: player.agent, loadout: loadout) : null,
       onLongPress: !me && !hidden && player.name.isNotEmpty ? () => openTracker(player.name, player.tag) : null,
+      onSecondaryTap: !me && !hidden && player.name.isNotEmpty ? () => openTracker(player.name, player.tag) : null,
       child: Container(
       constraints: const BoxConstraints(minHeight: 62),
       decoration: ShapeDecoration(

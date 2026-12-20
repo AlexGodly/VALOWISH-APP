@@ -272,6 +272,7 @@ class CosmeticCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,
+          onSecondaryTap: onLongPress,
           child: Ink(
             decoration: ShapeDecoration(
               shape: cutShape(cut: tiny ? 8 : 12, side: BorderSide(color: c.withValues(alpha: 0.4))),
@@ -365,6 +366,7 @@ class CosmeticRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
+        onSecondaryTap: onLongPress,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(color: VColors.panel, border: Border(left: BorderSide(color: c, width: 3), bottom: const BorderSide(color: VColors.line))),
