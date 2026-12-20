@@ -14,6 +14,7 @@ import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart' show bundleContents, openBundle;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
+import 'skin_page.dart' show openSkin;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -411,7 +412,8 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             Builder(builder: (context) {
               final it = s.catalog.item(l[i]);
               final c = itemColor(it);
-              return Container(
+              // Tap any item for its page (videos, variants, levels, price).
+              return GestureDetector(onTap: it.known ? () => openSkin(context, l[i]) : null, child: Container(
                 decoration: ShapeDecoration(
                   gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.18), VColors.panel2]),
                   shape: cutShape(cut: 8, side: BorderSide(color: c.withValues(alpha: 0.35))),
@@ -438,7 +440,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                       ),
                     ),
                 ]),
-              );
+              ));
             }),
         ],
       );
