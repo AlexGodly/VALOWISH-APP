@@ -19,11 +19,15 @@ class Queues {
   /// Each queue's icon and banner (valorant-api, 8.2).
   final Map<String, String> _icons = {}, _banners = {}, _about = {};
 
-  String icon(String id) => _icons[id] ?? _icons[id.replaceFirst('console_', '')] ?? (Queues.core.contains(id.replaceFirst('console_', '')) ? kStandardIcon : '');
+  String icon(String id) =>
+      _icons[id] ?? _icons[id.replaceFirst('console_', '')] ?? (Queues.core.contains(id.replaceFirst('console_', '')) || id.replaceFirst('console_', '') == 'custom' || id.isEmpty ? kStandardIcon : '');
 
   static const kStandardIcon = 'https://media.valorant-api.com/gamemodes/96bd3920-4f36-d026-2b28-c683eb0bcac5/displayicon.png';
-  String banner(String id) => _banners[id] ?? _banners[id.replaceFirst('console_', '')] ?? '';
-  String about(String id) => _about[id] ?? _about[id.replaceFirst('console_', '')] ?? '';
+  /// Custom games use the Standard mode's banner (Riot gives them none).
+  String banner(String id) =>
+      _banners[id] ?? _banners[id.replaceFirst('console_', '')] ?? (id.replaceFirst('console_', '') == 'custom' || id.isEmpty ? (_banners['unrated'] ?? _banners['competitive'] ?? '') : '');
+  String about(String id) =>
+      _about[id] ?? _about[id.replaceFirst('console_', '')] ?? (id.replaceFirst('console_', '') == 'custom' || id.isEmpty ? 'Your own lobby: pick the map, mode and teams, with friends or alone.' : '');
 
   Future<void>? _load;
   Future<void> ensure() => _load ??= _fetch();
