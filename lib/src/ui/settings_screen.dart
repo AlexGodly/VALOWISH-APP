@@ -80,6 +80,32 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  ListenableBuilder(
+                    listenable: StorePrefs.instance,
+                    builder: (context, _) => Panel(
+                      child: InfoSwitch(
+                        icon: Icons.switch_account_outlined,
+                        title: 'Show the VALOWISH profile in the account switcher',
+                        info: 'The VALOWISH profile keeps lists that belong to no Riot account. Off (default): the switcher only lists your Riot accounts, and the VALOWISH profile is only used when no Riot account is added. You can still open it here any time.',
+                        value: StorePrefs.instance.on('profile.showValowish'),
+                        onChanged: (v) async {
+                          await StorePrefs.instance.put('profile.showValowish', v);
+                          // Hidden while you're on it: go back to your first Riot account.
+                          if (!v && s.data.profileId.isEmpty && s.riot.accounts.isNotEmpty) await activateProfile(s, s.riot.accounts.first.puuid);
+                        },
+                      ),
+                    ),
+                  ),
+                  if (s.data.profileId.isNotEmpty && !StorePrefs.instance.on('profile.showValowish'))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.person_outline, size: 18),
+                        label: const Text('OPEN THE VALOWISH PROFILE'),
+                        onPressed: () => activateProfile(s, ''),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
                   const CloudCard(),
               ]),
               SettingsSection(id: 'riot', title: 'RIOT ACCOUNTS', icon: Icons.switch_account_outlined, initiallyOpen: false, children: [

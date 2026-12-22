@@ -7,6 +7,7 @@ import '../data/identity.dart';
 import '../data/json_util.dart';
 import 'profile_tools.dart' show RankPair;
 import 'net_image.dart';
+import '../data/store_prefs.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -49,6 +50,15 @@ List<MapEntry<String, dynamic>> orderedRiotProfiles(AppScope s) {
   list.sort((a, b) => pos(a.key).compareTo(pos(b.key)));
   return list;
 }
+
+/// Whether the VALOWISH profile is listed in the account switcher (9.0):
+/// off by default, switched on in Settings → VALOWISH account. It always shows
+/// while it's the active profile or when there's no Riot profile at all.
+bool showValowishProfile(AppScope s) =>
+    StorePrefs.instance.on('profile.showValowish') || s.data.profileId.isEmpty || s.data.riotProfiles.isEmpty;
+
+/// VALOWISH-only mode: no Riot account is signed in on this device.
+bool valowishOnly(AppScope s) => s.riot.accounts.isEmpty;
 
 /// Whether the active profile is a Riot profile signed in on this device.
 bool riotLive(AppScope s) => s.data.isRiotProfile && s.riot.active?.puuid == s.data.profileId;
@@ -177,7 +187,8 @@ Future<void> showProfileSwitcher(BuildContext context) {
             const SizedBox(height: 8),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
-                row('', 'VALOWISH', 'YOUR OWN LISTS', riot: false),
+                // 9.0: only when switched on in Settings, when you're on it, or with no Riot profile.
+                if (showValowishProfile(s)) row('', 'VALOWISH', 'YOUR OWN LISTS', riot: false),
                 for (final e in profiles)
                   row(e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}',
                       s.riot.accounts.any((a) => a.puuid == e.key) ? 'RIOT · LOCKER FOLLOWS YOUR ACCOUNT' : 'RIOT · NOT SIGNED IN ON THIS DEVICE',
@@ -377,6 +388,34 @@ class _CopyProfilesScreenState extends State<CopyProfilesScreen> {
           ],
         ]);
       }),
+    );
+  }
+}
+
+/// VALOWISH-only mode (9.0): a page that needs Riot explains why and offers sign-in.
+class RiotNeeded extends StatelessWidget {
+  const RiotNeeded({super.key, required this.title, required this.why});
+  final String title, why;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final none = s.riot.accounts.isEmpty;
+    return Panel(
+      accent: VColors.red,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const VIcon(VGlyph.riot, size: 22, color: VColors.red, active: true),
+          const SizedBox(width: 8),
+          Expanded(child: Text(title.toUpperCase(), style: VText.d(22, weight: FontWeight.w900))),
+        ]),
+        const SizedBox(height: 6),
+        Muted(none ? '$why You are using VALOWISH without a Riot account: your lists, collection and plans work, and Riot pages open once you add one.' : '$why Switch to a signed-in Riot profile to see it.'),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(onPressed: () => riotSignIn(context, newAccount: true), icon: const Icon(Icons.person_add_alt_1, size: 18), label: const Text('ADD A RIOT ACCOUNT')),
+          if (!none) OutlinedButton(onPressed: () => showProfileSwitcher(context), child: const Text('SWITCH PROFILE')),
+        ]),
+      ]),
     );
   }
 }

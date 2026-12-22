@@ -150,6 +150,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final until = p.getInt('valowish_account_note_until') ?? 0;
       if (mounted && until > DateTime.now().millisecondsSinceEpoch) setState(() => accountNoteHidden = true);
     });
+    // 9.0, once: players who were on the VALOWISH profile move to their first Riot
+    // account, since the VALOWISH profile now lives in Settings.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final p = await SharedPreferences.getInstance();
+      if (!mounted || p.getBool('profile_moved_v9') == true) return;
+      final s = AppScope.of(context);
+      if (s.riot.accounts.isEmpty) return;
+      await p.setBool('profile_moved_v9', true);
+      if (s.data.profileId.isEmpty && !StorePrefs.instance.on('profile.showValowish')) await activateProfile(s, s.riot.accounts.first.puuid);
+    });
     // New players: create an account, log in or continue without one (once).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && shouldWelcome(AppScope.of(context))) showWelcome(context);

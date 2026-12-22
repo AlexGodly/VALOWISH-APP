@@ -17,6 +17,7 @@ import 'shell_tabs.dart';
 import 'mailbox_screen.dart';
 import 'net_image.dart';
 import 'share_profile_screen.dart' show openShareProfile;
+import 'profiles.dart' show RiotNeeded;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -100,7 +101,7 @@ class _SocialScreenState extends State<SocialScreen> {
           );
           final body = <Widget>[
             if (needsRiot && !riot)
-              const Panel(child: Muted('Switch to a signed-in Riot profile to see your friends, chats and Riot Messages.', size: 13))
+              const RiotNeeded(title: 'Friends and chat', why: 'Your Riot friends, chats and Riot Messages come from your Riot account.')
             else
               switch (tab) {
                 'inbox' => const InboxView(),
