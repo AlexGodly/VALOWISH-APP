@@ -108,6 +108,15 @@ class SettingsScreen extends StatelessWidget {
                         onPressed: () => activateProfile(s, ''),
                       ),
                     ),
+                  if (kIsWeb)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.history, size: 18),
+                        label: const Text('USE THE LEGACY WEBSITE'),
+                        onPressed: () => launchUrl(Uri.parse('https://alexgodly.github.io/VALOWISH/legacy/'), webOnlyWindowName: '_self'),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   const CloudCard(),
               ]),

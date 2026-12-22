@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,6 +27,22 @@ const _kSignedIn = '#signed-in';
 /// Works from the app's root, so it keeps going even if the button that started
 /// it (a sheet, a menu) is already closed.
 Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
+  // 9.0 web app: browsers can't talk to Riot, so Riot sign-in lives in the apps.
+  if (kIsWeb) {
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('RIOT NEEDS THE APP'),
+        content: const Text('Browsers can\'t connect to Riot, so adding a Riot account, refreshing your store, live games and chat work in the VALOWISH app on your phone or PC. '
+            'Add your Riot accounts there: their store history, collection, lists and profile then show here too, from your VALOWISH account.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('CLOSE')),
+          FilledButton(onPressed: () => launchUrl(Uri.parse('https://alexgodly.github.io/VALOWISH/#download')), child: const Text('GET THE APP')),
+        ],
+      ),
+    );
+    return;
+  }
   final s = AppScope.of(context);
   final root = appNavigatorKey.currentContext ?? context;
   if (inAppRiotLogin && await riotWebViewAvailable()) {
