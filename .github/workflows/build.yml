@@ -376,7 +376,7 @@ jobs:
           set +e
           flutter create --platforms=web --org com.alexgodly --project-name valowish . > /dev/null
           git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
-          flutter build web --release --base-href /VALOWISH/app/ > build-web.log 2>&1
+          flutter build web --release --no-web-resources-cdn --base-href /VALOWISH/app/ > build-web.log 2>&1
           code=$?
           cat build-web.log
           exit $code
