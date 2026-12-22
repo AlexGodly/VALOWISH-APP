@@ -34,6 +34,9 @@ dependencies:
   flutter_foreground_task: ^9.1.0
   tray_manager: ^0.5.0
   window_manager: ^0.5.0
+  ffi: ^2.1.3
+  discord_social:
+    path: packages/discord_social
 
 # image 4.6+ needs a newer archive than the other packages allow.
 dependency_overrides:

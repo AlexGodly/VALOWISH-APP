@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../platform/discord_rpc.dart';
 import '../platform/discord_mobile.dart';
+import '../platform/background_service.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -62,18 +63,24 @@ class _DiscordSettingsState extends State<DiscordSettings> {
                     ? 'Works whenever the Discord app runs on this computer: nothing to link. VALOWISH keeps it going from the tray when you close its window.'
                     : 'Link your Discord account once on this phone. Your status shows while VALOWISH runs${m.androidBackground ? ', also in the background' : ''}.',
                 size: 11),
-            if (!pc && m.available) ...[
+            if (!pc) ...[
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: m.linked
-                    ? OutlinedButton.icon(onPressed: m.unlink, icon: const Icon(Icons.link_off, size: 18), label: const Text('UNLINK DISCORD'))
-                    : FilledButton.icon(
-                        onPressed: m.available ? () => m.link(context) : null,
-                        icon: const Icon(Icons.link, size: 18),
-                        label: Text(m.available ? 'LINK DISCORD' : 'NOT AVAILABLE ON THIS DEVICE'),
-                      ),
-              ),
+              if (!m.available)
+                const Muted('This copy of VALOWISH was built without Discord\'s SDK, so it can\'t link Discord. Install VALOWISH from the official release.', size: 11)
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: m.linked || m.user.isNotEmpty
+                      ? OutlinedButton.icon(
+                          onPressed: () async {
+                            await m.unlink();
+                            BackgroundService.discordChanged(unlinked: true);
+                          },
+                          icon: const Icon(Icons.link_off, size: 18),
+                          label: const Text('UNLINK DISCORD'),
+                        )
+                      : FilledButton.icon(onPressed: () => m.link(context), icon: const Icon(Icons.link, size: 18), label: const Text('LINK DISCORD')),
+                ),
             ],
             const SizedBox(height: 6),
             InfoSwitch(

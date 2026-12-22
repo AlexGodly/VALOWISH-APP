@@ -10,7 +10,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/game_content.dart';
 import 'chat_watch.dart';
+import 'discord_mobile.dart';
 
 @pragma('vm:entry-point')
 void valowishServiceStart() {
@@ -21,6 +23,9 @@ class _WatchHandler extends TaskHandler {
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     await ChatWatch.instance.startHeadless();
+    // 10.0: Discord status keeps going from here while VALOWISH is closed.
+    final riot = ChatWatch.instance.accounts;
+    if (riot != null) await DiscordMobile.instance.start(riot, GameContent());
   }
 
   @override
@@ -30,6 +35,7 @@ class _WatchHandler extends TaskHandler {
 
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
+    await DiscordMobile.instance.stop();
     await ChatWatch.instance.stop();
   }
 
@@ -41,6 +47,8 @@ class _WatchHandler extends TaskHandler {
     w.openAccount = '${data['account'] ?? ''}';
     w.openFriend = '${data['friend'] ?? ''}';
     if (data['sync'] == true) w.sync();
+    if (data['discord'] == true) DiscordMobile.instance.resume();
+    if (data['discordOff'] == true) DiscordMobile.instance.unlink();
   }
 
   @override
@@ -111,6 +119,14 @@ class BackgroundService {
     } catch (_) {
       return false;
     }
+  }
+
+  /// 10.0: the Discord link changed in the app (linked or unlinked).
+  static void discordChanged({bool unlinked = false}) {
+    if (!supported) return;
+    try {
+      FlutterForegroundTask.sendDataToTask(unlinked ? {'discordOff': true} : {'discord': true});
+    } catch (_) {}
   }
 
   /// Tells the service what's on screen, so the open chat doesn't notify.

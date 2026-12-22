@@ -76,6 +76,7 @@ class ChatWatch extends ChangeNotifier {
   static final ChatWatch instance = ChatWatch._();
 
   RiotAccounts? _accounts;
+  RiotAccounts? get accounts => _accounts;
   bool _headless = false;
   final Map<String, RiotChat> chats = {};
   Timer? _tick;
@@ -245,6 +246,7 @@ class SocialNotify {
     if (a == null) return;
     _count = a.accounts.length;
     _service = await startService(hasAccounts: a.accounts.isNotEmpty);
+    onModeChanged?.call(_service);
     if (_service) {
       if (ChatWatch.instance.running) await ChatWatch.instance.stop();
     } else if (!ChatWatch.instance.running) {
@@ -255,4 +257,7 @@ class SocialNotify {
   }
 
   static bool get inService => _service;
+
+  /// 10.0: told whether Android's background service is the one watching (Discord follows it).
+  static void Function(bool service)? onModeChanged;
 }

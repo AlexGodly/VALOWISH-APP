@@ -199,14 +199,24 @@ class DiscordRpc extends ChangeNotifier {
   (int, int)? _rank;
   DateTime _rankAt = DateTime.fromMillisecondsSinceEpoch(0);
 
-  Future<void> start(RiotAccounts riot, GameContent content) async {
-    if (!supported) return;
+  /// Gives the presence builder its data, without the computer's Discord pipe
+  /// (phones use it with Discord's Social SDK).
+  Future<void> attach(RiotAccounts riot, GameContent content) async {
     _riot = riot;
     _content = content;
+    // Maps, agents, modes and ranks for the status text and pictures.
+    unawaited(content.ensureMatchData().catchError((_) {}));
+    unawaited(content.ensureRanks().catchError((_) {}));
+    unawaited(Queues.instance.ensure().catchError((_) {}));
     _p = await SharedPreferences.getInstance();
     // The selected account's chat connection carries VALORANT's own status.
     ChatWatch.extraWant = (puuid) => _on && puuid == _riot?.active?.puuid;
     ChatWatch.instance.settingsChanged();
+  }
+
+  Future<void> start(RiotAccounts riot, GameContent content) async {
+    if (!supported) return;
+    await attach(riot, content);
     _tick ??= Timer.periodic(const Duration(seconds: 5), (_) => update());
     ChatWatch.instance.addListener(update);
     RiotChat.instance.addListener(update);
@@ -235,21 +245,23 @@ class DiscordRpc extends ChangeNotifier {
     return null;
   }
 
+  /// What to show now: (Discord application id, activity) or (…, null) for nothing.
+  Future<(String, Map?)> build() async {
+    final p = _p ??= await SharedPreferences.getInstance();
+    await p.reload();
+    if (!_on || _riot == null) return (kDiscordValowishApp, null);
+    final self = _self();
+    if (self != null && DiscordPrefs.get(p, DiscordPrefs.kGame)) return (kDiscordValorantApp, await _game(self, p));
+    return (kDiscordValowishApp, ChatWatch.instance.appVisible && DiscordPrefs.get(p, DiscordPrefs.kApp) ? _app(p) : null);
+  }
+
   Future<void> update() async {
-    if (_busy || _riot == null) return;
+    if (_busy || _riot == null || !supported) return;
     _busy = true;
     try {
-      final p = _p ??= await SharedPreferences.getInstance();
-      if (!_on) {
-        await _clear('Off');
-        return;
-      }
-      final self = _self();
-      final (app, activity) = self != null && DiscordPrefs.get(p, DiscordPrefs.kGame)
-          ? (kDiscordValorantApp.isEmpty ? kDiscordValowishApp : kDiscordValorantApp, await _game(self, p))
-          : (kDiscordValowishApp, ChatWatch.instance.appVisible && DiscordPrefs.get(p, DiscordPrefs.kApp) ? _app(p) : null);
+      final (app, activity) = await build();
       if (activity == null) {
-        await _clear('Nothing to show');
+        await _clear(_on ? 'Nothing to show' : 'Off');
         return;
       }
       await _send(app, activity);

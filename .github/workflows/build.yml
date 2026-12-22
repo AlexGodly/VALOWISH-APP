@@ -16,6 +16,9 @@ on:
       ANDROID_KEYSTORE_PASSWORD:
         description: Password of that key store and key. Optional.
         required: false
+      DISCORD_SDK_KEY:
+        description: Unlocks third_party/discord_sdk.zip.enc (Discord Social SDK, phone Discord status). Optional.
+        required: false
 
 permissions:
   contents: read
@@ -79,6 +82,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Unlock the Discord Social SDK (phone Discord status)
+        env:
+          DISCORD_SDK_KEY: ${{ secrets.DISCORD_SDK_KEY }}
+        run: |
+          if [ -z "$DISCORD_SDK_KEY" ]; then echo "No DISCORD_SDK_KEY: building without phone Discord status"; exit 0; fi
+          OSSL=$(command -v /opt/homebrew/opt/openssl@3/bin/openssl || command -v /usr/local/opt/openssl@3/bin/openssl || command -v openssl)
+          "$OSSL" enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in third_party/discord_sdk.zip.enc -out /tmp/dsdk.zip -pass env:DISCORD_SDK_KEY
+          rm -rf /tmp/dsdk && unzip -q /tmp/dsdk.zip -d /tmp/dsdk
+          mkdir -p android/app/libs && cp /tmp/dsdk/discord_sdk/android/discord_partner_sdk.aar android/app/libs/
+          echo "Discord SDK unlocked"
       - name: Generate and brand the Android project
         run: |
           flutter create --platforms=android --org com.alexgodly --project-name valowish .
@@ -212,6 +225,16 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Unlock the Discord Social SDK (phone Discord status)
+        env:
+          DISCORD_SDK_KEY: ${{ secrets.DISCORD_SDK_KEY }}
+        run: |
+          if [ -z "$DISCORD_SDK_KEY" ]; then echo "No DISCORD_SDK_KEY: building without phone Discord status"; exit 0; fi
+          OSSL=$(command -v /opt/homebrew/opt/openssl@3/bin/openssl || command -v /usr/local/opt/openssl@3/bin/openssl || command -v openssl)
+          "$OSSL" enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in third_party/discord_sdk.zip.enc -out /tmp/dsdk.zip -pass env:DISCORD_SDK_KEY
+          rm -rf /tmp/dsdk && unzip -q /tmp/dsdk.zip -d /tmp/dsdk
+          rm -rf packages/discord_social/ios/discord_partner_sdk.framework && cp -R /tmp/dsdk/discord_sdk/ios/discord_partner_sdk.framework packages/discord_social/ios/
+          echo "Discord SDK unlocked"
       - name: Generate and brand the iOS project
         run: |
           flutter create --platforms=ios --org com.alexgodly --project-name valowish .

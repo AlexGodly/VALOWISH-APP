@@ -1,0 +1,18 @@
+name: discord_social
+description: Embeds Discord's Social SDK framework in VALOWISH for iPhone (the build unlocks it into ios/). VALOWISH talks to it through dart:ffi.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: DiscordSocialPlugin

@@ -1,20 +1,568 @@
-// VALOWISH 10.0: Discord status on phones. Discord's official way is its Social
-// SDK with account linking; until that SDK is part of the build, phones explain
-// it and the computer apps show your status through the Discord app.
+// VALOWISH 10.0: Discord status on phones, with Discord's official Social SDK.
+//
+// Link your Discord account once (Discord's own sign-in, through the Discord app
+// when it's installed). VALOWISH then publishes the same status the computer apps
+// show: "Playing VALOWISH" while you use the app, "Playing VALORANT" with map, mode,
+// lobby / queue / agent select / score, agent or rank and party while your game is
+// open, for the Riot account selected in VALOWISH. On Android it keeps going from
+// the background service when the app is closed.
+//
+// The SDK is reached through dart:ffi (its C interface, cdiscord.h). Its callbacks
+// run on this isolate when Discord_RunCallbacks is called, so plain isolate-local
+// callables are enough. Builds without the SDK (no key) simply say it's missing.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/game_content.dart';
+import '../riot/riot_accounts.dart';
+import 'discord_rpc.dart';
+
+final class DString extends Struct {
+  external Pointer<Uint8> ptr;
+  @Size()
+  external int size;
+}
+
+typedef _StatusCbN = Void Function(Int32 status, Int32 error, Int32 detail, Pointer<Void> ud);
+typedef _ResultCbN = Void Function(Pointer<Void> result, Pointer<Void> ud);
+typedef _AuthCbN = Void Function(Pointer<Void> result, DString code, DString redirectUri, Pointer<Void> ud);
+typedef _TokenCbN = Void Function(Pointer<Void> result, DString access, DString refresh, Int32 type, Int32 expiresIn, DString scopes, Pointer<Void> ud);
+
+typedef _V1 = Void Function(Pointer<Void>);
+typedef _D1 = void Function(Pointer<Void>);
+typedef _VS = Void Function(Pointer<Void>, DString);
+typedef _DS = void Function(Pointer<Void>, DString);
+typedef _VPS = Void Function(Pointer<Void>, Pointer<DString>);
+typedef _DPS = void Function(Pointer<Void>, Pointer<DString>);
+typedef _VPP = Void Function(Pointer<Void>, Pointer<Void>);
+typedef _DPP = void Function(Pointer<Void>, Pointer<Void>);
+typedef _VI = Void Function(Pointer<Void>, Int32);
+typedef _DI = void Function(Pointer<Void>, int);
+typedef _VU = Void Function(Pointer<Void>, Uint64);
+typedef _DU = void Function(Pointer<Void>, int);
+
+/// The C functions VALOWISH uses.
+class _Sdk {
+  _Sdk(DynamicLibrary l)
+      : runCallbacks = l.lookupFunction<Void Function(), void Function()>('Discord_RunCallbacks'),
+        free = l.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('Discord_Free'),
+        clientInit = l.lookupFunction<_V1, _D1>('Discord_Client_Init'),
+        setAppId = l.lookupFunction<_VU, _DU>('Discord_Client_SetApplicationId'),
+        setStatusCb = l.lookupFunction<Void Function(Pointer<Void>, Pointer<NativeFunction<_StatusCbN>>, Pointer<Void>, Pointer<Void>),
+            void Function(Pointer<Void>, Pointer<NativeFunction<_StatusCbN>>, Pointer<Void>, Pointer<Void>)>('Discord_Client_SetStatusChangedCallback'),
+        getStatus = l.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>('Discord_Client_GetStatus'),
+        connect = l.lookupFunction<_V1, _D1>('Discord_Client_Connect'),
+        disconnect = l.lookupFunction<_V1, _D1>('Discord_Client_Disconnect'),
+        defaultScopes = l.lookupFunction<Void Function(Pointer<DString>), void Function(Pointer<DString>)>('Discord_Client_GetDefaultPresenceScopes'),
+        createVerifier = l.lookupFunction<_VPP, _DPP>('Discord_Client_CreateAuthorizationCodeVerifier'),
+        verifierChallenge = l.lookupFunction<_VPP, _DPP>('Discord_AuthorizationCodeVerifier_Challenge'),
+        verifierString = l.lookupFunction<_VPS, _DPS>('Discord_AuthorizationCodeVerifier_Verifier'),
+        verifierDrop = l.lookupFunction<_V1, _D1>('Discord_AuthorizationCodeVerifier_Drop'),
+        challengeDrop = l.lookupFunction<_V1, _D1>('Discord_AuthorizationCodeChallenge_Drop'),
+        argsInit = l.lookupFunction<_V1, _D1>('Discord_AuthorizationArgs_Init'),
+        argsDrop = l.lookupFunction<_V1, _D1>('Discord_AuthorizationArgs_Drop'),
+        argsClientId = l.lookupFunction<_VU, _DU>('Discord_AuthorizationArgs_SetClientId'),
+        argsScopes = l.lookupFunction<_VS, _DS>('Discord_AuthorizationArgs_SetScopes'),
+        argsChallenge = l.lookupFunction<_VPP, _DPP>('Discord_AuthorizationArgs_SetCodeChallenge'),
+        authorize = l.lookupFunction<Void Function(Pointer<Void>, Pointer<Void>, Pointer<NativeFunction<_AuthCbN>>, Pointer<Void>, Pointer<Void>),
+            void Function(Pointer<Void>, Pointer<Void>, Pointer<NativeFunction<_AuthCbN>>, Pointer<Void>, Pointer<Void>)>('Discord_Client_Authorize'),
+        getToken = l.lookupFunction<
+            Void Function(Pointer<Void>, Uint64, DString, DString, DString, Pointer<NativeFunction<_TokenCbN>>, Pointer<Void>, Pointer<Void>),
+            void Function(Pointer<Void>, int, DString, DString, DString, Pointer<NativeFunction<_TokenCbN>>, Pointer<Void>, Pointer<Void>)>('Discord_Client_GetToken'),
+        refreshToken = l.lookupFunction<Void Function(Pointer<Void>, Uint64, DString, Pointer<NativeFunction<_TokenCbN>>, Pointer<Void>, Pointer<Void>),
+            void Function(Pointer<Void>, int, DString, Pointer<NativeFunction<_TokenCbN>>, Pointer<Void>, Pointer<Void>)>('Discord_Client_RefreshToken'),
+        updateToken = l.lookupFunction<Void Function(Pointer<Void>, Int32, DString, Pointer<NativeFunction<_ResultCbN>>, Pointer<Void>, Pointer<Void>),
+            void Function(Pointer<Void>, int, DString, Pointer<NativeFunction<_ResultCbN>>, Pointer<Void>, Pointer<Void>)>('Discord_Client_UpdateToken'),
+        resultOk = l.lookupFunction<Bool Function(Pointer<Void>), bool Function(Pointer<Void>)>('Discord_ClientResult_Successful'),
+        resultError = l.lookupFunction<_VPS, _DPS>('Discord_ClientResult_Error'),
+        currentUser = l.lookupFunction<Bool Function(Pointer<Void>, Pointer<Void>), bool Function(Pointer<Void>, Pointer<Void>)>('Discord_Client_GetCurrentUserV2'),
+        userDisplayName = l.lookupFunction<_VPS, _DPS>('Discord_UserHandle_DisplayName'),
+        userDrop = l.lookupFunction<_V1, _D1>('Discord_UserHandle_Drop'),
+        activityInit = l.lookupFunction<_V1, _D1>('Discord_Activity_Init'),
+        activityDrop = l.lookupFunction<_V1, _D1>('Discord_Activity_Drop'),
+        activityName = l.lookupFunction<_VS, _DS>('Discord_Activity_SetName'),
+        activityType = l.lookupFunction<_VI, _DI>('Discord_Activity_SetType'),
+        activityDetails = l.lookupFunction<_VPS, _DPS>('Discord_Activity_SetDetails'),
+        activityState = l.lookupFunction<_VPS, _DPS>('Discord_Activity_SetState'),
+        activityAssets = l.lookupFunction<_VPP, _DPP>('Discord_Activity_SetAssets'),
+        activityTimestamps = l.lookupFunction<_VPP, _DPP>('Discord_Activity_SetTimestamps'),
+        activityParty = l.lookupFunction<_VPP, _DPP>('Discord_Activity_SetParty'),
+        activityAddButton = l.lookupFunction<_VPP, _DPP>('Discord_Activity_AddButton'),
+        assetsInit = l.lookupFunction<_V1, _D1>('Discord_ActivityAssets_Init'),
+        assetsDrop = l.lookupFunction<_V1, _D1>('Discord_ActivityAssets_Drop'),
+        largeImage = l.lookupFunction<_VPS, _DPS>('Discord_ActivityAssets_SetLargeImage'),
+        largeText = l.lookupFunction<_VPS, _DPS>('Discord_ActivityAssets_SetLargeText'),
+        smallImage = l.lookupFunction<_VPS, _DPS>('Discord_ActivityAssets_SetSmallImage'),
+        smallText = l.lookupFunction<_VPS, _DPS>('Discord_ActivityAssets_SetSmallText'),
+        timesInit = l.lookupFunction<_V1, _D1>('Discord_ActivityTimestamps_Init'),
+        timesDrop = l.lookupFunction<_V1, _D1>('Discord_ActivityTimestamps_Drop'),
+        timesStart = l.lookupFunction<_VU, _DU>('Discord_ActivityTimestamps_SetStart'),
+        partyInit = l.lookupFunction<_V1, _D1>('Discord_ActivityParty_Init'),
+        partyDrop = l.lookupFunction<_V1, _D1>('Discord_ActivityParty_Drop'),
+        partyId = l.lookupFunction<_VS, _DS>('Discord_ActivityParty_SetId'),
+        partySize = l.lookupFunction<_VI, _DI>('Discord_ActivityParty_SetCurrentSize'),
+        partyMax = l.lookupFunction<_VI, _DI>('Discord_ActivityParty_SetMaxSize'),
+        buttonInit = l.lookupFunction<_V1, _D1>('Discord_ActivityButton_Init'),
+        buttonDrop = l.lookupFunction<_V1, _D1>('Discord_ActivityButton_Drop'),
+        buttonLabel = l.lookupFunction<_VS, _DS>('Discord_ActivityButton_SetLabel'),
+        buttonUrl = l.lookupFunction<_VS, _DS>('Discord_ActivityButton_SetUrl'),
+        updatePresence = l.lookupFunction<Void Function(Pointer<Void>, Pointer<Void>, Pointer<NativeFunction<_ResultCbN>>, Pointer<Void>, Pointer<Void>),
+            void Function(Pointer<Void>, Pointer<Void>, Pointer<NativeFunction<_ResultCbN>>, Pointer<Void>, Pointer<Void>)>('Discord_Client_UpdateRichPresence'),
+        clearPresence = l.lookupFunction<_V1, _D1>('Discord_Client_ClearRichPresence');
+
+  final void Function() runCallbacks;
+  final void Function(Pointer<Void>) free;
+  final _D1 clientInit, connect, disconnect, verifierDrop, challengeDrop, argsInit, argsDrop, userDrop, activityInit, activityDrop, assetsInit, assetsDrop,
+      timesInit, timesDrop, partyInit, partyDrop, buttonInit, buttonDrop, clearPresence;
+  final _DU setAppId, argsClientId, timesStart;
+  final void Function(Pointer<Void>, Pointer<NativeFunction<_StatusCbN>>, Pointer<Void>, Pointer<Void>) setStatusCb;
+  final int Function(Pointer<Void>) getStatus;
+  final void Function(Pointer<DString>) defaultScopes;
+  final _DPP createVerifier, verifierChallenge, argsChallenge, activityAssets, activityTimestamps, activityParty, activityAddButton;
+  final _DPS verifierString, resultError, userDisplayName, activityDetails, activityState, largeImage, largeText, smallImage, smallText;
+  final _DS argsScopes, activityName, partyId, buttonLabel, buttonUrl;
+  final _DI activityType, partySize, partyMax;
+  final void Function(Pointer<Void>, Pointer<Void>, Pointer<NativeFunction<_AuthCbN>>, Pointer<Void>, Pointer<Void>) authorize;
+  final void Function(Pointer<Void>, int, DString, DString, DString, Pointer<NativeFunction<_TokenCbN>>, Pointer<Void>, Pointer<Void>) getToken;
+  final void Function(Pointer<Void>, int, DString, Pointer<NativeFunction<_TokenCbN>>, Pointer<Void>, Pointer<Void>) refreshToken;
+  final void Function(Pointer<Void>, int, DString, Pointer<NativeFunction<_ResultCbN>>, Pointer<Void>, Pointer<Void>) updateToken;
+  final bool Function(Pointer<Void>) resultOk;
+  final bool Function(Pointer<Void>, Pointer<Void>) currentUser;
+  final void Function(Pointer<Void>, Pointer<Void>, Pointer<NativeFunction<_ResultCbN>>, Pointer<Void>, Pointer<Void>) updatePresence;
+
+  static _Sdk? load() {
+    if (kIsWeb) return null;
+    final names = Platform.isAndroid
+        ? ['libdiscord_partner_sdk.so']
+        : Platform.isIOS
+            ? ['discord_partner_sdk.framework/discord_partner_sdk', '@rpath/discord_partner_sdk.framework/discord_partner_sdk']
+            : const <String>[];
+    for (final n in names) {
+      try {
+        return _Sdk(DynamicLibrary.open(n));
+      } catch (_) {}
+    }
+    if (Platform.isIOS) {
+      try {
+        return _Sdk(DynamicLibrary.process());
+      } catch (_) {}
+    }
+    return null;
+  }
+}
+
+/// A Discord_String the SDK reads (we own the bytes until freed).
+class _Str {
+  _Str(String s) {
+    final b = utf8.encode(s);
+    bytes = calloc<Uint8>(b.isEmpty ? 1 : b.length);
+    bytes.asTypedList(b.isEmpty ? 1 : b.length).setRange(0, b.length, b);
+    p = calloc<DString>();
+    p.ref
+      ..ptr = bytes
+      ..size = b.length;
+  }
+  late final Pointer<Uint8> bytes;
+  late final Pointer<DString> p;
+  DString get v => p.ref;
+  void free() {
+    calloc.free(bytes);
+    calloc.free(p);
+  }
+}
+
+String _read(DString s) {
+  if (s.ptr == nullptr || s.size == 0) return '';
+  try {
+    return utf8.decode(s.ptr.asTypedList(s.size), allowMalformed: true);
+  } catch (_) {
+    return '';
+  }
+}
 
 class DiscordMobile extends ChangeNotifier {
   DiscordMobile._();
   static final DiscordMobile instance = DiscordMobile._();
 
-  /// Whether this build can link Discord on this phone.
-  bool get available => false;
-  bool linked = false, androidBackground = false;
-  String user = '';
-  String status = 'Discord status on phones needs Discord\'s Social SDK in VALOWISH. On your PC it already works through the Discord app.';
+  static const _kRefresh = 'discord.mobile.refresh', _kUser = 'discord.mobile.user';
+  static final int _appId = int.parse(kDiscordValowishApp);
 
-  Future<void> link(BuildContext context) async {}
-  Future<void> unlink() async {}
-  Future<void> settingsChanged() async {}
+  _Sdk? _sdk;
+  bool _tried = false;
+  Pointer<Void> _client = nullptr;
+  Timer? _pump, _tick;
+  bool presenceHere = false, _busy = false, _connecting = false;
+  String _lastSig = '';
+  RiotAccounts? _riot;
+
+  bool linked = false;
+  String user = '';
+  String status = 'Not linked';
+
+  /// Android keeps the status going from the background service.
+  bool get androidBackground => !kIsWeb && Platform.isAndroid;
+
+  /// Whether this build has the Discord SDK for this phone.
+  bool get available {
+    _ensure();
+    return _sdk != null;
+  }
+
+  // Kept alive for as long as the SDK may call them.
+  NativeCallable<_StatusCbN>? _statusCb;
+  NativeCallable<_AuthCbN>? _authCb;
+  NativeCallable<_TokenCbN>? _tokenCb;
+  NativeCallable<_ResultCbN>? _updateTokenCb, _presenceCb;
+  Completer<(String, String)>? _authDone;
+  Completer<(String, String, int)>? _tokenDone;
+  Completer<bool>? _updateDone;
+
+  void _ensure() {
+    if (_tried) return;
+    _tried = true;
+    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
+    _sdk = _Sdk.load();
+    if (_sdk == null) {
+      status = 'This build has no Discord SDK.';
+      return;
+    }
+    status = 'Not linked';
+    _client = calloc<Pointer<Void>>().cast();
+    _sdk!.clientInit(_client);
+    _sdk!.setAppId(_client, _appId);
+    _statusCb = NativeCallable<_StatusCbN>.isolateLocal(_onStatus);
+    _sdk!.setStatusCb(_client, _statusCb!.nativeFunction, nullptr, nullptr);
+    _authCb = NativeCallable<_AuthCbN>.isolateLocal(_onAuth);
+    _tokenCb = NativeCallable<_TokenCbN>.isolateLocal(_onToken);
+    _updateTokenCb = NativeCallable<_ResultCbN>.isolateLocal(_onUpdateToken);
+    _presenceCb = NativeCallable<_ResultCbN>.isolateLocal(_onPresence);
+    _pump = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      try {
+        _sdk?.runCallbacks();
+      } catch (_) {}
+    });
+  }
+
+  String _error(Pointer<Void> result) {
+    final s = calloc<DString>();
+    try {
+      _sdk!.resultError(result, s);
+      final t = _read(s.ref);
+      if (s.ref.ptr != nullptr) _sdk!.free(s.ref.ptr.cast());
+      return t;
+    } finally {
+      calloc.free(s);
+    }
+  }
+
+  void _onStatus(int st, int error, int detail, Pointer<Void> ud) {
+    // 0 disconnected, 1 connecting, 2 connected, 3 ready, 4 reconnecting, 5 disconnecting, 6 waiting
+    if (st == 3) {
+      linked = true;
+      _connecting = false;
+      final u = calloc<Pointer<Void>>().cast<Void>();
+      try {
+        if (_sdk!.currentUser(_client, u)) {
+          final s = calloc<DString>();
+          _sdk!.userDisplayName(u, s);
+          user = _read(s.ref);
+          if (s.ref.ptr != nullptr) _sdk!.free(s.ref.ptr.cast());
+          calloc.free(s);
+          _sdk!.userDrop(u);
+          SharedPreferences.getInstance().then((p) => p.setString(_kUser, user));
+        }
+      } catch (_) {}
+      calloc.free(u);
+      status = 'Connected';
+      _lastSig = '';
+      unawaited(update());
+    } else if (st == 0) {
+      _connecting = false;
+      status = error == 0 ? 'Disconnected' : 'Disconnected (error $error)';
+    } else if (st == 1 || st == 4) {
+      status = 'Connecting…';
+    }
+    notifyListeners();
+  }
+
+  void _onAuth(Pointer<Void> result, DString code, DString redirect, Pointer<Void> ud) {
+    final c = _authDone;
+    _authDone = null;
+    if (c == null || c.isCompleted) return;
+    if (!_sdk!.resultOk(result)) {
+      c.completeError(_error(result));
+      return;
+    }
+    c.complete((_read(code), _read(redirect)));
+  }
+
+  void _onToken(Pointer<Void> result, DString access, DString refresh, int type, int expiresIn, DString scopes, Pointer<Void> ud) {
+    final c = _tokenDone;
+    _tokenDone = null;
+    if (c == null || c.isCompleted) return;
+    if (!_sdk!.resultOk(result)) {
+      c.completeError(_error(result));
+      return;
+    }
+    c.complete((_read(access), _read(refresh), type));
+  }
+
+  void _onUpdateToken(Pointer<Void> result, Pointer<Void> ud) {
+    final c = _updateDone;
+    _updateDone = null;
+    if (c != null && !c.isCompleted) c.complete(_sdk!.resultOk(result));
+  }
+
+  void _onPresence(Pointer<Void> result, Pointer<Void> ud) {
+    if (!_sdk!.resultOk(result)) {
+      status = 'Discord didn\'t take the status: ${_error(result)}';
+      _lastSig = '';
+      notifyListeners();
+    }
+  }
+
+  /// Gives the token to the SDK and connects.
+  Future<bool> _useToken(String access, int type) async {
+    final t = _Str(access);
+    _updateDone = Completer<bool>();
+    _sdk!.updateToken(_client, type, t.v, _updateTokenCb!.nativeFunction, nullptr, nullptr);
+    t.free();
+    final ok = await _updateDone!.future.timeout(const Duration(seconds: 20), onTimeout: () => false);
+    if (!ok) return false;
+    _connecting = true;
+    _sdk!.connect(_client);
+    return true;
+  }
+
+  Future<void> _saveRefresh(String refresh) async {
+    final p = await SharedPreferences.getInstance();
+    if (refresh.isEmpty) {
+      await p.remove(_kRefresh);
+    } else {
+      await p.setString(_kRefresh, refresh);
+    }
+  }
+
+  /// Signs in with the saved link (refresh token), if any.
+  Future<void> resume() async {
+    _ensure();
+    if (_sdk == null || _connecting || linked) return;
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    final refresh = p.getString(_kRefresh) ?? '';
+    user = p.getString(_kUser) ?? '';
+    if (refresh.isEmpty) {
+      status = 'Not linked';
+      notifyListeners();
+      return;
+    }
+    status = 'Connecting…';
+    notifyListeners();
+    try {
+      final r = _Str(refresh);
+      _tokenDone = Completer();
+      _sdk!.refreshToken(_client, _appId, r.v, _tokenCb!.nativeFunction, nullptr, nullptr);
+      r.free();
+      final (access, newRefresh, type) = await _tokenDone!.future.timeout(const Duration(seconds: 30));
+      await _saveRefresh(newRefresh);
+      await _useToken(access, type);
+    } catch (e) {
+      status = 'The Discord link expired. Link Discord again.';
+      linked = false;
+      notifyListeners();
+    }
+  }
+
+  /// Links your Discord account (Discord's own sign-in, then back to VALOWISH).
+  Future<void> link(BuildContext context) async {
+    _ensure();
+    if (_sdk == null) return;
+    status = 'Opening Discord…';
+    notifyListeners();
+    final verifier = calloc<Pointer<Void>>().cast<Void>(), challenge = calloc<Pointer<Void>>().cast<Void>(), args = calloc<Pointer<Void>>().cast<Void>();
+    final scopes = calloc<DString>(), verStr = calloc<DString>();
+    try {
+      _sdk!.createVerifier(_client, verifier);
+      _sdk!.verifierChallenge(verifier, challenge);
+      _sdk!.argsInit(args);
+      _sdk!.argsClientId(args, _appId);
+      _sdk!.defaultScopes(scopes);
+      _sdk!.argsScopes(args, scopes.ref);
+      _sdk!.argsChallenge(args, challenge);
+      _authDone = Completer();
+      _sdk!.authorize(_client, args, _authCb!.nativeFunction, nullptr, nullptr);
+      final (code, redirect) = await _authDone!.future.timeout(const Duration(minutes: 5));
+      _sdk!.verifierString(verifier, verStr);
+      final c = _Str(code), r = _Str(redirect);
+      _tokenDone = Completer();
+      _sdk!.getToken(_client, _appId, c.v, verStr.ref, r.v, _tokenCb!.nativeFunction, nullptr, nullptr);
+      c.free();
+      r.free();
+      final (access, refresh, type) = await _tokenDone!.future.timeout(const Duration(seconds: 30));
+      await _saveRefresh(refresh);
+      status = 'Connecting…';
+      notifyListeners();
+      await _useToken(access, type);
+      // The background service (Android) takes over with the new link.
+      onLinked?.call();
+    } catch (e) {
+      status = 'Linking didn\'t finish${'$e'.isEmpty ? '' : ': $e'}';
+      notifyListeners();
+    } finally {
+      try {
+        if (scopes.ref.ptr != nullptr) _sdk!.free(scopes.ref.ptr.cast());
+        if (verStr.ref.ptr != nullptr) _sdk!.free(verStr.ref.ptr.cast());
+        _sdk!.argsDrop(args);
+        _sdk!.challengeDrop(challenge);
+        _sdk!.verifierDrop(verifier);
+      } catch (_) {}
+      calloc.free(scopes);
+      calloc.free(verStr);
+      calloc.free(args);
+      calloc.free(challenge);
+      calloc.free(verifier);
+    }
+  }
+
+  /// Called after linking (the app tells the background service to pick it up).
+  VoidCallback? onLinked;
+
+  Future<void> unlink() async {
+    _ensure();
+    if (_sdk == null) return;
+    try {
+      _sdk!.clearPresence(_client);
+      _sdk!.disconnect(_client);
+    } catch (_) {}
+    await _saveRefresh('');
+    (await SharedPreferences.getInstance()).remove(_kUser);
+    linked = false;
+    user = '';
+    status = 'Not linked';
+    notifyListeners();
+  }
+
+  /// This isolate publishes the status (the app, or Android's background service).
+  Future<void> start(RiotAccounts riot, GameContent content) async {
+    _ensure();
+    if (_sdk == null) return;
+    _riot = riot;
+    presenceHere = true;
+    await DiscordRpc.instance.attach(riot, content);
+    await resume();
+    _tick ??= Timer.periodic(const Duration(seconds: 5), (_) => update());
+  }
+
+  /// Stops publishing here (another isolate takes over).
+  Future<void> stop() async {
+    presenceHere = false;
+    _tick?.cancel();
+    _tick = null;
+    try {
+      if (_sdk != null && linked) _sdk!.disconnect(_client);
+    } catch (_) {}
+    linked = false;
+  }
+
+  Future<void> settingsChanged() async {
+    _lastSig = '';
+    await update();
+  }
+
+  Future<void> update() async {
+    if (!presenceHere || _sdk == null || !linked || _busy || _riot == null) return;
+    _busy = true;
+    try {
+      final (app, a) = await DiscordRpc.instance.build();
+      final sig = a == null ? '' : '$app|$a';
+      if (sig == _lastSig) return;
+      _lastSig = sig;
+      if (a == null) {
+        _sdk!.clearPresence(_client);
+        status = 'Connected · nothing to show';
+        notifyListeners();
+        return;
+      }
+      _publish(app == kDiscordValorantApp ? 'VALORANT' : 'VALOWISH', a);
+      status = 'Playing ${app == kDiscordValorantApp ? 'VALORANT' : 'VALOWISH'} · ${a['details'] ?? ''}';
+      notifyListeners();
+    } catch (_) {
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _publish(String name, Map a) {
+    final sdk = _sdk!;
+    final act = calloc<Pointer<Void>>().cast<Void>(), assets = calloc<Pointer<Void>>().cast<Void>(), times = calloc<Pointer<Void>>().cast<Void>();
+    final party = calloc<Pointer<Void>>().cast<Void>();
+    final strs = <_Str>[];
+    _Str s(String v) {
+      final x = _Str(v);
+      strs.add(x);
+      return x;
+    }
+    try {
+      sdk.activityInit(act);
+      sdk.activityType(act, 0);
+      sdk.activityName(act, s(name).v);
+      if ('${a['details'] ?? ''}'.isNotEmpty) sdk.activityDetails(act, s('${a['details']}').p);
+      if ('${a['state'] ?? ''}'.isNotEmpty) sdk.activityState(act, s('${a['state']}').p);
+      final as = (a['assets'] as Map?) ?? const {};
+      sdk.assetsInit(assets);
+      if ('${as['large_image'] ?? ''}'.isNotEmpty) sdk.largeImage(assets, s('${as['large_image']}').p);
+      if ('${as['large_text'] ?? ''}'.isNotEmpty) sdk.largeText(assets, s('${as['large_text']}').p);
+      if ('${as['small_image'] ?? ''}'.isNotEmpty) sdk.smallImage(assets, s('${as['small_image']}').p);
+      if ('${as['small_text'] ?? ''}'.isNotEmpty) sdk.smallText(assets, s('${as['small_text']}').p);
+      sdk.activityAssets(act, assets);
+      final start = ((a['timestamps'] as Map?)?['start'] as num?)?.toInt();
+      if (start != null) {
+        sdk.timesInit(times);
+        sdk.timesStart(times, start * 1000);
+        sdk.activityTimestamps(act, times);
+      }
+      final pt = a['party'] as Map?;
+      final size = pt?['size'] as List?;
+      if (pt != null && size != null && size.length == 2) {
+        sdk.partyInit(party);
+        sdk.partyId(party, s('${pt['id']}').v);
+        sdk.partySize(party, (size[0] as num).toInt());
+        sdk.partyMax(party, (size[1] as num).toInt());
+        sdk.activityParty(act, party);
+      }
+      for (final b in (a['buttons'] as List? ?? const []).whereType<Map>()) {
+        final btn = calloc<Pointer<Void>>().cast<Void>();
+        sdk.buttonInit(btn);
+        sdk.buttonLabel(btn, s('${b['label']}').v);
+        sdk.buttonUrl(btn, s('${b['url']}').v);
+        sdk.activityAddButton(act, btn);
+        sdk.buttonDrop(btn);
+        calloc.free(btn);
+      }
+      sdk.updatePresence(_client, act, _presenceCb!.nativeFunction, nullptr, nullptr);
+    } finally {
+      try {
+        sdk.assetsDrop(assets);
+        if (_hasStart(a)) sdk.timesDrop(times);
+        if (a['party'] != null) sdk.partyDrop(party);
+        sdk.activityDrop(act);
+      } catch (_) {}
+      for (final x in strs) {
+        x.free();
+      }
+      calloc.free(act);
+      calloc.free(assets);
+      calloc.free(times);
+      calloc.free(party);
+    }
+  }
+
+  static bool _hasStart(Map a) => ((a['timestamps'] as Map?)?['start']) != null;
 }

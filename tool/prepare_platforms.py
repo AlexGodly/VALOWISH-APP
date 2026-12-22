@@ -189,6 +189,100 @@ def android_gradle(text):
     return text
 
 
+DISCORD_APP_ID = "1585024799388864735"
+
+DISCORD_MANIFEST = f"""
+        <!-- 10.0: Discord status on phones (Discord Social SDK): link sign-in returns here. -->
+        <activity android:name="com.discord.socialsdk.AuthenticationActivity" android:exported="true" tools:node="merge">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="discord-{DISCORD_APP_ID}" />
+            </intent-filter>
+        </activity>
+        <!-- VALOWISH uses no Discord voice: drop the SDK's microphone service. -->
+        <service android:name="com.discord.socialsdk.ForegroundService" tools:node="remove" />
+"""
+
+DISCORD_PERMISSIONS_REMOVED = ("RECORD_AUDIO", "FOREGROUND_SERVICE_MICROPHONE", "MODIFY_AUDIO_SETTINGS", "BLUETOOTH", "BLUETOOTH_CONNECT")
+
+MAIN_ACTIVITY = """package com.alexgodly.valowish
+
+import android.os.Bundle
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // 10.0: Discord's Social SDK opens its sign-in from this screen.
+        try {
+            com.discord.socialsdk.DiscordSocialSdkInit.setEngineActivity(this)
+        } catch (_: Throwable) {
+        }
+        super.onCreate(savedInstanceState)
+    }
+}
+"""
+
+VALOWISH_APPLICATION = """package com.alexgodly.valowish
+
+import android.app.Application
+
+/** 10.0: loads Discord's Social SDK from Java when the app process starts (also for
+ *  the background service, which can start without a screen), so its Java side is ready
+ *  before VALOWISH reaches it through dart:ffi. */
+class ValowishApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        try {
+            System.loadLibrary("discord_partner_sdk")
+        } catch (_: Throwable) {
+        }
+    }
+}
+"""
+
+
+def discord_android():
+    """Wires the unlocked Discord SDK (android/app/libs/discord_partner_sdk.aar) into the app."""
+    aar = ROOT / "android/app/libs/discord_partner_sdk.aar"
+    if not aar.exists():
+        print("Discord SDK not unlocked: building without phone Discord status")
+        return
+    def gradle(text):
+        if "discord_partner_sdk.aar" in text:
+            return text
+        return text.rstrip() + '\n\ndependencies {\n    implementation(files("libs/discord_partner_sdk.aar"))\n}\n'
+    edit("android/app/build.gradle.kts", gradle)
+    def manifest(text):
+        if 'xmlns:tools=' not in text:
+            text = text.replace('xmlns:android="http://schemas.android.com/apk/res/android"',
+                                'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"', 1)
+        for perm in DISCORD_PERMISSIONS_REMOVED:
+            if f'android.permission.{perm}" tools:node="remove"' not in text:
+                text = re.sub(r"(<manifest[^>]*>)", rf'\1\n    <uses-permission android:name="android.permission.{perm}" tools:node="remove"/>', text, count=1)
+        if ".ValowishApplication" not in text:
+            m = re.search(r"<application[^>]*>", text, re.S)
+            if not m:
+                sys.exit("AndroidManifest.xml has no <application> for ValowishApplication")
+            tag = m.group(0)
+            if re.search(r'android:name="[^"]*"', tag):
+                new = re.sub(r'android:name="[^"]*"', 'android:name=".ValowishApplication"', tag, count=1)
+            else:
+                new = tag.replace("<application", '<application android:name=".ValowishApplication"', 1)
+            text = text[:m.start()] + new + text[m.end():]
+        if "socialsdk.AuthenticationActivity" not in text:
+            text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + DISCORD_MANIFEST, text, count=1)
+            if n != 1:
+                sys.exit("AndroidManifest.xml has no <application> for the Discord SDK")
+        return text
+    edit("android/app/src/main/AndroidManifest.xml", manifest)
+    for kt in (ROOT / "android/app/src/main").rglob("MainActivity.kt"):
+        kt.write_text(MAIN_ACTIVITY, encoding="utf-8")
+        (kt.parent / "ValowishApplication.kt").write_text(VALOWISH_APPLICATION, encoding="utf-8")
+    print("Discord SDK wired into Android")
+
+
 def patch_plugins_for_agp():
     """Newer Android Gradle Plugin refuses plugins that still ask for the old
     'proguard-android.txt' (flutter_inappwebview_android does). Point them at the
@@ -253,6 +347,18 @@ def ios_plist(text):
             if n != 1:
                 sys.exit("Info.plist has no <dict>")
     return text
+
+
+def ios_discord_scheme(text):
+    """10.0: Discord's link sign-in comes back to VALOWISH through discord-<app id>://."""
+    scheme = f"discord-{DISCORD_APP_ID}"
+    if scheme in text:
+        return text
+    entry = (f"\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLSchemes</key>\n"
+             f"\t\t\t<array>\n\t\t\t\t<string>{scheme}</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n")
+    if "<key>CFBundleURLTypes</key>" in text:
+        return text.replace("<key>CFBundleURLSchemes</key>\n\t\t\t<array>", f"<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>{scheme}</string>", 1)
+    return text.replace("</dict>\n</plist>", entry + "</dict>\n</plist>", 1)
 
 
 def macos_appinfo(text):
@@ -413,8 +519,10 @@ def main():
         xml.mkdir(parents=True, exist_ok=True)
         (xml / "ota_filepaths.xml").write_text(OTA_PATHS)
         edit("android/app/build.gradle.kts", android_gradle)
+        discord_android()
     if "ios" in platforms:
         edit("ios/Runner/Info.plist", ios_plist)
+        edit("ios/Runner/Info.plist", ios_discord_scheme)
     if "windows" in platforms:
         edit("windows/CMakeLists.txt", windows_cmake)
         edit("windows/runner/main.cpp", windows_main)

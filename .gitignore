@@ -23,3 +23,7 @@ pubspec.lock
 # Release outputs
 dist/
 *.log
+
+# Discord Social SDK, unlocked by the build from third_party/discord_sdk.zip.enc
+packages/discord_social/ios/discord_partner_sdk.framework/
+android/app/libs/discord_partner_sdk.aar

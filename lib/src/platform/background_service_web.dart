@@ -5,4 +5,5 @@ class BackgroundService {
   static Future<bool> apply({required bool hasAccounts}) async => false;
   static void screen({required bool visible, String account = '', String friend = ''}) {}
   static Future<bool> get running async => false;
+  static void discordChanged({bool unlinked = false}) {}
 }
