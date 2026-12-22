@@ -88,6 +88,9 @@ class ChatWatch extends ChangeNotifier {
   /// the open conversation never does).
   bool appVisible = false;
 
+  /// 10.0: accounts that need a connection for other reasons (Discord status).
+  static bool Function(String puuid)? extraWant;
+
   final Map<String, DateTime> _lastPresence = {};
   final Set<String> _seen = {};
 
@@ -144,7 +147,7 @@ class ChatWatch extends ChangeNotifier {
     final off = SocialNotifyPrefs.chatOff(p);
     final want = <String>{
       for (final acc in a.accounts)
-        if (!acc.needsSignIn && ((chatOn && !off.contains(acc.puuid)) || friendsOn)) acc.puuid,
+        if (!acc.needsSignIn && ((chatOn && !off.contains(acc.puuid)) || friendsOn || (extraWant?.call(acc.puuid) ?? false))) acc.puuid,
     };
     for (final id in chats.keys.toList()) {
       if (!want.contains(id)) await chats.remove(id)!.disconnect();

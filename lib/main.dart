@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'src/platform/background_service.dart';
+import 'src/platform/discord_rpc.dart';
+import 'src/riot/riot_profile.dart' show ProfileApi;
 import 'src/data/json_util.dart';
 import 'src/data/shop_history.dart';
 import 'src/data/live_board.dart';
@@ -186,6 +188,14 @@ Future<void> main() async {
   // The optional Overwolf add-on sends the live board to this PC (Windows).
   unawaited(LiveBoard.instance.startLocal(() => liveCode(data)));
   unawaited(SocialNotifyPrefs.loadAlerts());
+  // 10.0: Discord status on computers (through the Discord app).
+  DiscordRpc.instance.rankOf = (puuid) async {
+    final a = riot.active;
+    if (a == null) return null;
+    final r = await ProfileApi(riot.client).rankProfile(a, puuid: puuid, currentAct: await riot.currentActId(a));
+    return (r.tier, r.rr);
+  };
+  unawaited(DiscordRpc.instance.start(riot, content));
   // 10.0: this device's Riot accounts follow the account order synced from other devices.
   void followOrder() {
     final o = [for (final x in asList(data.root['riotOrder'])) '$x'];
