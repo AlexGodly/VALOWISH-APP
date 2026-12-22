@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../riot/riot_client.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'profiles.dart' show RiotNeeded;
 import 'theme.dart';

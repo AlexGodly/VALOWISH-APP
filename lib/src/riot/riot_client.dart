@@ -708,7 +708,7 @@ extension RiotGameData on RiotClient {
     final u = Uri.https('api.account.riotgames.com', '/aliases/v1/aliases', {'gameName': name.trim(), 'tagLine': tag.trim().replaceAll('#', '')});
     final r = await _http.get(u, headers: await _headers(a));
     if (r.statusCode == 404) return null;
-    final j = _json(r, 'player lookup');
+    final j = await _json(r, 'player lookup');
     if (j is! List || j.isEmpty) return null;
     final rows = j.whereType<Map>().toList();
     if (rows.isEmpty) return null;
