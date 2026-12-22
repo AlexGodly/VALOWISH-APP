@@ -49,6 +49,8 @@ jobs:
           mkdir -p dist
           cp artifacts/android/* artifacts/windows/* artifacts/ios/* artifacts/macos/* artifacts/linux/* dist/
           git archive --format=zip --prefix="VALOWISH-${APP_VERSION}-source/" -o "dist/VALOWISH-${APP_VERSION}-source.zip" HEAD
+          # 10.0: the optional Overwolf add-on (Windows), ready to load in Overwolf.
+          (cd overwolf && zip -qr "../dist/VALOWISH-${APP_VERSION}-Overwolf-addon.zip" . -x '*.md')
           (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -la dist
           for f in "VALOWISH-${APP_VERSION}-Android.apk" "VALOWISH-${APP_VERSION}-Android-arm64-v8a.apk" \
@@ -56,7 +58,8 @@ jobs:
                    "VALOWISH-${APP_VERSION}-Windows-x64-Setup.exe" \
                    "VALOWISH-${APP_VERSION}-Windows-x64-portable.zip" "VALOWISH-${APP_VERSION}-iOS-unsigned.ipa" \
                    "VALOWISH-${APP_VERSION}-macOS.dmg" "VALOWISH-${APP_VERSION}-macOS.zip" \
-                   "VALOWISH-${APP_VERSION}-Linux-x86_64.AppImage" "VALOWISH-${APP_VERSION}-Linux-x86_64.tar.gz"; do
+                   "VALOWISH-${APP_VERSION}-Linux-x86_64.AppImage" "VALOWISH-${APP_VERSION}-Linux-x86_64.tar.gz" \
+                   "VALOWISH-${APP_VERSION}-Overwolf-addon.zip"; do
             test -s "dist/$f"
           done
       - name: Publish stable release

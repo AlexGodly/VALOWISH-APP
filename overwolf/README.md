@@ -12,8 +12,8 @@ It reads nothing from the game's memory and changes nothing in VALORANT: it only
 ## Install
 
 1. Install [Overwolf](https://www.overwolf.com/) on your Windows PC.
-2. Download this `overwolf` folder (or `VALOWISH-Live.opk` when it's attached).
-3. Load it in Overwolf. While the add-on isn't on the Overwolf store yet, Overwolf only loads unpacked add-ons for developer accounts: request developer access at <https://dev.overwolf.com>. Once you have it, go to Overwolf → Settings → About → Development options → **Load unpacked extension** and pick this folder.
+2. Download `VALOWISH-<version>-Overwolf-addon.zip` from the latest release (or the website's Overwolf section) and unzip it into a folder.
+3. Load it in Overwolf. While the add-on isn't on the Overwolf store yet, Overwolf only loads unpacked add-ons for developer accounts: request developer access at <https://dev.overwolf.com>. Once you have it, go to Overwolf → Settings → About → Development options → **Load unpacked extension** and pick the unzipped folder.
 4. Start VALORANT. The add-on starts with the game; its dock button opens a small status window.
 
 ## Live code

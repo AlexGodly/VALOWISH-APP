@@ -14,7 +14,7 @@ import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
 
-const kOverwolfAddonUrl = 'https://github.com/AlexGodly/VALOWISH-APP/tree/main/overwolf';
+const kOverwolfAddonUrl = 'https://alexgodly.github.io/VALOWISH/#overwolf';
 
 /// The weapon picture for an Overwolf weapon code (TX_Hud_Vandal, Vandal, …).
 String boardWeaponIcon(String code) {

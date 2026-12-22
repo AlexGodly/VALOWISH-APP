@@ -338,6 +338,23 @@ def linux_window(text):
     return text
 
 
+def web_index(text):
+    text = re.sub(r"<title>[^<]*</title>", f"<title>{NAME} — web app</title>", text, count=1)
+    text = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="VALOWISH by Alex Godly: your VALORANT store history, collection, lists and profile in the browser.">', text, count=1)
+    text = re.sub(r'<meta name="apple-mobile-web-app-title" content="[^"]*">', f'<meta name="apple-mobile-web-app-title" content="{NAME}">', text, count=1)
+    if 'name="theme-color"' not in text:
+        text = text.replace("<head>", f'<head>\n  <meta name="theme-color" content="{BG}">', 1)
+    return text
+
+
+def web_manifest(text):
+    import json
+    m = json.loads(text)
+    m.update({"name": NAME, "short_name": NAME, "description": "Your VALORANT store, collection and profile from every Riot account.",
+              "background_color": BG, "theme_color": BG})
+    return json.dumps(m, indent=2) + "\n"
+
+
 # ---- Icons ----
 
 def icons():
@@ -372,6 +389,14 @@ def icons():
                 img.resize(Image.open(png).size, Image.Resampling.LANCZOS).save(png)
     if (ROOT / "linux").exists():
         rounded.resize((256, 256), Image.Resampling.LANCZOS).save(ROOT / "linux/valowish.png")
+    # 10.0: the web app shows the VALOWISH icon, not Flutter's (favicon, PWA icons).
+    web = ROOT / "web"
+    if web.exists():
+        rounded.resize((64, 64), Image.Resampling.LANCZOS).save(web / "favicon.png")
+        (web / "icons").mkdir(exist_ok=True)
+        for size in (192, 512):
+            rounded.resize((size, size), Image.Resampling.LANCZOS).save(web / f"icons/Icon-{size}.png")
+            square.resize((size, size), Image.Resampling.LANCZOS).save(web / f"icons/Icon-maskable-{size}.png")
     ico = ROOT / "windows/runner/resources/app_icon.ico"
     if ico.parent.exists():
         rounded.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
@@ -398,6 +423,9 @@ def main():
         edit("macos/Runner/Configs/AppInfo.xcconfig", macos_appinfo)
         edit("macos/Runner/DebugProfile.entitlements", macos_entitlements)
         edit("macos/Runner/Release.entitlements", macos_entitlements)
+    if "web" in platforms:
+        edit("web/index.html", web_index)
+        edit("web/manifest.json", web_manifest)
     if "linux" in platforms:
         edit("linux/CMakeLists.txt", linux_cmake)
         cc = "linux/runner/my_application.cc" if (ROOT / "linux/runner/my_application.cc").exists() else "linux/my_application.cc"
