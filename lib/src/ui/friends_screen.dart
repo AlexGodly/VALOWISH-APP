@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../platform/background_service.dart';
 import '../platform/chat_watch.dart';
 import 'package:flutter/services.dart';
+import '../data/store_prefs.dart';
 
 import '../riot/party.dart';
 import '../riot/riot_chat.dart';
@@ -493,7 +494,7 @@ class _StrangerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final card = member.card.isEmpty ? null : s.catalog.item('playercards:${member.card.toLowerCase()}');
-    final name = member.incognito || member.name.isEmpty ? 'Player' : member.name;
+    final name = (member.incognito && !StorePrefs.instance.on('live.reveal')) || member.name.isEmpty ? 'Player' : member.name;
     return Material(
       color: VColors.panel,
       shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line)),
@@ -513,7 +514,7 @@ class _StrangerRow extends StatelessWidget {
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       if (leader) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.workspace_premium, size: 14, color: VColors.gold)),
-                      Flexible(child: Text('$name${member.tag.isNotEmpty && !member.incognito ? ' #${member.tag}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
+                      Flexible(child: Text('$name${member.tag.isNotEmpty && (!member.incognito || StorePrefs.instance.on('live.reveal')) ? ' #${member.tag}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
                     ]),
                     Text('Not your friend${member.level > 0 ? ' · level ${member.level}' : ''}', style: VText.b(11, color: VColors.amber)),
                   ]),

@@ -564,8 +564,8 @@ class PartyMemberCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(m.incognito && !me ? 'Player' : (m.name.isEmpty ? 'Loading…' : m.name), softWrap: true, style: VText.d(19, weight: FontWeight.w900)),
-                    if (m.tag.isNotEmpty && (!m.incognito || me)) Text('#${m.tag}', style: VText.b(12, color: VColors.muted)),
+                    Text(m.incognito && !me && !StorePrefs.instance.on('live.reveal') ? 'Player' : (m.name.isEmpty ? 'Loading…' : m.name), softWrap: true, style: VText.d(19, weight: FontWeight.w900)),
+                    if (m.tag.isNotEmpty && (!m.incognito || me || StorePrefs.instance.on('live.reveal'))) Text('#${m.tag}', style: VText.b(12, color: VColors.muted)),
                     Wrap(children: [
                       if (me) chip('YOU', VColors.red),
                       if (m.owner) chip('LEADER', VColors.gold, fg: Colors.black),

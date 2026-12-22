@@ -386,6 +386,13 @@ class SettingsScreen extends StatelessWidget {
                         onChanged: (v) => StorePrefs.instance.put('live.score', v),
                       ),
                       InfoSwitch(
+                        icon: Icons.visibility_outlined,
+                        title: 'Show hidden players',
+                        info: 'Players who hide their name (streamer mode) show their real Riot ID, rank, profile and loadout, marked STREAMER MODE. Off: they show as their agent, like in the game.',
+                        value: StorePrefs.instance.on('live.reveal'),
+                        onChanged: (v) => StorePrefs.instance.put('live.reveal', v),
+                      ),
+                      InfoSwitch(
                         icon: Icons.trending_up,
                         title: 'Show peak rank in game details',
                         info: 'Every player shows their peak rank and its icon next to their current rank, in Live, your party and matches.',

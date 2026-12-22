@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'src/platform/background_service.dart';
+import 'src/data/live_board.dart';
 import 'src/platform/chat_watch.dart';
 import 'src/platform/desktop_tray.dart';
 import 'package:flutter/scheduler.dart';
@@ -178,6 +179,8 @@ Future<void> main() async {
   // 9.0: notifications from every Riot account (messages, friends online), and on
   // desktop closing the window keeps VALOWISH in the tray.
   unawaited(DesktopTray.instance.init());
+  // The optional Overwolf add-on sends the live board to this PC (Windows).
+  unawaited(LiveBoard.instance.startLocal(() => liveCode(data)));
   unawaited(SocialNotify.boot(riot, startService: BackgroundService.apply));
   // Automatic store check after each daily reset (and in the background on Android).
   StoreCheckTimer(data, catalog, riot).start();

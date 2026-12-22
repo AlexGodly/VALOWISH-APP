@@ -38,6 +38,8 @@ class StorePrefs extends ChangeNotifier {
     'profile.showValowish': false,
     'risky.off': true,
     'live.autoDetect': true,
+    // 9.0: show the real name, rank, profile and loadout of streamer-mode players.
+    'live.reveal': true,
     'live.peakRank': true,
     'live.peakRank401': false,
     'lines.all': false,
