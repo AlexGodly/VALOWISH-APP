@@ -204,8 +204,8 @@ class MediaCache extends ChangeNotifier {
 
   /// Downloads many files, a few at a time. [force] downloads again even what's
   /// already kept (to refresh it).
-  Future<(int ok, int failed)> downloadAll(List<String> urls, {
-    if (kIsWeb) return (0, urls.length); // 9.0 web app: the browser caches pictures itself.required String what, bool videos = false, bool force = false}) async {
+  Future<(int ok, int failed)> downloadAll(List<String> urls, {required String what, bool videos = false, bool force = false}) async {
+    if (kIsWeb) return (0, urls.length); // 9.0 web app: the browser caches pictures itself.
     if (job != null) return (0, 0);
     await init();
     final list = {for (final u in urls) if (u.startsWith('http')) u}.toList();
@@ -273,8 +273,8 @@ class MediaCache extends ChangeNotifier {
     return stats!;
   }
 
-  Future<void> clear({
-    if (kIsWeb) return; // 9.0 web app: the browser caches pictures itself.bool images = true, bool videos = true}) async {
+  Future<void> clear({bool images = true, bool videos = true}) async {
+    if (kIsWeb) return; // 9.0 web app: the browser caches pictures itself.
     await init();
     for (final d in [if (images) _images!, if (videos) _videos!]) {
       try {

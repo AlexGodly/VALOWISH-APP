@@ -78,7 +78,7 @@ class GameContent extends ChangeNotifier {
       return data;
     } catch (e) {
       debugPrint('Game content $k: $e');
-      if (await f.exists()) return (jsonDecode(await f.readAsString()) as Map)['data'];
+      if (f != null && await f.exists()) return (jsonDecode(await f.readAsString()) as Map)['data'];
       return null;
     }
   }
