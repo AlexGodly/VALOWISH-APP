@@ -85,8 +85,17 @@ OTA_PATHS = """<?xml version="1.0" encoding="utf-8"?>
 """
 
 
+FOREGROUND_SERVICE = """
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="remoteMessaging"
+            android:exported="false" />
+"""
+
+
 def android_manifest(text):
-    for perm in ("INTERNET", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "REQUEST_INSTALL_PACKAGES"):
+    for perm in ("INTERNET", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "REQUEST_INSTALL_PACKAGES", "FOREGROUND_SERVICE",
+                 "FOREGROUND_SERVICE_REMOTE_MESSAGING", "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"):
         if f"android.permission.{perm}" not in text:
             text = re.sub(r"(<manifest[^>]*>)", rf'\1\n    <uses-permission android:name="android.permission.{perm}"/>', text, count=1)
     # Saving the store image to the gallery on Android 9 and older.
@@ -104,6 +113,11 @@ def android_manifest(text):
         text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + OTA_PROVIDER, text, count=1)
         if n != 1:
             sys.exit("AndroidManifest.xml has no <application> element for the update provider")
+    # 9.0: Riot messages and friend alerts while the app is closed (flutter_foreground_task).
+    if "flutter_foreground_task.service.ForegroundService" not in text:
+        text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + FOREGROUND_SERVICE, text, count=1)
+        if n != 1:
+            sys.exit("AndroidManifest.xml has no <application> element for the background service")
     # The store-reset reminder (flutter_local_notifications) needs its receivers.
     if "ScheduledNotificationReceiver" not in text:
         text, n = re.subn(r"(<application[^>]*>)", lambda m: m.group(1) + NOTIFICATION_RECEIVERS, text, count=1)

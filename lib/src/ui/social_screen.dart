@@ -32,8 +32,31 @@ class SocialScreen extends StatefulWidget {
   State<SocialScreen> createState() => _SocialScreenState();
 }
 
+/// Opens a Social sub tab from elsewhere (a tapped notification, 9.0).
+final ValueNotifier<String?> socialTabGo = ValueNotifier(null);
+
 class _SocialScreenState extends State<SocialScreen> {
   String tab = 'friends';
+
+  void _tabGo() {
+    final t = socialTabGo.value;
+    if (t == null) return;
+    socialTabGo.value = null;
+    if (mounted) setState(() => tab = t);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    socialTabGo.addListener(_tabGo);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tabGo());
+  }
+
+  @override
+  void dispose() {
+    socialTabGo.removeListener(_tabGo);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

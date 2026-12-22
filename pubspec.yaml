@@ -31,6 +31,9 @@ dependencies:
   pdf: ^3.11.1
   crypto: ^3.0.6
   xml: ^6.5.0
+  flutter_foreground_task: ^9.1.0
+  tray_manager: ^0.5.0
+  window_manager: ^0.5.0
 
 # image 4.6+ needs a newer archive than the other packages allow.
 dependency_overrides:
@@ -46,6 +49,8 @@ flutter:
   assets:
     - assets/branding/valowish-mark-256.png
     - assets/branding/valowish-wordmark.png
+    - assets/branding/valowish-tray.ico
+    - assets/branding/valowish-tray.png
     - assets/sounds/
   fonts:
     - family: Barlow Condensed

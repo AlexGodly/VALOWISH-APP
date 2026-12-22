@@ -19,6 +19,7 @@ import 'ingame_settings.dart';
 import 'profile_screen.dart' show AccountScreen, CloudCard;
 import 'alerts_screen.dart';
 import 'profiles.dart';
+import 'social_notify_settings.dart' show SocialNotifySettings;
 import 'offline_screen.dart';
 import 'riot_screens.dart';
 import 'server_status_screen.dart';
@@ -288,6 +289,8 @@ class SettingsScreen extends StatelessWidget {
                   }),
               ]),
               SettingsSection(id: 'notifications', title: 'NOTIFICATIONS AND STORE ALERTS', icon: Icons.notifications_outlined, initiallyOpen: false, children: [
+                  const SocialNotifySettings(),
+                  const SizedBox(height: 8),
                   ListenableBuilder(
                     listenable: AppNotifications.instance,
                     builder: (context, _) {

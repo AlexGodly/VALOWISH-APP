@@ -4,6 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'src/platform/background_service.dart';
+import 'src/platform/chat_watch.dart';
+import 'src/platform/desktop_tray.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'src/data/app_data.dart';
@@ -76,6 +79,8 @@ bool _barFull = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 9.0: the Android background service talks to the app through this port.
+  BackgroundService.initPort();
   // The splash shows at once; the app opens only when everything is ready,
   // and the splash stays long enough to be seen (a random 4 to 15 seconds).
   final shown = Stopwatch()..start();
@@ -170,6 +175,10 @@ Future<void> main() async {
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   updater.startup();
   MediaCache.instance.refreshStats();
+  // 9.0: notifications from every Riot account (messages, friends online), and on
+  // desktop closing the window keeps VALOWISH in the tray.
+  unawaited(DesktopTray.instance.init());
+  unawaited(SocialNotify.boot(riot, startService: BackgroundService.apply));
   // Automatic store check after each daily reset (and in the background on Android).
   StoreCheckTimer(data, catalog, riot).start();
   setupBackgroundStoreCheck(on: riot.accounts.isNotEmpty && riot.autoLoad);

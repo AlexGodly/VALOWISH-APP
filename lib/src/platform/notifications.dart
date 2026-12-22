@@ -25,7 +25,10 @@ class AppNotifications extends ChangeNotifier {
   // daily, premium, reminder and bundle are chosen per Riot account (alerts.dart).
   static const _defaults = {'update': true, 'reset': false, 'wishlist': true, 'night': true, 'patch': true, 'daily': true, 'premium': true, 'reminder': true, 'bundle': true, 'mailbox': true, 'news': true, 'match': true};
 
-  bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isWindows);
+  bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+
+  /// The payload of the notification the player tapped ('chat:<account>:<friend>', …).
+  static final ValueNotifier<String?> tapped = ValueNotifier(null);
 
   bool isOn(String key) => _prefs?.getBool('notif.$key') ?? _defaults[key] ?? false;
 
@@ -45,13 +48,19 @@ class AppNotifications extends ChangeNotifier {
       await _plugin.initialize(const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+        macOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+        linux: LinuxInitializationSettings(defaultActionName: 'Open VALOWISH'),
         windows: WindowsInitializationSettings(
           appName: 'VALOWISH',
           appUserModelId: 'AlexGodly.VALOWISH',
           guid: '3b9e6c41-7d2a-4f85-b1c6-5e0a9d8f2c37',
         ),
-      ));
+      ), onDidReceiveNotificationResponse: (r) => tapped.value = r.payload);
       _ready = true;
+      try {
+        final launch = await _plugin.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp == true) tapped.value = launch!.notificationResponse?.payload;
+      } catch (_) {}
     } catch (_) {
       _ready = false;
     }
@@ -65,6 +74,10 @@ class AppNotifications extends ChangeNotifier {
       if (Platform.isAndroid) {
         final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
         return await android?.requestNotificationsPermission() ?? true;
+      }
+      if (Platform.isMacOS) {
+        final mac = _plugin.resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>();
+        return await mac?.requestPermissions(alert: true, sound: true, badge: false) ?? false;
       }
       if (Platform.isIOS) {
         final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
@@ -80,6 +93,8 @@ class AppNotifications extends ChangeNotifier {
     return NotificationDetails(
       android: AndroidNotificationDetails(key, channel, channelDescription: channel, importance: Importance.defaultImportance),
       iOS: const DarwinNotificationDetails(),
+      macOS: const DarwinNotificationDetails(),
+      linux: const LinuxNotificationDetails(),
       windows: const WindowsNotificationDetails(),
     );
   }
@@ -90,6 +105,31 @@ class AppNotifications extends ChangeNotifier {
     if (!_ready) return;
     try {
       await _plugin.show(_ids[key] ?? 0, title, body, _details(key));
+    } catch (_) {}
+  }
+
+  /// Riot chat messages and friends coming online (9.0), each with its own id so
+  /// several stay on screen; tapping opens VALOWISH on that chat.
+  Future<void> showSocial(String channel, int id, String title, String body, {String? payload, String? group}) async {
+    if (!supported) return;
+    await init();
+    if (!_ready) return;
+    final name = channel == 'chat' ? 'Riot messages' : 'Friends online';
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(channel, name,
+              channelDescription: name, importance: Importance.high, priority: Priority.high, groupKey: group, category: channel == 'chat' ? AndroidNotificationCategory.message : AndroidNotificationCategory.social),
+          iOS: DarwinNotificationDetails(threadIdentifier: group),
+          macOS: DarwinNotificationDetails(threadIdentifier: group),
+          linux: const LinuxNotificationDetails(),
+          windows: const WindowsNotificationDetails(),
+        ),
+        payload: payload,
+      );
     } catch (_) {}
   }
 
@@ -110,7 +150,7 @@ class AppNotifications extends ChangeNotifier {
     if (!isOn('reset')) return;
     final now = DateTime.now().toUtc();
     final next = DateTime.utc(now.year, now.month, now.day + 1, 0, 1);
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       _desktopReset = Timer(next.difference(now), () async {
         await show('reset', 'VALORANT store reset', 'Your daily store has new offers. Open VALOWISH to check them.');
         await scheduleStoreReset();

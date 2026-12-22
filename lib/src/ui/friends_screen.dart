@@ -3,6 +3,8 @@
 // friend for options (invite, chat, profile, tracker.gg), and a VALORANT-style
 // chat that is your Riot chat (the same messages as in the game).
 import 'package:flutter/material.dart';
+import '../platform/background_service.dart';
+import '../platform/chat_watch.dart';
 import 'package:flutter/services.dart';
 
 import '../riot/party.dart';
@@ -88,6 +90,18 @@ Future<void> confirmBlock(BuildContext context, RiotFriend f) async {
 void openChat(BuildContext context, RiotFriend f) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(friend: f)));
 
 /// Hold a friend: invite, chat, profile, tracker.gg, copy Riot ID.
+/// 9.0: adds or removes this friend from "Friends coming online" alerts.
+Future<void> toggleOnlineAlert(BuildContext context, RiotFriend f) async {
+  final p = await SharedPreferences.getInstance();
+  final on = !SocialNotifyPrefs.chosen(p).contains(f.puuid);
+  await SocialNotifyPrefs.toggleIn(SocialNotifyPrefs.kList, f.puuid, on);
+  if (on) {
+    if (!SocialNotifyPrefs.friends(p)) await SocialNotifyPrefs.put(SocialNotifyPrefs.kFriends, true);
+    await SocialNotify.refresh(startService: BackgroundService.apply);
+  }
+  if (context.mounted) toast(context, on ? 'You\'ll get a notification when ${f.name} is playing VALORANT. Change it in Settings → Notifications.' : 'No more alerts for ${f.name}.');
+}
+
 Future<void> friendMenu(BuildContext context, RiotFriend f) {
   return showModalBottomSheet(
     context: context,
@@ -100,6 +114,7 @@ Future<void> friendMenu(BuildContext context, RiotFriend f) {
             (Icons.person_add_alt_1, 'Invite to party', () => inviteFriend(context, f)),
             (Icons.chat_bubble_outline, 'Chat', () => openChat(context, f)),
             (Icons.person_outline, 'Profile', () => openPlayerProfile(context, puuid: f.puuid, name: f.name, tag: f.tag, card: f.card.isNotEmpty ? f.card : f.lastCard, level: f.level)),
+            (Icons.notifications_active_outlined, 'Alert me when they\'re online', () => toggleOnlineAlert(context, f)),
             (Icons.query_stats, 'tracker.gg', () => openTracker(f.name, f.tag)),
             (Icons.copy, 'Copy Riot ID', () {
               Clipboard.setData(ClipboardData(text: f.riotId));
@@ -772,10 +787,19 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     RiotChat.instance.history(widget.friend);
     RiotChat.instance.read(widget.friend.puuid);
+    final w = ChatWatch.instance
+      ..openAccount = RiotChat.instance.forPuuid
+      ..openFriend = widget.friend.puuid
+      ..appVisible = true;
+    BackgroundService.screen(visible: true, account: w.openAccount, friend: w.openFriend);
   }
 
   @override
   void dispose() {
+    ChatWatch.instance
+      ..openAccount = ''
+      ..openFriend = '';
+    BackgroundService.screen(visible: true);
     _text.dispose();
     super.dispose();
   }
