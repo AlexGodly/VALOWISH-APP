@@ -4,6 +4,7 @@
 // one tab per item kind with search, sorters and edition filters, and Lists with
 // sub tabs (priority list numbered). Only what its owner chose to share.
 import 'package:flutter/material.dart';
+import '../data/vw_friends.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/bundle_book.dart';
@@ -64,6 +65,7 @@ class _ProfileLinkScreenState extends State<ProfileLinkScreen> {
   @override
   void initState() {
     super.initState();
+    VwFriends.instance.load();
     _load();
   }
 
@@ -80,21 +82,35 @@ class _ProfileLinkScreenState extends State<ProfileLinkScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final mine = s.cloud.username.isNotEmpty && s.cloud.username.toLowerCase() == widget.link.toLowerCase();
-    final vf = [for (final x in asList(s.data.root['vwFriends'])) '$x'];
-    final isFriend = vf.contains(widget.link.toLowerCase());
+    final vf = VwFriends.instance;
+    final u = '${data?['username'] ?? widget.link}'.toLowerCase();
     return Scaffold(
       appBar: AppBar(title: Text('@${data?['username'] ?? widget.link}'), actions: [
-        if (!mine && data?['username'] != null && s.cloud.user != null)
-          TextButton.icon(
-            onPressed: () {
-              final u = '${data!['username']}'.toLowerCase();
-              s.data.root['vwFriends'] = isFriend ? [for (final x in vf) if (x != u) x] : [...vf, u];
-              s.data.save();
-              setState(() {});
-              toast(context, isFriend ? 'Removed @$u' : 'Added @$u to your VALOWISH friends');
+        if (!mine && data?['username'] != null && vf.signedIn)
+          ListenableBuilder(
+            listenable: vf,
+            builder: (context, _) {
+              final state = vf.isFriend(u) ? 'friends' : vf.isSent(u) ? 'sent' : vf.isIncoming(u) ? 'incoming' : '';
+              return TextButton.icon(
+              onPressed: () async {
+                try {
+                  if (state == 'friends' || state == 'sent') {
+                    if (!await confirm(context, title: state == 'friends' ? 'REMOVE @$u?' : 'CANCEL REQUEST?', message: state == 'friends' ? 'You stop being VALOWISH friends.' : 'Your request to @$u is withdrawn.', ok: 'YES', danger: true)) return;
+                    await vf.remove(u);
+                  } else if (state == 'incoming') {
+                    await vf.answer(u, true);
+                  } else {
+                    await vf.send(u);
+                  }
+                } catch (_) {
+                  if (context.mounted) toast(context, 'That didn\'t go through. Try again.');
+                }
+                if (mounted) setState(() {});
+              },
+              icon: Icon(switch (state) { 'friends' => Icons.check, 'sent' => Icons.schedule, 'incoming' => Icons.check_circle_outline, _ => Icons.person_add_alt_1 }, size: 18),
+              label: Text(switch (state) { 'friends' => 'FRIENDS', 'sent' => 'REQUEST SENT', 'incoming' => 'ACCEPT', _ => 'ADD FRIEND' }),
+            );
             },
-            icon: Icon(isFriend ? Icons.check : Icons.person_add_alt_1, size: 18),
-            label: Text(isFriend ? 'FRIENDS' : 'ADD'),
           ),
       ]),
       body: error != null
