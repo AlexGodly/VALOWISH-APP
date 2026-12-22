@@ -18,6 +18,7 @@ import 'mailbox_screen.dart';
 import 'net_image.dart';
 import 'share_profile_screen.dart' show openShareProfile;
 import 'profiles.dart' show RiotNeeded;
+import 'find_player.dart' show showFindPlayer;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -116,7 +117,9 @@ class _SocialScreenState extends State<SocialScreen> {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: ScreenTitle('Social', eyebrow: 'friends · chat · messages'),
+              child: ScreenTitle('Social',
+                  eyebrow: 'friends · chat · messages',
+                  trailing: OutlinedButton.icon(onPressed: () => showFindPlayer(context), icon: const Icon(Icons.person_search, size: 18), label: const Text('FIND A PLAYER'))),
             ),
             if (!bottom) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: bar),
             Expanded(child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, bottom ? 180 : 60), children: body)),
