@@ -358,7 +358,7 @@ class DiscordRpc extends ChangeNotifier {
     ].join(' · ');
 
     final large = map != null && (loop != 'MENU' || custom) && map.icon.isNotEmpty ? (map.extra.isNotEmpty ? map.extra : map.icon) : _kValorantEmblem;
-    final small = showRank ? rt!.icon : (agent?.icon ?? '');
+    final small = showRank ? rt.icon : (agent?.icon ?? '');
     final party = f('partyId');
     return {
       'details': details,
