@@ -26,7 +26,7 @@ import 'chat_watch.dart';
 
 /// The two Discord applications: their names are what Discord shows after "Playing".
 const kDiscordValowishApp = '1585024799388864735';
-const kDiscordValorantApp = '';
+const kDiscordValorantApp = '1585026767326941316';
 const _kValowishLogo = 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png';
 const _kValorantEmblem = 'https://media.valorant-api.com/gamemodes/96bd3920-4f36-d026-2b28-c683eb0bcac5/displayicon.png';
 const _kSite = 'https://alexgodly.github.io/VALOWISH/';
