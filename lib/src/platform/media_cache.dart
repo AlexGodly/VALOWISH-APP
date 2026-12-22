@@ -100,7 +100,8 @@ class MediaCache extends ChangeNotifier {
     return null;
   }
 
-  final HttpClient _http = HttpClient()..autoUncompress = false;
+  // Created when first used: browsers (the web app) have no dart:io HttpClient.
+  late final HttpClient _http = HttpClient()..autoUncompress = false;
 
   /// Never waits more than 45 seconds, whatever the network does.
   Future<Uint8List?> _net(String url, {bool mustKeep = false}) =>
