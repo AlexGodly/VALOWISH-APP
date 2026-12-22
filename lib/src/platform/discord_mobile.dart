@@ -17,7 +17,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' show BuildContext, VoidCallback;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/game_content.dart';
@@ -243,7 +243,12 @@ class DiscordMobile extends ChangeNotifier {
     _tokenCb = NativeCallable<_TokenCbN>.isolateLocal(_onToken);
     _updateTokenCb = NativeCallable<_ResultCbN>.isolateLocal(_onUpdateToken);
     _presenceCb = NativeCallable<_ResultCbN>.isolateLocal(_onPresence);
-    _pump = Timer.periodic(const Duration(milliseconds: 100), (_) {
+    _startPump();
+  }
+
+  /// Discord's callbacks run when we ask for them, ten times a second.
+  void _startPump() {
+    _pump ??= Timer.periodic(const Duration(milliseconds: 100), (_) {
       try {
         _sdk?.runCallbacks();
       } catch (_) {}
@@ -354,6 +359,7 @@ class DiscordMobile extends ChangeNotifier {
   Future<void> resume() async {
     _ensure();
     if (_sdk == null || _connecting || linked) return;
+    _startPump();
     final p = await SharedPreferences.getInstance();
     await p.reload();
     final refresh = p.getString(_kRefresh) ?? '';
@@ -384,6 +390,7 @@ class DiscordMobile extends ChangeNotifier {
   Future<void> link(BuildContext context) async {
     _ensure();
     if (_sdk == null) return;
+    _startPump();
     status = 'Opening Discord…';
     notifyListeners();
     final verifier = calloc<Pointer<Void>>().cast<Void>(), challenge = calloc<Pointer<Void>>().cast<Void>(), args = calloc<Pointer<Void>>().cast<Void>();
@@ -463,6 +470,11 @@ class DiscordMobile extends ChangeNotifier {
   /// Stops publishing here (another isolate takes over).
   Future<void> stop() async {
     presenceHere = false;
+    // Keep pumping only while something may still answer (linking in the app).
+    if (!linked) {
+      _pump?.cancel();
+      _pump = null;
+    }
     _tick?.cancel();
     _tick = null;
     try {
