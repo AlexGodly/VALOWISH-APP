@@ -19,6 +19,7 @@ import 'ingame_settings.dart';
 import 'profile_screen.dart' show AccountScreen, CloudCard;
 import 'alerts_screen.dart';
 import 'profiles.dart';
+import 'discord_settings.dart' show DiscordSettings;
 import '../data/live_board.dart';
 import 'live_board_view.dart' show kOverwolfAddonUrl;
 import 'social_notify_settings.dart' show SocialNotifySettings;
@@ -462,6 +463,7 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
               ]),
+              if (!kIsWeb) SettingsSection(id: 'discord', title: 'DISCORD STATUS', icon: Icons.discord, initiallyOpen: false, children: const [DiscordSettings()]),
               SettingsSection(id: 'social', title: 'FRIENDS & CHAT', icon: Icons.forum_outlined, initiallyOpen: false, children: const [_KeepChats()]),
               SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -92,15 +92,39 @@ void openChat(BuildContext context, RiotFriend f) => Navigator.of(context).push(
 
 /// Hold a friend: invite, chat, profile, tracker.gg, copy Riot ID.
 /// 9.0: adds or removes this friend from "Friends coming online" alerts.
-Future<void> toggleOnlineAlert(BuildContext context, RiotFriend f) async {
+/// 10.0: works for any player (chat, profile, menus) and the bell shows its state.
+Future<void> toggleOnlineAlert(BuildContext context, RiotFriend f) => toggleAlertFor(context, f.puuid, f.name);
+
+Future<void> toggleAlertFor(BuildContext context, String puuid, String name) async {
   final p = await SharedPreferences.getInstance();
-  final on = !SocialNotifyPrefs.chosen(p).contains(f.puuid);
-  await SocialNotifyPrefs.toggleIn(SocialNotifyPrefs.kList, f.puuid, on);
+  final on = !SocialNotifyPrefs.chosen(p).contains(puuid);
+  await SocialNotifyPrefs.toggleIn(SocialNotifyPrefs.kList, puuid, on);
   if (on) {
     if (!SocialNotifyPrefs.friends(p)) await SocialNotifyPrefs.put(SocialNotifyPrefs.kFriends, true);
     await SocialNotify.refresh(startService: BackgroundService.apply);
   }
-  if (context.mounted) toast(context, on ? 'You\'ll get a notification when ${f.name} is playing VALORANT. Change it in Settings → Notifications.' : 'No more alerts for ${f.name}.');
+  final who = name.isEmpty ? 'this player' : name;
+  final when = SocialNotifyPrefs.when(p) == 'online' ? 'comes online' : 'opens VALORANT';
+  if (context.mounted) toast(context, on ? 'Alert on: you\'ll get a notification when $who $when.' : 'Alert off for $who.');
+}
+
+/// The bell for a player's online alert: filled and gold when on, outline when off.
+class AlertBell extends StatelessWidget {
+  const AlertBell({super.key, required this.puuid, required this.name, this.size = 22});
+  final String puuid, name;
+  final double size;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Set<String>>(
+        valueListenable: SocialNotifyPrefs.alerts,
+        builder: (context, set, _) {
+          final on = set.contains(puuid);
+          return IconButton(
+            tooltip: on ? 'Online alert is on · tap to turn off' : 'Alert me when they\'re online',
+            onPressed: () => toggleAlertFor(context, puuid, name),
+            icon: Icon(on ? Icons.notifications_active : Icons.notifications_none, size: size, color: on ? VColors.gold : VColors.muted),
+          );
+        },
+      );
 }
 
 Future<void> friendMenu(BuildContext context, RiotFriend f) {
@@ -115,7 +139,9 @@ Future<void> friendMenu(BuildContext context, RiotFriend f) {
             (Icons.person_add_alt_1, 'Invite to party', () => inviteFriend(context, f)),
             (Icons.chat_bubble_outline, 'Chat', () => openChat(context, f)),
             (Icons.person_outline, 'Profile', () => openPlayerProfile(context, puuid: f.puuid, name: f.name, tag: f.tag, card: f.card.isNotEmpty ? f.card : f.lastCard, level: f.level)),
-            (Icons.notifications_active_outlined, 'Alert me when they\'re online', () => toggleOnlineAlert(context, f)),
+            SocialNotifyPrefs.alertOn(f.puuid)
+                ? (Icons.notifications_off_outlined, 'Turn off the online alert', () => toggleOnlineAlert(context, f))
+                : (Icons.notifications_active_outlined, 'Alert me when they\'re online', () => toggleOnlineAlert(context, f)),
             (Icons.query_stats, 'tracker.gg', () => openTracker(f.name, f.tag)),
             (Icons.copy, 'Copy Riot ID', () {
               Clipboard.setData(ClipboardData(text: f.riotId));
@@ -222,6 +248,9 @@ class FriendRow extends StatelessWidget {
                     if (leader) const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.workspace_premium, size: 14, color: VColors.gold))),
                     TextSpan(text: f.name.isEmpty ? f.puuid.substring(0, 8) : f.name, style: VText.b(14, weight: FontWeight.w800)),
                     if (f.tag.isNotEmpty) TextSpan(text: ' #${f.tag}', style: VText.b(11, color: VColors.muted)),
+                    // 10.0: the online alert is on for this friend.
+                    if (SocialNotifyPrefs.alertOn(f.puuid))
+                      const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.notifications_active, size: 13, color: VColors.gold))),
                   ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -423,7 +452,7 @@ class _FriendsViewState extends State<FriendsView> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return ListenableBuilder(
-      listenable: RiotChat.instance,
+      listenable: Listenable.merge([RiotChat.instance, SocialNotifyPrefs.alerts]),
       builder: (context, _) {
         final c = RiotChat.instance;
         if (c.connecting && c.friends.isEmpty) return const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()));
@@ -560,7 +589,7 @@ class _InboxViewState extends State<InboxView> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return ListenableBuilder(
-      listenable: RiotChat.instance,
+      listenable: Listenable.merge([RiotChat.instance, SocialNotifyPrefs.alerts]),
       builder: (context, _) {
         final c = RiotChat.instance;
         final all = c.conversations;
@@ -718,7 +747,7 @@ class _RequestsViewState extends State<RequestsView> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: RiotChat.instance,
+      listenable: Listenable.merge([RiotChat.instance, SocialNotifyPrefs.alerts]),
       builder: (context, _) {
         final c = RiotChat.instance;
         final incoming = c.requests, sent = c.friends.values.where((f) => f.outgoing).toList();
@@ -827,7 +856,7 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: ListenableBuilder(
-          listenable: RiotChat.instance,
+          listenable: Listenable.merge([RiotChat.instance, SocialNotifyPrefs.alerts]),
           builder: (context, _) {
             final cardId = f.card.isNotEmpty ? f.card : f.lastCard;
             final card = cardId.isEmpty ? null : s.catalog.item('playercards:$cardId');
@@ -844,6 +873,7 @@ class _ChatScreenState extends State<ChatScreen> {
           },
         ),
         actions: [
+          AlertBell(puuid: f.puuid, name: f.name),
           IconButton(tooltip: 'Invite to party', icon: const Icon(Icons.person_add_alt_1), onPressed: () => inviteFriend(context, f)),
           IconButton(
             tooltip: 'Profile',
@@ -870,7 +900,7 @@ class _ChatScreenState extends State<ChatScreen> {
       body: Column(children: [
         Expanded(
           child: ListenableBuilder(
-            listenable: RiotChat.instance,
+            listenable: Listenable.merge([RiotChat.instance, SocialNotifyPrefs.alerts]),
             builder: (context, _) {
               final c = RiotChat.instance;
               final list = (c.messages[f.puuid] ?? const <RiotMessage>[]).reversed.toList();

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../platform/background_service.dart';
 import '../platform/chat_watch.dart';
+import '../platform/discord_rpc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/store_prefs.dart';
@@ -157,6 +158,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _go(int i) {
     CrashLog.instance.setScreen(_tabs[i].$2);
+    // 10.0: "Playing VALOWISH · In Store" on Discord.
+    DiscordRpc.instance.screen = _tabs[i].$2;
     setState(() {
       index = i;
       dockHidden = false;
@@ -202,6 +205,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (mounted && shouldWelcome(AppScope.of(context))) showWelcome(context);
     });
     CrashLog.instance.setScreen(_tabs[index].$2);
+    DiscordRpc.instance.screen = _tabs[index].$2;
+    ChatWatch.instance.appVisible = true;
     final crash = CrashLog.instance.lastSessionCrash;
     if (crash != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

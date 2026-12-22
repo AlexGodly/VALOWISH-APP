@@ -209,7 +209,7 @@ class RiotChat extends ChangeNotifier {
           '<auth mechanism="X-Riot-RSO-PAS" xmlns="urn:ietf:params:xml:ns:xmpp-sasl"><rso_token>${a.accessToken}</rso_token><pas_token>$pasToken</pas_token></auth>', 'success|failure');
       if (authOk.contains('<failure')) throw RiotException('Riot chat refused the login. Sign in to Riot again.');
       await _step(_open(), 'stream:features');
-      await _iq('set', '<bind xmlns="urn:ietf:params:xml:ns:xmpp-bind"><resource>RC-VALOWISH</resource></bind>');
+      await _iq('set', '<bind xmlns="urn:ietf:params:xml:ns:xmpp-bind"><resource>${watcher ? 'RC-VALOWISH-WATCH' : 'RC-VALOWISH'}</resource></bind>');
       await _iq('set', '<session xmlns="urn:ietf:params:xml:ns:xmpp-session"/>');
       await _iq('set', '<entitlements xmlns="urn:riotgames:entitlements"><token>${a.entitlementsToken}</token></entitlements>').catchError((_) => XmlElement(XmlName('x')));
       connected = true;
@@ -265,9 +265,25 @@ class RiotChat extends ChangeNotifier {
     _pending.clear();
   }
 
+  DateTime? _lastAutoReconnect;
+
   void _onClosed() {
     if (!connected) return;
     connected = false;
+    // 10.0: one quiet reconnect first (a dropped network, a new Wi-Fi); the
+    // message only shows when that fails too.
+    final c = _client, a = _acc;
+    final last = _lastAutoReconnect;
+    if (c != null && a != null && (last == null || DateTime.now().difference(last).inSeconds > 60)) {
+      _lastAutoReconnect = DateTime.now();
+      final keep = forPuuid;
+      Future<void>.delayed(const Duration(seconds: 2), () async {
+        if (connected || connecting || forPuuid != keep) return;
+        forPuuid = '';
+        await connect(c, a);
+      });
+      return;
+    }
     error = 'Riot chat disconnected. Pull to reconnect.';
     notifyListeners();
   }

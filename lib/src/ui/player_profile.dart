@@ -11,7 +11,7 @@ import '../riot/riot_web_auth.dart' show riotWebViewSupported;
 import '../data/discover_data.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
-import 'friends_screen.dart' show invitePlayer, openChat;
+import 'friends_screen.dart' show invitePlayer, openChat, AlertBell;
 import '../riot/riot_chat.dart';
 import 'match_details.dart';
 import 'shared_profile_view.dart';
@@ -144,6 +144,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           IconButton(tooltip: 'Invite to party', icon: const Icon(Icons.person_add_alt_1), onPressed: () => invitePlayer(context, name, tag)),
         if (RiotChat.instance.friends[widget.puuid] != null)
           IconButton(tooltip: 'Chat', icon: const Icon(Icons.chat_bubble_outline), onPressed: () => openChat(context, RiotChat.instance.friends[widget.puuid]!)),
+        // 10.0: online alert for this player, on or off at a glance.
+        if (widget.puuid != s.riot.active?.puuid) AlertBell(puuid: widget.puuid, name: name),
       ]),
       body: ListenableBuilder(
         listenable: DiscoverData.instance,

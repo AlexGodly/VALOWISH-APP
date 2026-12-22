@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/account_cards.dart';
 import 'icons.dart';
@@ -37,11 +38,14 @@ Future<void> activateProfile(AppScope s, String id) async {
   ]);
 }
 
-/// Riot profiles in the order of your Riot accounts (Settings → Riot accounts),
-/// then any profile not signed in on this device.
+/// Riot profiles in your account order. 10.0: the order is synced with your
+/// VALOWISH account (root 'riotOrder'), so every device, the web app and your
+/// picture's default follow the same order; then this device's Riot accounts,
+/// then any other profile.
 List<MapEntry<String, dynamic>> orderedRiotProfiles(AppScope s) {
   final all = s.data.riotProfiles;
-  final order = [for (final a in s.riot.accounts) a.puuid];
+  final synced = [for (final x in asList(s.data.root['riotOrder'])) '$x'];
+  final order = [...synced, for (final a in s.riot.accounts) if (!synced.contains(a.puuid)) a.puuid];
   final list = all.entries.toList();
   int pos(String id) {
     final i = order.indexOf(id);
@@ -50,6 +54,13 @@ List<MapEntry<String, dynamic>> orderedRiotProfiles(AppScope s) {
 
   list.sort((a, b) => pos(a.key).compareTo(pos(b.key)));
   return list;
+}
+
+/// Saves the account order for every device and puts this device's accounts in it.
+Future<void> saveAccountOrder(AppScope s, List<String> ids) async {
+  s.data.root['riotOrder'] = ids;
+  s.data.save();
+  await s.riot.applyOrder(ids);
 }
 
 /// Whether the VALOWISH profile is listed in the account switcher (9.0):
@@ -65,28 +76,95 @@ bool valowishOnly(AppScope s) => s.riot.accounts.isEmpty;
 bool riotLive(AppScope s) => s.data.isRiotProfile && s.riot.active?.puuid == s.data.profileId;
 
 /// The header chip that shows and switches the active profile.
-class ProfileChip extends StatelessWidget {
+/// 10.0: the full Riot ID (name and tag), and a swipe left or right on it goes
+/// to the next or previous account, in the switcher's order.
+class ProfileChip extends StatefulWidget {
   const ProfileChip({super.key});
+  @override
+  State<ProfileChip> createState() => _ProfileChipState();
+}
+
+class _ProfileChipState extends State<ProfileChip> {
+  int _dir = 1;
+  double _drag = 0;
+
+  /// Every profile the switcher lists, in its order.
+  List<String> _order(AppScope s) => [if (showValowishProfile(s)) '', for (final e in orderedRiotProfiles(s)) e.key];
+
+  Future<void> _step(AppScope s, int by) async {
+    final l = _order(s);
+    if (l.length < 2) return;
+    final i = l.indexOf(s.data.profileId);
+    final next = l[((i < 0 ? 0 : i) + by) % l.length];
+    setState(() => _dir = by);
+    HapticFeedback.selectionClick();
+    final acc = s.riot.accounts.any((a) => a.puuid == next);
+    if (next.isNotEmpty && !acc && !kIsWeb) {
+      // A Riot profile not signed in on this device: still switch its lists.
+      s.data.switchProfile(next);
+      return;
+    }
+    await activateProfile(s, next);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final riot = s.data.isRiotProfile;
-      final name = s.data.profileName;
-      return InkWell(
-        onTap: () => showProfileSwitcher(context),
-        customBorder: cutShape(cut: 6),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: ShapeDecoration(shape: cutShape(cut: 6, side: BorderSide(color: riot ? VColors.red.withValues(alpha: 0.6) : VColors.lineHi))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            VIcon(riot ? VGlyph.riot : VGlyph.profile, size: 15, color: riot ? VColors.red : VColors.muted, active: riot),
-            const SizedBox(width: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 110),
-              child: Text(name.split('#').first.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(15, weight: FontWeight.w800)),
+      final full = s.data.profileName;
+      final i = full.lastIndexOf('#');
+      final name = i < 0 ? full : full.substring(0, i);
+      final tag = i < 0 ? '' : full.substring(i + 1);
+      final count = _order(s).length;
+      final maxW = MediaQuery.sizeOf(context).width < 420 ? 150.0 : 260.0;
+      return GestureDetector(
+        onHorizontalDragStart: (_) => _drag = 0,
+        onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (_drag.abs() < 24 && v.abs() < 300) return;
+          _step(s, (_drag + v / 10) < 0 ? 1 : -1);
+        },
+        child: Tooltip(
+          message: count > 1 ? 'Tap to switch · swipe for the next or previous account' : 'Switch account',
+          child: InkWell(
+            onTap: () => showProfileSwitcher(context),
+            customBorder: cutShape(cut: 6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: ShapeDecoration(shape: cutShape(cut: 6, side: BorderSide(color: riot ? VColors.red.withValues(alpha: 0.6) : VColors.lineHi))),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                VIcon(riot ? VGlyph.riot : VGlyph.profile, size: 15, color: riot ? VColors.red : VColors.muted, active: riot),
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxW),
+                  child: ClipRect(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      transitionBuilder: (child, a) => SlideTransition(
+                        position: Tween(begin: Offset(_dir * 0.6, 0), end: Offset.zero).animate(a),
+                        child: FadeTransition(opacity: a, child: child),
+                      ),
+                      child: FittedBox(
+                        key: ValueKey(full),
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: name.toUpperCase(), style: VText.d(15, weight: FontWeight.w800)),
+                            if (tag.isNotEmpty) TextSpan(text: ' #$tag', style: VText.b(11, color: VColors.muted)),
+                          ]),
+                          maxLines: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(count > 1 ? Icons.swap_horiz : Icons.unfold_more, size: 16, color: VColors.muted),
+              ]),
             ),
-            const Icon(Icons.unfold_more, size: 16, color: VColors.muted),
-          ]),
+          ),
         ),
       );
     });
@@ -205,7 +283,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                   Navigator.pop(context);
                   riotSignIn(context, newAccount: true);
                 }),
-                (Icons.swap_vert, 'REORDER', 'accounts', s.riot.accounts.length < 2
+                (Icons.swap_vert, 'REORDER', 'accounts', profiles.length < 2
                     ? null
                     : () {
                         Navigator.pop(context);
@@ -256,29 +334,38 @@ Future<void> showAccountOrder(BuildContext context) {
     isScrollControlled: true,
     builder: (c) => SafeArea(
       child: Live(builder: (context, s) {
-        final list = s.riot.accounts;
+        final list = orderedRiotProfiles(s);
+        String riotId(MapEntry<String, dynamic> e) => '${asMap(e.value)['riotId'] ?? 'Riot account'}';
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('ACCOUNT ORDER', style: VText.d(26, weight: FontWeight.w900)),
-            Text('DRAG TO REORDER · THE SWITCHER FOLLOWS THIS ORDER', style: VText.m(10)),
+            Text('DRAG TO REORDER · THE SWITCHER, SWIPES AND EVERY DEVICE FOLLOW THIS ORDER', style: VText.m(10)),
             const SizedBox(height: 12),
             Flexible(
               child: ReorderableListView(
                 shrinkWrap: true,
                 buildDefaultDragHandles: false,
-                onReorder: (a, b) => s.riot.reorder(a, b > a ? b - 1 : b),
+                onReorder: (a, b) {
+                  final ids = [for (final e in list) e.key];
+                  final x = ids.removeAt(a);
+                  ids.insert((b > a ? b - 1 : b).clamp(0, ids.length), x);
+                  saveAccountOrder(s, ids);
+                },
                 children: [
                   for (var i = 0; i < list.length; i++)
                     Padding(
-                      key: ValueKey(list[i].puuid),
+                      key: ValueKey(list[i].key),
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Ink(
-                        decoration: ShapeDecoration(shape: cutShape(cut: 10, side: BorderSide(color: list[i].puuid == s.riot.activeId ? VColors.red : VColors.line)), color: VColors.panel),
+                        decoration: ShapeDecoration(shape: cutShape(cut: 10, side: BorderSide(color: list[i].key == s.data.profileId ? VColors.red : VColors.line)), color: VColors.panel),
                         child: ListTile(
                           leading: Text('${i + 1}', style: VText.d(22, weight: FontWeight.w900, color: VColors.muted)),
-                          title: Text(list[i].riotId.toUpperCase(), style: VText.d(18, weight: FontWeight.w800)),
-                          subtitle: Text(list[i].region.toUpperCase(), style: VText.m(10)),
+                          title: Text(riotId(list[i]).toUpperCase(), style: VText.d(18, weight: FontWeight.w800)),
+                          subtitle: Text([
+                            '${asMap(list[i].value)['region'] ?? ''}'.toUpperCase(),
+                            if (!s.riot.accounts.any((a) => a.puuid == list[i].key)) 'NOT SIGNED IN HERE',
+                          ].where((x) => x.isNotEmpty).join(' · '), style: VText.m(10)),
                           trailing: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_handle, color: VColors.muted)),
                         ),
                       ),

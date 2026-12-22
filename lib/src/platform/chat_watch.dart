@@ -48,8 +48,20 @@ class SocialNotifyPrefs {
     final s = _set(p, key);
     on ? s.add(id) : s.remove(id);
     await p.setString(key, jsonEncode(s.toList()));
+    if (key == kList) alerts.value = {...s};
     ChatWatch.instance.settingsChanged();
   }
+
+  /// 10.0: players with an online alert, kept current for every screen's bell.
+  static final ValueNotifier<Set<String>> alerts = ValueNotifier(<String>{});
+
+  static Future<void> loadAlerts() async {
+    final p = await SharedPreferences.getInstance();
+    alerts.value = chosen(p);
+  }
+
+  /// Whether [puuid] gets an online alert right now (alerts on, and chosen or everyone).
+  static bool alertOn(String puuid) => alerts.value.contains(puuid);
 
   static Future<void> put(String key, Object v) async {
     final p = await SharedPreferences.getInstance();
@@ -64,6 +76,7 @@ class ChatWatch extends ChangeNotifier {
   static final ChatWatch instance = ChatWatch._();
 
   RiotAccounts? _accounts;
+  RiotAccounts? get accounts => _accounts;
   bool _headless = false;
   final Map<String, RiotChat> chats = {};
   Timer? _tick;
@@ -75,6 +88,9 @@ class ChatWatch extends ChangeNotifier {
   /// True while the app is in front (then only other accounts' chats notify… and
   /// the open conversation never does).
   bool appVisible = false;
+
+  /// 10.0: accounts that need a connection for other reasons (Discord status).
+  static bool Function(String puuid)? extraWant;
 
   final Map<String, DateTime> _lastPresence = {};
   final Set<String> _seen = {};
@@ -132,7 +148,7 @@ class ChatWatch extends ChangeNotifier {
     final off = SocialNotifyPrefs.chatOff(p);
     final want = <String>{
       for (final acc in a.accounts)
-        if (!acc.needsSignIn && ((chatOn && !off.contains(acc.puuid)) || friendsOn)) acc.puuid,
+        if (!acc.needsSignIn && ((chatOn && !off.contains(acc.puuid)) || friendsOn || (extraWant?.call(acc.puuid) ?? false))) acc.puuid,
     };
     for (final id in chats.keys.toList()) {
       if (!want.contains(id)) await chats.remove(id)!.disconnect();
@@ -230,6 +246,7 @@ class SocialNotify {
     if (a == null) return;
     _count = a.accounts.length;
     _service = await startService(hasAccounts: a.accounts.isNotEmpty);
+    onModeChanged?.call(_service);
     if (_service) {
       if (ChatWatch.instance.running) await ChatWatch.instance.stop();
     } else if (!ChatWatch.instance.running) {
@@ -240,4 +257,7 @@ class SocialNotify {
   }
 
   static bool get inService => _service;
+
+  /// 10.0: told whether Android's background service is the one watching (Discord follows it).
+  static void Function(bool service)? onModeChanged;
 }
