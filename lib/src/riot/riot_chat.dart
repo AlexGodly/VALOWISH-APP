@@ -109,8 +109,27 @@ class RiotMessage {
 }
 
 class RiotChat extends ChangeNotifier {
-  RiotChat._();
+  RiotChat._()
+      : watcher = false,
+        appearOffline = false;
+
+  /// 9.0: a quiet connection for notifications on any Riot account (not only the
+  /// one switched on). It saves nothing, reads no cards and, by default, shows
+  /// that account as offline to friends.
+  RiotChat.watcher({this.appearOffline = true}) : watcher = true;
   static final RiotChat instance = RiotChat._();
+  final bool watcher;
+  bool appearOffline;
+
+  /// A message from someone else arrived (live or delivered after being offline).
+  void Function(RiotChat chat, RiotFriend from, RiotMessage m)? onIncoming;
+
+  /// A friend's presence changed: [wasOnline] / [wasValorant] are the state before.
+  void Function(RiotChat chat, RiotFriend f, bool wasOnline, bool wasValorant)? onPresenceChange;
+
+  /// When the roster and first presences finished arriving (no "came online" burst).
+  DateTime connectedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  RiotAccount? get account => _acc;
 
   RiotClient? _client;
   RiotAccount? _acc;
@@ -195,13 +214,17 @@ class RiotChat extends ChangeNotifier {
       await _iq('set', '<entitlements xmlns="urn:riotgames:entitlements"><token>${a.entitlementsToken}</token></entitlements>').catchError((_) => XmlElement(XmlName('x')));
       connected = true;
       connecting = false;
-      await _loadLocal();
-      await _loadCards();
+      connectedAt = DateTime.now();
+      if (!watcher) {
+        await _loadLocal();
+        await _loadCards();
+      }
       notifyListeners();
       final roster = await _iq('get', '<query xmlns="jabber:iq:riotgames:roster" last_state="true"/>');
       _roster(roster);
-      // Ask for everyone's presence. Shows you as online on mobile, like Riot Mobile.
-      _send('<presence/>');
+      // Ask for everyone's presence. Shows you as online on mobile, like Riot Mobile;
+      // a watcher can stay offline to friends while still receiving theirs.
+      _send(watcher && appearOffline ? '<presence><show>offline</show></presence>' : '<presence/>');
       _ping = Timer.periodic(const Duration(seconds: 60), (_) => _send(' '));
       notifyListeners();
     } catch (e) {
@@ -404,10 +427,12 @@ class RiotChat extends ChangeNotifier {
     }
     final f = friends[puuid];
     if (f == null) return;
+    final wasOnline = f.online, wasValorant = f.valorant != null;
     if (e.getAttribute('type') == 'unavailable') {
       f.online = false;
       f.valorant = null;
       f.lastOnline = DateTime.now();
+      onPresenceChange?.call(this, f, wasOnline, wasValorant);
       notifyListeners();
       return;
     }
@@ -430,6 +455,7 @@ class RiotChat extends ChangeNotifier {
       final other = games?.childElements.where((g) => gameName(g.name.local).isNotEmpty).firstOrNull;
       f.otherGame = gameName(other?.name.local);
     }
+    onPresenceChange?.call(this, f, wasOnline, wasValorant);
     notifyListeners();
   }
 
@@ -446,6 +472,7 @@ class RiotChat extends ChangeNotifier {
     if (id.isNotEmpty && list.any((m) => m.id == id)) return;
     list.add(RiotMessage(from: who, to: other, body: body, at: stamp.toLocal(), mine: mine, id: id));
     if (!mine) unread[other] = (unread[other] ?? 0) + 1;
+    if (!mine && friends[other] != null) onIncoming?.call(this, friends[other]!, list.last);
     _saveLocal();
     notifyListeners();
   }
@@ -555,6 +582,7 @@ class RiotChat extends ChangeNotifier {
   }
 
   void _rememberCard(RiotFriend f) {
+    if (watcher) return;
     if (f.lastCard.isEmpty) return;
     final m = _cards ??= {};
     final now = [f.lastCard, f.lastLevel];
@@ -635,6 +663,7 @@ class RiotChat extends ChangeNotifier {
   }
 
   void _saveLocal() {
+    if (watcher) return;
     _saveT?.cancel();
     _saveT = Timer(const Duration(seconds: 2), () async {
       try {

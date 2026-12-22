@@ -34,8 +34,12 @@ class StorePrefs extends ChangeNotifier {
     'welcome.done': false,
     // Live (4.0): turn off everything that acts in your game client (queue,
     // ready, privacy, invites, agent pick and lock, leaving). On by default.
+    // 9.0: the VALOWISH profile is reached from Settings, not the switcher.
+    'profile.showValowish': false,
     'risky.off': true,
     'live.autoDetect': true,
+    // 9.0: show the real name, rank, profile and loadout of streamer-mode players.
+    'live.reveal': true,
     'live.peakRank': true,
     'live.peakRank401': false,
     'lines.all': false,

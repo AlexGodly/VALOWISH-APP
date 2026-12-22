@@ -4,7 +4,6 @@
 // what they chose to share.
 import 'package:flutter/material.dart';
 
-import '../data/json_util.dart';
 import '../data/share_profile.dart';
 import '../riot/riot_chat.dart';
 import 'dart:async';
@@ -17,6 +16,12 @@ import 'shell_tabs.dart';
 import 'mailbox_screen.dart';
 import 'net_image.dart';
 import 'share_profile_screen.dart' show openShareProfile;
+import 'profiles.dart' show RiotNeeded;
+import 'find_player.dart' show showFindPlayer;
+import 'profile_picture.dart' show MyPictureCard;
+import 'cosmetics.dart' show TagChip;
+import 'profile_screen.dart' show kMonthShort;
+import '../data/vw_friends.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -27,8 +32,31 @@ class SocialScreen extends StatefulWidget {
   State<SocialScreen> createState() => _SocialScreenState();
 }
 
+/// Opens a Social sub tab from elsewhere (a tapped notification, 9.0).
+final ValueNotifier<String?> socialTabGo = ValueNotifier(null);
+
 class _SocialScreenState extends State<SocialScreen> {
   String tab = 'friends';
+
+  void _tabGo() {
+    final t = socialTabGo.value;
+    if (t == null) return;
+    socialTabGo.value = null;
+    if (mounted) setState(() => tab = t);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    socialTabGo.addListener(_tabGo);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tabGo());
+  }
+
+  @override
+  void dispose() {
+    socialTabGo.removeListener(_tabGo);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +128,7 @@ class _SocialScreenState extends State<SocialScreen> {
           );
           final body = <Widget>[
             if (needsRiot && !riot)
-              const Panel(child: Muted('Switch to a signed-in Riot profile to see your friends, chats and Riot Messages.', size: 13))
+              const RiotNeeded(title: 'Friends and chat', why: 'Your Riot friends, chats and Riot Messages come from your Riot account.')
             else
               switch (tab) {
                 'inbox' => const InboxView(),
@@ -115,7 +143,9 @@ class _SocialScreenState extends State<SocialScreen> {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: ScreenTitle('Social', eyebrow: 'friends · chat · messages'),
+              child: ScreenTitle('Social',
+                  eyebrow: 'friends · chat · messages',
+                  trailing: OutlinedButton.icon(onPressed: () => showFindPlayer(context), icon: const Icon(Icons.person_search, size: 18), label: const Text('FIND A PLAYER'))),
             ),
             if (!bottom) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: bar),
             Expanded(child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, bottom ? 180 : 60), children: body)),
@@ -135,16 +165,25 @@ class ValowishFriendsView extends StatefulWidget {
 
 class _ValowishFriendsViewState extends State<ValowishFriendsView> {
   String q = '';
+  String tab = 'friends';
   List<Map>? results;
   bool searching = false;
   Timer? _deb;
+  final busy = <String>{};
 
-  List<String> _list(AppScope s) => [for (final x in asList(s.data.root['vwFriends'])) '$x'];
+  VwFriends get vf => VwFriends.instance;
 
-  void _save(AppScope s, List<String> l) {
-    s.data.root['vwFriends'] = l;
-    s.data.save();
-    setState(() {});
+  @override
+  void initState() {
+    super.initState();
+    vf.addListener(_changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) vf.load(force: true, migrateFrom: AppScope.of(context).data);
+    });
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
   }
 
   void _search(String v) {
@@ -169,48 +208,121 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
   @override
   void dispose() {
     _deb?.cancel();
+    vf.removeListener(_changed);
     super.dispose();
   }
 
-  Widget _userRow(AppScope s, String u, {Map? info, required bool added}) {
-    final card = '${info?['card'] ?? ''}'.isEmpty ? null : s.catalog.item('playercards:${'${info!['card']}'.toLowerCase()}');
-    final l = _list(s);
+  Future<void> _act(String u, Future<void> Function() f) async {
+    setState(() => busy.add(u));
+    try {
+      await f();
+    } catch (_) {
+      if (mounted) toast(context, 'That didn\'t go through. Check your connection and try again.');
+    }
+    if (mounted) setState(() => busy.remove(u));
+  }
+
+  Future<void> _send(String u) => _act(u, () async {
+        final r = await vf.send(u);
+        if (!mounted) return;
+        toast(context, switch (r) {
+          'accepted' => '@$u asked you first: you are now friends.',
+          'missing' => 'No VALOWISH user is called @$u.',
+          'self' => 'That\'s you.',
+          'limit' => 'You have 200 requests waiting. Cancel some first.',
+          'login' => 'Log in to your VALOWISH account first.',
+          _ => 'Request sent to @$u.',
+        });
+      });
+
+  /// One user: their picture (a Valorant player card), card banner behind, name and actions.
+  Widget _userRow(AppScope s, Map info, String kind) {
+    final u = '${info['username'] ?? ''}';
+    final pfp = '${info['pfp'] ?? info['card'] ?? ''}'.toLowerCase();
+    final card = pfp.isEmpty ? null : s.catalog.item('playercards:$pfp');
+    final name = '${info['name'] ?? ''}';
+    final since = DateTime.tryParse('${info['since'] ?? ''}');
+    final working = busy.contains(u);
+    Widget act(IconData i, String tip, VoidCallback f, {Color? c}) => IconButton(tooltip: tip, onPressed: working ? null : f, icon: Icon(i, size: 20, color: c ?? VColors.muted));
+    final actions = <Widget>[
+      if (working) const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+      if (!working && kind == 'incoming') ...[
+        act(Icons.check_circle, 'Accept', () => _act(u, () => vf.answer(u, true)), c: VColors.green),
+        act(Icons.cancel_outlined, 'Decline', () => _act(u, () => vf.answer(u, false))),
+      ],
+      if (!working && kind == 'sent') act(Icons.close, 'Cancel request', () => _act(u, () => vf.remove(u))),
+      if (!working && kind == 'friends')
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: VColors.muted),
+          onSelected: (v) async {
+            if (v == 'open') openProfileLink(context, u);
+            if (v == 'remove' && await confirm(context, title: 'REMOVE @$u?', message: 'You stop being VALOWISH friends. You can send a new request any time.', ok: 'REMOVE', danger: true)) {
+              await _act(u, () => vf.remove(u));
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'open', child: Text('Open their page')),
+            PopupMenuItem(value: 'remove', child: Text('Remove friend')),
+          ],
+        ),
+      if (!working && kind == 'search' && vf.signedIn && u != s.cloud.username.toLowerCase())
+        if (vf.isFriend(u))
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: TagChip('FRIENDS', color: VColors.green))
+        else if (vf.isSent(u))
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: TagChip('SENT', color: VColors.gold))
+        else if (vf.isIncoming(u))
+          FilledButton(onPressed: () => _act(u, () => vf.answer(u, true)), child: const Text('ACCEPT'))
+        else
+          FilledButton.icon(onPressed: () => _send(u), icon: const Icon(Icons.person_add_alt_1, size: 16), label: const Text('ADD')),
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
         color: VColors.panel,
-        shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line)),
+        shape: cutShape(cut: 8, side: BorderSide(color: kind == 'incoming' ? VColors.red.withValues(alpha: 0.6) : VColors.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => openProfileLink(context, u),
-          child: Stack(children: [
-            if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.25, child: webImage(card.hero, fit: BoxFit.cover))),
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(children: [
-                SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: card != null && card.known && card.small.isNotEmpty
-                      ? webImage(card.small, fit: BoxFit.cover)
-                      : Container(color: VColors.red, alignment: Alignment.center, child: Text(u[0].toUpperCase(), style: VText.d(20, weight: FontWeight.w900, color: Colors.white))),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('@$u', style: VText.b(14, weight: FontWeight.w800)),
-                    Text(
-                        [if ('${info?['name'] ?? ''}'.isNotEmpty) '${info!['name']}', if ((info?['accounts'] as num? ?? 0) > 0) '${info!['accounts']} Riot account${info['accounts'] == 1 ? '' : 's'}', 'Tap to open their profile'].join(' · '),
-                        style: VText.b(11, color: VColors.muted)),
-                  ]),
-                ),
-                if (added)
-                  IconButton(tooltip: 'Remove', icon: const Icon(Icons.close, size: 18, color: VColors.muted), onPressed: () => _save(s, [for (final x in l) if (x != u) x]))
-                else if (s.cloud.user != null && u != s.cloud.username.toLowerCase())
-                  FilledButton(onPressed: () => _save(s, [...l, u]), child: const Text('ADD')),
-              ]),
-            ),
-          ]),
+          child: SizedBox(
+            height: 66,
+            child: Stack(children: [
+              if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.32, child: webImage(card.hero, fit: BoxFit.cover))),
+              Positioned.fill(
+                child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.95), VColors.panel.withValues(alpha: 0.35)]))),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+                child: Row(children: [
+                  SizedBox(
+                    width: 50,
+                    height: 50,
+                    child: card != null && card.known && card.small.isNotEmpty
+                        ? CutClip(cut: 6, child: webImage(card.small, fit: BoxFit.cover))
+                        : Container(color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: Colors.white))),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(name.isNotEmpty ? name : '@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
+                      Text(
+                        [
+                          if (name.isNotEmpty) '@$u',
+                          if (kind == 'incoming') 'WANTS TO BE FRIENDS',
+                          if (kind == 'sent') 'WAITING FOR AN ANSWER',
+                          if (kind == 'friends' && since != null) 'FRIENDS SINCE ${since.day} ${kMonthShort[since.month - 1].toUpperCase()} ${since.year}',
+                          if (kind == 'search' && (info['accounts'] as num? ?? 0) > 0) '${info['accounts']} RIOT ACCOUNT${info['accounts'] == 1 ? '' : 'S'}',
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VText.m(9, color: kind == 'incoming' ? VColors.red : VColors.muted, spacing: 1),
+                      ),
+                    ]),
+                  ),
+                  ...actions,
+                ]),
+              ),
+            ]),
+          ),
         ),
       ),
     );
@@ -219,9 +331,12 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final l = _list(s);
     final sh = shareOf(s.data);
+    final lists = {'friends': vf.friends, 'incoming': vf.incoming, 'sent': vf.sent};
+    final shown = lists[tab]!;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const MyPictureCard(),
+      const SizedBox(height: 8),
       Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('YOUR PAGE', style: VText.d(20, weight: FontWeight.w900)),
@@ -234,42 +349,62 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton.icon(onPressed: () => openShareProfile(context), icon: const Icon(Icons.tune, size: 16), label: const Text('SHARE SETTINGS')),
-            if (sh['on'] == true)
-              FilledButton.icon(
-                onPressed: () => openMyProfile(context),
-                icon: const Icon(Icons.visibility_outlined, size: 16),
-                label: const Text('VIEW MY PAGE'),
-              ),
+            if (sh['on'] == true) FilledButton.icon(onPressed: () => openMyProfile(context), icon: const Icon(Icons.visibility_outlined, size: 16), label: const Text('VIEW MY PAGE')),
           ]),
         ]),
       ),
       const SizedBox(height: 12),
-      TextField(
-        onChanged: _search,
-        decoration: InputDecoration(
-          prefixIcon: const Icon(Icons.person_search),
-          hintText: 'Search VALOWISH users by username',
-          isDense: true,
-          suffixIcon: searching ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))) : null,
+      if (!vf.signedIn)
+        const Panel(accent: VColors.amber, child: Muted('Log in to your VALOWISH account to add friends, see requests and send yours.', size: 12))
+      else ...[
+        TextField(
+          onChanged: _search,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.person_search),
+            hintText: 'Search VALOWISH users by username',
+            isDense: true,
+            suffixIcon: searching ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))) : null,
+          ),
         ),
-      ),
-      const SizedBox(height: 4),
-      const Muted('Only people whose link is their username show up.', size: 10),
-      if (results != null) ...[
-        const SizedBox(height: 10),
-        Text('RESULTS ${results!.length}', style: VText.d(16, weight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        if (results!.isEmpty) Muted('Nobody found for "$q".', size: 12),
-        for (final r in results!) _userRow(s, '${r['username']}', info: r, added: l.contains('${r['username']}')),
-        if (q.length >= 3 && !results!.any((r) => r['username'] == q) && s.cloud.user != null && !l.contains(q))
-          TextButton.icon(onPressed: () => _save(s, [...l, q]), icon: const Icon(Icons.person_add_alt_1, size: 16), label: Text('ADD @$q ANYWAY')),
+        const SizedBox(height: 4),
+        const Muted('Search lists people whose link is their username. You can also send a request to an exact username.', size: 10),
+        if (results != null) ...[
+          const SizedBox(height: 10),
+          Text('RESULTS ${results!.length}', style: VText.d(16, weight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          if (results!.isEmpty) Muted('Nobody found for "$q".', size: 12),
+          for (final r in results!) _userRow(s, r, 'search'),
+          if (q.length >= 3 && !results!.any((r) => r['username'] == q) && !vf.isFriend(q) && !vf.isSent(q))
+            TextButton.icon(onPressed: () => _send(q), icon: const Icon(Icons.person_add_alt_1, size: 16), label: Text('SEND A REQUEST TO @$q')),
+        ],
+        const SizedBox(height: 12),
+        CutTabs(
+          tabs: [
+            ('friends', 'FRIENDS · ${vf.friends.length}'),
+            ('incoming', 'INCOMING · ${vf.incoming.length}'),
+            ('sent', 'SENT · ${vf.sent.length}'),
+          ],
+          value: tab,
+          onChanged: (v) => setState(() => tab = v),
+        ),
+        const SizedBox(height: 8),
+        if (vf.error != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(vf.error!, style: VText.b(12, color: VColors.amber))),
+        if (vf.loading && !vf.loaded) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+        if (vf.loaded && shown.isEmpty)
+          Muted(
+              switch (tab) {
+                'incoming' => 'No requests right now. When someone adds you, they show here.',
+                'sent' => 'Requests you send wait here until they answer.',
+                _ => 'Search above and add friends who use VALOWISH to see their collection, store, loadouts and lists, if they share them.',
+              },
+              size: 12),
+        for (final m in shown) _userRow(s, m, tab),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(onPressed: vf.loading ? null : () => vf.load(force: true), icon: const Icon(Icons.refresh, size: 16), label: const Text('REFRESH')),
+        ),
       ],
-      if (s.cloud.user == null) const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Log in to your VALOWISH account to add friends.', size: 11)),
-      const SizedBox(height: 12),
-      Text('VALOWISH FRIENDS ${l.length}', style: VText.d(18, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      if (l.isEmpty) const Muted('Search above and add friends who use VALOWISH to see their collection, store, loadouts and lists, if they share them.', size: 12),
-      for (final u in l) _userRow(s, u, added: true),
     ]);
   }
 }

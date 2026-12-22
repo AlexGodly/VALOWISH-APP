@@ -88,7 +88,12 @@ class RiotAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Off in the background notification service (9.0): it only reads the accounts,
+  /// so it never overwrites what the app saved.
+  bool persist = true;
+
   Future<void> _persist() async {
+    if (!persist) return;
     _prefs ??= await SharedPreferences.getInstance();
     await _prefs!.setString(_key, jsonEncode([for (final a in accounts) a.toJson()]));
     await _prefs!.setString(_activeKey, activeId);

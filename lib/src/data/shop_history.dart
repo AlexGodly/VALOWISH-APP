@@ -59,6 +59,10 @@ class ShopHistory extends ChangeNotifier {
   final Map<String, Future<void>> _loading = {};
   Future<void> _writing = Future.value();
 
+  /// 9.0 web app: the store days synced with each Riot profile (its last 45
+  /// days, read live from your VALOWISH data; nothing extra is saved).
+  static List<Map> Function(String puuid)? webSource;
+
   Future<File> _file(String puuid) async => File('${(await getApplicationSupportDirectory()).path}/shop_history_$puuid.json');
 
   /// Reads the account's history once. Everyone waits for the same read, so a
@@ -70,6 +74,17 @@ class ShopHistory extends ChangeNotifier {
   }
 
   Future<void> _read(String puuid) async {
+    if (kIsWeb) {
+      final src = webSource?.call(puuid) ?? const <Map>[];
+      _byAccount[puuid] = {
+        for (final j in src)
+          if ('${j['day'] ?? ''}'.isNotEmpty)
+            '${j['day']}': ShopDay(date: '${j['day']}', daily: [for (final x in (j['daily'] as List? ?? const [])) '$x'], night: [for (final x in (j['night'] as List? ?? const [])) '$x'], bundles: const [], accessories: const [], how: 'synced', at: null),
+        ...?_byAccount[puuid],
+      };
+      notifyListeners();
+      return;
+    }
     final f = await _file(puuid);
     Map<String, ShopDay>? parse(String text) {
       if (text.trim().isEmpty) return null;
@@ -133,7 +148,7 @@ class ShopHistory extends ChangeNotifier {
 
   /// Writes atomically (temp file, then rename) and one write at a time.
   Future<void> _save(String puuid) {
-    if ((_byAccount[puuid] ?? const {}).isEmpty) return _writing;
+    if (kIsWeb || (_byAccount[puuid] ?? const {}).isEmpty) return _writing;
     return _writing = _writing.then((_) async {
       try {
         final f = await _file(puuid);

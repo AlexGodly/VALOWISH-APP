@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../platform/background_service.dart';
+import '../platform/chat_watch.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/store_prefs.dart';
@@ -25,6 +27,8 @@ import 'profile_screen.dart';
 import 'profiles.dart';
 import 'settings_screen.dart';
 import 'social_screen.dart';
+import 'friends_screen.dart' show ChatScreen;
+import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
 import 'store_tabs.dart';
 import 'theme.dart';
@@ -75,6 +79,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _fg = state == AppLifecycleState.resumed;
+    // 9.0: the open chat never notifies while you're looking at it.
+    ChatWatch.instance.appVisible = _fg;
+    BackgroundService.screen(visible: _fg, account: ChatWatch.instance.openAccount, friend: ChatWatch.instance.openFriend);
     _syncWatch();
   }
 
@@ -88,6 +95,33 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _go(i);
   }
   bool accountNoteHidden = false;
+
+  /// 9.0: a tapped message or friend notification opens that account's chat.
+  Future<void> _tapped() async {
+    final t = AppNotifications.tapped.value;
+    if (t == null || !mounted) return;
+    AppNotifications.tapped.value = null;
+    final parts = t.split(':');
+    if (parts.length < 3 || (parts[0] != 'chat' && parts[0] != 'friend')) return;
+    final s = AppScope.of(context);
+    final acc = parts[1], friend = parts[2];
+    if (acc.isNotEmpty && s.riot.active?.puuid != acc && s.riot.accounts.any((a) => a.puuid == acc)) await activateProfile(s, acc);
+    if (!mounted) return;
+    socialTabGo.value = parts[0] == 'chat' ? 'inbox' : 'friends';
+    _go(_tabs.indexWhere((x) => x.$2 == 'Social'));
+    if (parts[0] != 'chat') return;
+    // Open the conversation once the chat for that account knows the friend.
+    final c = RiotChat.instance;
+    if (!c.connected && !c.connecting && s.riot.active != null) c.connect(s.riot.client, s.riot.active!);
+    for (var i = 0; i < 30 && mounted; i++) {
+      final f = c.friends[friend];
+      if (c.connected && c.forPuuid == acc && f != null) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(friend: f)));
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  }
 
   /// "Only on this device" can be hidden for a week; it comes back until there's an account.
   /// Hide the "no account" note for a while, or for good (-1). Settings can bring it back.
@@ -136,6 +170,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     StorePrefs.instance.removeListener(_syncWatch);
     _watch?.stop();
     shellGo.removeListener(_shellGo);
+    AppNotifications.tapped.removeListener(_tapped);
     super.dispose();
   }
 
@@ -146,9 +181,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     StorePrefs.instance.addListener(_syncWatch);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
     shellGo.addListener(_shellGo);
+    AppNotifications.tapped.addListener(_tapped);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;
       if (mounted && until > DateTime.now().millisecondsSinceEpoch) setState(() => accountNoteHidden = true);
+    });
+    // 9.0, once: players who were on the VALOWISH profile move to their first Riot
+    // account, since the VALOWISH profile now lives in Settings.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final p = await SharedPreferences.getInstance();
+      if (!mounted || p.getBool('profile_moved_v9') == true) return;
+      final s = AppScope.of(context);
+      if (s.riot.accounts.isEmpty) return;
+      await p.setBool('profile_moved_v9', true);
+      if (s.data.profileId.isEmpty && !StorePrefs.instance.on('profile.showValowish')) await activateProfile(s, s.riot.accounts.first.puuid);
     });
     // New players: create an account, log in or continue without one (once).
     WidgetsBinding.instance.addPostFrameCallback((_) {

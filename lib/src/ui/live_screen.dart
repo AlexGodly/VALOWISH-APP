@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/store_prefs.dart';
+import 'live_board_view.dart';
 import '../riot/live_match.dart';
 import '../riot/party.dart';
 import '../riot/riot_chat.dart';
@@ -34,6 +35,8 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   String? seg;
   Map<String, Map<String, Map>> _loadouts = {};
   String _preTab = 'agents';
+  /// In a match: the Tab-style board or the players with their parties (9.0).
+  String _gameTab = 'board';
   String _loadoutsFor = '';
 
   @override
@@ -248,8 +251,16 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       if (m.phase == LivePhase.pregame && _preTab == 'agents')
         AgentSelectGrid(matchId: m.id, current: m.player(me)?.agent ?? '', locked: m.player(me)?.locked ?? false),
       if (m.phase == LivePhase.pregame && _preTab == 'agents') const SizedBox(height: 14),
+      if (m.phase == LivePhase.ingame) ...[
+        CutTabs(tabs: const [('board', 'Board'), ('players', 'Players & parties')], value: _gameTab, onChanged: (v) => setState(() => _gameTab = v)),
+        const SizedBox(height: 10),
+      ],
+      if (m.phase == LivePhase.ingame && _gameTab == 'board') ...[
+        LiveScoreBoard(match: m, me: me, own: t.own, colors: colors),
+        const SizedBox(height: 12),
+      ],
       for (final team in teams)
-        if (!(m.phase == LivePhase.pregame && _preTab == 'agents')) ...[
+        if (!(m.phase == LivePhase.pregame && _preTab == 'agents') && !(m.phase == LivePhase.ingame && _gameTab == 'board')) ...[
         _TeamHeader(mine: team == mine, players: m.players.where((p) => p.team == team).length),
         const SizedBox(height: 6),
         for (final p in m.players.where((p) => p.team == team)) ...[
@@ -438,7 +449,10 @@ class _PlayerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final agent = s.content.named('agents', player.agent);
-    final hidden = player.incognito && !ownParty;
+    // 9.0: Riot's name service gives every player's real name, streamer mode too.
+    final reveal = StorePrefs.instance.on('live.reveal');
+    final streamer = player.incognito && !ownParty && !me;
+    final hidden = streamer && !reveal;
     final name = me
         ? (player.name.isNotEmpty ? player.name : 'YOU')
         : hidden
@@ -447,6 +461,7 @@ class _PlayerRow extends StatelessWidget {
     final sub = [
       if (me) 'YOU',
       if (!me && hidden) 'NAME HIDDEN',
+      if (streamer && !hidden) 'STREAMER MODE',
       if (!hidden && player.tag.isNotEmpty) '#${player.tag}',
       if (agent != null && !hidden) agent.name.toUpperCase(),
       if (agent == null) 'PICKING',

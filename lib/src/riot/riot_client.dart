@@ -702,6 +702,23 @@ extension RiotGameData on RiotClient {
   /// GET a Riot JSON endpoint with this account's login.
   Future<dynamic> getJson(RiotAccount a, String url, String what) async => _json(await _http.get(Uri.parse(url), headers: await _headers(a)), what);
 
+  /// Any player by Riot ID (9.0): the same lookup the Riot Client uses to add a
+  /// friend by name. Answers {puuid, name, tag} or null when no player has it.
+  Future<Map<String, String>?> lookupRiotId(RiotAccount a, String name, String tag) async {
+    final u = Uri.https('api.account.riotgames.com', '/aliases/v1/aliases', {'gameName': name.trim(), 'tagLine': tag.trim().replaceAll('#', '')});
+    final r = await _http.get(u, headers: await _headers(a));
+    if (r.statusCode == 404) return null;
+    final j = await _json(r, 'player lookup');
+    if (j is! List || j.isEmpty) return null;
+    final rows = j.whereType<Map>().toList();
+    if (rows.isEmpty) return null;
+    final m = rows.firstWhere((x) => (x['alias'] is Map) && (x['alias'] as Map)['active'] == true, orElse: () => rows.first);
+    final al = m['alias'] is Map ? m['alias'] as Map : const {};
+    final id = '${m['puuid'] ?? ''}';
+    if (id.isEmpty) return null;
+    return {'puuid': id, 'name': '${al['game_name'] ?? name}', 'tag': '${al['tag_line'] ?? tag}'};
+  }
+
   /// GET that answers null for 404 (not in a party, no match…).
   Future<dynamic> getOrNull(RiotAccount a, String url, String what) async {
     final r = await _http.get(Uri.parse(url), headers: await _headers(a));

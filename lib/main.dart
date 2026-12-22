@@ -4,6 +4,12 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'src/platform/background_service.dart';
+import 'src/data/json_util.dart';
+import 'src/data/shop_history.dart';
+import 'src/data/live_board.dart';
+import 'src/platform/chat_watch.dart';
+import 'src/platform/desktop_tray.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'src/data/app_data.dart';
@@ -76,6 +82,8 @@ bool _barFull = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 9.0: the Android background service talks to the app through this port.
+  BackgroundService.initPort();
   // The splash shows at once; the app opens only when everything is ready,
   // and the splash stays long enough to be seen (a random 4 to 15 seconds).
   final shown = Stopwatch()..start();
@@ -99,6 +107,8 @@ Future<void> main() async {
   step(0.08, 'Loading your lists');
   final data = AppData();
   await data.load();
+  // 9.0 web app: Store History shows each Riot profile's synced store days.
+  ShopHistory.webSource = (puuid) => [for (final x in asList(asMap(asMap(data.root['riotLive'])[puuid])['calendar'])) if (x is Map) x];
   if (!kIsWeb) unawaited(autoBackup(data.root));
   step(0.14, 'Your lists ready · ${data.wishlist.length} wishlisted, ${data.owned.length} owned');
   step(0.18, 'Loading prices');
@@ -170,6 +180,12 @@ Future<void> main() async {
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   updater.startup();
   MediaCache.instance.refreshStats();
+  // 9.0: notifications from every Riot account (messages, friends online), and on
+  // desktop closing the window keeps VALOWISH in the tray.
+  unawaited(DesktopTray.instance.init());
+  // The optional Overwolf add-on sends the live board to this PC (Windows).
+  unawaited(LiveBoard.instance.startLocal(() => liveCode(data)));
+  unawaited(SocialNotify.boot(riot, startService: BackgroundService.apply));
   // Automatic store check after each daily reset (and in the background on Android).
   StoreCheckTimer(data, catalog, riot).start();
   setupBackgroundStoreCheck(on: riot.accounts.isNotEmpty && riot.autoLoad);

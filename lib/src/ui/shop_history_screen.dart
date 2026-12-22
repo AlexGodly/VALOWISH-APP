@@ -1,7 +1,9 @@
 // Store History for the active Riot profile: Calendar, List, Statistics and
 // Wish records, with store, source, wishes-only and search filters, jump to a
 // date and export as PDF.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../data/json_util.dart';
 
 import '../data/catalog.dart';
 import '../data/shop_history.dart';
@@ -181,10 +183,16 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
     return ListenableBuilder(
       listenable: ShopHistory.instance,
       builder: (context, _) => Live(builder: (context, s) {
-        final a = riotLive(s) ? s.riot.active : null;
+        final acc = riotLive(s) ? s.riot.active : null;
+        // 9.0 web app: no Riot sign-in there; the Riot profile's synced days show.
+        final a = acc != null
+            ? (puuid: acc.puuid, riotId: acc.riotId)
+            : kIsWeb && s.data.isRiotProfile
+                ? (puuid: s.data.profileId, riotId: '${asMap(s.data.riotProfiles[s.data.profileId])['riotId'] ?? ''}')
+                : null;
         if (a != null) {
           ShopHistory.instance.load(a.puuid);
-          if (!_backfilled && s.data.profileId == a.puuid) {
+          if (acc != null && !_backfilled && s.data.profileId == a.puuid) {
             _backfilled = true;
             ShopHistory.instance.backfill(a.puuid, s.data.storeChecks).then((n) {
               if (n > 0 && mounted) toast(context, '$n day${n == 1 ? '' : 's'} restored from your store purchase history');

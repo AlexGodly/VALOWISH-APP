@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>VALOWISH Live</title>
+<style>
+  :root { --bg:#0f1419; --panel:#18202a; --line:#2a3542; --text:#ece8e1; --muted:#8b97a5; --red:#ff4655; --green:#2ee6a6; --gold:#f2c46d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI",system-ui,sans-serif; user-select:none; }
+  header { display:flex; align-items:center; gap:10px; padding:14px 16px; background:var(--panel); border-bottom:1px solid var(--line); -webkit-app-region:drag; }
+  header img { width:28px; height:28px; }
+  header b { font-size:18px; letter-spacing:1px; flex:1; }
+  header button { -webkit-app-region:no-drag; background:none; border:0; color:var(--muted); font-size:20px; cursor:pointer; }
+  main { padding:16px; display:grid; gap:12px; }
+  .row { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--panel); border:1px solid var(--line); clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%); }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); flex:none; }
+  .on .dot { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .row span { flex:1; }
+  .row small { color:var(--muted); }
+  label { font-size:11px; letter-spacing:2px; color:var(--muted); }
+  input { width:100%; padding:10px; background:#0b1015; border:1px solid var(--line); color:var(--text); font:15px monospace; letter-spacing:2px; }
+  button.save { margin-top:8px; width:100%; padding:10px; background:var(--red); color:#fff; border:0; font-weight:700; letter-spacing:2px; cursor:pointer; }
+  p { margin:0; color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<header><img src="icons/icon.png" alt=""><b>VALOWISH LIVE</b><button id="min" title="Minimize">–</button><button id="close" title="Close">×</button></header>
+<main>
+  <div class="row" id="game"><i class="dot"></i><span>VALORANT</span><small id="gameT">Not running</small></div>
+  <div class="row" id="feat"><i class="dot"></i><span>Live match data</span><small id="featT">Waiting for the game</small></div>
+  <div class="row" id="pc"><i class="dot"></i><span>VALOWISH on this PC</span><small id="pcT">Not found</small></div>
+  <div class="row" id="phone"><i class="dot"></i><span>Your phone</span><small id="phoneT">Off</small></div>
+  <div>
+    <label>YOUR LIVE CODE</label>
+    <input id="code" placeholder="from VALOWISH → Settings → Live game" maxlength="40">
+    <button class="save" id="save">SAVE</button>
+  </div>
+  <p>With VALOWISH open on this PC, the code fills in by itself. It lets your phone follow your games: only your devices with the same VALOWISH account know it.</p>
+</main>
+<script src="status.js"></script>
+</body>
+</html>
