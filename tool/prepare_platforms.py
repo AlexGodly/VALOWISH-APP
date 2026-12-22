@@ -6,6 +6,7 @@ Sets the app name to "VALOWISH", the full version label, Android's INTERNET
 permission and the VALOWISH icon everywhere. Fails loudly if a template file it
 expects has changed shape.
 """
+import os
 import pathlib
 import re
 import sys
@@ -334,6 +335,75 @@ def patch_plugins_for_agp():
 
 # ---- iOS / Mac ----
 
+IOS_MIN = "15.1"  # the Discord Social SDK needs iOS 15.1
+
+
+def ios_min_target():
+    """Raise the iPhone minimum so the Discord SDK's pod can install."""
+    import re
+    pbx = "ios/Runner.xcodeproj/project.pbxproj"
+    if os.path.exists(pbx):
+        t = open(pbx).read()
+        t = re.sub(r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;", f"IPHONEOS_DEPLOYMENT_TARGET = {IOS_MIN};", t)
+        open(pbx, "w").write(t)
+    pod = "ios/Podfile"
+    if os.path.exists(pod):
+        t = open(pod).read()
+        t = re.sub(r"^#?\s*platform :ios, '[0-9.]+'", f"platform :ios, '{IOS_MIN}'", t, flags=re.M)
+        if "platform :ios" not in t:
+            t = f"platform :ios, '{IOS_MIN}'\n" + t
+        if "IPHONEOS_DEPLOYMENT_TARGET" not in t:
+            t = t.replace("flutter_additional_ios_build_settings(target)",
+                          "flutter_additional_ios_build_settings(target)\n"
+                          "    target.build_configurations.each do |config|\n"
+                          f"      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '{IOS_MIN}'\n"
+                          "    end")
+        open(pod, "w").write(t)
+    else:
+        open(pod, "w").write(PODFILE.replace("@MIN@", IOS_MIN))
+
+
+PODFILE = """platform :ios, '@MIN@'
+ENV['COCOAPODS_DISABLE_STATS'] = 'true'
+
+project 'Runner', {
+  'Debug' => :debug,
+  'Profile' => :release,
+  'Release' => :release,
+}
+
+def flutter_root
+  generated_xcode_build_settings_path = File.expand_path(File.join('..', 'Flutter', 'Generated.xcconfig'), __FILE__)
+  unless File.exist?(generated_xcode_build_settings_path)
+    raise "#{generated_xcode_build_settings_path} must exist. Run flutter pub get first"
+  end
+  File.foreach(generated_xcode_build_settings_path) do |line|
+    matches = line.match(/FLUTTER_ROOT\\=(.*)/)
+    return matches[1].strip if matches
+  end
+  raise "FLUTTER_ROOT not found in #{generated_xcode_build_settings_path}"
+end
+
+require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+
+flutter_ios_podfile_setup
+
+target 'Runner' do
+  use_frameworks!
+  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+end
+
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    flutter_additional_ios_build_settings(target)
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '@MIN@'
+    end
+  end
+end
+"""
+
+
 def ios_plist(text):
     for key in ("CFBundleDisplayName", "CFBundleName"):
         text, n = re.subn(rf"(<key>{key}</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{NAME}\g<2>", text, count=1)
@@ -523,6 +593,7 @@ def main():
     if "ios" in platforms:
         edit("ios/Runner/Info.plist", ios_plist)
         edit("ios/Runner/Info.plist", ios_discord_scheme)
+        ios_min_target()
     if "windows" in platforms:
         edit("windows/CMakeLists.txt", windows_cmake)
         edit("windows/runner/main.cpp", windows_main)
