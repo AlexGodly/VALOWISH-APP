@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'src/platform/background_service.dart';
+import 'src/data/json_util.dart';
+import 'src/data/shop_history.dart';
 import 'src/data/live_board.dart';
 import 'src/platform/chat_watch.dart';
 import 'src/platform/desktop_tray.dart';
@@ -105,6 +107,8 @@ Future<void> main() async {
   step(0.08, 'Loading your lists');
   final data = AppData();
   await data.load();
+  // 9.0 web app: Store History shows each Riot profile's synced store days.
+  ShopHistory.webSource = (puuid) => [for (final x in asList(asMap(asMap(data.root['riotLive'])[puuid])['calendar'])) if (x is Map) x];
   if (!kIsWeb) unawaited(autoBackup(data.root));
   step(0.14, 'Your lists ready · ${data.wishlist.length} wishlisted, ${data.owned.length} owned');
   step(0.18, 'Loading prices');

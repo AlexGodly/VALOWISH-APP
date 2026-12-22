@@ -147,10 +147,14 @@ class DiscoverData extends ChangeNotifier {
   Future<File> _file(String k) async => File('${(await getApplicationSupportDirectory()).path}/discover_v1_$k.json');
 
   Future<List?> _cached(String k, String path, List Function(List data) trim) async {
-    final f = await _file(k);
+    // The web app has no files: it reads valorant-api each time (the browser caches it).
+    File? f;
+    try {
+      if (!kIsWeb) f = await _file(k);
+    } catch (_) {}
     List? old;
     try {
-      if (await f.exists()) {
+      if (f != null && await f.exists()) {
         final j = jsonDecode(await f.readAsString()) as Map;
         old = j['data'] as List?;
         final t = DateTime.tryParse('${j['time']}');
@@ -161,7 +165,7 @@ class DiscoverData extends ChangeNotifier {
       final r = await http.get(Uri.parse('$_base/$path')).timeout(const Duration(seconds: 30));
       if (r.statusCode != 200) throw HttpException('HTTP ${r.statusCode}');
       final data = trim((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['data'] as List);
-      await f.writeAsString(jsonEncode({'time': DateTime.now().toIso8601String(), 'data': data}));
+      await f?.writeAsString(jsonEncode({'time': DateTime.now().toIso8601String(), 'data': data}));
       return data;
     } catch (e) {
       error = 'Could not load game data: $e';

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../data/account_cards.dart';
@@ -122,7 +123,8 @@ Future<void> showProfileSwitcher(BuildContext context) {
               child: InkWell(
                 onTap: () async {
                   Navigator.pop(context);
-                  if (riot && !signedIn) {
+                  // The web app can't sign in to Riot: it shows the profile's synced data.
+                  if (riot && !signedIn && !kIsWeb) {
                     riotSignIn(context, newAccount: true);
                   } else {
                     await activateProfile(s, id);
@@ -162,7 +164,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              riot ? [if (level > 0) 'LVL $level', if (region.isNotEmpty) region, if (!signedIn) 'TAP TO SIGN IN'].join(' · ') : sub,
+                              riot ? [if (level > 0) 'LVL $level', if (region.isNotEmpty) region, if (!signedIn && !kIsWeb) 'TAP TO SIGN IN'].join(' · ') : sub,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: VText.m(9, color: signedIn ? VColors.muted : VColors.amber),

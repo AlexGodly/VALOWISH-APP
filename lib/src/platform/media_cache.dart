@@ -52,6 +52,10 @@ class MediaCache extends ChangeNotifier {
   MediaStats? stats;
 
   Future<void> init() async {
+    if (kIsWeb) {
+      _prefs ??= await SharedPreferences.getInstance();
+      return;
+    } // 9.0 web app: the browser caches pictures itself.
     _prefs ??= await SharedPreferences.getInstance();
     final base = await getApplicationSupportDirectory();
     _images = Directory('${base.path}/media/images')..createSync(recursive: true);
@@ -83,6 +87,7 @@ class MediaCache extends ChangeNotifier {
   /// like a normal web picture (and refreshes the offline copy); the copy kept
   /// on this device is used only when the internet can't give it.
   Future<Uint8List?> bytes(List<String> urls) async {
+    if (kIsWeb) return null; // 9.0 web app: the browser caches pictures itself.
     final list = [for (final u in urls) if (u.startsWith('http')) u];
     for (final u in list) {
       final b = await (_inflight[u] ??= _net(u).whenComplete(() => _inflight.remove(u)));
@@ -137,6 +142,7 @@ class MediaCache extends ChangeNotifier {
   /// A picture was shown online: keep a copy for offline use (once per launch,
   /// a few at a time, only when it isn't kept yet).
   void remember(String url) {
+    if (kIsWeb) return; // 9.0 web app: the browser caches pictures itself.
     if (!keep || !_remembered.add(url)) return;
     () async {
       try {
@@ -157,6 +163,7 @@ class MediaCache extends ChangeNotifier {
 
   /// The first kept copy of any of [urls], for offline use.
   Future<File?> keptFile(List<String> urls) async {
+    if (kIsWeb) return null; // 9.0 web app: the browser caches pictures itself.
     for (final u in urls) {
       try {
         final f = await _imageFile(u);
@@ -187,6 +194,7 @@ class MediaCache extends ChangeNotifier {
 
   /// A kept video, if it was downloaded.
   Future<File?> videoFor(String url) async {
+    if (kIsWeb) return null; // 9.0 web app: the browser caches pictures itself.
     if (url.isEmpty) return null;
     final f = await _videoFile(url);
     return await f.exists() ? f : null;
@@ -196,7 +204,8 @@ class MediaCache extends ChangeNotifier {
 
   /// Downloads many files, a few at a time. [force] downloads again even what's
   /// already kept (to refresh it).
-  Future<(int ok, int failed)> downloadAll(List<String> urls, {required String what, bool videos = false, bool force = false}) async {
+  Future<(int ok, int failed)> downloadAll(List<String> urls, {
+    if (kIsWeb) return (0, urls.length); // 9.0 web app: the browser caches pictures itself.required String what, bool videos = false, bool force = false}) async {
     if (job != null) return (0, 0);
     await init();
     final list = {for (final u in urls) if (u.startsWith('http')) u}.toList();
@@ -243,6 +252,7 @@ class MediaCache extends ChangeNotifier {
   }
 
   Future<MediaStats> refreshStats() async {
+    if (kIsWeb) return stats ??= MediaStats(0, 0, 0, 0); // 9.0 web app: the browser caches pictures itself.
     await init();
     (int, int) walk(Directory d) {
       var n = 0, size = 0;
@@ -263,7 +273,8 @@ class MediaCache extends ChangeNotifier {
     return stats!;
   }
 
-  Future<void> clear({bool images = true, bool videos = true}) async {
+  Future<void> clear({
+    if (kIsWeb) return; // 9.0 web app: the browser caches pictures itself.bool images = true, bool videos = true}) async {
     await init();
     for (final d in [if (images) _images!, if (videos) _videos!]) {
       try {
