@@ -19,6 +19,8 @@ import 'ingame_settings.dart';
 import 'profile_screen.dart' show AccountScreen, CloudCard;
 import 'alerts_screen.dart';
 import 'profiles.dart';
+import '../data/live_board.dart';
+import 'live_board_view.dart' show kOverwolfAddonUrl;
 import 'social_notify_settings.dart' show SocialNotifySettings;
 import 'offline_screen.dart';
 import 'riot_screens.dart';
@@ -407,6 +409,49 @@ class SettingsScreen extends StatelessWidget {
                         onChanged: (v) => StorePrefs.instance.put('live.notify', v),
                       ),
                   ]))),
+              ]),
+              SettingsSection(id: 'overwolf', title: 'LIVE BOARD ADD-ON (OVERWOLF)', icon: Icons.extension_outlined, initiallyOpen: false, children: [
+                  ListenableBuilder(
+                    listenable: LiveBoard.instance,
+                    builder: (context, _) {
+                      final code = s.cloud.user == null ? '' : liveCode(s.data);
+                      return Panel(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          const Muted('Optional, Windows only: the free VALOWISH add-on for Overwolf sends live kills, deaths, assists, credits, guns, shields and ult points to the Live board, on this PC and on your phone.', size: 12),
+                          const SizedBox(height: 10),
+                          if (LiveBoard.instance.addonConnected)
+                            Text('ADD-ON CONNECTED TO THIS PC', style: VText.m(10, color: VColors.green, spacing: 1)),
+                          Text('YOUR LIVE CODE', style: VText.m(10, color: VColors.muted, spacing: 2)),
+                          const SizedBox(height: 4),
+                          if (code.isEmpty)
+                            const Muted('Log in to your VALOWISH account to get your code: it links the add-on to your phone.', size: 12)
+                          else
+                            Row(children: [
+                              Expanded(child: SelectableText(code, style: VText.d(22, weight: FontWeight.w900, spacing: 2))),
+                              IconButton(
+                                tooltip: 'Copy',
+                                icon: const Icon(Icons.copy, size: 18),
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: code));
+                                  toast(context, 'Live code copied');
+                                },
+                              ),
+                            ]),
+                          const SizedBox(height: 4),
+                          const Muted('With VALOWISH open on the same PC the add-on picks the code up by itself. Keep it private: it lets a device follow your matches.', size: 11),
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: FilledButton.icon(
+                              onPressed: () => launchUrl(Uri.parse(kOverwolfAddonUrl), mode: LaunchMode.externalApplication),
+                              icon: const Icon(Icons.download, size: 18),
+                              label: const Text('GET THE ADD-ON'),
+                            ),
+                          ),
+                        ]),
+                      );
+                    },
+                  ),
               ]),
               SettingsSection(id: 'social', title: 'FRIENDS & CHAT', icon: Icons.forum_outlined, initiallyOpen: false, children: const [_KeepChats()]),
               SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
