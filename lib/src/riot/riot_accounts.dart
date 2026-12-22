@@ -199,6 +199,26 @@ class RiotAccounts extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 10.0: puts this device's accounts in the synced order (others keep their place after).
+  Future<void> applyOrder(List<String> ids) async {
+    int pos(String id) {
+      final i = ids.indexOf(id);
+      return i < 0 ? 1 << 20 : i;
+    }
+
+    final list = List.of(accounts);
+    final before = [for (final a in list) a.puuid].join(',');
+    final was = {for (var i = 0; i < list.length; i++) list[i].puuid: i};
+    list.sort((a, b) {
+      final c = pos(a.puuid).compareTo(pos(b.puuid));
+      return c != 0 ? c : was[a.puuid]!.compareTo(was[b.puuid]!);
+    });
+    if ([for (final a in list) a.puuid].join(',') == before) return;
+    accounts = list;
+    await _persist();
+    notifyListeners();
+  }
+
   /// Riot accounts in the order you put them (the profile switcher follows it).
   Future<void> reorder(int from, int to) async {
     if (from < 0 || from >= accounts.length) return;

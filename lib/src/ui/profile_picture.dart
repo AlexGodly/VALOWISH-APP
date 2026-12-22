@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/identity.dart';
 import '../data/vw_friends.dart';
 import 'net_image.dart';
+import 'profiles.dart' show orderedRiotProfiles;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -12,8 +13,9 @@ import 'widgets.dart';
 String myPicture(AppScope s) {
   final own = '${s.data.root['pfp'] ?? ''}'.toLowerCase();
   if (own.isNotEmpty) return own;
-  for (final id in s.data.riotProfiles.keys) {
-    final c = Identities.of(s, '$id').card;
+  // 10.0: your first account in your account order gives the automatic picture.
+  for (final e in orderedRiotProfiles(s)) {
+    final c = Identities.of(s, e.key).card;
     if (c.isNotEmpty) return c;
   }
   return '';
@@ -131,7 +133,7 @@ class _PicturePickerState extends State<PicturePicker> {
     return Live(builder: (context, s) {
       s.catalog.ensure('playercards');
       final mine = <(String, String)>[];
-      for (final e in s.data.riotProfiles.entries) {
+      for (final e in orderedRiotProfiles(s)) {
         final c = Identities.of(s, '${e.key}').card;
         if (c.isNotEmpty && !mine.any((m) => m.$1 == c)) mine.add((c, '${(e.value as Map?)?['riotId'] ?? ''}'.split('#').first));
       }

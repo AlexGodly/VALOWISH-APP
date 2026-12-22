@@ -185,6 +185,15 @@ Future<void> main() async {
   unawaited(DesktopTray.instance.init());
   // The optional Overwolf add-on sends the live board to this PC (Windows).
   unawaited(LiveBoard.instance.startLocal(() => liveCode(data)));
+  unawaited(SocialNotifyPrefs.loadAlerts());
+  // 10.0: this device's Riot accounts follow the account order synced from other devices.
+  void followOrder() {
+    final o = [for (final x in asList(data.root['riotOrder'])) '$x'];
+    if (o.isNotEmpty) riot.applyOrder(o);
+  }
+
+  followOrder();
+  data.addListener(followOrder);
   unawaited(SocialNotify.boot(riot, startService: BackgroundService.apply));
   // Automatic store check after each daily reset (and in the background on Android).
   StoreCheckTimer(data, catalog, riot).start();

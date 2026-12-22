@@ -48,8 +48,20 @@ class SocialNotifyPrefs {
     final s = _set(p, key);
     on ? s.add(id) : s.remove(id);
     await p.setString(key, jsonEncode(s.toList()));
+    if (key == kList) alerts.value = {...s};
     ChatWatch.instance.settingsChanged();
   }
+
+  /// 10.0: players with an online alert, kept current for every screen's bell.
+  static final ValueNotifier<Set<String>> alerts = ValueNotifier(<String>{});
+
+  static Future<void> loadAlerts() async {
+    final p = await SharedPreferences.getInstance();
+    alerts.value = chosen(p);
+  }
+
+  /// Whether [puuid] gets an online alert right now (alerts on, and chosen or everyone).
+  static bool alertOn(String puuid) => alerts.value.contains(puuid);
 
   static Future<void> put(String key, Object v) async {
     final p = await SharedPreferences.getInstance();
