@@ -363,6 +363,8 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -383,3 +385,14 @@ jobs:
           name: web
           path: build/web
           if-no-files-found: error
+      # The website (AlexGodly/VALOWISH) serves this build at /app/; it's copied
+      # from this branch when the website is released.
+      - name: Keep the web build on the webapp branch
+        run: |
+          cd build/web
+          git init -q -b webapp
+          git config user.name "Fucking Psycho"
+          git config user.email "90983397+AlexGodly@users.noreply.github.com"
+          git add -A
+          git commit -q -m "VALOWISH web app ${{ inputs.app_version }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" webapp
