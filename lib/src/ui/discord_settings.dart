@@ -70,16 +70,32 @@ class _DiscordSettingsState extends State<DiscordSettings> {
               else
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: m.linked || m.user.isNotEmpty
-                      ? OutlinedButton.icon(
+                  child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    if (m.linked)
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await m.unlink();
+                          BackgroundService.discordChanged(unlinked: true);
+                        },
+                        icon: const Icon(Icons.link_off, size: 18),
+                        label: const Text('UNLINK DISCORD'),
+                      )
+                    else ...[
+                      FilledButton.icon(
+                        onPressed: () => m.link(context),
+                        icon: const Icon(Icons.link, size: 18),
+                        label: Text(m.expired || m.user.isNotEmpty ? 'LINK DISCORD AGAIN' : 'LINK DISCORD'),
+                      ),
+                      if (m.user.isNotEmpty)
+                        TextButton(
                           onPressed: () async {
                             await m.unlink();
                             BackgroundService.discordChanged(unlinked: true);
                           },
-                          icon: const Icon(Icons.link_off, size: 18),
-                          label: const Text('UNLINK DISCORD'),
-                        )
-                      : FilledButton.icon(onPressed: () => m.link(context), icon: const Icon(Icons.link, size: 18), label: const Text('LINK DISCORD')),
+                          child: const Text('UNLINK'),
+                        ),
+                    ],
+                  ]),
                 ),
             ],
             const SizedBox(height: 6),

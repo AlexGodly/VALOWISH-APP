@@ -11,6 +11,7 @@ class DiscordMobile extends ChangeNotifier {
 
   bool presenceHere = false;
   bool linked = false;
+  bool expired = false;
   String user = '';
   String status = 'Not available in the browser';
   VoidCallback? onLinked;

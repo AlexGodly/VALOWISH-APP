@@ -31,8 +31,6 @@ import 'social_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
-import 'stats_screen.dart';
-import 'find_player.dart' show FindPlayerScreen;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'welcome_screen.dart';
@@ -154,13 +152,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     (VGlyph.discover, 'Discover'),
     (VGlyph.plan, 'Plan'),
     (VGlyph.profile, 'Profile'),
-    (VGlyph.stats, 'Stats'),
     (VGlyph.social, 'Social'),
-    (VGlyph.find, 'Find'),
   ];
   List<Widget> get _pages => [
         const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(),
-        const PlanScreen(), const ProfileScreen(), StatsScreen(visible: index == 7), SocialScreen(visible: index == 8), const FindPlayerScreen(embedded: true),
+        const PlanScreen(), ProfileScreen(visible: index == 6), SocialScreen(visible: index == 7),
       ];
 
   void _go(int i) {
