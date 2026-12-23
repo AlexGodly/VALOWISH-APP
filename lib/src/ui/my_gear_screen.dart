@@ -562,8 +562,33 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     return true;
   }
 
-  void _noGameRandom() => toast(context,
-      'Your loadout doesn\'t show VALOWISH the Random favorite setting yet. Turn on Random favorite for any gun in VALORANT once (Collection → a gun → the shuffle tile): then VALOWISH shows it and can switch it on every gun.');
+  // 13.0: Riot's loadout doesn't name this setting where VALOWISH looks for it.
+  // Say so plainly, and let you copy what Riot sends (field names only, no ids)
+  // so the right field can be added.
+  Future<void> _noGameRandom() async {
+    final lo = loadout ?? const {};
+    final gun = asList(lo['Guns']).whereType<Map>().firstOrNull ?? const {};
+    final details = jsonEncode({
+      'loadoutKeys': [for (final k in lo.keys) '$k'],
+      'gunKeys': [for (final k in gun.keys) '$k'],
+      'identityKeys': [for (final k in asMap(lo['Identity']).keys) '$k'],
+    });
+    final copy = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('RANDOM FAVORITE'),
+        content: const Text('Riot\'s loadout for this account doesn\'t include the Random favorite setting, so VALOWISH can\'t switch it yet. Your stars still work, and you can turn on Random favorite in VALORANT (Collection → a gun → the shuffle tile).\n\nCopy the field names Riot sends (no ids or personal data) and send them to the developer so this can be added.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('OK')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('COPY DETAILS')),
+        ],
+      ),
+    );
+    if (copy == true) {
+      await Clipboard.setData(ClipboardData(text: 'VALOWISH loadout fields: $details'));
+      if (mounted) toast(context, 'Copied');
+    }
+  }
 
   /// Random favorite on every gun that has a starred skin you own, in VALORANT
   /// (all off if they're all on already).
@@ -2062,10 +2087,17 @@ Future<void> toggleGearFavorite(BuildContext context, AppScope s, String itemId)
   final a = riotLive(s) ? s.riot.active : null;
   if (a == null) return;
   try {
-    await s.riot.client.setFavorite(a, itemId, on);
+    await s.riot.client.setFavorite(a, itemId, on, ids: favoriteIdsFor(s, itemId));
   } catch (e) {
     if (context.mounted) toast(context, 'Starred in VALOWISH. Riot didn\'t take it: ${e is RiotException ? e.message : e}');
   }
+}
+
+/// Every id VALORANT may use for a skin's star, best first: the base variant,
+/// the other variants, the levels, then the skin itself.
+List<String> favoriteIdsFor(AppScope s, String itemId) {
+  final it = s.catalog.item(itemId);
+  return [for (final c in it.chromas) c.id, ...it.levels, itemId];
 }
 
 /// Riot's stars for the account's weapon skins, copied into VALOWISH (both ways once).
@@ -2096,7 +2128,7 @@ Future<void> syncGearFavorites(AppScope s) async {
         changed = true;
       } else {
         // Was in both, now only in the game: you removed it in VALOWISH.
-        unawaited(s.riot.client.setFavorite(a, id, false).catchError((_) {}));
+        unawaited(s.riot.client.setFavorite(a, id, false, ids: favoriteIdsFor(s, id)).catchError((_) {}));
       }
     }
     for (final id in local.difference(riot)) {
@@ -2106,7 +2138,7 @@ Future<void> syncGearFavorites(AppScope s) async {
         changed = true;
       } else {
         // Starred in VALOWISH: star it in the game.
-        unawaited(s.riot.client.setFavorite(a, byLower[id] ?? id, true).catchError((_) {}));
+        unawaited(s.riot.client.setFavorite(a, byLower[id] ?? id, true, ids: favoriteIdsFor(s, byLower[id] ?? id)).catchError((_) {}));
       }
     }
     if (changed) s.data.db['favorites'] = next;

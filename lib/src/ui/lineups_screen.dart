@@ -65,7 +65,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
             ],
           ]),
           const SizedBox(height: 8),
-          CutTabs(tabs: const [('mine', 'Mine'), ('community', 'Community (tracker.gg)')], value: tab, onChanged: (v) => setState(() => tab = v)),
+          CutTabs(tabs: const [('mine', 'Mine'), ('find', 'Find lineups')], value: tab, onChanged: (v) => setState(() => tab = v)),
           const SizedBox(height: 10),
           SizedBox(
             height: 64,
@@ -115,7 +115,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
           ],
           const SizedBox(height: 10),
         ]);
-        final content = tab == 'community' ? _community(m) : _mine(store, m, mine);
+        final content = tab == 'find' ? _find(m) : _mine(store, m, mine);
         final body = ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 160 : 100), children: [filters, ...content]);
         return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('LINEUPS')), body: body);
       },
@@ -302,36 +302,90 @@ class _LineupsScreenState extends State<LineupsScreen> {
     toast(context, '"${l.title}" added');
   }
 
-  Future<void> _edit(Lineup? old) async {
-    final r = await Navigator.of(context).push<Lineup>(MaterialPageRoute(builder: (_) => _LineupEditor(lineup: old, map: map, agent: agent)));
+  Future<void> _edit(Lineup? old, {String link = ''}) async {
+    final r = await Navigator.of(context).push<Lineup>(MaterialPageRoute(builder: (_) => _LineupEditor(lineup: old, map: map, agent: agent, link: link)));
     if (r != null && mounted) Lineups(AppScope.of(context).data).save(r);
   }
 
-  List<Widget> _community(MapInfo? m) {
+  // 13.0: real lineup sources, filtered by your map and agent. Shown inside the
+  // app where it can show web pages, else opened in your browser. Anything you
+  // find can be saved to Mine with its link.
+  String source = 'lv';
+
+  List<Widget> _find(MapInfo? m) {
     final a = DiscoverData.instance.agent(agent);
-    final q = [if (m != null) 'map=${m.name.toLowerCase()}', if (a != null) 'agent=${a.name.toLowerCase()}'].join('&');
-    final url = 'https://tracker.gg/valorant/guides/clips${q.isEmpty ? '' : '?$q'}';
+    final mapName = m?.name ?? '', agentName = a?.name ?? '';
+    final q = Uri.encodeQueryComponent(['valorant', agentName, mapName, 'lineups'].where((x) => x.isNotEmpty).join(' '));
+    final sources = [
+      ('lv', 'LineupsValorant', 'Video lineups by map, agent, start and landing spot', Icons.video_library_outlined,
+          'https://lineupsvalorant.com/?${[if (mapName.isNotEmpty) 'map=${Uri.encodeQueryComponent(mapName)}', if (agentName.isNotEmpty) 'agent=${Uri.encodeQueryComponent(agentName)}'].join('&')}'),
+      ('yt', 'YouTube', 'Lineup videos for ${agentName.isEmpty ? 'any agent' : agentName} on ${mapName.isEmpty ? 'any map' : mapName}', Icons.smart_display_outlined,
+          'https://www.youtube.com/results?search_query=$q'),
+      ('lw', 'LineupWizard', 'Free lineup library for every agent and map', Icons.auto_awesome_outlined, 'https://lineupwizard.gg/valorant'),
+    ];
+    final cur = sources.firstWhere((x) => x.$1 == source, orElse: () => sources.first);
+    final inApp = riotWebViewSupported && !kIsWeb;
     return [
-      Row(children: [
-        Expanded(child: Muted('Community lineups from tracker.gg${m != null ? ' for ${m.name}' : ''}${a != null ? ' · ${a.name}' : ''}.', size: 12)),
-        TextButton.icon(onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN IN BROWSER')),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final x in sources)
+          ChoiceChip(
+            avatar: Icon(x.$4, size: 16),
+            label: Text(x.$2),
+            selected: x.$1 == cur.$1,
+            showCheckmark: false,
+            onSelected: (_) => setState(() => source = x.$1),
+          ),
       ]),
-      const SizedBox(height: 6),
-      if (riotWebViewSupported && !kIsWeb)
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: Muted('${cur.$3}${mapName.isNotEmpty ? ' · $mapName' : ''}${agentName.isNotEmpty ? ' · $agentName' : ''}', size: 12)),
+        TextButton.icon(onPressed: () => launchUrl(Uri.parse(cur.$5), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('BROWSER')),
+      ]),
+      Row(children: [
+        Expanded(
+          child: FilledButton.tonalIcon(
+            onPressed: () async {
+              final clip = (await Clipboard.getData('text/plain'))?.text?.trim() ?? '';
+              if (!mounted) return;
+              final link = await askText(context, title: 'SAVE A LINEUP YOU FOUND', initial: clip.startsWith('http') ? clip : '', hint: 'Paste the video or page link');
+              if (link == null || !mounted) return;
+              _edit(null, link: link.trim());
+            },
+            icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+            label: const Text('SAVE ONE TO MINE'),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      if (inApp)
         SizedBox(
-          height: MediaQuery.of(context).size.height * 0.78,
+          height: MediaQuery.of(context).size.height * 0.75,
           child: CutClip(
             cut: 10,
             child: InAppWebView(
-              key: ValueKey(url),
-              initialUrlRequest: URLRequest(url: WebUri(url)),
-              initialSettings: InAppWebViewSettings(transparentBackground: true, javaScriptEnabled: true),
+              key: ValueKey(cur.$5),
+              initialUrlRequest: URLRequest(url: WebUri(cur.$5)),
+              initialSettings: InAppWebViewSettings(transparentBackground: true, javaScriptEnabled: true, mediaPlaybackRequiresUserGesture: true),
               gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
             ),
           ),
         )
       else
-        const Muted('Open them in your browser on this device.'),
+        for (final x in sources)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: VColors.panel,
+              shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
+              child: ListTile(
+                leading: Icon(x.$4, color: VColors.red),
+                title: Text(x.$2, style: VText.b(15, weight: FontWeight.w800)),
+                subtitle: Text(x.$3, style: VText.b(12, color: VColors.muted)),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => launchUrl(Uri.parse(x.$5), mode: LaunchMode.externalApplication),
+              ),
+            ),
+          ),
     ];
   }
 }
@@ -364,9 +418,9 @@ class _LinesPainter extends CustomPainter {
 }
 
 class _LineupEditor extends StatefulWidget {
-  const _LineupEditor({this.lineup, required this.map, required this.agent});
+  const _LineupEditor({this.lineup, required this.map, required this.agent, this.link = ''});
   final Lineup? lineup;
-  final String map, agent;
+  final String map, agent, link;
   @override
   State<_LineupEditor> createState() => _LineupEditorState();
 }
@@ -374,7 +428,7 @@ class _LineupEditor extends StatefulWidget {
 class _LineupEditorState extends State<_LineupEditor> {
   late final now = DateTime.now().millisecondsSinceEpoch;
   late final Lineup l = widget.lineup == null
-      ? Lineup(id: '$now', map: widget.map, agent: widget.agent, ability: '', title: '', created: now)
+      ? Lineup(id: '$now', map: widget.map, agent: widget.agent, ability: '', title: '', created: now, links: [if (widget.link.startsWith('http')) widget.link])
       : Lineup.fromJson(widget.lineup!.toJson())!;
   String placing = 'from';
   late final title = TextEditingController(text: l.title), notes = TextEditingController(text: l.notes), links = TextEditingController(text: l.links.join('\n'));

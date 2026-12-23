@@ -767,21 +767,50 @@ extension RiotGameData on RiotClient {
     return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
 
+  /// Riot's favorites as (item id, favorite id) pairs, both lowercase and dashed.
+  Future<List<({String item, String fav})>> favoriteEntries(RiotAccount a) async {
+    final j = await _get(a, _favUrl(a), 'your favorites');
+    final out = <({String item, String fav})>[];
+    final fc = j['FavoritedContent'];
+    if (fc is Map) {
+      for (final e in fc.entries) {
+        final v = e.value;
+        final item = v is Map ? '${v['ItemID'] ?? e.key}' : '${e.key}';
+        final fav = v is Map ? '${v['FavoriteID'] ?? e.key}' : '${e.key}';
+        out.add((item: _dashed(item).toLowerCase(), fav: fav));
+      }
+    }
+    return out;
+  }
+
   /// Stars or un-stars an item on the account, like the star in the game.
-  Future<void> setFavorite(RiotAccount a, String itemId, bool on) async {
+  /// 13.0: VALORANT stars a skin by one of its variants or levels, not by the
+  /// skin's own id, so [ids] holds every id that means this item, best first:
+  /// starring tries them in order; un-starring removes every star among them.
+  Future<void> setFavorite(RiotAccount a, String itemId, bool on, {List<String> ids = const []}) async {
     final h = await _headers(a);
-    final id = itemId.toLowerCase();
+    final all = <String>{for (final x in [...ids, itemId]) if (x.isNotEmpty) x.toLowerCase()};
     if (on) {
-      final r = await _http.post(Uri.parse(_favUrl(a)), headers: h, body: jsonEncode({'ItemID': id}));
-      if (r.statusCode >= 400) throw RiotException('Riot didn\'t save the favorite (${r.statusCode}).');
-      return;
+      int? code;
+      for (final id in all) {
+        final r = await _http.post(Uri.parse(_favUrl(a)), headers: h, body: jsonEncode({'ItemID': id}));
+        if (r.statusCode < 400) return;
+        code = r.statusCode;
+      }
+      throw RiotException('Riot didn\'t save the star (${code ?? '?'}).');
     }
-    // Riot's id for a favorite has no dashes; try both spellings.
-    for (final x in [id.replaceAll('-', ''), id]) {
-      final r = await _http.delete(Uri.parse('${_favUrl(a)}/$x'), headers: h);
-      if (r.statusCode < 400) return;
+    final have = await favoriteEntries(a);
+    var removed = false;
+    for (final e in have.where((e) => all.contains(e.item))) {
+      for (final x in {e.fav, e.fav.replaceAll('-', ''), e.item.replaceAll('-', '')}) {
+        final r = await _http.delete(Uri.parse('${_favUrl(a)}/$x'), headers: h);
+        if (r.statusCode < 400) {
+          removed = true;
+          break;
+        }
+      }
     }
-    throw RiotException('Riot didn\'t remove the favorite.');
+    if (!removed && have.any((e) => all.contains(e.item))) throw RiotException('Riot didn\'t remove the star.');
   }
 
   // 13.0: Riot's player settings live on one global host (the old regional
