@@ -13,6 +13,7 @@ import '../data/account_cards.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
+import '../data/pass_book.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../riot/riot_client.dart';
@@ -1336,6 +1337,20 @@ class _GearInfoState extends State<_GearInfo> {
   String kind = 'skins', query = '';
 
   @override
+  void initState() {
+    super.initState();
+    // Battle passes, to count the ones you bought.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final s = AppScope.of(context);
+      s.content.ensurePasses().then((_) {
+        PassBook.instance.set(s.content.contracts, s.catalog, agents: s.content.agentNames);
+        if (mounted) setState(() {});
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final d = s.data;
@@ -1388,6 +1403,8 @@ class _GearInfoState extends State<_GearInfo> {
     final editions = [for (final e in kEditions.values) if ((byEdition[e.name] ?? 0) > 0) e]..sort((x, y) => y.rank.compareTo(x.rank));
     final skinVp = editions.fold<num>(0, (t, e) => t + byEdition[e.name]!);
     final eqTotal = eqSkins + eqBuddies + eqCard + eqTitle + eqSprays;
+    final passes = PassBook.instance.boughtPasses(d.owns);
+    final withPasses = asMap(d.db['preferences'])['gearValuePasses'] == true;
     Widget section(String title, Widget child, {Widget? trailing}) => Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [Expanded(child: Text(title, style: VText.d(18, weight: FontWeight.w900))), if (trailing != null) trailing]),
@@ -1468,11 +1485,32 @@ class _GearInfoState extends State<_GearInfo> {
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             const CurrencyIcon(Currency.vp, size: 30, color: VColors.red),
             const SizedBox(width: 8),
-            Text(fmt(vp), style: VText.d(46, weight: FontWeight.w900)),
+            Text(fmt(vp + (withPasses ? passes.length * 1000 : 0)), style: VText.d(46, weight: FontWeight.w900)),
             const SizedBox(width: 10),
             Padding(padding: const EdgeInsets.only(bottom: 8), child: Muted('at store prices, everything you own', size: 12)),
           ]),
           const SizedBox(height: 4),
+          const SizedBox(height: 6),
+          // 11.2: battle passes in the value (1,000 VP each), or not.
+          Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            FilterChip(
+              avatar: const Icon(Icons.military_tech_outlined, size: 16),
+              label: Text('Count battle passes · ${passes.length}'),
+              selected: withPasses,
+              onSelected: (v) {
+                s.data.db['preferences'] = {...asMap(s.data.db['preferences']), 'gearValuePasses': v};
+                s.data.save();
+                setState(() {});
+              },
+            ),
+            if (withPasses && passes.isNotEmpty) Muted('${passes.length} × 1,000 VP = ${fmt(passes.length * 1000)} VP', size: 12),
+          ]),
+          if (withPasses && passes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Muted([for (final x in passes) PassBook.label(x)].join(' · '), size: 11),
+            ),
+          const SizedBox(height: 6),
           Wrap(spacing: 16, runSpacing: 4, children: [
             Text('+ ${fmt(rp)} RP in skin upgrades', style: VText.b(12, weight: FontWeight.w700)),
             if (unpriced > 0) Muted('$unpriced skin${unpriced == 1 ? '' : 's'} with no price (Battle Pass, free or event)', size: 12),
@@ -1554,16 +1592,17 @@ class _GearInfoState extends State<_GearInfo> {
           TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),
           const SizedBox(height: 10),
           if (browse.isEmpty) const Muted('Nothing here yet.', size: 12),
+          // 11.2: bigger cards (2 on phones, more on wider screens).
           LayoutBuilder(builder: (context, box) {
-            final cols = math.max(3, (box.maxWidth / 150).floor());
+            final cols = math.max(2, (box.maxWidth / 230).floor());
             return GridView.count(
               crossAxisCount: cols,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 0.9,
-              children: [for (final it in browse.take(240)) CosmeticCard(item: it, compact: true, onTap: () => openSkin(context, it.id))],
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: kind == 'playercards' ? 0.55 : kind == 'skins' ? 1.25 : 0.95,
+              children: [for (final it in browse.take(240)) CosmeticCard(item: it, onTap: () => openSkin(context, it.id))],
             );
           }),
           if (browse.length > 240) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Showing the first 240. Search to find the rest.', size: 11)),
