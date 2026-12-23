@@ -28,6 +28,7 @@ import 'net_image.dart';
 import 'crosshair_library_screen.dart' show openCrosshairLibrary;
 import 'error_codes_screen.dart';
 import 'game_commands_screen.dart';
+import 'skin_cup.dart' show openSkinCups;
 import 'glossary_screen.dart';
 import 'lineups_screen.dart';
 import 'playbook_screen.dart';
@@ -625,6 +626,7 @@ class _ExtrasRow extends StatelessWidget {
     final commands = card(Icons.terminal, 'COMMANDS', '/ff, /remake, /cc and more', VColors.green, () => openGameCommands(context));
     final errors = card(Icons.report_problem_outlined, 'ERROR CODES', 'VAL and VAN fixes', VColors.amber, () => openErrorCodes(context));
     final glossary = card(Icons.menu_book_outlined, 'GLOSSARY', 'VALORANT words explained', VColors.violet, () => openGlossary(context));
+    final cups = card(Icons.emoji_events, 'SKIN WORLD CUP', 'pick your favorite skin', VColors.gold, () => openSkinCups(context));
     if (MediaQuery.sizeOf(context).width < 600) {
       return Column(children: [
         Row(children: [lineups, const SizedBox(width: 10), playbook]),
@@ -635,7 +637,7 @@ class _ExtrasRow extends StatelessWidget {
         const SizedBox(height: 10),
         Row(children: [glossary, const SizedBox(width: 10), errors]),
         const SizedBox(height: 10),
-        Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
+        Row(children: [commands, const SizedBox(width: 10), cups]),
       ]);
     }
     return Column(children: [
@@ -643,7 +645,7 @@ class _ExtrasRow extends StatelessWidget {
       const SizedBox(height: 10),
       Row(children: [patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs, const SizedBox(width: 10), errors]),
       const SizedBox(height: 10),
-      Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox())]),
+      Row(children: [commands, const SizedBox(width: 10), cups, const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox())]),
     ]);
   }
 }

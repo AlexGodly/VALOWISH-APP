@@ -1,3 +1,4 @@
+import 'skin_cup.dart' show openCupFromStartLink;
 import '../config.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
@@ -189,6 +190,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     shellGo.addListener(_shellGo);
     AppNotifications.tapped.addListener(_tapped);
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
+    // 13.0: a World Cup link (…/app/?cup=…) opens it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) openCupFromStartLink(context);
+    });
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;
       if (mounted && until > DateTime.now().millisecondsSinceEpoch) setState(() => accountNoteHidden = true);
