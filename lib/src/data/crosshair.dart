@@ -171,7 +171,11 @@ class Crosshair {
         if (i + 1 >= parts.length) break;
         final v = parts[i + 1];
         i += 2;
-        if (!x._set(section, k, v)) x.extra.putIfAbsent(section, () => {})[k] = v;
+        var known = false;
+        try {
+          known = x._set(section, k, v);
+        } catch (_) {}
+        if (!known) x.extra.putIfAbsent(section, () => {})[k] = v;
       }
     } catch (_) {
       return null;

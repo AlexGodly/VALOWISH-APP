@@ -58,6 +58,7 @@ flutter:
     - assets/branding/valowish-tray.ico
     - assets/branding/valowish-tray.png
     - assets/sounds/
+    - assets/data/
   fonts:
     - family: Barlow Condensed
       fonts:
