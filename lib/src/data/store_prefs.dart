@@ -37,6 +37,12 @@ class StorePrefs extends ChangeNotifier {
     // 9.0: the VALOWISH profile is reached from Settings, not the switcher.
     'profile.showValowish': false,
     'risky.off': true,
+    // 11.0: the live board and its optional Overwolf add-on are all off until you
+    // turn them on (Settings → Live board add-on): the add-on notice, using the
+    // add-on, and the Board tab in a match.
+    'addon.notice': false,
+    'addon.use': false,
+    'live.board': false,
     'live.autoDetect': true,
     // 9.0: show the real name, rank, profile and loadout of streamer-mode players.
     'live.reveal': true,

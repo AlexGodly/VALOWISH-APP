@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/discover_data.dart';
 import '../data/live_board.dart';
+import '../config.dart';
 import '../data/store_prefs.dart';
 import '../riot/live_match.dart';
 import 'net_image.dart';
@@ -15,6 +16,10 @@ import 'theme.dart';
 import 'widgets.dart';
 
 const kOverwolfAddonUrl = 'https://alexgodly.github.io/VALOWISH/#overwolf';
+
+/// 11.0: the add-on zip of this exact VALOWISH version, straight from its release.
+const kOverwolfAddonDownload =
+    'https://github.com/AlexGodly/VALOWISH-APP/releases/download/valowish-app-v$kAppVersionLabel/VALOWISH-$kAppVersionLabel-Overwolf-addon.zip';
 
 /// The weapon picture for an Overwolf weapon code (TX_Hud_Vandal, Vandal, …).
 String boardWeaponIcon(String code) {
@@ -60,7 +65,7 @@ class _LiveScoreBoardState extends State<LiveScoreBoard> {
       if (!mounted) return;
       final s = AppScope.of(context);
       // Phones and other devices follow the board relayed by the add-on.
-      if (s.cloud.user != null) LiveBoard.instance.listenRemote(liveCode(s.data));
+      if (s.cloud.user != null && StorePrefs.instance.on('addon.use')) LiveBoard.instance.listenRemote(liveCode(s.data));
     });
   }
 
@@ -233,7 +238,7 @@ class _LiveScoreBoardState extends State<LiveScoreBoard> {
             const SizedBox(height: 10),
           ]);
         }
-        if (!has) out.add(const OverwolfAddonCard());
+        if (!has && StorePrefs.instance.on('addon.notice')) out.add(const OverwolfAddonCard());
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out);
       },
     );
@@ -262,9 +267,14 @@ class OverwolfAddonCard extends StatelessWidget {
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(
+            onPressed: () => launchUrl(Uri.parse(kOverwolfAddonDownload), mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.download, size: 18),
+            label: const Text('DOWNLOAD THE ADD-ON'),
+          ),
+          OutlinedButton.icon(
             onPressed: () => launchUrl(Uri.parse(kOverwolfAddonUrl), mode: LaunchMode.externalApplication),
-            icon: const Icon(Icons.extension_outlined, size: 18),
-            label: const Text('GET THE ADD-ON'),
+            icon: const Icon(Icons.format_list_numbered, size: 18),
+            label: const Text('HOW TO INSTALL'),
           ),
         ]),
       ]),
