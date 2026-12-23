@@ -4,7 +4,6 @@ import 'skin_cup.dart' show openCupFromStartLink;
 import '../config.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
