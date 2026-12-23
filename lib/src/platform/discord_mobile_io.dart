@@ -206,6 +206,63 @@ class DiscordMobile extends ChangeNotifier {
   String user = '';
   String status = 'Not linked';
 
+  /// What the isolate that publishes (Android's background service) last reported.
+  static const _kState = 'discord.mobile.state';
+  Timer? _watch;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    if (presenceHere) unawaited(_share());
+  }
+
+  Future<void> _share() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_kState, jsonEncode({'linked': linked, 'user': user, 'status': status, 'at': DateTime.now().millisecondsSinceEpoch}));
+    } catch (_) {}
+  }
+
+  /// The app shows the background service's Discord link while the service publishes.
+  void watchService() {
+    _watch ??= Timer.periodic(const Duration(seconds: 2), (_) => _readShared());
+    unawaited(_readShared());
+  }
+
+  void stopWatching() {
+    _watch?.cancel();
+    _watch = null;
+  }
+
+  Future<void> _readShared() async {
+    if (presenceHere || _linking) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.reload();
+      final raw = p.getString(_kState);
+      final hasLink = (p.getString(_kRefresh) ?? '').isNotEmpty;
+      var l = false, u = p.getString(_kUser) ?? '', st = hasLink ? 'Starting in the background…' : 'Not linked';
+      if (raw != null) {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        final fresh = DateTime.now().millisecondsSinceEpoch - ((m['at'] as num?)?.toInt() ?? 0) < 20000;
+        if (fresh) {
+          l = m['linked'] == true;
+          u = (m['user'] as String?)?.isNotEmpty == true ? m['user'] as String : u;
+          st = m['status'] as String? ?? st;
+        }
+      }
+      if (!hasLink && !l) st = 'Not linked';
+      if (l != linked || u != user || st != status) {
+        linked = l;
+        user = u;
+        status = st;
+        super.notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  bool _linking = false;
+
   /// Android keeps the status going from the background service.
   bool get androidBackground => !kIsWeb && Platform.isAndroid;
 
@@ -391,8 +448,9 @@ class DiscordMobile extends ChangeNotifier {
     _ensure();
     if (_sdk == null) return;
     _startPump();
+    _linking = true;
     status = 'Opening Discord…';
-    notifyListeners();
+    super.notifyListeners();
     final verifier = calloc<Pointer<Void>>().cast<Void>(), challenge = calloc<Pointer<Void>>().cast<Void>(), args = calloc<Pointer<Void>>().cast<Void>();
     final scopes = calloc<DString>(), verStr = calloc<DString>();
     try {
@@ -415,14 +473,26 @@ class DiscordMobile extends ChangeNotifier {
       final (access, refresh, type) = await _tokenDone!.future.timeout(const Duration(seconds: 30));
       await _saveRefresh(refresh);
       status = 'Connecting…';
-      notifyListeners();
-      await _useToken(access, type);
-      // The background service (Android) takes over with the new link.
-      onLinked?.call();
+      super.notifyListeners();
+      if (presenceHere) {
+        if (!await _useToken(access, type)) throw 'Discord didn\'t accept the sign-in';
+        onLinked?.call();
+      } else {
+        // Android's background service publishes: it signs in with the saved link.
+        _linking = false;
+        status = 'Linked · starting in the background…';
+        super.notifyListeners();
+        onLinked?.call();
+        watchService();
+      }
+    } on TimeoutException {
+      status = 'Linking timed out. Try again, and come back to VALOWISH after you press Authorize.';
+      super.notifyListeners();
     } catch (e) {
       status = 'Linking didn\'t finish${'$e'.isEmpty ? '' : ': $e'}';
-      notifyListeners();
+      super.notifyListeners();
     } finally {
+      _linking = false;
       try {
         if (scopes.ref.ptr != nullptr) _sdk!.free(scopes.ref.ptr.cast());
         if (verStr.ref.ptr != nullptr) _sdk!.free(verStr.ref.ptr.cast());
@@ -449,7 +519,9 @@ class DiscordMobile extends ChangeNotifier {
       _sdk!.disconnect(_client);
     } catch (_) {}
     await _saveRefresh('');
-    (await SharedPreferences.getInstance()).remove(_kUser);
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_kUser);
+    await p.remove(_kState);
     linked = false;
     user = '';
     status = 'Not linked';
@@ -464,7 +536,11 @@ class DiscordMobile extends ChangeNotifier {
     presenceHere = true;
     await DiscordRpc.instance.attach(riot, content);
     await resume();
-    _tick ??= Timer.periodic(const Duration(seconds: 5), (_) => update());
+    stopWatching();
+    _tick ??= Timer.periodic(const Duration(seconds: 5), (_) {
+      unawaited(_share());
+      update();
+    });
   }
 
   /// Stops publishing here (another isolate takes over).
@@ -481,6 +557,7 @@ class DiscordMobile extends ChangeNotifier {
       if (_sdk != null && linked) _sdk!.disconnect(_client);
     } catch (_) {}
     linked = false;
+    if (androidBackground) watchService();
   }
 
   Future<void> settingsChanged() async {

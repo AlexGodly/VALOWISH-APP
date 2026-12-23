@@ -155,12 +155,25 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
             icon: Icons.nights_stay_outlined,
             title: android ? 'Keep working when VALOWISH is closed' : 'Keep running in the tray when closed',
             info: android
-                ? 'Android only allows this with one small, silent notification that stays while VALOWISH watches your chats. Off: notifications only while VALOWISH is open.${service ? ' Running now.' : ''}'
+                ? 'Messages, friend alerts and your Discord status keep coming while VALOWISH is closed. Android needs a notification for this: VALOWISH makes it silent and minimised, and you can hide it completely below. Off: only while VALOWISH is open.${service ? ' Running now.' : ''}'
                 : desktop
                     ? 'Closing the window keeps VALOWISH in the tray (menu bar on Mac) so notifications keep coming. Quit from the tray menu. Off: closing quits.'
                     : '',
             value: SocialNotifyPrefs.background(p),
             onChanged: (v) => _set(SocialNotifyPrefs.kBackground, v),
+          ),
+        if (android && SocialNotifyPrefs.background(p))
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              OutlinedButton.icon(
+                onPressed: BackgroundService.hideNotification,
+                icon: const Icon(Icons.notifications_off_outlined, size: 18),
+                label: const Text('HIDE THE BACKGROUND NOTIFICATION'),
+              ),
+              const SizedBox(height: 4),
+              const Muted('Opens Android\'s setting for it: switch it off. VALOWISH keeps working in the background, and your message and friend notifications still show.', size: 11),
+            ]),
           ),
         if (ios) const Muted('iPhone and iPad: notifications come while VALOWISH is open or was just used. Apple stops apps from keeping a chat connection after they close.', size: 11),
         InfoSwitch(

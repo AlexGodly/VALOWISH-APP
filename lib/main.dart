@@ -201,7 +201,11 @@ Future<void> main() async {
   // Phones: Discord's Social SDK. The app publishes the status unless Android's
   // background service does (then the service keeps it going while the app is closed).
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-    DiscordMobile.instance.onLinked = BackgroundService.discordChanged;
+    DiscordMobile.instance.onLinked = () {
+      BackgroundService.discordChanged();
+      // 11.0: on Android a linked Discord status keeps the background service on.
+      unawaited(SocialNotify.refresh(startService: BackgroundService.apply));
+    };
     SocialNotify.onModeChanged = (service) {
       if (service) {
         DiscordMobile.instance.stop();
