@@ -15,9 +15,47 @@ import 'crosshair_view.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-Future<bool> applyCrosshair(BuildContext context, String name, Crosshair x) async {
+/// Asks which Riot account when there are several (the one in use first).
+Future<RiotAccount?> pickRiotAccount(BuildContext context, {String title = 'Apply to which account?'}) async {
   final s = AppScope.of(context);
-  final a = s.riot.active;
+  final list = [...s.riot.accounts.where((a) => !a.needsSignIn)];
+  if (list.length <= 1) return list.isEmpty ? null : list.first;
+  final active = s.riot.active;
+  list.sort((a, b) => (a.puuid == active?.puuid ? 0 : 1).compareTo(b.puuid == active?.puuid ? 0 : 1));
+  return showModalBottomSheet<RiotAccount>(
+    context: context,
+    backgroundColor: VColors.panel,
+    builder: (context) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+          child: Row(children: [
+            Expanded(child: Text(title.toUpperCase(), style: VText.d(20, weight: FontWeight.w900))),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(color: VColors.gold.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
+              child: Text('BETA', style: VText.m(9, color: VColors.gold)),
+            ),
+          ]),
+        ),
+        for (final a in list)
+          ListTile(
+            leading: const CircleAvatar(backgroundColor: VColors.raised, child: Icon(Icons.person_outline, color: VColors.red)),
+            title: Text(a.riotId, style: VText.b(15, weight: FontWeight.w800)),
+            subtitle: Text('${a.region.toUpperCase()}${a.puuid == active?.puuid ? ' · IN USE IN VALOWISH' : ''}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pop(context, a),
+          ),
+        const SizedBox(height: 8),
+      ]),
+    ),
+  );
+}
+
+Future<bool> applyCrosshair(BuildContext context, String name, Crosshair x, {RiotAccount? account}) async {
+  final s = AppScope.of(context);
+  final a = account ?? await pickRiotAccount(context);
+  if (!context.mounted) return false;
   if (a == null || a.needsSignIn) {
     toast(context, 'Sign in with a Riot account to use crosshairs on it.');
     return false;

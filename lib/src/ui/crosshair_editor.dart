@@ -67,7 +67,6 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final hasRiot = s.riot.active != null;
     return PopScope(
       canPop: !changed,
       onPopInvokedWithResult: (did, _) async {
@@ -90,6 +89,14 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
             ]),
           ),
           actions: [
+            IconButton(
+              tooltip: 'Rename',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () async {
+                final n = await askText(context, title: 'RENAME', initial: name);
+                if (n != null && n.trim().isNotEmpty) _edit(() => name = n.trim());
+              },
+            ),
             if (widget.saved != null)
               IconButton(
                 tooltip: 'Delete from your library',
@@ -120,22 +127,23 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Row(children: [
               Expanded(
-                child: FilledButton.icon(
-                  onPressed: _save,
-                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: Text(widget.saved != null ? 'SAVE' : 'SAVE TO MY LIBRARY'),
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: x.code));
+                    toast(context, 'Code copied. Paste it in VALORANT: Settings › Crosshair › Import');
+                  },
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: const Text('COPY CODE'),
                 ),
               ),
-              if (hasRiot) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => applyCrosshair(context, name, x),
-                    icon: const Icon(Icons.download_done_outlined, size: 18),
-                    label: const Text('USE IN GAME'),
-                  ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _save,
+                  icon: const Icon(Icons.check, size: 18),
+                  label: Text(widget.saved != null ? 'SAVE' : 'SAVE TO LIBRARY'),
                 ),
-              ],
+              ),
             ]),
           ),
         ),
@@ -143,37 +151,71 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
     );
   }
 
+  Widget _round(IconData? icon, String tip, bool on, VoidCallback tap, {String? text}) => Tooltip(
+        message: tip,
+        child: Material(
+          color: on ? VColors.red : Colors.black.withValues(alpha: 0.55),
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: tap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(child: text != null ? Text(text, style: VText.d(18, weight: FontWeight.w900)) : Icon(icon, size: 20, color: Colors.white)),
+            ),
+          ),
+        ),
+      );
+
   Widget _preview() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AspectRatio(
           aspectRatio: 16 / 10,
-          child: GestureDetector(
-            onLongPressStart: (_) => setState(() => state = CrossState.firing),
-            onLongPressEnd: (_) => setState(() => state = CrossState.still),
-            child: CrosshairView(crosshair: x, mode: _mode, state: state, zoom: zoom, radius: 14),
-          ),
+          child: Stack(fit: StackFit.expand, children: [
+            GestureDetector(
+              onLongPressStart: (_) => setState(() => state = CrossState.firing),
+              onLongPressEnd: (_) => setState(() => state = CrossState.still),
+              child: CrosshairView(crosshair: x, mode: _mode, state: state, zoom: zoom, radius: 14),
+            ),
+            Positioned(
+              left: 10,
+              bottom: 10,
+              child: Row(children: [
+                _round(Icons.mouse_outlined, 'Preview while firing', state == CrossState.firing, () => setState(() => state = state == CrossState.firing ? CrossState.still : CrossState.firing)),
+                const SizedBox(width: 8),
+                _round(null, 'Preview while moving', state == CrossState.moving, () => setState(() => state = state == CrossState.moving ? CrossState.still : CrossState.moving), text: 'W'),
+                if (x.advanced) ...[
+                  const SizedBox(width: 8),
+                  _round(Icons.center_focus_strong_outlined, 'Preview aiming down sights', tab == 'ads', () => setState(() => tab = tab == 'ads' ? 'primary' : 'ads')),
+                  const SizedBox(width: 8),
+                  _round(Icons.adjust, 'Preview the sniper scope', tab == 'sniper', () => setState(() => tab = tab == 'sniper' ? 'primary' : 'sniper')),
+                ],
+              ]),
+            ),
+            Positioned(
+              right: 10,
+              bottom: 10,
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.55),
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => setState(() => zoom = zoom == 1 ? 2 : zoom == 2 ? 4 : 1),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.zoom_in, size: 20, color: Colors.white),
+                      const SizedBox(width: 6),
+                      Text('×${zoom.toInt()}', style: VText.d(18, weight: FontWeight.w900)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ]),
         ),
         const SizedBox(height: 8),
         const CrossBackgroundStrip(height: 52),
-        const SizedBox(height: 8),
-        Row(children: [
-          SegmentedButton<double>(
-            showSelectedIcon: false,
-            segments: const [ButtonSegment(value: 1, label: Text('×1')), ButtonSegment(value: 2, label: Text('×2')), ButtonSegment(value: 4, label: Text('×4'))],
-            selected: {zoom},
-            onSelectionChanged: (v) => setState(() => zoom = v.first),
-          ),
-          const Spacer(),
-          SegmentedButton<CrossState>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: CrossState.still, icon: Icon(Icons.pause_outlined, size: 18), tooltip: 'Still'),
-              ButtonSegment(value: CrossState.moving, icon: Text('W', style: TextStyle(fontWeight: FontWeight.w900)), tooltip: 'Moving'),
-              ButtonSegment(value: CrossState.firing, icon: Icon(Icons.mouse_outlined, size: 18), tooltip: 'Firing'),
-            ],
-            selected: {state},
-            onSelectionChanged: (v) => setState(() => state = v.first),
-          ),
-        ]),
         const SizedBox(height: 4),
         const Muted('×1 is the real size at 1080p. Hold the preview to see it while firing.', size: 11),
       ]);
@@ -230,6 +272,34 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
             ),
           ]),
         ]),
+        if (AppScope.of(context).riot.accounts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Material(
+              color: VColors.panel,
+              shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                onTap: () => applyCrosshair(context, name, x),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: VColors.red.withValues(alpha: 0.18), shape: BoxShape.circle),
+                  child: const Icon(Icons.tune, color: VColors.red, size: 20),
+                ),
+                title: Text('Apply to my account', style: VText.b(15, weight: FontWeight.w800)),
+                subtitle: const Text('Puts it in the game and uses it. Your settings are backed up first.'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: VColors.gold.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
+                    child: Text('BETA', style: VText.m(9, color: VColors.gold)),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ]),
+              ),
+            ),
+          ),
         _group('Options', [
           _switch('Use advanced options', 'Separate ADS and sniper crosshairs', x.advanced, (v) => _edit(() => x.advanced = v)),
           _switch('Show spectated player\'s crosshair', null, x.showSpectated, (v) => _edit(() => x.showSpectated = v)),
@@ -245,15 +315,11 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
                 st.customColor = hex;
               })),
           _switch('Outlines', null, st.outlines, (v) => _edit(() => st.outlines = v)),
-          if (st.outlines) ...[
-            _value('Outline opacity', st.outlineOpacity, 0, 1, 0.001, (v) => _edit(() => st.outlineOpacity = v), decimals: 3),
-            _value('Outline thickness', st.outlineThickness, 1, 6, 1, (v) => _edit(() => st.outlineThickness = v)),
-          ],
+          _value('Outline opacity', st.outlineOpacity, 0, 1, 0.001, (v) => _edit(() => st.outlineOpacity = v), decimals: 3, enabled: st.outlines),
+          _value('Outline thickness', st.outlineThickness, 1, 6, 1, (v) => _edit(() => st.outlineThickness = v), enabled: st.outlines),
           _switch('Center dot', null, st.dot, (v) => _edit(() => st.dot = v)),
-          if (st.dot) ...[
-            _value('Center dot opacity', st.dotOpacity, 0, 1, 0.001, (v) => _edit(() => st.dotOpacity = v), decimals: 3),
-            _value('Center dot thickness', st.dotThickness, 1, 6, 1, (v) => _edit(() => st.dotThickness = v)),
-          ],
+          _value('Center dot opacity', st.dotOpacity, 0, 1, 0.001, (v) => _edit(() => st.dotOpacity = v), decimals: 3, enabled: st.dot),
+          _value('Center dot thickness', st.dotThickness, 1, 6, 1, (v) => _edit(() => st.dotThickness = v), enabled: st.dot),
           _switch('Override firing error offset with crosshair offset', null, st.overrideFiringOffset, (v) => _edit(() => st.overrideFiringOffset = v)),
         ]),
         _lines('Inner lines', st.inner),
@@ -262,21 +328,19 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
 
   Widget _lines(String title, CrossLines l) => _group(title, [
         _switch('Show $title'.replaceFirst('Show Inner', 'Show inner').replaceFirst('Show Outer', 'Show outer'), null, l.show, (v) => _edit(() => l.show = v)),
-        if (l.show) ...[
-          _value('Opacity', l.opacity, 0, 1, 0.001, (v) => _edit(() => l.opacity = v), decimals: 3),
-          _value('Length', l.length, 0, 20, 1, (v) => _edit(() => l.length = v)),
-          _switch('Set vertical length separately', null, l.separateVertical, (v) => _edit(() {
-                l.separateVertical = v;
-                if (v) l.vertical = l.length;
-              })),
-          if (l.separateVertical) _value('Vertical length', l.vertical, 0, 20, 1, (v) => _edit(() => l.vertical = v)),
-          _value('Thickness', l.thickness, 0, 10, 1, (v) => _edit(() => l.thickness = v)),
-          _value('Offset', l.offset, 0, 40, 1, (v) => _edit(() => l.offset = v)),
-          _switch('Movement error', null, l.movementError, (v) => _edit(() => l.movementError = v)),
-          if (l.movementError) _value('Movement error multiplier', l.movementMultiplier, 0, 3, 0.001, (v) => _edit(() => l.movementMultiplier = v), decimals: 3),
-          _switch('Firing error', null, l.firingError, (v) => _edit(() => l.firingError = v)),
-          if (l.firingError) _value('Firing error multiplier', l.firingMultiplier, 0, 3, 0.001, (v) => _edit(() => l.firingMultiplier = v), decimals: 3),
-        ],
+        _value('Opacity', l.opacity, 0, 1, 0.001, (v) => _edit(() => l.opacity = v), decimals: 3, enabled: l.show),
+        _value('Length', l.length, 0, 20, 1, (v) => _edit(() => l.length = v), enabled: l.show),
+        _switch('Set vertical length separately', null, l.separateVertical, l.show ? (v) => _edit(() {
+              l.separateVertical = v;
+              if (v) l.vertical = l.length;
+            }) : null),
+        _value('Vertical length', l.verticalLength, 0, 20, 1, (v) => _edit(() => l.vertical = v), enabled: l.show && l.separateVertical),
+        _value('Thickness', l.thickness, 0, 10, 1, (v) => _edit(() => l.thickness = v), enabled: l.show),
+        _value('Offset', l.offset, 0, 40, 1, (v) => _edit(() => l.offset = v), enabled: l.show),
+        _switch('Movement error', null, l.movementError, l.show ? (v) => _edit(() => l.movementError = v) : null),
+        _value('Movement error multiplier', l.movementMultiplier, 0, 3, 0.001, (v) => _edit(() => l.movementMultiplier = v), decimals: 3, enabled: l.show && l.movementError),
+        _switch('Firing error', null, l.firingError, l.show ? (v) => _edit(() => l.firingError = v) : null),
+        _value('Firing error multiplier', l.firingMultiplier, 0, 3, 0.001, (v) => _edit(() => l.firingMultiplier = v), decimals: 3, enabled: l.show && l.firingError),
       ]);
 
   List<Widget> _sniper() => [
@@ -286,10 +350,8 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
                 x.sniper.customColor = hex;
               })),
           _switch('Center dot', null, x.sniper.show, (v) => _edit(() => x.sniper.show = v)),
-          if (x.sniper.show) ...[
-            _value('Center dot opacity', x.sniper.opacity, 0, 1, 0.001, (v) => _edit(() => x.sniper.opacity = v), decimals: 3),
-            _value('Center dot thickness', x.sniper.thickness, 0, 4, 0.001, (v) => _edit(() => x.sniper.thickness = v), decimals: 3),
-          ],
+          _value('Center dot opacity', x.sniper.opacity, 0, 1, 0.001, (v) => _edit(() => x.sniper.opacity = v), decimals: 3, enabled: x.sniper.show),
+          _value('Center dot thickness', x.sniper.thickness, 0, 4, 0.001, (v) => _edit(() => x.sniper.thickness = v), decimals: 3, enabled: x.sniper.show),
         ]),
       ];
 
@@ -308,7 +370,7 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
         ),
       );
 
-  Widget _switch(String label, String? sub, bool value, ValueChanged<bool> on) => SwitchListTile(
+  Widget _switch(String label, String? sub, bool value, ValueChanged<bool>? on) => SwitchListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
         value: value,
@@ -317,8 +379,8 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
         subtitle: sub == null ? null : Text(sub, style: VText.b(12, color: VColors.muted)),
       );
 
-  Widget _value(String label, double v, double min, double max, double step, ValueChanged<double> on, {int decimals = 0}) =>
-      ValueSlider(label: label, value: v, min: min, max: max, step: step, decimals: decimals, onChanged: on);
+  Widget _value(String label, double v, double min, double max, double step, ValueChanged<double> on, {int decimals = 0, bool enabled = true}) =>
+      ValueSlider(label: label, value: v, min: min, max: max, step: step, decimals: decimals, onChanged: on, enabled: enabled);
 
   Widget _colorRow(int index, String custom, ValueChanged<int> pick, ValueChanged<String> pickCustom) {
     Widget swatch(Color c, bool on, VoidCallback tap, {String? tip, Widget? child}) => Tooltip(
@@ -362,7 +424,8 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
 
 /// A value with a slider, − / + and a box to type it, like the game.
 class ValueSlider extends StatefulWidget {
-  const ValueSlider({super.key, required this.label, required this.value, required this.min, required this.max, required this.step, required this.onChanged, this.decimals = 0});
+  const ValueSlider({super.key, required this.label, required this.value, required this.min, required this.max, required this.step, required this.onChanged, this.decimals = 0, this.enabled = true});
+  final bool enabled;
   final String label;
   final double value, min, max, step;
   final int decimals;
@@ -406,7 +469,12 @@ class _ValueSliderState extends State<ValueSlider> {
   @override
   Widget build(BuildContext context) {
     final big = widget.step >= 1 ? widget.step : (widget.max - widget.min) / 100;
-    return Padding(
+    final en = widget.enabled;
+    return Opacity(
+      opacity: en ? 1 : 0.4,
+      child: IgnorePointer(
+        ignoring: !en,
+        child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -448,6 +516,8 @@ class _ValueSliderState extends State<ValueSlider> {
           IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add, size: 18), onPressed: () => _set(widget.value + big)),
         ]),
       ]),
+        ),
+      ),
     );
   }
 }
