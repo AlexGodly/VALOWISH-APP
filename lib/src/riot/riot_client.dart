@@ -784,12 +784,25 @@ extension RiotGameData on RiotClient {
     throw RiotException('Riot didn\'t remove the favorite.');
   }
 
-  static const _prefsHost = 'https://player-preferences-usw2.pp.riotgames.com/playerPref/v3';
+  // 13.0: Riot's player settings live on one global host (the old regional
+  // name no longer resolves). The second host is a fallback, tried only when
+  // the first can't be reached at all.
+  static const _prefsHosts = ['https://playerpreferences.riotgames.com/playerPref/v3', 'https://pprefsv2.riotgames.com/playerPref/v3'];
+
+  Future<http.Response> _prefs(Future<http.Response> Function(String host) call) async {
+    for (final h in _prefsHosts) {
+      try {
+        return await call(h);
+      } catch (_) {}
+    }
+    throw RiotException('Couldn\'t reach Riot\'s settings server. Check your connection and try again.');
+  }
 
   /// The in-game settings (crosshair, keybinds, sensitivity…) as Riot stores them: an opaque string.
   Future<String> settingsBlob(RiotAccount a) async {
     final h = await _headers(a);
-    final r = await _http.get(Uri.parse('$_prefsHost/getPreference/Ares.PlayerSettings'), headers: {'Authorization': h['Authorization']!});
+    final r = await _prefs((host) => _http.get(Uri.parse('$host/getPreference/Ares.PlayerSettings'), headers: {'Authorization': h['Authorization']!}));
+    if (r.statusCode == 404) throw RiotException('Riot has no settings saved for this account yet. Open VALORANT once and try again.');
     final j = await _json(r, 'your in-game settings') as Map;
     final data = '${j['data'] ?? ''}';
     if (data.isEmpty) throw RiotException('Riot sent no settings for this account yet. Open VALORANT once and try again.');
@@ -799,10 +812,10 @@ extension RiotGameData on RiotClient {
   /// Puts a saved settings string back on the account.
   Future<void> restoreSettings(RiotAccount a, String blob) async {
     final h = await _headers(a);
-    final r = await _http.put(Uri.parse('$_prefsHost/savePreference'),
+    final r = await _prefs((host) => _http.put(Uri.parse('$host/savePreference'),
         headers: {'Authorization': h['Authorization']!, 'Content-Type': 'application/json'},
-        body: jsonEncode({'type': 'Ares.PlayerSettings', 'data': blob}));
-    await _json(r, 'restoring your in-game settings');
+        body: jsonEncode({'type': 'Ares.PlayerSettings', 'data': blob})));
+    await _json(r, 'saving your in-game settings');
   }
 
   Future<Map> _get(RiotAccount a, String url, String what) async =>

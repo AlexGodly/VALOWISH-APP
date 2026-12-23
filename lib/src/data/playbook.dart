@@ -194,9 +194,16 @@ class Lineup {
     this.to = (0.5, 0.4),
     this.favorite = false,
     required this.created,
+    this.status = 'saved',
+    this.tags = const [],
+    this.reviewed = 0,
   });
   final String id;
   String map, agent, ability, title, side, notes;
+  /// 13.0: notebook — 'saved', 'learning' or 'mastered'; your own tags; when you last reviewed it.
+  String status;
+  List<String> tags;
+  int reviewed;
   int difficulty;
   List<String> links;
   (double, double) from, to;
@@ -217,6 +224,9 @@ class Lineup {
         'to': [to.$1, to.$2],
         if (favorite) 'fav': true,
         'created': created,
+        if (status != 'saved') 'status': status,
+        if (tags.isNotEmpty) 'tags': tags,
+        if (reviewed > 0) 'reviewed': reviewed,
       };
 
   static Lineup? fromJson(Object? o) {
@@ -237,6 +247,9 @@ class Lineup {
       to: pt(j['to'], (0.5, 0.4)),
       favorite: j['fav'] == true,
       created: (j['created'] as num?)?.toInt() ?? 0,
+      status: const ['learning', 'mastered'].contains(j['status']) ? '${j['status']}' : 'saved',
+      tags: [for (final t in (j['tags'] as List? ?? const [])) '$t'],
+      reviewed: (j['reviewed'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -249,7 +262,7 @@ class Lineup {
       final l = fromJson(jsonDecode(utf8.decode(base64Url.decode(m[1]!))));
       if (l == null) return null;
       final now = DateTime.now().millisecondsSinceEpoch;
-      return Lineup(id: '$now', map: l.map, agent: l.agent, ability: l.ability, title: l.title, side: l.side, difficulty: l.difficulty, notes: l.notes, links: l.links, from: l.from, to: l.to, created: now);
+      return Lineup(id: '$now', map: l.map, agent: l.agent, ability: l.ability, title: l.title, side: l.side, difficulty: l.difficulty, notes: l.notes, links: l.links, from: l.from, to: l.to, created: now, tags: l.tags);
     } catch (_) {
       return null;
     }
