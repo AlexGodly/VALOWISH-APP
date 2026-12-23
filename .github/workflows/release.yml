@@ -3,6 +3,9 @@ name: VALOWISH app release (Android, Windows, iOS, Mac, Linux)
 on:
   push:
     branches: [main]
+    # A README change alone isn't a release.
+    paths-ignore:
+      - 'README.md'
   workflow_dispatch:
 
 permissions:
