@@ -80,6 +80,8 @@ class CupState {
   String get roundName => roundName_(roundSize);
 }
 
+String cupSizeName(int n) => 'Bracket of $n';
+
 String roundName_(int n) => n == 2 ? 'Final' : n == 4 ? 'Semi-finals' : n == 8 ? 'Quarter-finals' : 'Round of $n';
 
 /// The items a winner beat on its way to the title, round by round.
@@ -434,7 +436,7 @@ class _CupCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text('${cup['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(22, weight: FontWeight.w900)),
                   Text(
-                      '${roundName_(st.size)} · ${st.finished ? 'all ${st.total} matches done' : st.done == 0 ? 'not started' : '${st.done} of ${st.total} matches'}'
+                      '${cupSizeName(st.size)} · ${st.finished ? 'all ${st.total} matches done' : st.done == 0 ? 'not started' : '${st.done} of ${st.total} matches'}'
                       '${'${cup['by'] ?? ''}'.isEmpty ? '' : ' · by ${cup['by']}'}',
                       style: VText.b(12, color: VColors.muted)),
                   if (st.finished) ...[
@@ -501,7 +503,7 @@ class _WinnerTile extends StatelessWidget {
             const Icon(Icons.emoji_events, color: VColors.gold, size: 18),
             Expanded(child: Center(child: Art(w, height: 70))),
             Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
-            Text('${cup['name']} · ${roundName_(_ids(cup['entries']).length)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10)),
+            Text('${cup['name']} · ${cupSizeName(_ids(cup['entries']).length)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10)),
           ]),
         ),
       ),
@@ -831,7 +833,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
           Muted('by ${by.text.trim()}', size: 13),
           if (note.text.trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(note.text.trim(), style: VText.b(13))),
           const SizedBox(height: 6),
-          Text('${cupKindName(kind)} · ${roundName_(size)} · ${size - 1} matches', style: VText.b(14, color: VColors.red, weight: FontWeight.w800)),
+          Text('${cupKindName(kind)} · ${cupSizeName(size)} · ${size - 1} matches', style: VText.b(14, color: VColors.red, weight: FontWeight.w800)),
         ]),
       ),
       const SizedBox(height: 10),
@@ -903,7 +905,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
             const SizedBox(height: 12),
             Text('World Cup ready', style: VText.b(18, color: VColors.red, weight: FontWeight.w800)),
             Text('${c['name']}', textAlign: TextAlign.center, style: VText.d(30, weight: FontWeight.w900)),
-            Muted('${roundName_(_ids(c['entries']).length)} · ${_ids(c['entries']).length} ${cupKindName('${c['kind']}').toLowerCase()}', size: 13),
+            Muted('${cupSizeName(_ids(c['entries']).length)} · ${_ids(c['entries']).length} ${cupKindName('${c['kind']}').toLowerCase()}', size: 13),
             const SizedBox(height: 12),
             const Muted('Share links and codes never expire. Anyone who opens one plays the same draw and gets their own winner.', size: 12),
           ]),
@@ -1143,7 +1145,7 @@ class _CupPlayScreenState extends State<CupPlayScreen> {
             Text(it.name, textAlign: TextAlign.center, style: VText.d(32, weight: FontWeight.w900)),
             if (it.weapon.isNotEmpty) Muted(it.weapon, size: 14),
             const SizedBox(height: 6),
-            Muted('${c['name']}${'${c['by'] ?? ''}'.isEmpty ? '' : ' · by ${c['by']}'} · ${roundName_(st.size)}', size: 12),
+            Muted('${c['name']}${'${c['by'] ?? ''}'.isEmpty ? '' : ' · by ${c['by']}'} · ${cupSizeName(st.size)}', size: 12),
           ]),
         ),
         const SizedBox(height: 14),
