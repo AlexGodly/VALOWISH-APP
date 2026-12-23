@@ -17,6 +17,7 @@ import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../riot/riot_client.dart';
 import 'cosmetics.dart';
+import 'profile_tools.dart' show RankBadge;
 import 'net_image.dart';
 import 'skin_page.dart';
 import 'item_sorting.dart';
@@ -1418,71 +1419,197 @@ class _GearInfoState extends State<_GearInfo> {
       for (final it in (kind == 'skins' ? skins : [for (final x in owned) if (x.startsWith('$kind:')) s.catalog.item(x)]))
         if (query.isEmpty || it.name.toLowerCase().contains(query)) it,
     ]..sort((a, b) => a.name.compareTo(b.name));
-    Widget tiles(List<(String, String)> t) => Wrap(spacing: 6, runSpacing: 6, children: [for (final x in t) SizedBox(width: 150, child: StatTile(x.$1, x.$2))]);
+    // 11.0.2: value by edition, for the bar.
+    final byEdition = <String, num>{};
+    for (final it in skins) {
+      final p = priceOf(d, it);
+      if (p != null && it.edition.isNotEmpty) byEdition[it.edition] = (byEdition[it.edition] ?? 0) + p;
+    }
+    final editions = [for (final e in kEditions.values) if ((byEdition[e.name] ?? 0) > 0) e]..sort((x, y) => y.rank.compareTo(x.rank));
+    final skinVp = editions.fold<num>(0, (t, e) => t + byEdition[e.name]!);
+    final eqTotal = eqSkins + eqBuddies + eqCard + eqTitle + eqSprays;
+    Widget section(String title, Widget child, {Widget? trailing}) => Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [Expanded(child: Text(title, style: VText.d(18, weight: FontWeight.w900))), if (trailing != null) trailing]),
+            const SizedBox(height: 10),
+            child,
+          ]),
+        );
+    Widget grid(List<Widget> tiles, {double min = 150}) => LayoutBuilder(builder: (context, box) {
+          final cols = math.max(2, (box.maxWidth / min).floor());
+          final cw = (box.maxWidth - 8 * (cols - 1)) / cols;
+          return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: cw, child: t)]);
+        });
+    Widget owns(IconData icon, String value, String label) => Container(
+          padding: const EdgeInsets.all(12),
+          decoration: ShapeDecoration(color: VColors.raised, shape: cutShape(cut: 8)),
+          child: Row(children: [
+            Icon(icon, size: 22, color: VColors.red),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: VText.d(24, weight: FontWeight.w900))),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
+              ]),
+            ),
+          ]),
+        );
+    Widget money(Currency c, String value, String label) => Expanded(
+          child: Row(children: [
+            CurrencyIcon(c, size: 22),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: VText.d(22, weight: FontWeight.w900))),
+                Text(label, style: VText.b(10, color: VColors.muted)),
+              ]),
+            ),
+          ]),
+        );
+    final cardArt = card.wideArt;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
-      Text('CATALOG VALUE OF EVERYTHING YOU OWN', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      tiles([('${fmt(vp)} VP', 'VP VALUE'), ('${fmt(rp)} RP', 'RP IN UPGRADES'), ('$unpriced', 'SKINS WITH NO PRICE')]),
-      const SizedBox(height: 14),
-      Text('WHAT YOU OWN', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      tiles([
-        ('${skins.length}', 'SKINS'),
-        ('${count('buddies')}', 'BUDDIES'),
-        ('${count('playercards')}', 'PLAYER CARDS'),
-        ('${count('sprays')}', 'SPRAYS'),
-        ('${count('playertitles')}', 'PLAYER TITLES'),
-        ('${count('flex')}', 'FLEX'),
-        ('$levels', 'SKIN LEVELS'),
-        ('$chromas', 'VARIANTS'),
-      ]),
-      const SizedBox(height: 14),
-      Text('EQUIPPED VALUE', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      tiles([
-        ('${fmt(eqSkins)} VP', 'WEAPON SKINS'),
-        ('${fmt(eqBuddies)} VP', 'BUDDIES'),
-        ('${fmt(eqCard)} VP', 'CARD'),
-        ('${fmt(eqTitle)} VP', 'TITLE'),
-        ('${fmt(eqSprays)} VP', 'SPRAYS'),
-        ('${fmt(eqSkins + eqBuddies + eqCard + eqTitle + eqSprays)} VP', 'TOTAL EQUIPPED'),
-      ]),
-      const SizedBox(height: 14),
-      Text('ACCOUNT', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      tiles([
-        (w == null ? '—' : fmt(w.vp), 'VALORANT POINTS'),
-        (w == null ? '—' : fmt(w.radianite), 'RADIANITE POINTS'),
-        (w == null ? '—' : fmt(w.kingdom), 'KINGDOM CREDITS'),
-        (tier == null ? '—' : '${tier.name.toUpperCase()}${rank!.tier > 2 ? ' · ${rank.rr} RR' : ''}', 'RANK'),
-        (card.level == null ? '—' : '${card.level}', 'LEVEL'),
-        (a.region.toUpperCase(), 'REGION'),
-      ]),
-      const SizedBox(height: 18),
-      Text('OWNED GEAR', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final k in const [('skins', 'SKINS'), ('buddies', 'BUDDIES'), ('playercards', 'CARDS'), ('sprays', 'SPRAYS'), ('playertitles', 'TITLES'), ('flex', 'FLEX')])
-            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(k.$2), selected: kind == k.$1, onSelected: (_) => setState(() => kind = k.$1))),
+      // Account header: your card behind, rank, level, region and wallet.
+      ClipPath(
+        clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
+        child: Stack(children: [
+          Positioned.fill(child: cardArt.isEmpty ? const ColoredBox(color: VColors.panel2) : webImage(cardArt, fit: BoxFit.cover)),
+          const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20A0F15), Color(0xB30A0F15), Color(0x660A0F15)])))),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                if (rank != null && rank.tier > 2) Padding(padding: const EdgeInsets.only(right: 12), child: RankBadge(tier: rank.tier, size: 54, label: false)),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(a.riotId.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(26, weight: FontWeight.w900)),
+                    Text([
+                      if (tier != null && rank != null) '${tier.name[0]}${tier.name.substring(1).toLowerCase()}${rank.tier > 2 ? ' · ${rank.rr} RR' : ''}',
+                      if (card.level != null) 'Level ${card.level}',
+                      a.region.toUpperCase(),
+                    ].join(' · '), style: VText.b(13, weight: FontWeight.w700)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              Row(children: [
+                money(Currency.vp, w == null ? '—' : fmt(w.vp), 'VALORANT Points'),
+                money(Currency.radianite, w == null ? '—' : fmt(w.radianite), 'Radianite'),
+                money(Currency.kingdom, w == null ? '—' : fmt(w.kingdom), 'Kingdom Credits'),
+              ]),
+            ]),
+          ),
         ]),
       ),
-      const SizedBox(height: 6),
-      TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),
-      const SizedBox(height: 8),
-      Text('${browse.length} ITEMS', style: VText.m(10)),
-      const SizedBox(height: 6),
-      GridView.count(
-        crossAxisCount: MediaQuery.sizeOf(context).width >= 900 ? 5 : 3,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.9,
-        children: [for (final it in browse.take(240)) CosmeticCard(item: it, compact: true, onTap: () => openSkin(context, it.id))],
+      const SizedBox(height: 12),
+      // Collection value: one big number, then what it's made of.
+      section(
+        'COLLECTION VALUE',
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            const CurrencyIcon(Currency.vp, size: 30, color: VColors.red),
+            const SizedBox(width: 8),
+            Text(fmt(vp), style: VText.d(46, weight: FontWeight.w900)),
+            const SizedBox(width: 10),
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: Muted('at store prices, everything you own', size: 12)),
+          ]),
+          const SizedBox(height: 4),
+          Wrap(spacing: 16, runSpacing: 4, children: [
+            Text('+ ${fmt(rp)} RP in skin upgrades', style: VText.b(12, weight: FontWeight.w700)),
+            if (unpriced > 0) Muted('$unpriced skin${unpriced == 1 ? '' : 's'} with no price (Battle Pass, free or event)', size: 12),
+          ]),
+          if (skinVp > 0) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 12,
+                child: Row(children: [
+                  for (final e in editions) Expanded(flex: math.max(1, (byEdition[e.name]! * 1000 / skinVp).round()), child: Container(color: Color(e.color))),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(spacing: 14, runSpacing: 8, children: [
+              for (final e in editions)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(width: 18, height: 18, child: webImage(e.icon)),
+                  const SizedBox(width: 6),
+                  Text('${e.name} ', style: VText.b(12, weight: FontWeight.w800, color: Color(e.color))),
+                  Text('${fmt(byEdition[e.name]!)} VP · ${skins.where((x) => x.edition == e.name).length}', style: VText.b(12, color: VColors.muted)),
+                ]),
+            ]),
+          ],
+        ]),
       ),
-      if (browse.length > 240) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Showing the first 240. Search to find the rest.', size: 11)),
+      const SizedBox(height: 12),
+      section(
+        'WHAT YOU OWN',
+        grid([
+          owns(Icons.gps_fixed, '${skins.length}', 'Weapon skins'),
+          owns(Icons.auto_awesome, '$levels', 'Skin levels unlocked'),
+          owns(Icons.palette_outlined, '$chromas', 'Variants unlocked'),
+          owns(Icons.toys_outlined, '${count('buddies')}', 'Gun buddies'),
+          owns(Icons.style_outlined, '${count('playercards')}', 'Player cards'),
+          owns(Icons.format_paint_outlined, '${count('sprays')}', 'Sprays'),
+          owns(Icons.title, '${count('playertitles')}', 'Player titles'),
+          owns(Icons.emoji_emotions_outlined, '${count('flex')}', 'Flex'),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      section(
+        'EQUIPPED RIGHT NOW',
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (label, v) in [('Weapon skins', eqSkins), ('Gun buddies', eqBuddies), ('Player card', eqCard), ('Player title', eqTitle), ('Sprays', eqSprays)])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                SizedBox(width: 110, child: Text(label, style: VText.b(12, weight: FontWeight.w700))),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(value: eqTotal == 0 ? 0 : v / eqTotal, minHeight: 8, backgroundColor: VColors.line, color: VColors.red),
+                  ),
+                ),
+                SizedBox(width: 90, child: Text('${fmt(v)} VP', textAlign: TextAlign.right, style: VText.b(12, weight: FontWeight.w800))),
+              ]),
+            ),
+        ]),
+        trailing: Text('${fmt(eqTotal)} VP', style: VText.d(20, weight: FontWeight.w900, color: VColors.red)),
+      ),
+      const SizedBox(height: 12),
+      section(
+        'OWNED GEAR',
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final k in [('skins', 'Skins', skins.length), ('buddies', 'Buddies', count('buddies')), ('playercards', 'Cards', count('playercards')), ('sprays', 'Sprays', count('sprays')), ('playertitles', 'Titles', count('playertitles')), ('flex', 'Flex', count('flex'))])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(label: Text('${k.$2} · ${k.$3}'), selected: kind == k.$1, showCheckmark: false, onSelected: (_) => setState(() => kind = k.$1)),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),
+          const SizedBox(height: 10),
+          if (browse.isEmpty) const Muted('Nothing here yet.', size: 12),
+          LayoutBuilder(builder: (context, box) {
+            final cols = math.max(3, (box.maxWidth / 150).floor());
+            return GridView.count(
+              crossAxisCount: cols,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.9,
+              children: [for (final it in browse.take(240)) CosmeticCard(item: it, compact: true, onTap: () => openSkin(context, it.id))],
+            );
+          }),
+          if (browse.length > 240) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Showing the first 240. Search to find the rest.', size: 11)),
+        ]),
+        trailing: Text('${browse.length}', style: VText.d(18, weight: FontWeight.w900, color: VColors.muted)),
+      ),
     ]);
   }
 }
