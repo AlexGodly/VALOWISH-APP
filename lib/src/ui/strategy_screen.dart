@@ -8,7 +8,6 @@ import '../data/bridge.dart';
 import '../engine/engine.dart' as eng;
 import '../data/catalog.dart' show Weapon;
 import 'cosmetics.dart' show WeaponPick;
-import 'skin_sheets.dart';
 import 'collection_actions.dart' show pickItems;
 import 'theme.dart';
 import 'widgets.dart';
