@@ -379,13 +379,16 @@ class DiscordRpc extends ChangeNotifier {
 
     // 11.0.2: party size in the short first line, so it never wraps (Discord's own
     // "(2 of 5)" goes at the end of the long second line).
-    final partyOn = DiscordPrefs.get(p, DiscordPrefs.kParty) && max > 1 && size > 1;
-    final details = partyOn ? '$phase · Party ${size.clamp(1, max)}/$max' : phase;
-    final state = [
+    // 11.2: top line = the mode, map and your rank or agent; second line = where you
+    // are, short, so Discord's own "(2 of 5)" party size fits right after it.
+    final partyOn = DiscordPrefs.get(p, DiscordPrefs.kParty) && max > 1;
+    final details = [
       mode,
       if (map != null && (loop == 'INGAME' || loop == 'PREGAME' || custom)) map.name,
       if (showRank) rankText else if (agent != null) agent.name,
     ].join(' · ');
+    final state = phase;
+    final partyId = f('partyId');
     // In queue the timer counts from when you started queueing.
     // VALORANT writes it as 2026.12.23-02.37.00 (UTC).
     final qm = RegExp(r'^(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d)').firstMatch('${presenceField(v, 'queueEntryTime') ?? ''}');
@@ -403,6 +406,7 @@ class DiscordRpc extends ChangeNotifier {
         if (small.isNotEmpty) 'small_image': small,
         if (small.isNotEmpty) 'small_text': showRank ? '$rankText${agent != null ? ' · ${agent.name}' : ''}' : agent!.name,
       },
+      if (partyOn) 'party': {'id': partyId.isEmpty ? 'valowish-party' : partyId, 'size': [size.clamp(1, max), max]},
       if (DiscordPrefs.get(p, DiscordPrefs.kButton)) 'buttons': [
         {'label': 'Get VALOWISH', 'url': _kSite},
       ],

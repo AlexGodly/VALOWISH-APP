@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
 import '../data/catalog.dart';
+import '../data/discover_data.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -297,7 +298,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
         ),
         ],
         if (tab == 'weapons')
-          ...weaponsWishlistSlivers(context)
+          // Rebuilds when Discover's weapon list arrives (its order).
+          ListenableBuilder(listenable: DiscoverData.instance, builder: (context, _) => SliverMainAxisGroup(slivers: weaponsWishlistSlivers(context)))
         else if (tab == 'owned' && vaultLook && items.isNotEmpty)
           ...vaultLookSlivers(context, items, '', mode: prefs.mode, columns: prefs.columns)
         else if (tab == 'extras' && extraKind == 'playertitles' && items.isNotEmpty)

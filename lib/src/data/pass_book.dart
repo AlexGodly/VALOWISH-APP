@@ -111,6 +111,28 @@ class PassBook extends ChangeNotifier {
   }
 
   /// Catalog ids of everything [pass] gives (skins, buddies, cards, sprays, titles).
+  /// 11.2: the battle passes you bought: Season passes where you own at least one
+  /// reward from the paid track (the paid track only comes with buying the pass).
+  List<ContractDef> boughtPasses(bool Function(String id) owns) {
+    final c = _catalog;
+    if (c == null) return const [];
+    final out = <ContractDef>[];
+    for (final p in passes) {
+      if (p.relationType != 'Season') continue;
+      for (final l in p.levels) {
+        if (l.free) continue;
+        final kind = _kinds[l.type];
+        if (kind == null || l.uuid.isEmpty) continue;
+        final id = c.idForRiot(kind, l.uuid);
+        if (id != null && owns(id)) {
+          out.add(p);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
   List<String> itemsOf(ContractDef pass) {
     _build();
     return _items[pass.uuid] ?? const [];

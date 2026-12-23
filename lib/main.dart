@@ -114,7 +114,11 @@ Future<void> main() async {
   await data.load();
   // 9.0 web app: Store History shows each Riot profile's synced store days.
   ShopHistory.webSource = (puuid) => [for (final x in asList(asMap(asMap(data.root['riotLive'])[puuid])['calendar'])) if (x is Map) x];
-  if (!kIsWeb) unawaited(autoBackup(data.root));
+  if (!kIsWeb) {
+    unawaited(autoBackup(data.root));
+    // 11.2: also while VALOWISH stays open (daily, weekly, monthly).
+    Timer.periodic(const Duration(hours: 1), (_) => unawaited(autoBackup(data.root, launch: false)));
+  }
   step(0.14, 'Your lists ready · ${data.wishlist.length} wishlisted, ${data.owned.length} owned');
   step(0.18, 'Loading prices');
   await PriceBook.instance.load();

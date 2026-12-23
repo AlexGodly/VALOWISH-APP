@@ -9,6 +9,7 @@ expects has changed shape.
 import os
 import pathlib
 import re
+import shutil
 import sys
 
 from PIL import Image
@@ -518,6 +519,13 @@ def web_index(text):
     text = re.sub(r"<title>[^<]*</title>", f"<title>{NAME} — web app</title>", text, count=1)
     text = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="VALOWISH by Alex Godly: your VALORANT store history, collection, lists and profile in the browser.">', text, count=1)
     text = re.sub(r'<meta name="apple-mobile-web-app-title" content="[^"]*">', f'<meta name="apple-mobile-web-app-title" content="{NAME}">', text, count=1)
+    # 11.2: browsers keep an old favicon (Flutter's) for months under the same
+    # name, so the icons get the build number in their address and the SVG logo.
+    ver = re.search(r"^version:\s*\S+\+(\d+)", (ROOT / "pubspec.yaml").read_text(encoding="utf-8"), re.M)
+    v = ver.group(1) if ver else "1"
+    text = re.sub(r'\s*<link rel="icon"[^>]*>', "", text)
+    text = text.replace("</head>", f'  <link rel="icon" type="image/svg+xml" href="valowish-icon.svg?v={v}">\n  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v={v}">\n  <link rel="shortcut icon" href="favicon.png?v={v}">\n</head>', 1)
+    text = re.sub(r'<link rel="apple-touch-icon" href="[^"]*">', f'<link rel="apple-touch-icon" href="icons/Icon-192.png?v={v}">', text, count=1)
     if 'name="theme-color"' not in text:
         text = text.replace("<head>", f'<head>\n  <meta name="theme-color" content="{BG}">', 1)
     return text
@@ -569,6 +577,7 @@ def icons():
     web = ROOT / "web"
     if web.exists():
         rounded.resize((64, 64), Image.Resampling.LANCZOS).save(web / "favicon.png")
+        shutil.copy(BRAND / "favicon.svg", web / "valowish-icon.svg")
         (web / "icons").mkdir(exist_ok=True)
         for size in (192, 512):
             rounded.resize((size, size), Image.Resampling.LANCZOS).save(web / f"icons/Icon-{size}.png")
