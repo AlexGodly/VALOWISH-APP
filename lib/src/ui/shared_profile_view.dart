@@ -26,6 +26,23 @@ const kRadIcon = 'https://media.valorant-api.com/currencies/e59aa87c-4cbf-517a-5
 /// Opens a page by its link (username or random code).
 void openProfileLink(BuildContext context, String link) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileLinkScreen(link: link)));
 
+/// 12.1: one Riot account's own page, by its own link (/riot/<code>).
+void openRiotPageLink(BuildContext context, String code) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileLinkScreen(link: code, riot: true)));
+
+Future<Map?> loadRiotPage(String code) async {
+  final r = await Supabase.instance.client.rpc('shared_riot_page', params: {'share_id': code});
+  return r is Map && r['accounts'] is Map ? r : null;
+}
+
+/// Opens any VALOWISH link: /gamer/<name or code> or /riot/<code>.
+bool openAnyProfileLink(BuildContext context, String text) {
+  final m = RegExp(r'/(gamer|riot)/([^/?#\s]+)').firstMatch(text);
+  if (m == null) return false;
+  final id = Uri.decodeComponent(m.group(2)!);
+  m.group(1) == 'riot' ? openRiotPageLink(context, id) : openProfileLink(context, id);
+  return true;
+}
+
 Future<Map?> loadSharedProfile(String link) async {
   final r = await Supabase.instance.client.rpc('shared_profile', params: {'share_id': link});
   return r is Map && r['accounts'] is Map ? r : null;
@@ -52,8 +69,10 @@ Future<List<Map>> searchValowishUsers(String q) async {
 }
 
 class ProfileLinkScreen extends StatefulWidget {
-  const ProfileLinkScreen({super.key, required this.link});
+  const ProfileLinkScreen({super.key, required this.link, this.riot = false});
   final String link;
+  /// A Riot account's own page (/riot/<code>) instead of a VALOWISH profile.
+  final bool riot;
   @override
   State<ProfileLinkScreen> createState() => _ProfileLinkScreenState();
 }
@@ -71,21 +90,29 @@ class _ProfileLinkScreenState extends State<ProfileLinkScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await loadSharedProfile(widget.link);
-      setState(() => r == null ? error = 'This profile isn\'t shared, or this username doesn\'t use its name as a link.' : data = r);
+      final r = widget.riot ? await loadRiotPage(widget.link) : await loadSharedProfile(widget.link);
+      setState(() => r == null
+          ? error = widget.riot ? 'This page isn\'t shared anymore, or the link was replaced.' : 'This profile isn\'t shared, or this username doesn\'t use its name as a link.'
+          : data = r);
     } catch (e) {
       setState(() => error = 'Couldn\'t load this profile. Check your connection.');
     }
   }
 
+  String _riotTitle() {
+    final acc = asMap(data?['accounts']);
+    final a = acc.isEmpty ? const {} : asMap(acc.values.first);
+    return '${a['riotId'] ?? 'Riot account'}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final mine = s.cloud.username.isNotEmpty && s.cloud.username.toLowerCase() == widget.link.toLowerCase();
+    final mine = !widget.riot && s.cloud.username.isNotEmpty && s.cloud.username.toLowerCase() == widget.link.toLowerCase();
     final vf = VwFriends.instance;
     final u = '${data?['username'] ?? widget.link}'.toLowerCase();
     return Scaffold(
-      appBar: AppBar(title: Text('@${data?['username'] ?? widget.link}'), actions: [
+      appBar: AppBar(title: Text(widget.riot ? _riotTitle() : '@${data?['username'] ?? widget.link}'), actions: [
         if (!mine && data?['username'] != null && vf.signedIn)
           ListenableBuilder(
             listenable: vf,

@@ -363,9 +363,11 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
       else ...[
         TextField(
           onChanged: _search,
+          // 12.1: paste a VALOWISH link (/gamer/… or a Riot account's /riot/…) to open it.
+          onSubmitted: (v) => openAnyProfileLink(context, v.trim()),
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.person_search),
-            hintText: 'Search VALOWISH users by username',
+            hintText: 'Search VALOWISH users, or paste a link',
             isDense: true,
             suffixIcon: searching ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))) : null,
           ),
