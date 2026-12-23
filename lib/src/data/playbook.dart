@@ -132,7 +132,12 @@ class Plan {
   /// A plan as text you can paste into VALOWISH (share without any server).
   String get shareCode => 'VWPLAN:${base64Url.encode(utf8.encode(jsonEncode(toJson())))}';
 
+  /// 13.0.1: a link that opens the plan in the web app (or imports it in the app).
+  String get shareLink => 'https://alexgodly.github.io/VALOWISH/app/?plan=${Uri.encodeQueryComponent(shareCode.substring(7))}';
+
   static Plan? fromShareCode(String t) {
+    final l = RegExp(r'[?&]plan=([^&\s]+)').firstMatch(t);
+    if (l != null) t = 'VWPLAN:${Uri.decodeQueryComponent(l[1]!)}';
     final m = RegExp(r'VWPLAN:([A-Za-z0-9_\-=]+)').firstMatch(t);
     if (m == null) return null;
     try {
@@ -260,7 +265,11 @@ class Lineup {
 
   String get shareCode => 'VWLINEUP:${base64Url.encode(utf8.encode(jsonEncode(toJson())))}';
 
+  String get shareLink => 'https://alexgodly.github.io/VALOWISH/app/?lineup=${Uri.encodeQueryComponent(shareCode.substring(9))}';
+
   static Lineup? fromShareCode(String t) {
+    final l = RegExp(r'[?&]lineup=([^&\s]+)').firstMatch(t);
+    if (l != null) t = 'VWLINEUP:${Uri.decodeQueryComponent(l[1]!)}';
     final m = RegExp(r'VWLINEUP:([A-Za-z0-9_\-=]+)').firstMatch(t);
     if (m == null) return null;
     try {

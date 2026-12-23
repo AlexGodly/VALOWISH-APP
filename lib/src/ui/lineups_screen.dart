@@ -46,6 +46,12 @@ class _LineupsScreenState extends State<LineupsScreen> {
   }
 
   @override
+  void dispose() {
+    mapCtl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return ListenableBuilder(
@@ -501,6 +507,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton.tonalIcon(onPressed: () => Navigator.pop(context, 'edit'), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('EDIT')),
               OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'share'), icon: const Icon(Icons.ios_share, size: 18), label: const Text('SHARE')),
+              OutlinedButton.icon(onPressed: () => Navigator.pop(context, 'link'), icon: const Icon(Icons.public, size: 18), label: const Text('COPY LINK')),
               TextButton.icon(onPressed: () => Navigator.pop(context, 'delete'), icon: const Icon(Icons.delete_outline, size: 18, color: VColors.red), label: const Text('DELETE', style: TextStyle(color: VColors.red))),
             ]),
           ]),
@@ -509,6 +516,11 @@ class _LineupsScreenState extends State<LineupsScreen> {
     );
     if (!mounted || pick == null) return;
     if (pick == 'edit') return _edit(l);
+    if (pick == 'link') {
+      await Clipboard.setData(ClipboardData(text: l.shareLink));
+      if (mounted) toast(context, 'Link copied. It never expires.');
+      return;
+    }
     if (pick == 'share') {
       Share.share('${l.title} · VALORANT lineup · open VALOWISH › Discover › Lineups › Paste a lineup\n${l.shareCode}');
       return;
@@ -519,7 +531,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
   Future<void> _import(Lineups store) async {
     final clip = (await Clipboard.getData('text/plain'))?.text ?? '';
     if (!mounted) return;
-    final t = await askText(context, title: 'PASTE A SHARED LINEUP', initial: clip.contains('VWLINEUP:') ? clip : '', hint: 'VWLINEUP:…');
+    final t = await askText(context, title: 'PASTE A SHARED LINEUP', initial: clip.contains('VWLINEUP:') || clip.contains('lineup=') ? clip : '', hint: 'A VALOWISH lineup code or link');
     if (t == null || !mounted) return;
     final l = Lineup.fromShareCode(t);
     if (l == null) return toast(context, 'That isn\'t a VALOWISH lineup');
@@ -971,4 +983,15 @@ class _ReviewScreenState extends State<_ReviewScreen> {
       ]),
     );
   }
+}
+
+/// 13.0.1: a lineup link the web app was started with adds it and opens Lineups.
+void openLineupStartLink(BuildContext context) {
+  final v = Uri.base.queryParameters['lineup'];
+  if (v == null || v.isEmpty) return;
+  final l = Lineup.fromShareCode('VWLINEUP:$v');
+  if (l == null) return;
+  Lineups(AppScope.of(context).data).save(l);
+  openLineups(context, map: l.map, agent: l.agent);
+  toast(context, '"${l.title}" added to your lineups');
 }

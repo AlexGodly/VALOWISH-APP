@@ -1,7 +1,10 @@
+import 'lineups_screen.dart' show openLineupStartLink;
+import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import '../config.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -192,7 +195,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     // 13.0: a World Cup link (…/app/?cup=…) opens it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) openCupFromStartLink(context);
+      if (!mounted || !kIsWeb) return;
+      openCupFromStartLink(context);
+      openPlaybookStartLink(context);
+      openLineupStartLink(context);
     });
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;
