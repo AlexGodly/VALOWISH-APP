@@ -343,6 +343,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   List<Widget> _actions(BuildContext context, AppScope s, Map lo) {
     if (!_lo) {
       return [
+        _icon(Icons.shuffle_on_outlined, 'Random favorite skin on every gun (or off)', () => _randomAll2(s)),
         _icon(Icons.shuffle, 'Shuffle favorites now (weapons with ⇄ on)', () => _shuffle(s)),
         _icon(Icons.casino_outlined, 'Random mix', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GearRandomizer(mix: true, start: virtualToItems(s, lo, const {}))))),
         _icon(Icons.bookmark_add_outlined, 'Save as preset', () => _savePreset(context, s, lo)),
@@ -545,6 +546,31 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
         g['ChromaID'] = randomChroma(s, it) ?? (it.chromas.isEmpty ? '' : it.chromas.first.id);
       }
     });
+  }
+
+  /// 11.0.2: Random favorite on every gun that has a starred skin you own (all off
+  /// if they're all on already).
+  Future<void> _randomAll2(AppScope s) async {
+    final can = {
+      for (final w in s.catalog.weaponList)
+        if (s.data.favorites.any((f) => s.catalog.item(f).weapon == w.name && s.data.owns(f))) w.id.toLowerCase(),
+    };
+    if (can.isEmpty) {
+      toast(context, 'Star (★) some skins first: tap a gun, then the star on the skins you like');
+      return;
+    }
+    final on = _shuffleOn(s);
+    final allOn = can.every(on.contains);
+    final next = allOn ? <String>{} : {...on, ...can};
+    s.data.db['preferences'] = {...asMap(s.data.db['preferences']), 'gearShuffle': next.toList()};
+    s.data.save();
+    setState(() {});
+    if (allOn) {
+      toast(context, 'Random favorite off on every gun');
+      return;
+    }
+    toast(context, 'Random favorite on for ${can.length} gun${can.length == 1 ? '' : 's'}');
+    await _shuffle(s, quiet: true);
   }
 
   /// The Random favorite tile: turns shuffle on for the weapon (off if it was
@@ -1570,6 +1596,12 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
       expand: false,
       initialChildSize: 0.92,
       builder: (c, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(16, 0, 16, 30), children: [
+        // 11.0.2: Random favorite on: shown like VALORANT's Collection (the gun's
+        // silhouette with the shuffle mark).
+        if (widget.shuffleOn) ...[
+          _RandomFavoriteHero(weapon: widget.weapon, favorites: skins.where((x) => s.data.favorites.contains(x.id) && s.data.owns(x.id)).length),
+          const SizedBox(height: 12),
+        ],
         Row(children: [
           Expanded(child: Text('CUSTOMIZE ${widget.weapon.name.toUpperCase()}', style: VText.d(22, weight: FontWeight.w900))),
           // The skin's full page: demo videos, variants, levels, prices…
@@ -1773,7 +1805,24 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                 ),
             ],
           )
-        else
+        else ...[
+          if (widget.onShuffle != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Material(
+                color: VColors.panel2,
+                shape: cutShape(cut: 8, side: BorderSide(color: widget.shuffleOn ? VColors.red : VColors.line, width: widget.shuffleOn ? 2 : 1)),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  onTap: widget.onShuffle,
+                  leading: Icon(Icons.shuffle, size: 28, color: widget.shuffleOn ? VColors.red : VColors.text),
+                  title: Text('RANDOM FAVORITE SKIN', style: VText.d(16, weight: FontWeight.w900)),
+                  subtitle: Text('${skins.where((x) => s.data.favorites.contains(x.id)).length} ★ · a random favorite each time${widget.shuffleOn ? ' · ON' : ''}',
+                      style: VText.b(11, color: widget.shuffleOn ? VColors.red : VColors.muted)),
+                  trailing: widget.shuffleOn ? const Icon(Icons.check_circle, color: VColors.red) : const Icon(Icons.chevron_right),
+                ),
+              ),
+            ),
           for (final x in shown)
             CosmeticRow(
               item: x,
@@ -1796,9 +1845,43 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                   Padding(padding: const EdgeInsets.only(right: 8), child: Text('EQUIPPED', style: VText.m(9, color: VColors.green))),
               ]),
             ),
+        ],
       ]),
     );
   }
+}
+
+/// Random favorite skin, like VALORANT's Collection: the gun's dark silhouette with
+/// the shuffle mark over it.
+class _RandomFavoriteHero extends StatelessWidget {
+  const _RandomFavoriteHero({required this.weapon, required this.favorites});
+  final Weapon weapon;
+  final int favorites;
+  @override
+  Widget build(BuildContext context) => ClipPath(
+        clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
+        child: Container(
+          height: 170,
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF16314A), Color(0xFF0C1824)])),
+          child: Stack(children: [
+            if (weapon.icon.isNotEmpty)
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 30, 24, 16),
+                  child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFF0B1118), BlendMode.srcIn), child: webImage(weapon.icon, fit: BoxFit.contain)),
+                ),
+              ),
+            const Center(child: Padding(padding: EdgeInsets.only(top: 18), child: Icon(Icons.shuffle, size: 64, color: Color(0xCCD9D4CC)))),
+            Positioned(left: 14, top: 10, child: Text('RANDOM FAVORITE SKIN', style: VText.d(22, weight: FontWeight.w900))),
+            Positioned(
+              right: 14,
+              bottom: 10,
+              child: Text(favorites == 0 ? 'Star (★) the skins to pick from' : 'Picks from your $favorites favorite${favorites == 1 ? '' : 's'}',
+                  style: VText.b(11, color: VColors.text, weight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+      );
 }
 
 

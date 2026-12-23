@@ -485,13 +485,13 @@ class _MultiPickerState extends State<_MultiPicker> {
             child: ListView(scrollDirection: Axis.horizontal, children: [
               for (final x in const [('all', 'All'), ('wishlist', 'Wishlist'), ('priority', 'Priority'), ('owned', 'Owned')])
                 Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(x.$2), selected: source == x.$1, onSelected: (_) => setState(() => source = x.$1))),
-              if (kind == 'skins') ...[
-                const VerticalDivider(),
-                for (final w in ['', ...s.catalog.weapons])
-                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(w.isEmpty ? 'Any weapon' : w), selected: weapon == w, onSelected: (_) => setState(() => weapon = w))),
-              ],
             ]),
           ),
+          // 11.0.2: weapons as pictures with their names.
+          if (kind == 'skins') ...[
+            const SizedBox(height: 6),
+            WeaponPickRow(names: s.catalog.weapons, value: weapon, allLabel: 'Any', onChanged: (w) => setState(() => weapon = w)),
+          ],
           const SizedBox(height: 4),
           Expanded(
             child: pool.isEmpty

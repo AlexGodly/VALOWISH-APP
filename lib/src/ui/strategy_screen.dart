@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../engine/engine.dart' as eng;
+import '../data/catalog.dart' show Weapon;
+import 'cosmetics.dart' show WeaponPick;
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -167,15 +169,18 @@ Widget _grid(List<Widget> children) => LayoutBuilder(builder: (c, box) {
       return Wrap(spacing: 10, runSpacing: 10, children: [for (final x in children) SizedBox(width: w, child: x)]);
     });
 
-Widget _weaponChips(List<String> all, List<String> selected, void Function(String w) onToggle) => Wrap(spacing: 6, runSpacing: 6, children: [
-      for (final w in all)
-        FilterChip(
-          label: Text(w.toUpperCase(), style: const TextStyle(fontSize: 11)),
-          selected: selected.any((x) => x.toLowerCase() == w.toLowerCase()),
-          onSelected: (_) => onToggle(w),
-          visualDensity: VisualDensity.compact,
-        ),
-    ]);
+/// 11.0.2: weapons as pictures with their names.
+Widget _weaponChips(List<String> all, List<String> selected, void Function(String w) onToggle) => Builder(builder: (context) {
+      final byName = {for (final w in AppScope.of(context).catalog.weaponList) w.name.toLowerCase(): w};
+      return Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final w in all)
+          WeaponPick(
+            weapon: byName[w.toLowerCase()] ?? Weapon(id: w, name: w, category: ''),
+            selected: selected.any((x) => x.toLowerCase() == w.toLowerCase()),
+            onTap: () => onToggle(w),
+          ),
+      ]);
+    });
 
 Widget _moveButtons({required VoidCallback? up, required VoidCallback? down, VoidCallback? copy, required VoidCallback onDelete}) => Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(tooltip: 'Move up', icon: const Icon(Icons.arrow_upward, size: 18), onPressed: up),
