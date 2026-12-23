@@ -192,7 +192,7 @@ class _GraphicsSectionState extends State<GraphicsSection> {
           box(const [
             Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Muted('VALORANT keeps graphics settings on your PC, not on your Riot account. Make presets here and send one to your PC: the VALOWISH Windows app applies it the next time it opens.', size: 12),
+              child: Muted('VALORANT keeps graphics settings on your PC, not on your Riot account. Make presets here and send one to your PC: open Game settings in the VALOWISH Windows app there and it offers to apply it.', size: 12),
             ),
           ]),
           const SizedBox(height: 10),
@@ -459,7 +459,7 @@ class _GraphicsSectionState extends State<GraphicsSection> {
                         s.data.root['graphicsSend'] = {'id': p['id'], 'at': DateTime.now().toUtc().toIso8601String()};
                         s.data.save();
                         setState(() {});
-                        toast(context, 'Sent. Your Windows PC applies it when VALOWISH opens there.');
+                        toast(context, 'Sent. Open Game settings in VALOWISH on your PC to apply it.');
                       },
                       icon: const Icon(Icons.send, size: 16),
                       label: const Text('SEND TO PC'),
