@@ -217,7 +217,7 @@ class SettingsScreen extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.backup_outlined, color: VColors.red),
                     title: const Text('Backups', style: TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Save, restore, share or import all your VALOWISH data. One is made automatically each day', style: TextStyle(fontSize: 11, color: VColors.muted)),
+                    subtitle: const Text('Save, restore, share or import all your VALOWISH data, and set automatic backups: how often, one file or a new one each time, and where.', style: TextStyle(fontSize: 11, color: VColors.muted)),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
                   )),
