@@ -377,7 +377,10 @@ class DiscordRpc extends ChangeNotifier {
     final rankText = rt == null ? '' : '${title(rt.name)}${_rank != null && _rank!.$1 == tier ? ' · ${_rank!.$2} RR' : ''}';
     final showRank = comp && DiscordPrefs.get(p, DiscordPrefs.kRank) && rt != null;
 
-    final details = phase;
+    // 11.0.2: party size in the short first line, so it never wraps (Discord's own
+    // "(2 of 5)" goes at the end of the long second line).
+    final partyOn = DiscordPrefs.get(p, DiscordPrefs.kParty) && max > 1 && size > 1;
+    final details = partyOn ? '$phase · Party ${size.clamp(1, max)}/$max' : phase;
     final state = [
       mode,
       if (map != null && (loop == 'INGAME' || loop == 'PREGAME' || custom)) map.name,
@@ -390,7 +393,6 @@ class DiscordRpc extends ChangeNotifier {
 
     final large = map != null && (loop != 'MENU' || custom) && map.icon.isNotEmpty ? (map.extra.isNotEmpty ? map.extra : map.icon) : _kValorantEmblem;
     final small = showRank ? rt.icon : (agent?.icon ?? '');
-    final party = f('partyId');
     return {
       'details': details,
       'state': state,
@@ -401,11 +403,6 @@ class DiscordRpc extends ChangeNotifier {
         if (small.isNotEmpty) 'small_image': small,
         if (small.isNotEmpty) 'small_text': showRank ? '$rankText${agent != null ? ' · ${agent.name}' : ''}' : agent!.name,
       },
-      if (DiscordPrefs.get(p, DiscordPrefs.kParty) && party.isNotEmpty && max > 1)
-        'party': {
-          'id': party,
-          'size': [size.clamp(1, max), max],
-        },
       if (DiscordPrefs.get(p, DiscordPrefs.kButton)) 'buttons': [
         {'label': 'Get VALOWISH', 'url': _kSite},
       ],
