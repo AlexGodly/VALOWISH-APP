@@ -737,48 +737,131 @@ class SpotlightCard extends StatelessWidget {
 
 // ---------------------------------------------------------------- weapons
 
-class WeaponsPage extends StatelessWidget {
+class WeaponsPage extends StatefulWidget {
   const WeaponsPage({super.key});
+  @override
+  State<WeaponsPage> createState() => _WeaponsPageState();
+}
+
+/// 13.0: every weapon, by group, with search, group chips, list or grid, and
+/// sorting by price, fire rate, damage or magazine.
+class _WeaponsPageState extends State<WeaponsPage> {
+  String q = '', group = '', sort = 'default';
+  bool grid = true;
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([DiscoverData.instance, DiscoverLook.simple]),
+      listenable: DiscoverData.instance,
       builder: (context, _) {
         final dd = DiscoverData.instance;
-        final simple = DiscoverLook.simple.value;
-        return Scaffold(
-          appBar: AppBar(title: Text('WEAPONS · ${dd.weapons.length}')),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
-            for (final g in kWeaponGroups)
-              if (dd.weapons.any((w) => w.category == g)) ...[
-                Padding(padding: const EdgeInsets.only(top: 14, bottom: 6), child: Eyebrow(kWeaponGroupNames[g] ?? g)),
-                for (final w in weaponsInOrder(context, g))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Panel(
-                      padding: EdgeInsets.zero,
-                      child: InkWell(
-                        onTap: () => _push(context, WeaponPage(weapon: w)),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                          child: Row(children: [
-                            SizedBox(width: simple ? 130 : 110, height: 46,
-                                child: webImage(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-                            const SizedBox(width: 14),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(w.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-                              Text('${s.catalog.skinsOf(w.name).length} SKINS', style: VText.m(10)),
-                              if (!simple && w.fireRate > 0)
-                                Text('${w.fireRate.toStringAsFixed(w.fireRate % 1 == 0 ? 0 : 2)}/s · ${w.magazine} rounds', style: VText.m(10)),
-                            ])),
-                            if (w.cost > 0) Text(fmt(w.cost), style: VText.d(18, color: VColors.gold)),
-                            const Icon(Icons.chevron_right, color: VColors.muted),
+        final w = MediaQuery.sizeOf(context).width;
+        num key(WeaponStats x) => switch (sort) {
+              'cost' => -x.cost,
+              'rate' => -x.fireRate,
+              'head' => -(x.ranges.isEmpty ? 0 : x.ranges.first.head),
+              'mag' => -x.magazine,
+              _ => 0,
+            };
+        List<WeaponStats> inGroup(String g) {
+          final l = [for (final x in weaponsInOrder(context, g)) if (q.isEmpty || x.name.toLowerCase().contains(q)) x];
+          if (sort != 'default') l.sort((a, b) => key(a).compareTo(key(b)));
+          return l;
+        }
+        final total = [for (final g in kWeaponGroups) if (group.isEmpty || group == g) ...inGroup(g)].length;
+        Widget tile(WeaponStats x) => Material(
+              color: VColors.panel,
+              shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
+              child: InkWell(
+                onTap: () => _push(context, WeaponPage(weapon: x)),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: grid
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: ShapeDecoration(color: const Color(0x22FF4655), shape: cutShape(cut: 8)),
+                              child: webImage(x.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(children: [
+                            Expanded(child: Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900))),
+                            if (x.cost > 0) Text(fmt(x.cost), style: VText.d(15, color: VColors.gold)),
                           ]),
-                        ),
-                      ),
-                    ),
-                  ),
+                          Text(x.ranges.isEmpty ? '${s.catalog.skinsOf(x.name).length} skins' : '${x.ranges.first.head.round()} head · ${x.fireRate.toStringAsFixed(1)}/s · ${s.catalog.skinsOf(x.name).length} skins',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10)),
+                        ])
+                      : Row(children: [
+                          SizedBox(width: 110, height: 46, child: webImage(x.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                          const SizedBox(width: 14),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(x.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
+                            Text([if (x.fireRate > 0) '${x.fireRate.toStringAsFixed(x.fireRate % 1 == 0 ? 0 : 2)}/s', if (x.magazine > 0) '${x.magazine} rounds', '${s.catalog.skinsOf(x.name).length} skins'].join(' · '), style: VText.m(10)),
+                          ])),
+                          if (x.cost > 0) Text(fmt(x.cost), style: VText.d(18, color: VColors.gold)),
+                          const Icon(Icons.chevron_right, color: VColors.muted),
+                        ]),
+                ),
+              ),
+            );
+        return Scaffold(
+          appBar: AppBar(title: Text('WEAPONS · ${dd.weapons.length}'), actions: [
+            PopupMenuButton<String>(
+              tooltip: 'Sort',
+              icon: const Icon(Icons.sort),
+              initialValue: sort,
+              onSelected: (v) => setState(() => sort = v),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'default', child: Text('Game order')),
+                PopupMenuItem(value: 'cost', child: Text('Price')),
+                PopupMenuItem(value: 'rate', child: Text('Fire rate')),
+                PopupMenuItem(value: 'head', child: Text('Headshot damage')),
+                PopupMenuItem(value: 'mag', child: Text('Magazine')),
+              ],
+            ),
+            IconButton(tooltip: grid ? 'List' : 'Grid', icon: Icon(grid ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => grid = !grid)),
+          ]),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+            TextField(
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search weapons', isDense: true),
+              onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 38,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: const Text('All'), selected: group.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => group = ''))),
+                for (final g in kWeaponGroups)
+                  if (dd.weapons.any((x) => x.category == g))
+                    Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(kWeaponGroupNames[g] ?? g), selected: group == g, showCheckmark: false, onSelected: (_) => setState(() => group = group == g ? '' : g))),
+              ]),
+            ),
+            Padding(padding: const EdgeInsets.only(top: 6), child: Muted('$total weapon${total == 1 ? '' : 's'}', size: 12)),
+            for (final g in kWeaponGroups)
+              if ((group.isEmpty || group == g) && inGroup(g).isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 14, bottom: 8),
+                  child: Row(children: [
+                    Expanded(child: Text(kWeaponGroupNames[g] ?? g, style: VText.d(22, weight: FontWeight.w900))),
+                    Badge2('${inGroup(g).length}', VColors.red, small: true),
+                  ]),
+                ),
+                if (grid)
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: w >= 900 ? 4 : w >= 600 ? 3 : 2,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 1.05,
+                    children: [for (final x in inGroup(g)) tile(x)],
+                  )
+                else
+                  for (final x in inGroup(g)) Padding(padding: const EdgeInsets.only(bottom: 8), child: tile(x)),
               ],
           ]),
         );
@@ -787,57 +870,237 @@ class WeaponsPage extends StatelessWidget {
   }
 }
 
-class WeaponPage extends StatelessWidget {
+String _num(double v, [int d = 2]) => v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(d).replaceFirst(RegExp(r'0+$'), '');
+
+String _pretty(String s) => s.replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}').replaceAll('_', ' ').trim();
+
+void _showImage(BuildContext context, String url) => showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        backgroundColor: VColors.panel,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(children: [
+          InteractiveViewer(maxScale: 5, child: Padding(padding: const EdgeInsets.all(24), child: webImage(url, fit: BoxFit.contain))),
+          Positioned(right: 4, top: 4, child: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c))),
+        ]),
+      ),
+    );
+
+/// 13.0: a weapon's full stats: damage by body part and range (with shots to
+/// kill), aim-down-sights stats, store info, its icons, a comparison with any
+/// other weapon, and its skins.
+class WeaponPage extends StatefulWidget {
   const WeaponPage({super.key, required this.weapon});
   final WeaponStats weapon;
   @override
+  State<WeaponPage> createState() => _WeaponPageState();
+}
+
+class _WeaponPageState extends State<WeaponPage> {
+  int range = 0;
+  WeaponStats? vs;
+
+  @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final w = weapon;
+    final w = widget.weapon;
     final skins = s.catalog.skinsOf(w.name);
-    Widget stat(String k, String v) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(v, style: VText.d(22, weight: FontWeight.w900)),
-          Text(k.toUpperCase(), style: VText.m(9)),
-        ]));
-    return Scaffold(
-      appBar: AppBar(title: Text(w.name.toUpperCase())),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
-        SizedBox(height: 120, child: webImage(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-        const SizedBox(height: 8),
-        Panel(
-          padding: const EdgeInsets.all(14),
+    final r = w.ranges.isEmpty ? null : w.ranges[range.clamp(0, w.ranges.length - 1)];
+    final maxDmg = [for (final x in w.ranges) x.head].fold<double>(1, (a, b) => b > a ? b : a);
+    Widget section(IconData icon, String title, Widget child, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)), child: Icon(icon, color: VColors.red, size: 18)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(title, style: VText.d(19, weight: FontWeight.w900))),
+                if (trailing != null) trailing,
+              ]),
+              const SizedBox(height: 10),
+              child,
+            ]),
+          ),
+        );
+    Widget row(IconData icon, String k, String v, {String? other}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Container(width: 30, height: 30, decoration: ShapeDecoration(color: const Color(0x22FF4655), shape: cutShape(cut: 5)), child: Icon(icon, size: 16, color: VColors.red)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(k, style: VText.b(14, color: VColors.muted))),
+            Text(v, style: VText.b(15, weight: FontWeight.w800)),
+            if (other != null) SizedBox(width: 86, child: Text(other, textAlign: TextAlign.right, style: VText.b(13, color: VColors.amber, weight: FontWeight.w700))),
+          ]),
+        );
+    String? o(String Function(WeaponStats x) f) => vs == null ? null : f(vs!);
+    // Shots to kill a 150 HP player (100 health + heavy shields), and a 125 HP one.
+    String stk(double dmg, int hp) => dmg <= 0 ? '—' : '${(hp / dmg).ceil()}';
+    Widget bodyBar(String label, double v, Color c) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              stat('Cost', w.cost > 0 ? fmt(w.cost) : 'Free'),
-              stat('Fire rate', w.fireRate > 0 ? '${w.fireRate.toStringAsFixed(w.fireRate % 1 == 0 ? 0 : 2)}/s' : '—'),
-              stat('Magazine', w.magazine > 0 ? '${w.magazine}' : '—'),
+              Expanded(child: Text(label, style: VText.b(14, color: VColors.muted))),
+              Text(_num(v, 1), style: VText.d(26, weight: FontWeight.w900)),
             ]),
-            const SizedBox(height: 12),
-            Row(children: [
-              stat('Reload', w.reload > 0 ? '${w.reload.toStringAsFixed(2)}s' : '—'),
-              stat('Equip', w.equip > 0 ? '${w.equip.toStringAsFixed(2)}s' : '—'),
-              stat('Wall pen.', w.penetration.isEmpty ? '—' : w.penetration),
-            ]),
-            if (w.ranges.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text('DAMAGE BY RANGE', style: VText.m(10, color: VColors.red)),
-              const SizedBox(height: 6),
-              Table(
-                columnWidths: const {0: FlexColumnWidth(1.4)},
-                children: [
-                  TableRow(children: [for (final h in ['RANGE', 'HEAD', 'BODY', 'LEGS']) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(h, style: VText.m(9)))]),
-                  for (final r in w.ranges)
-                    TableRow(children: [
-                      Text('${r.from.round()}–${r.to.round()} m', style: VText.b(13)),
-                      Text(r.head.round().toString(), style: VText.d(16, color: VColors.red)),
-                      Text(r.body.round().toString(), style: VText.d(16)),
-                      Text(r.leg.round().toString(), style: VText.d(16, color: VColors.muted)),
-                    ]),
-                ],
+            const SizedBox(height: 4),
+            ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: (v / maxDmg).clamp(0, 1), minHeight: 7, backgroundColor: VColors.line, color: c)),
+          ]),
+        );
+    return Scaffold(
+      appBar: AppBar(title: Text(w.name.toUpperCase()), actions: [
+        IconButton(
+          tooltip: 'Compare with…',
+          icon: const Icon(Icons.compare_arrows),
+          onPressed: () async {
+            final all = [for (final x in DiscoverData.instance.weapons) if (x.id != w.id && x.category != 'Melee') x];
+            final pick = await showModalBottomSheet<WeaponStats>(
+              context: context,
+              backgroundColor: VColors.panel,
+              builder: (c) => SafeArea(
+                child: ListView(shrinkWrap: true, children: [
+                  if (vs != null) ListTile(leading: const Icon(Icons.close), title: const Text('Stop comparing'), onTap: () => Navigator.pop(c, w)),
+                  for (final x in all)
+                    ListTile(leading: SizedBox(width: 60, child: webImage(x.icon, fit: BoxFit.contain)), title: Text(x.name), subtitle: Text(x.category), onTap: () => Navigator.pop(c, x)),
+                ]),
               ),
-            ],
+            );
+            if (pick != null) setState(() => vs = pick.id == w.id ? null : pick);
+          },
+        ),
+      ]),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            GestureDetector(
+              onTap: () => _showImage(context, w.shopImage.isNotEmpty ? w.shopImage : w.icon),
+              child: Container(
+                height: 150,
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: ShapeDecoration(color: const Color(0x22FF4655), shape: cutShape(cut: 10)),
+                child: Stack(children: [
+                  Positioned.fill(child: webImage(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  const Positioned(right: 0, bottom: 0, child: Icon(Icons.open_in_full, size: 18, color: VColors.muted)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(w.name, style: VText.d(34, weight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              Badge2(kWeaponGroupNames[w.category] ?? w.category, VColors.red, small: true),
+              if (w.cost > 0) Badge2('${fmt(w.cost)} credits', VColors.gold, small: true) else const Badge2('Free', VColors.green, small: true),
+              if (vs != null) Badge2('vs ${vs!.name}', VColors.amber, small: true),
+            ]),
           ]),
         ),
+        if (w.fireRate > 0)
+          section(
+            Icons.bar_chart,
+            'Weapon stats',
+            Column(children: [
+              row(Icons.bolt, 'Fire rate', '${_num(w.fireRate)} rounds/sec', other: o((x) => '${_num(x.fireRate)}/s')),
+              row(Icons.inventory_2_outlined, 'Magazine', '${w.magazine} rounds', other: o((x) => '${x.magazine}')),
+              row(Icons.timer_outlined, 'Equip time', '${_num(w.equip)} sec', other: o((x) => '${_num(x.equip)}s')),
+              row(Icons.refresh, 'Reload time', '${_num(w.reload)} sec', other: o((x) => '${_num(x.reload)}s')),
+              row(Icons.center_focus_strong_outlined, 'First-shot spread', _num(w.firstShot), other: o((x) => _num(x.firstShot))),
+              if (w.pellets > 1 || (vs?.pellets ?? 1) > 1) row(Icons.grain, 'Pellets per shot', '${w.pellets}', other: o((x) => '${x.pellets}')),
+              row(Icons.grid_on, 'Wall penetration', w.penetration.isEmpty ? '—' : _pretty(w.penetration), other: o((x) => _pretty(x.penetration))),
+              row(Icons.directions_run, 'Movement speed', w.runSpeed > 0 ? '×${_num(w.runSpeed)}' : '—', other: o((x) => '×${_num(x.runSpeed)}')),
+              if (w.feature.isNotEmpty && w.feature != 'None') row(Icons.star_outline, 'Feature', _pretty(w.feature)),
+            ]),
+          ),
+        if (r != null)
+          section(
+            Icons.accessibility_new,
+            'Damage by body part',
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 70, height: 150, child: CustomPaint(painter: _BodyPainter())),
+                const SizedBox(width: 16),
+                Expanded(child: Column(children: [
+                  bodyBar('Head', r.head, VColors.red),
+                  bodyBar('Body', r.body, const Color(0xFFE07A84)),
+                  bodyBar('Legs', r.leg, const Color(0xFF9A5A62)),
+                ])),
+              ]),
+              const SizedBox(height: 10),
+              Text('SHOTS TO KILL', style: VText.m(10)),
+              const SizedBox(height: 4),
+              Row(children: [
+                for (final (label, d) in [('Head', r.head), ('Body', r.body), ('Legs', r.leg)])
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${stk(d * (w.pellets > 1 ? w.pellets : 1), 150)} / ${stk(d * (w.pellets > 1 ? w.pellets : 1), 125)}', style: VText.d(20, weight: FontWeight.w900)),
+                      Text(label.toUpperCase(), style: VText.m(9)),
+                    ]),
+                  ),
+              ]),
+              const SizedBox(height: 4),
+              Muted('Against heavy shields (150 HP) / light shields (125 HP)${w.pellets > 1 ? ', every pellet hitting' : ''}.', size: 11),
+              if (vs != null && vs!.ranges.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('${vs!.name}: ${vs!.ranges.first.head.round()} head · ${vs!.ranges.first.body.round()} body · ${vs!.ranges.first.leg.round()} legs (close range)', style: VText.b(12, color: VColors.amber, weight: FontWeight.w700)),
+              ],
+            ]),
+            trailing: w.ranges.length > 1
+                ? PopupMenuButton<int>(
+                    initialValue: range,
+                    onSelected: (v) => setState(() => range = v),
+                    itemBuilder: (_) => [for (var i = 0; i < w.ranges.length; i++) PopupMenuItem(value: i, child: Text('${w.ranges[i].from.round()}–${w.ranges[i].to.round()} m'))],
+                    child: Badge2('↔ ${r.from.round()}–${r.to.round()} m', VColors.red, small: true),
+                  )
+                : Badge2('↔ ${r.from.round()}–${r.to.round()} m', VColors.red, small: true),
+          ),
+        if (w.adsZoom > 0 || w.altFire.isNotEmpty)
+          section(
+            Icons.zoom_in,
+            'Aiming down sights',
+            Column(children: [
+              if (w.altFire.isNotEmpty) row(Icons.mouse_outlined, 'Right-click', _pretty(w.altFire).replaceAll('A D S', 'Aim down sights').replaceAll('ADS', 'Aim down sights')),
+              if (w.adsZoom > 0) row(Icons.zoom_in, 'Zoom', '${_num(w.adsZoom)}×', other: o((x) => x.adsZoom > 0 ? '${_num(x.adsZoom)}×' : '—')),
+              if (w.adsFireRate > 0) row(Icons.bolt, 'Fire rate (aiming)', '${_num(w.adsFireRate)} rounds/sec', other: o((x) => x.adsFireRate > 0 ? '${_num(x.adsFireRate)}/s' : '—')),
+              if (w.adsBurst > 0) row(Icons.keyboard_double_arrow_right, 'Burst (aiming)', '${w.adsBurst} round${w.adsBurst == 1 ? '' : 's'}'),
+              if (w.adsFirstShot > 0) row(Icons.center_focus_strong_outlined, 'First-shot spread (aiming)', _num(w.adsFirstShot), other: o((x) => x.adsFirstShot > 0 ? _num(x.adsFirstShot) : '—')),
+              if (w.adsRunSpeed > 0) row(Icons.directions_walk, 'Movement speed (aiming)', '×${_num(w.adsRunSpeed)}', other: o((x) => x.adsRunSpeed > 0 ? '×${_num(x.adsRunSpeed)}' : '—')),
+            ]),
+          ),
+        section(
+          Icons.shopping_bag_outlined,
+          'In the buy menu',
+          Column(children: [
+            row(Icons.payments_outlined, 'Cost', w.cost > 0 ? '${fmt(w.cost)} credits' : 'Free', other: o((x) => x.cost > 0 ? fmt(x.cost) : 'Free')),
+            row(Icons.category_outlined, 'Category', w.shopCategory.isNotEmpty ? w.shopCategory : (kWeaponGroupNames[w.category] ?? w.category)),
+          ]),
+        ),
+        if (w.killfeed.isNotEmpty || w.shopImage.isNotEmpty)
+          section(
+            Icons.image_outlined,
+            'Icons',
+            Row(children: [
+              for (final (label, url) in [('Kill feed icon', w.killfeed), ('Buy menu picture', w.shopImage)])
+                if (url.isNotEmpty)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () => _showImage(context, url),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Container(
+                            height: 80,
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: ShapeDecoration(color: const Color(0x22FF4655), shape: cutShape(cut: 8)),
+                            child: webImage(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(label, style: VText.b(12, color: VColors.muted)),
+                        ]),
+                      ),
+                    ),
+                  ),
+            ]),
+          ),
         const SizedBox(height: 12),
         FilledButton.icon(
           onPressed: () => _push(context, WeaponWishlistPage(weapon: w.name)),
@@ -857,6 +1120,26 @@ class WeaponPage extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// A simple figure: head, body, legs.
+class _BodyPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final head = Paint()..color = VColors.red;
+    final body = Paint()..color = const Color(0xFFE07A84).withValues(alpha: 0.75);
+    final legs = Paint()..color = const Color(0xFF9A5A62).withValues(alpha: 0.85);
+    canvas.drawCircle(Offset(w / 2, h * 0.09), h * 0.085, head);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.28, h * 0.2, w * 0.44, h * 0.36), const Radius.circular(8)), body);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.1, h * 0.21, w * 0.14, h * 0.3), const Radius.circular(6)), body);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.76, h * 0.21, w * 0.14, h * 0.3), const Radius.circular(6)), body);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.3, h * 0.58, w * 0.18, h * 0.42), const Radius.circular(6)), legs);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.52, h * 0.58, w * 0.18, h * 0.42), const Radius.circular(6)), legs);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // ---------------------------------------------------------------- agents
