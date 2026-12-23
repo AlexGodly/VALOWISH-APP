@@ -72,6 +72,39 @@ bool shareSection(Map sec, String k) => sec[k] ?? (k == 'gear' ? sec['loadouts']
 
 String shareUrl(String id) => 'https://alexgodly.github.io/VALOWISH/gamer/$id';
 
+/// 12.1: a Riot account's own page, with its own random link.
+String riotPageUrl(String id) => 'https://alexgodly.github.io/VALOWISH/riot/$id';
+
+/// What each Riot account shares on its own (root['share']['perRiot'][puuid]):
+/// {on: its own link is on, id: random code, show: what a player profile of this
+/// account shows — 'profile' (your VALOWISH profile), 'own' (this account only) or 'none'}.
+Map<String, dynamic> riotShareOf(AppData d, String puuid) => asMap(asMap(shareOf(d)['perRiot'])[puuid]);
+
+String riotShowOf(AppData d, String puuid) => '${riotShareOf(d, puuid)['show'] ?? 'profile'}';
+
+void setRiotShare(AppScope s, String puuid, {bool? on, String? show, bool newLink = false}) {
+  final d = s.data;
+  final sh = Map<String, dynamic>.from(shareOf(d));
+  final all = Map<String, dynamic>.from(asMap(sh['perRiot']));
+  final x = Map<String, dynamic>.from(asMap(all[puuid]));
+  if (on != null) x['on'] = on;
+  if (show != null) x['show'] = show;
+  if ('${x['id'] ?? ''}'.isEmpty || newLink) x['id'] = _newId();
+  all[puuid] = x;
+  sh['perRiot'] = all;
+  // The page uses the same "What to show" switches as your profile link.
+  sh['sections'] = {...kShareDefaults, ...asMap(sh['sections'])};
+  d.root['share'] = sh;
+  d.save();
+}
+
+/// Whether anything public reads this Riot account's live part (stores, rank…).
+bool shareLiveFor(AppData d, String puuid) {
+  final sh = shareOf(d);
+  final r = riotShareOf(d, puuid);
+  return sh['on'] == true || r['on'] == true || r['show'] == 'own';
+}
+
 /// The link you hand out: your username if you chose it, else the random code.
 String shareLink(AppScope s) {
   final sh = shareOf(s.data);

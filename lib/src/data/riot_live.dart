@@ -10,6 +10,7 @@ import 'app_data.dart';
 import 'catalog.dart';
 import 'game_content.dart';
 import 'json_util.dart';
+import 'share_profile.dart' show shareLiveFor;
 import 'shop_history.dart';
 
 class RiotLiveWriter {
@@ -23,8 +24,9 @@ class RiotLiveWriter {
   /// Called whenever the Riot side changes; writes only when something did.
   void update() {
     final a = riot.active;
-    // Only while your profile link is on: nothing is written otherwise.
-    if (a == null || asMap(data.root['share'])['on'] != true) return;
+    // Only while something public reads it (your profile link or this account's
+    // own page): nothing is written otherwise.
+    if (a == null || !shareLiveFor(data, a.puuid)) return;
     final live = Map<String, dynamic>.from(asMap(asMap(data.root['riotLive'])[a.puuid]));
     final next = <String, dynamic>{...live, 'riotId': a.riotId, 'region': a.region};
     final st = riot.storeFor == a.puuid ? riot.store : null;

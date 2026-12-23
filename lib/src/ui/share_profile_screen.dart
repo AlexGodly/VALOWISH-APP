@@ -10,6 +10,7 @@ import '../data/share_profile.dart';
 import 'profiles.dart' show riotLive;
 import 'theme.dart';
 import 'player_profile.dart' show openMyProfile;
+import 'shared_profile_view.dart' show openRiotPageLink;
 import 'widgets.dart';
 
 Future<void> openShareProfile(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShareProfileScreen()));
@@ -40,7 +41,8 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final s = AppScope.of(context);
       final sh = shareOf(s.data);
-      if (sh['on'] == true) _refresh();
+      final a = s.riot.active;
+      if (sh['on'] == true || (a != null && shareLiveFor(s.data, a.puuid))) _refresh();
     });
   }
 
@@ -214,8 +216,98 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
               ),
             );
           }),
+          // 12.1: every Riot account can have its own page too.
+          if (s.data.riotProfiles.isNotEmpty) ...[
+            Padding(padding: const EdgeInsets.fromLTRB(2, 18, 0, 4), child: Text('RIOT ACCOUNT PAGES', style: VText.m(10))),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(2, 0, 2, 8),
+              child: Muted('Give a Riot account its own page and link, to share just that account while your VALOWISH profile stays as it is. It shows the parts switched on in What to show. Nothing is copied: it reads the same synced data.', size: 11),
+            ),
+            for (final id in s.data.riotProfiles.keys) Padding(padding: const EdgeInsets.only(bottom: 10), child: _RiotPageCard(puuid: id, enabled: signedIn)),
+          ],
         ]),
       );
     });
+  }
+}
+
+class _RiotPageCard extends StatelessWidget {
+  const _RiotPageCard({required this.puuid, required this.enabled});
+  final String puuid;
+  final bool enabled;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final r = riotShareOf(s.data, puuid);
+    final on = r['on'] == true;
+    final show = riotShowOf(s.data, puuid);
+    final link = riotPageUrl('${r['id'] ?? ''}');
+    final name = '${asMap(s.data.riotProfiles[puuid])['riotId'] ?? 'Riot account'}';
+    final profileOn = shareOf(s.data)['on'] == true;
+    return Panel(
+      accent: on ? VColors.green : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.person_outline, color: VColors.red, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900))),
+          Text(on ? 'OWN LINK ON' : 'OWN LINK OFF', style: VText.m(9, color: on ? VColors.green : VColors.muted)),
+          Switch(value: on, onChanged: !enabled ? null : (v) => setRiotShare(s, puuid, on: v)),
+        ]),
+        if (on) ...[
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 10)),
+            child: SelectableText(link, style: VText.b(13, weight: FontWeight.w700)),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(onPressed: () => Share.share('$name on VALOWISH: $link'), icon: const Icon(Icons.ios_share, size: 16), label: const Text('SHARE')),
+            OutlinedButton.icon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: link));
+                toast(context, 'Link copied');
+              },
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text('COPY'),
+            ),
+            FilledButton.tonalIcon(onPressed: () => openRiotPageLink(context, '${r['id']}'), icon: const Icon(Icons.visibility_outlined, size: 16), label: const Text('VIEW')),
+            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('OPEN WEBSITE')),
+            TextButton(
+              onPressed: () async {
+                final ok = await confirm(context, title: 'NEW LINK?', ok: 'NEW LINK', message: 'The old link for $name stops working. Anyone you shared it with needs the new one.');
+                if (ok) setRiotShare(s, puuid, newLink: true);
+              },
+              child: const Text('NEW LINK'),
+            ),
+          ]),
+        ],
+        const SizedBox(height: 12),
+        Text('WHEN SOMEONE OPENS THIS ACCOUNT\'S PLAYER PROFILE, THEY SEE', style: VText.m(9)),
+        const SizedBox(height: 6),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: 'profile', icon: Icon(Icons.badge_outlined, size: 16), label: Text('VALOWISH profile')),
+            ButtonSegment(value: 'own', icon: Icon(Icons.person_outline, size: 16), label: Text('This account')),
+            ButtonSegment(value: 'none', icon: Icon(Icons.visibility_off_outlined, size: 16), label: Text('Nothing')),
+          ],
+          selected: {show},
+          onSelectionChanged: !enabled ? null : (v) => setRiotShare(s, puuid, show: v.first),
+        ),
+        const SizedBox(height: 6),
+        Muted(
+          switch (show) {
+            'own' => 'Only this account\'s page, with the parts in What to show. Your VALOWISH profile and other accounts stay out of it.',
+            'none' => 'No VALOWISH page on this account\'s player profile.',
+            _ => profileOn
+                ? 'Your whole VALOWISH profile with every account you show on it, opened on this one${shareOf(s.data)['findable'] == false ? ' (turn on "Show my page on my Riot profile" above for this)' : ''}.'
+                : 'Your whole VALOWISH profile, once your public profile link is on.',
+          },
+          size: 11,
+        ),
+      ]),
+    );
   }
 }
