@@ -370,14 +370,41 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
         ),
       );
 
-  Widget _switch(String label, String? sub, bool value, ValueChanged<bool>? on) => SwitchListTile(
+  static const _icons = <String, IconData>{
+    'Use advanced options': Icons.tune,
+    'Show spectated player\'s crosshair': Icons.visibility_outlined,
+    'Fade crosshair with firing error': Icons.water_drop_outlined,
+    'Override all primary crosshairs with mine': Icons.layers_outlined,
+    'Outlines': Icons.crop_square,
+    'Center dot': Icons.adjust,
+    'Override firing error offset with crosshair offset': Icons.open_with,
+    'Set vertical length separately': Icons.height,
+    'Movement error': Icons.swap_horiz,
+    'Firing error': Icons.flare,
+    'Copy primary crosshair': Icons.content_copy,
+  };
+
+  Widget _switch(String label, String? sub, bool value, ValueChanged<bool>? on) {
+    final icon = _icons[label] ?? (label.startsWith('Show') ? Icons.add : Icons.tune);
+    final active = value && on != null;
+    return Opacity(
+      opacity: on == null ? 0.45 : 1,
+      child: SwitchListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
         value: value,
         onChanged: on,
+        secondary: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(color: active ? VColors.red.withValues(alpha: 0.18) : VColors.raised, shape: BoxShape.circle),
+          child: Icon(icon, size: 19, color: active ? VColors.red : VColors.muted),
+        ),
         title: Text(label, style: VText.b(14, weight: FontWeight.w700)),
         subtitle: sub == null ? null : Text(sub, style: VText.b(12, color: VColors.muted)),
-      );
+      ),
+    );
+  }
 
   Widget _value(String label, double v, double min, double max, double step, ValueChanged<double> on, {int decimals = 0, bool enabled = true}) =>
       ValueSlider(label: label, value: v, min: min, max: max, step: step, decimals: decimals, onChanged: on, enabled: enabled);
