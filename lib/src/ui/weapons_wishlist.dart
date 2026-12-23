@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
 import '../data/catalog.dart';
-import '../data/discover_data.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'cosmetics.dart';
@@ -38,24 +37,7 @@ List<Widget> weaponsWishlistSlivers(BuildContext context) {
   for (final it in wish) {
     if (it.weapon.isNotEmpty) byWeapon.putIfAbsent(it.weapon, () => []).add(it);
   }
-  // 11.2: the same weapon order as Discover's default view (by type, then the game's order).
-  DiscoverData.instance.ensureWeapons();
-  const types = ['Sidearm', 'SMG', 'Shotgun', 'Rifle', 'Sniper', 'Heavy', 'Melee'];
-  final discover = [
-    for (final t in types)
-      for (final w in DiscoverData.instance.weapons)
-        if (w.category == t) w.name.toLowerCase(),
-  ];
-  int rank(Weapon w) {
-    final i = discover.indexOf(w.name.toLowerCase());
-    if (i >= 0) return i;
-    for (final (gi, g) in kWeaponGroups.indexed) {
-      final j = g.$3.indexWhere((n) => n.toLowerCase() == w.name.toLowerCase());
-      if (j >= 0) return 1000 + gi * 50 + j;
-    }
-    return 9999;
-  }
-  final weapons = [...s.catalog.weaponList]..sort((a, b) => rank(a).compareTo(rank(b)));
+  final weapons = s.catalog.weaponList;
   final groups = <String, List<Weapon>>{};
   for (final w in weapons) {
     groups.putIfAbsent(w.category, () => []).add(w);
