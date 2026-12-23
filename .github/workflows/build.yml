@@ -267,7 +267,8 @@ jobs:
   macos:
     name: Mac app (unsigned)
     needs: test
-    runs-on: macos-15
+    # Same as iOS: the arm64 pool keeps refusing jobs; Flutter still builds a universal app here.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
