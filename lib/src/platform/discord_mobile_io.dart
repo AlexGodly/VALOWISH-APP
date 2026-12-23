@@ -274,9 +274,21 @@ class DiscordMobile extends ChangeNotifier {
 
   /// Whether this build has the Discord SDK for this phone.
   bool get available {
+    if (_appOnAndroid) return _probe ??= _Sdk.load() != null;
     _ensure();
     return _sdk != null;
   }
+
+  bool? _probe;
+
+  /// 11.0.2: true in Android's background service. On Android only the service talks to
+  /// Discord (one connection per phone): it links, connects and shows your status, and
+  /// keeps running while you're in Discord's app. The app screen shows what it reports.
+  static bool serviceSide = false;
+  bool get _appOnAndroid => !kIsWeb && Platform.isAndroid && !serviceSide;
+
+  /// The app asks the background service to link (Android).
+  Future<void> Function()? onLinkRequest;
 
   // Kept alive for as long as the SDK may call them.
   NativeCallable<_StatusCbN>? _statusCb;
@@ -461,6 +473,10 @@ class DiscordMobile extends ChangeNotifier {
 
   /// Signs in with the saved link (refresh token), if any.
   Future<void> resume() async {
+    if (_appOnAndroid) {
+      watchService();
+      return;
+    }
     _ensure();
     if (_sdk == null || _connecting || linked) return;
     _startPump();
@@ -507,7 +523,16 @@ class DiscordMobile extends ChangeNotifier {
   }
 
   /// Links your Discord account (Discord's own sign-in, then back to VALOWISH).
-  Future<void> link(BuildContext context) async {
+  Future<void> link([BuildContext? context]) async {
+    if (_appOnAndroid) {
+      status = 'Opening Discord…';
+      linked = false;
+      super.notifyListeners();
+      await onLinkRequest?.call();
+      watchService();
+      return;
+    }
+    if (_linking) return;
     _ensure();
     if (_sdk == null) return;
     _startPump();
@@ -538,7 +563,7 @@ class DiscordMobile extends ChangeNotifier {
       expired = false;
       status = 'Connecting…';
       super.notifyListeners();
-      if (presenceHere) {
+      if (presenceHere || serviceSide) {
         if (!await _useToken(access, type)) throw 'Discord didn\'t accept the sign-in';
         onLinked?.call();
       } else {
@@ -576,6 +601,18 @@ class DiscordMobile extends ChangeNotifier {
   VoidCallback? onLinked;
 
   Future<void> unlink() async {
+    if (_appOnAndroid) {
+      final p = await SharedPreferences.getInstance();
+      for (final k in [_kRefresh, _kAccess, _kUser, _kState, 'discord.linkRequest']) {
+        await p.remove(k);
+      }
+      linked = false;
+      expired = false;
+      user = '';
+      status = 'Not linked';
+      super.notifyListeners();
+      return;
+    }
     _ensure();
     if (_sdk == null) return;
     try {
@@ -594,6 +631,10 @@ class DiscordMobile extends ChangeNotifier {
 
   /// This isolate publishes the status (the app, or Android's background service).
   Future<void> start(RiotAccounts riot, GameContent content) async {
+    if (_appOnAndroid) {
+      watchService();
+      return;
+    }
     _ensure();
     if (_sdk == null) return;
     _riot = riot;

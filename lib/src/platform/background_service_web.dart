@@ -7,4 +7,5 @@ class BackgroundService {
   static Future<bool> get running async => false;
   static void discordChanged({bool unlinked = false}) {}
   static Future<void> hideNotification() async {}
+  static Future<void> discordLink() async {}
 }

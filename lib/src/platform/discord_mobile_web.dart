@@ -15,12 +15,14 @@ class DiscordMobile extends ChangeNotifier {
   String user = '';
   String status = 'Not available in the browser';
   VoidCallback? onLinked;
+  Future<void> Function()? onLinkRequest;
+  static bool serviceSide = false;
 
   bool get androidBackground => false;
   bool get available => false;
 
   Future<void> resume() async {}
-  Future<void> link(BuildContext context) async {}
+  Future<void> link([BuildContext? context]) async {}
   Future<void> unlink() async {}
   Future<void> start(RiotAccounts riot, GameContent content) async {}
   Future<void> stop() async {}
