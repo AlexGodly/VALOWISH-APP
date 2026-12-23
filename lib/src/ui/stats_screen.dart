@@ -95,7 +95,7 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([CareerStats.instance, TrackerGg.instance, DiscoverData.instance, Queues.instance]),
+      listenable: Listenable.merge([CareerStats.instance, TrackerGg.instance, DiscoverData.instance]),
       builder: (context, _) => Live(builder: (context, s) {
         final a = s.riot.active;
         final pad = EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.sizeOf(context).width < 900 ? 120 : 40);
