@@ -197,8 +197,25 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     final map = s.content.named('maps', m.map);
     if (m.phase == LivePhase.ingame && _loadoutsFor != m.id) {
       _loadoutsFor = m.id;
-      PartyApi(s.riot.client).gameLoadouts(s.riot.active!, m.id).then((l) {
-        if (mounted) setState(() => _loadouts = l);
+      final acct = s.riot.active!;
+      PartyApi(s.riot.client).gameLoadouts(acct, m.id).then((l) async {
+        final byId = {for (final e in l.entries) e.key.toLowerCase(): e.value};
+        // 13.1: your own loadout too, from your account if the match leaves you out.
+        if (!byId.containsKey(acct.puuid.toLowerCase())) {
+          try {
+            final lo = await s.riot.client.loadout(acct);
+            byId[acct.puuid.toLowerCase()] = {
+              for (final g in ((lo['Guns'] as List?) ?? const []).whereType<Map>())
+                '${g['ID']}'.toLowerCase(): {
+                  'skin': '${g['SkinID'] ?? ''}',
+                  if (g['CharmID'] != null) 'buddy': '${g['CharmID']}',
+                  'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase(),
+                  'level': '${g['SkinLevelID'] ?? ''}'.toLowerCase(),
+                },
+            };
+          } catch (_) {}
+        }
+        if (mounted) setState(() => _loadouts = byId);
       }).catchError((_) {});
     }
     return [
@@ -264,7 +281,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
         _TeamHeader(mine: team == mine, players: m.players.where((p) => p.team == team).length),
         const SizedBox(height: 6),
         for (final p in m.players.where((p) => p.team == team)) ...[
-          _PlayerRow(player: p, me: p.puuid == me, color: colors[p.puuid], group: groupOf[p.puuid], ownParty: t.own.contains(p.puuid), loadout: _loadouts[p.puuid]),
+          _PlayerRow(player: p, me: p.puuid == me, color: colors[p.puuid], group: groupOf[p.puuid], ownParty: t.own.contains(p.puuid), loadout: _loadouts[p.puuid.toLowerCase()]),
           const SizedBox(height: 6),
         ],
         const SizedBox(height: 12),
