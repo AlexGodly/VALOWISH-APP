@@ -102,7 +102,8 @@ class WeaponStats {
   const WeaponStats({required this.id, required this.name, required this.category, required this.cost, required this.icon,
       required this.fireRate, required this.magazine, required this.reload, required this.equip, required this.penetration, required this.ranges,
       this.firstShot = 0, this.pellets = 1, this.runSpeed = 0, this.altFire = '', this.feature = '', this.killfeed = '', this.shopImage = '',
-      this.adsZoom = 0, this.adsFireRate = 0, this.adsRunSpeed = 0, this.adsBurst = 0, this.adsFirstShot = 0, this.altBurst = 0, this.shopCategory = ''});
+      this.adsZoom = 0, this.adsFireRate = 0, this.adsRunSpeed = 0, this.adsBurst = 0, this.adsFirstShot = 0, this.altBurst = 0, this.shopCategory = '',
+      this.randomSkin = const ['', '', ''], this.defaultSkin = const ['', '', '']});
   final String id, name, category, icon, penetration;
   final int cost, magazine;
   final double fireRate, reload, equip;
@@ -111,6 +112,9 @@ class WeaponStats {
   final double firstShot, runSpeed, adsZoom, adsFireRate, adsRunSpeed, adsFirstShot;
   final int pellets, adsBurst, altBurst;
   final String altFire, feature, killfeed, shopImage, shopCategory;
+  /// 13.1: [skin, level, chroma] ids of the gun's hidden "Random Favorite Skin"
+  /// (equipping it is VALORANT's Random favorite) and of its standard skin.
+  final List<String> randomSkin, defaultSkin;
 
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'category': category, 'cost': cost, 'icon': icon, 'fireRate': fireRate, 'magazine': magazine,
@@ -118,7 +122,7 @@ class WeaponStats {
         'ranges': [for (final r in ranges) [r.from, r.to, r.head, r.body, r.leg]],
         'firstShot': firstShot, 'pellets': pellets, 'runSpeed': runSpeed, 'altFire': altFire, 'feature': feature, 'killfeed': killfeed,
         'shopImage': shopImage, 'shopCategory': shopCategory, 'adsZoom': adsZoom, 'adsFireRate': adsFireRate, 'adsRunSpeed': adsRunSpeed,
-        'adsBurst': adsBurst, 'adsFirstShot': adsFirstShot, 'altBurst': altBurst,
+        'adsBurst': adsBurst, 'adsFirstShot': adsFirstShot, 'altBurst': altBurst, 'randomSkin': randomSkin, 'defaultSkin': defaultSkin,
       };
   factory WeaponStats.fromJson(Map j) => WeaponStats(
         id: '${j['id']}', name: '${j['name']}', category: '${j['category']}', cost: (j['cost'] as num?)?.toInt() ?? 0, icon: '${j['icon']}',
@@ -132,7 +136,16 @@ class WeaponStats {
         altFire: '${j['altFire'] ?? ''}', feature: '${j['feature'] ?? ''}', killfeed: '${j['killfeed'] ?? ''}', shopImage: '${j['shopImage'] ?? ''}',
         shopCategory: '${j['shopCategory'] ?? ''}', adsZoom: _d(j['adsZoom']), adsFireRate: _d(j['adsFireRate']), adsRunSpeed: _d(j['adsRunSpeed']),
         adsBurst: (j['adsBurst'] as num?)?.toInt() ?? 0, adsFirstShot: _d(j['adsFirstShot']), altBurst: (j['altBurst'] as num?)?.toInt() ?? 0,
+        randomSkin: _three(j['randomSkin']), defaultSkin: _three(j['defaultSkin']),
       );
+}
+
+List<String> _three(dynamic v) => v is List && v.length == 3 ? [for (final x in v) '$x'] : const ['', '', ''];
+
+List<String> _skinIds(Map? sk) {
+  if (sk == null) return const ['', '', ''];
+  String first(String k) => '${((sk[k] as List?) ?? const []).whereType<Map>().firstOrNull?['uuid'] ?? ''}'.toLowerCase();
+  return ['${sk['uuid'] ?? ''}'.toLowerCase(), first('levels'), first('chromas')];
 }
 
 double _d(dynamic v) => v is num ? v.toDouble() : 0;
@@ -255,12 +268,17 @@ class DiscoverData extends ChangeNotifier {
 
   Future<void> ensureWeapons() async {
     if (weapons.isNotEmpty || !_loading.add('weapons')) return;
-    final data = await _cached('weapons_v2', 'weapons', (d) => [
+    final data = await _cached('weapons_v3', 'weapons', (d) => [
           for (final x in d.whereType<Map>())
             () {
               final st = (x['weaponStats'] as Map?) ?? const {};
               final shop = (x['shopData'] as Map?) ?? const {};
+              final skins = ((x['skins'] as List?) ?? const []).whereType<Map>();
+              final rnd = skins.where((k) => '${k['assetPath'] ?? ''}'.contains('/Random/') || '${k['displayName']}' == 'Random Favorite Skin').firstOrNull;
+              final std = skins.where((k) => '${k['uuid']}'.toLowerCase() == '${x['defaultSkinUuid'] ?? ''}'.toLowerCase()).firstOrNull;
               return WeaponStats(
+                randomSkin: _skinIds(rnd),
+                defaultSkin: _skinIds(std),
                 id: '${x['uuid']}'.toLowerCase(),
                 name: '${x['displayName'] ?? ''}',
                 category: '${x['category'] ?? ''}'.split('::').last,

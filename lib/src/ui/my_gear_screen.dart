@@ -7,11 +7,13 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
 import '../data/account_cards.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
+import '../data/discover_data.dart';
 import '../data/json_util.dart';
 import '../data/pass_book.dart';
 import '../data/prices.dart';
@@ -506,92 +508,66 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
 
   // ---------------------------------------------------------------- random favorite
 
-  /// 11.2: Random favorite is VALORANT's own setting, read from and written to your
-  /// loadout: VALOWISH shows what the game has and never swaps skins itself.
-  /// The setting is a field with "random" in its name on each gun (or a list of
-  /// guns at the top of the loadout).
-  String? _gameRandomKey(Map? lo) {
-    for (final g in asList(lo?['Guns']).whereType<Map>()) {
-      for (final k in g.keys) {
-        if ('$k'.toLowerCase().contains('random') && g[k] is bool) return '$k';
-      }
-    }
-    return null;
-  }
-
-  String? _gameRandomList(Map? lo) {
-    for (final k in (lo ?? const {}).keys) {
-      if ('$k'.toLowerCase().contains('random') && lo![k] is List) return '$k';
-    }
-    return null;
-  }
+  /// 13.1: VALORANT's Random favorite is a hidden "Random Favorite Skin" for
+  /// each gun: equipping it turns Random favorite on. VALOWISH reads and writes
+  /// your loadout and never swaps skins itself. Turning it off brings back the
+  /// skin you had before (or the standard skin).
+  WeaponStats? _stats(String weaponId) => DiscoverData.instance.weapons.where((w) => w.id == weaponId.toLowerCase()).firstOrNull;
 
   /// Guns (ids) with VALORANT's Random favorite on, as the game has them.
   Set<String> _shuffleOn(AppScope s) {
     final lo = loadout;
     if (lo == null || _lo) return const {};
-    final list = _gameRandomList(lo);
-    if (list != null) return {for (final x in asList(lo[list])) '$x'.toLowerCase()};
-    final key = _gameRandomKey(lo);
-    if (key == null) return const {};
     return {
       for (final g in asList(lo['Guns']).whereType<Map>())
-        if (g[key] == true) '${g['ID']}'.toLowerCase(),
+        if (() {
+          final r = _stats('${g['ID']}')?.randomSkin.first ?? '';
+          return r.isNotEmpty && '${g['SkinID']}'.toLowerCase() == r;
+        }())
+          '${g['ID']}'.toLowerCase(),
     };
   }
 
-  /// Switches VALORANT's Random favorite for [weaponIds]. False when your loadout
-  /// doesn't show VALOWISH that setting yet.
   Future<bool> _setGameRandom(Set<String> weaponIds, bool on) async {
-    final key = _gameRandomKey(loadout), list = _gameRandomList(loadout);
-    if ((key == null && list == null) || _lo) return false;
+    if (_lo || loadout == null) return false;
+    if (DiscoverData.instance.weapons.isEmpty) await DiscoverData.instance.ensureWeapons();
+    final ids = {for (final id in weaponIds) if ((_stats(id)?.randomSkin.first ?? '').isNotEmpty) id};
+    if (ids.isEmpty) return false;
+    final prefs = await SharedPreferences.getInstance();
+    final who = AppScope.of(context).riot.active?.puuid ?? '';
     await _apply(on ? 'Random favorite' : 'Random favorite off', (lo) {
-      if (list != null) {
-        final cur = {for (final x in asList(lo[list])) '$x'};
-        for (final id in weaponIds) {
-          final match = asList(lo['Guns']).whereType<Map>().map((g) => '${g['ID']}').firstWhere((x) => x.toLowerCase() == id, orElse: () => id);
-          on ? cur.add(match) : cur.removeWhere((x) => x.toLowerCase() == id);
+      for (final g in asList(lo['Guns']).whereType<Map>()) {
+        final id = '${g['ID']}'.toLowerCase();
+        if (!ids.contains(id)) continue;
+        final st = _stats(id)!;
+        final key = 'gear.beforeRandom.$who.$id';
+        if (on) {
+          if ('${g['SkinID']}'.toLowerCase() == st.randomSkin.first) continue;
+          prefs.setString(key, jsonEncode([g['SkinID'], g['SkinLevelID'], g['ChromaID']]));
+          g['SkinID'] = st.randomSkin[0];
+          g['SkinLevelID'] = st.randomSkin[1];
+          g['ChromaID'] = st.randomSkin[2];
+        } else {
+          final saved = prefs.getString(key);
+          final back = saved == null ? null : (jsonDecode(saved) as List).map((x) => '$x').toList();
+          final use = back != null && back.length == 3 && back[0].isNotEmpty ? back : st.defaultSkin;
+          if (use[0].isEmpty) continue;
+          g['SkinID'] = use[0];
+          g['SkinLevelID'] = use[1];
+          g['ChromaID'] = use[2];
+          prefs.remove(key);
         }
-        lo[list] = cur.toList();
-        return;
-      }
-      for (final g in (lo['Guns'] as List).whereType<Map>()) {
-        if (weaponIds.contains('${g['ID']}'.toLowerCase())) g[key!] = on;
       }
     });
     return true;
   }
 
-  // 13.0: Riot's loadout doesn't name this setting where VALOWISH looks for it.
-  // Say so plainly, and let you copy what Riot sends (field names only, no ids)
-  // so the right field can be added.
   Future<void> _noGameRandom() async {
-    final lo = loadout ?? const {};
-    final gun = asList(lo['Guns']).whereType<Map>().firstOrNull ?? const {};
-    final details = jsonEncode({
-      'loadoutKeys': [for (final k in lo.keys) '$k'],
-      'gunKeys': [for (final k in gun.keys) '$k'],
-      'identityKeys': [for (final k in asMap(lo['Identity']).keys) '$k'],
-    });
-    final copy = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('RANDOM FAVORITE'),
-        content: const Text('Riot\'s loadout for this account doesn\'t include the Random favorite setting, so VALOWISH can\'t switch it yet. Your stars still work, and you can turn on Random favorite in VALORANT (Collection → a gun → the shuffle tile).\n\nCopy the field names Riot sends (no ids or personal data) and send them to the developer so this can be added.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('OK')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('COPY DETAILS')),
-        ],
-      ),
-    );
-    if (copy == true) {
-      await Clipboard.setData(ClipboardData(text: 'VALOWISH loadout fields: $details'));
-      if (mounted) toast(context, 'Copied');
-    }
+    toast(context, _lo
+        ? 'Random favorite is VALORANT\'s own setting: switch to your Riot account\'s loadout to change it'
+        : 'Couldn\'t load the guns\' Random favorite skins. Check your connection and try again.');
   }
 
-  /// Random favorite on every gun that has a starred skin you own, in VALORANT
-  /// (all off if they're all on already).
   Future<void> _randomAll2(AppScope s) async {
     final can = {
       for (final w in s.catalog.weaponList)
