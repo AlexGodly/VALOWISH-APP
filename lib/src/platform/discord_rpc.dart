@@ -30,7 +30,8 @@ const kDiscordValorantApp = '1585026767326941316';
 /// VALORANT's own Discord application (the one Discord detects the game as).
 const kDiscordOfficialValorant = '700136079562375258';
 const _kValowishLogo = 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png';
-const _kValorantEmblem = 'https://media.valorant-api.com/gamemodes/96bd3920-4f36-d026-2b28-c683eb0bcac5/displayicon.png';
+/// 11.0.1: VALORANT's official logo, the one Discord itself uses for the game, at full size.
+const _kValorantEmblem = 'https://cdn.discordapp.com/app-icons/700136079562375258/e55fc8259df1548328f977d302779ab7.png?size=1024';
 const _kSite = 'https://alexgodly.github.io/VALOWISH/';
 
 class DiscordPrefs {
@@ -260,7 +261,10 @@ class DiscordRpc extends ChangeNotifier {
       final app = supported && DiscordPrefs.get(p, DiscordPrefs.kReplace) && !_officialRefused ? kDiscordOfficialValorant : kDiscordValorantApp;
       return (app, await _game(self, p));
     }
-    return (kDiscordValowishApp, ChatWatch.instance.appVisible && DiscordPrefs.get(p, DiscordPrefs.kApp) ? _app(p) : null);
+    // 11.0.1: computers show it whenever VALOWISH runs (another window in front, or the
+    // tray, still counts); phones while VALOWISH is on screen.
+    final using = supported || ChatWatch.instance.appVisible;
+    return (kDiscordValowishApp, using && DiscordPrefs.get(p, DiscordPrefs.kApp) ? _app(p) : null);
   }
 
   Future<void> update() async {
@@ -309,19 +313,21 @@ class DiscordRpc extends ChangeNotifier {
     final inQueue = partyState == 'MATCHMAKING' || partyState == 'STARTING_MATCHMAKING';
     final matchFound = partyState == 'MATCHMADE_GAME_STARTING';
 
-    String state;
+    final idle = presenceField(v, 'isIdle') == true;
+    // 11.0.1: where you are comes first (Discord often shows only the first line).
+    String phase;
     if (loop == 'INGAME') {
-      state = sc == null ? 'In a match' : '${sc.$1} - ${sc.$2}';
+      phase = sc == null ? 'In a match' : 'In a match · ${sc.$1} - ${sc.$2}';
     } else if (loop == 'PREGAME') {
-      state = 'Agent select';
+      phase = 'Agent select';
     } else if (matchFound) {
-      state = 'Match found · starting';
+      phase = 'Match found · game starting';
     } else if (inQueue) {
-      state = 'In queue';
+      phase = 'In queue';
     } else if (custom) {
-      state = 'Setting up a custom game';
+      phase = 'Setting up a custom game';
     } else {
-      state = 'In the lobby';
+      phase = idle ? 'In the lobby · away' : 'In the lobby';
     }
     final key = '$loop|${inQueue ? 'q' : ''}|$custom|$queue|$mapPath';
     if (key != _stateKey) {
@@ -371,11 +377,16 @@ class DiscordRpc extends ChangeNotifier {
     final rankText = rt == null ? '' : '${title(rt.name)}${_rank != null && _rank!.$1 == tier ? ' · ${_rank!.$2} RR' : ''}';
     final showRank = comp && DiscordPrefs.get(p, DiscordPrefs.kRank) && rt != null;
 
-    final details = [
+    final details = phase;
+    final state = [
       mode,
       if (map != null && (loop == 'INGAME' || loop == 'PREGAME' || custom)) map.name,
       if (showRank) rankText else if (agent != null) agent.name,
     ].join(' · ');
+    // In queue the timer counts from when you started queueing.
+    // VALORANT writes it as 2026.12.23-02.37.00 (UTC).
+    final qm = RegExp(r'^(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d)').firstMatch('${presenceField(v, 'queueEntryTime') ?? ''}');
+    final qStart = qm == null ? null : DateTime.utc(int.parse(qm[1]!), int.parse(qm[2]!), int.parse(qm[3]!), int.parse(qm[4]!), int.parse(qm[5]!), int.parse(qm[6]!));
 
     final large = map != null && (loop != 'MENU' || custom) && map.icon.isNotEmpty ? (map.extra.isNotEmpty ? map.extra : map.icon) : _kValorantEmblem;
     final small = showRank ? rt.icon : (agent?.icon ?? '');
@@ -383,7 +394,7 @@ class DiscordRpc extends ChangeNotifier {
     return {
       'details': details,
       'state': state,
-      'timestamps': {'start': _stateSince.millisecondsSinceEpoch},
+      'timestamps': {'start': (inQueue && qStart != null && qStart.isBefore(DateTime.now()) ? qStart : _stateSince).millisecondsSinceEpoch},
       'assets': {
         'large_image': large,
         'large_text': map != null && large != _kValorantEmblem ? map.name : 'VALORANT',
@@ -399,6 +410,28 @@ class DiscordRpc extends ChangeNotifier {
         {'label': 'Get VALOWISH', 'url': _kSite},
       ],
     };
+  }
+
+  /// 11.0.1: this PC is showing your status on Discord right now.
+  bool get showing => connected && _lastSent.isNotEmpty;
+  DateTime _lastSentAt = DateTime(2000);
+  int? _gamePid;
+  DateTime _gamePidAt = DateTime(2000);
+
+  /// VALORANT's own process on Windows: the status is tied to it, so Discord treats
+  /// it as the game's status instead of a second one that keeps replacing it.
+  Future<int?> _valorantPid() async {
+    if (!Platform.isWindows) return null;
+    if (DateTime.now().difference(_gamePidAt).inSeconds < 30) return _gamePid;
+    _gamePidAt = DateTime.now();
+    try {
+      final r = await Process.run('tasklist', ['/FI', 'IMAGENAME eq VALORANT-Win64-Shipping.exe', '/FO', 'CSV', '/NH']);
+      final m = RegExp(r'"VALORANT-Win64-Shipping\.exe","(\d+)"').firstMatch('${r.stdout}');
+      _gamePid = m == null ? null : int.tryParse(m.group(1)!);
+    } catch (_) {
+      _gamePid = null;
+    }
+    return _gamePid;
   }
 
   /// Discord didn't take the status as VALORANT's own (then VALOWISH's VALORANT app is used).
@@ -432,7 +465,8 @@ class DiscordRpc extends ChangeNotifier {
 
   Future<void> _send(String app, Map activity) async {
     final sig = '$app|${jsonEncode(activity)}';
-    if (sig == _lastSent && connected) return;
+    // Unchanged: still send again now and then, so nothing else keeps the status.
+    if (sig == _lastSent && connected && DateTime.now().difference(_lastSentAt).inSeconds < 15) return;
     if (_pipe == null || _pipeApp != app) {
       await _drop();
       final pipe = await _Pipe.open();
@@ -461,9 +495,10 @@ class DiscordRpc extends ChangeNotifier {
       connected = true;
     }
     final nonce = '${DateTime.now().microsecondsSinceEpoch}';
+    final owner = app == kDiscordOfficialValorant ? (await _valorantPid() ?? pid) : pid;
     await _pipe!.write(1, {
       'cmd': 'SET_ACTIVITY',
-      'args': {'pid': pid, 'activity': _clean(activity)},
+      'args': {'pid': owner, 'activity': _clean(activity)},
       'nonce': nonce,
     });
     // 11.0: read Discord's answer to this update (skipping other events) and show its
@@ -497,6 +532,7 @@ class DiscordRpc extends ChangeNotifier {
     }
     lastError = '';
     _lastSent = sig;
+    _lastSentAt = DateTime.now();
     status = 'Showing on Discord: Playing ${app == kDiscordValowishApp ? 'VALOWISH' : 'VALORANT'} · ${activity['details']}';
     notifyListeners();
   }

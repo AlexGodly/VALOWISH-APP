@@ -17,7 +17,7 @@ import 'mailbox_screen.dart';
 import 'net_image.dart';
 import 'share_profile_screen.dart' show openShareProfile;
 import 'profiles.dart' show RiotNeeded;
-import 'find_player.dart' show showFindPlayer;
+import 'find_player.dart' show FindPlayerScreen;
 import 'profile_picture.dart' show MyPictureCard;
 import 'cosmetics.dart' show TagChip;
 import 'profile_screen.dart' show kMonthShort;
@@ -72,8 +72,10 @@ class _SocialScreenState extends State<SocialScreen> {
             ('requests', 'Requests', Icons.person_add_alt_1, c.requests.length),
             ('mail', 'Riot Mail', Icons.mail_outline, 0),
             ('valowish', 'VALOWISH', null, 0),
+            // 11.0.1: Find a player is a Social tab.
+            ('find', 'Find', Icons.person_search, 0),
           ];
-          final needsRiot = tab != 'valowish';
+          final needsRiot = tab != 'valowish' && tab != 'find';
           // Phones: the sub tabs sit above the dock while Social is open (8.3).
           final bottom = ShellTabs.bottom(context);
           if (widget.visible) {
@@ -143,12 +145,14 @@ class _SocialScreenState extends State<SocialScreen> {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: ScreenTitle('Social',
-                  eyebrow: 'friends · chat · messages',
-                  trailing: OutlinedButton.icon(onPressed: () => showFindPlayer(context), icon: const Icon(Icons.person_search, size: 18), label: const Text('FIND A PLAYER'))),
+              child: ScreenTitle('Social', eyebrow: tab == 'find' ? 'find a player by riot id' : 'friends · chat · messages'),
             ),
             if (!bottom) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: bar),
-            Expanded(child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, bottom ? 180 : 60), children: body)),
+            Expanded(
+              child: tab == 'find'
+                  ? FindPlayerScreen(embedded: true, showTitle: false, bottomPad: bottom ? 180 : 60)
+                  : ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, bottom ? 180 : 60), children: body),
+            ),
           ]);
         },
       );

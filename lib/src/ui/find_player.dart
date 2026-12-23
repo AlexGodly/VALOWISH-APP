@@ -15,9 +15,10 @@ import 'widgets.dart';
 Future<void> showFindPlayer(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FindPlayerScreen()));
 
 class FindPlayerScreen extends StatefulWidget {
-  const FindPlayerScreen({super.key, this.embedded = false});
-  /// 11.0: shown as its own tab (no app bar of its own).
-  final bool embedded;
+  const FindPlayerScreen({super.key, this.embedded = false, this.showTitle = true, this.bottomPad = 120});
+  /// Shown inside a page (Social → Find) with no app bar of its own.
+  final bool embedded, showTitle;
+  final double bottomPad;
   @override
   State<FindPlayerScreen> createState() => _FindPlayerScreenState();
 }
@@ -90,8 +91,8 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
     final body = Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(padding: EdgeInsets.fromLTRB(16, widget.embedded ? 8 : 16, 16, widget.embedded ? 120 : 16), children: [
-            if (widget.embedded) const ScreenTitle('FIND A PLAYER', eyebrow: 'ANY RIOT ID'),
+          child: ListView(padding: EdgeInsets.fromLTRB(16, widget.embedded ? 12 : 16, 16, widget.embedded ? widget.bottomPad : 16), children: [
+            if (widget.embedded && widget.showTitle) const ScreenTitle('FIND A PLAYER', eyebrow: 'ANY RIOT ID'),
             if (s.riot.accounts.isEmpty)
               const RiotNeeded(title: 'Find a player', why: 'Players are looked up through your Riot account.')
             else ...[

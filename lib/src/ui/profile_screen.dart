@@ -24,11 +24,13 @@ import 'widgets.dart';
 import 'my_info_screen.dart';
 import 'net_image.dart';
 import 'server_status_screen.dart';
+import 'stats_screen.dart';
 
 /// Profile: My Info (with the overview) · Purchases · Riot accounts · Server status. On phones the tabs sit
 /// above the dock like the other pages.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.visible = true});
+  final bool visible;
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -43,6 +45,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final tabs = [
         ('myinfo', 'MY INFO', Icons.person_outline),
         ('stats', 'STATISTICS', Icons.bar_chart),
+        // 11.0.1: the tracker.gg-style stats, next to Statistics.
+        ('advanced', 'ADVANCED STATS', Icons.insights),
         ('matches', 'MATCHES', Icons.sports_esports_outlined),
         ('tools', 'RANK & TOOLS', Icons.military_tech_outlined),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
@@ -55,12 +59,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
         'matches' => const MyInfoTab(matches: true),
         'stats' => const StatisticsView(),
+        'advanced' => StatsScreen(visible: widget.visible),
         'tools' => const ProfileToolsView(),
         _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;

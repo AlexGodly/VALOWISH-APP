@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/game_content.dart';
 import '../riot/riot_accounts.dart';
+import 'discord_handoff.dart';
 import 'discord_rpc.dart';
 
 final class DString extends Struct {
@@ -219,7 +220,7 @@ class DiscordMobile extends ChangeNotifier {
   Future<void> _share() async {
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_kState, jsonEncode({'linked': linked, 'user': user, 'status': status, 'at': DateTime.now().millisecondsSinceEpoch}));
+      await p.setString(_kState, jsonEncode({'linked': linked, 'expired': expired, 'user': user, 'status': status, 'at': DateTime.now().millisecondsSinceEpoch}));
     } catch (_) {}
   }
 
@@ -247,6 +248,7 @@ class DiscordMobile extends ChangeNotifier {
         final fresh = DateTime.now().millisecondsSinceEpoch - ((m['at'] as num?)?.toInt() ?? 0) < 20000;
         if (fresh) {
           l = m['linked'] == true;
+          expired = m['expired'] == true;
           u = (m['user'] as String?)?.isNotEmpty == true ? m['user'] as String : u;
           st = m['status'] as String? ?? st;
         }
@@ -263,6 +265,10 @@ class DiscordMobile extends ChangeNotifier {
 
   bool _linking = false;
 
+  /// The saved link stopped working: link Discord again.
+  bool expired = false;
+  bool _usingSaved = false;
+
   /// Android keeps the status going from the background service.
   bool get androidBackground => !kIsWeb && Platform.isAndroid;
 
@@ -278,7 +284,7 @@ class DiscordMobile extends ChangeNotifier {
   NativeCallable<_TokenCbN>? _tokenCb;
   NativeCallable<_ResultCbN>? _updateTokenCb, _presenceCb;
   Completer<(String, String)>? _authDone;
-  Completer<(String, String, int)>? _tokenDone;
+  Completer<(String, String, int, int)>? _tokenDone;
   Completer<bool>? _updateDone;
 
   void _ensure() {
@@ -328,6 +334,8 @@ class DiscordMobile extends ChangeNotifier {
     // 0 disconnected, 1 connecting, 2 connected, 3 ready, 4 reconnecting, 5 disconnecting, 6 waiting
     if (st == 3) {
       linked = true;
+      expired = false;
+      _usingSaved = false;
       _connecting = false;
       final u = calloc<Pointer<Void>>().cast<Void>();
       try {
@@ -345,6 +353,15 @@ class DiscordMobile extends ChangeNotifier {
       status = 'Connected';
       _lastSig = '';
       unawaited(update());
+    } else if (st == 0 && error != 0 && _usingSaved) {
+      // Discord refused the saved access token: forget it and refresh instead.
+      _usingSaved = false;
+      _connecting = false;
+      SharedPreferences.getInstance().then((p) async {
+        await p.remove(_kAccess);
+        await resume();
+      });
+      return;
     } else if (st == 0) {
       _connecting = false;
       status = error == 0 ? 'Disconnected' : 'Disconnected (error $error)';
@@ -373,7 +390,7 @@ class DiscordMobile extends ChangeNotifier {
       c.completeError(_error(result));
       return;
     }
-    c.complete((_read(access), _read(refresh), type));
+    c.complete((_read(access), _read(refresh), type, expiresIn));
   }
 
   void _onUpdateToken(Pointer<Void> result, Pointer<Void> ud) {
@@ -403,13 +420,43 @@ class DiscordMobile extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _saveRefresh(String refresh) async {
+  static const _kAccess = 'discord.mobile.access';
+
+  /// 11.0.1: keeps the refresh token and the access token (valid about a week), so
+  /// starting VALOWISH reuses the access token instead of refreshing every time.
+  /// Discord replaces the refresh token on every refresh, so two refreshes at once
+  /// (the app and Android's background service) used to break the link.
+  Future<void> _saveRefresh(String refresh, {String access = '', int type = 0, int expiresIn = 0}) async {
     final p = await SharedPreferences.getInstance();
     if (refresh.isEmpty) {
       await p.remove(_kRefresh);
+      await p.remove(_kAccess);
     } else {
       await p.setString(_kRefresh, refresh);
+      if (access.isNotEmpty) {
+        final until = DateTime.now().add(Duration(seconds: expiresIn > 0 ? expiresIn : 86400)).millisecondsSinceEpoch;
+        await p.setString(_kAccess, jsonEncode({'t': access, 'type': type, 'until': until}));
+      }
     }
+  }
+
+  /// The saved access token if it's good for at least another hour.
+  (String, int)? _savedAccess(SharedPreferences p) {
+    try {
+      final j = jsonDecode(p.getString(_kAccess) ?? '') as Map;
+      if (((j['until'] as num?) ?? 0) - DateTime.now().millisecondsSinceEpoch < 3600000) return null;
+      return ('${j['t']}', (j['type'] as num?)?.toInt() ?? 1);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<(String, String, int, int)> _refresh(String refresh) async {
+    final r = _Str(refresh);
+    _tokenDone = Completer();
+    _sdk!.refreshToken(_client, _appId, r.v, _tokenCb!.nativeFunction, nullptr, nullptr);
+    r.free();
+    return _tokenDone!.future.timeout(const Duration(seconds: 30));
   }
 
   /// Signs in with the saved link (refresh token), if any.
@@ -428,15 +475,31 @@ class DiscordMobile extends ChangeNotifier {
     }
     status = 'Connecting…';
     notifyListeners();
+    // A good access token: no refresh needed (the app and the service can share it).
+    final saved = _savedAccess(p);
+    _usingSaved = saved != null;
+    if (saved != null && await _useToken(saved.$1, saved.$2)) return;
+    _usingSaved = false;
     try {
-      final r = _Str(refresh);
-      _tokenDone = Completer();
-      _sdk!.refreshToken(_client, _appId, r.v, _tokenCb!.nativeFunction, nullptr, nullptr);
-      r.free();
-      final (access, newRefresh, type) = await _tokenDone!.future.timeout(const Duration(seconds: 30));
-      await _saveRefresh(newRefresh);
+      final (access, newRefresh, type, exp) = await _refresh(refresh);
+      await _saveRefresh(newRefresh, access: access, type: type, expiresIn: exp);
       await _useToken(access, type);
     } catch (e) {
+      // The other side (app or background service) may have just refreshed: use its tokens.
+      await Future.delayed(const Duration(seconds: 2));
+      await p.reload();
+      final again = _savedAccess(p);
+      final other = p.getString(_kRefresh) ?? '';
+      if (again != null && await _useToken(again.$1, again.$2)) return;
+      if (other.isNotEmpty && other != refresh) {
+        try {
+          final (access, newRefresh, type, exp) = await _refresh(other);
+          await _saveRefresh(newRefresh, access: access, type: type, expiresIn: exp);
+          await _useToken(access, type);
+          return;
+        } catch (_) {}
+      }
+      expired = true;
       status = 'The Discord link expired. Link Discord again.';
       linked = false;
       notifyListeners();
@@ -470,8 +533,9 @@ class DiscordMobile extends ChangeNotifier {
       _sdk!.getToken(_client, _appId, c.v, verStr.ref, r.v, _tokenCb!.nativeFunction, nullptr, nullptr);
       c.free();
       r.free();
-      final (access, refresh, type) = await _tokenDone!.future.timeout(const Duration(seconds: 30));
-      await _saveRefresh(refresh);
+      final (access, refresh, type, exp) = await _tokenDone!.future.timeout(const Duration(seconds: 30));
+      await _saveRefresh(refresh, access: access, type: type, expiresIn: exp);
+      expired = false;
       status = 'Connecting…';
       super.notifyListeners();
       if (presenceHere) {
@@ -535,6 +599,11 @@ class DiscordMobile extends ChangeNotifier {
     _riot = riot;
     presenceHere = true;
     await DiscordRpc.instance.attach(riot, content);
+    DiscordHandoff.instance.onChange = () {
+      _lastSig = '';
+      unawaited(update());
+    };
+    unawaited(DiscordHandoff.instance.listen());
     await resume();
     stopWatching();
     _tick ??= Timer.periodic(const Duration(seconds: 5), (_) {
@@ -569,10 +638,19 @@ class DiscordMobile extends ChangeNotifier {
     if (!presenceHere || _sdk == null || !linked || _busy || _riot == null) return;
     _busy = true;
     try {
-      final (app, a) = await DiscordRpc.instance.build();
-      final sig = a == null ? '' : '$app|$a';
+      final (app, a0) = await DiscordRpc.instance.build();
+      // 11.0.1: your PC already shows your status: step back so there's one.
+      final pcShows = DiscordHandoff.instance.pcActive;
+      final a = pcShows ? null : a0;
+      final sig = pcShows ? 'pc' : a == null ? '' : '$app|$a';
       if (sig == _lastSig) return;
       _lastSig = sig;
+      if (pcShows) {
+        _sdk!.clearPresence(_client);
+        status = 'Connected · your PC is showing your status';
+        notifyListeners();
+        return;
+      }
       if (a == null) {
         _sdk!.clearPresence(_client);
         status = 'Connected · nothing to show';
