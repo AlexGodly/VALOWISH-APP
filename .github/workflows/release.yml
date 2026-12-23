@@ -30,20 +30,28 @@ jobs:
           python-version: '3.12'
       - run: python tool/release_guard.py
 
+  # 11.2: Android, Windows, Linux and the web app are released as soon as they're
+  # built. iOS and Mac (Apple's runners are often busy) build at the same time and
+  # are added to the same release when they're ready; the website follows by itself.
   build:
     needs: guard
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
       app_version: 11.2.0.69
+      only: android,windows,linux,web
+
+  build_apple:
+    needs: guard
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      app_version: 11.2.0.69
+      only: ios,macos
 
   release:
     name: Publish GitHub release
     needs: build
-    # 11.2: iOS and Mac are optional. When Apple's runners are busy and those builds
-    # don't run, the release still ships Android, Windows and Linux; iOS and Mac come
-    # with a later release (the website offers their newest earlier build meanwhile).
-    if: ${{ always() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,9 +63,6 @@ jobs:
         run: |
           mkdir -p dist
           cp artifacts/android/* artifacts/windows/* artifacts/linux/* dist/
-          for opt in ios macos; do
-            if ls artifacts/$opt/* >/dev/null 2>&1; then cp artifacts/$opt/* dist/; else echo "::warning::No $opt build in this release"; fi
-          done
           git archive --format=zip --prefix="VALOWISH-${APP_VERSION}-source/" -o "dist/VALOWISH-${APP_VERSION}-source.zip" HEAD
           # 10.0: the optional Overwolf add-on (Windows), ready to load in Overwolf.
           (cd overwolf && zip -qr "../dist/VALOWISH-${APP_VERSION}-Overwolf-addon.zip" . -x '*.md')
@@ -81,6 +86,37 @@ jobs:
           fi
           gh release create "$TAG" dist/* \
             --target "$GITHUB_SHA" \
-            --title "VALOWISH ${APP_VERSION} ($(ls dist | grep -q iOS && echo "Android, Windows, iOS, Mac, Linux" || echo "Android, Windows, Linux"))" \
+            --title "VALOWISH ${APP_VERSION} (Android, Windows, Linux; iOS and Mac coming)" \
             --notes-file "docs/releases/${TAG}.md" \
             --latest
+
+  apple:
+    name: Add iOS and Mac to the release
+    needs: [release, build_apple]
+    # Runs once both are done; adds whichever Apple builds finished.
+    if: ${{ always() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Upload iOS and Mac files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apple
+          for p in ios macos; do
+            if ls artifacts/$p/* >/dev/null 2>&1; then cp artifacts/$p/* apple/; else echo "::warning::No $p build this time; it comes with a later release"; fi
+          done
+          if [ -z "$(ls apple)" ]; then exit 0; fi
+          gh release upload "$TAG" apple/* --clobber
+          # Checksums for everything now in the release.
+          mkdir -p sums && gh release download "$TAG" -D sums -p '*' --skip-existing
+          rm -f sums/SHA256SUMS.txt && (cd sums && sha256sum * > SHA256SUMS.txt)
+          gh release upload "$TAG" sums/SHA256SUMS.txt --clobber
+          plat="Android, Windows, Linux"
+          ls apple | grep -q iOS && plat="$plat, iOS"
+          ls apple | grep -q macOS && plat="$plat, Mac"
+          gh release edit "$TAG" --title "VALOWISH ${APP_VERSION} ($plat)"

@@ -9,6 +9,11 @@ on:
         description: Version label used in file names, e.g. 1.0.0
         required: true
         type: string
+      only:
+        description: Which platforms to build ("all", or a list like "android,windows,linux,web" or "ios,macos").
+        required: false
+        type: string
+        default: all
     secrets:
       ANDROID_KEYSTORE_BASE64:
         description: Permanent VALOWISH Android signing key (base64 .jks). Optional.
@@ -65,6 +70,7 @@ jobs:
   android:
     name: Android APK
     needs: test
+    if: ${{ inputs.only == 'all' || contains(inputs.only, 'android') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -152,6 +158,7 @@ jobs:
   windows:
     name: Windows app
     needs: test
+    if: ${{ inputs.only == 'all' || contains(inputs.only, 'windows') }}
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -210,6 +217,7 @@ jobs:
   ios:
     name: iOS app (unsigned)
     needs: test
+    if: ${{ inputs.only == 'all' || contains(inputs.only, 'ios') }}
     # macos-15 arm64 runners kept refusing iOS builds for capacity; the Intel pool is separate.
     runs-on: macos-15-intel
     timeout-minutes: 45
@@ -267,6 +275,7 @@ jobs:
   macos:
     name: Mac app (unsigned)
     needs: test
+    if: ${{ inputs.only == 'all' || contains(inputs.only, 'macos') }}
     # Same as iOS: the arm64 pool keeps refusing jobs; Flutter still builds a universal app here.
     runs-on: macos-15-intel
     timeout-minutes: 45
@@ -323,6 +332,7 @@ jobs:
   linux:
     name: Linux app
     needs: test
+    if: ${{ inputs.only == 'all' || contains(inputs.only, 'linux') }}
     # The oldest supported runner, so the app runs on older distributions too.
     runs-on: ubuntu-22.04
     timeout-minutes: 40
@@ -386,6 +396,7 @@ jobs:
   web:
     name: Web app
     needs: test
+    if: ${{ inputs.only == 'all' || contains(inputs.only, 'web') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
