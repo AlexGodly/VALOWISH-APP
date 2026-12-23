@@ -343,7 +343,8 @@ class _LinesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     for (final l in list) {
-      final (ax, ay) = shown(l.from.$1, l.from.$2, flip), (bx, by) = shown(l.to.$1, l.to.$2, flip);
+      final (ax, ay) = shown(l.from.$1, l.from.$2, flip);
+      final (bx, by) = shown(l.to.$1, l.to.$2, flip);
       final p = Paint()
         ..color = (l.favorite ? VColors.gold : Colors.white).withValues(alpha: 0.75)
         ..strokeWidth = 2;
