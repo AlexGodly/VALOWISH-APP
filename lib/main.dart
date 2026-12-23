@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'src/platform/background_service.dart';
 import 'src/platform/discord_rpc.dart';
+import 'src/platform/discord_handoff.dart';
 import 'src/platform/discord_mobile.dart';
 import 'src/riot/riot_profile.dart' show ProfileApi;
 import 'src/data/json_util.dart';
@@ -207,6 +208,17 @@ Future<void> main() async {
     return (r.tier, r.rr);
   };
   unawaited(DiscordRpc.instance.start(riot, content));
+  // 11.0.1: with VALOWISH on your PC and phone, the PC's Discord status wins.
+  var handoffCode = '-';
+  Future<void> handoff() async {
+    final code = cloud.user == null ? '' : liveCode(data);
+    if (code == handoffCode) return;
+    handoffCode = code;
+    await DiscordHandoff.saveCode(code);
+    if (DiscordRpc.supported) unawaited(DiscordHandoff.instance.pc(() => DiscordRpc.instance.showing));
+  }
+  cloud.addListener(() => unawaited(handoff()));
+  unawaited(handoff());
   // Phones: Discord's Social SDK. The app publishes the status unless Android's
   // background service does (then the service keeps it going while the app is closed).
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {

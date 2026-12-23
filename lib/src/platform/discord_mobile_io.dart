@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/game_content.dart';
 import '../riot/riot_accounts.dart';
+import 'discord_handoff.dart';
 import 'discord_rpc.dart';
 
 final class DString extends Struct {
@@ -598,6 +599,11 @@ class DiscordMobile extends ChangeNotifier {
     _riot = riot;
     presenceHere = true;
     await DiscordRpc.instance.attach(riot, content);
+    DiscordHandoff.instance.onChange = () {
+      _lastSig = '';
+      unawaited(update());
+    };
+    unawaited(DiscordHandoff.instance.listen());
     await resume();
     stopWatching();
     _tick ??= Timer.periodic(const Duration(seconds: 5), (_) {
@@ -632,10 +638,19 @@ class DiscordMobile extends ChangeNotifier {
     if (!presenceHere || _sdk == null || !linked || _busy || _riot == null) return;
     _busy = true;
     try {
-      final (app, a) = await DiscordRpc.instance.build();
-      final sig = a == null ? '' : '$app|$a';
+      final (app, a0) = await DiscordRpc.instance.build();
+      // 11.0.1: your PC already shows your status: step back so there's one.
+      final pcShows = DiscordHandoff.instance.pcActive;
+      final a = pcShows ? null : a0;
+      final sig = pcShows ? 'pc' : a == null ? '' : '$app|$a';
       if (sig == _lastSig) return;
       _lastSig = sig;
+      if (pcShows) {
+        _sdk!.clearPresence(_client);
+        status = 'Connected · your PC is showing your status';
+        notifyListeners();
+        return;
+      }
       if (a == null) {
         _sdk!.clearPresence(_client);
         status = 'Connected · nothing to show';
