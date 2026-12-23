@@ -26,3 +26,6 @@
 
 ## Web app
 - The browser tab shows the VALOWISH icon instead of Flutter's, even if your browser had kept the old one.
+
+## Player profiles
+- New Agent mastery tab on any player's profile (yours too): every agent they have mastery with, as cards with the lifetime level, this act's level, last act's level, mastery points and the progress to the next reward. Sort by lifetime level, this act or name, see their agent count, total levels and best agent at the top, and tap a card to open the agent.

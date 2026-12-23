@@ -14,6 +14,7 @@ import '../riot/riot_profile.dart';
 import 'friends_screen.dart' show invitePlayer, openChat, AlertBell;
 import '../riot/riot_chat.dart';
 import 'match_details.dart';
+import 'discover_screen.dart' show agentColor, AgentPage;
 import 'shared_profile_view.dart';
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
@@ -56,6 +57,10 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   bool asked = false;
   /// Their VALOWISH page, when they share it and use VALOWISH (8.0).
   Map? _vw;
+  /// Their Agent Mastery (11.2), loaded when the tab opens.
+  List<MasteryAgent>? mastery;
+  String masterySort = 'lifetime';
+  bool _masteryAsked = false;
 
   void _load(AppScope s) {
     asked = true;
@@ -211,7 +216,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           ),
           const SizedBox(height: 14),
           CutTabs(
-            tabs: [if (_vw != null) ('valowish', 'VALOWISH'), ('matches', 'Match history'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
+            tabs: [if (_vw != null) ('valowish', 'VALOWISH'), ('matches', 'Match history'), ('mastery', 'Agent mastery'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
             value: tab,
             onChanged: (v) => setState(() => tab = v),
           ),
@@ -220,11 +225,132 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
             SharedProfileView(data: _vw!, focus: widget.puuid)
           else if (tab == 'tracker')
             ..._tracker(name, tag)
+          else if (tab == 'mastery')
+            ..._mastery(s)
           else if (tab == 'loadout' && widget.loadout != null)
             ..._loadout(s)
           else
             ..._history(s),
         ]),
+      ),
+    );
+  }
+
+  void _loadMastery(AppScope s) {
+    final a = s.riot.active;
+    if (a == null) {
+      mastery = const [];
+      return;
+    }
+    mastery = null;
+    profileApi(s).mastery(a, puuid: widget.puuid).then((m) {
+      if (mounted) setState(() => mastery = m);
+    }).catchError((_) {
+      if (mounted) setState(() => mastery = const []);
+    });
+  }
+
+  /// Every agent they have mastery with: lifetime level, this act, last act, points.
+  List<Widget> _mastery(AppScope s) {
+    if (mastery == null && !_masteryAsked) {
+      _masteryAsked = true;
+      _loadMastery(s);
+    }
+    final dd = DiscoverData.instance;
+    if (s.riot.active == null) return [const Muted('Sign in with a Riot account to see Agent Mastery.')];
+    if (mastery == null) return [const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))];
+    if (mastery!.isEmpty) return [const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Muted('No Agent Mastery yet, or Riot doesn\'t share it for this player.')))];
+    final list = [...mastery!];
+    switch (masterySort) {
+      case 'act':
+        list.sort((a, b) => b.act != a.act ? b.act.compareTo(a.act) : b.points.compareTo(a.points));
+      case 'name':
+        list.sort((a, b) => (dd.agent(a.agent)?.name ?? '').compareTo(dd.agent(b.agent)?.name ?? ''));
+      default:
+        list.sort((a, b) => b.lifetime != a.lifetime ? b.lifetime.compareTo(a.lifetime) : b.points.compareTo(a.points));
+    }
+    final totalLevels = mastery!.fold<int>(0, (x, m) => x + m.lifetime);
+    final top = [...mastery!]..sort((a, b) => b.lifetime.compareTo(a.lifetime));
+    Widget stat(String v, String l) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: VText.d(24, weight: FontWeight.w900))),
+              Text(l, style: VText.m(9)),
+            ]),
+          ),
+        );
+    return [
+      Row(children: [
+        stat('${mastery!.length}', 'AGENTS'),
+        const SizedBox(width: 6),
+        stat('$totalLevels', 'LEVELS IN TOTAL'),
+        const SizedBox(width: 6),
+        stat(dd.agent(top.first.agent)?.name.toUpperCase() ?? '—', 'HIGHEST · LVL ${top.first.lifetime}'),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 6, children: [
+        for (final (k, l) in const [('lifetime', 'Lifetime level'), ('act', 'This act'), ('name', 'Name')])
+          ChoiceChip(label: Text(l), selected: masterySort == k, showCheckmark: false, onSelected: (_) => setState(() => masterySort = k)),
+      ]),
+      const SizedBox(height: 10),
+      LayoutBuilder(builder: (context, box) {
+        final cols = box.maxWidth > 900 ? 4 : box.maxWidth > 560 ? 3 : 2;
+        final w = (box.maxWidth - 8 * (cols - 1)) / cols;
+        return Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final m in list) SizedBox(width: w, child: _masteryCard(m, dd.agent(m.agent))),
+        ]);
+      }),
+      const SizedBox(height: 8),
+      const Muted('Lifetime level grows forever; the act level starts over each act. Rewards unlock every 5 lifetime levels.', size: 11),
+    ];
+  }
+
+  Widget _masteryCard(MasteryAgent m, AgentInfo? a) {
+    final c = a == null ? VColors.lineHi : agentColor(a);
+    final next = ((m.lifetime ~/ 5) + 1) * 5;
+    final prog = (m.lifetime % 5) / 5;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: a == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AgentPage(agent: a))),
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
+          child: Container(
+            height: 190,
+            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.6), const Color(0xFF0B1015)])),
+            child: Stack(children: [
+              if (a != null && a.portrait.isNotEmpty)
+                Positioned(right: -30, top: 0, bottom: 40, width: 190, child: Opacity(opacity: 0.9, child: webImage(a.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter))),
+              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.center, colors: [Color(0xF20B1015), Color(0x000B1015)])))),
+              Positioned(
+                left: 12,
+                top: 10,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('LEVEL', style: VText.m(8, color: Colors.white70)),
+                  Text('${m.lifetime}', style: VText.d(40, weight: FontWeight.w900)),
+                ]),
+              ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 10,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text((a?.name ?? 'Agent').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900)),
+                  Text('Act ${m.act}${m.lastAct > 0 ? ' · last act ${m.lastAct}' : ''} · ${m.points} MP', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.text, weight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(value: prog, minHeight: 4, backgroundColor: Colors.white12, valueColor: AlwaysStoppedAnimation(c)),
+                  ),
+                  const SizedBox(height: 3),
+                  Text('Next reward at level $next', style: VText.m(8)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
       ),
     );
   }
