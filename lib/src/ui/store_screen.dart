@@ -60,7 +60,7 @@ class _StoreScreenState extends State<StoreScreen> {
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 700;
     final small = compact ?? phone;
-    return Live(builder: (context, s) {
+    return ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Live(builder: (context, s) {
       final d = s.data;
       final slots = d.storeSlots;
       final filled = slots.where((x) => x.isNotEmpty).toList();
@@ -69,6 +69,8 @@ class _StoreScreenState extends State<StoreScreen> {
       final sp = StorePrefs.instance;
       final today = d.todayCheck;
       final reviewed = today?['reviewed'] != null;
+      // No spoilers: while any offer is face down, no badges or recommendations.
+      final hideRecs = _revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id));
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
         // Slim header: the offers come first.
         Row(children: [
@@ -172,7 +174,7 @@ class _StoreScreenState extends State<StoreScreen> {
               width: width,
               child: Wrap(spacing: gap, runSpacing: gap, children: [
                 for (var i = 0; i < slots.length; i++)
-                  SizedBox(width: w, child: _revealable(s, i, slots[i], slots, _Slot(index: i, id: slots[i], rec: byId[slots[i]], count: slots.length, compact: small))),
+                  SizedBox(width: w, child: _revealable(s, i, slots[i], slots, _Slot(index: i, id: slots[i], rec: hideRecs ? null : byId[slots[i]], count: slots.length, compact: small))),
               ]),
             ),
           );
@@ -194,10 +196,16 @@ class _StoreScreenState extends State<StoreScreen> {
         ]),
         if (filled.isNotEmpty) ...[
           const SizedBox(height: 20),
-          if (sp.strategy) _Recommendations(ev: ev),
+          // 12.0: no spoilers. While any offer is still face down, the
+          // recommendations wait until the whole store is shown.
+          if (sp.strategy)
+            if (hideRecs)
+              const _RecsWaiting()
+            else
+              _Recommendations(ev: ev),
         ],
       ]);
-    });
+    }));
   }
 }
 
@@ -525,6 +533,24 @@ Future<void> buyFromStore(BuildContext context, String id) async {
   final ev = runEngine(d, s.catalog, d.storeSlots);
   d.confirmPurchase(id, it.name, price, storeDate: todayUtc(), recsBefore: {for (final r in ev.results) r.id: r.verdict});
   if (context.mounted) toast(context, 'Purchased ${it.name}');
+}
+
+class _RecsWaiting extends StatelessWidget {
+  const _RecsWaiting();
+  @override
+  Widget build(BuildContext context) => Panel(
+        child: Row(children: [
+          const Icon(Icons.visibility_off_outlined, color: VColors.muted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Recommendations are waiting', style: VText.b(15, weight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              const Muted('They show up once every offer is revealed, so nothing gets spoiled.'),
+            ]),
+          ),
+        ]),
+      );
 }
 
 class _Recommendations extends StatelessWidget {

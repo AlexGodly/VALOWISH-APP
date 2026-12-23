@@ -25,6 +25,9 @@ import 'theme.dart';
 import 'weapons_wishlist.dart' show WeaponWishlistPage;
 import 'widgets.dart';
 import 'net_image.dart';
+import 'crosshair_library_screen.dart' show openCrosshairLibrary;
+import 'lineups_screen.dart';
+import 'playbook_screen.dart';
 
 /// Default or Simple look, remembered on the device.
 class DiscoverLook {
@@ -48,6 +51,23 @@ const kWeaponGroupNames = {
   'Sidearm': 'Sidearms', 'SMG': 'SMGs', 'Shotgun': 'Shotguns', 'Rifle': 'Rifles', 'Sniper': 'Snipers', 'Heavy': 'Heavy', 'Melee': 'Melee',
 };
 
+/// 12.0: Discover lists weapons in the same order as Collection's By weapon tab
+/// (by type, then the order the catalog keeps), new weapons at the end of their type.
+List<WeaponStats> weaponsInOrder(BuildContext context, [String? group]) {
+  final names = [for (final n in AppScope.of(context).catalog.weapons) n.toLowerCase()];
+  int rank(WeaponStats w) {
+    final i = names.indexOf(w.name.toLowerCase());
+    return i < 0 ? 9999 : i;
+  }
+  final out = <WeaponStats>[];
+  for (final g in kWeaponGroups) {
+    if (group != null && g != group) continue;
+    out.addAll([...DiscoverData.instance.weapons.where((w) => w.category == g)]..sort((a, b) => rank(a).compareTo(rank(b))));
+  }
+  if (group == null) out.addAll(DiscoverData.instance.weapons.where((w) => !kWeaponGroups.contains(w.category)));
+  return out;
+}
+
 Color agentColor(AgentInfo a, [int i = 0]) => a.colors.isEmpty ? VColors.raised : Color(a.colors[i.clamp(0, a.colors.length - 1)]);
 
 void _push(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -62,13 +82,15 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _q = TextEditingController();
   String q = '';
-  /// home · overview · esports · roulette · patch
+  /// home · overview · esports · lineups · playbook · roulette · patch
   String tab = 'home';
 
   static const _tabs = [
     ('home', 'Discover', Icons.explore_outlined),
     ('overview', 'Overview', Icons.dashboard_outlined),
     ('esports', 'Esports', Icons.emoji_events_outlined),
+    ('lineups', 'Lineups', Icons.my_location),
+    ('playbook', 'Playbook', Icons.draw_outlined),
     ('roulette', 'Strat Roulette', Icons.casino_outlined),
     ('patch', 'Patch Notes', Icons.article_outlined),
   ];
@@ -102,6 +124,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           CommandCenter(),
         ]),
       'esports' => const EsportsScreen(embedded: true),
+      'lineups' => const LineupsScreen(embedded: true),
+      'playbook' => const PlaybookScreen(embedded: true),
       'roulette' => const StratRoulettePage(embedded: true),
       'patch' => const PatchNotesPage(embedded: true),
       _ => _home(context),
@@ -176,7 +200,7 @@ class _SearchResults extends StatelessWidget {
     bool hit(String x) => x.toLowerCase().contains(ql);
     final agents = dd.agents.where((a) => hit(a.name) || hit(a.role)).toList();
     final maps = dd.maps.where((m) => hit(m.name)).toList();
-    final weapons = dd.weapons.where((w) => hit(w.name)).toList();
+    final weapons = weaponsInOrder(context).where((w) => hit(w.name)).toList();
     final skins = s.catalog.kind('skins').where((x) => !x.isDefault && hit(x.name)).take(40).toList();
     final bundles = s.catalog.kind('bundles').where((x) => hit(x.name)).take(20).toList();
     if (agents.isEmpty && maps.isEmpty && weapons.isEmpty && skins.isEmpty && bundles.isEmpty) {
@@ -509,7 +533,7 @@ class _DefaultHome extends StatelessWidget {
           height: h,
           child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: n, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (c, i) => b(i)),
         );
-    final weaponsByGroup = [for (final g in kWeaponGroups) ...dd.weapons.where((w) => w.category == g)];
+    final weaponsByGroup = weaponsInOrder(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SpotlightCard(),
       const SizedBox(height: 14),
@@ -586,14 +610,23 @@ class _ExtrasRow extends StatelessWidget {
     final patch = card(Icons.article_outlined, 'PATCH NOTES', latest == null ? 'VALORANT updates' : 'latest ${latest.version}', VColors.gold,
         () => _push(context, const PatchNotesPage()));
     final esports = card(Icons.emoji_events_outlined, 'ESPORTS', 'teams and Champions', VColors.violet, () => openEsports(context));
+    final crosshairs = card(Icons.add, 'CROSSHAIRS', 'pro, fun and yours', VColors.green, () => openCrosshairLibrary(context, tab: 'pro'));
+    final lineups = card(Icons.my_location, 'LINEUPS', 'yours and the community\'s', VColors.amber, () => openLineups(context));
+    final playbook = card(Icons.draw_outlined, 'PLAYBOOK', 'draw your strats', VColors.green, () => _push(context, const PlaybookScreen()));
     if (MediaQuery.sizeOf(context).width < 600) {
       return Column(children: [
+        Row(children: [lineups, const SizedBox(width: 10), playbook]),
+        const SizedBox(height: 10),
         Row(children: [roulette, const SizedBox(width: 10), patch]),
         const SizedBox(height: 10),
-        Row(children: [esports]),
+        Row(children: [esports, const SizedBox(width: 10), crosshairs]),
       ]);
     }
-    return Row(children: [roulette, const SizedBox(width: 10), patch, const SizedBox(width: 10), esports]);
+    return Column(children: [
+      Row(children: [lineups, const SizedBox(width: 10), playbook, const SizedBox(width: 10), roulette]),
+      const SizedBox(height: 10),
+      Row(children: [patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs]),
+    ]);
   }
 }
 
@@ -702,7 +735,7 @@ class WeaponsPage extends StatelessWidget {
             for (final g in kWeaponGroups)
               if (dd.weapons.any((w) => w.category == g)) ...[
                 Padding(padding: const EdgeInsets.only(top: 14, bottom: 6), child: Eyebrow(kWeaponGroupNames[g] ?? g)),
-                for (final w in dd.weapons.where((w) => w.category == g))
+                for (final w in weaponsInOrder(context, g))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Panel(
@@ -939,7 +972,9 @@ class AgentPage extends StatelessWidget {
     final riot = s.data.isRiotProfile;
     final owned = riot && s.data.owns(a.itemId);
     return Scaffold(
-      appBar: AppBar(title: Text(a.name.toUpperCase())),
+      appBar: AppBar(title: Text(a.name.toUpperCase()), actions: [
+        IconButton(tooltip: '${a.name} lineups', icon: const Icon(Icons.my_location), onPressed: () => openLineups(context, agent: a.id)),
+      ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
         Container(
           height: 300,
@@ -1060,6 +1095,15 @@ class _MapPageState extends State<MapPage> {
     return Scaffold(
       appBar: AppBar(title: Text(m.name.toUpperCase())),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
+        if (m.sites.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: () => openLineups(context, map: m.id), icon: const Icon(Icons.my_location, size: 18), label: const Text('LINEUPS'))),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton.tonalIcon(onPressed: () => openPlan(context, map: m.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('NEW STRAT'))),
+            ]),
+          ),
         ClipPath(
           clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
           child: AspectRatio(aspectRatio: 16 / 9, child: webImage(m.splash, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised))),

@@ -13,6 +13,7 @@ import 'profiles.dart';
 import 'cosmetics.dart';
 import 'riot_screens.dart';
 import 'shell_tabs.dart';
+import 'game_settings_page.dart';
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
 import 'player_profile.dart' show openPlayerProfile;
@@ -47,6 +48,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('stats', 'STATISTICS', Icons.bar_chart),
         // 11.0.1: the tracker.gg-style stats, next to Statistics.
         ('advanced', 'ADVANCED STATS', Icons.insights),
+        // 12.0: VALORANT's own settings for this Riot account.
+        ('game', 'GAME SETTINGS', Icons.tune),
         ('matches', 'MATCHES', Icons.sports_esports_outlined),
         ('tools', 'RANK & TOOLS', Icons.military_tech_outlined),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
@@ -61,11 +64,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'stats' => const StatisticsView(),
         'advanced' => StatsScreen(visible: widget.visible),
         'tools' => const ProfileToolsView(),
+        'game' => const GameSettingsPage(embedded: true),
         _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'game' ? 'Game settings' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;

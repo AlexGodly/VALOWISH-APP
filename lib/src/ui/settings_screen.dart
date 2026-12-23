@@ -126,8 +126,8 @@ class SettingsScreen extends StatelessWidget {
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.tune, color: VColors.gold),
-                      title: const Text('In-game settings backup', style: TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: const Text('Back up and restore crosshair, keybinds, sensitivity and more'),
+                      title: const Text('Game settings', style: TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: const Text('Sensitivity, crosshairs, key bindings, presets and backups (also in Profile)'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InGameSettingsScreen())),
                     ),

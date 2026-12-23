@@ -321,13 +321,13 @@ class DiscordRpc extends ChangeNotifier {
     } else if (loop == 'PREGAME') {
       phase = 'Agent select';
     } else if (matchFound) {
-      phase = 'Match found · game starting';
+      phase = 'Match found · Game starting';
     } else if (inQueue) {
       phase = 'In queue';
     } else if (custom) {
       phase = 'Setting up a custom game';
     } else {
-      phase = idle ? 'In the lobby · away' : 'In the lobby';
+      phase = idle ? 'In the lobby · Away' : 'In the lobby';
     }
     final key = '$loop|${inQueue ? 'q' : ''}|$custom|$queue|$mapPath';
     if (key != _stateKey) {
@@ -382,12 +382,12 @@ class DiscordRpc extends ChangeNotifier {
     // 11.2: top line = the mode, map and your rank or agent; second line = where you
     // are, short, so Discord's own "(2 of 5)" party size fits right after it.
     final partyOn = DiscordPrefs.get(p, DiscordPrefs.kParty) && max > 1;
-    final details = [
+    final details = capParts([
       mode,
       if (map != null && (loop == 'INGAME' || loop == 'PREGAME' || custom)) map.name,
       if (showRank) rankText else if (agent != null) agent.name,
-    ].join(' · ');
-    final state = phase;
+    ].join(' · '));
+    final state = capParts(phase);
     final partyId = f('partyId');
     // In queue the timer counts from when you started queueing.
     // VALORANT writes it as 2026.12.23-02.37.00 (UTC).
@@ -404,7 +404,7 @@ class DiscordRpc extends ChangeNotifier {
         'large_image': large,
         'large_text': map != null && large != _kValorantEmblem ? map.name : 'VALORANT',
         if (small.isNotEmpty) 'small_image': small,
-        if (small.isNotEmpty) 'small_text': showRank ? '$rankText${agent != null ? ' · ${agent.name}' : ''}' : agent!.name,
+        if (small.isNotEmpty) 'small_text': capParts(showRank ? '$rankText${agent != null ? ' · ${agent.name}' : ''}' : agent!.name),
       },
       if (partyOn) 'party': {'id': partyId.isEmpty ? 'valowish-party' : partyId, 'size': [size.clamp(1, max), max]},
       if (DiscordPrefs.get(p, DiscordPrefs.kButton)) 'buttons': [
@@ -572,3 +572,9 @@ class DiscordRpc extends ChangeNotifier {
     await _drop();
   }
 }
+
+/// 12.0: every part of a Discord line starts with a capital ("In the lobby · Away").
+String capParts(String s) => s
+    .split(' · ')
+    .map((p) => p.isEmpty ? p : '${p[0].toUpperCase()}${p.substring(1)}')
+    .join(' · ');
