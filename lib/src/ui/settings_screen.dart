@@ -15,6 +15,7 @@ import '../platform/crash_log.dart';
 import '../platform/media_cache.dart';
 import '../platform/notifications.dart';
 import '../platform/updater.dart';
+import 'error_codes_screen.dart' show openErrorCodes;
 import 'ingame_settings.dart';
 import 'profile_screen.dart' show AccountScreen, CloudCard;
 import 'alerts_screen.dart';
@@ -130,6 +131,17 @@ class SettingsScreen extends StatelessWidget {
                       subtitle: const Text('Sensitivity, crosshairs, key bindings, presets and backups (also in Profile)'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InGameSettingsScreen())),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Panel(
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.report_problem_outlined, color: VColors.amber),
+                      title: const Text('VALORANT error codes', style: TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: const Text('What a VAL or VAN error means and how to fix it (also in Discover)'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => openErrorCodes(context),
                     ),
                   ),
                   const SizedBox(height: 6),
