@@ -210,7 +210,8 @@ jobs:
   ios:
     name: iOS app (unsigned)
     needs: test
-    runs-on: macos-15
+    # macos-15 arm64 runners kept refusing iOS builds for capacity; macos-14 is a separate pool.
+    runs-on: macos-14
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
