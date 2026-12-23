@@ -223,7 +223,12 @@ class _ShareProfileScreenState extends State<ShareProfileScreen> {
               padding: EdgeInsets.fromLTRB(2, 0, 2, 8),
               child: Muted('Give a Riot account its own page and link, to share just that account while your VALOWISH profile stays as it is. It shows the parts switched on in What to show. Nothing is copied: it reads the same synced data.', size: 11),
             ),
-            for (final id in s.data.riotProfiles.keys) Padding(padding: const EdgeInsets.only(bottom: 10), child: _RiotPageCard(puuid: id, enabled: signedIn)),
+            // Same order as "Accounts on the page" above.
+            for (final id in [
+              for (final x in [for (final x in (sh['order'] as List? ?? const [])) '$x']) if (s.data.riotProfiles.containsKey(x)) x,
+              ...s.data.riotProfiles.keys.where((x) => !(sh['order'] as List? ?? const []).map((e) => '$e').contains(x)),
+            ])
+              Padding(padding: const EdgeInsets.only(bottom: 10), child: _RiotPageCard(puuid: id, enabled: signedIn)),
           ],
         ]),
       );
