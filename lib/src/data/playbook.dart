@@ -197,6 +197,7 @@ class Lineup {
     this.status = 'saved',
     this.tags = const [],
     this.reviewed = 0,
+    this.place = '',
   });
   final String id;
   String map, agent, ability, title, side, notes;
@@ -204,6 +205,8 @@ class Lineup {
   String status;
   List<String> tags;
   int reviewed;
+  /// 13.0.1: where on the map, in your words (A site, Mid, B main…).
+  String place;
   int difficulty;
   List<String> links;
   (double, double) from, to;
@@ -227,6 +230,7 @@ class Lineup {
         if (status != 'saved') 'status': status,
         if (tags.isNotEmpty) 'tags': tags,
         if (reviewed > 0) 'reviewed': reviewed,
+        if (place.isNotEmpty) 'place': place,
       };
 
   static Lineup? fromJson(Object? o) {
@@ -250,6 +254,7 @@ class Lineup {
       status: const ['learning', 'mastered'].contains(j['status']) ? '${j['status']}' : 'saved',
       tags: [for (final t in (j['tags'] as List? ?? const [])) '$t'],
       reviewed: (j['reviewed'] as num?)?.toInt() ?? 0,
+      place: '${j['place'] ?? ''}',
     );
   }
 
@@ -262,7 +267,7 @@ class Lineup {
       final l = fromJson(jsonDecode(utf8.decode(base64Url.decode(m[1]!))));
       if (l == null) return null;
       final now = DateTime.now().millisecondsSinceEpoch;
-      return Lineup(id: '$now', map: l.map, agent: l.agent, ability: l.ability, title: l.title, side: l.side, difficulty: l.difficulty, notes: l.notes, links: l.links, from: l.from, to: l.to, created: now, tags: l.tags);
+      return Lineup(id: '$now', map: l.map, agent: l.agent, ability: l.ability, title: l.title, side: l.side, difficulty: l.difficulty, notes: l.notes, links: l.links, from: l.from, to: l.to, created: now, tags: l.tags, place: l.place);
     } catch (_) {
       return null;
     }

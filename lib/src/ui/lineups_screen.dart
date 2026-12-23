@@ -65,7 +65,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
           if (query.isEmpty) return true;
           final ag = DiscoverData.instance.agent(l.agent);
           final ab = ag?.abilities.where((b) => b.slot == l.ability).firstOrNull;
-          return '${l.title} ${l.notes} ${ag?.name ?? ''} ${ab?.name ?? ''} ${l.tags.join(' ')}'.toLowerCase().contains(query);
+          return '${l.title} ${l.place} ${l.notes} ${ag?.name ?? ''} ${ab?.name ?? ''} ${l.tags.join(' ')}'.toLowerCase().contains(query);
         }).toList()
           ..sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
         final filters = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -269,26 +269,54 @@ class _LineupsScreenState extends State<LineupsScreen> {
         ),
       );
 
+  final mapCtl = TransformationController();
+
   List<Widget> _mine(Lineups store, MapInfo? m, List<Lineup> list) {
     Widget markers(Size size) {
       final flip = side == 'defense';
+      // Lineups thrown from the same spot share one pin with a count.
+      final groups = <List<Lineup>>[];
+      for (final l in list) {
+        final g = groups.where((g) => (g.first.from.$1 - l.from.$1).abs() < 0.03 && (g.first.from.$2 - l.from.$2).abs() < 0.03).firstOrNull;
+        if (g == null) {
+          groups.add([l]);
+        } else {
+          g.add(l);
+        }
+      }
       return Stack(children: [
         Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _LinesPainter(list, flip)))),
-        for (final l in list) ...[
-          _dot(l, l.from, size, flip, stand: true),
-          _dot(l, l.to, size, flip, stand: false),
-        ],
+        for (final l in list) _dot(l, l.to, size, flip, stand: false),
+        for (final g in groups) g.length == 1 ? _dot(g.first, g.first.from, size, flip, stand: true) : _groupDot(store, g, size, flip),
       ]);
+    }
+
+    void zoom(double f) {
+      final sc = (mapCtl.value.getMaxScaleOnAxis() * f).clamp(1.0, 4.0);
+      final w = MediaQuery.sizeOf(context).width / 2;
+      mapCtl.value = Matrix4.diagonal3Values(sc, sc, 1)..setTranslationRaw(w * (1 - sc), w * (1 - sc), 0);
     }
 
     return [
       Container(
         decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 14, side: const BorderSide(color: VColors.line))),
         padding: const EdgeInsets.all(8),
-        child: InteractiveViewer(
-          maxScale: 4,
-          child: ColoredBox(color: const Color(0xFF0F1923), child: PlanCanvas(map: m, items: const [], flip: side == 'defense', extra: [(s) => SizedBox(width: s.width, height: s.height, child: markers(s))])),
-        ),
+        child: Stack(children: [
+          InteractiveViewer(
+            transformationController: mapCtl,
+            maxScale: 4,
+            child: ColoredBox(color: const Color(0xFF0F1923), child: PlanCanvas(map: m, items: const [], flip: side == 'defense', extra: [(s) => SizedBox(width: s.width, height: s.height, child: markers(s))])),
+          ),
+          Positioned(
+            right: 4,
+            top: 4,
+            child: Column(children: [
+              IconButton.filledTonal(tooltip: 'Zoom in', icon: const Icon(Icons.add), onPressed: () => zoom(1.4)),
+              IconButton.filledTonal(tooltip: 'Zoom out', icon: const Icon(Icons.remove), onPressed: () => zoom(1 / 1.4)),
+              IconButton.filledTonal(tooltip: 'Fit', icon: const Icon(Icons.fit_screen_outlined), onPressed: () => mapCtl.value = Matrix4.identity()),
+            ]),
+          ),
+        ]),
       ),
       const SizedBox(height: 6),
       const Muted('Agent icon = where to stand · ability icon = where it lands. Tap one to open it.', size: 11),
@@ -306,6 +334,42 @@ class _LineupsScreenState extends State<LineupsScreen> {
         ),
       for (final l in list) Padding(padding: const EdgeInsets.only(bottom: 8), child: _card(store, l)),
     ];
+  }
+
+  Widget _groupDot(Lineups store, List<Lineup> g, Size size, bool flip) {
+    final (x, y) = shown(g.first.from.$1, g.first.from.$2, flip);
+    final a = DiscoverData.instance.agent(g.first.agent);
+    const s = 30.0;
+    return Positioned(
+      left: x * size.width - s / 2,
+      top: y * size.height - s / 2,
+      child: GestureDetector(
+        onTap: () async {
+          final pick = await showModalBottomSheet<Lineup>(
+            context: context,
+            backgroundColor: VColors.panel,
+            builder: (c) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ListTile(title: Text('${g.length} LINEUPS FROM THIS SPOT', style: VText.d(18, weight: FontWeight.w900))),
+                for (final l in g) ListTile(title: Text(l.title), subtitle: Text(_statusName(l.status)), onTap: () => Navigator.pop(c, l)),
+              ]),
+            ),
+          );
+          if (pick != null && mounted) _detail(store, pick);
+        },
+        child: Badge(
+          label: Text('${g.length}'),
+          backgroundColor: VColors.red,
+          child: Container(
+            width: s,
+            height: s,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: a == null ? VColors.raised : agentColor(a), border: Border.all(color: VColors.gold, width: 2)),
+            clipBehavior: Clip.antiAlias,
+            child: a == null ? const Icon(Icons.person, size: 14) : webImage(a.icon, fit: BoxFit.cover),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _dot(Lineup l, (double, double) p, Size size, bool flip, {required bool stand}) {
@@ -358,7 +422,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(l.title, style: VText.b(15, weight: FontWeight.w800)),
-                Text('${ab?.name ?? l.ability} · ${l.side == 'defense' ? 'Defense' : 'Attack'} · ${'★' * l.difficulty}${'☆' * (3 - l.difficulty)}${l.links.isNotEmpty ? ' · ${l.links.length} link${l.links.length == 1 ? '' : 's'}' : ''}',
+                Text('${ab?.name ?? l.ability} · ${l.side == 'defense' ? 'Defense' : 'Attack'}${l.place.isNotEmpty ? ' · ${l.place}' : ''} · ${'★' * l.difficulty}${'☆' * (3 - l.difficulty)}${l.links.isNotEmpty ? ' · ${l.links.length} link${l.links.length == 1 ? '' : 's'}' : ''}',
                     style: VText.b(12, color: VColors.muted)),
                 const SizedBox(height: 4),
                 Wrap(spacing: 4, runSpacing: 4, children: [
@@ -403,7 +467,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(l.title.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
-            Text('${a?.name ?? ''} · ${ab?.name ?? l.ability} · ${l.side == 'defense' ? 'Defense' : 'Attack'} · difficulty ${l.difficulty}/3', style: VText.b(13, color: VColors.muted)),
+            Text('${a?.name ?? ''} · ${ab?.name ?? l.ability} · ${l.side == 'defense' ? 'Defense' : 'Attack'}${l.place.isNotEmpty ? ' · ${l.place}' : ''} · difficulty ${l.difficulty}/3', style: VText.b(13, color: VColors.muted)),
             const SizedBox(height: 10),
             Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               for (final x in kLineupStatus)
@@ -594,7 +658,8 @@ class _LineupEditorState extends State<_LineupEditor> {
       : Lineup.fromJson(widget.lineup!.toJson())!;
   String placing = 'from';
   late final title = TextEditingController(text: l.title), notes = TextEditingController(text: l.notes), links = TextEditingController(text: l.links.join('\n')),
-      tags = TextEditingController(text: l.tags.join(', '));
+      tags = TextEditingController(text: l.tags.join(', ')),
+      place = TextEditingController(text: l.place);
 
   @override
   void dispose() {
@@ -602,6 +667,7 @@ class _LineupEditorState extends State<_LineupEditor> {
     notes.dispose();
     links.dispose();
     tags.dispose();
+    place.dispose();
     super.dispose();
   }
 
@@ -622,6 +688,7 @@ class _LineupEditorState extends State<_LineupEditor> {
           onPressed: () {
             l.title = title.text.trim().isEmpty ? '${a?.name ?? ''} ${abilities.where((b) => b.slot == l.ability).firstOrNull?.name ?? ''}'.trim() : title.text.trim();
             l.notes = notes.text.trim();
+            l.place = place.text.trim();
             l.links = [for (final x in links.text.split(RegExp(r'[\n ,]+'))) if (x.startsWith('http')) x];
             l.tags = {for (final x in tags.text.split(',')) x.trim().toLowerCase().replaceAll('#', '')}.where((x) => x.isNotEmpty).take(12).toList();
             Navigator.pop(context, l);
@@ -631,6 +698,8 @@ class _LineupEditorState extends State<_LineupEditor> {
       ]),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
         TextField(controller: title, decoration: const InputDecoration(labelText: 'Name', hintText: 'e.g. A main recon from spawn')),
+        const SizedBox(height: 10),
+        TextField(controller: place, decoration: const InputDecoration(labelText: 'Where on the map', hintText: 'e.g. A site, Mid, B main')),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
@@ -742,7 +811,7 @@ class _LineupEditorState extends State<_LineupEditor> {
           );
         }),
         const SizedBox(height: 12),
-        TextField(controller: notes, maxLines: 4, minLines: 2, decoration: const InputDecoration(labelText: 'How to do it', hintText: 'Aim at the top of the pipe, jump, throw…')),
+        TextField(controller: notes, maxLength: 4000, maxLines: 4, minLines: 2, decoration: const InputDecoration(labelText: 'How to do it', hintText: 'Aim at the top of the pipe, jump, throw…')),
         const SizedBox(height: 10),
         TextField(controller: links, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Video or picture links (one per line)', hintText: 'https://youtube.com/… · https://i.imgur.com/…')),
       ]),

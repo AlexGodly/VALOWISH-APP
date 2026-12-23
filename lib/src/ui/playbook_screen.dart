@@ -390,6 +390,19 @@ class _PlanEditorState extends State<PlanEditor> {
   bool dashed = false, arrow = false;
   String? selected;
   double iconSize = 1, speed = 1, zoom = 1;
+  // 13.0.1: board zoom buttons, fit and rotate.
+  final viewCtl = TransformationController();
+  final viewKey = GlobalKey();
+  int turns = 0;
+
+  void _zoomBy(double f) {
+    final size = viewKey.currentContext?.size;
+    if (size == null) return;
+    final cur = viewCtl.value.getMaxScaleOnAxis();
+    final sc = (cur * f).clamp(1.0, 4.0);
+    final c = Offset(size.width / 2, size.height / 2);
+    viewCtl.value = Matrix4.diagonal3Values(sc, sc, 1)..setTranslationRaw(c.dx * (1 - sc), c.dy * (1 - sc), 0);
+  }
   final undo = <String>[], redo = <String>[];
   Timer? playing;
   final shot = GlobalKey();
@@ -412,6 +425,7 @@ class _PlanEditorState extends State<PlanEditor> {
 
   @override
   void dispose() {
+    viewCtl.dispose();
     playing?.cancel();
     super.dispose();
   }
@@ -584,13 +598,17 @@ class _PlanEditorState extends State<PlanEditor> {
         child: Stack(children: [
           ClipRect(
             child: InteractiveViewer(
+              key: viewKey,
+              transformationController: viewCtl,
               minScale: 1,
               maxScale: 4,
               panEnabled: draw == null,
               scaleEnabled: draw == null,
               child: RepaintBoundary(
                 key: shot,
-                child: ColoredBox(
+                child: RotatedBox(
+                  quarterTurns: turns,
+                  child: ColoredBox(
                   color: const Color(0xFF0F1923),
                   child: PlanCanvas(
                     map: _map,
@@ -614,8 +632,19 @@ class _PlanEditorState extends State<PlanEditor> {
                     },
                   ),
                 ),
+                ),
               ),
             ),
+          ),
+          Positioned(
+            left: 4,
+            top: 4,
+            child: Column(children: [
+              IconButton.filledTonal(tooltip: 'Zoom in', icon: const Icon(Icons.add), onPressed: () => _zoomBy(1.4)),
+              IconButton.filledTonal(tooltip: 'Zoom out', icon: const Icon(Icons.remove), onPressed: () => _zoomBy(1 / 1.4)),
+              IconButton.filledTonal(tooltip: 'Fit to screen', icon: const Icon(Icons.fit_screen_outlined), onPressed: () => viewCtl.value = Matrix4.identity()),
+              IconButton.filledTonal(tooltip: 'Rotate the map', icon: const Icon(Icons.rotate_90_degrees_cw_outlined), onPressed: () => setState(() => turns = (turns + 1) % 4)),
+            ]),
           ),
           Positioned(
             right: 4,
@@ -737,6 +766,16 @@ class _PlanEditorState extends State<PlanEditor> {
             }),
           if (it.kind == 'agent' || it.kind == 'ability' || it.kind == 'tool')
             IconButton(tooltip: 'Ally / enemy', icon: Icon(Icons.swap_horiz, color: it.team == 'enemy' ? kEnemyColor : kAllyColor), onPressed: () => _change(() => it.team = it.team == 'enemy' ? 'ally' : 'enemy')),
+          if (it.kind != 'draw')
+            IconButton(
+              tooltip: 'Duplicate',
+              icon: const Icon(Icons.copy_all_outlined),
+              onPressed: () {
+                final c = it.copy();
+                final dup = PlanItem(id: _id(), kind: c.kind, x: (c.x + 0.04).clamp(0, 1), y: (c.y + 0.04).clamp(0, 1), team: c.team, ref: c.ref, label: c.label, text: c.text, color: c.color, size: c.size, angle: c.angle, dashed: c.dashed, arrow: c.arrow);
+                _add(dup);
+              },
+            ),
           IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, color: VColors.red), onPressed: () => _change(() {
                 items.removeWhere((x) => x.id == it.id);
                 selected = null;
