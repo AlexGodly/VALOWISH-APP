@@ -35,6 +35,8 @@ class _LineupsScreenState extends State<LineupsScreen> {
   late String map = widget.map, agent = widget.agent;
   String side = 'all', tab = 'mine';
   bool favOnly = false;
+  // 13.0 notebook: status, search, ability and tag filters.
+  String status = 'all', q = '', ability = '', tag = '';
 
   @override
   void initState() {
@@ -54,7 +56,17 @@ class _LineupsScreenState extends State<LineupsScreen> {
         final m = maps.where((x) => x.id == map).firstOrNull;
         final agents = [...DiscoverData.instance.agents]..sort((a, b) => a.name.compareTo(b.name));
         final store = Lineups(s.data);
-        final mine = store.all.where((l) => l.map == map && (agent.isEmpty || l.agent == agent) && (side == 'all' || l.side == side) && (!favOnly || l.favorite)).toList()
+        final base = store.all.where((l) => l.map == map && (agent.isEmpty || l.agent == agent) && (side == 'all' || l.side == side) && (!favOnly || l.favorite)).toList();
+        final query = q.trim().toLowerCase();
+        final mine = base.where((l) {
+          if (status != 'all' && l.status != status) return false;
+          if (ability.isNotEmpty && l.ability != ability) return false;
+          if (tag.isNotEmpty && !l.tags.contains(tag)) return false;
+          if (query.isEmpty) return true;
+          final ag = DiscoverData.instance.agent(l.agent);
+          final ab = ag?.abilities.where((b) => b.slot == l.ability).firstOrNull;
+          return '${l.title} ${l.notes} ${ag?.name ?? ''} ${ab?.name ?? ''} ${l.tags.join(' ')}'.toLowerCase().contains(query);
+        }).toList()
           ..sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0));
         final filters = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
@@ -112,13 +124,131 @@ class _LineupsScreenState extends State<LineupsScreen> {
               const SizedBox(width: 8),
               FilterChip(avatar: const Icon(Icons.star_border, size: 16), label: const Text('Favorites'), selected: favOnly, onSelected: (v) => setState(() => favOnly = v)),
             ]),
+            ..._notebookFilters(base),
           ],
           const SizedBox(height: 10),
         ]);
-        final content = tab == 'find' ? _find(m) : _mine(store, m, mine);
+        final content = tab == 'find' ? _find(m) : [_notebookCard(store, base), const SizedBox(height: 10), ..._mine(store, m, mine)];
         final body = ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 160 : 100), children: [filters, ...content]);
         return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('LINEUPS')), body: body);
       },
+    );
+  }
+
+  // ------------------------------------------------ 13.0 notebook
+
+  List<Widget> _notebookFilters(List<Lineup> base) {
+    int n(String st) => base.where((l) => st == 'all' || l.status == st).length;
+    final a = DiscoverData.instance.agent(agent);
+    final slots = <String>{for (final l in base) l.ability}.toList()..sort((x, y) => _keyOf(x).compareTo(_keyOf(y)));
+    final tags = <String>{for (final l in base) ...l.tags}.toList()..sort();
+    return [
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 40,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final st in ['all', ...kLineupStatus])
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                avatar: st == 'all' ? null : Icon(_statusIcon(st), size: 16, color: _statusColor(st)),
+                label: Text('${st == 'all' ? 'All' : _statusName(st)} ${n(st)}'),
+                selected: status == st,
+                showCheckmark: false,
+                onSelected: (_) => setState(() => status = st),
+              ),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 6),
+      TextField(
+        decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search names, notes, abilities and tags', isDense: true),
+        onChanged: (v) => setState(() => q = v),
+      ),
+      if (slots.length > 1) ...[
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 40,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text('Any ability ${base.length}'), selected: ability.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => ability = ''))),
+            for (final sl in slots)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  avatar: () {
+                    final ab = a?.abilities.where((b) => b.slot == sl).firstOrNull;
+                    return ab == null ? null : SizedBox(width: 18, height: 18, child: webImage(ab.icon, fit: BoxFit.contain));
+                  }(),
+                  label: Text('${_keyOf(sl)}${a == null ? '' : ' · ${a.abilities.where((b) => b.slot == sl).firstOrNull?.name ?? ''}'} ${base.where((l) => l.ability == sl).length}'),
+                  selected: ability == sl,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => ability = ability == sl ? '' : sl),
+                ),
+              ),
+          ]),
+        ),
+      ],
+      if (tags.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 40,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (final t in tags)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: FilterChip(label: Text('#$t ${base.where((l) => l.tags.contains(t)).length}'), selected: tag == t, onSelected: (_) => setState(() => tag = tag == t ? '' : t)),
+              ),
+          ]),
+        ),
+      ],
+    ];
+  }
+
+  Widget _notebookCard(Lineups store, List<Lineup> base) {
+    if (base.isEmpty) return const SizedBox.shrink();
+    final learning = base.where((l) => l.status == 'learning').length, mastered = base.where((l) => l.status == 'mastered').length;
+    final due = _dueForReview(base);
+    final pct = (mastered / base.length * 100).round();
+    Widget stat(String v, String k, Color c) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(v, style: VText.d(24, weight: FontWeight.w900, color: c)),
+            Text(k.toUpperCase(), style: VText.m(9)),
+          ]),
+        );
+    return Panel(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.menu_book_outlined, color: VColors.red),
+          const SizedBox(width: 8),
+          Expanded(child: Text('NOTEBOOK', style: VText.d(18, weight: FontWeight.w900))),
+          Text('$pct% mastered', style: VText.b(12, color: VColors.muted, weight: FontWeight.w700)),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          stat('${base.length}', 'Saved here', VColors.text),
+          stat('$learning', 'Learning', _statusColor('learning')),
+          stat('$mastered', 'Mastered', _statusColor('mastered')),
+        ]),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: SizedBox(
+            height: 7,
+            child: Row(children: [
+              if (mastered > 0) Expanded(flex: mastered, child: ColoredBox(color: _statusColor('mastered'))),
+              if (learning > 0) Expanded(flex: learning, child: ColoredBox(color: _statusColor('learning'))),
+              if (base.length - mastered - learning > 0) Expanded(flex: base.length - mastered - learning, child: const ColoredBox(color: VColors.line)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ReviewScreen(ids: [for (final l in due) l.id]))),
+          icon: const Icon(Icons.style_outlined),
+          label: Text(learning > 0 ? 'REVIEW ${due.length} · LEARNING FIRST' : 'REVIEW ${due.length}'),
+        ),
+      ]),
     );
   }
 
@@ -167,7 +297,7 @@ class _LineupsScreenState extends State<LineupsScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Column(children: [
-            Text('NO LINEUPS HERE YET', style: VText.d(20, weight: FontWeight.w900)),
+            Text(store.all.any((l) => l.map == map) && (status != 'all' || q.isNotEmpty || ability.isNotEmpty || tag.isNotEmpty) ? 'NOTHING MATCHES' : 'NO LINEUPS HERE YET', style: VText.d(20, weight: FontWeight.w900)),
             const SizedBox(height: 4),
             const Muted('Save the lineups you use: where to stand, where it lands, and a video or picture to remember it.', size: 12),
             const SizedBox(height: 12),
@@ -230,7 +360,22 @@ class _LineupsScreenState extends State<LineupsScreen> {
                 Text(l.title, style: VText.b(15, weight: FontWeight.w800)),
                 Text('${ab?.name ?? l.ability} · ${l.side == 'defense' ? 'Defense' : 'Attack'} · ${'★' * l.difficulty}${'☆' * (3 - l.difficulty)}${l.links.isNotEmpty ? ' · ${l.links.length} link${l.links.length == 1 ? '' : 's'}' : ''}',
                     style: VText.b(12, color: VColors.muted)),
+                const SizedBox(height: 4),
+                Wrap(spacing: 4, runSpacing: 4, children: [
+                  if (l.status != 'saved') Badge2(_statusName(l.status), _statusColor(l.status), small: true),
+                  for (final t in l.tags) Badge2('#$t', VColors.violet, small: true),
+                ]),
               ]),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Notebook',
+              icon: Icon(_statusIcon(l.status), color: _statusColor(l.status)),
+              initialValue: l.status,
+              onSelected: (v) {
+                l.status = v;
+                store.save(l);
+              },
+              itemBuilder: (_) => [for (final x in kLineupStatus) PopupMenuItem(value: x, child: Row(children: [Icon(_statusIcon(x), size: 18, color: _statusColor(x)), const SizedBox(width: 8), Text(_statusName(x))]))],
             ),
             IconButton(
               tooltip: l.favorite ? 'Remove from favorites' : 'Favorite',
@@ -259,6 +404,23 @@ class _LineupsScreenState extends State<LineupsScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(l.title.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
             Text('${a?.name ?? ''} · ${ab?.name ?? l.ability} · ${l.side == 'defense' ? 'Defense' : 'Attack'} · difficulty ${l.difficulty}/3', style: VText.b(13, color: VColors.muted)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              for (final x in kLineupStatus)
+                ChoiceChip(
+                  avatar: Icon(_statusIcon(x), size: 16, color: _statusColor(x)),
+                  label: Text(_statusName(x)),
+                  selected: l.status == x,
+                  showCheckmark: false,
+                  onSelected: (_) {
+                    l.status = x;
+                    store.save(l);
+                    Navigator.pop(context);
+                  },
+                ),
+              for (final t in l.tags) Badge2('#$t', VColors.violet, small: true),
+            ]),
+            if (l.reviewed > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Muted('Last reviewed ${_ago(l.reviewed)}', size: 11)),
             if (l.notes.isNotEmpty) ...[const SizedBox(height: 10), Text(l.notes, style: VText.b(14))],
             if (l.links.isNotEmpty) ...[
               const SizedBox(height: 10),
@@ -431,13 +593,15 @@ class _LineupEditorState extends State<_LineupEditor> {
       ? Lineup(id: '$now', map: widget.map, agent: widget.agent, ability: '', title: '', created: now, links: [if (widget.link.startsWith('http')) widget.link])
       : Lineup.fromJson(widget.lineup!.toJson())!;
   String placing = 'from';
-  late final title = TextEditingController(text: l.title), notes = TextEditingController(text: l.notes), links = TextEditingController(text: l.links.join('\n'));
+  late final title = TextEditingController(text: l.title), notes = TextEditingController(text: l.notes), links = TextEditingController(text: l.links.join('\n')),
+      tags = TextEditingController(text: l.tags.join(', '));
 
   @override
   void dispose() {
     title.dispose();
     notes.dispose();
     links.dispose();
+    tags.dispose();
     super.dispose();
   }
 
@@ -459,6 +623,7 @@ class _LineupEditorState extends State<_LineupEditor> {
             l.title = title.text.trim().isEmpty ? '${a?.name ?? ''} ${abilities.where((b) => b.slot == l.ability).firstOrNull?.name ?? ''}'.trim() : title.text.trim();
             l.notes = notes.text.trim();
             l.links = [for (final x in links.text.split(RegExp(r'[\n ,]+'))) if (x.startsWith('http')) x];
+            l.tags = {for (final x in tags.text.split(',')) x.trim().toLowerCase().replaceAll('#', '')}.where((x) => x.isNotEmpty).take(12).toList();
             Navigator.pop(context, l);
           },
           child: const Text('SAVE'),
@@ -551,6 +716,32 @@ class _LineupEditorState extends State<_LineupEditor> {
           ),
         ),
         const SizedBox(height: 12),
+        Text('NOTEBOOK', style: VText.m(9)),
+        const SizedBox(height: 6),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: [for (final x in kLineupStatus) ButtonSegment(value: x, icon: Icon(_statusIcon(x), size: 16), label: Text(_statusName(x)))],
+          selected: {l.status},
+          onSelectionChanged: (v) => setState(() => l.status = v.first),
+        ),
+        const SizedBox(height: 10),
+        TextField(controller: tags, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Tags (comma between them)', hintText: 'retake, one-way, post-plant')),
+        Builder(builder: (context) {
+          final have = {for (final x in tags.text.split(',')) x.trim().toLowerCase()}..remove('');
+          final known = {for (final x in Lineups(AppScope.of(context).data).all) ...x.tags}.difference(have).toList()..sort();
+          if (known.isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final t in known.take(16))
+                ActionChip(
+                  label: Text('+ $t'),
+                  onPressed: () => setState(() => tags.text = [...have, t].join(', ')),
+                ),
+            ]),
+          );
+        }),
+        const SizedBox(height: 12),
         TextField(controller: notes, maxLines: 4, minLines: 2, decoration: const InputDecoration(labelText: 'How to do it', hintText: 'Aim at the top of the pipe, jump, throw…')),
         const SizedBox(height: 10),
         TextField(controller: links, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Video or picture links (one per line)', hintText: 'https://youtube.com/… · https://i.imgur.com/…')),
@@ -560,3 +751,155 @@ class _LineupEditorState extends State<_LineupEditor> {
 }
 
 String _keyOf(String slot) => switch (slot) { 'Grenade' => 'C', 'Ability1' => 'Q', 'Ability2' => 'E', 'Ultimate' => 'X', _ => slot };
+
+const kLineupStatus = ['saved', 'learning', 'mastered'];
+String _statusName(String s) => switch (s) { 'learning' => 'Learning', 'mastered' => 'Mastered', _ => 'Saved' };
+IconData _statusIcon(String s) => switch (s) { 'learning' => Icons.school_outlined, 'mastered' => Icons.verified_outlined, _ => Icons.bookmark_border };
+Color _statusColor(String s) => switch (s) { 'learning' => VColors.amber, 'mastered' => VColors.green, _ => VColors.muted };
+
+String _ago(int ms) {
+  final d = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(ms));
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inHours < 1) return '${d.inMinutes} min ago';
+  if (d.inDays < 1) return '${d.inHours} h ago';
+  return '${d.inDays} day${d.inDays == 1 ? '' : 's'} ago';
+}
+
+/// Review order: learning first, then saved, then mastered; the ones you
+/// reviewed longest ago first within each.
+List<Lineup> _dueForReview(List<Lineup> list) {
+  int rank(Lineup l) => l.status == 'learning' ? 0 : l.status == 'saved' ? 1 : 2;
+  return [...list]..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : a.reviewed.compareTo(b.reviewed));
+}
+
+/// 13.0: flash-card practice. See the lineup's spot and name, try to remember
+/// how it's done, flip to check, then mark it.
+class _ReviewScreen extends StatefulWidget {
+  const _ReviewScreen({required this.ids});
+  final List<String> ids;
+  @override
+  State<_ReviewScreen> createState() => _ReviewScreenState();
+}
+
+class _ReviewScreenState extends State<_ReviewScreen> {
+  int i = 0;
+  bool shown = false;
+  int learned = 0, again = 0;
+
+  void _mark(Lineups store, Lineup l, String? to) {
+    if (to != null) l.status = to;
+    l.reviewed = DateTime.now().millisecondsSinceEpoch;
+    store.save(l);
+    setState(() {
+      if (to == 'mastered') learned++;
+      if (to == 'learning') again++;
+      i++;
+      shown = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final store = Lineups(s.data);
+    final byId = {for (final l in store.all) l.id: l};
+    final list = [for (final id in widget.ids) if (byId[id] != null) byId[id]!];
+    if (i >= list.length) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('REVIEW')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.celebration_outlined, size: 54, color: VColors.gold),
+              const SizedBox(height: 10),
+              Text('REVIEW DONE', style: VText.d(28, weight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Muted('${list.length} lineup${list.length == 1 ? '' : 's'} · $learned mastered · $again still learning', size: 13),
+              const SizedBox(height: 16),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                OutlinedButton(onPressed: () => setState(() => i = 0), child: const Text('AGAIN')),
+                const SizedBox(width: 8),
+                FilledButton(onPressed: () => Navigator.pop(context), child: const Text('DONE')),
+              ]),
+            ]),
+          ),
+        ),
+      );
+    }
+    final l = list[i];
+    final a = DiscoverData.instance.agent(l.agent);
+    final ab = a?.abilities.where((b) => b.slot == l.ability).firstOrNull;
+    final m = planMaps().where((x) => x.id == l.map).firstOrNull;
+    final flip = l.side == 'defense';
+    return Scaffold(
+      appBar: AppBar(title: Text('REVIEW ${i + 1} / ${list.length}')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+        ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: i / list.length, minHeight: 6, backgroundColor: VColors.line, color: VColors.red)),
+        const SizedBox(height: 12),
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: a == null ? VColors.raised : agentColor(a)),
+                clipBehavior: Clip.antiAlias,
+                child: a == null ? const Icon(Icons.person) : webImage(a.icon, fit: BoxFit.cover),
+              ),
+              const SizedBox(width: 10),
+              if (ab != null) SizedBox(width: 28, height: 28, child: webImage(ab.icon, fit: BoxFit.contain)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l.title, style: VText.d(20, weight: FontWeight.w900)),
+                  Text('${m?.name ?? ''} · ${ab?.name ?? l.ability} · ${flip ? 'Defense' : 'Attack'}', style: VText.b(12, color: VColors.muted)),
+                ]),
+              ),
+              Badge2(_statusName(l.status), _statusColor(l.status), small: true),
+            ]),
+            const SizedBox(height: 10),
+            Container(
+              decoration: ShapeDecoration(color: const Color(0xFF0F1923), shape: cutShape(cut: 10)),
+              padding: const EdgeInsets.all(6),
+              child: IgnorePointer(
+                child: PlanCanvas(
+                  map: m,
+                  flip: flip,
+                  items: [
+                    PlanItem(id: 'from', kind: 'agent', ref: l.agent, x: l.from.$1, y: l.from.$2, team: flip ? 'ally' : 'enemy'),
+                    if (shown) PlanItem(id: 'to', kind: 'ability', ref: ab?.icon ?? '', x: l.to.$1, y: l.to.$2),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (!shown) ...[
+              const Muted('You stand here. Do you remember where to aim and how to throw it?', size: 13),
+              const SizedBox(height: 10),
+              FilledButton.icon(onPressed: () => setState(() => shown = true), icon: const Icon(Icons.flip), label: const Text('SHOW HOW')),
+            ] else ...[
+              if (l.notes.isNotEmpty) Text(l.notes, style: VText.b(14)) else const Muted('No steps written for this one yet. Edit it to add them.', size: 12),
+              for (final u in l.links)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: const Icon(Icons.play_circle_outline),
+                  title: Text(u, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication),
+                ),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(onPressed: () => _mark(store, l, 'learning'), icon: Icon(_statusIcon('learning'), color: _statusColor('learning')), label: const Text('STILL LEARNING'))),
+                const SizedBox(width: 8),
+                Expanded(child: FilledButton.icon(onPressed: () => _mark(store, l, 'mastered'), icon: const Icon(Icons.verified_outlined), label: const Text('GOT IT'))),
+              ]),
+            ],
+            const SizedBox(height: 6),
+            TextButton(onPressed: () => _mark(store, l, null), child: const Text('SKIP')),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
