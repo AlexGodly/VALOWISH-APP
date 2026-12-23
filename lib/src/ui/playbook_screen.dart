@@ -6,14 +6,19 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:ui' as ui;
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/discover_data.dart';
 import '../data/playbook.dart';
+import '../platform/file_out.dart';
+import '../platform/strat_gif.dart';
 import 'discover_screen.dart' show agentColor;
 import 'net_image.dart';
 import 'plan_canvas.dart';
@@ -47,6 +52,8 @@ class PlaybookScreen extends StatefulWidget {
 class _PlaybookScreenState extends State<PlaybookScreen> {
   String folder = '', sort = 'updated';
   bool grid = false;
+  // 13.0: filter by map, side, agent and search.
+  String fMap = '', fSide = 'all', fAgent = '', q = '';
 
   @override
   void initState() {
@@ -127,10 +134,27 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
     return ListenableBuilder(
       listenable: Listenable.merge([s.data, DiscoverData.instance]),
       builder: (context, _) {
+        String mapName(String id) => DiscoverData.instance.maps.where((m) => m.id == id).firstOrNull?.name ?? 'No map';
         var plans = pb.plans;
         if (widget.map.isNotEmpty) plans = plans.where((p) => p.map == widget.map).toList();
         final count = plans.length;
         if (folder.isNotEmpty) plans = plans.where((p) => p.folder == folder).toList();
+        Set<String> agentsOf(Plan p) => {for (final st in p.steps) for (final it in st) if (it.kind == 'agent' && it.ref.isNotEmpty) it.ref};
+        final usedMaps = <String>{for (final p in plans) p.map};
+        final usedAgents = <String>{for (final p in plans) ...agentsOf(p)};
+        final query = q.trim().toLowerCase();
+        final before = plans.length;
+        plans = plans.where((p) {
+          if (fMap.isNotEmpty && p.map != fMap) return false;
+          if (fSide != 'all' && p.side != fSide) return false;
+          if (fAgent.isNotEmpty && !agentsOf(p).contains(fAgent)) return false;
+          if (query.isNotEmpty) {
+            final texts = [for (final st in p.steps) for (final it in st) '${it.text} ${it.label}'].join(' ');
+            if (!'${p.name} ${p.folder} $texts'.toLowerCase().contains(query)) return false;
+          }
+          return true;
+        }).toList();
+        final filtering = fMap.isNotEmpty || fSide != 'all' || fAgent.isNotEmpty || query.isNotEmpty;
         switch (sort) {
           case 'name':
             plans.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -143,7 +167,6 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
         for (final p in plans) {
           byMap.putIfAbsent(p.map, () => []).add(p);
         }
-        String mapName(String id) => DiscoverData.instance.maps.where((m) => m.id == id).firstOrNull?.name ?? 'No map';
         final body = ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 160 : 100), children: [
           Row(children: [
             Expanded(child: Text('PLAYBOOK', style: VText.d(26, weight: FontWeight.w900))),
@@ -187,6 +210,69 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
             ]),
           ),
           const SizedBox(height: 8),
+          TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search plan names and notes', isDense: true), onChanged: (v) => setState(() => q = v)),
+          const SizedBox(height: 6),
+          if (widget.map.isEmpty && usedMaps.length > 1)
+            SizedBox(
+              height: 40,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: const Text('Every map'), selected: fMap.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => fMap = ''))),
+                for (final m in usedMaps)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(label: Text('${mapName(m)} ${pb.plans.where((p) => p.map == m).length}'), selected: fMap == m, showCheckmark: false, onSelected: (_) => setState(() => fMap = fMap == m ? '' : m)),
+                  ),
+              ]),
+            ),
+          const SizedBox(height: 6),
+          Row(children: [
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: const [ButtonSegment(value: 'all', label: Text('Both')), ButtonSegment(value: 'attack', label: Text('Attack')), ButtonSegment(value: 'defense', label: Text('Defense'))],
+              selected: {fSide},
+              onSelectionChanged: (v) => setState(() => fSide = v.first),
+            ),
+            const Spacer(),
+            if (filtering)
+              TextButton(
+                onPressed: () => setState(() {
+                  fMap = '';
+                  fSide = 'all';
+                  fAgent = '';
+                }),
+                child: Text('CLEAR · ${plans.length} of $before'),
+              ),
+          ]),
+          if (usedAgents.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 46,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final id in usedAgents)
+                  Builder(builder: (context) {
+                    final a = DiscoverData.instance.agent(id);
+                    final on = fAgent == id;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Tooltip(
+                        message: a?.name ?? 'Agent',
+                        child: GestureDetector(
+                          onTap: () => setState(() => fAgent = on ? '' : id),
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: a == null ? VColors.panel : agentColor(a), border: Border.all(color: on ? VColors.red : VColors.line, width: on ? 3 : 1)),
+                            clipBehavior: Clip.antiAlias,
+                            child: a == null ? const Icon(Icons.person, size: 18) : webImage(a.icon, fit: BoxFit.cover),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+              ]),
+            ),
+          ],
+          const SizedBox(height: 8),
           Row(children: [
             PopupMenuButton<String>(
               tooltip: 'Sort',
@@ -214,7 +300,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
               child: Column(children: [
                 const Icon(Icons.map_outlined, size: 48, color: VColors.muted),
                 const SizedBox(height: 10),
-                Text('NO PLANS YET', style: VText.d(20, weight: FontWeight.w900)),
+                Text(filtering && before > 0 ? 'NOTHING MATCHES' : 'NO PLANS YET', style: VText.d(20, weight: FontWeight.w900)),
                 const SizedBox(height: 4),
                 const Muted('Plan a round on any map: place agents and abilities, draw, and play it step by step.', size: 12),
                 const SizedBox(height: 12),
@@ -308,6 +394,9 @@ class _PlanEditorState extends State<PlanEditor> {
   Timer? playing;
   final shot = GlobalKey();
   bool dirty = false;
+  // 13.0: what the board shows while a GIF is being made, and its progress.
+  List<PlanItem>? _gifFrame;
+  double? gifProgress;
 
   static const _colors = [0xFFFF4655, 0xFF4DA3FF, 0xFFF2C94C, 0xFF3FD18B, 0xFFECE8E1, 0xFFB98CFF];
 
@@ -432,12 +521,21 @@ class _PlanEditorState extends State<PlanEditor> {
                     builder: (context) => SafeArea(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         ListTile(leading: const Icon(Icons.image_outlined), title: const Text('As a picture (this step)'), onTap: () => Navigator.pop(context, 'pic')),
+                        ListTile(
+                          leading: const Icon(Icons.gif_box_outlined),
+                          title: const Text('As an animated GIF'),
+                          subtitle: Text(plan.steps.length < 2 ? 'Add a second step to animate it' : 'Every step, with agents and abilities moving'),
+                          enabled: plan.steps.length >= 2,
+                          onTap: () => Navigator.pop(context, 'gif'),
+                        ),
                         ListTile(leading: const Icon(Icons.link), title: const Text('As a code to paste in VALOWISH'), subtitle: const Text('Every step, editable'), onTap: () => Navigator.pop(context, 'code')),
                       ]),
                     ),
                   );
                   if (!context.mounted || how == null) return;
-                  if (how == 'pic') {
+                  if (how == 'gif') {
+                    await _makeGif();
+                  } else if (how == 'pic') {
                     sharePicture(shot, name: 'VALOWISH-${(plan.name.isEmpty ? 'plan' : plan.name).replaceAll(' ', '-')}', text: '${plan.name} · ${_map?.name ?? ''}');
                   } else {
                     Share.share('${plan.name} (${_map?.name ?? ''}, ${plan.side}) · open VALOWISH › Discover › Playbook › Paste a plan\n${plan.shareCode}');
@@ -448,6 +546,18 @@ class _PlanEditorState extends State<PlanEditor> {
               IconButton(tooltip: 'More', icon: const Icon(Icons.tune), onPressed: _more),
             ],
           ),
+          bottomNavigationBar: gifProgress == null
+              ? null
+              : SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(gifProgress! < 0.65 ? 'Recording every step…' : 'Making the GIF…', style: VText.b(13, weight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(value: gifProgress, minHeight: 5, backgroundColor: VColors.line, color: VColors.red),
+                    ]),
+                  ),
+                ),
           body: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth > 900;
             final board = _board(maps);
@@ -484,7 +594,7 @@ class _PlanEditorState extends State<PlanEditor> {
                   color: const Color(0xFF0F1923),
                   child: PlanCanvas(
                     map: _map,
-                    items: items,
+                    items: _gifFrame ?? items,
                     flip: plan.side == 'defense',
                     iconSize: iconSize,
                     selected: selected,
@@ -845,6 +955,123 @@ class _PlanEditorState extends State<PlanEditor> {
         const Muted('Draw on the map with your finger or mouse. While drawing, the map doesn\'t move or zoom.', size: 11),
       ];
 
+  /// The board between two steps: things in both move from one spot to the
+  /// other, things only in the first fade out at the half, new ones show then.
+  List<PlanItem> _between(List<PlanItem> a, List<PlanItem> b, double t) {
+    final next = {for (final it in b) it.id: it};
+    final out = <PlanItem>[];
+    for (final it in a) {
+      final n = next[it.id];
+      if (n == null) {
+        if (t < 0.5) out.add(it);
+        continue;
+      }
+      final c = it.copy();
+      c.x = it.x + (n.x - it.x) * t;
+      c.y = it.y + (n.y - it.y) * t;
+      out.add(c);
+    }
+    final had = {for (final it in a) it.id};
+    if (t >= 0.5) out.addAll(b.where((it) => !had.contains(it.id)));
+    return out;
+  }
+
+  Future<GifFrame?> _grab() async {
+    await WidgetsBinding.instance.endOfFrame;
+    final box = shot.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (box == null) return null;
+    final im = await box.toImage(pixelRatio: (520 / box.size.width).clamp(0.5, 2.0));
+    final data = await im.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final w = im.width, h = im.height;
+    im.dispose();
+    return data == null ? null : (w, h, data.buffer.asUint8List(), 0);
+  }
+
+  Future<void> _makeGif() async {
+    if (gifProgress != null || plan.steps.length < 2) return;
+    playing?.cancel();
+    final keepStep = step, keepSel = selected, keepZoom = zoom;
+    setState(() {
+      playing = null;
+      selected = null;
+      zoom = 1;
+      gifProgress = 0;
+    });
+    final hold = (120 / speed).round(), tween = 6, tweenTime = (6 / speed).round().clamp(2, 20);
+    final frames = <GifFrame>[];
+    try {
+      for (var i = 0; i < plan.steps.length; i++) {
+        setState(() {
+          step = i;
+          _gifFrame = null;
+        });
+        final f = await _grab();
+        if (f != null) frames.add((f.$1, f.$2, f.$3, i == plan.steps.length - 1 ? hold * 2 : hold));
+        if (i < plan.steps.length - 1) {
+          for (var k = 1; k < tween; k++) {
+            setState(() => _gifFrame = _between(plan.steps[i], plan.steps[i + 1], k / tween));
+            final g = await _grab();
+            if (g != null) frames.add((g.$1, g.$2, g.$3, tweenTime));
+          }
+        }
+        if (mounted) setState(() => gifProgress = (i + 1) / plan.steps.length * 0.6);
+      }
+      if (!mounted) return;
+      setState(() {
+        _gifFrame = null;
+        step = keepStep;
+        selected = keepSel;
+        zoom = keepZoom;
+        gifProgress = 0.7;
+      });
+      final bytes = await encodeGif(frames);
+      if (!mounted) return;
+      setState(() => gifProgress = 1);
+      final name = 'VALOWISH-${(plan.name.isEmpty ? (_map?.name ?? 'plan') : plan.name).replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')}';
+      final msg = await saveOrShareFile(bytes, name, 'gif', 'image/gif', text: '${plan.name} · ${_map?.name ?? ''}');
+      if (mounted) toast(context, msg);
+    } catch (e) {
+      if (mounted) toast(context, 'Couldn\'t make the GIF: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _gifFrame = null;
+          gifProgress = null;
+          step = keepStep;
+        });
+      }
+    }
+  }
+
+  /// 13.0: the same plan from the other side: attackers become defenders and
+  /// the other way round, and the map turns with it. Undo brings it back.
+  void _swapSide() {
+    _change(() {
+      plan.side = plan.side == 'defense' ? 'attack' : 'defense';
+      for (final st in plan.steps) {
+        for (final it in st) {
+          if (it.team == 'ally') {
+            it.team = 'enemy';
+          } else if (it.team == 'enemy') {
+            it.team = 'ally';
+          }
+        }
+      }
+    });
+    toast(context, plan.side == 'defense' ? 'Now a defense plan' : 'Now an attack plan');
+  }
+
+  /// 13.0: saves this plan, then opens a copy of it to change.
+  void _duplicatePlan() {
+    _save(quiet: true);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final c = plan.copy();
+    final copy = Plan(id: '$now', name: '${plan.name.isEmpty ? (_map?.name ?? 'Plan') : plan.name} (copy)', map: c.map, side: c.side, folder: c.folder, steps: c.steps, created: now, updated: now);
+    Playbook(AppScope.of(context).data).save(copy);
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PlanEditor(plan: copy)));
+    toast(context, 'Copy made. You\'re editing the copy.');
+  }
+
   Future<void> _more() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -869,6 +1096,32 @@ class _PlanEditorState extends State<PlanEditor> {
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text('MORE', style: VText.d(22, weight: FontWeight.w900)),
                   const SizedBox(height: 10),
+                  Text('PLAN', style: VText.m(10)),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          _swapSide();
+                          Navigator.pop(context);
+                        },
+                        icon: const Icon(Icons.swap_horiz),
+                        label: Text(plan.side == 'defense' ? 'MAKE IT ATTACK' : 'MAKE IT DEFENSE'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _duplicatePlan();
+                        },
+                        icon: const Icon(Icons.copy_all_outlined),
+                        label: const Text('DUPLICATE PLAN'),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 14),
                   Text('PLAYBACK SPEED', style: VText.m(10)),
                   const SizedBox(height: 6),
                   SegmentedButton<double>(

@@ -2,6 +2,7 @@
 // wished items marked.
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -99,3 +100,13 @@ Future<Uint8List> buildStoreHistoryPdf({required String title, required String s
   ));
   return doc.save();
 }
+
+/// 13.0: the same, built away from the screen so the app stays smooth.
+Future<Uint8List> buildStoreHistoryPdfInBackground({required String title, required String subtitle, required List<(String, String, String, List<PdfOffer>)> rows}) =>
+    compute(_build, (title, subtitle, [for (final r in rows) (r.$1, r.$2, r.$3, [for (final o in r.$4) (o.name, o.detail, o.wished, o.image, o.wide)])]));
+
+Future<Uint8List> _build((String, String, List<(String, String, String, List<(String, String, bool, Uint8List?, bool)>)>) a) => buildStoreHistoryPdf(
+      title: a.$1,
+      subtitle: a.$2,
+      rows: [for (final r in a.$3) (r.$1, r.$2, r.$3, [for (final o in r.$4) PdfOffer(name: o.$1, detail: o.$2, wished: o.$3, image: o.$4, wide: o.$5)])],
+    );

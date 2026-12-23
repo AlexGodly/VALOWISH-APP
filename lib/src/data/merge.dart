@@ -3,7 +3,7 @@
 import 'json_util.dart';
 
 const Set<String> _membership = {'wishlist', 'owned', 'favorites'};
-const Set<String> _byId = {'history', 'loadouts', 'customLists', 'goals', 'buyingPlans', 'purchases', 'bundleReserve', 'strategy.presets'};
+const Set<String> _byId = {'history', 'loadouts', 'customLists', 'skinCups', 'goals', 'buyingPlans', 'purchases', 'bundleReserve', 'strategy.presets'};
 
 List<String> _mergeMembership(dynamic base, List left, List right) {
   final original = asIds(base).toSet(), a = asIds(left).toSet(), b = asIds(right).toSet();

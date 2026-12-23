@@ -100,16 +100,25 @@ class DamageRange {
 
 class WeaponStats {
   const WeaponStats({required this.id, required this.name, required this.category, required this.cost, required this.icon,
-      required this.fireRate, required this.magazine, required this.reload, required this.equip, required this.penetration, required this.ranges});
+      required this.fireRate, required this.magazine, required this.reload, required this.equip, required this.penetration, required this.ranges,
+      this.firstShot = 0, this.pellets = 1, this.runSpeed = 0, this.altFire = '', this.feature = '', this.killfeed = '', this.shopImage = '',
+      this.adsZoom = 0, this.adsFireRate = 0, this.adsRunSpeed = 0, this.adsBurst = 0, this.adsFirstShot = 0, this.altBurst = 0, this.shopCategory = ''});
   final String id, name, category, icon, penetration;
   final int cost, magazine;
   final double fireRate, reload, equip;
   final List<DamageRange> ranges;
+  // 13.0: every stat valorant-api has.
+  final double firstShot, runSpeed, adsZoom, adsFireRate, adsRunSpeed, adsFirstShot;
+  final int pellets, adsBurst, altBurst;
+  final String altFire, feature, killfeed, shopImage, shopCategory;
 
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'category': category, 'cost': cost, 'icon': icon, 'fireRate': fireRate, 'magazine': magazine,
         'reload': reload, 'equip': equip, 'penetration': penetration,
         'ranges': [for (final r in ranges) [r.from, r.to, r.head, r.body, r.leg]],
+        'firstShot': firstShot, 'pellets': pellets, 'runSpeed': runSpeed, 'altFire': altFire, 'feature': feature, 'killfeed': killfeed,
+        'shopImage': shopImage, 'shopCategory': shopCategory, 'adsZoom': adsZoom, 'adsFireRate': adsFireRate, 'adsRunSpeed': adsRunSpeed,
+        'adsBurst': adsBurst, 'adsFirstShot': adsFirstShot, 'altBurst': altBurst,
       };
   factory WeaponStats.fromJson(Map j) => WeaponStats(
         id: '${j['id']}', name: '${j['name']}', category: '${j['category']}', cost: (j['cost'] as num?)?.toInt() ?? 0, icon: '${j['icon']}',
@@ -119,6 +128,10 @@ class WeaponStats {
           for (final r in (j['ranges'] as List? ?? const []).whereType<List>())
             DamageRange((r[0] as num).toDouble(), (r[1] as num).toDouble(), (r[2] as num).toDouble(), (r[3] as num).toDouble(), (r[4] as num).toDouble()),
         ],
+        firstShot: _d(j['firstShot']), pellets: (j['pellets'] as num?)?.toInt() ?? 1, runSpeed: _d(j['runSpeed']),
+        altFire: '${j['altFire'] ?? ''}', feature: '${j['feature'] ?? ''}', killfeed: '${j['killfeed'] ?? ''}', shopImage: '${j['shopImage'] ?? ''}',
+        shopCategory: '${j['shopCategory'] ?? ''}', adsZoom: _d(j['adsZoom']), adsFireRate: _d(j['adsFireRate']), adsRunSpeed: _d(j['adsRunSpeed']),
+        adsBurst: (j['adsBurst'] as num?)?.toInt() ?? 0, adsFirstShot: _d(j['adsFirstShot']), altBurst: (j['altBurst'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -242,7 +255,7 @@ class DiscoverData extends ChangeNotifier {
 
   Future<void> ensureWeapons() async {
     if (weapons.isNotEmpty || !_loading.add('weapons')) return;
-    final data = await _cached('weapons', 'weapons', (d) => [
+    final data = await _cached('weapons_v2', 'weapons', (d) => [
           for (final x in d.whereType<Map>())
             () {
               final st = (x['weaponStats'] as Map?) ?? const {};
@@ -258,6 +271,20 @@ class DiscoverData extends ChangeNotifier {
                 reload: _d(st['reloadTimeSeconds']),
                 equip: _d(st['equipTimeSeconds']),
                 penetration: '${st['wallPenetration'] ?? ''}'.split('::').last,
+                firstShot: _d(st['firstBulletAccuracy']),
+                pellets: (st['shotgunPelletCount'] as num?)?.toInt() ?? 1,
+                runSpeed: _d(st['runSpeedMultiplier']),
+                altFire: '${st['altFireType'] ?? ''}'.split('::').last,
+                feature: '${st['feature'] ?? ''}'.split('::').last,
+                killfeed: '${x['killStreamIcon'] ?? ''}',
+                shopImage: '${shop['newImage'] ?? ''}',
+                shopCategory: '${shop['categoryText'] ?? ''}',
+                adsZoom: _d((st['adsStats'] as Map?)?['zoomMultiplier']),
+                adsFireRate: _d((st['adsStats'] as Map?)?['fireRate']),
+                adsRunSpeed: _d((st['adsStats'] as Map?)?['runSpeedMultiplier']),
+                adsBurst: ((st['adsStats'] as Map?)?['burstCount'] as num?)?.toInt() ?? 0,
+                adsFirstShot: _d((st['adsStats'] as Map?)?['firstBulletAccuracy']),
+                altBurst: ((st['altShotgunStats'] as Map?)?['shotgunPelletCount'] as num?)?.toInt() ?? ((st['airBurstStats'] as Map?)?['shotgunPelletCount'] as num?)?.toInt() ?? 0,
                 ranges: [
                   for (final r in (st['damageRanges'] as List? ?? const []).whereType<Map>())
                     DamageRange(_d(r['rangeStartMeters']), _d(r['rangeEndMeters']), _d(r['headDamage']), _d(r['bodyDamage']), _d(r['legDamage'])),
