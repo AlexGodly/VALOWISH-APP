@@ -48,8 +48,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('stats', 'STATISTICS', Icons.bar_chart),
         // 11.0.1: the tracker.gg-style stats, next to Statistics.
         ('advanced', 'ADVANCED STATS', Icons.insights),
-        // 12.0: VALORANT's own settings for this Riot account.
-        ('game', 'GAME SETTINGS', Icons.tune),
+        // 13.1: only crosshairs are left of the game settings.
+        ('game', 'CROSSHAIRS', Icons.center_focus_strong_outlined),
         ('matches', 'MATCHES', Icons.sports_esports_outlined),
         ('tools', 'RANK & TOOLS', Icons.military_tech_outlined),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
@@ -69,7 +69,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'game' ? 'Game settings' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'game' ? 'Crosshairs' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;

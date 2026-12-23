@@ -28,9 +28,8 @@ import 'net_image.dart';
 import 'crosshair_library_screen.dart' show openCrosshairLibrary;
 import 'error_codes_screen.dart';
 import 'game_commands_screen.dart';
-import 'skin_cup.dart' show openSkinCups;
+import 'skin_cup.dart' show SkinCupScreen, openSkinCups;
 import 'glossary_screen.dart';
-import 'lineups_screen.dart';
 import 'playbook_screen.dart';
 
 /// Default or Simple look, remembered on the device.
@@ -86,14 +85,14 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _q = TextEditingController();
   String q = '';
-  /// home · overview · esports · lineups · playbook · roulette · glossary · patch
+  /// home · overview · esports · cups · playbook · roulette · glossary · patch
   String tab = 'home';
 
   static const _tabs = [
     ('home', 'Discover', Icons.explore_outlined),
     ('overview', 'Overview', Icons.dashboard_outlined),
     ('esports', 'Esports', Icons.emoji_events_outlined),
-    ('lineups', 'Lineups', Icons.my_location),
+    ('cups', 'World Cup', Icons.emoji_events),
     ('playbook', 'Playbook', Icons.draw_outlined),
     ('roulette', 'Strat Roulette', Icons.casino_outlined),
     ('glossary', 'Glossary', Icons.menu_book_outlined),
@@ -131,7 +130,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           CommandCenter(),
         ]),
       'esports' => const EsportsScreen(embedded: true),
-      'lineups' => const LineupsScreen(embedded: true),
+      'cups' => const SkinCupScreen(embedded: true),
       'playbook' => const PlaybookScreen(embedded: true),
       'roulette' => const StratRoulettePage(embedded: true),
       'glossary' => const GlossaryScreen(embedded: true),
@@ -621,7 +620,6 @@ class _ExtrasRow extends StatelessWidget {
         () => _push(context, const PatchNotesPage()));
     final esports = card(Icons.emoji_events_outlined, 'ESPORTS', 'teams and Champions', VColors.violet, () => openEsports(context));
     final crosshairs = card(Icons.add, 'CROSSHAIRS', 'pro, fun and yours', VColors.green, () => openCrosshairLibrary(context, tab: 'pro'));
-    final lineups = card(Icons.my_location, 'LINEUPS', 'yours and the community\'s', VColors.amber, () => openLineups(context));
     final playbook = card(Icons.draw_outlined, 'PLAYBOOK', 'draw your strats', VColors.green, () => _push(context, const PlaybookScreen()));
     final commands = card(Icons.terminal, 'COMMANDS', '/ff, /remake, /cc and more', VColors.green, () => openGameCommands(context));
     final errors = card(Icons.report_problem_outlined, 'ERROR CODES', 'VAL and VAN fixes', VColors.amber, () => openErrorCodes(context));
@@ -629,7 +627,7 @@ class _ExtrasRow extends StatelessWidget {
     final cups = card(Icons.emoji_events, 'SKIN WORLD CUP', 'pick your favorite skin', VColors.gold, () => openSkinCups(context));
     if (MediaQuery.sizeOf(context).width < 600) {
       return Column(children: [
-        Row(children: [lineups, const SizedBox(width: 10), playbook]),
+        Row(children: [cups, const SizedBox(width: 10), playbook]),
         const SizedBox(height: 10),
         Row(children: [roulette, const SizedBox(width: 10), patch]),
         const SizedBox(height: 10),
@@ -637,15 +635,15 @@ class _ExtrasRow extends StatelessWidget {
         const SizedBox(height: 10),
         Row(children: [glossary, const SizedBox(width: 10), errors]),
         const SizedBox(height: 10),
-        Row(children: [commands, const SizedBox(width: 10), cups]),
+        Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
       ]);
     }
     return Column(children: [
-      Row(children: [lineups, const SizedBox(width: 10), playbook, const SizedBox(width: 10), roulette, const SizedBox(width: 10), glossary]),
+      Row(children: [cups, const SizedBox(width: 10), playbook, const SizedBox(width: 10), roulette, const SizedBox(width: 10), glossary]),
       const SizedBox(height: 10),
       Row(children: [patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs, const SizedBox(width: 10), errors]),
       const SizedBox(height: 10),
-      Row(children: [commands, const SizedBox(width: 10), cups, const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox())]),
+      Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox())]),
     ]);
   }
 }
@@ -1275,9 +1273,7 @@ class AgentPage extends StatelessWidget {
     final riot = s.data.isRiotProfile;
     final owned = riot && s.data.owns(a.itemId);
     return Scaffold(
-      appBar: AppBar(title: Text(a.name.toUpperCase()), actions: [
-        IconButton(tooltip: '${a.name} lineups', icon: const Icon(Icons.my_location), onPressed: () => openLineups(context, agent: a.id)),
-      ]),
+      appBar: AppBar(title: Text(a.name.toUpperCase())),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
         Container(
           height: 300,
@@ -1401,11 +1397,7 @@ class _MapPageState extends State<MapPage> {
         if (m.sites.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: () => openLineups(context, map: m.id), icon: const Icon(Icons.my_location, size: 18), label: const Text('LINEUPS'))),
-              const SizedBox(width: 8),
-              Expanded(child: FilledButton.tonalIcon(onPressed: () => openPlan(context, map: m.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('NEW STRAT'))),
-            ]),
+            child: FilledButton.tonalIcon(onPressed: () => openPlan(context, map: m.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('NEW STRAT')),
           ),
         ClipPath(
           clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),

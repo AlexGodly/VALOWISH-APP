@@ -108,7 +108,9 @@ Future<void> main() async {
   CrashLog.instance.install();
   await CrashLog.instance.init();
   // Decoded artwork stays in memory; keep that bounded on phones with little RAM.
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20;
+  PaintingBinding.instance.imageCache
+    ..maximumSizeBytes = 48 << 20
+    ..maximumSize = 200;
   step(0.08, 'Loading your lists');
   final data = AppData();
   await data.load();

@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/discover_data.dart';
 import '../engine/engine.dart' show fmt;
 import 'discover_screen.dart' show agentColor;
-import 'lineups_screen.dart' show openLineups;
 import 'net_image.dart';
 import 'playbook_screen.dart' show openPlan;
 import 'skin_page.dart';
@@ -401,11 +400,7 @@ class _RandomMapTabState extends State<RandomMapTab> {
           ),
         ),
         const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(onPressed: () => openLineups(context, map: pick!.id), icon: const Icon(Icons.my_location, size: 18), label: const Text('LINEUPS'))),
-          const SizedBox(width: 8),
-          Expanded(child: OutlinedButton.icon(onPressed: () => openPlan(context, map: pick!.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('PLAN A STRAT'))),
-        ]),
+        OutlinedButton.icon(onPressed: () => openPlan(context, map: pick!.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('PLAN A STRAT')),
         const SizedBox(height: 14),
       ],
       _rollButton(pick == null ? 'ROLL A MAP' : 'ROLL AGAIN', pool.isEmpty

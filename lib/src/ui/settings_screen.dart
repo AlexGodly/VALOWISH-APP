@@ -126,9 +126,9 @@ class SettingsScreen extends StatelessWidget {
                   Panel(
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.tune, color: VColors.gold),
-                      title: const Text('Game settings', style: TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: const Text('Sensitivity, crosshairs, key bindings, presets and backups (also in Profile)'),
+                      leading: const Icon(Icons.center_focus_strong_outlined, color: VColors.gold),
+                      title: const Text('Crosshairs', style: TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: const Text('The crosshairs on your Riot account, the library and the editor (also in Profile)'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InGameSettingsScreen())),
                     ),

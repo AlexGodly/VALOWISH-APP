@@ -1,4 +1,3 @@
-import 'lineups_screen.dart' show openLineupStartLink;
 import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import '../config.dart';
@@ -197,7 +196,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted || !kIsWeb) return;
       openCupFromStartLink(context);
       openPlaybookStartLink(context);
-      openLineupStartLink(context);
     });
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;
