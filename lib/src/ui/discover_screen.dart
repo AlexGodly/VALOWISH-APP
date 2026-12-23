@@ -48,6 +48,23 @@ const kWeaponGroupNames = {
   'Sidearm': 'Sidearms', 'SMG': 'SMGs', 'Shotgun': 'Shotguns', 'Rifle': 'Rifles', 'Sniper': 'Snipers', 'Heavy': 'Heavy', 'Melee': 'Melee',
 };
 
+/// 12.0: Discover lists weapons in the same order as Collection's By weapon tab
+/// (by type, then the order the catalog keeps), new weapons at the end of their type.
+List<WeaponStats> weaponsInOrder(BuildContext context, [String? group]) {
+  final names = [for (final n in AppScope.of(context).catalog.weapons) n.toLowerCase()];
+  int rank(WeaponStats w) {
+    final i = names.indexOf(w.name.toLowerCase());
+    return i < 0 ? 9999 : i;
+  }
+  final out = <WeaponStats>[];
+  for (final g in kWeaponGroups) {
+    if (group != null && g != group) continue;
+    out.addAll([...DiscoverData.instance.weapons.where((w) => w.category == g)]..sort((a, b) => rank(a).compareTo(rank(b))));
+  }
+  if (group == null) out.addAll(DiscoverData.instance.weapons.where((w) => !kWeaponGroups.contains(w.category)));
+  return out;
+}
+
 Color agentColor(AgentInfo a, [int i = 0]) => a.colors.isEmpty ? VColors.raised : Color(a.colors[i.clamp(0, a.colors.length - 1)]);
 
 void _push(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -176,7 +193,7 @@ class _SearchResults extends StatelessWidget {
     bool hit(String x) => x.toLowerCase().contains(ql);
     final agents = dd.agents.where((a) => hit(a.name) || hit(a.role)).toList();
     final maps = dd.maps.where((m) => hit(m.name)).toList();
-    final weapons = dd.weapons.where((w) => hit(w.name)).toList();
+    final weapons = weaponsInOrder(context).where((w) => hit(w.name)).toList();
     final skins = s.catalog.kind('skins').where((x) => !x.isDefault && hit(x.name)).take(40).toList();
     final bundles = s.catalog.kind('bundles').where((x) => hit(x.name)).take(20).toList();
     if (agents.isEmpty && maps.isEmpty && weapons.isEmpty && skins.isEmpty && bundles.isEmpty) {
@@ -509,7 +526,7 @@ class _DefaultHome extends StatelessWidget {
           height: h,
           child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: n, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (c, i) => b(i)),
         );
-    final weaponsByGroup = [for (final g in kWeaponGroups) ...dd.weapons.where((w) => w.category == g)];
+    final weaponsByGroup = weaponsInOrder(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SpotlightCard(),
       const SizedBox(height: 14),
@@ -702,7 +719,7 @@ class WeaponsPage extends StatelessWidget {
             for (final g in kWeaponGroups)
               if (dd.weapons.any((w) => w.category == g)) ...[
                 Padding(padding: const EdgeInsets.only(top: 14, bottom: 6), child: Eyebrow(kWeaponGroupNames[g] ?? g)),
-                for (final w in dd.weapons.where((w) => w.category == g))
+                for (final w in weaponsInOrder(context, g))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Panel(

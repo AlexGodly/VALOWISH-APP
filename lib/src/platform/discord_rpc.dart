@@ -321,13 +321,13 @@ class DiscordRpc extends ChangeNotifier {
     } else if (loop == 'PREGAME') {
       phase = 'Agent select';
     } else if (matchFound) {
-      phase = 'Match found · game starting';
+      phase = 'Match found · Game starting';
     } else if (inQueue) {
       phase = 'In queue';
     } else if (custom) {
       phase = 'Setting up a custom game';
     } else {
-      phase = idle ? 'In the lobby · away' : 'In the lobby';
+      phase = idle ? 'In the lobby · Away' : 'In the lobby';
     }
     final key = '$loop|${inQueue ? 'q' : ''}|$custom|$queue|$mapPath';
     if (key != _stateKey) {
