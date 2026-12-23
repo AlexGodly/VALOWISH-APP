@@ -34,6 +34,13 @@ class GameBinding {
   final Map raw;
 }
 
+/// Any setting, as stored ("floatSettings", "EAresFloatSettingName::…", value).
+class GameSetting {
+  GameSetting(this.list, this.name, this.value);
+  final String list, name;
+  final Object? value;
+}
+
 class GameSettings {
   GameSettings._(this.json);
   final Map<String, dynamic> json;
@@ -161,5 +168,52 @@ class GameSettings {
       for (final m in _list(list))
         if (!(m['name'] == action && ((m['bindIndex'] as num?)?.toInt() ?? 0) == slot && '${m['characterName'] ?? ''}' == agent)) m,
     ];
+  }
+
+  // ------------------------------------------------------------------ any setting
+
+  static const _lists = ['boolSettings', 'floatSettings', 'intSettings', 'stringSettings'];
+
+  /// Every setting whose name contains [part] (e.g. "Minimap").
+  List<GameSetting> matching(String part) => [
+        for (final l in _lists)
+          for (final m in _list(l))
+            if ('${m['settingEnum'] ?? ''}'.toLowerCase().contains(part.toLowerCase())) GameSetting(l, '${m['settingEnum']}', m['value']),
+      ];
+
+  void setSetting(String list, String name, Object value) => _put(list, name, value);
+
+  // ------------------------------------------------------------------ presets
+
+  /// The chosen parts (crosshairs, sensitivity, keys, minimap), small enough to keep in your account.
+  Map<String, dynamic> extract(Set<String> parts) => {
+        if (parts.contains('crosshairs')) 'crosshairs': _get('stringSettings', _kCrosshairs),
+        if (parts.contains('sensitivity'))
+          'sensitivity': {'sens': sensitivity, 'ads': adsMultiplier, 'zoom': scopedMultiplier, 'invert': invertMouse},
+        if (parts.contains('keys')) 'keys': {'actionMappings': json['actionMappings'] ?? [], 'axisMappings': json['axisMappings'] ?? []},
+        if (parts.contains('minimap')) 'minimap': [for (final g in matching('Minimap')) {'list': g.list, 'name': g.name, 'value': g.value}],
+      };
+
+  /// Puts saved parts back (only the parts the preset has).
+  void merge(Map parts) {
+    if (parts['crosshairs'] is String) _put('stringSettings', _kCrosshairs, parts['crosshairs'] as String);
+    final sens = parts['sensitivity'];
+    if (sens is Map) {
+      if (sens['sens'] is num) sensitivity = (sens['sens'] as num).toDouble();
+      if (sens['ads'] is num) adsMultiplier = (sens['ads'] as num).toDouble();
+      if (sens['zoom'] is num) scopedMultiplier = (sens['zoom'] as num).toDouble();
+      if (sens['invert'] is bool) invertMouse = sens['invert'] as bool;
+    }
+    final keys = parts['keys'];
+    if (keys is Map) {
+      if (keys['actionMappings'] is List) json['actionMappings'] = keys['actionMappings'];
+      if (keys['axisMappings'] is List) json['axisMappings'] = keys['axisMappings'];
+    }
+    final mm = parts['minimap'];
+    if (mm is List) {
+      for (final m in mm.whereType<Map>()) {
+        if (m['value'] != null) _put('${m['list']}', '${m['name']}', m['value'] as Object);
+      }
+    }
   }
 }
