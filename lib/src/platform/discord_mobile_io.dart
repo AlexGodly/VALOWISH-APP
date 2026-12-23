@@ -569,7 +569,7 @@ class DiscordMobile extends ChangeNotifier {
       } else {
         // Android's background service publishes: it signs in with the saved link.
         _linking = false;
-        status = 'Linked · starting in the background…';
+        status = 'Linked · Starting in the background…';
         super.notifyListeners();
         onLinked?.call();
         watchService();
@@ -688,13 +688,13 @@ class DiscordMobile extends ChangeNotifier {
       _lastSig = sig;
       if (pcShows) {
         _sdk!.clearPresence(_client);
-        status = 'Connected · your PC is showing your status';
+        status = 'Connected · Your PC is showing your status';
         notifyListeners();
         return;
       }
       if (a == null) {
         _sdk!.clearPresence(_client);
-        status = 'Connected · nothing to show';
+        status = 'Connected · Nothing to show';
         notifyListeners();
         return;
       }
