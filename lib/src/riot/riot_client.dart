@@ -846,8 +846,9 @@ extension RiotGameData on RiotClient {
     );
   }
 
-  Future<List<String>> matchIds(RiotAccount a, {int count = 12, int start = 0}) async {
-    final j = await _get(a, '${a.pd}/match-history/v1/history/${a.puuid}?startIndex=$start&endIndex=${start + count}', 'your match history');
+  Future<List<String>> matchIds(RiotAccount a, {int count = 12, int start = 0, String queue = ''}) async {
+    final q = queue.isEmpty ? '' : '&queue=$queue';
+    final j = await _get(a, '${a.pd}/match-history/v1/history/${a.puuid}?startIndex=$start&endIndex=${start + count}$q', 'your match history');
     return [for (final h in (j['History'] as List? ?? const []).whereType<Map>()) '${h['MatchID']}'];
   }
 

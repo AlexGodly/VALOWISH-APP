@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// VALOWISH's own tab icons: sharp, angular shapes in VALORANT's style,
 /// drawn on a 24×24 grid. [active] fills them.
-enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot, live, discover, social }
+enum VGlyph { store, battlepass, collection, plan, profile, settings, history, rules, riot, live, discover, social, stats, find }
 
 class VIcon extends StatelessWidget {
   const VIcon(this.glyph, {super.key, this.size = 24, this.color, this.active = false});
@@ -126,6 +126,22 @@ class _GlyphPainter extends CustomPainter {
         final body = poly([1.5, 21.5, 3, 15.5, 15, 15.5, 16.5, 21.5]);
         if (active) canvas.drawPath(body, soft);
         canvas.drawPath(body, stroke);
+      case VGlyph.stats:
+        // Three cut-top bars rising, the tallest filled when active.
+        canvas.drawPath(poly([3, 21, 3, 14, 6, 13, 7.5, 13, 7.5, 21]), stroke);
+        canvas.drawPath(poly([10, 21, 10, 9, 13, 8, 14.5, 8, 14.5, 21]), stroke);
+        final tall = poly([17, 21, 17, 4, 20, 3, 21.5, 3, 21.5, 21]);
+        if (active) canvas.drawPath(tall, fill);
+        canvas.drawPath(tall, stroke);
+        canvas.drawLine(const Offset(1.5, 21.5), const Offset(22.5, 21.5), stroke);
+      case VGlyph.find:
+        // A magnifier with a cut-corner lens and a person inside.
+        final lens = poly([5, 3, 14, 3, 17, 6, 17, 15, 14, 17, 3, 17, 3, 5]);
+        if (active) canvas.drawPath(lens, soft);
+        canvas.drawPath(lens, stroke);
+        canvas.drawCircle(const Offset(10, 8.5), 2, active ? fill : stroke);
+        canvas.drawPath(poly([6.5, 14, 7.5, 11.5, 12.5, 11.5, 13.5, 14]), stroke);
+        canvas.drawLine(const Offset(16.5, 16.5), const Offset(21.5, 21.5), stroke..strokeWidth = stroke.strokeWidth * 1.4);
       case VGlyph.discover:
         // Compass: a diamond frame with a needle.
         canvas.drawPath(poly([12, 2.5, 21.5, 12, 12, 21.5, 2.5, 12]), stroke);

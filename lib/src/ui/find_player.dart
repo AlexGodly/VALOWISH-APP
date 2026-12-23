@@ -15,7 +15,9 @@ import 'widgets.dart';
 Future<void> showFindPlayer(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FindPlayerScreen()));
 
 class FindPlayerScreen extends StatefulWidget {
-  const FindPlayerScreen({super.key});
+  const FindPlayerScreen({super.key, this.embedded = false});
+  /// 11.0: shown as its own tab (no app bar of its own).
+  final bool embedded;
   @override
   State<FindPlayerScreen> createState() => _FindPlayerScreenState();
 }
@@ -85,12 +87,11 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text('FIND A PLAYER', style: VText.d(22, weight: FontWeight.w900))),
-      body: Center(
+    final body = Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(padding: const EdgeInsets.all(16), children: [
+          child: ListView(padding: EdgeInsets.fromLTRB(16, widget.embedded ? 8 : 16, 16, widget.embedded ? 120 : 16), children: [
+            if (widget.embedded) const ScreenTitle('FIND A PLAYER', eyebrow: 'ANY RIOT ID'),
             if (s.riot.accounts.isEmpty)
               const RiotNeeded(title: 'Find a player', why: 'Players are looked up through your Riot account.')
             else ...[
@@ -105,7 +106,7 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
                     Expanded(
                       child: TextField(
                         controller: _c,
-                        autofocus: true,
+                        autofocus: !widget.embedded,
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) => busy ? null : _search(),
                         decoration: const InputDecoration(prefixIcon: Icon(Icons.person_search), hintText: 'Name#TAG', isDense: true),
@@ -155,7 +156,11 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
             ],
           ]),
         ),
-      ),
+      );
+    if (widget.embedded) return body;
+    return Scaffold(
+      appBar: AppBar(title: Text('FIND A PLAYER', style: VText.d(22, weight: FontWeight.w900))),
+      body: body,
     );
   }
 }

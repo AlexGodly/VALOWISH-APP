@@ -31,6 +31,8 @@ import 'social_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
+import 'stats_screen.dart';
+import 'find_player.dart' show FindPlayerScreen;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'welcome_screen.dart';
@@ -152,9 +154,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     (VGlyph.discover, 'Discover'),
     (VGlyph.plan, 'Plan'),
     (VGlyph.profile, 'Profile'),
+    (VGlyph.stats, 'Stats'),
     (VGlyph.social, 'Social'),
+    (VGlyph.find, 'Find'),
   ];
-  List<Widget> get _pages => [const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(), const PlanScreen(), const ProfileScreen(), SocialScreen(visible: index == 7)];
+  List<Widget> get _pages => [
+        const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(),
+        const PlanScreen(), const ProfileScreen(), StatsScreen(visible: index == 7), SocialScreen(visible: index == 8), const FindPlayerScreen(embedded: true),
+      ];
 
   void _go(int i) {
     CrashLog.instance.setScreen(_tabs[i].$2);
@@ -383,10 +390,33 @@ class _Dock extends StatelessWidget {
           ),
           child: SizedBox(
             height: 64,
-            child: Row(children: [
-              for (var i = 0; i < tabs.length; i++)
-                Expanded(child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i))),
-            ]),
+            // 11.0: ten tabs: on narrow phones the dock scrolls sideways and keeps
+            // the open tab in view.
+            child: LayoutBuilder(builder: (context, box) {
+              if (box.maxWidth / tabs.length >= 52) {
+                return Row(children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    Expanded(child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i))),
+                ]);
+              }
+              final key = GlobalKey();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final c = key.currentContext;
+                if (c != null) Scrollable.ensureVisible(c, alignment: 0.5, duration: const Duration(milliseconds: 250));
+              });
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    SizedBox(
+                      key: i == index ? key : null,
+                      width: 58,
+                      child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i)),
+                    ),
+                ]),
+              );
+            }),
           ),
         ),
       ),
@@ -446,12 +476,18 @@ class _Rail extends StatelessWidget {
         child: Column(children: [
           const SizedBox(height: 18),
           Image.asset('assets/branding/valowish-mark-256.png', height: 30),
-          const SizedBox(height: 26),
-          for (var i = 0; i < tabs.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: SizedBox(height: 56, child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i))),
+          const SizedBox(height: 22),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(children: [
+                for (var i = 0; i < tabs.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: SizedBox(height: 54, child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i))),
+                  ),
+              ]),
             ),
+          ),
         ]),
       ),
     );
