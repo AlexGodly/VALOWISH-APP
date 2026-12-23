@@ -9,6 +9,7 @@ import '../engine/engine.dart' as eng;
 import '../data/catalog.dart' show Weapon;
 import 'cosmetics.dart' show WeaponPick;
 import 'skin_sheets.dart';
+import 'collection_actions.dart' show pickItems;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -627,12 +628,15 @@ Widget _phaseCard(BuildContext context, AppScope s, Map x, int i, int n, eng.Pha
             avatar: const Icon(Icons.add, size: 16),
             label: const Text('ADD SKIN', style: TextStyle(fontSize: 11)),
             onPressed: () async {
-              final id = await pickSkin(context, title: 'ADD TO ${(x['name'] as String).toUpperCase()}');
-              if (id == null) return;
+              final ph0 = x['skins'] as List? ?? const [];
+              final picked = await pickItems(context, title: 'ADD TO ${(x['name'] as String).toUpperCase()}', kinds: const ['skins'], already: {for (final v in ph0) '$v'});
+              if (picked == null || picked.isEmpty) return;
               d.editPreset((p) {
                 final ph = (p['phases']['list'] as List)[i] as Map;
                 final l = (ph['skins'] as List).cast<String>().toList();
-                if (!l.contains(id)) l.add(id);
+                for (final id in picked) {
+                  if (!l.contains(id)) l.add(id);
+                }
                 ph['skins'] = l;
               });
             },

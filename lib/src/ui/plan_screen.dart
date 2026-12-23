@@ -1792,9 +1792,14 @@ class _SimulatorTab extends StatelessWidget {
           const Spacer(),
           FilledButton.icon(
             onPressed: () async {
-              final id = await pickSkin(context, title: 'ADD TO ${p['name']}'.toUpperCase());
-              if (id == null || items.contains(id)) return;
-              savePlans([for (final x in plans) x['id'] == p['id'] ? {...x, 'items': [...items, id]} : x], 'Added to plan');
+              // 12.0: the same picker as lists and tier lists (types, owned/wishlist,
+              // weapons, sort & filter), and several at once.
+              final picked = await pickItems(context,
+                  title: 'ADD TO ${p['name']}'.toUpperCase(), kinds: const ['skins', 'bundles', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex'], already: items.toSet());
+              if (picked == null || picked.isEmpty) return;
+              final add = [for (final id in picked) if (!items.contains(id)) id];
+              if (add.isEmpty) return;
+              savePlans([for (final x in plans) x['id'] == p['id'] ? {...x, 'items': [...items, ...add]} : x], add.length == 1 ? 'Added to plan' : 'Added ${add.length} to plan');
             },
             icon: const Icon(Icons.add),
             label: const Text('ADD'),
