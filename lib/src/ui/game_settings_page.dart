@@ -138,7 +138,11 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
                     : Column(children: [
                         Muted(store.errorOf(a.puuid) ?? 'Loading your settings…'),
                         const SizedBox(height: 10),
-                        OutlinedButton.icon(onPressed: () => _load(fresh: true), icon: const Icon(Icons.refresh), label: const Text('TRY AGAIN')),
+                        Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+                          OutlinedButton.icon(onPressed: () => _load(fresh: true), icon: const Icon(Icons.refresh), label: const Text('TRY AGAIN')),
+                          // 13.0: the library and editor don't need Riot's settings.
+                          FilledButton.tonalIcon(onPressed: () => openCrosshairLibrary(context), icon: const Icon(Icons.add), label: const Text('CROSSHAIR LIBRARY')),
+                        ]),
                       ]),
               ),
             )
