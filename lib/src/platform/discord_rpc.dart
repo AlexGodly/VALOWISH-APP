@@ -30,8 +30,8 @@ const kDiscordValorantApp = '1585026767326941316';
 /// VALORANT's own Discord application (the one Discord detects the game as).
 const kDiscordOfficialValorant = '700136079562375258';
 const _kValowishLogo = 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png';
-/// 11.0.1: VALORANT's official logo, the one Discord itself uses for the game, at full size.
-const _kValorantEmblem = 'https://cdn.discordapp.com/app-icons/700136079562375258/e55fc8259df1548328f977d302779ab7.png?size=1024';
+/// 11.0.2: VALORANT's official mark at 1024 px on a dark VALOWISH tile (hosted on the website).
+const _kValorantEmblem = 'https://alexgodly.github.io/VALOWISH/assets/discord/valorant.png?v=1';
 const _kSite = 'https://alexgodly.github.io/VALOWISH/';
 
 class DiscordPrefs {
