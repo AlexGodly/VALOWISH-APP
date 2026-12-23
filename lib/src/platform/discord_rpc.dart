@@ -261,7 +261,10 @@ class DiscordRpc extends ChangeNotifier {
       final app = supported && DiscordPrefs.get(p, DiscordPrefs.kReplace) && !_officialRefused ? kDiscordOfficialValorant : kDiscordValorantApp;
       return (app, await _game(self, p));
     }
-    return (kDiscordValowishApp, ChatWatch.instance.appVisible && DiscordPrefs.get(p, DiscordPrefs.kApp) ? _app(p) : null);
+    // 11.0.1: computers show it whenever VALOWISH runs (another window in front, or the
+    // tray, still counts); phones while VALOWISH is on screen.
+    final using = supported || ChatWatch.instance.appVisible;
+    return (kDiscordValowishApp, using && DiscordPrefs.get(p, DiscordPrefs.kApp) ? _app(p) : null);
   }
 
   Future<void> update() async {

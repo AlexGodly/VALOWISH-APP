@@ -10,3 +10,4 @@
 - PC: VALOWISH's status is tied to the VALORANT game itself, and sent again every 15 seconds, so VALORANT's plain status no longer keeps replacing it.
 - Where you are is now the first line: In the lobby (or away), In queue with a queue timer, Match found · game starting, Agent select, In a match with the score, or Setting up a custom game. The mode, map and your rank or agent are on the second line.
 - In the lobby the big picture is VALORANT's official logo, in full size.
+- PC: Discord status is on by default and "Playing VALOWISH" now shows whenever VALOWISH runs on your computer, also behind other windows or in the tray. It used to disappear as soon as you clicked another window.

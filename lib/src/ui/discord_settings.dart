@@ -110,7 +110,9 @@ class _DiscordSettingsState extends State<DiscordSettings> {
               InfoSwitch(
                 icon: Icons.apps,
                 title: '"Playing VALOWISH" while you use the app',
-                info: 'When VALORANT isn\'t open: "Playing VALOWISH" with the page you\'re on. Hidden while VALOWISH is in the background.',
+                info: pc
+                    ? 'When VALORANT isn\'t open: "Playing VALOWISH" with the page you\'re on, whenever VALOWISH runs on this computer (also behind other windows or in the tray).'
+                    : 'When VALORANT isn\'t open: "Playing VALOWISH" with the page you\'re on, while VALOWISH is on screen.',
                 value: on(DiscordPrefs.kApp),
                 onChanged: (v) => _set(DiscordPrefs.kApp, v),
               ),
