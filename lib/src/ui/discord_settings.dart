@@ -141,7 +141,7 @@ class _DiscordSettingsState extends State<DiscordSettings> {
               InfoSwitch(
                 icon: Icons.groups_outlined,
                 title: 'Party size',
-                info: '"Party 2/5" next to where you are, on one line. Hidden when you play alone.',
+                info: 'Your party size, like "(2 of 5)", right after where you are.',
                 value: on(DiscordPrefs.kParty),
                 onChanged: (v) => _set(DiscordPrefs.kParty, v),
               ),

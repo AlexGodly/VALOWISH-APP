@@ -114,8 +114,7 @@ class MyGearScreen extends StatefulWidget {
   State<MyGearScreen> createState() => _MyGearScreenState();
 }
 
-/// Shuffle runs once per launch, when My Gear first opens.
-bool _shuffledThisLaunch = false;
+/// Your game stars are brought in once per launch, when My Gear first opens.
 bool _favSynced = false;
 
 class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderStateMixin {
@@ -201,11 +200,6 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       if (!_favSynced) {
         _favSynced = true;
         unawaited(syncGearFavorites(s));
-      }
-      if (!_shuffledThisLaunch && _shuffleOn(s).isNotEmpty) {
-        _shuffledThisLaunch = true;
-        busy = false;
-        await _shuffle(s, quiet: true);
       }
     } on RiotException catch (e) {
       if (mounted) setState(() => error = e.message);
@@ -350,7 +344,6 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
           Clipboard.setData(ClipboardData(text: const JsonEncoder.withIndent('  ').convert(lo)));
           toast(context, 'Loadout data copied');
         }),
-        _icon(Icons.shuffle, 'Shuffle favorites now (weapons with ⇄ on)', () => _shuffle(s)),
         _icon(Icons.casino_outlined, 'Random mix', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GearRandomizer(mix: true, start: virtualToItems(s, lo, const {}))))),
         _icon(Icons.bookmark_add_outlined, 'Save as preset', () => _savePreset(context, s, lo)),
         _icon(Icons.dashboard_customize_outlined, 'Save as loadout', () {
@@ -510,56 +503,12 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     });
   }
 
-  // ---------------------------------------------------------------- shuffle favorites
+  // ---------------------------------------------------------------- random favorite
 
-  /// Weapons (ids) set to shuffle between your favorite skins, like in VALORANT.
-  Set<String> _shuffleOn(AppScope s) => {for (final x in asList(asMap(s.data.db['preferences'])['gearShuffle'])) '$x'.toLowerCase()};
-
-  void _toggleShuffle(AppScope s, Weapon w) {
-    final on = _shuffleOn(s);
-    final id = w.id.toLowerCase();
-    on.contains(id) ? on.remove(id) : on.add(id);
-    s.data.db['preferences'] = {...asMap(s.data.db['preferences']), 'gearShuffle': on.toList()};
-    s.data.save();
-    final favs = s.data.favorites.where((f) => s.catalog.item(f).weapon == w.name).length;
-    toast(context, on.contains(id)
-        ? 'Shuffle on for ${w.name}: a random favorite each time you open My Gear${favs < 2 ? ' (favorite at least 2 ${w.name} skins)' : ''}'
-        : 'Shuffle off for ${w.name}');
-    setState(() {});
-  }
-
-  /// Puts a random favorite (owned) on every weapon with shuffle on.
-  Future<void> _shuffle(AppScope s, {bool quiet = false}) async {
-    final on = _shuffleOn(s);
-    if (on.isEmpty) {
-      if (!quiet) toast(context, 'Turn on shuffle (⇄) on the weapons you want to shuffle');
-      return;
-    }
-    final byId = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w};
-    final up = s.riot.ownedUpgrades;
-    await _apply('Shuffle', (lo) {
-      for (final g in (lo['Guns'] as List).whereType<Map>()) {
-        final w = byId['${g['ID']}'.toLowerCase()];
-        if (w == null || !on.contains(w.id.toLowerCase())) continue;
-        // The game's own Random favorite is on: VALORANT picks each match.
-        if (g.entries.any((e) => '${e.key}'.toLowerCase().contains('random') && e.value == true)) continue;
-        final pool = [
-          for (final f in s.data.favorites)
-            if (s.catalog.item(f) case final it when it.weapon == w.name && s.data.owns(it.id) && it.levels.isNotEmpty && it.id.toLowerCase() != '${g['SkinID']}'.toLowerCase()) it,
-        ];
-        final it = pickOne(pool);
-        if (it == null) continue;
-        g['SkinID'] = it.id;
-        g['SkinLevelID'] = [for (final (i, l) in it.levels.indexed) if (i == 0 || up.contains(l.toLowerCase())) l].last;
-        g['ChromaID'] = randomChroma(s, it) ?? (it.chromas.isEmpty ? '' : it.chromas.first.id);
-      }
-    });
-  }
-
-  /// 11.0.2: VALORANT's own "Random favorite" field in the loadout, when the account's
-  /// loadout has one: a key with "random" in its name on each gun. Then VALOWISH
-  /// switches the game's own Random favorite (the game picks each match) instead of
-  /// picking a skin itself.
+  /// 11.2: Random favorite is VALORANT's own setting, read from and written to your
+  /// loadout: VALOWISH shows what the game has and never swaps skins itself.
+  /// The setting is a field with "random" in its name on each gun (or a list of
+  /// guns at the top of the loadout).
   String? _gameRandomKey(Map? lo) {
     for (final g in asList(lo?['Guns']).whereType<Map>()) {
       for (final k in g.keys) {
@@ -569,21 +518,54 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     return null;
   }
 
-  /// Turns the game's own Random favorite on or off for [weaponIds]. False when the
-  /// loadout has no such field (VALOWISH then picks from your favorites itself).
+  String? _gameRandomList(Map? lo) {
+    for (final k in (lo ?? const {}).keys) {
+      if ('$k'.toLowerCase().contains('random') && lo![k] is List) return '$k';
+    }
+    return null;
+  }
+
+  /// Guns (ids) with VALORANT's Random favorite on, as the game has them.
+  Set<String> _shuffleOn(AppScope s) {
+    final lo = loadout;
+    if (lo == null || _lo) return const {};
+    final list = _gameRandomList(lo);
+    if (list != null) return {for (final x in asList(lo[list])) '$x'.toLowerCase()};
+    final key = _gameRandomKey(lo);
+    if (key == null) return const {};
+    return {
+      for (final g in asList(lo['Guns']).whereType<Map>())
+        if (g[key] == true) '${g['ID']}'.toLowerCase(),
+    };
+  }
+
+  /// Switches VALORANT's Random favorite for [weaponIds]. False when your loadout
+  /// doesn't show VALOWISH that setting yet.
   Future<bool> _setGameRandom(Set<String> weaponIds, bool on) async {
-    final key = _gameRandomKey(loadout);
-    if (key == null || _lo) return false;
+    final key = _gameRandomKey(loadout), list = _gameRandomList(loadout);
+    if ((key == null && list == null) || _lo) return false;
     await _apply(on ? 'Random favorite' : 'Random favorite off', (lo) {
+      if (list != null) {
+        final cur = {for (final x in asList(lo[list])) '$x'};
+        for (final id in weaponIds) {
+          final match = asList(lo['Guns']).whereType<Map>().map((g) => '${g['ID']}').firstWhere((x) => x.toLowerCase() == id, orElse: () => id);
+          on ? cur.add(match) : cur.removeWhere((x) => x.toLowerCase() == id);
+        }
+        lo[list] = cur.toList();
+        return;
+      }
       for (final g in (lo['Guns'] as List).whereType<Map>()) {
-        if (weaponIds.contains('${g['ID']}'.toLowerCase())) g[key] = on;
+        if (weaponIds.contains('${g['ID']}'.toLowerCase())) g[key!] = on;
       }
     });
     return true;
   }
 
-  /// 11.0.2: Random favorite on every gun that has a starred skin you own (all off
-  /// if they're all on already).
+  void _noGameRandom() => toast(context,
+      'Your loadout doesn\'t show VALOWISH the Random favorite setting yet. Turn on Random favorite for any gun in VALORANT once (Collection → a gun → the shuffle tile): then VALOWISH shows it and can switch it on every gun.');
+
+  /// Random favorite on every gun that has a starred skin you own, in VALORANT
+  /// (all off if they're all on already).
   Future<void> _randomAll2(AppScope s) async {
     final can = {
       for (final w in s.catalog.weaponList)
@@ -593,43 +575,21 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       toast(context, 'Star (★) some skins first: tap a gun, then the star on the skins you like');
       return;
     }
-    final on = _shuffleOn(s);
-    final allOn = can.every(on.contains);
-    final next = allOn ? <String>{} : {...on, ...can};
-    s.data.db['preferences'] = {...asMap(s.data.db['preferences']), 'gearShuffle': next.toList()};
-    s.data.save();
-    setState(() {});
-    if (await _setGameRandom(can, !allOn)) {
-      if (mounted) toast(context, allOn ? 'Random favorite off on every gun, in VALORANT too' : 'VALORANT\'s Random favorite is on for ${can.length} gun${can.length == 1 ? '' : 's'}: the game picks from your favorites each match');
-      return;
-    }
-    if (allOn) {
-      toast(context, 'Random favorite off on every gun');
-      return;
-    }
-    toast(context, 'Random favorite on for ${can.length} gun${can.length == 1 ? '' : 's'}: VALOWISH picks a favorite each time you open My Gear (your account has no Random favorite setting VALOWISH can switch)');
-    await _shuffle(s, quiet: true);
+    final allOn = can.every(_shuffleOn(s).contains);
+    if (!await _setGameRandom(can, !allOn)) return _noGameRandom();
+    if (mounted) toast(context, allOn ? 'Random favorite off on every gun' : 'Random favorite on for ${can.length} gun${can.length == 1 ? '' : 's'}: VALORANT picks from your favorites each match');
   }
 
-  /// The Random favorite tile: turns shuffle on for the weapon (off if it was
-  /// on) and equips a random starred skin right away.
+  /// The Random favorite tile and ⇄: switches VALORANT's own Random favorite for the gun.
   Future<void> _randomFavorite(AppScope s, Weapon w) async {
-    final on = _shuffleOn(s);
     final id = w.id.toLowerCase();
-    if (on.contains(id)) {
-      _toggleShuffle(s, w);
-      await _setGameRandom({id}, false);
-      return;
-    }
-    final favs = s.data.favorites.where((f) => s.catalog.item(f).weapon == w.name && s.data.owns(f)).length;
-    if (favs == 0) {
+    final on = _shuffleOn(s).contains(id);
+    if (!on && !s.data.favorites.any((f) => s.catalog.item(f).weapon == w.name && s.data.owns(f))) {
       toast(context, 'Star (★) at least one ${w.name} skin first');
       return;
     }
-    _toggleShuffle(s, w);
-    // The game's own Random favorite when the account has it; else VALOWISH picks.
-    if (await _setGameRandom({id}, true)) return;
-    await _shuffle(s, quiet: true);
+    if (!await _setGameRandom({id}, !on)) return _noGameRandom();
+    if (mounted) toast(context, on ? 'Random favorite off for ${w.name}' : 'Random favorite on for ${w.name}: VALORANT picks from your favorites each match');
   }
 
   /// Tap the buddy on a weapon card: pick another (your own copies on your account).
@@ -1987,7 +1947,7 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                   onTap: widget.onShuffle,
                   leading: Icon(Icons.shuffle, size: 28, color: widget.shuffleOn ? VColors.red : VColors.text),
                   title: Text('RANDOM FAVORITE SKIN', style: VText.d(16, weight: FontWeight.w900)),
-                  subtitle: Text('${skins.where((x) => s.data.favorites.contains(x.id)).length} ★ · a random favorite each time${widget.shuffleOn ? ' · ON' : ''}',
+                  subtitle: Text('${skins.where((x) => s.data.favorites.contains(x.id)).length} ★ · VALORANT picks one each match${widget.shuffleOn ? ' · ON' : ''}',
                       style: VText.b(11, color: widget.shuffleOn ? VColors.red : VColors.muted)),
                   trailing: widget.shuffleOn ? const Icon(Icons.check_circle, color: VColors.red) : const Icon(Icons.chevron_right),
                 ),
