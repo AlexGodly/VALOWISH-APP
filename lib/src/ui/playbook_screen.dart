@@ -30,7 +30,8 @@ Future<void> openPlan(BuildContext context, {Plan? plan, String map = '', String
 /// Standard maps first (the ones with sites), then the rest.
 List<MapInfo> planMaps() {
   final all = DiscoverData.instance.maps.where((m) => m.minimap.isNotEmpty).toList();
-  return [...all.where((m) => m.sites.isNotEmpty)..sort((a, b) => a.name.compareTo(b.name)), ...all.where((m) => m.sites.isEmpty)];
+  final std = all.where((m) => m.sites.isNotEmpty).toList()..sort((a, b) => a.name.compareTo(b.name));
+  return [...std, ...all.where((m) => m.sites.isEmpty)];
 }
 
 // ---------------------------------------------------------------- list
