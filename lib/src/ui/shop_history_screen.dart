@@ -2,12 +2,14 @@
 // Wish records, with store, source, wishes-only and search filters, jump to a
 // date and export as PDF.
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import '../data/json_util.dart';
 
 import '../data/catalog.dart';
 import '../data/shop_history.dart';
 import '../platform/history_pdf.dart';
+import '../platform/pdf_pictures.dart';
 import 'bundle_page.dart' show BundlePage, bundleContents;
 import 'cosmetics.dart';
 import 'net_image.dart';
@@ -200,10 +202,10 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
           }
         }
         final actions = [
-          IconButton(tooltip: 'Jump to today', icon: const Icon(Icons.today), onPressed: () => _jump(DateTime.now().toUtc())),
+          IconButton(tooltip: 'Jump to today', icon: const Icon(Icons.my_location), onPressed: () => _jump(DateTime.now().toUtc())),
           IconButton(
             tooltip: 'Go to a date',
-            icon: const Icon(Icons.event),
+            icon: const Icon(Icons.edit_calendar_outlined),
             onPressed: () async {
               final all = a == null ? const <ShopDay>[] : ShopHistory.instance.days(a.puuid);
               final now = DateTime.now();
@@ -711,7 +713,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
               title: Text(label, style: VText.b(13, weight: FontWeight.w700)),
               subtitle: Text(shown(k, auto), style: VText.m(10)),
               trailing: Wrap(children: [
-                IconButton(tooltip: 'Pick a date', icon: const Icon(Icons.event, size: 20), onPressed: () => pick(k, auto)),
+                IconButton(tooltip: 'Pick a date', icon: const Icon(Icons.edit_calendar_outlined, size: 20), onPressed: () => pick(k, auto)),
                 if (k != 'wished') IconButton(tooltip: 'Not yet', icon: const Icon(Icons.block, size: 20), onPressed: () => set(() => e[k] = '')),
                 IconButton(tooltip: 'Automatic', icon: const Icon(Icons.auto_mode, size: 20), onPressed: () => set(() => e.remove(k))),
               ]),
@@ -780,13 +782,45 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
       final wish = {...s.data.wishlist, ...s.data.priority};
       final days = ShopHistory.instance.days(puuid).where((d) => _keep(s, d, wish)).toList();
       final what = switch (tab) { 'night' => 'Night Market', 'accessories' => 'Accessories', 'bundles' => 'Bundles', 'all' => 'Every store', _ => 'Daily Store' };
+      if (context.mounted) toast(context, 'Getting the pictures for the PDF…');
+      final pics = <String, Uint8List?>{};
+      Future<Uint8List?> picFor(String id) async {
+        if (pics.containsKey(id)) return pics[id];
+        final it = s.catalog.item(id);
+        final url = it.kind.contains('bundle') ? (it.hero.isNotEmpty ? it.hero : it.icon) : (it.icon.isNotEmpty ? it.icon : it.hero);
+        return pics[id] = url.isEmpty ? null : await pdfPicture(url);
+      }
+      String section(ShopDay d, String id) => d.night.contains(id)
+          ? 'Night Market'
+          : d.accessories.contains(id)
+              ? 'Accessories'
+              : d.bundles.contains(id)
+                  ? 'Bundles'
+                  : 'Daily Store';
+      final rows = <(String, String, String, List<PdfOffer>)>[];
+      for (final d in days) {
+        final how = d.how == 'auto' ? 'Recorded automatically' : d.how == 'restored' ? 'Restored from purchases' : 'Recorded in the app';
+        final groups = <String, List<String>>{};
+        for (final id in _ids(d)) {
+          groups.putIfAbsent(section(d, id), () => []).add(id);
+        }
+        for (final g in groups.entries) {
+          rows.add((niceDay(d.date), how, g.key, [
+            for (final id in g.value)
+              PdfOffer(
+                name: s.catalog.item(id).known ? s.catalog.item(id).name : 'Unknown item',
+                detail: s.catalog.item(id).edition,
+                wished: wish.contains(id),
+                image: await picFor(id),
+                wide: g.key == 'Bundles',
+              ),
+          ]));
+        }
+      }
       final bytes = await buildStoreHistoryPdf(
         title: 'VALOWISH · Store History · $what',
         subtitle: '$riotId · ${days.length} day${days.length == 1 ? '' : 's'}${wishesOnly ? ' · wishes only' : ''}${query.isEmpty ? '' : ' · "$query"'}',
-        rows: [
-          for (final d in days)
-            (niceDay(d.date), d.how == 'auto' ? 'Automatic' : d.how == 'restored' ? 'Restored' : 'In the app', [for (final id in _ids(d)) (s.catalog.item(id).known ? s.catalog.item(id).name : 'Unknown item', wish.contains(id))]),
-        ],
+        rows: rows,
       );
       final msg = await saveOrSharePdf(bytes, 'VALOWISH-store-history-${utcDay(DateTime.now())}');
       if (context.mounted) toast(context, msg);

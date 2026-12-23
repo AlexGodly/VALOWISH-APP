@@ -109,6 +109,17 @@ class LiveBoard extends ChangeNotifier {
     }
   }
 
+  /// 11.0: stops listening for the add-on on this PC (Use the add-on is off).
+  Future<void> stopLocal() async {
+    final sv = _server;
+    _server = null;
+    addonSeen = null;
+    try {
+      await sv?.close(force: true);
+    } catch (_) {}
+    notifyListeners();
+  }
+
   Future<void> _handle(HttpRequest r) async {
     final res = r.response;
     res.headers

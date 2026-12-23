@@ -21,7 +21,7 @@ import 'alerts_screen.dart';
 import 'profiles.dart';
 import 'discord_settings.dart' show DiscordSettings;
 import '../data/live_board.dart';
-import 'live_board_view.dart' show kOverwolfAddonUrl;
+import 'live_board_view.dart' show kOverwolfAddonUrl, kOverwolfAddonDownload;
 import 'social_notify_settings.dart' show SocialNotifySettings;
 import 'offline_screen.dart';
 import 'riot_screens.dart';
@@ -420,44 +420,77 @@ class SettingsScreen extends StatelessWidget {
                       ),
                   ]))),
               ]),
-              SettingsSection(id: 'overwolf', title: 'LIVE BOARD ADD-ON (OVERWOLF)', icon: Icons.extension_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'overwolf', title: 'LIVE BOARD & ADD-ON', icon: Icons.extension_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(
-                    listenable: LiveBoard.instance,
+                    listenable: Listenable.merge([LiveBoard.instance, StorePrefs.instance]),
                     builder: (context, _) {
                       final code = s.cloud.user == null ? '' : liveCode(s.data);
+                      final use = StorePrefs.instance.on('addon.use');
                       return Panel(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          const Muted('Optional, Windows only: the free VALOWISH add-on for Overwolf sends live kills, deaths, assists, credits, guns, shields and ult points to the Live board, on this PC and on your phone.', size: 12),
-                          const SizedBox(height: 10),
-                          if (LiveBoard.instance.addonConnected)
-                            Text('ADD-ON CONNECTED TO THIS PC', style: VText.m(10, color: VColors.green, spacing: 1)),
-                          Text('YOUR LIVE CODE', style: VText.m(10, color: VColors.muted, spacing: 2)),
-                          const SizedBox(height: 4),
-                          if (code.isEmpty)
-                            const Muted('Log in to your VALOWISH account to get your code: it links the add-on to your phone.', size: 12)
-                          else
+                          InfoSwitch(
+                            icon: Icons.leaderboard_outlined,
+                            title: 'Board in a match',
+                            info: 'A Board tab next to Players & parties during a match, like the game\'s Tab screen: both teams in frag order with agent, rank and level. Off: just the players.',
+                            value: StorePrefs.instance.on('live.board'),
+                            onChanged: (v) => StorePrefs.instance.put('live.board', v),
+                          ),
+                          InfoSwitch(
+                            icon: Icons.extension_outlined,
+                            title: 'Use the Overwolf add-on',
+                            info: 'Windows: the free VALOWISH add-on for Overwolf sends live kills, deaths, assists, credits, guns, shields and ult points to the board, on this PC and on your phone. Off: VALOWISH doesn\'t listen for it.',
+                            value: use,
+                            onChanged: (v) => StorePrefs.instance.put('addon.use', v),
+                          ),
+                          InfoSwitch(
+                            icon: Icons.campaign_outlined,
+                            title: 'Add-on notice on the board',
+                            info: 'A card under the board that explains the add-on while it isn\'t sending numbers.',
+                            value: StorePrefs.instance.on('addon.notice'),
+                            onChanged: (v) => StorePrefs.instance.put('addon.notice', v),
+                          ),
+                          if (use) ...[
+                            const Divider(height: 24),
                             Row(children: [
-                              Expanded(child: SelectableText(code, style: VText.d(22, weight: FontWeight.w900, spacing: 2))),
-                              IconButton(
-                                tooltip: 'Copy',
-                                icon: const Icon(Icons.copy, size: 18),
-                                onPressed: () {
-                                  Clipboard.setData(ClipboardData(text: code));
-                                  toast(context, 'Live code copied');
-                                },
+                              Icon(LiveBoard.instance.addonConnected ? Icons.check_circle : Icons.radio_button_unchecked,
+                                  size: 16, color: LiveBoard.instance.addonConnected ? VColors.green : VColors.muted),
+                              const SizedBox(width: 8),
+                              Text(LiveBoard.instance.addonConnected ? 'ADD-ON CONNECTED TO THIS PC' : 'ADD-ON NOT CONNECTED YET',
+                                  style: VText.m(10, color: LiveBoard.instance.addonConnected ? VColors.green : VColors.muted, spacing: 1)),
+                            ]),
+                            const SizedBox(height: 10),
+                            Text('YOUR LIVE CODE', style: VText.m(10, color: VColors.muted, spacing: 2)),
+                            const SizedBox(height: 4),
+                            if (code.isEmpty)
+                              const Muted('Log in to your VALOWISH account to get your code: it links the add-on to your phone.', size: 12)
+                            else
+                              Row(children: [
+                                Expanded(child: SelectableText(code, style: VText.d(22, weight: FontWeight.w900, spacing: 2))),
+                                IconButton(
+                                  tooltip: 'Copy',
+                                  icon: const Icon(Icons.copy, size: 18),
+                                  onPressed: () {
+                                    Clipboard.setData(ClipboardData(text: code));
+                                    toast(context, 'Live code copied');
+                                  },
+                                ),
+                              ]),
+                            const SizedBox(height: 4),
+                            const Muted('With VALOWISH open on the same PC the add-on picks the code up by itself. Keep it private: it lets a device follow your matches.', size: 11),
+                            const SizedBox(height: 12),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              FilledButton.icon(
+                                onPressed: () => launchUrl(Uri.parse(kOverwolfAddonDownload), mode: LaunchMode.externalApplication),
+                                icon: const Icon(Icons.download, size: 18),
+                                label: Text('DOWNLOAD ADD-ON $kAppVersionLabel'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => launchUrl(Uri.parse(kOverwolfAddonUrl), mode: LaunchMode.externalApplication),
+                                icon: const Icon(Icons.format_list_numbered, size: 18),
+                                label: const Text('HOW TO INSTALL'),
                               ),
                             ]),
-                          const SizedBox(height: 4),
-                          const Muted('With VALOWISH open on the same PC the add-on picks the code up by itself. Keep it private: it lets a device follow your matches.', size: 11),
-                          const SizedBox(height: 10),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: FilledButton.icon(
-                              onPressed: () => launchUrl(Uri.parse(kOverwolfAddonUrl), mode: LaunchMode.externalApplication),
-                              icon: const Icon(Icons.download, size: 18),
-                              label: const Text('GET THE ADD-ON'),
-                            ),
-                          ),
+                          ],
                         ]),
                       );
                     },

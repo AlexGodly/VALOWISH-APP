@@ -188,7 +188,16 @@ Future<void> main() async {
   // desktop closing the window keeps VALOWISH in the tray.
   unawaited(DesktopTray.instance.init());
   // The optional Overwolf add-on sends the live board to this PC (Windows).
-  unawaited(LiveBoard.instance.startLocal(() => liveCode(data)));
+  // 11.0: only when "Use the add-on" is on (off by default).
+  void followAddon() {
+    if (StorePrefs.instance.on('addon.use')) {
+      unawaited(LiveBoard.instance.startLocal(() => liveCode(data)));
+    } else {
+      unawaited(LiveBoard.instance.stopLocal());
+    }
+  }
+  StorePrefs.instance.addListener(followAddon);
+  followAddon();
   unawaited(SocialNotifyPrefs.loadAlerts());
   // 10.0: Discord status on computers (through the Discord app).
   DiscordRpc.instance.rankOf = (puuid) async {
@@ -201,7 +210,11 @@ Future<void> main() async {
   // Phones: Discord's Social SDK. The app publishes the status unless Android's
   // background service does (then the service keeps it going while the app is closed).
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-    DiscordMobile.instance.onLinked = BackgroundService.discordChanged;
+    DiscordMobile.instance.onLinked = () {
+      BackgroundService.discordChanged();
+      // 11.0: on Android a linked Discord status keeps the background service on.
+      unawaited(SocialNotify.refresh(startService: BackgroundService.apply));
+    };
     SocialNotify.onModeChanged = (service) {
       if (service) {
         DiscordMobile.instance.stop();

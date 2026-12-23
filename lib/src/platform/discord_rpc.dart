@@ -27,12 +27,17 @@ import 'chat_watch.dart';
 /// The two Discord applications: their names are what Discord shows after "Playing".
 const kDiscordValowishApp = '1585024799388864735';
 const kDiscordValorantApp = '1585026767326941316';
+/// VALORANT's own Discord application (the one Discord detects the game as).
+const kDiscordOfficialValorant = '700136079562375258';
 const _kValowishLogo = 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png';
 const _kValorantEmblem = 'https://media.valorant-api.com/gamemodes/96bd3920-4f36-d026-2b28-c683eb0bcac5/displayicon.png';
 const _kSite = 'https://alexgodly.github.io/VALOWISH/';
 
 class DiscordPrefs {
   static const kOn = 'discord.on', kApp = 'discord.app', kGame = 'discord.game', kRank = 'discord.rank', kParty = 'discord.party', kButton = 'discord.button';
+  /// 11.0 (PC): show the game status as VALORANT's own Discord activity, so there is one
+  /// "Playing VALORANT" with VALOWISH's details instead of two.
+  static const kReplace = 'discord.replace';
   static bool get(SharedPreferences p, String k) => p.getBool(k) ?? true;
 }
 
@@ -251,7 +256,10 @@ class DiscordRpc extends ChangeNotifier {
     await p.reload();
     if (!_on || _riot == null) return (kDiscordValowishApp, null);
     final self = _self();
-    if (self != null && DiscordPrefs.get(p, DiscordPrefs.kGame)) return (kDiscordValorantApp, await _game(self, p));
+    if (self != null && DiscordPrefs.get(p, DiscordPrefs.kGame)) {
+      final app = supported && DiscordPrefs.get(p, DiscordPrefs.kReplace) && !_officialRefused ? kDiscordOfficialValorant : kDiscordValorantApp;
+      return (app, await _game(self, p));
+    }
     return (kDiscordValowishApp, ChatWatch.instance.appVisible && DiscordPrefs.get(p, DiscordPrefs.kApp) ? _app(p) : null);
   }
 
@@ -277,7 +285,7 @@ class DiscordRpc extends ChangeNotifier {
     return {
       'details': screen.isEmpty ? 'Using VALOWISH' : 'In $screen',
       if (a != null) 'state': a.gameName.isEmpty ? 'Riot account' : a.gameName,
-      'timestamps': {'start': _appStart.millisecondsSinceEpoch ~/ 1000},
+      'timestamps': {'start': _appStart.millisecondsSinceEpoch},
       'assets': {'large_image': _kValowishLogo, 'large_text': 'VALOWISH'},
       if (DiscordPrefs.get(p, DiscordPrefs.kButton)) 'buttons': [
         {'label': 'Get VALOWISH', 'url': _kSite},
@@ -375,7 +383,7 @@ class DiscordRpc extends ChangeNotifier {
     return {
       'details': details,
       'state': state,
-      'timestamps': {'start': _stateSince.millisecondsSinceEpoch ~/ 1000},
+      'timestamps': {'start': _stateSince.millisecondsSinceEpoch},
       'assets': {
         'large_image': large,
         'large_text': map != null && large != _kValorantEmblem ? map.name : 'VALORANT',
@@ -391,6 +399,35 @@ class DiscordRpc extends ChangeNotifier {
         {'label': 'Get VALOWISH', 'url': _kSite},
       ],
     };
+  }
+
+  /// Discord didn't take the status as VALORANT's own (then VALOWISH's VALORANT app is used).
+  bool _officialRefused = false;
+
+  /// The last error Discord gave for a status update (empty when it worked).
+  String lastError = '';
+
+  /// Discord wants text fields of 2 to 128 characters and times in milliseconds.
+  static Map _clean(Map a) {
+    final out = <String, dynamic>{};
+    for (final e in a.entries) {
+      final v = e.value;
+      if (v is String) {
+        var t = v.trim();
+        if (t.isEmpty) continue;
+        if (t.length < 2) t = '$t ';
+        if (t.length > 128) t = '${t.substring(0, 127)}…';
+        out['${e.key}'] = t;
+      } else if (v is Map) {
+        final m = _clean(v);
+        if (m.isNotEmpty) out['${e.key}'] = m;
+      } else if (v is List) {
+        out['${e.key}'] = [for (final x in v) x is Map ? _clean(x) : x];
+      } else {
+        out['${e.key}'] = v;
+      }
+    }
+    return out;
   }
 
   Future<void> _send(String app, Map activity) async {
@@ -409,7 +446,11 @@ class DiscordRpc extends ChangeNotifier {
       final (op, ready) = await pipe.read().timeout(const Duration(seconds: 10));
       if (op == 2) {
         await pipe.close();
-        status = 'Discord refused the connection';
+        if (app == kDiscordOfficialValorant) {
+          _officialRefused = true;
+          return _send(kDiscordValorantApp, activity);
+        }
+        status = 'Discord refused the connection: ${ready['message'] ?? ''}';
         notifyListeners();
         return;
       }
@@ -419,14 +460,44 @@ class DiscordRpc extends ChangeNotifier {
       _pipeApp = app;
       connected = true;
     }
+    final nonce = '${DateTime.now().microsecondsSinceEpoch}';
     await _pipe!.write(1, {
       'cmd': 'SET_ACTIVITY',
-      'args': {'pid': pid, 'activity': activity},
-      'nonce': '${DateTime.now().microsecondsSinceEpoch}',
+      'args': {'pid': pid, 'activity': _clean(activity)},
+      'nonce': nonce,
     });
-    await _pipe!.read().timeout(const Duration(seconds: 10));
+    // 11.0: read Discord's answer to this update (skipping other events) and show its
+    // error instead of pretending it worked.
+    Map? answer;
+    for (var i = 0; i < 5; i++) {
+      final (op, body) = await _pipe!.read().timeout(const Duration(seconds: 10));
+      if (op == 2) {
+        await _drop();
+        status = 'Discord closed the connection: ${body['message'] ?? 'no reason'}';
+        notifyListeners();
+        return;
+      }
+      if (body['nonce'] == nonce || body['cmd'] == 'SET_ACTIVITY') {
+        answer = body;
+        break;
+      }
+    }
+    if (answer != null && answer['evt'] == 'ERROR') {
+      final d = answer['data'] as Map?;
+      if (app == kDiscordOfficialValorant) {
+        _officialRefused = true;
+        await _drop();
+        return _send(kDiscordValorantApp, activity);
+      }
+      _lastSent = '';
+      lastError = '${d?['message'] ?? 'unknown error'} (${d?['code'] ?? '?'})';
+      status = 'Discord refused the status: $lastError';
+      notifyListeners();
+      return;
+    }
+    lastError = '';
     _lastSent = sig;
-    status = 'Playing ${app == kDiscordValorantApp ? 'VALORANT' : 'VALOWISH'} · ${activity['details']}';
+    status = 'Showing on Discord: Playing ${app == kDiscordValowishApp ? 'VALOWISH' : 'VALORANT'} · ${activity['details']}';
     notifyListeners();
   }
 

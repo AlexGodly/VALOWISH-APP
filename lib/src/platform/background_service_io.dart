@@ -6,6 +6,7 @@
 // while VALOWISH is open or was just used.
 import 'dart:io';
 
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,11 +44,20 @@ class _WatchHandler extends TaskHandler {
   void onReceiveData(Object data) {
     if (data is! Map) return;
     final w = ChatWatch.instance;
-    w.appVisible = data['visible'] == true;
-    w.openAccount = '${data['account'] ?? ''}';
-    w.openFriend = '${data['friend'] ?? ''}';
+    if (data.containsKey('visible')) {
+      w.appVisible = data['visible'] == true;
+      w.openAccount = '${data['account'] ?? ''}';
+      w.openFriend = '${data['friend'] ?? ''}';
+    }
     if (data['sync'] == true) w.sync();
-    if (data['discord'] == true) DiscordMobile.instance.resume();
+    if (data['discord'] == true) {
+      final riot = w.accounts;
+      if (riot != null && !DiscordMobile.instance.presenceHere) {
+        DiscordMobile.instance.start(riot, GameContent());
+      } else {
+        DiscordMobile.instance.resume();
+      }
+    }
     if (data['discordOff'] == true) DiscordMobile.instance.unlink();
   }
 
@@ -70,12 +80,16 @@ class BackgroundService {
     _inited = true;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
-        channelId: 'valowish_watch',
-        channelName: 'VALOWISH background',
-        channelDescription: 'Keeps Riot messages and friend alerts coming while VALOWISH is closed.',
-        channelImportance: NotificationChannelImportance.LOW,
-        priority: NotificationPriority.LOW,
+        // 11.0: a silent, minimised channel (no status-bar icon). Android needs one for
+        // a background connection; you can hide it completely (see hideNotification).
+        channelId: kQuietChannel,
+        channelName: 'VALOWISH background (hidden)',
+        channelDescription: 'Android needs this to keep VALOWISH working in the background. Turn it off to hide it: VALOWISH keeps working.',
+        channelImportance: NotificationChannelImportance.MIN,
+        priority: NotificationPriority.MIN,
         onlyAlertOnce: true,
+        showWhen: false,
+        visibility: NotificationVisibility.VISIBILITY_SECRET,
       ),
       iosNotificationOptions: const IOSNotificationOptions(showNotification: false, playSound: false),
       foregroundTaskOptions: ForegroundTaskOptions(
@@ -95,8 +109,16 @@ class BackgroundService {
     try {
       _init();
       final p = await SharedPreferences.getInstance();
-      final want = hasAccounts && SocialNotifyPrefs.background(p) && (SocialNotifyPrefs.chat(p) || SocialNotifyPrefs.friends(p));
-      final running = await FlutterForegroundTask.isRunningService;
+      // 11.0: a linked Discord status also needs the background service.
+      final discord = (p.getString('discord.mobile.refresh') ?? '').isNotEmpty && (p.getBool('discord.on') ?? true);
+      final want = hasAccounts && SocialNotifyPrefs.background(p) && (SocialNotifyPrefs.chat(p) || SocialNotifyPrefs.friends(p) || discord);
+      var running = await FlutterForegroundTask.isRunningService;
+      // 11.0: restart once so a service from an older version uses the hidden channel.
+      if (running && p.getString('bg.channel') != kQuietChannel) {
+        await FlutterForegroundTask.stopService();
+        running = false;
+      }
+      if (want) await p.setString('bg.channel', kQuietChannel);
       if (want && !running) {
         if (await FlutterForegroundTask.checkNotificationPermission() != NotificationPermission.granted) {
           await FlutterForegroundTask.requestNotificationPermission();
@@ -106,8 +128,8 @@ class BackgroundService {
         }
         await FlutterForegroundTask.startService(
           serviceId: 4242,
-          notificationTitle: 'VALOWISH is watching your chats',
-          notificationText: 'Riot messages and friend alerts arrive while the app is closed.',
+          notificationTitle: 'VALOWISH',
+          notificationText: 'Working in the background',
           callback: valowishServiceStart,
         );
       } else if (!want && running) {
@@ -118,6 +140,30 @@ class BackgroundService {
       return want && await FlutterForegroundTask.isRunningService;
     } catch (_) {
       return false;
+    }
+  }
+
+  static const kQuietChannel = 'valowish_quiet';
+
+  /// 11.0: opens Android's setting for the background notification, to switch it off.
+  /// The background work keeps running with the notification hidden.
+  static Future<void> hideNotification() async {
+    if (!supported) return;
+    try {
+      await const AndroidIntent(
+        action: 'android.settings.CHANNEL_NOTIFICATION_SETTINGS',
+        arguments: {
+          'android.provider.extra.APP_PACKAGE': 'com.alexgodly.valowish',
+          'android.provider.extra.CHANNEL_ID': kQuietChannel,
+        },
+      ).launch();
+    } catch (_) {
+      try {
+        await const AndroidIntent(
+          action: 'android.settings.APP_NOTIFICATION_SETTINGS',
+          arguments: {'android.provider.extra.APP_PACKAGE': 'com.alexgodly.valowish'},
+        ).launch();
+      } catch (_) {}
     }
   }
 

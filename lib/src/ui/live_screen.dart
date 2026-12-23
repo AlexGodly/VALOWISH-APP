@@ -251,16 +251,16 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       if (m.phase == LivePhase.pregame && _preTab == 'agents')
         AgentSelectGrid(matchId: m.id, current: m.player(me)?.agent ?? '', locked: m.player(me)?.locked ?? false),
       if (m.phase == LivePhase.pregame && _preTab == 'agents') const SizedBox(height: 14),
-      if (m.phase == LivePhase.ingame) ...[
+      if (m.phase == LivePhase.ingame && StorePrefs.instance.on('live.board')) ...[
         CutTabs(tabs: const [('board', 'Board'), ('players', 'Players & parties')], value: _gameTab, onChanged: (v) => setState(() => _gameTab = v)),
         const SizedBox(height: 10),
       ],
-      if (m.phase == LivePhase.ingame && _gameTab == 'board') ...[
+      if (m.phase == LivePhase.ingame && _gameTab == 'board' && StorePrefs.instance.on('live.board')) ...[
         LiveScoreBoard(match: m, me: me, own: t.own, colors: colors),
         const SizedBox(height: 12),
       ],
       for (final team in teams)
-        if (!(m.phase == LivePhase.pregame && _preTab == 'agents') && !(m.phase == LivePhase.ingame && _gameTab == 'board')) ...[
+        if (!(m.phase == LivePhase.pregame && _preTab == 'agents') && !(m.phase == LivePhase.ingame && _gameTab == 'board' && StorePrefs.instance.on('live.board'))) ...[
         _TeamHeader(mine: team == mine, players: m.players.where((p) => p.team == team).length),
         const SizedBox(height: 6),
         for (final p in m.players.where((p) => p.team == team)) ...[
