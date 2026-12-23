@@ -782,14 +782,14 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
       final wish = {...s.data.wishlist, ...s.data.priority};
       final days = ShopHistory.instance.days(puuid).where((d) => _keep(s, d, wish)).toList();
       final what = switch (tab) { 'night' => 'Night Market', 'accessories' => 'Accessories', 'bundles' => 'Bundles', 'all' => 'Every store', _ => 'Daily Store' };
-      if (context.mounted) toast(context, 'Getting the pictures for the PDF…');
-      final pics = <String, Uint8List?>{};
-      Future<Uint8List?> picFor(String id) async {
-        if (pics.containsKey(id)) return pics[id];
+      if (context.mounted) toast(context, 'Making the PDF…');
+      String urlOf(String id) {
         final it = s.catalog.item(id);
-        final url = it.kind.contains('bundle') ? (it.hero.isNotEmpty ? it.hero : it.icon) : (it.icon.isNotEmpty ? it.icon : it.hero);
-        return pics[id] = url.isEmpty ? null : await pdfPicture(url);
+        return it.kind.contains('bundle') ? (it.hero.isNotEmpty ? it.hero : it.icon) : (it.icon.isNotEmpty ? it.icon : it.hero);
       }
+      // 13.0: every picture at once (8 at a time), each only once.
+      final byUrl = await pdfPictures([for (final d in days) for (final id in _ids(d)) urlOf(id)]);
+      Future<Uint8List?> picFor(String id) async => byUrl[urlOf(id)];
       String section(ShopDay d, String id) => d.night.contains(id)
           ? 'Night Market'
           : d.accessories.contains(id)
@@ -817,7 +817,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
           ]));
         }
       }
-      final bytes = await buildStoreHistoryPdf(
+      final bytes = await buildStoreHistoryPdfInBackground(
         title: 'VALOWISH · Store History · $what',
         subtitle: '$riotId · ${days.length} day${days.length == 1 ? '' : 's'}${wishesOnly ? ' · wishes only' : ''}${query.isEmpty ? '' : ' · "$query"'}',
         rows: rows,
