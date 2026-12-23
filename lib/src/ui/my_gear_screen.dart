@@ -829,14 +829,18 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       final buddyId = g.$2['CharmID'] == null ? null : s.catalog.idForRiot('buddies', '${g.$2['CharmID']}');
       final buddy = buddyId == null ? null : s.catalog.item(buddyId);
       final level = it.levels.indexWhere((l) => l.toLowerCase() == '${g.$2['SkinLevelID'] ?? ''}'.toLowerCase());
-      final c = itemColor(it);
-      final name = it.isDefault || !it.known ? 'Standard ${g.$1.name}' : it.name;
-      final details = [
+      // 13.1: Random favorite equipped: shown like the game, the gun with the shuffle mark.
+      final rnd = !_lo && _shuffleOn(s).contains(g.$1.id.toLowerCase());
+      final favCount = rnd ? s.data.favorites.where((f) => s.catalog.item(f).weapon == g.$1.name && s.data.owns(f)).length : 0;
+      final c = rnd ? VColors.red : itemColor(it);
+      final name = rnd ? 'Random Favorite' : it.isDefault || !it.known ? 'Standard ${g.$1.name}' : it.name;
+      final details = rnd ? 'Picks from $favCount favorite${favCount == 1 ? '' : 's'} each match' : [
         if (chroma != null && it.chromas.length > 1) chroma.id == it.chromas.first.id ? 'Base variant' : chroma.name.split('\n').last.replaceAll(RegExp(r'^.*\(|\)$'), '').trim(),
         if (level >= 0 && it.levels.length > 1) 'Level ${level + 1}/${it.levels.length}',
         if (_lo && !it.isDefault && it.known) s.data.owns(it.id) ? 'Owned' : priceLabel(s.data, it),
       ].join(' · ');
       final melee = g.$1.category == 'melee';
+      final baseIcon = _stats(g.$1.id)?.icon ?? '';
       return InkWell(
         onTap: () => _customize(context, s, g.$1, g.$2),
         child: Container(
@@ -852,7 +856,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: Tooltip(
-                    message: 'Shuffle favorites (like in VALORANT)',
+                    message: 'VALORANT\'s Random favorite: a different favorite each match',
                     child: InkWell(
                       onTap: () => _randomFavorite(s, g.$1),
                       child: Container(
@@ -866,13 +870,22 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                     ),
                   ),
                 ),
-              _dice(() => _rerollSkin(s, g.$1), tip: 'Randomize the skin', size: 14),
+              _dice(() => _rerollSkin(s, g.$1), tip: 'VALOWISH picks a random skin for it now', size: 14),
             ]),
             Expanded(
               child: Stack(fit: StackFit.expand, children: [
-                gunArt(it, chroma, height: big ? 80 : 50),
-                // Random favorite on: the skin it picked, marked like in the game.
-                if (!_lo && _shuffleOn(s).contains(g.$1.id.toLowerCase()))
+                if (rnd) ...[
+                  Opacity(opacity: 0.28, child: baseIcon.isEmpty ? const SizedBox.shrink() : webImage(baseIcon, fit: BoxFit.contain, color: Colors.white, colorBlendMode: BlendMode.srcIn)),
+                  Center(
+                    child: Container(
+                      padding: EdgeInsets.all(big ? 10 : 6),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: VColors.red.withValues(alpha: 0.9), boxShadow: [BoxShadow(color: VColors.red.withValues(alpha: 0.5), blurRadius: 16)]),
+                      child: Icon(Icons.shuffle, size: big ? 28 : 18, color: Colors.white),
+                    ),
+                  ),
+                ] else
+                  gunArt(it, chroma, height: big ? 80 : 50),
+                if (rnd)
                   Positioned(
                     left: 0,
                     bottom: 0,

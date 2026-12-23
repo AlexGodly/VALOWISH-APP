@@ -221,35 +221,6 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
       );
 
-  Widget _iconBox(IconData i, Color c) => Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(color: c.withValues(alpha: 0.16), shape: BoxShape.circle),
-        child: Icon(i, size: 20, color: c),
-      );
-
-  // ------------------------------------------------------------------ sensitivity
-
-  void _setList(GameSettings g, List<(String, Crosshair, Map?)> list, int inUse, String what) {
-    final d = _edit(what);
-    d.setCrosshairs(list, inUse);
-  }
-
-  List<(String, Crosshair, Map?)> _list(GameSettings g) => [for (final c in g.crosshairs) (c.name, c.crosshair, c.raw as Map?)];
-
-  Future<void> _addToGame(GameSettings g, String name, Crosshair x) async {
-    final list = _list(g);
-    if (list.any((e) => CrosshairLibrary.same(e.$2.code, x.code))) return toast(context, '"$name" is already in the game');
-    if (list.length >= kGameCrosshairSlots) {
-      final i = await pickSlotToReplace(context, g, pins);
-      if (i == null) return;
-      list[i] = (name, x, list[i].$3);
-    } else {
-      list.add((name, x, null));
-    }
-    setState(() => _setList(g, list, g.crosshairInUse.clamp(0, list.length - 1), 'crosshairs'));
-  }
-
   Widget _crosshairs(AppScope s, RiotAccount a, GameSettings g) {
     final list = g.crosshairs;
     final using = g.crosshairInUse;
