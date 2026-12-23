@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/account_cards.dart';
 import '../data/bridge.dart';
@@ -16,6 +17,7 @@ import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../riot/riot_client.dart';
 import 'cosmetics.dart';
+import 'profile_tools.dart' show RankBadge;
 import 'net_image.dart';
 import 'skin_page.dart';
 import 'item_sorting.dart';
@@ -343,6 +345,11 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   List<Widget> _actions(BuildContext context, AppScope s, Map lo) {
     if (!_lo) {
       return [
+        _icon(Icons.shuffle_on_outlined, 'Random favorite skin on every gun (or off)', () => _randomAll2(s)),
+        _icon(Icons.data_object, 'Copy loadout data (to share with support)', () {
+          Clipboard.setData(ClipboardData(text: const JsonEncoder.withIndent('  ').convert(lo)));
+          toast(context, 'Loadout data copied');
+        }),
         _icon(Icons.shuffle, 'Shuffle favorites now (weapons with ⇄ on)', () => _shuffle(s)),
         _icon(Icons.casino_outlined, 'Random mix', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GearRandomizer(mix: true, start: virtualToItems(s, lo, const {}))))),
         _icon(Icons.bookmark_add_outlined, 'Save as preset', () => _savePreset(context, s, lo)),
@@ -534,6 +541,8 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       for (final g in (lo['Guns'] as List).whereType<Map>()) {
         final w = byId['${g['ID']}'.toLowerCase()];
         if (w == null || !on.contains(w.id.toLowerCase())) continue;
+        // The game's own Random favorite is on: VALORANT picks each match.
+        if (g.entries.any((e) => '${e.key}'.toLowerCase().contains('random') && e.value == true)) continue;
         final pool = [
           for (final f in s.data.favorites)
             if (s.catalog.item(f) case final it when it.weapon == w.name && s.data.owns(it.id) && it.levels.isNotEmpty && it.id.toLowerCase() != '${g['SkinID']}'.toLowerCase()) it,
@@ -547,6 +556,61 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     });
   }
 
+  /// 11.0.2: VALORANT's own "Random favorite" field in the loadout, when the account's
+  /// loadout has one: a key with "random" in its name on each gun. Then VALOWISH
+  /// switches the game's own Random favorite (the game picks each match) instead of
+  /// picking a skin itself.
+  String? _gameRandomKey(Map? lo) {
+    for (final g in asList(lo?['Guns']).whereType<Map>()) {
+      for (final k in g.keys) {
+        if ('$k'.toLowerCase().contains('random') && g[k] is bool) return '$k';
+      }
+    }
+    return null;
+  }
+
+  /// Turns the game's own Random favorite on or off for [weaponIds]. False when the
+  /// loadout has no such field (VALOWISH then picks from your favorites itself).
+  Future<bool> _setGameRandom(Set<String> weaponIds, bool on) async {
+    final key = _gameRandomKey(loadout);
+    if (key == null || _lo) return false;
+    await _apply(on ? 'Random favorite' : 'Random favorite off', (lo) {
+      for (final g in (lo['Guns'] as List).whereType<Map>()) {
+        if (weaponIds.contains('${g['ID']}'.toLowerCase())) g[key] = on;
+      }
+    });
+    return true;
+  }
+
+  /// 11.0.2: Random favorite on every gun that has a starred skin you own (all off
+  /// if they're all on already).
+  Future<void> _randomAll2(AppScope s) async {
+    final can = {
+      for (final w in s.catalog.weaponList)
+        if (s.data.favorites.any((f) => s.catalog.item(f).weapon == w.name && s.data.owns(f))) w.id.toLowerCase(),
+    };
+    if (can.isEmpty) {
+      toast(context, 'Star (★) some skins first: tap a gun, then the star on the skins you like');
+      return;
+    }
+    final on = _shuffleOn(s);
+    final allOn = can.every(on.contains);
+    final next = allOn ? <String>{} : {...on, ...can};
+    s.data.db['preferences'] = {...asMap(s.data.db['preferences']), 'gearShuffle': next.toList()};
+    s.data.save();
+    setState(() {});
+    if (await _setGameRandom(can, !allOn)) {
+      if (mounted) toast(context, allOn ? 'Random favorite off on every gun, in VALORANT too' : 'VALORANT\'s Random favorite is on for ${can.length} gun${can.length == 1 ? '' : 's'}: the game picks from your favorites each match');
+      return;
+    }
+    if (allOn) {
+      toast(context, 'Random favorite off on every gun');
+      return;
+    }
+    toast(context, 'Random favorite on for ${can.length} gun${can.length == 1 ? '' : 's'}: VALOWISH picks a favorite each time you open My Gear (your account has no Random favorite setting VALOWISH can switch)');
+    await _shuffle(s, quiet: true);
+  }
+
   /// The Random favorite tile: turns shuffle on for the weapon (off if it was
   /// on) and equips a random starred skin right away.
   Future<void> _randomFavorite(AppScope s, Weapon w) async {
@@ -554,6 +618,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     final id = w.id.toLowerCase();
     if (on.contains(id)) {
       _toggleShuffle(s, w);
+      await _setGameRandom({id}, false);
       return;
     }
     final favs = s.data.favorites.where((f) => s.catalog.item(f).weapon == w.name && s.data.owns(f)).length;
@@ -562,6 +627,8 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       return;
     }
     _toggleShuffle(s, w);
+    // The game's own Random favorite when the account has it; else VALOWISH picks.
+    if (await _setGameRandom({id}, true)) return;
     await _shuffle(s, quiet: true);
   }
 
@@ -825,7 +892,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                   child: Tooltip(
                     message: 'Shuffle favorites (like in VALORANT)',
                     child: InkWell(
-                      onTap: () => _toggleShuffle(s, g.$1),
+                      onTap: () => _randomFavorite(s, g.$1),
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: ShapeDecoration(
@@ -950,6 +1017,9 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
 
 
   Future<void> _customize(BuildContext context, AppScope s, Weapon w, Map gun) async {
+    // Stars changed in the game since: bring them in before you pick.
+    if (!_lo) await syncGearFavorites(s);
+    if (!context.mounted) return;
     final res = await showModalBottomSheet<(Item, String, String, String?)>(
       context: context,
       isScrollControlled: true,
@@ -1349,71 +1419,197 @@ class _GearInfoState extends State<_GearInfo> {
       for (final it in (kind == 'skins' ? skins : [for (final x in owned) if (x.startsWith('$kind:')) s.catalog.item(x)]))
         if (query.isEmpty || it.name.toLowerCase().contains(query)) it,
     ]..sort((a, b) => a.name.compareTo(b.name));
-    Widget tiles(List<(String, String)> t) => Wrap(spacing: 6, runSpacing: 6, children: [for (final x in t) SizedBox(width: 150, child: StatTile(x.$1, x.$2))]);
+    // 11.0.2: value by edition, for the bar.
+    final byEdition = <String, num>{};
+    for (final it in skins) {
+      final p = priceOf(d, it);
+      if (p != null && it.edition.isNotEmpty) byEdition[it.edition] = (byEdition[it.edition] ?? 0) + p;
+    }
+    final editions = [for (final e in kEditions.values) if ((byEdition[e.name] ?? 0) > 0) e]..sort((x, y) => y.rank.compareTo(x.rank));
+    final skinVp = editions.fold<num>(0, (t, e) => t + byEdition[e.name]!);
+    final eqTotal = eqSkins + eqBuddies + eqCard + eqTitle + eqSprays;
+    Widget section(String title, Widget child, {Widget? trailing}) => Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [Expanded(child: Text(title, style: VText.d(18, weight: FontWeight.w900))), if (trailing != null) trailing]),
+            const SizedBox(height: 10),
+            child,
+          ]),
+        );
+    Widget grid(List<Widget> tiles, {double min = 150}) => LayoutBuilder(builder: (context, box) {
+          final cols = math.max(2, (box.maxWidth / min).floor());
+          final cw = (box.maxWidth - 8 * (cols - 1)) / cols;
+          return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: cw, child: t)]);
+        });
+    Widget owns(IconData icon, String value, String label) => Container(
+          padding: const EdgeInsets.all(12),
+          decoration: ShapeDecoration(color: VColors.raised, shape: cutShape(cut: 8)),
+          child: Row(children: [
+            Icon(icon, size: 22, color: VColors.red),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: VText.d(24, weight: FontWeight.w900))),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
+              ]),
+            ),
+          ]),
+        );
+    Widget money(Currency c, String value, String label) => Expanded(
+          child: Row(children: [
+            CurrencyIcon(c, size: 22),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: VText.d(22, weight: FontWeight.w900))),
+                Text(label, style: VText.b(10, color: VColors.muted)),
+              ]),
+            ),
+          ]),
+        );
+    final cardArt = card.wideArt;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
-      Text('CATALOG VALUE OF EVERYTHING YOU OWN', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      tiles([('${fmt(vp)} VP', 'VP VALUE'), ('${fmt(rp)} RP', 'RP IN UPGRADES'), ('$unpriced', 'SKINS WITH NO PRICE')]),
-      const SizedBox(height: 14),
-      Text('WHAT YOU OWN', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      tiles([
-        ('${skins.length}', 'SKINS'),
-        ('${count('buddies')}', 'BUDDIES'),
-        ('${count('playercards')}', 'PLAYER CARDS'),
-        ('${count('sprays')}', 'SPRAYS'),
-        ('${count('playertitles')}', 'PLAYER TITLES'),
-        ('${count('flex')}', 'FLEX'),
-        ('$levels', 'SKIN LEVELS'),
-        ('$chromas', 'VARIANTS'),
-      ]),
-      const SizedBox(height: 14),
-      Text('EQUIPPED VALUE', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      tiles([
-        ('${fmt(eqSkins)} VP', 'WEAPON SKINS'),
-        ('${fmt(eqBuddies)} VP', 'BUDDIES'),
-        ('${fmt(eqCard)} VP', 'CARD'),
-        ('${fmt(eqTitle)} VP', 'TITLE'),
-        ('${fmt(eqSprays)} VP', 'SPRAYS'),
-        ('${fmt(eqSkins + eqBuddies + eqCard + eqTitle + eqSprays)} VP', 'TOTAL EQUIPPED'),
-      ]),
-      const SizedBox(height: 14),
-      Text('ACCOUNT', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      tiles([
-        (w == null ? '—' : fmt(w.vp), 'VALORANT POINTS'),
-        (w == null ? '—' : fmt(w.radianite), 'RADIANITE POINTS'),
-        (w == null ? '—' : fmt(w.kingdom), 'KINGDOM CREDITS'),
-        (tier == null ? '—' : '${tier.name.toUpperCase()}${rank!.tier > 2 ? ' · ${rank.rr} RR' : ''}', 'RANK'),
-        (card.level == null ? '—' : '${card.level}', 'LEVEL'),
-        (a.region.toUpperCase(), 'REGION'),
-      ]),
-      const SizedBox(height: 18),
-      Text('OWNED GEAR', style: VText.d(16, weight: FontWeight.w900)),
-      const SizedBox(height: 6),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final k in const [('skins', 'SKINS'), ('buddies', 'BUDDIES'), ('playercards', 'CARDS'), ('sprays', 'SPRAYS'), ('playertitles', 'TITLES'), ('flex', 'FLEX')])
-            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(k.$2), selected: kind == k.$1, onSelected: (_) => setState(() => kind = k.$1))),
+      // Account header: your card behind, rank, level, region and wallet.
+      ClipPath(
+        clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
+        child: Stack(children: [
+          Positioned.fill(child: cardArt.isEmpty ? const ColoredBox(color: VColors.panel2) : webImage(cardArt, fit: BoxFit.cover)),
+          const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20A0F15), Color(0xB30A0F15), Color(0x660A0F15)])))),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                if (rank != null && rank.tier > 2) Padding(padding: const EdgeInsets.only(right: 12), child: RankBadge(tier: rank.tier, size: 54, label: false)),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(a.riotId.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(26, weight: FontWeight.w900)),
+                    Text([
+                      if (tier != null && rank != null) '${tier.name[0]}${tier.name.substring(1).toLowerCase()}${rank.tier > 2 ? ' · ${rank.rr} RR' : ''}',
+                      if (card.level != null) 'Level ${card.level}',
+                      a.region.toUpperCase(),
+                    ].join(' · '), style: VText.b(13, weight: FontWeight.w700)),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              Row(children: [
+                money(Currency.vp, w == null ? '—' : fmt(w.vp), 'VALORANT Points'),
+                money(Currency.radianite, w == null ? '—' : fmt(w.radianite), 'Radianite'),
+                money(Currency.kingdom, w == null ? '—' : fmt(w.kingdom), 'Kingdom Credits'),
+              ]),
+            ]),
+          ),
         ]),
       ),
-      const SizedBox(height: 6),
-      TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),
-      const SizedBox(height: 8),
-      Text('${browse.length} ITEMS', style: VText.m(10)),
-      const SizedBox(height: 6),
-      GridView.count(
-        crossAxisCount: MediaQuery.sizeOf(context).width >= 900 ? 5 : 3,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.9,
-        children: [for (final it in browse.take(240)) CosmeticCard(item: it, compact: true, onTap: () => openSkin(context, it.id))],
+      const SizedBox(height: 12),
+      // Collection value: one big number, then what it's made of.
+      section(
+        'COLLECTION VALUE',
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            const CurrencyIcon(Currency.vp, size: 30, color: VColors.red),
+            const SizedBox(width: 8),
+            Text(fmt(vp), style: VText.d(46, weight: FontWeight.w900)),
+            const SizedBox(width: 10),
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: Muted('at store prices, everything you own', size: 12)),
+          ]),
+          const SizedBox(height: 4),
+          Wrap(spacing: 16, runSpacing: 4, children: [
+            Text('+ ${fmt(rp)} RP in skin upgrades', style: VText.b(12, weight: FontWeight.w700)),
+            if (unpriced > 0) Muted('$unpriced skin${unpriced == 1 ? '' : 's'} with no price (Battle Pass, free or event)', size: 12),
+          ]),
+          if (skinVp > 0) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 12,
+                child: Row(children: [
+                  for (final e in editions) Expanded(flex: math.max(1, (byEdition[e.name]! * 1000 / skinVp).round()), child: Container(color: Color(e.color))),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(spacing: 14, runSpacing: 8, children: [
+              for (final e in editions)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(width: 18, height: 18, child: webImage(e.icon)),
+                  const SizedBox(width: 6),
+                  Text('${e.name} ', style: VText.b(12, weight: FontWeight.w800, color: Color(e.color))),
+                  Text('${fmt(byEdition[e.name]!)} VP · ${skins.where((x) => x.edition == e.name).length}', style: VText.b(12, color: VColors.muted)),
+                ]),
+            ]),
+          ],
+        ]),
       ),
-      if (browse.length > 240) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Showing the first 240. Search to find the rest.', size: 11)),
+      const SizedBox(height: 12),
+      section(
+        'WHAT YOU OWN',
+        grid([
+          owns(Icons.gps_fixed, '${skins.length}', 'Weapon skins'),
+          owns(Icons.auto_awesome, '$levels', 'Skin levels unlocked'),
+          owns(Icons.palette_outlined, '$chromas', 'Variants unlocked'),
+          owns(Icons.toys_outlined, '${count('buddies')}', 'Gun buddies'),
+          owns(Icons.style_outlined, '${count('playercards')}', 'Player cards'),
+          owns(Icons.format_paint_outlined, '${count('sprays')}', 'Sprays'),
+          owns(Icons.title, '${count('playertitles')}', 'Player titles'),
+          owns(Icons.emoji_emotions_outlined, '${count('flex')}', 'Flex'),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      section(
+        'EQUIPPED RIGHT NOW',
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (label, v) in [('Weapon skins', eqSkins), ('Gun buddies', eqBuddies), ('Player card', eqCard), ('Player title', eqTitle), ('Sprays', eqSprays)])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                SizedBox(width: 110, child: Text(label, style: VText.b(12, weight: FontWeight.w700))),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(value: eqTotal == 0 ? 0 : v / eqTotal, minHeight: 8, backgroundColor: VColors.line, color: VColors.red),
+                  ),
+                ),
+                SizedBox(width: 90, child: Text('${fmt(v)} VP', textAlign: TextAlign.right, style: VText.b(12, weight: FontWeight.w800))),
+              ]),
+            ),
+        ]),
+        trailing: Text('${fmt(eqTotal)} VP', style: VText.d(20, weight: FontWeight.w900, color: VColors.red)),
+      ),
+      const SizedBox(height: 12),
+      section(
+        'OWNED GEAR',
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final k in [('skins', 'Skins', skins.length), ('buddies', 'Buddies', count('buddies')), ('playercards', 'Cards', count('playercards')), ('sprays', 'Sprays', count('sprays')), ('playertitles', 'Titles', count('playertitles')), ('flex', 'Flex', count('flex'))])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(label: Text('${k.$2} · ${k.$3}'), selected: kind == k.$1, showCheckmark: false, onSelected: (_) => setState(() => kind = k.$1)),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),
+          const SizedBox(height: 10),
+          if (browse.isEmpty) const Muted('Nothing here yet.', size: 12),
+          LayoutBuilder(builder: (context, box) {
+            final cols = math.max(3, (box.maxWidth / 150).floor());
+            return GridView.count(
+              crossAxisCount: cols,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.9,
+              children: [for (final it in browse.take(240)) CosmeticCard(item: it, compact: true, onTap: () => openSkin(context, it.id))],
+            );
+          }),
+          if (browse.length > 240) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Showing the first 240. Search to find the rest.', size: 11)),
+        ]),
+        trailing: Text('${browse.length}', style: VText.d(18, weight: FontWeight.w900, color: VColors.muted)),
+      ),
     ]);
   }
 }
@@ -1570,6 +1766,12 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
       expand: false,
       initialChildSize: 0.92,
       builder: (c, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(16, 0, 16, 30), children: [
+        // 11.0.2: Random favorite on: shown like VALORANT's Collection (the gun's
+        // silhouette with the shuffle mark).
+        if (widget.shuffleOn) ...[
+          _RandomFavoriteHero(weapon: widget.weapon, favorites: skins.where((x) => s.data.favorites.contains(x.id) && s.data.owns(x.id)).length),
+          const SizedBox(height: 12),
+        ],
         Row(children: [
           Expanded(child: Text('CUSTOMIZE ${widget.weapon.name.toUpperCase()}', style: VText.d(22, weight: FontWeight.w900))),
           // The skin's full page: demo videos, variants, levels, prices…
@@ -1773,7 +1975,24 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                 ),
             ],
           )
-        else
+        else ...[
+          if (widget.onShuffle != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Material(
+                color: VColors.panel2,
+                shape: cutShape(cut: 8, side: BorderSide(color: widget.shuffleOn ? VColors.red : VColors.line, width: widget.shuffleOn ? 2 : 1)),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  onTap: widget.onShuffle,
+                  leading: Icon(Icons.shuffle, size: 28, color: widget.shuffleOn ? VColors.red : VColors.text),
+                  title: Text('RANDOM FAVORITE SKIN', style: VText.d(16, weight: FontWeight.w900)),
+                  subtitle: Text('${skins.where((x) => s.data.favorites.contains(x.id)).length} ★ · a random favorite each time${widget.shuffleOn ? ' · ON' : ''}',
+                      style: VText.b(11, color: widget.shuffleOn ? VColors.red : VColors.muted)),
+                  trailing: widget.shuffleOn ? const Icon(Icons.check_circle, color: VColors.red) : const Icon(Icons.chevron_right),
+                ),
+              ),
+            ),
           for (final x in shown)
             CosmeticRow(
               item: x,
@@ -1796,9 +2015,43 @@ class _CustomizeSheetState extends State<_CustomizeSheet> {
                   Padding(padding: const EdgeInsets.only(right: 8), child: Text('EQUIPPED', style: VText.m(9, color: VColors.green))),
               ]),
             ),
+        ],
       ]),
     );
   }
+}
+
+/// Random favorite skin, like VALORANT's Collection: the gun's dark silhouette with
+/// the shuffle mark over it.
+class _RandomFavoriteHero extends StatelessWidget {
+  const _RandomFavoriteHero({required this.weapon, required this.favorites});
+  final Weapon weapon;
+  final int favorites;
+  @override
+  Widget build(BuildContext context) => ClipPath(
+        clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
+        child: Container(
+          height: 170,
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF16314A), Color(0xFF0C1824)])),
+          child: Stack(children: [
+            if (weapon.icon.isNotEmpty)
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 30, 24, 16),
+                  child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFF0B1118), BlendMode.srcIn), child: webImage(weapon.icon, fit: BoxFit.contain)),
+                ),
+              ),
+            const Center(child: Padding(padding: EdgeInsets.only(top: 18), child: Icon(Icons.shuffle, size: 64, color: Color(0xCCD9D4CC)))),
+            Positioned(left: 14, top: 10, child: Text('RANDOM FAVORITE SKIN', style: VText.d(22, weight: FontWeight.w900))),
+            Positioned(
+              right: 14,
+              bottom: 10,
+              child: Text(favorites == 0 ? 'Star (★) the skins to pick from' : 'Picks from your $favorites favorite${favorites == 1 ? '' : 's'}',
+                  style: VText.b(11, color: VColors.text, weight: FontWeight.w700)),
+            ),
+          ]),
+        ),
+      );
 }
 
 
@@ -1821,14 +2074,46 @@ Future<void> syncGearFavorites(AppScope s) async {
   final a = riotLive(s) ? s.riot.active : null;
   if (a == null) return;
   try {
-    final riot = await s.riot.client.favorites(a);
-    final add = <String>[];
-    for (final id in riot) {
-      final skin = s.catalog.item(id).kind == 'skins' ? id : s.catalog.skinForChroma(id);
-      if (skin != null && !s.data.favorites.contains(skin)) add.add(skin);
+    // 11.0.2: the same stars in VALOWISH and in the game, both ways, removals too.
+    // What Riot had last time tells who changed what since.
+    final raw = await s.riot.client.favorites(a);
+    final riot = <String>{
+      for (final id in raw)
+        if ((s.catalog.item(id).kind == 'skins' ? id : s.catalog.skinForChroma(id)) case final String skin) skin.toLowerCase(),
+    };
+    final prefs = asMap(s.data.db['preferences']);
+    final memo = asMap(prefs['riotFavorites']);
+    final first = memo[a.puuid] == null;
+    final last = {for (final x in asList(memo[a.puuid])) '$x'.toLowerCase()};
+    bool isSkin(String id) => s.catalog.item(id).kind == 'skins';
+    final local = {for (final f in s.data.favorites) if (isSkin(f) && s.data.owns(f)) f.toLowerCase()};
+    final byLower = {for (final f in s.data.favorites) f.toLowerCase(): f};
+    final next = [...s.data.favorites];
+    var changed = false;
+    // Starred in the game (or never synced): add here.
+    for (final id in riot.difference(local)) {
+      if (first || !last.contains(id)) {
+        next.insert(0, s.catalog.item(id).known ? s.catalog.item(id).id : id);
+        changed = true;
+      } else {
+        // Was in both, now only in the game: you removed it in VALOWISH.
+        unawaited(s.riot.client.setFavorite(a, id, false).catchError((_) {}));
+      }
     }
-    if (add.isNotEmpty) s.data.db['favorites'] = [...add, ...s.data.favorites];
-    if (add.isNotEmpty) s.data.save();
+    for (final id in local.difference(riot)) {
+      if (!first && last.contains(id)) {
+        // Removed in the game: remove here.
+        next.remove(byLower[id]);
+        changed = true;
+      } else {
+        // Starred in VALOWISH: star it in the game.
+        unawaited(s.riot.client.setFavorite(a, byLower[id] ?? id, true).catchError((_) {}));
+      }
+    }
+    if (changed) s.data.db['favorites'] = next;
+    final now = {for (final f in next) if (isSkin(f) && s.data.owns(f)) f.toLowerCase()};
+    s.data.db['preferences'] = {...prefs, 'riotFavorites': {...memo, a.puuid: now.toList()}};
+    s.data.save();
   } catch (_) {}
 }
 

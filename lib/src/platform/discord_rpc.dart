@@ -30,8 +30,8 @@ const kDiscordValorantApp = '1585026767326941316';
 /// VALORANT's own Discord application (the one Discord detects the game as).
 const kDiscordOfficialValorant = '700136079562375258';
 const _kValowishLogo = 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png';
-/// 11.0.1: VALORANT's official logo, the one Discord itself uses for the game, at full size.
-const _kValorantEmblem = 'https://cdn.discordapp.com/app-icons/700136079562375258/e55fc8259df1548328f977d302779ab7.png?size=1024';
+/// 11.0.2: VALORANT's official mark at 1024 px on a dark VALOWISH tile (hosted on the website).
+const _kValorantEmblem = 'https://alexgodly.github.io/VALOWISH/assets/discord/valorant.png?v=1';
 const _kSite = 'https://alexgodly.github.io/VALOWISH/';
 
 class DiscordPrefs {
@@ -377,7 +377,10 @@ class DiscordRpc extends ChangeNotifier {
     final rankText = rt == null ? '' : '${title(rt.name)}${_rank != null && _rank!.$1 == tier ? ' · ${_rank!.$2} RR' : ''}';
     final showRank = comp && DiscordPrefs.get(p, DiscordPrefs.kRank) && rt != null;
 
-    final details = phase;
+    // 11.0.2: party size in the short first line, so it never wraps (Discord's own
+    // "(2 of 5)" goes at the end of the long second line).
+    final partyOn = DiscordPrefs.get(p, DiscordPrefs.kParty) && max > 1 && size > 1;
+    final details = partyOn ? '$phase · Party ${size.clamp(1, max)}/$max' : phase;
     final state = [
       mode,
       if (map != null && (loop == 'INGAME' || loop == 'PREGAME' || custom)) map.name,
@@ -390,7 +393,6 @@ class DiscordRpc extends ChangeNotifier {
 
     final large = map != null && (loop != 'MENU' || custom) && map.icon.isNotEmpty ? (map.extra.isNotEmpty ? map.extra : map.icon) : _kValorantEmblem;
     final small = showRank ? rt.icon : (agent?.icon ?? '');
-    final party = f('partyId');
     return {
       'details': details,
       'state': state,
@@ -401,11 +403,6 @@ class DiscordRpc extends ChangeNotifier {
         if (small.isNotEmpty) 'small_image': small,
         if (small.isNotEmpty) 'small_text': showRank ? '$rankText${agent != null ? ' · ${agent.name}' : ''}' : agent!.name,
       },
-      if (DiscordPrefs.get(p, DiscordPrefs.kParty) && party.isNotEmpty && max > 1)
-        'party': {
-          'id': party,
-          'size': [size.clamp(1, max), max],
-        },
       if (DiscordPrefs.get(p, DiscordPrefs.kButton)) 'buttons': [
         {'label': 'Get VALOWISH', 'url': _kSite},
       ],

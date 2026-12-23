@@ -570,6 +570,75 @@ const Map<String, String> kCategoryNames = {
 
 /// Sort, status (show only / hide), weapon and tier filters in one compact
 /// sheet, with Reset and Apply. [sort] off hides the sort part.
+/// 11.0.2: a weapon to pick in filters, as its picture with the name under it, so
+/// you can find it at a glance. [weapon] null is "All".
+class WeaponPick extends StatelessWidget {
+  const WeaponPick({super.key, required this.weapon, required this.selected, required this.onTap, this.label});
+  final Weapon? weapon;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? label;
+  @override
+  Widget build(BuildContext context) {
+    final w = weapon;
+    return Tooltip(
+      message: label ?? w?.name ?? 'All weapons',
+      child: Material(
+        color: selected ? VColors.red.withValues(alpha: 0.18) : VColors.panel2,
+        shape: cutShape(cut: 6, side: BorderSide(color: selected ? VColors.red : VColors.line, width: selected ? 1.6 : 1)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 92,
+            height: 56,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+              child: Column(children: [
+                Expanded(
+                  child: w == null || w.icon.isEmpty
+                      ? Icon(w == null ? Icons.apps : Icons.gps_fixed, size: 20, color: selected ? Colors.white : VColors.muted)
+                      : ColorFiltered(
+                          colorFilter: ColorFilter.mode(selected ? Colors.white : const Color(0xFFB8BFC6), BlendMode.srcIn),
+                          child: webImage(w.icon, fit: BoxFit.contain),
+                        ),
+                ),
+                const SizedBox(height: 3),
+                Text((label ?? w?.name ?? 'All').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: VText.m(8.5, color: selected ? Colors.white : VColors.muted, spacing: 0.8)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A sideways row of weapon pictures with "All" first, for filters (names in [names]).
+class WeaponPickRow extends StatelessWidget {
+  const WeaponPickRow({super.key, required this.names, required this.value, required this.onChanged, this.allLabel = 'All'});
+  final List<String> names;
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String allLabel;
+  @override
+  Widget build(BuildContext context) {
+    final byName = {for (final w in AppScope.of(context).catalog.weaponList) w.name: w};
+    return SizedBox(
+      height: 60,
+      child: ListView(scrollDirection: Axis.horizontal, children: [
+        Padding(padding: const EdgeInsets.only(right: 6), child: WeaponPick(weapon: null, label: allLabel, selected: value.isEmpty, onTap: () => onChanged(''))),
+        for (final n in names)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: WeaponPick(weapon: byName[n] ?? Weapon(id: n, name: n, category: ''), selected: value == n, onTap: () => onChanged(n)),
+          ),
+      ]),
+    );
+  }
+}
+
 Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weapon> weapons, {bool sort = true, bool skins = true}) {
   final w = Set.of(prefs.weapons), e = Set.of(prefs.editions), show = Set.of(prefs.show), hide = Set.of(prefs.hide), cols = Set.of(prefs.collections);
   int? minP = prefs.minPrice, maxP = prefs.maxPrice;
@@ -658,7 +727,7 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
                     Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(kCategoryNames[g.key] ?? g.key, style: VText.b(11, color: VColors.muted))),
                     Wrap(spacing: 6, runSpacing: 6, children: [
                       for (final x in g.value)
-                        chip(x.name, w.contains(x.name), () => set(() => w.contains(x.name) ? w.remove(x.name) : w.add(x.name))),
+                        WeaponPick(weapon: x, selected: w.contains(x.name), onTap: () => set(() => w.contains(x.name) ? w.remove(x.name) : w.add(x.name))),
                     ]),
                   ],
                 ],

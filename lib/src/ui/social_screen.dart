@@ -70,10 +70,10 @@ class _SocialScreenState extends State<SocialScreen> {
             ('friends', 'Friends', Icons.people_alt_outlined, 0),
             ('inbox', 'Inbox', Icons.forum_outlined, c.unreadTotal),
             ('requests', 'Requests', Icons.person_add_alt_1, c.requests.length),
+            // Find a player sits right after Requests.
+            ('find', 'Find', Icons.person_search, 0),
             ('mail', 'Riot Mail', Icons.mail_outline, 0),
             ('valowish', 'VALOWISH', null, 0),
-            // 11.0.1: Find a player is a Social tab.
-            ('find', 'Find', Icons.person_search, 0),
           ];
           final needsRiot = tab != 'valowish' && tab != 'find';
           // Phones: the sub tabs sit above the dock while Social is open (8.3).

@@ -4,6 +4,7 @@
 // Desktop keeps running in the tray instead (desktop_tray.dart); iPhone can't keep
 // a connection after the app closes without a paid push server, so it notifies
 // while VALOWISH is open or was just used.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:android_intent_plus/android_intent.dart';
@@ -25,8 +26,23 @@ class _WatchHandler extends TaskHandler {
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     await ChatWatch.instance.startHeadless();
     // 10.0: Discord status keeps going from here while VALOWISH is closed.
+    // 11.0.2: this service is the phone's only Discord connection, linking included.
+    DiscordMobile.serviceSide = true;
+    DiscordMobile.instance.onLinked = () {
+      // Back to VALOWISH once Discord's Authorize is done.
+      try {
+        FlutterForegroundTask.launchApp();
+      } catch (_) {}
+    };
     final riot = ChatWatch.instance.accounts;
     if (riot != null) await DiscordMobile.instance.start(riot, GameContent());
+    final p = await SharedPreferences.getInstance();
+    await p.reload();
+    final asked = p.getInt('discord.linkRequest') ?? 0;
+    if (DateTime.now().millisecondsSinceEpoch - asked < 300000) {
+      await p.remove('discord.linkRequest');
+      unawaited(DiscordMobile.instance.link());
+    }
   }
 
   @override
@@ -59,6 +75,10 @@ class _WatchHandler extends TaskHandler {
       }
     }
     if (data['discordOff'] == true) DiscordMobile.instance.unlink();
+    if (data['discordLink'] == true) {
+      SharedPreferences.getInstance().then((p) => p.remove('discord.linkRequest'));
+      DiscordMobile.instance.link();
+    }
   }
 
   @override
@@ -110,7 +130,8 @@ class BackgroundService {
       _init();
       final p = await SharedPreferences.getInstance();
       // 11.0: a linked Discord status also needs the background service.
-      final discord = (p.getString('discord.mobile.refresh') ?? '').isNotEmpty && (p.getBool('discord.on') ?? true);
+      final asked = DateTime.now().millisecondsSinceEpoch - (p.getInt('discord.linkRequest') ?? 0) < 600000;
+      final discord = asked || ((p.getString('discord.mobile.refresh') ?? '').isNotEmpty && (p.getBool('discord.on') ?? true));
       final want = hasAccounts && SocialNotifyPrefs.background(p) && (SocialNotifyPrefs.chat(p) || SocialNotifyPrefs.friends(p) || discord);
       var running = await FlutterForegroundTask.isRunningService;
       // 11.0: restart once so a service from an older version uses the hidden channel.
@@ -165,6 +186,16 @@ class BackgroundService {
         ).launch();
       } catch (_) {}
     }
+  }
+
+  /// 11.0.2: the app asks the service to link Discord (the service starts first if needed).
+  static Future<void> discordLink() async {
+    if (!supported) return;
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('discord.linkRequest', DateTime.now().millisecondsSinceEpoch);
+    try {
+      if (await FlutterForegroundTask.isRunningService) FlutterForegroundTask.sendDataToTask({'discordLink': true});
+    } catch (_) {}
   }
 
   /// 10.0: the Discord link changed in the app (linked or unlinked).

@@ -1,8 +1,11 @@
-// 11.0: the Stats tab, laid out like a tracker.gg profile. Two sources: VALOWISH
-// works every number out from your Riot matches (default), or your public
-// tracker.gg profile with its percentiles.
+// Advanced stats (Profile → Advanced stats), laid out like a tracker.gg profile.
+// Pick the mode and the act at the top: they stay the same in every section and
+// for both sources. VALOWISH works every number out from your Riot matches
+// (default), or your public tracker.gg profile with its Tracker Score and
+// percentiles.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -19,11 +22,12 @@ import '../riot/riot_client.dart';
 import '../riot/riot_web_auth.dart' show riotWebEnvironment;
 import 'match_details.dart';
 import 'net_image.dart';
+import 'player_profile.dart' show openPlayerProfile;
 import 'profile_tools.dart' show RankBadge, rankName;
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Modes you can filter by, in tracker.gg's order ('' = every mode).
+/// Modes, in tracker.gg's order ('' = every mode).
 const _kModes = [
   ('competitive', 'Competitive'),
   ('premier', 'Premier'),
@@ -32,8 +36,27 @@ const _kModes = [
   ('spikerush', 'Spike Rush'),
   ('deathmatch', 'Deathmatch'),
   ('hurm', 'Team Deathmatch'),
+  ('custom', 'Customs'),
   ('', 'All modes'),
 ];
+
+const _kSections = [
+  ('overview', 'Overview', Icons.dashboard_outlined),
+  ('performance', 'Performance', Icons.show_chart),
+  ('activity', 'Activity', Icons.calendar_view_month),
+  ('playtime', 'Playtime', Icons.timer_outlined),
+  ('agents', 'Agents', Icons.person_outline),
+  ('maps', 'Maps', Icons.map_outlined),
+  ('weapons', 'Weapons', Icons.gps_fixed),
+  ('teammates', 'Teammates', Icons.groups_outlined),
+  ('encounters', 'Encounters', Icons.people_alt_outlined),
+  ('matches', 'Matches', Icons.sports_esports_outlined),
+];
+
+/// One day of play for the Activity calendar.
+class _Day {
+  int matches = 0, wins = 0, losses = 0, kills = 0, deaths = 0, ms = 0;
+}
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key, this.visible = true});
@@ -44,8 +67,12 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   String mode = 'competitive';
-  String period = 'act';
+  /// Act id; '' = every act; null = the current act.
+  String? act;
   String source = 'riot';
+  String section = 'overview';
+  String metric = 'acs';
+  String activity = 'time';
   String _loadedFor = '';
 
   @override
@@ -59,7 +86,8 @@ class _StatsScreenState extends State<StatsScreen> {
       if (!mounted) return;
       setState(() {
         mode = p.getString('stats.mode') ?? mode;
-        period = p.getString('stats.period') ?? period;
+        section = p.getString('stats.section') ?? section;
+        if (!_kSections.any((x) => x.$1 == section)) section = 'overview';
       });
     });
   }
@@ -85,11 +113,20 @@ class _StatsScreenState extends State<StatsScreen> {
       final p = await SharedPreferences.getInstance();
       if (mounted) setState(() => source = p.getString('stats.source.${a.puuid}') ?? 'riot');
       if (!kIsWeb) {
+        unawaited(CareerStats.instance.loadActs(s.riot));
         await s.content.ensureMatchData();
         await CareerStats.instance.load(s.riot, mode, weaponName: (id) => _weaponName(s, id));
         if (s.riot.rankInfo == null && !s.riot.profileBusy) unawaited(s.riot.loadProfile(s.content));
       }
     });
+  }
+
+  List<({String id, String name, DateTime start, DateTime end, bool active})> _acts(RiotAccount a) => CareerStats.instance.acts[a.puuid] ?? const [];
+
+  String _actId(RiotAccount a) {
+    if (act != null) return act!;
+    final acts = _acts(a);
+    return acts.where((x) => x.active).firstOrNull?.id ?? acts.firstOrNull?.id ?? '';
   }
 
   @override
@@ -98,7 +135,8 @@ class _StatsScreenState extends State<StatsScreen> {
       listenable: Listenable.merge([CareerStats.instance, TrackerGg.instance, DiscoverData.instance]),
       builder: (context, _) => Live(builder: (context, s) {
         final a = s.riot.active;
-        final pad = EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.sizeOf(context).width < 900 ? 120 : 40);
+        final phone = MediaQuery.sizeOf(context).width < 900;
+        final pad = EdgeInsets.fromLTRB(16, 8, 16, phone ? 140 : 40);
         if (a == null || !s.data.isRiotProfile) {
           return ListView(padding: pad, children: [
             const ScreenTitle('ADVANCED STATS', eyebrow: 'LIKE TRACKER.GG'),
@@ -109,47 +147,130 @@ class _StatsScreenState extends State<StatsScreen> {
           ]);
         }
         _ensureLoaded(s);
-        final head = <Widget>[
+        final actId = _actId(a);
+        return ListView(padding: pad, children: [
           ScreenTitle('ADVANCED STATS', eyebrow: a.riotId.toUpperCase()),
           CutTabs(
-            tabs: const [('riot', 'From Riot (VALOWISH)'), ('tracker', 'tracker.gg')],
+            tabs: const [('riot', 'VALOWISH (from Riot)'), ('tracker', 'tracker.gg')],
             value: source,
             onChanged: (v) async {
               setState(() => source = v);
               await _pref('stats.source.${a.puuid}', v);
             },
           ),
+          const SizedBox(height: 10),
+          _filters(s, a, actId),
+          const SizedBox(height: 10),
+          _sectionBar(),
           const SizedBox(height: 12),
-        ];
-        return ListView(padding: pad, children: [
-          ...head,
-          if (source == 'riot') ..._riot(context, s, a) else ..._tracker(context, s, a),
+          if (source == 'riot') ..._riot(context, s, a, actId) else ..._tracker(context, s, a, actId),
         ]);
       }),
     );
   }
 
-  // ---------------------------------------------------------------- from Riot
+  // ---------------------------------------------------------------- shared filters
 
-  List<Widget> _riot(BuildContext context, AppScope s, RiotAccount a) {
+  Widget _filters(AppScope s, RiotAccount a, String actId) {
+    final acts = _acts(a);
+    return Panel(
+      padding: const EdgeInsets.all(10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          SizedBox(width: 40, child: Text('MODE', style: VText.m(9))),
+          Expanded(
+            child: SizedBox(
+              height: 36,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final m in _kModes)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(m.$2),
+                      selected: mode == m.$1,
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) {
+                        setState(() => mode = m.$1);
+                        _pref('stats.mode', m.$1);
+                      },
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Row(children: [
+          SizedBox(width: 40, child: Text('ACT', style: VText.m(9))),
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                isDense: true,
+                value: acts.any((x) => x.id == actId) ? actId : '',
+                items: [
+                  for (final x in acts)
+                    DropdownMenuItem(value: x.id, child: Text('${x.name}${x.active ? ' · current' : ''}', style: VText.b(13, weight: FontWeight.w700))),
+                  DropdownMenuItem(value: '', child: Text(source == 'riot' ? 'Every act (all loaded matches)' : 'Every act', style: VText.b(13, weight: FontWeight.w700))),
+                ],
+                onChanged: (v) => setState(() => act = v ?? ''),
+              ),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _sectionBar() => SizedBox(
+        height: 40,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final x in _kSections)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                avatar: Icon(x.$3, size: 16, color: section == x.$1 ? Colors.white : VColors.muted),
+                label: Text(x.$2),
+                selected: section == x.$1,
+                showCheckmark: false,
+                onSelected: (_) {
+                  setState(() => section = x.$1);
+                  _pref('stats.section', x.$1);
+                },
+              ),
+            ),
+        ]),
+      );
+
+  // ---------------------------------------------------------------- VALOWISH (from Riot)
+
+  List<MatchLine> _lines(RiotAccount a, String actId) {
+    final the = _acts(a).where((x) => x.id == actId).firstOrNull;
+    return CareerStats.instance.lines(a.puuid).where((x) {
+      if (mode == 'custom') {
+        if (x.queue.isNotEmpty && x.queue != 'custom') return false;
+      } else if (mode.isNotEmpty && x.queue != mode) {
+        return false;
+      }
+      if (the != null && (x.start.isBefore(the.start) || x.start.isAfter(the.end))) return false;
+      return true;
+    }).toList()
+      ..sort((p, q) => q.start.compareTo(p.start));
+  }
+
+  List<Widget> _riot(BuildContext context, AppScope s, RiotAccount a, String actId) {
     final cs = CareerStats.instance;
     final dd = DiscoverData.instance;
-    final actStart = s.riot.act?.actStart;
-    final all = cs.lines(a.puuid).where((x) => mode.isEmpty || x.queue == mode).toList()..sort((p, q) => q.start.compareTo(p.start));
-    final lines = period == 'act' && actStart != null ? all.where((x) => x.start.isAfter(actStart)).toList() : all;
+    final lines = _lines(a, actId);
     final t = StatTotals(lines);
-    final rank = s.riot.profileFor == a.puuid ? s.riot.rankInfo : null;
     String mapName(String path) => dd.mapByUrl(path)?.name ?? s.content.named('maps', path)?.name ?? 'Map';
     String agentName(String id) => dd.agent(id)?.name ?? s.content.named('agents', id)?.name ?? 'Agent';
-
     final out = <Widget>[
-      _filters(s, a),
-      const SizedBox(height: 12),
       if (kIsWeb)
         Panel(
           accent: VColors.amber,
-          child: Text('Your stats are worked out from Riot, which the web app can\'t reach. Open VALOWISH on your phone or computer once: the matches it works out stay there. The tracker.gg tab works here once you connect it in the app.',
-              style: VText.b(13)),
+          child: Text('VALOWISH works these out from Riot, which the web app can\'t reach. Open the app on your phone or computer. The tracker.gg tab works here with what you connected in the app.', style: VText.b(13)),
         ),
       if (cs.error.isNotEmpty) Panel(accent: VColors.amber, padding: const EdgeInsets.all(12), child: Text(cs.error, style: VText.b(13, color: VColors.amber))),
       if (cs.busy)
@@ -162,22 +283,43 @@ class _StatsScreenState extends State<StatsScreen> {
           ]),
         ),
     ];
-    if (lines.isEmpty) {
-      out.add(Panel(
-        child: Text(cs.busy
-            ? 'Working out your matches…'
-            : period == 'act'
-                ? 'No ${_modeName(mode)} matches this act yet. Pick "All loaded" to see older ones, or load more.'
-                : 'No ${_modeName(mode)} matches loaded yet.',
-            style: VText.b(13)),
-      ));
-      out.add(const SizedBox(height: 10));
-      out.add(_more(s, a));
+    if (section == 'playtime') {
+      out.add(_playtime(context, s, a, agentName));
       return out;
     }
-
-    final hours = t.playMs / 3600000;
+    if (lines.isEmpty) {
+      out.addAll([
+        Panel(child: Text(cs.busy ? 'Working out your matches…' : 'No ${_modeName(mode)} matches in this act loaded yet. Load older matches or pick another act.', style: VText.b(13))),
+        const SizedBox(height: 10),
+        _more(s, a),
+      ]);
+      return out;
+    }
+    out.addAll(switch (section) {
+      'performance' => _riotPerformance(context, lines, t),
+      'activity' => [_activity(context, _daysFromLines(lines))],
+      'playtime' => [_playtime(context, s, a, agentName)],
+      'agents' => [_agents(context, t, agentName), const SizedBox(height: 12), _roles(t)],
+      'maps' => [_maps(context, t, mapName)],
+      'weapons' => [_weapons(context, t)],
+      'teammates' => [_people(context, lines, mates: true)],
+      'encounters' => [_people(context, lines, mates: false)],
+      'matches' => [_matches(context, s, a, lines, mapName, agentName)],
+      _ => _riotOverview(context, s, a, t),
+    });
     out.addAll([
+      const SizedBox(height: 12),
+      _more(s, a),
+      const SizedBox(height: 8),
+      Muted('${lines.length} match${lines.length == 1 ? '' : 'es'} worked out on this device from Riot. KAST counts a round with a kill, an assist, surviving, or a trade (your killer died within 5 seconds). Clutches are rounds won as the last player alive on your team.', size: 11),
+    ]);
+    return out;
+  }
+
+  List<Widget> _riotOverview(BuildContext context, AppScope s, RiotAccount a, StatTotals t) {
+    final rank = s.riot.profileFor == a.puuid ? s.riot.rankInfo : null;
+    final hours = t.playMs / 3600000;
+    return [
       _Hero(
         rank: rank,
         peakInMatches: t.peakTier,
@@ -220,54 +362,73 @@ class _StatsScreenState extends State<StatsScreen> {
       ]),
       const SizedBox(height: 12),
       LayoutBuilder(builder: (context, box) {
-        final wide = box.maxWidth >= 900;
-        final left = [_accuracy(t), const SizedBox(height: 12), _sides(t), const SizedBox(height: 12), _clutches(t)];
-        final right = [_roles(t), const SizedBox(height: 12), _agents(context, t, agentName)];
-        if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...left, const SizedBox(height: 12), ...right]);
+        final left = [_accuracy(t), const SizedBox(height: 12), _sides(t)];
+        final right = [_clutches(t), const SizedBox(height: 12), _roles(t)];
+        if (box.maxWidth < 900) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...left, const SizedBox(height: 12), ...right]);
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 340, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: left)),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: left)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: right)),
         ]);
       }),
-      const SizedBox(height: 12),
-      _maps(context, t, mapName),
-      const SizedBox(height: 12),
-      _weapons(context, t),
-      const SizedBox(height: 12),
-      _matches(context, s, a, lines, mapName, agentName),
-      const SizedBox(height: 10),
-      _more(s, a),
-      const SizedBox(height: 8),
-      const Muted('Worked out on this device from your Riot matches. KAST counts a round with a kill, an assist, surviving, or a trade (your killer died within 5 seconds). Clutches are rounds won as the last player alive on your team.', size: 11),
-    ]);
-    return out;
+    ];
   }
 
-  Widget _filters(AppScope s, RiotAccount a) => Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        for (final m in _kModes)
-          ChoiceChip(
-            label: Text(m.$2),
-            selected: mode == m.$1,
-            onSelected: (_) {
-              setState(() => mode = m.$1);
-              _pref('stats.mode', m.$1);
-            },
-          ),
-        const SizedBox(width: 8),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 'act', label: Text('This act')),
-            ButtonSegment(value: 'all', label: Text('All loaded')),
-          ],
-          selected: {period},
-          onSelectionChanged: (v) {
-            setState(() => period = v.first);
-            _pref('stats.period', v.first);
-          },
-        ),
-      ]);
+  List<Widget> _riotPerformance(BuildContext context, List<MatchLine> lines, StatTotals t) {
+    final chron = lines.reversed.take(60).toList();
+    double v(MatchLine x) {
+      final shots = x.head + x.body + x.legs;
+      return switch (metric) {
+        'kd' => x.deaths == 0 ? x.kills.toDouble() : x.kills / x.deaths,
+        'adr' => x.rounds == 0 ? 0 : x.damage / x.rounds,
+        'hs' => shots == 0 ? 0 : x.head * 100 / shots,
+        'kast' => x.rounds == 0 ? 0 : x.kast * 100 / x.rounds,
+        'dd' => x.rounds == 0 ? 0 : (x.damage - x.received) / x.rounds,
+        _ => x.rounds == 0 ? 0 : x.score / x.rounds,
+      };
+    }
+
+    final pts = [for (final x in chron) v(x)];
+    final recent = lines.take(10).map(v).toList(), before = lines.skip(10).map(v).toList();
+    double avg(List<double> l) => l.isEmpty ? 0 : l.reduce((a, b) => a + b) / l.length;
+    const metrics = [('acs', 'ACS'), ('kd', 'K/D'), ('adr', 'Damage/Round'), ('hs', 'Headshot %'), ('kast', 'KAST %'), ('dd', 'DDΔ/Round')];
+    final key = metrics.any((m) => m.$1 == metric) ? metric : 'acs';
+    final label = metrics.firstWhere((m) => m.$1 == key).$2;
+    String f(double x) => key == 'kd' ? x.toStringAsFixed(2) : x.toStringAsFixed(key == 'hs' || key == 'kast' ? 1 : 0);
+    return [
+      _Section('Performance over your matches', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final m in metrics)
+            ChoiceChip(label: Text(m.$2), selected: key == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => metric = m.$1)),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(height: 180, child: CustomPaint(painter: _LineChart(pts, wins: [for (final x in chron) x.won], color: VColors.red))),
+        const SizedBox(height: 6),
+        const Muted('Oldest on the left, newest on the right · green dots are wins, red losses', size: 11),
+        const SizedBox(height: 12),
+        _grid(context, 3, [
+          _BigStat('$label · last 10', f(avg(recent)), VColors.text),
+          _BigStat('$label · before', before.isEmpty ? '—' : f(avg(before)), VColors.muted),
+          _BigStat('Trend', before.isEmpty ? '—' : '${avg(recent) >= avg(before) ? '▲' : '▼'} ${f((avg(recent) - avg(before)).abs())}',
+              before.isEmpty ? VColors.muted : avg(recent) >= avg(before) ? VColors.green : VColors.red),
+        ]),
+      ])),
+      const SizedBox(height: 12),
+      _Section('Opening duels and multi-kills', child: _grid(context, 6, [
+        _SmallStat('First Bloods', '${t.firstKills}'),
+        _SmallStat('First Deaths', '${t.firstDeaths}'),
+        _SmallStat('FB / FD', t.firstDeaths == 0 ? '${t.firstKills}' : (t.firstKills / t.firstDeaths).toStringAsFixed(2), color: t.firstKills >= t.firstDeaths ? VColors.green : VColors.red),
+        _SmallStat('2K', '${t.multi(0)}'),
+        _SmallStat('3K', '${t.multi(1)}'),
+        _SmallStat('4K', '${t.multi(2)}'),
+        _SmallStat('Aces', '${t.aces}'),
+        _SmallStat('Econ Rating', t.econ.toStringAsFixed(0)),
+        _SmallStat('Damage Taken/Round', t.rounds == 0 ? '—' : (t.received / t.rounds).toStringAsFixed(0)),
+      ])),
+      const SizedBox(height: 12),
+      _clutches(t),
+    ];
+  }
 
   Widget _more(AppScope s, RiotAccount a) {
     final cs = CareerStats.instance;
@@ -286,6 +447,241 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
     ]);
   }
+
+  // ---------------------------------------------------------------- activity (both sources)
+
+  Map<DateTime, _Day> _daysFromLines(List<MatchLine> lines) {
+    final out = <DateTime, _Day>{};
+    for (final x in lines) {
+      final l = x.start.toLocal();
+      final d = out.putIfAbsent(DateTime(l.year, l.month, l.day), _Day.new);
+      d.matches++;
+      if (x.won == true) d.wins++;
+      if (x.won == false) d.losses++;
+      d.kills += x.kills;
+      d.deaths += x.deaths;
+      d.ms += x.lengthMs;
+    }
+    return out;
+  }
+
+  Map<DateTime, _Day> _daysFromTracker(TrackerProfile p) {
+    final out = <DateTime, _Day>{};
+    for (final m in p.matches) {
+      if (m.at == null) continue;
+      final l = m.at!.toLocal();
+      final d = out.putIfAbsent(DateTime(l.year, l.month, l.day), _Day.new);
+      d.matches++;
+      final r = m.result.toLowerCase();
+      if (r.contains('vic') || r == 'win') d.wins++;
+      if (r.contains('def') || r == 'loss') d.losses++;
+      d.kills += (m.stat('kills')?.value ?? 0).round();
+      d.deaths += (m.stat('deaths')?.value ?? 0).round();
+      d.ms += ((m.stat('timePlayed')?.value ?? 0) * 1000).round();
+    }
+    return out;
+  }
+
+  /// A GitHub-style calendar of the last 26 weeks: playtime, K/D or win ratio per day.
+  Widget _activity(BuildContext context, Map<DateTime, _Day> days) {
+    final today = DateTime.now();
+    final end = DateTime(today.year, today.month, today.day);
+    final start = end.subtract(Duration(days: 7 * 26 - 1 + (end.weekday % 7)));
+    double val(_Day d) => switch (activity) {
+          'kd' => d.deaths == 0 ? d.kills.toDouble() : d.kills / d.deaths,
+          'win' => d.wins + d.losses == 0 ? 0.5 : d.wins / (d.wins + d.losses),
+          _ => d.ms > 0 ? d.ms / 3600000 : d.matches * 0.6,
+        };
+    final maxTime = days.values.isEmpty ? 1.0 : days.values.map(val).reduce(math.max);
+    Color colorOf(_Day? d) {
+      if (d == null || d.matches == 0) return VColors.raised;
+      final v = val(d);
+      if (activity == 'time') return Color.lerp(const Color(0xFF3A1D24), VColors.red, (v / (maxTime == 0 ? 1 : maxTime)).clamp(0.15, 1))!;
+      final t = activity == 'kd' ? ((v - 0.5) / 1.0).clamp(0.0, 1.0) : v.clamp(0.0, 1.0);
+      return Color.lerp(VColors.red, VColors.green, t)!;
+    }
+
+    String tip(DateTime day, _Day? d) {
+      final when = '${_day(day)} ${day.year}';
+      if (d == null || d.matches == 0) return '$when · no matches';
+      final h = d.ms / 3600000;
+      return '$when · ${d.matches} match${d.matches == 1 ? '' : 'es'} · ${h < 1 ? '${(h * 60).round()} min' : '${h.toStringAsFixed(1)} h'} · '
+          'K/D ${(d.deaths == 0 ? d.kills : d.kills / d.deaths).toStringAsFixed(2)} · ${d.wins}W ${d.losses}L';
+    }
+
+    final cols = <List<DateTime>>[];
+    for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
+      if (cols.isEmpty || d.weekday % 7 == 0) cols.add([]);
+      cols.last.add(d);
+    }
+    final played = days.values.where((d) => d.matches > 0).toList();
+    final total = played.fold<int>(0, (a, d) => a + d.ms);
+    var streak = 0, best = 0;
+    for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
+      streak = (days[d]?.matches ?? 0) > 0 ? streak + 1 : 0;
+      best = math.max(best, streak);
+    }
+    final busiest = days.entries.isEmpty ? null : days.entries.reduce((a, b) => a.value.matches >= b.value.matches ? a : b);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return _Section('Activity', trailing: Muted('last 26 weeks', size: 11), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final m in const [('time', 'Playtime'), ('kd', 'K/D'), ('win', 'Win ratio')])
+          ChoiceChip(label: Text(m.$2), selected: activity == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => activity = m.$1)),
+      ]),
+      const SizedBox(height: 12),
+      LayoutBuilder(builder: (context, box) {
+        final cell = ((box.maxWidth - 28) / cols.length - 3).clamp(8.0, 16.0);
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          reverse: true,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Column(children: [
+              SizedBox(height: 16),
+              for (final l in const ['', 'Mon', '', 'Wed', '', 'Fri', ''])
+                SizedBox(height: cell + 3, width: 26, child: Text(l, style: VText.b(9, color: VColors.muted))),
+            ]),
+            for (final c in cols)
+              Column(children: [
+                SizedBox(
+                  height: 16,
+                  width: cell + 3,
+                  child: c.any((d) => d.day <= 7) ? Text(months[c.firstWhere((d) => d.day <= 7).month - 1], overflow: TextOverflow.visible, softWrap: false, style: VText.b(9, color: VColors.muted)) : null,
+                ),
+                for (final d in c)
+                  Tooltip(
+                    message: tip(d, days[d]),
+                    child: Container(
+                      width: cell,
+                      height: cell,
+                      margin: const EdgeInsets.all(1.5),
+                      decoration: BoxDecoration(color: colorOf(days[d]), borderRadius: BorderRadius.circular(2)),
+                    ),
+                  ),
+              ]),
+          ]),
+        );
+      }),
+      const SizedBox(height: 8),
+      Muted(activity == 'time' ? 'Darker to brighter red: more time played that day.' : 'Red to green: ${activity == 'kd' ? 'K/D from 0.5 to 1.5' : 'win ratio from 0% to 100%'}. Hold or hover a day for its numbers.', size: 11),
+      const SizedBox(height: 12),
+      _grid(context, 4, [
+        _SmallStat('Days played', '${played.length}'),
+        _SmallStat('Time played', total == 0 ? '—' : '${(total / 3600000).toStringAsFixed(1)} h'),
+        _SmallStat('Longest streak', '$best day${best == 1 ? '' : 's'}'),
+        _SmallStat('Busiest day', busiest == null ? '—' : '${_day(busiest.key)} · ${busiest.value.matches}'),
+      ]),
+    ]));
+  }
+
+  // ---------------------------------------------------------------- playtime
+
+  /// Time in VALORANT: in total, by mode, by act and by agent (every mode, whatever
+  /// the filters say). Counts the matches VALOWISH has worked out.
+  Widget _playtime(BuildContext context, AppScope s, RiotAccount a, String Function(String) agentName) {
+    final cs = CareerStats.instance;
+    final dd = DiscoverData.instance;
+    final all = cs.lines(a.puuid);
+    final total = all.fold<int>(0, (t, x) => t + x.lengthMs);
+    String hrs(int ms) {
+      final h = ms / 3600000;
+      return h < 1 ? '${(ms / 60000).round()} min' : '${h.toStringAsFixed(h < 10 ? 1 : 0)} h';
+    }
+
+    Map<String, (int, int)> group(String Function(MatchLine) key) {
+      final m = <String, (int, int)>{};
+      for (final x in all) {
+        final k = key(x);
+        final v = m[k] ?? (0, 0);
+        m[k] = (v.$1 + x.lengthMs, v.$2 + 1);
+      }
+      return Map.fromEntries(m.entries.toList()..sort((p, q) => q.value.$1.compareTo(p.value.$1)));
+    }
+
+    final acts = _acts(a);
+    String actOf(MatchLine x) => acts.where((t) => !x.start.isBefore(t.start) && !x.start.isAfter(t.end)).firstOrNull?.name ?? 'Older act';
+    final byMode = group((x) => x.queue.isEmpty ? 'custom' : x.queue);
+    final byAct = group(actOf);
+    final byAgent = group((x) => x.agent);
+    Widget bars(Map<String, (int, int)> m, String Function(String) label, {Widget Function(String)? lead}) {
+      if (m.isEmpty) return const Muted('Nothing yet.', size: 12);
+      final most = m.values.first.$1 == 0 ? 1 : m.values.first.$1;
+      return Column(children: [
+        for (final e in m.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              if (lead != null) ...[lead(e.key), const SizedBox(width: 8)],
+              SizedBox(width: 130, child: Text(label(e.key), overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w800))),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(value: e.value.$1 / most, minHeight: 10, backgroundColor: VColors.line, color: VColors.red),
+                ),
+              ),
+              SizedBox(
+                width: 112,
+                child: Text('${hrs(e.value.$1)} · ${e.value.$2}', textAlign: TextAlign.right, style: VText.b(12, weight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+      ]);
+    }
+
+    final first = all.isEmpty ? null : all.map((x) => x.start).reduce((p, q) => p.isBefore(q) ? p : q);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Panel(
+        accent: VColors.red,
+        child: Wrap(spacing: 28, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.end, children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('TIME IN VALORANT', style: VText.m(10)),
+            Text(hrs(total), style: VText.d(44, weight: FontWeight.w900)),
+          ]),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('MATCHES', style: VText.m(10)),
+            Text('${all.length}', style: VText.d(28, weight: FontWeight.w900)),
+          ]),
+          if (all.isNotEmpty)
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('AVERAGE MATCH', style: VText.m(10)),
+              Text(hrs(total ~/ all.length), style: VText.d(28, weight: FontWeight.w900)),
+            ]),
+          if (first != null) Muted('Since ${_day(first)} ${first.year}', size: 12),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      _Section('By game mode', trailing: const Muted('time · matches', size: 11), child: bars(byMode, _modeName)),
+      const SizedBox(height: 12),
+      _Section('By act', trailing: const Muted('time · matches', size: 11), child: bars(byAct, (k) => k)),
+      const SizedBox(height: 12),
+      _Section('By agent', trailing: const Muted('time · matches', size: 11), child: bars(byAgent, agentName,
+          lead: (id) => SizedBox(width: 26, height: 26, child: (dd.agent(id)?.icon ?? '').isEmpty ? const Icon(Icons.person, size: 18) : webImage(dd.agent(id)!.icon)))),
+      const SizedBox(height: 12),
+      if (!kIsWeb)
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          OutlinedButton.icon(
+            onPressed: cs.busy ? null : () => _loadAll(s),
+            icon: const Icon(Icons.all_inclusive, size: 18),
+            label: const Text('LOAD MY WHOLE MATCH HISTORY'),
+          ),
+          if (cs.busy) Muted(cs.progress, size: 11),
+        ]),
+      const SizedBox(height: 6),
+      Muted('Counts the ${all.length} matches VALOWISH has worked out on this device (every mode). Riot only gives your recent match history, so very old matches may be missing.', size: 11),
+    ]);
+  }
+
+  /// Every mode, 20 at a time, until Riot has no more (up to 400 matches).
+  Future<void> _loadAll(AppScope s) async {
+    final cs = CareerStats.instance;
+    final a = s.riot.active;
+    if (a == null) return;
+    await cs.load(s.riot, '', weaponName: (id) => _weaponName(s, id));
+    for (var i = 0; i < 20 && cs.hasMore(a.puuid, '') && cs.lines(a.puuid).length < 400 && mounted; i++) {
+      await cs.load(s.riot, '', older: true, weaponName: (id) => _weaponName(s, id));
+    }
+  }
+
+  // ---------------------------------------------------------------- sections from Riot
 
   Widget _accuracy(StatTotals t) {
     Widget bar(String label, int v, Color c) {
@@ -306,7 +702,7 @@ class _StatsScreenState extends State<StatsScreen> {
         const SizedBox(width: 14),
         Expanded(child: Column(children: [bar('HEAD', t.head, VColors.gold), bar('BODY', t.body, VColors.text), bar('LEGS', t.legs, VColors.muted)])),
       ]),
-      Muted('${_thousands(t.shots)} hits over ${t.matches} matches', size: 11),
+      Align(alignment: Alignment.centerLeft, child: Muted('${_thousands(t.shots)} hits over ${t.matches} matches', size: 11)),
     ]));
   }
 
@@ -325,7 +721,7 @@ class _StatsScreenState extends State<StatsScreen> {
     ]));
   }
 
-  Widget _clutches(StatTotals t) => _Section('Clutches', child: Column(children: [
+  Widget _clutches(StatTotals t) => _Section('Clutches', trailing: Muted('${t.clutchesWon} won of ${t.clutchTries}', size: 11), child: Column(children: [
         for (var vs = 1; vs <= 5; vs++)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
@@ -384,7 +780,7 @@ class _StatsScreenState extends State<StatsScreen> {
   Widget _agents(BuildContext context, StatTotals t, String Function(String) agentName) {
     final dd = DiscoverData.instance;
     final rows = t.by((x) => x.agent).entries.toList();
-    return _Section('Top agents', child: _Table(
+    return _Section('Agents', child: _Table(
       heads: const ['AGENT', 'TIME', 'MATCHES', 'WIN %', 'K/D', 'ADR', 'ACS', 'DDΔ', 'KAST'],
       flex: const [3, 1, 1, 1, 1, 1, 1, 1, 1],
       keepOnPhone: const {0, 2, 3, 4},
@@ -392,9 +788,14 @@ class _StatsScreenState extends State<StatsScreen> {
         for (final e in rows)
           [
             Row(children: [
-              SizedBox(width: 28, height: 28, child: (dd.agent(e.key)?.icon ?? '').isEmpty ? const Icon(Icons.person, size: 20) : webImage(dd.agent(e.key)!.icon)),
+              SizedBox(width: 30, height: 30, child: (dd.agent(e.key)?.icon ?? '').isEmpty ? const Icon(Icons.person, size: 20) : webImage(dd.agent(e.key)!.icon)),
               const SizedBox(width: 8),
-              Expanded(child: Text(agentName(e.key), overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800))),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(agentName(e.key), overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
+                  Text(dd.agent(e.key)?.role ?? '', style: VText.b(10, color: VColors.muted)),
+                ]),
+              ),
             ]),
             _cell('${(e.value.playMs / 3600000).toStringAsFixed(1)}h'),
             _cell('${e.value.matches}'),
@@ -412,28 +813,31 @@ class _StatsScreenState extends State<StatsScreen> {
   Widget _maps(BuildContext context, StatTotals t, String Function(String) mapName) {
     final dd = DiscoverData.instance;
     final maps = t.by((x) => x.map).entries.toList();
-    return _Section('Top maps', child: LayoutBuilder(builder: (context, box) {
-      final cols = box.maxWidth >= 1000 ? 4 : box.maxWidth >= 640 ? 3 : 2;
+    return _Section('Maps', child: LayoutBuilder(builder: (context, box) {
+      final cols = box.maxWidth >= 1000 ? 3 : box.maxWidth >= 600 ? 2 : 1;
       final w = (box.maxWidth - 8 * (cols - 1)) / cols;
       return Wrap(spacing: 8, runSpacing: 8, children: [
         for (final e in maps)
           SizedBox(
             width: w,
+            height: 132,
             child: ClipPath(
               clipper: ShapeBorderClipper(shape: cutShape(cut: 10)),
               child: Stack(children: [
                 Positioned.fill(child: (dd.mapByUrl(e.key)?.listImage ?? '').isEmpty ? const ColoredBox(color: VColors.raised) : webImage(dd.mapByUrl(e.key)!.listImage, fit: BoxFit.cover)),
-                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xEE0B1015), Color(0x660B1015)])))),
+                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF00B1015), Color(0x770B1015)])))),
                 Padding(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(mapName(e.key).toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-                    Text('${(e.value.winRate * 100).toStringAsFixed(0)}% win · ${e.value.wins}W ${e.value.losses}L',
-                        style: VText.b(12, weight: FontWeight.w800, color: e.value.winRate >= .5 ? VColors.green : VColors.red)),
-                    const SizedBox(height: 4),
+                    Row(children: [
+                      Expanded(child: Text(mapName(e.key).toUpperCase(), style: VText.d(22, weight: FontWeight.w900))),
+                      Text('${(e.value.winRate * 100).toStringAsFixed(0)}%', style: VText.d(24, weight: FontWeight.w900, color: e.value.winRate >= .5 ? VColors.green : VColors.red)),
+                    ]),
+                    Text('${e.value.matches} match${e.value.matches == 1 ? '' : 'es'} · ${e.value.wins}W ${e.value.losses}L', style: VText.b(12, weight: FontWeight.w700)),
+                    const Spacer(),
                     ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: e.value.winRate, minHeight: 5, backgroundColor: const Color(0x55FFFFFF), color: VColors.green)),
-                    const SizedBox(height: 4),
-                    Text('ATK ${_pct(e.value.attackWins, e.value.attackRounds)} · DEF ${_pct(e.value.defenseWins, e.value.defenseRounds)} · K/D ${e.value.kd.toStringAsFixed(2)}',
+                    const SizedBox(height: 6),
+                    Text('ATK ${_pct(e.value.attackWins, e.value.attackRounds)} · DEF ${_pct(e.value.defenseWins, e.value.defenseRounds)} · K/D ${e.value.kd.toStringAsFixed(2)} · ACS ${e.value.acs.toStringAsFixed(0)}',
                         style: VText.b(11, color: VColors.text)),
                   ]),
                 ),
@@ -446,9 +850,10 @@ class _StatsScreenState extends State<StatsScreen> {
 
   Widget _weapons(BuildContext context, StatTotals t) {
     final dd = DiscoverData.instance;
-    final rows = t.weapons.take(10).toList();
+    final rows = t.weapons.take(16).toList();
     String icon(String n) => dd.weapons.where((w) => w.name.toLowerCase() == n.toLowerCase()).firstOrNull?.icon ?? '';
-    return _Section('Top weapons', child: _Table(
+    final most = rows.isEmpty ? 1 : math.max(1, rows.first.value[0]);
+    return _Section('Weapons', child: _Table(
       heads: const ['WEAPON', 'KILLS', 'HEADSHOT %', 'BODY %', 'LEGS %', 'DAMAGE'],
       flex: const [3, 1, 1, 1, 1, 1],
       keepOnPhone: const {0, 1, 2},
@@ -456,9 +861,15 @@ class _StatsScreenState extends State<StatsScreen> {
         for (final e in rows)
           [
             Row(children: [
-              SizedBox(width: 64, height: 22, child: icon(e.key).isEmpty ? const SizedBox() : webImage(icon(e.key), fit: BoxFit.contain)),
+              SizedBox(width: 70, height: 24, child: icon(e.key).isEmpty ? const SizedBox() : webImage(icon(e.key), fit: BoxFit.contain)),
               const SizedBox(width: 8),
-              Expanded(child: Text(e.key, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800))),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(e.key, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
+                  const SizedBox(height: 3),
+                  ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: e.value[0] / most, minHeight: 3, backgroundColor: VColors.line, color: VColors.red)),
+                ]),
+              ),
             ]),
             _cell('${e.value[0]}'),
             _cell(_pct(e.value[1], e.value[1] + e.value[2] + e.value[3]), color: VColors.gold),
@@ -470,16 +881,76 @@ class _StatsScreenState extends State<StatsScreen> {
     ));
   }
 
-  Widget _matches(BuildContext context, AppScope s, RiotAccount a, List<MatchLine> lines, String Function(String) mapName, String Function(String) agentName) {
+  /// Teammates (with you) or Encounters (against you): the players you met most and
+  /// how those matches went. Tap one for their profile.
+  Widget _people(BuildContext context, List<MatchLine> lines, {required bool mates}) {
     final dd = DiscoverData.instance;
-    final shown = lines.take(30).toList();
-    String day(DateTime d) {
-      const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      final l = d.toLocal();
-      return '${l.day} ${m[l.month - 1]}';
+    final by = <String, List<MatchLine>>{};
+    final names = <String, String>{};
+    final agents = <String, Map<String, int>>{};
+    for (final x in lines) {
+      for (final p in x.players) {
+        if (p.$3 != mates) continue;
+        names[p.$1] = p.$2;
+        by.putIfAbsent(p.$1, () => []).add(x);
+        final a = agents.putIfAbsent(p.$1, () => {});
+        a[p.$4] = (a[p.$4] ?? 0) + 1;
+      }
+    }
+    final have = lines.where((x) => x.players.isNotEmpty).length;
+    final rows = by.entries.where((e) => e.value.length >= 2).toList()..sort((a, b) => b.value.length.compareTo(a.value.length));
+    String topAgent(String id) {
+      final a = agents[id];
+      if (a == null || a.isEmpty) return '';
+      return a.entries.reduce((x, y) => x.value >= y.value ? x : y).key;
     }
 
-    return _Section('Matches', trailing: Muted('${lines.length} shown above · newest 30 here', size: 11), child: Column(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (have < lines.length)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Muted('${lines.length - have} match${lines.length - have == 1 ? ' was' : 'es were'} worked out before VALOWISH kept who played. Check for new matches or load older ones to fill them in.', size: 11),
+        ),
+      _Section(mates ? 'Teammates' : 'Encounters', trailing: Muted(mates ? 'played with you 2+ times' : 'played against you 2+ times', size: 11), child: rows.isEmpty
+          ? const Muted('Nobody twice yet in these matches.', size: 12)
+          : _Table(
+              heads: const ['PLAYER', 'MATCHES', 'WIN %', 'W - L', 'LAST'],
+              flex: const [3, 1, 1, 1, 1],
+              keepOnPhone: const {0, 1, 2},
+              rows: [
+                for (final e in rows.take(30))
+                  [
+                    InkWell(
+                      onTap: () {
+                        final id = names[e.key] ?? '';
+                        final i = id.lastIndexOf('#');
+                        openPlayerProfile(context, puuid: e.key, name: i < 0 ? id : id.substring(0, i), tag: i < 0 ? '' : id.substring(i + 1));
+                      },
+                      child: Row(children: [
+                        if ((dd.agent(topAgent(e.key))?.icon ?? '').isNotEmpty) ...[
+                          SizedBox(width: 26, height: 26, child: webImage(dd.agent(topAgent(e.key))!.icon)),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(child: Text((names[e.key] ?? '').isEmpty ? 'Hidden player' : names[e.key]!, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800))),
+                      ]),
+                    ),
+                    _cell('${e.value.length}'),
+                    _cell(_pct(e.value.where((x) => x.won == true).length, e.value.length),
+                        color: e.value.where((x) => x.won == true).length * 2 >= e.value.length ? VColors.green : VColors.red),
+                    _cell('${e.value.where((x) => x.won == true).length} - ${e.value.where((x) => x.won == false).length}'),
+                    _cell(_day(e.value.first.start)),
+                  ],
+              ],
+            )),
+      const SizedBox(height: 8),
+      Muted(mates ? 'Win % is how your matches together went.' : 'Win % is how your matches against them went.', size: 11),
+    ]);
+  }
+
+  Widget _matches(BuildContext context, AppScope s, RiotAccount a, List<MatchLine> lines, String Function(String) mapName, String Function(String) agentName) {
+    final dd = DiscoverData.instance;
+    final shown = lines.take(60).toList();
+    return _Section('Matches', trailing: Muted('${lines.length}', size: 11), child: Column(children: [
       for (final x in shown)
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
@@ -505,7 +976,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       flex: 3,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${mapName(x.map)} · ${agentName(x.agent)}', overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
-                        Muted('${day(x.start)} · ${_modeName(x.queue)}${x.place > 0 ? ' · #${x.place}' : ''}${x.matchMvp ? ' · MVP' : x.teamMvp ? ' · Team MVP' : ''}', size: 11),
+                        Muted('${_day(x.start)} · ${_modeName(x.queue)}${x.place > 0 ? ' · #${x.place}' : ''}${x.matchMvp ? ' · MVP' : x.teamMvp ? ' · Team MVP' : ''}', size: 11),
                       ]),
                     ),
                     SizedBox(
@@ -516,7 +987,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     if (x.tier >= 3) Padding(padding: const EdgeInsets.only(right: 6), child: RankBadge(tier: x.tier, size: 22, label: false)),
                     SizedBox(width: 78, child: Text('${x.kills} / ${x.deaths} / ${x.assists}', textAlign: TextAlign.right, style: VText.b(12, weight: FontWeight.w800))),
                     if (wide) ...[
-                      SizedBox(width: 56, child: _cell(kd.toStringAsFixed(2), color: kd >= 1 ? VColors.green : VColors.red)),
+                      SizedBox(width: 56, child: _cell(kd.toStringAsFixed(2), color: kd >= 1 ? VColors.green : VColors.red, label: 'K/D')),
                       SizedBox(width: 56, child: _cell(x.rounds == 0 ? '—' : (x.damage / x.rounds).toStringAsFixed(0), label: 'ADR')),
                       SizedBox(width: 56, child: _cell(x.rounds == 0 ? '—' : (x.score / x.rounds).toStringAsFixed(0), label: 'ACS')),
                       SizedBox(width: 56, child: _cell(_pct(x.head, shots), label: 'HS%')),
@@ -541,117 +1012,283 @@ class _StatsScreenState extends State<StatsScreen> {
 
   // ---------------------------------------------------------------- tracker.gg
 
-  List<Widget> _tracker(BuildContext context, AppScope s, RiotAccount a) {
-    final prof = TrackerGg.instance.profile(a.puuid);
-    final out = <Widget>[];
-    out.add(Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(prof == null ? 'CONNECT TRACKER.GG' : 'TRACKER.GG · ${a.riotId}', style: VText.d(18, weight: FontWeight.w900)),
-        const SizedBox(height: 4),
-        Muted(
-          prof == null
-              ? 'VALOWISH opens your public tracker.gg profile for ${a.riotId} on this device and keeps its stats here, with tracker.gg\'s percentiles. Your profile has to be public: sign in on tracker.gg with this Riot account once.'
-              : 'Updated ${_ago(prof.at)}. Press update to get tracker.gg\'s newest numbers.',
-          size: 12,
-        ),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (!kIsWeb)
-            FilledButton.icon(
-              onPressed: () => _connect(context, a),
-              icon: Icon(prof == null ? Icons.link : Icons.refresh, size: 18),
-              label: Text(prof == null ? 'CONNECT TRACKER.GG' : 'UPDATE FROM TRACKER.GG'),
-            ),
-          OutlinedButton.icon(
-            onPressed: () => launchUrl(Uri.parse(TrackerGg.profileUrl(a.riotId)), mode: LaunchMode.externalApplication),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: const Text('OPEN ON TRACKER.GG'),
-          ),
-          if (prof != null)
-            TextButton(onPressed: () => TrackerGg.instance.forget(a.puuid), child: const Text('DISCONNECT')),
-        ]),
-        if (kIsWeb) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Connecting needs the VALOWISH app: browsers don\'t let one site read another.', size: 11)),
-      ]),
-    ));
-    if (prof == null) return out;
-    out.add(const SizedBox(height: 12));
-    final overview = prof.of('season').firstOrNull ?? prof.of('playlist').firstOrNull ?? prof.segments.first;
-    const big = ['damagePerRound', 'kDRatio', 'headshotsPercentage', 'matchesWinPct'];
-    final bigStats = [for (final k in big) overview.stat(k)].whereType<TrackerStat>().toList();
-    final rest = overview.stats.where((x) => !big.contains(x.key) && x.display.isNotEmpty && x.display != 'null').toList();
-    final rankStat = overview.stat('rank');
-    final peakStat = overview.stat('peakRank');
-    out.addAll([
-      if (rankStat != null || peakStat != null)
-        Panel(
-          child: Row(children: [
-            for (final r in [rankStat, peakStat].whereType<TrackerStat>())
-              Expanded(
-                child: Row(children: [
-                  if (r.icon.isNotEmpty) SizedBox(width: 44, height: 44, child: webImage(r.icon)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(r.name.toUpperCase(), style: VText.m(10)),
-                      Text(r.display, style: VText.d(20, weight: FontWeight.w900)),
-                    ]),
-                  ),
-                ]),
-              ),
+  List<Widget> _tracker(BuildContext context, AppScope s, RiotAccount a, String actId) {
+    final tg = TrackerGg.instance;
+    final prof = tg.profile(a.puuid, mode: mode, act: actId);
+    final actName = _acts(a).where((x) => x.id == actId).firstOrNull?.name ?? 'every act';
+    final out = <Widget>[
+      Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('TRACKER.GG · ${_modeName(mode).toUpperCase()} · ${actName.toUpperCase()}', style: VText.d(18, weight: FontWeight.w900))),
+            if (prof != null) Muted('Updated ${_ago(prof.at)}', size: 11),
           ]),
-        ),
-      if (rankStat != null || peakStat != null) const SizedBox(height: 12),
-      if (bigStats.isNotEmpty) _grid(context, 4, [for (final x in bigStats) _BigStat(x.name, x.display, VColors.text, sub: x.top)]),
-      const SizedBox(height: 8),
-      _grid(context, 6, [for (final x in rest.where((x) => x.key != 'rank' && x.key != 'peakRank')) _SmallStat(x.name, x.display, sub: x.top)]),
-    ]);
-    for (final type in const [('agent', 'Top agents'), ('map', 'Top maps'), ('weapon', 'Top weapons')]) {
-      final segs = prof.of(type.$1).toList();
-      if (segs.isEmpty) continue;
-      final keys = <String>[];
-      for (final sg in segs) {
-        for (final st in sg.stats) {
-          if (!keys.contains(st.key) && keys.length < 6) keys.add(st.key);
-        }
-      }
-      String nameOf(String k) => segs.expand((x) => x.stats).firstWhere((x) => x.key == k).name.toUpperCase();
+          const SizedBox(height: 4),
+          if (prof == null)
+            Muted(
+              tg.connected(a.puuid)
+                  ? 'Not loaded for ${_modeName(mode)} in $actName yet. VALOWISH opens your tracker.gg profile and reads these numbers.'
+                  : 'VALOWISH opens your public tracker.gg profile for ${a.riotId} on this device and keeps its numbers here, with tracker.gg\'s Tracker Score and percentiles. Your profile has to be public: sign in on tracker.gg with this Riot account once.',
+              size: 12,
+            ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            if (!kIsWeb)
+              FilledButton.icon(
+                onPressed: () => _connect(context, a, actId),
+                icon: Icon(prof == null ? Icons.download : Icons.refresh, size: 18),
+                label: Text(prof == null ? 'GET FROM TRACKER.GG' : 'UPDATE'),
+              ),
+            OutlinedButton.icon(
+              onPressed: () => launchUrl(Uri.parse(TrackerGg.profileUrl(a.riotId)), mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('OPEN ON TRACKER.GG'),
+            ),
+            if (tg.connected(a.puuid)) TextButton(onPressed: () => tg.forget(a.puuid), child: const Text('DISCONNECT')),
+          ]),
+          if (kIsWeb) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Getting new numbers needs the VALOWISH app: browsers don\'t let one site read another.', size: 11)),
+        ]),
+      ),
+      const SizedBox(height: 12),
+    ];
+    if (section == 'playtime') {
+      final dd = DiscoverData.instance;
       out.addAll([
-        const SizedBox(height: 12),
-        _Section(type.$2, child: _Table(
-          heads: [type.$1.toUpperCase(), for (final k in keys) nameOf(k)],
-          flex: [3, for (final _ in keys) 1],
-          keepOnPhone: const {0, 1, 2, 3},
-          rows: [
-            for (final sg in segs.take(12))
-              [
-                Row(children: [
-                  if (sg.image.isNotEmpty) SizedBox(width: type.$1 == 'weapon' ? 56 : 28, height: 24, child: webImage(sg.image, fit: BoxFit.contain)),
-                  if (sg.image.isNotEmpty) const SizedBox(width: 8),
-                  Expanded(child: Text(sg.name, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800))),
-                ]),
-                for (final k in keys) _cell(sg.stat(k)?.display ?? '—'),
-              ],
-          ],
-        )),
+        const Muted('Playtime by mode, act and agent comes from your Riot matches.', size: 11),
+        const SizedBox(height: 8),
+        _playtime(context, s, a, (id) => dd.agent(id)?.name ?? s.content.named('agents', id)?.name ?? 'Agent'),
       ]);
+      return out;
     }
-    out.addAll([
-      const SizedBox(height: 10),
-      const Muted('Numbers and percentiles from tracker.gg. VALOWISH isn\'t made by tracker.gg.', size: 11),
-    ]);
+    if (section == 'encounters' || section == 'teammates') {
+      out.addAll([
+        const Muted('tracker.gg doesn\'t share who you played with or against with apps, so VALOWISH works this out from your Riot matches (same mode and act).', size: 11),
+        const SizedBox(height: 8),
+        _people(context, _lines(a, actId), mates: section == 'teammates'),
+      ]);
+      return out;
+    }
+    if (prof == null) return out;
+    out.addAll(switch (section) {
+      'performance' => _trkPerformance(context, prof),
+      'activity' => [_activity(context, _daysFromTracker(prof)), const SizedBox(height: 6), Muted('From the ${prof.matches.length} matches tracker.gg sent.', size: 11)],
+      'agents' => [_trkTable(context, prof, 'agent', 'Agents')],
+      'maps' => [_trkMaps(context, prof)],
+      'weapons' => [_trkTable(context, prof, 'weapon', 'Weapons')],
+      'matches' => [_trkMatches(context, prof)],
+      _ => _trkOverview(context, prof),
+    });
+    out.addAll([const SizedBox(height: 10), const Muted('Numbers, Tracker Score and percentiles from tracker.gg. VALOWISH isn\'t made by tracker.gg.', size: 11)]);
     return out;
   }
 
-  Future<void> _connect(BuildContext context, RiotAccount a) async {
-    final body = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => _TrackerPage(riotId: a.riotId)));
-    if (body == null) return;
-    final err = await TrackerGg.instance.save(a.puuid, a.riotId, body);
-    if (!context.mounted) return;
-    if (err != null) {
-      toast(context, err);
-    } else {
-      toast(context, 'tracker.gg connected for ${a.riotId}');
+  TrackerSegment? _overviewSeg(TrackerProfile p) =>
+      p.of('season').where((x) => x.playlist == mode || mode.isEmpty).firstOrNull ?? p.of('season').firstOrNull ?? p.of('playlist').firstOrNull;
+
+  double? _avgScore(TrackerProfile p) {
+    final l = [for (final m in p.matches) if (m.stat('trnPerformanceScore')?.value case final double v) v];
+    return l.isEmpty ? null : l.reduce((a, b) => a + b) / l.length;
+  }
+
+  List<Widget> _trkOverview(BuildContext context, TrackerProfile p) {
+    final ov = _overviewSeg(p);
+    if (ov == null) return [const Muted('tracker.gg sent no overview for this mode and act.', size: 12)];
+    const big = ['damagePerRound', 'kDRatio', 'headshotsPercentage', 'matchesWinPct'];
+    final bigStats = [for (final k in big) ov.stat(k)].whereType<TrackerStat>().toList();
+    final rank = ov.stat('rank'), peak = ov.stat('peakRank');
+    final score = ov.stat('trnPerformanceScore');
+    final avg = _avgScore(p);
+    final rest = ov.stats.where((x) => !big.contains(x.key) && !{'rank', 'peakRank', 'trnPerformanceScore'}.contains(x.key) && x.display.isNotEmpty && x.display != 'null').toList();
+    final groups = <String, List<TrackerStat>>{};
+    for (final x in rest) {
+      groups.putIfAbsent(x.category.isEmpty ? 'Stats' : x.category, () => []).add(x);
     }
+    return [
+      Panel(
+        accent: VColors.red,
+        child: Wrap(spacing: 24, runSpacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (final r in [rank, peak].whereType<TrackerStat>())
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (r.icon.isNotEmpty) SizedBox(width: 52, height: 52, child: webImage(r.icon)),
+              const SizedBox(width: 10),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(r.name.toUpperCase(), style: VText.m(10)),
+                Text(r.display, style: VText.d(22, weight: FontWeight.w900)),
+              ]),
+            ]),
+          if (score != null || avg != null)
+            _ScoreBadge(score: score?.value ?? avg!, label: score != null ? 'TRACKER SCORE' : 'TRACKER SCORE · AVG OF ${p.matches.length} MATCHES', top: score?.top ?? ''),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      if (bigStats.isNotEmpty) _grid(context, 4, [for (final x in bigStats) _BigStat(x.name, x.display, VColors.text, sub: x.top)]),
+      for (final g in groups.entries) ...[
+        const SizedBox(height: 12),
+        _Section(g.key, child: _grid(context, 6, [for (final x in g.value) _SmallStat(x.name, x.display, sub: x.top)])),
+      ],
+      ..._trkRoles(context, p),
+    ];
+  }
+
+  List<Widget> _trkRoles(BuildContext context, TrackerProfile p) {
+    final roles = p.of('role').toList();
+    if (roles.isEmpty) return const [];
+    return [
+      const SizedBox(height: 12),
+      _Section('Roles', child: _grid(context, 4, [
+        for (final r in roles)
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: ShapeDecoration(color: VColors.raised, shape: cutShape(cut: 8)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                if (r.image.isNotEmpty) SizedBox(width: 18, height: 18, child: webImage(r.image)),
+                if (r.image.isNotEmpty) const SizedBox(width: 6),
+                Expanded(child: Text(r.name.toUpperCase(), style: VText.d(16, weight: FontWeight.w900))),
+              ]),
+              const SizedBox(height: 4),
+              for (final k in const ['matchesWinPct', 'kDRatio', 'kDARatio', 'matchesPlayed'])
+                if (r.stat(k) case final TrackerStat st) Muted('${st.name}: ${st.display}', size: 11),
+            ]),
+          ),
+      ])),
+    ];
+  }
+
+  List<Widget> _trkPerformance(BuildContext context, TrackerProfile p) {
+    final ms = p.matches.reversed.toList();
+    if (ms.isEmpty) return [const Muted('tracker.gg sent no matches for this mode and act.', size: 12)];
+    const metrics = [('trnPerformanceScore', 'Tracker Score'), ('kdRatio', 'K/D'), ('damagePerRound', 'Damage/Round'), ('headshotsPercentage', 'Headshot %'), ('scorePerRound', 'ACS')];
+    final key = metrics.any((m) => m.$1 == metric) ? metric : 'trnPerformanceScore';
+    final pts = [for (final m in ms) m.stat(key)?.value ?? 0.0];
+    bool? won(TrackerMatch m) {
+      final r = m.result.toLowerCase();
+      return r.contains('vic') || r == 'win' ? true : r.contains('def') || r == 'loss' ? false : null;
+    }
+
+    final avg = _avgScore(p);
+    return [
+      if (avg != null) ...[
+        Panel(child: _ScoreBadge(score: avg, label: 'TRACKER SCORE · AVERAGE OF ${p.matches.length} MATCHES', top: '')),
+        const SizedBox(height: 12),
+      ],
+      _Section('Performance over your matches', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final m in metrics)
+            ChoiceChip(label: Text(m.$2), selected: key == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => metric = m.$1)),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(height: 180, child: CustomPaint(painter: _LineChart(pts, wins: [for (final m in ms) won(m)], color: VColors.gold))),
+        const SizedBox(height: 6),
+        const Muted('Oldest on the left, newest on the right · green dots are wins, red losses', size: 11),
+      ])),
+    ];
+  }
+
+  Widget _trkTable(BuildContext context, TrackerProfile p, String type, String title) {
+    final segs = p.of(type).toList();
+    if (segs.isEmpty) return Muted('tracker.gg sent no $title for this mode and act.', size: 12);
+    final keys = <String>[];
+    for (final sg in segs) {
+      for (final st in sg.stats) {
+        if (!keys.contains(st.key) && keys.length < 7) keys.add(st.key);
+      }
+    }
+    String nameOf(String k) => segs.expand((x) => x.stats).firstWhere((x) => x.key == k).name.toUpperCase();
+    return _Section(title, child: _Table(
+      heads: [type.toUpperCase(), for (final k in keys) nameOf(k)],
+      flex: [3, for (final _ in keys) 1],
+      keepOnPhone: const {0, 1, 2, 3},
+      rows: [
+        for (final sg in segs.take(24))
+          [
+            Row(children: [
+              if (sg.image.isNotEmpty) SizedBox(width: type == 'weapon' ? 64 : 30, height: 26, child: webImage(sg.image, fit: BoxFit.contain)),
+              if (sg.image.isNotEmpty) const SizedBox(width: 8),
+              Expanded(child: Text(sg.name, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800))),
+            ]),
+            for (final k in keys) _cell(sg.stat(k)?.display ?? '—'),
+          ],
+      ],
+    ));
+  }
+
+  Widget _trkMaps(BuildContext context, TrackerProfile p) {
+    final segs = p.of('map').toList();
+    if (segs.isEmpty) return const Muted('tracker.gg sent no Maps for this mode and act.', size: 12);
+    return _Section('Maps', child: LayoutBuilder(builder: (context, box) {
+      final cols = box.maxWidth >= 1000 ? 3 : box.maxWidth >= 600 ? 2 : 1;
+      final w = (box.maxWidth - 8 * (cols - 1)) / cols;
+      return Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final sg in segs)
+          SizedBox(
+            width: w,
+            height: 120,
+            child: ClipPath(
+              clipper: ShapeBorderClipper(shape: cutShape(cut: 10)),
+              child: Stack(children: [
+                Positioned.fill(child: sg.image.isEmpty ? const ColoredBox(color: VColors.raised) : webImage(sg.image, fit: BoxFit.cover)),
+                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF00B1015), Color(0x770B1015)])))),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(sg.name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
+                    if (sg.stat('matchesWinPct') case final TrackerStat st) Text('${st.display} win', style: VText.b(13, weight: FontWeight.w800, color: VColors.green)),
+                    const Spacer(),
+                    Text([
+                      for (final k in const ['matchesWon', 'matchesLost', 'kDRatio', 'damagePerRound'])
+                        if (sg.stat(k) case final TrackerStat st) '${st.name} ${st.display}',
+                    ].join(' · '), style: VText.b(11)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+      ]);
+    }));
+  }
+
+  Widget _trkMatches(BuildContext context, TrackerProfile p) {
+    if (p.matches.isEmpty) return const Muted('tracker.gg sent no matches for this mode and act.', size: 12);
+    return _Section('Matches', trailing: Muted('${p.matches.length}', size: 11), child: Column(children: [
+      for (final m in p.matches)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
+            decoration: BoxDecoration(
+              color: VColors.raised,
+              border: Border(left: BorderSide(width: 4, color: m.result.toLowerCase().contains('vic') ? VColors.green : m.result.toLowerCase().contains('def') ? VColors.red : VColors.muted)),
+            ),
+            child: Row(children: [
+              const SizedBox(width: 10),
+              if (m.agentImage.isNotEmpty) SizedBox(width: 34, height: 34, child: webImage(m.agentImage)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${m.map}${m.mode.isEmpty ? '' : ' · ${m.mode}'}', overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
+                  Muted([if (m.at != null) _day(m.at!), m.result].where((x) => x.isNotEmpty).join(' · '), size: 11),
+                ]),
+              ),
+              if (m.stat('trnPerformanceScore') case final TrackerStat st)
+                Padding(padding: const EdgeInsets.only(right: 10), child: _ScoreBadge(score: st.value ?? 0, label: '', top: '', small: true)),
+              SizedBox(
+                width: 84,
+                child: Text('${m.stat('kills')?.display ?? '—'} / ${m.stat('deaths')?.display ?? '—'} / ${m.stat('assists')?.display ?? '—'}',
+                    textAlign: TextAlign.right, style: VText.b(12, weight: FontWeight.w800)),
+              ),
+            ]),
+          ),
+        ),
+    ]));
+  }
+
+  Future<void> _connect(BuildContext context, RiotAccount a, String actId) async {
+    final body = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => _TrackerPage(riotId: a.riotId, urls: TrackerGg.apiUrls(a.riotId, mode: mode, act: actId))));
+    if (body == null) return;
+    final err = await TrackerGg.instance.save(a.puuid, a.riotId, body, mode: mode, act: actId);
+    if (!context.mounted) return;
+    toast(context, err ?? 'tracker.gg numbers updated for ${_modeName(mode)}');
   }
 }
 
@@ -659,8 +1296,15 @@ String _modeName(String q) {
   for (final m in _kModes) {
     if (m.$1 == q) return m.$2;
   }
+  if (q.isEmpty) return 'Custom';
   final n = Queues.instance.name(q);
-  return n.isEmpty ? (q.isEmpty ? 'Custom' : q) : n;
+  return n.isEmpty ? q : n;
+}
+
+String _day(DateTime d) {
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final l = d.toLocal();
+  return '${l.day} ${m[l.month - 1]}';
 }
 
 String _pct(int a, int b) => b == 0 ? '—' : '${(a / b * 100).toStringAsFixed(0)}%';
@@ -697,6 +1341,33 @@ Widget _grid(BuildContext context, int maxCols, List<Widget> tiles) => LayoutBui
       final w = (box.maxWidth - 6 * (cols - 1)) / cols;
       return Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
     });
+
+/// tracker.gg's Tracker Score (0–1000) as a coloured badge.
+class _ScoreBadge extends StatelessWidget {
+  const _ScoreBadge({required this.score, required this.label, required this.top, this.small = false});
+  final double score;
+  final String label, top;
+  final bool small;
+  @override
+  Widget build(BuildContext context) {
+    final c = score >= 800 ? VColors.gold : score >= 600 ? VColors.green : score >= 400 ? VColors.text : VColors.red;
+    final badge = Container(
+      padding: EdgeInsets.symmetric(horizontal: small ? 8 : 14, vertical: small ? 4 : 8),
+      decoration: ShapeDecoration(color: c.withValues(alpha: 0.14), shape: cutShape(cut: small ? 5 : 8, side: BorderSide(color: c))),
+      child: Text(score.round().toString(), style: VText.d(small ? 16 : 32, weight: FontWeight.w900, color: c)),
+    );
+    if (small) return badge;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      badge,
+      const SizedBox(width: 10),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: VText.m(10)),
+        if (top.isNotEmpty) Text(top, style: VText.b(12, weight: FontWeight.w800, color: VColors.gold)),
+        Text('out of 1,000', style: VText.b(11, color: VColors.muted)),
+      ]),
+    ]);
+  }
+}
 
 class _Section extends StatelessWidget {
   const _Section(this.title, {required this.child, this.trailing});
@@ -800,10 +1471,10 @@ class _Table extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final narrow = box.maxWidth < 620;
-        final cols = [for (var i = 0; i < heads.length; i++) if (!narrow || keepOnPhone.contains(i)) i];
+        final cols = [for (var i = 0; i < heads.length; i++) if (!narrow || keepOnPhone.isEmpty || keepOnPhone.contains(i)) i];
         if (rows.isEmpty) return const Muted('Nothing yet.', size: 12);
         Widget line(List<Widget> cells, {bool head = false}) => Container(
-              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: head ? VColors.lineHi : VColors.line))),
               child: Row(children: [
                 for (final i in cols)
@@ -818,6 +1489,50 @@ class _Table extends StatelessWidget {
           for (final r in rows) line(r),
         ]);
       });
+}
+
+/// A line over matches, with a dot per match (green win, red loss).
+class _LineChart extends CustomPainter {
+  _LineChart(this.values, {required this.wins, required this.color});
+  final List<double> values;
+  final List<bool?> wins;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final lo = values.reduce(math.min), hi = values.reduce(math.max);
+    final span = hi - lo == 0 ? 1 : hi - lo;
+    final grid = Paint()..color = VColors.line;
+    for (var i = 0; i <= 3; i++) {
+      final y = 8 + (size.height - 16) * i / 3;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    Offset at(int i) => Offset(values.length == 1 ? size.width / 2 : size.width * i / (values.length - 1), 8 + (size.height - 16) * (1 - (values[i] - lo) / span));
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    final fill = Path.from(path)
+      ..lineTo(at(values.length - 1).dx, size.height)
+      ..lineTo(at(0).dx, size.height)
+      ..close();
+    canvas.drawPath(fill, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: 0.28), color.withValues(alpha: 0)]).createShader(Offset.zero & size));
+    canvas.drawPath(path, Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2);
+    for (var i = 0; i < values.length; i++) {
+      final w = i < wins.length ? wins[i] : null;
+      canvas.drawCircle(at(i), 3.2, Paint()..color = w == true ? VColors.green : w == false ? VColors.red : VColors.muted);
+    }
+    final tp = TextPainter(text: TextSpan(text: hi.toStringAsFixed(hi.abs() < 10 ? 2 : 0), style: VText.b(10, color: VColors.muted)), textDirection: TextDirection.ltr)..layout();
+    tp.paint(canvas, const Offset(2, 0));
+    final bp = TextPainter(text: TextSpan(text: lo.toStringAsFixed(lo.abs() < 10 ? 2 : 0), style: VText.b(10, color: VColors.muted)), textDirection: TextDirection.ltr)..layout();
+    bp.paint(canvas, Offset(2, size.height - bp.height));
+  }
+
+  @override
+  bool shouldRepaint(_LineChart o) => o.values != values;
 }
 
 /// The body figure with head, body and leg hit shares.
@@ -839,10 +1554,11 @@ class _BodyPainter extends CustomPainter {
 }
 
 /// tracker.gg in a browser view: shows the page (so you can pass its check), then
-/// reads the profile numbers the page loads and returns them.
+/// asks tracker.gg for each section from inside it and returns them together.
 class _TrackerPage extends StatefulWidget {
-  const _TrackerPage({required this.riotId});
+  const _TrackerPage({required this.riotId, required this.urls});
   final String riotId;
+  final Map<String, String> urls;
   @override
   State<_TrackerPage> createState() => _TrackerPageState();
 }
@@ -856,10 +1572,12 @@ class _TrackerPageState extends State<_TrackerPage> {
   void initState() {
     super.initState();
     riotWebEnvironment().then((e) {
-      if (mounted) setState(() {
-        _env = e;
-        _ready = true;
-      });
+      if (mounted) {
+        setState(() {
+          _env = e;
+          _ready = true;
+        });
+      }
     });
   }
 
@@ -871,11 +1589,22 @@ class _TrackerPageState extends State<_TrackerPage> {
     if (mounted) setState(() => _note = 'Reading your stats…');
     try {
       final r = await c.callAsyncJavaScript(functionBody: '''
-        const r = await fetch(api, {credentials: 'include', headers: {'Accept': 'application/json'}});
-        return await r.text();
-      ''', arguments: {'api': TrackerGg.apiUrl(widget.riotId)});
+        const out = {};
+        await Promise.all(Object.entries(urls).map(async ([k, u]) => {
+          try {
+            const r = await fetch(u, {credentials: 'include', headers: {'Accept': 'application/json'}});
+            out[k] = await r.text();
+          } catch (e) { out[k] = ''; }
+        }));
+        return JSON.stringify(out);
+      ''', arguments: {'urls': widget.urls});
       final body = '${r?.value ?? ''}';
-      if (body.trimLeft().startsWith('{')) {
+      Map? j;
+      try {
+        j = jsonDecode(body) as Map;
+      } catch (_) {}
+      final prof = '${j?['profile'] ?? ''}'.trimLeft();
+      if (j != null && prof.startsWith('{')) {
         _done = true;
         if (mounted) Navigator.of(context).pop(body);
         return;

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/bridge.dart';
 import '../data/catalog.dart';
-import 'cosmetics.dart' show kKindNames;
+import 'cosmetics.dart' show kKindNames, WeaponPickRow;
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -60,14 +60,7 @@ class _SkinPickerState extends State<_SkinPicker> {
             ),
           ],
           const SizedBox(height: 8),
-          if (kind == 'skins') SizedBox(
-            height: 40,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final w in ['', ...s.catalog.weapons])
-                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(w.isEmpty ? 'ALL' : w.toUpperCase()), selected: weapon == w,
-                    onSelected: (_) => setState(() => weapon = w))),
-            ]),
-          ),
+          if (kind == 'skins') WeaponPickRow(names: s.catalog.weapons, value: weapon, onChanged: (w) => setState(() => weapon = w)),
           const SizedBox(height: 8),
           Expanded(
             child: !s.catalog.has(kind)
