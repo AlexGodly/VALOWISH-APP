@@ -27,12 +27,17 @@ import 'chat_watch.dart';
 /// The two Discord applications: their names are what Discord shows after "Playing".
 const kDiscordValowishApp = '1585024799388864735';
 const kDiscordValorantApp = '1585026767326941316';
+/// VALORANT's own Discord application (the one Discord detects the game as).
+const kDiscordOfficialValorant = '700136079562375258';
 const _kValowishLogo = 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png';
 const _kValorantEmblem = 'https://media.valorant-api.com/gamemodes/96bd3920-4f36-d026-2b28-c683eb0bcac5/displayicon.png';
 const _kSite = 'https://alexgodly.github.io/VALOWISH/';
 
 class DiscordPrefs {
   static const kOn = 'discord.on', kApp = 'discord.app', kGame = 'discord.game', kRank = 'discord.rank', kParty = 'discord.party', kButton = 'discord.button';
+  /// 11.0 (PC): show the game status as VALORANT's own Discord activity, so there is one
+  /// "Playing VALORANT" with VALOWISH's details instead of two.
+  static const kReplace = 'discord.replace';
   static bool get(SharedPreferences p, String k) => p.getBool(k) ?? true;
 }
 
@@ -251,7 +256,10 @@ class DiscordRpc extends ChangeNotifier {
     await p.reload();
     if (!_on || _riot == null) return (kDiscordValowishApp, null);
     final self = _self();
-    if (self != null && DiscordPrefs.get(p, DiscordPrefs.kGame)) return (kDiscordValorantApp, await _game(self, p));
+    if (self != null && DiscordPrefs.get(p, DiscordPrefs.kGame)) {
+      final app = supported && DiscordPrefs.get(p, DiscordPrefs.kReplace) && !_officialRefused ? kDiscordOfficialValorant : kDiscordValorantApp;
+      return (app, await _game(self, p));
+    }
     return (kDiscordValowishApp, ChatWatch.instance.appVisible && DiscordPrefs.get(p, DiscordPrefs.kApp) ? _app(p) : null);
   }
 
@@ -393,6 +401,9 @@ class DiscordRpc extends ChangeNotifier {
     };
   }
 
+  /// Discord didn't take the status as VALORANT's own (then VALOWISH's VALORANT app is used).
+  bool _officialRefused = false;
+
   /// The last error Discord gave for a status update (empty when it worked).
   String lastError = '';
 
@@ -435,7 +446,11 @@ class DiscordRpc extends ChangeNotifier {
       final (op, ready) = await pipe.read().timeout(const Duration(seconds: 10));
       if (op == 2) {
         await pipe.close();
-        status = 'Discord refused the connection';
+        if (app == kDiscordOfficialValorant) {
+          _officialRefused = true;
+          return _send(kDiscordValorantApp, activity);
+        }
+        status = 'Discord refused the connection: ${ready['message'] ?? ''}';
         notifyListeners();
         return;
       }
@@ -469,6 +484,11 @@ class DiscordRpc extends ChangeNotifier {
     }
     if (answer != null && answer['evt'] == 'ERROR') {
       final d = answer['data'] as Map?;
+      if (app == kDiscordOfficialValorant) {
+        _officialRefused = true;
+        await _drop();
+        return _send(kDiscordValorantApp, activity);
+      }
       _lastSent = '';
       lastError = '${d?['message'] ?? 'unknown error'} (${d?['code'] ?? '?'})';
       status = 'Discord refused the status: $lastError';
@@ -477,7 +497,7 @@ class DiscordRpc extends ChangeNotifier {
     }
     lastError = '';
     _lastSent = sig;
-    status = 'Showing on Discord: Playing ${app == kDiscordValorantApp ? 'VALORANT' : 'VALOWISH'} · ${activity['details']}';
+    status = 'Showing on Discord: Playing ${app == kDiscordValowishApp ? 'VALOWISH' : 'VALORANT'} · ${activity['details']}';
     notifyListeners();
   }
 

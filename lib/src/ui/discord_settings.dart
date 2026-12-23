@@ -105,6 +105,14 @@ class _DiscordSettingsState extends State<DiscordSettings> {
                 value: on(DiscordPrefs.kGame),
                 onChanged: (v) => _set(DiscordPrefs.kGame, v),
               ),
+              if (pc && on(DiscordPrefs.kGame))
+                InfoSwitch(
+                  icon: Icons.layers_clear_outlined,
+                  title: 'Replace VALORANT\'s own status',
+                  info: 'Discord already shows a plain "Playing VALORANT" when it sees the game. On: VALOWISH puts its details into that same status, so your profile shows one "Playing VALORANT" with the map, mode, score and rank. Off: VALOWISH adds its own second status. If Discord ever refuses, VALOWISH adds its own.',
+                  value: on(DiscordPrefs.kReplace),
+                  onChanged: (v) => _set(DiscordPrefs.kReplace, v),
+                ),
               InfoSwitch(
                 icon: Icons.military_tech_outlined,
                 title: 'Rank in Competitive',
