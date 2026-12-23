@@ -1396,6 +1396,21 @@ class _GearInfoState extends State<_GearInfo> {
     }
     final book = PriceBook.instance;
     final rp = skins.fold<int>(0, (a, it) => a + ((book.rpToMax(it) ?? 0) - (book.rpToMax(it, have: r.ownedUpgrades) ?? 0)));
+    // 13.0: Radianite still needed to max what you own, with or without variants.
+    final rpLeftLevels = skins.fold<int>(0, (a, it) => a + (book.rpToMax(it, have: r.ownedUpgrades, variants: false) ?? 0));
+    final rpLeftAll = skins.fold<int>(0, (a, it) => a + (book.rpToMax(it, have: r.ownedUpgrades, variants: true) ?? 0));
+    final rpLeft = book.rpVariants ? rpLeftAll : rpLeftLevels;
+    final upgradable = skins.where((it) => (book.rpToMax(it, have: r.ownedUpgrades, variants: book.rpVariants) ?? 0) > 0).length;
+    // 13.0: how many skins you own of each edition (and those with none).
+    final countByEdition = <String, int>{};
+    for (final it in skins) {
+      if (it.isDefault) continue;
+      final e = it.edition.isEmpty ? '' : it.edition;
+      countByEdition[e] = (countByEdition[e] ?? 0) + 1;
+    }
+    final countEditions = [for (final e in kEditions.values) if ((countByEdition[e.name] ?? 0) > 0) e]..sort((x, y) => y.rank.compareTo(x.rank));
+    final noEdition = countByEdition[''] ?? 0;
+    final countTotal = countByEdition.values.fold<int>(0, (a, b) => a + b);
     final levels = r.ownedUpgrades.where((x) => skins.any((it) => it.levels.skip(1).any((l) => l.toLowerCase() == x))).length;
     final chromas = r.ownedUpgrades.where((x) => skins.any((it) => it.chromas.skip(1).any((c) => c.id.toLowerCase() == x))).length;
     // Equipped value by type.
@@ -1563,6 +1578,73 @@ class _GearInfoState extends State<_GearInfo> {
             ]),
           ],
         ]),
+      ),
+      const SizedBox(height: 12),
+      // 13.0: your skins by edition, by count (the bar above is by value).
+      if (countTotal > 0)
+        section(
+          'SKINS BY EDITION',
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 12,
+                child: Row(children: [
+                  for (final e in countEditions) Expanded(flex: countByEdition[e.name]!, child: Container(color: Color(e.color))),
+                  if (noEdition > 0) Expanded(flex: noEdition, child: Container(color: VColors.lineHi)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(spacing: 14, runSpacing: 8, children: [
+              for (final e in countEditions)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(width: 18, height: 18, child: webImage(e.icon)),
+                  const SizedBox(width: 6),
+                  Text('${e.name} ', style: VText.b(12, weight: FontWeight.w800, color: Color(e.color))),
+                  Text('${countByEdition[e.name]} · ${(countByEdition[e.name]! * 100 / countTotal).round()}%', style: VText.b(12, color: VColors.muted)),
+                ]),
+              if (noEdition > 0)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 12, height: 12, color: VColors.lineHi),
+                  const SizedBox(width: 6),
+                  Text('No edition ', style: VText.b(12, weight: FontWeight.w800)),
+                  Text('$noEdition · ${(noEdition * 100 / countTotal).round()}% (battle pass, events, agents)', style: VText.b(12, color: VColors.muted)),
+                ]),
+            ]),
+          ]),
+          trailing: Text('$countTotal skins', style: VText.d(18, weight: FontWeight.w900, color: VColors.red)),
+        ),
+      if (countTotal > 0) const SizedBox(height: 12),
+      // 13.0: Radianite still needed to max your skins.
+      ListenableBuilder(
+        listenable: PriceBook.instance,
+        builder: (context, _) => section(
+          'RADIANITE TO MAX',
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const CurrencyIcon(Currency.radianite, size: 28),
+              const SizedBox(width: 8),
+              Text(fmt(rpLeft), style: VText.d(40, weight: FontWeight.w900)),
+              const SizedBox(width: 10),
+              Flexible(child: Padding(padding: const EdgeInsets.only(bottom: 7), child: Muted('to max $upgradable skin${upgradable == 1 ? '' : 's'}${book.rpVariants ? ', variants included' : ', levels only'}', size: 12))),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              ChoiceChip(label: Text('With variants · ${fmt(rpLeftAll)}'), selected: book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(true)),
+              ChoiceChip(label: Text('Levels only · ${fmt(rpLeftLevels)}'), selected: !book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(false)),
+            ]),
+            const SizedBox(height: 8),
+            Text('Already spent: ${fmt(rp)} RP on $levels level${levels == 1 ? '' : 's'} and $chromas variant${chromas == 1 ? '' : 's'}', style: VText.b(12, weight: FontWeight.w700)),
+            if (r.walletFor(a.puuid) != null) ...[
+              const SizedBox(height: 4),
+              Builder(builder: (context) {
+                final have = r.walletFor(a.puuid)?.radianite ?? 0;
+                return Muted(have >= rpLeft ? 'You have ${fmt(have)} RP: enough to max everything.' : 'You have ${fmt(have)} RP: ${fmt(rpLeft - have)} RP short.', size: 12);
+              }),
+            ],
+          ]),
+        ),
       ),
       const SizedBox(height: 12),
       section(
