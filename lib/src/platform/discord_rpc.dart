@@ -277,7 +277,7 @@ class DiscordRpc extends ChangeNotifier {
     return {
       'details': screen.isEmpty ? 'Using VALOWISH' : 'In $screen',
       if (a != null) 'state': a.gameName.isEmpty ? 'Riot account' : a.gameName,
-      'timestamps': {'start': _appStart.millisecondsSinceEpoch ~/ 1000},
+      'timestamps': {'start': _appStart.millisecondsSinceEpoch},
       'assets': {'large_image': _kValowishLogo, 'large_text': 'VALOWISH'},
       if (DiscordPrefs.get(p, DiscordPrefs.kButton)) 'buttons': [
         {'label': 'Get VALOWISH', 'url': _kSite},
@@ -375,7 +375,7 @@ class DiscordRpc extends ChangeNotifier {
     return {
       'details': details,
       'state': state,
-      'timestamps': {'start': _stateSince.millisecondsSinceEpoch ~/ 1000},
+      'timestamps': {'start': _stateSince.millisecondsSinceEpoch},
       'assets': {
         'large_image': large,
         'large_text': map != null && large != _kValorantEmblem ? map.name : 'VALORANT',
@@ -391,6 +391,32 @@ class DiscordRpc extends ChangeNotifier {
         {'label': 'Get VALOWISH', 'url': _kSite},
       ],
     };
+  }
+
+  /// The last error Discord gave for a status update (empty when it worked).
+  String lastError = '';
+
+  /// Discord wants text fields of 2 to 128 characters and times in milliseconds.
+  static Map _clean(Map a) {
+    final out = <String, dynamic>{};
+    for (final e in a.entries) {
+      final v = e.value;
+      if (v is String) {
+        var t = v.trim();
+        if (t.isEmpty) continue;
+        if (t.length < 2) t = '$t ';
+        if (t.length > 128) t = '${t.substring(0, 127)}…';
+        out['${e.key}'] = t;
+      } else if (v is Map) {
+        final m = _clean(v);
+        if (m.isNotEmpty) out['${e.key}'] = m;
+      } else if (v is List) {
+        out['${e.key}'] = [for (final x in v) x is Map ? _clean(x) : x];
+      } else {
+        out['${e.key}'] = v;
+      }
+    }
+    return out;
   }
 
   Future<void> _send(String app, Map activity) async {
@@ -419,14 +445,39 @@ class DiscordRpc extends ChangeNotifier {
       _pipeApp = app;
       connected = true;
     }
+    final nonce = '${DateTime.now().microsecondsSinceEpoch}';
     await _pipe!.write(1, {
       'cmd': 'SET_ACTIVITY',
-      'args': {'pid': pid, 'activity': activity},
-      'nonce': '${DateTime.now().microsecondsSinceEpoch}',
+      'args': {'pid': pid, 'activity': _clean(activity)},
+      'nonce': nonce,
     });
-    await _pipe!.read().timeout(const Duration(seconds: 10));
+    // 11.0: read Discord's answer to this update (skipping other events) and show its
+    // error instead of pretending it worked.
+    Map? answer;
+    for (var i = 0; i < 5; i++) {
+      final (op, body) = await _pipe!.read().timeout(const Duration(seconds: 10));
+      if (op == 2) {
+        await _drop();
+        status = 'Discord closed the connection: ${body['message'] ?? 'no reason'}';
+        notifyListeners();
+        return;
+      }
+      if (body['nonce'] == nonce || body['cmd'] == 'SET_ACTIVITY') {
+        answer = body;
+        break;
+      }
+    }
+    if (answer != null && answer['evt'] == 'ERROR') {
+      final d = answer['data'] as Map?;
+      _lastSent = '';
+      lastError = '${d?['message'] ?? 'unknown error'} (${d?['code'] ?? '?'})';
+      status = 'Discord refused the status: $lastError';
+      notifyListeners();
+      return;
+    }
+    lastError = '';
     _lastSent = sig;
-    status = 'Playing ${app == kDiscordValorantApp ? 'VALORANT' : 'VALOWISH'} · ${activity['details']}';
+    status = 'Showing on Discord: Playing ${app == kDiscordValorantApp ? 'VALORANT' : 'VALOWISH'} · ${activity['details']}';
     notifyListeners();
   }
 

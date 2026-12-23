@@ -614,7 +614,7 @@ class DiscordMobile extends ChangeNotifier {
       final start = ((a['timestamps'] as Map?)?['start'] as num?)?.toInt();
       if (start != null) {
         sdk.timesInit(times);
-        sdk.timesStart(times, start * 1000);
+        sdk.timesStart(times, start);
         sdk.activityTimestamps(act, times);
       }
       final pt = a['party'] as Map?;
