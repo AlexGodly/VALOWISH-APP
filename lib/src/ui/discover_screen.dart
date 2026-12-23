@@ -26,6 +26,7 @@ import 'weapons_wishlist.dart' show WeaponWishlistPage;
 import 'widgets.dart';
 import 'net_image.dart';
 import 'crosshair_library_screen.dart' show openCrosshairLibrary;
+import 'glossary_screen.dart';
 import 'lineups_screen.dart';
 import 'playbook_screen.dart';
 
@@ -82,7 +83,7 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _q = TextEditingController();
   String q = '';
-  /// home · overview · esports · lineups · playbook · roulette · patch
+  /// home · overview · esports · lineups · playbook · roulette · glossary · patch
   String tab = 'home';
 
   static const _tabs = [
@@ -92,6 +93,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     ('lineups', 'Lineups', Icons.my_location),
     ('playbook', 'Playbook', Icons.draw_outlined),
     ('roulette', 'Strat Roulette', Icons.casino_outlined),
+    ('glossary', 'Glossary', Icons.menu_book_outlined),
     ('patch', 'Patch Notes', Icons.article_outlined),
   ];
 
@@ -127,6 +129,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       'lineups' => const LineupsScreen(embedded: true),
       'playbook' => const PlaybookScreen(embedded: true),
       'roulette' => const StratRoulettePage(embedded: true),
+      'glossary' => const GlossaryScreen(embedded: true),
       'patch' => const PatchNotesPage(embedded: true),
       _ => _home(context),
     };
@@ -613,6 +616,7 @@ class _ExtrasRow extends StatelessWidget {
     final crosshairs = card(Icons.add, 'CROSSHAIRS', 'pro, fun and yours', VColors.green, () => openCrosshairLibrary(context, tab: 'pro'));
     final lineups = card(Icons.my_location, 'LINEUPS', 'yours and the community\'s', VColors.amber, () => openLineups(context));
     final playbook = card(Icons.draw_outlined, 'PLAYBOOK', 'draw your strats', VColors.green, () => _push(context, const PlaybookScreen()));
+    final glossary = card(Icons.menu_book_outlined, 'GLOSSARY', 'VALORANT words explained', VColors.violet, () => openGlossary(context));
     if (MediaQuery.sizeOf(context).width < 600) {
       return Column(children: [
         Row(children: [lineups, const SizedBox(width: 10), playbook]),
@@ -620,12 +624,14 @@ class _ExtrasRow extends StatelessWidget {
         Row(children: [roulette, const SizedBox(width: 10), patch]),
         const SizedBox(height: 10),
         Row(children: [esports, const SizedBox(width: 10), crosshairs]),
+        const SizedBox(height: 10),
+        Row(children: [glossary, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
       ]);
     }
     return Column(children: [
-      Row(children: [lineups, const SizedBox(width: 10), playbook, const SizedBox(width: 10), roulette]),
+      Row(children: [lineups, const SizedBox(width: 10), playbook, const SizedBox(width: 10), roulette, const SizedBox(width: 10), glossary]),
       const SizedBox(height: 10),
-      Row(children: [patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs]),
+      Row(children: [patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
     ]);
   }
 }
