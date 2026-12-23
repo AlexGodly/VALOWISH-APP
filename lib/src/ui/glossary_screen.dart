@@ -17,6 +17,9 @@ const _icons = {
   'Combat': Icons.gps_fixed,
   'Results': Icons.emoji_events_outlined,
   'Comms': Icons.record_voice_over_outlined,
+  'Chat slang': Icons.chat_bubble_outline,
+  'Agent names': Icons.person_outline,
+  'Weapon names': Icons.center_focus_strong_outlined,
   'Settings': Icons.tune,
 };
 
