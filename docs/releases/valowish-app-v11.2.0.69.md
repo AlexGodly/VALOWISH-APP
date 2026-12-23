@@ -23,3 +23,6 @@
   - Map: maps from every mode (standard, Team Deathmatch, Skirmish and more), grouped by mode, with your own pool. The splash spins and lands on your map.
   - Loadout: roll a buy for the round within your credits (pistol, eco, full buy or anything), with the gun types, sidearm and shields you allow; or roll a skin for every gun (only skins you own, if you like).
 - Your pools are kept on this device.
+
+## Web app
+- The browser tab shows the VALOWISH icon instead of Flutter's, even if your browser had kept the old one.
