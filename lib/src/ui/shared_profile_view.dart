@@ -16,6 +16,7 @@ import 'bundle_page.dart' show bundleContents, openBundle;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
 import 'skin_page.dart' show openSkin;
+import 'vw_badges.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -220,6 +221,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             ]),
           ),
         const SizedBox(height: 8),
+        if (asList(d['badges']).isNotEmpty || d['joined'] != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: VwBadgeRow(data: d)),
         _hero(s, a, owned),
         _statsGrid(asMap(asMap(a['stats'])['combat'])),
         const SizedBox(height: 10),

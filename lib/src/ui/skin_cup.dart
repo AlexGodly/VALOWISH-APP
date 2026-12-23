@@ -163,8 +163,10 @@ void openCupFromStartLink(BuildContext context) {
 // ---------------------------------------------------------------- list
 
 class SkinCupScreen extends StatefulWidget {
-  const SkinCupScreen({super.key, this.importCode});
+  const SkinCupScreen({super.key, this.importCode, this.embedded = false});
   final String? importCode;
+  /// Inside a Discover tab: no top bar of its own.
+  final bool embedded;
   @override
   State<SkinCupScreen> createState() => _SkinCupScreenState();
 }
@@ -285,7 +287,7 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
             ),
           );
       return Scaffold(
-        appBar: AppBar(title: const Text('SKIN WORLD CUP'), actions: [
+        appBar: widget.embedded ? null : AppBar(title: const Text('SKIN WORLD CUP'), actions: [
           IconButton(
             tooltip: 'How it works',
             icon: const Icon(Icons.info_outline),

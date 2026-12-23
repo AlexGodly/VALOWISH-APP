@@ -32,6 +32,17 @@ Widget webImage(
 }) {
   final urls = [src, ...fallbacks].where((u) => u.startsWith('http')).toList();
   Widget attempt(int i, BuildContext context, Object error, StackTrace? stack) {
+    // 13.1: never decode a picture bigger than it can be shown. Big map and
+    // agent art decoded at full size could use enough memory on phones for
+    // Android to close the app (seen on Discover).
+    if (cacheWidth == null && cacheHeight == null) {
+      final mq = MediaQuery.maybeOf(context);
+      if (mq != null) {
+        final dpr = mq.devicePixelRatio;
+        final shown = width != null && width.isFinite ? width : (height != null && height.isFinite && fit != BoxFit.cover ? null : mq.size.width);
+        if (shown != null) cacheWidth = (shown * dpr).round().clamp(48, 1600);
+      }
+    }
     if (i < urls.length) {
       return Image.network(
         urls[i],

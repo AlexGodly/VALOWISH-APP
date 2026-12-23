@@ -4,6 +4,7 @@
 // what they chose to share.
 import 'package:flutter/material.dart';
 
+import '../data/json_util.dart';
 import '../data/share_profile.dart';
 import '../riot/riot_chat.dart';
 import 'dart:async';
@@ -22,6 +23,7 @@ import 'profile_picture.dart' show MyPictureCard;
 import 'cosmetics.dart' show TagChip;
 import 'profile_screen.dart' show kMonthShort;
 import '../data/vw_friends.dart';
+import 'vw_badges.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -307,7 +309,10 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(name.isNotEmpty ? name : '@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
+                      Row(children: [
+                        Flexible(child: Text(name.isNotEmpty ? name : '@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900))),
+                        if (asList(info['badges']).isNotEmpty) ...[const SizedBox(width: 6), VwBadgeRow(data: {'badges': info['badges']}, compact: true)],
+                      ]),
                       Text(
                         [
                           if (name.isNotEmpty) '@$u',

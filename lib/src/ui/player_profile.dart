@@ -19,6 +19,7 @@ import 'shared_profile_view.dart';
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
 import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScreen, RankCache;
+import 'vw_badges.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -177,6 +178,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                           if (tag.isNotEmpty) TextSpan(text: '#$tag', style: VText.b(14, color: VColors.muted)),
                         ])),
                         if (level > 0) Text('Level $level', style: VText.b(13, color: VColors.text)),
+                        // 13.1: the VALOWISH account behind this Riot account.
+                        if (_vw != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: _vw!, compact: true, onDark: true)),
                       ]),
                     ),
                   ]),
