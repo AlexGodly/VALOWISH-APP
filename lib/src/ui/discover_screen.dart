@@ -25,6 +25,7 @@ import 'theme.dart';
 import 'weapons_wishlist.dart' show WeaponWishlistPage;
 import 'widgets.dart';
 import 'net_image.dart';
+import 'crosshair_library_screen.dart' show openCrosshairLibrary;
 
 /// Default or Simple look, remembered on the device.
 class DiscoverLook {
@@ -603,14 +604,15 @@ class _ExtrasRow extends StatelessWidget {
     final patch = card(Icons.article_outlined, 'PATCH NOTES', latest == null ? 'VALORANT updates' : 'latest ${latest.version}', VColors.gold,
         () => _push(context, const PatchNotesPage()));
     final esports = card(Icons.emoji_events_outlined, 'ESPORTS', 'teams and Champions', VColors.violet, () => openEsports(context));
+    final crosshairs = card(Icons.add, 'CROSSHAIRS', 'pro, fun and yours', VColors.green, () => openCrosshairLibrary(context, tab: 'pro'));
     if (MediaQuery.sizeOf(context).width < 600) {
       return Column(children: [
         Row(children: [roulette, const SizedBox(width: 10), patch]),
         const SizedBox(height: 10),
-        Row(children: [esports]),
+        Row(children: [esports, const SizedBox(width: 10), crosshairs]),
       ]);
     }
-    return Row(children: [roulette, const SizedBox(width: 10), patch, const SizedBox(width: 10), esports]);
+    return Row(children: [roulette, const SizedBox(width: 10), patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs]);
   }
 }
 
