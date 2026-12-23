@@ -16,3 +16,5 @@
 
 ## Filters
 - Weapons in filters show their picture with the name under it, so you can find them at a glance: the Collection filter, the item pickers and the strategy weapon lists.
+- Favorites are the same in VALOWISH and in VALORANT, both ways: star or unstar a skin in either and the other follows (checked when you open My Gear and when you open a gun).
+- The ⇄ button on each gun turns Random favorite on or off, the same as the first tile in the gun's skins.

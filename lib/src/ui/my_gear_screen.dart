@@ -891,7 +891,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                   child: Tooltip(
                     message: 'Shuffle favorites (like in VALORANT)',
                     child: InkWell(
-                      onTap: () => _toggleShuffle(s, g.$1),
+                      onTap: () => _randomFavorite(s, g.$1),
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: ShapeDecoration(
@@ -1016,6 +1016,9 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
 
 
   Future<void> _customize(BuildContext context, AppScope s, Weapon w, Map gun) async {
+    // Stars changed in the game since: bring them in before you pick.
+    if (!_lo) await syncGearFavorites(s);
+    if (!context.mounted) return;
     final res = await showModalBottomSheet<(Item, String, String, String?)>(
       context: context,
       isScrollControlled: true,
@@ -1944,14 +1947,46 @@ Future<void> syncGearFavorites(AppScope s) async {
   final a = riotLive(s) ? s.riot.active : null;
   if (a == null) return;
   try {
-    final riot = await s.riot.client.favorites(a);
-    final add = <String>[];
-    for (final id in riot) {
-      final skin = s.catalog.item(id).kind == 'skins' ? id : s.catalog.skinForChroma(id);
-      if (skin != null && !s.data.favorites.contains(skin)) add.add(skin);
+    // 11.0.2: the same stars in VALOWISH and in the game, both ways, removals too.
+    // What Riot had last time tells who changed what since.
+    final raw = await s.riot.client.favorites(a);
+    final riot = <String>{
+      for (final id in raw)
+        if ((s.catalog.item(id).kind == 'skins' ? id : s.catalog.skinForChroma(id)) case final String skin) skin.toLowerCase(),
+    };
+    final prefs = asMap(s.data.db['preferences']);
+    final memo = asMap(prefs['riotFavorites']);
+    final first = memo[a.puuid] == null;
+    final last = {for (final x in asList(memo[a.puuid])) '$x'.toLowerCase()};
+    bool isSkin(String id) => s.catalog.item(id).kind == 'skins';
+    final local = {for (final f in s.data.favorites) if (isSkin(f) && s.data.owns(f)) f.toLowerCase()};
+    final byLower = {for (final f in s.data.favorites) f.toLowerCase(): f};
+    final next = [...s.data.favorites];
+    var changed = false;
+    // Starred in the game (or never synced): add here.
+    for (final id in riot.difference(local)) {
+      if (first || !last.contains(id)) {
+        next.insert(0, s.catalog.item(id).known ? s.catalog.item(id).id : id);
+        changed = true;
+      } else {
+        // Was in both, now only in the game: you removed it in VALOWISH.
+        unawaited(s.riot.client.setFavorite(a, id, false).catchError((_) {}));
+      }
     }
-    if (add.isNotEmpty) s.data.db['favorites'] = [...add, ...s.data.favorites];
-    if (add.isNotEmpty) s.data.save();
+    for (final id in local.difference(riot)) {
+      if (!first && last.contains(id)) {
+        // Removed in the game: remove here.
+        next.remove(byLower[id]);
+        changed = true;
+      } else {
+        // Starred in VALOWISH: star it in the game.
+        unawaited(s.riot.client.setFavorite(a, byLower[id] ?? id, true).catchError((_) {}));
+      }
+    }
+    if (changed) s.data.db['favorites'] = next;
+    final now = {for (final f in next) if (isSkin(f) && s.data.owns(f)) f.toLowerCase()};
+    s.data.db['preferences'] = {...prefs, 'riotFavorites': {...memo, a.puuid: now.toList()}};
+    s.data.save();
   } catch (_) {}
 }
 
