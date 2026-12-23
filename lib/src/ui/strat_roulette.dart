@@ -10,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/discover_data.dart';
 import '../data/strats.dart';
-import '../engine/engine.dart' show uid;
 import 'discover_screen.dart' show agentColor;
 import 'store_image.dart' show sharePicture;
 import 'theme.dart';

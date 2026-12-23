@@ -26,7 +26,7 @@ Future<void> _saveSet(String key, Set<String> v) async => (await SharedPreferenc
 
 /// Spins through [images] for a moment, slowing down, and lands on [index].
 class _Spinner extends StatefulWidget {
-  const _Spinner({required this.images, required this.index, required this.spin, required this.height, this.fit = BoxFit.cover, this.color});
+  const _Spinner({super.key, required this.images, required this.index, required this.spin, required this.height, this.fit = BoxFit.cover, this.color});
   final List<String> images;
   final int index;
   /// Changes on every roll (starts the spin).
