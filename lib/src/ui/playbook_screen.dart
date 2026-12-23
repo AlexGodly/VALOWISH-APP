@@ -65,7 +65,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
   Future<void> _import(Playbook pb) async {
     final clip = (await Clipboard.getData('text/plain'))?.text ?? '';
     if (!mounted) return;
-    final t = await askText(context, title: 'PASTE A SHARED PLAN', initial: clip.contains('VWPLAN:') ? clip : '', hint: 'VWPLAN:…');
+    final t = await askText(context, title: 'PASTE A SHARED PLAN', initial: clip.contains('VWPLAN:') || clip.contains('plan=') ? clip : '', hint: 'A VALOWISH plan code or link');
     if (t == null || !mounted) return;
     final p = Plan.fromShareCode(t);
     if (p == null) return toast(context, 'That isn\'t a VALOWISH plan');
@@ -84,6 +84,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
           ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Rename'), onTap: () => Navigator.pop(context, 'rename')),
           ListTile(leading: const Icon(Icons.copy_all_outlined), title: const Text('Duplicate'), onTap: () => Navigator.pop(context, 'dup')),
           ListTile(leading: const Icon(Icons.drive_file_move_outline), title: const Text('Move to folder'), onTap: () => Navigator.pop(context, 'move')),
+          ListTile(leading: const Icon(Icons.public), title: const Text('Copy share link'), onTap: () => Navigator.pop(context, 'link')),
           ListTile(leading: const Icon(Icons.link), title: const Text('Copy share code'), onTap: () => Navigator.pop(context, 'share')),
           ListTile(leading: const Icon(Icons.delete_outline, color: VColors.red), title: const Text('Delete'), onTap: () => Navigator.pop(context, 'delete')),
         ]),
@@ -107,6 +108,9 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
           p.folder = f;
           pb.save(p);
         }
+      case 'link':
+        Clipboard.setData(ClipboardData(text: p.shareLink));
+        if (mounted) toast(context, 'Link copied. It opens the plan on the website and never expires.');
       case 'share':
         Clipboard.setData(ClipboardData(text: p.shareCode));
         if (mounted) toast(context, 'Copied. Anyone can paste it in VALOWISH › Playbook › Paste a plan');
@@ -390,6 +394,19 @@ class _PlanEditorState extends State<PlanEditor> {
   bool dashed = false, arrow = false;
   String? selected;
   double iconSize = 1, speed = 1, zoom = 1;
+  // 13.0.1: board zoom buttons, fit and rotate.
+  final viewCtl = TransformationController();
+  final viewKey = GlobalKey();
+  int turns = 0;
+
+  void _zoomBy(double f) {
+    final size = viewKey.currentContext?.size;
+    if (size == null) return;
+    final cur = viewCtl.value.getMaxScaleOnAxis();
+    final sc = (cur * f).clamp(1.0, 4.0);
+    final c = Offset(size.width / 2, size.height / 2);
+    viewCtl.value = Matrix4.diagonal3Values(sc, sc, 1)..setTranslationRaw(c.dx * (1 - sc), c.dy * (1 - sc), 0);
+  }
   final undo = <String>[], redo = <String>[];
   Timer? playing;
   final shot = GlobalKey();
@@ -412,6 +429,7 @@ class _PlanEditorState extends State<PlanEditor> {
 
   @override
   void dispose() {
+    viewCtl.dispose();
     playing?.cancel();
     super.dispose();
   }
@@ -528,12 +546,16 @@ class _PlanEditorState extends State<PlanEditor> {
                           enabled: plan.steps.length >= 2,
                           onTap: () => Navigator.pop(context, 'gif'),
                         ),
+                        ListTile(leading: const Icon(Icons.public), title: const Text('As a link'), subtitle: const Text('Opens the plan on the website; the app imports it too'), onTap: () => Navigator.pop(context, 'link')),
                         ListTile(leading: const Icon(Icons.link), title: const Text('As a code to paste in VALOWISH'), subtitle: const Text('Every step, editable'), onTap: () => Navigator.pop(context, 'code')),
                       ]),
                     ),
                   );
                   if (!context.mounted || how == null) return;
-                  if (how == 'gif') {
+                  if (how == 'link') {
+                    await Clipboard.setData(ClipboardData(text: plan.shareLink));
+                    if (context.mounted) toast(context, 'Link copied. It never expires.');
+                  } else if (how == 'gif') {
                     await _makeGif();
                   } else if (how == 'pic') {
                     sharePicture(shot, name: 'VALOWISH-${(plan.name.isEmpty ? 'plan' : plan.name).replaceAll(' ', '-')}', text: '${plan.name} · ${_map?.name ?? ''}');
@@ -584,13 +606,17 @@ class _PlanEditorState extends State<PlanEditor> {
         child: Stack(children: [
           ClipRect(
             child: InteractiveViewer(
+              key: viewKey,
+              transformationController: viewCtl,
               minScale: 1,
               maxScale: 4,
               panEnabled: draw == null,
               scaleEnabled: draw == null,
               child: RepaintBoundary(
                 key: shot,
-                child: ColoredBox(
+                child: RotatedBox(
+                  quarterTurns: turns,
+                  child: ColoredBox(
                   color: const Color(0xFF0F1923),
                   child: PlanCanvas(
                     map: _map,
@@ -614,8 +640,19 @@ class _PlanEditorState extends State<PlanEditor> {
                     },
                   ),
                 ),
+                ),
               ),
             ),
+          ),
+          Positioned(
+            left: 4,
+            top: 4,
+            child: Column(children: [
+              IconButton.filledTonal(tooltip: 'Zoom in', icon: const Icon(Icons.add), onPressed: () => _zoomBy(1.4)),
+              IconButton.filledTonal(tooltip: 'Zoom out', icon: const Icon(Icons.remove), onPressed: () => _zoomBy(1 / 1.4)),
+              IconButton.filledTonal(tooltip: 'Fit to screen', icon: const Icon(Icons.fit_screen_outlined), onPressed: () => viewCtl.value = Matrix4.identity()),
+              IconButton.filledTonal(tooltip: 'Rotate the map', icon: const Icon(Icons.rotate_90_degrees_cw_outlined), onPressed: () => setState(() => turns = (turns + 1) % 4)),
+            ]),
           ),
           Positioned(
             right: 4,
@@ -737,6 +774,16 @@ class _PlanEditorState extends State<PlanEditor> {
             }),
           if (it.kind == 'agent' || it.kind == 'ability' || it.kind == 'tool')
             IconButton(tooltip: 'Ally / enemy', icon: Icon(Icons.swap_horiz, color: it.team == 'enemy' ? kEnemyColor : kAllyColor), onPressed: () => _change(() => it.team = it.team == 'enemy' ? 'ally' : 'enemy')),
+          if (it.kind != 'draw')
+            IconButton(
+              tooltip: 'Duplicate',
+              icon: const Icon(Icons.copy_all_outlined),
+              onPressed: () {
+                final c = it.copy();
+                final dup = PlanItem(id: _id(), kind: c.kind, x: (c.x + 0.04).clamp(0, 1), y: (c.y + 0.04).clamp(0, 1), team: c.team, ref: c.ref, label: c.label, text: c.text, color: c.color, size: c.size, angle: c.angle, dashed: c.dashed, arrow: c.arrow);
+                _add(dup);
+              },
+            ),
           IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline, color: VColors.red), onPressed: () => _change(() {
                 items.removeWhere((x) => x.id == it.id);
                 selected = null;
@@ -1176,5 +1223,18 @@ class _PlanEditorState extends State<PlanEditor> {
         },
       ),
     );
+  }
+}
+
+/// 13.0.1: a plan or lineup link the web app was started with opens it.
+void openPlaybookStartLink(BuildContext context) {
+  final q = Uri.base.queryParameters;
+  final plan = q['plan'];
+  if (plan != null && plan.isNotEmpty) {
+    final p = Plan.fromShareCode('VWPLAN:$plan');
+    if (p != null) {
+      Playbook(AppScope.of(context).data).save(p);
+      openPlan(context, plan: p);
+    }
   }
 }
