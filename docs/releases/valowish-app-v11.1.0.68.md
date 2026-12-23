@@ -1,4 +1,4 @@
-# VALOWISH 11.0.2.68
+# VALOWISH 11.1.0.68
 
 ## Discord status on Android
 - One Discord connection per phone. VALOWISH used to open two (the app and its background service), which made it close a few seconds after opening, kept knocking your status off Discord, and lost the link when you came back from Discord.
@@ -18,3 +18,9 @@
 - Weapons in filters show their picture with the name under it, so you can find them at a glance: the Collection filter, the item pickers and the strategy weapon lists.
 - Favorites are the same in VALOWISH and in VALORANT, both ways: star or unstar a skin in either and the other follows (checked when you open My Gear and when you open a gun).
 - The ⇄ button on each gun turns Random favorite on or off, the same as the first tile in the gun's skins.
+- Gear info redesigned: your card as a header with rank, level and wallet; your collection's value with a bar by edition (Select to Ultra); what's equipped right now; what you own as icon tiles; and the owned-gear browser.
+
+## Advanced stats
+- Pick the mode (Customs included) and the act at the top: they stay for every section, for VALOWISH and for tracker.gg.
+- Sections: Overview, Performance (charts of ACS, K/D, damage, headshot %, KAST or DDΔ over your matches, with your trend), Activity (a calendar of the last 26 weeks: playtime, K/D or win ratio per day), Playtime (time in VALORANT in total, per mode, per act and per agent, and a button to load your whole match history), Agents, Maps, Weapons, Teammates, Encounters and Matches.
+- tracker.gg: Tracker Score, percentiles, stats grouped like on tracker.gg, roles, your tracker.gg matches with their Tracker Score, and charts. Get the numbers for each mode and act from the tracker.gg tab.
