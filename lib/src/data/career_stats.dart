@@ -21,7 +21,11 @@ class MatchLine {
     required this.multi, required this.clutches, required this.clutchTries, required this.plants, required this.defuses,
     required this.spent, required this.attackRounds, required this.attackWins, required this.defenseRounds, required this.defenseWins,
     required this.tier, required this.weapons, required this.matchMvp, required this.teamMvp, required this.place,
+    this.players = const [],
   });
+
+  /// 11.0.2: everyone else in the match, for Encounters: (puuid, Riot ID, same team, agent).
+  final List<(String, String, bool, String)> players;
 
   final String id, queue, map, agent;
   final DateTime start;
@@ -51,6 +55,7 @@ class MatchLine {
         'fk': firstKills, 'fd': firstDeaths, 'ka': kast, 'fl': flawless, 'mu': multi, 'cl': clutches, 'ct': clutchTries, 'pl': plants,
         'df': defuses, 'sp': spent, 'ar': attackRounds, 'aw': attackWins, 'dr': defenseRounds, 'dw': defenseWins, 't': tier,
         'wp': weapons, 'mv': matchMvp, 'tm': teamMvp, 'pc': place,
+        'ps': [for (final x in players) [x.$1, x.$2, x.$3, x.$4]],
       };
 
   static List<int> _ints(Object? v, int n) {
@@ -72,6 +77,10 @@ class MatchLine {
       defenseRounds: n('dr'), defenseWins: n('dw'), tier: n('t'),
       weapons: {for (final e in ((j['wp'] as Map?) ?? const {}).entries) '${e.key}': _ints(e.value, 5)},
       matchMvp: j['mv'] == true, teamMvp: j['tm'] == true, place: n('pc'),
+      players: [
+        for (final x in (j['ps'] as List? ?? const []).whereType<List>())
+          if (x.length >= 4) ('${x[0]}', '${x[1]}', x[2] == true, '${x[3]}'),
+      ],
     );
   }
 
@@ -157,6 +166,7 @@ class MatchLine {
       kast: kast, flawless: flawless, multi: multi, clutches: clutches, clutchTries: tries, plants: base.plants, defuses: base.defuses,
       spent: base.totalSpent, attackRounds: ar, attackWins: aw, defenseRounds: dr, defenseWins: dw, tier: p.tier, weapons: weapons,
       matchMvp: base.matchMvp == me, teamMvp: base.teamMvp == me, place: ranked.indexWhere((x) => x.puuid == me) + 1,
+      players: [for (final x in m.players) if (x.puuid != me) (x.puuid, x.riotId, x.team == team, x.agent)],
     );
   }
 }
@@ -254,6 +264,18 @@ class CareerStats extends ChangeNotifier {
   final Map<String, int> _scanned = {};
   bool busy = false;
   String error = '';
+
+  /// Acts, newest first (loaded once per account).
+  final Map<String, List<({String id, String name, DateTime start, DateTime end, bool active})>> acts = {};
+
+  Future<void> loadActs(RiotAccounts riot) async {
+    final a = riot.active;
+    if (a == null || acts.containsKey(a.puuid) || a.needsSignIn) return;
+    try {
+      acts[a.puuid] = await riot.client.acts(a);
+      notifyListeners();
+    } catch (_) {}
+  }
   String progress = '';
 
   List<MatchLine> lines(String puuid) => _lines[puuid] ?? const [];
@@ -263,7 +285,7 @@ class CareerStats extends ChangeNotifier {
     if (_lines.containsKey(puuid)) return;
     try {
       final p = await SharedPreferences.getInstance();
-      final raw = p.getString('stats.lines.$puuid');
+      final raw = p.getString('stats.lines2.$puuid');
       _lines[puuid] = raw == null ? [] : [for (final j in (jsonDecode(raw) as List).whereType<Map>()) MatchLine.fromJson(j)];
     } catch (_) {
       _lines[puuid] = [];
@@ -276,7 +298,7 @@ class CareerStats extends ChangeNotifier {
       if (l.length > _kMax) l.removeRange(_kMax, l.length);
       _lines[puuid] = l;
       final p = await SharedPreferences.getInstance();
-      await p.setString('stats.lines.$puuid', jsonEncode([for (final x in l) x.toJson()]));
+      await p.setString('stats.lines2.$puuid', jsonEncode([for (final x in l) x.toJson()]));
     } catch (_) {}
   }
 

@@ -820,6 +820,31 @@ extension RiotGameData on RiotClient {
     return (actId: '', actName: '', actEnd: null, actStart: null);
   }
 
+  /// 11.0.2: every act with its episode, newest first: (id, "E9 · A3", start, end).
+  Future<List<({String id, String name, DateTime start, DateTime end, bool active})>> acts(RiotAccount a) async {
+    final j = await _get(a, '${_shared(a)}/content-service/v3/content', 'the acts');
+    final seasons = (j['Seasons'] as List? ?? const []).whereType<Map>().toList();
+    final episodes = [
+      for (final x in seasons)
+        if ('${x['Type']}'.toLowerCase() == 'episode') (name: '${x['Name'] ?? ''}', start: DateTime.tryParse('${x['StartTime']}'), end: DateTime.tryParse('${x['EndTime']}')),
+    ];
+    String roman(String s) {
+      final m = RegExp(r'(\d+|[IVX]+)\s*$').firstMatch(s.trim());
+      return m?.group(1) ?? s;
+    }
+    final out = <({String id, String name, DateTime start, DateTime end, bool active})>[];
+    for (final x in seasons) {
+      if ('${x['Type']}'.toLowerCase() != 'act') continue;
+      final st = DateTime.tryParse('${x['StartTime']}'), en = DateTime.tryParse('${x['EndTime']}');
+      if (st == null || en == null || st.isAfter(DateTime.now())) continue;
+      final ep = episodes.where((e) => e.start != null && e.end != null && !st.isBefore(e.start!) && st.isBefore(e.end!)).firstOrNull;
+      final epName = ep == null ? '' : 'E${roman(ep.name)}';
+      out.add((id: '${x['ID']}', name: [if (epName.isNotEmpty) epName, 'A${roman('${x['Name'] ?? ''}')}'].join(' · '), start: st, end: en, active: x['IsActive'] == true));
+    }
+    out.sort((p, q) => q.start.compareTo(p.start));
+    return out;
+  }
+
   Future<RankInfo> rank(RiotAccount a, String actId) async {
     final j = await _get(a, '${a.pd}/mmr/v1/players/${a.puuid}', 'your rank');
     final comp = ((j['QueueSkills'] as Map?)?['competitive'] as Map?) ?? const {};
