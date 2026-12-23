@@ -8,3 +8,11 @@
 - Discord status: the VALORANT picture in the lobby is now sharp (full size, on a dark tile with a red glow).
 - Linking keeps working while you're in Discord's app, even if Android closes VALOWISH's screen, and brings you back to VALOWISH once you press Authorize (if your phone allows it; otherwise switch back yourself, the link is already done).
 - Link Discord starts the background service if it wasn't running. A linked Discord status keeps it running.
+
+## My Gear
+- Random favorite skin for every gun: the first tile in a gun's skins (now also in list view), with a header like VALORANT's (the gun's silhouette and the shuffle mark), and a new button to turn it on or off for every gun at once.
+- When your account's loadout has VALORANT's own Random favorite setting, VALOWISH switches that setting, so the game picks from your favorites each match. Otherwise VALOWISH picks one of your favorites when you open My Gear and tells you so.
+- New: copy your loadout data (the { } button), to share when something doesn't look right.
+
+## Filters
+- Weapons in filters show their picture with the name under it, so you can find them at a glance: the Collection filter, the item pickers and the strategy weapon lists.
