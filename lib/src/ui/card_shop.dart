@@ -581,7 +581,166 @@ class _PackagesTab extends StatelessWidget {
     final before = book.cards;
     final got = book.openPackage(s.catalog, p, n);
     if (got == null) return toast(context, 'Still loading the package, try again in a moment');
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackOpenScreen(title: p.name, paid: price, ids: got, fresh: freshPositions(before, got))));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackageSpinScreen(name: p.name, items: packageItems(s.catalog, p.id), won: got, before: before, paid: price)));
+  }
+}
+
+/// Opening a package like a crate: the 20 items inside, a highlight that jumps
+/// between them and slows down until it lands on what you won, once per item.
+class PackageSpinScreen extends StatefulWidget {
+  const PackageSpinScreen({super.key, required this.name, required this.items, required this.won, required this.before, required this.paid});
+  final String name;
+  final List<String> items, won;
+  /// The collection before opening, for NEW and DUPLICATE.
+  final Map<String, int> before;
+  final int paid;
+  @override
+  State<PackageSpinScreen> createState() => _PackageSpinScreenState();
+}
+
+class _PackageSpinScreenState extends State<PackageSpinScreen> {
+  final r = math.Random();
+  int cur = -1, round = 0;
+  final List<int> landed = [];
+  bool spinning = true, skip = false, flash = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  Future<void> _run() async {
+    final n = widget.items.length;
+    for (round = 0; round < widget.won.length; round++) {
+      final target = widget.items.indexOf(widget.won[round]);
+      if (skip) {
+        landed.add(target);
+        continue;
+      }
+      // A few laps of random jumps, slowing down, then the winning item.
+      final steps = 22 + r.nextInt(10);
+      for (var i = 0; i < steps && !skip; i++) {
+        var next = r.nextInt(n);
+        if (next == cur) next = (next + 1) % n;
+        if (!mounted) return;
+        setState(() => cur = next);
+        final t = i / steps;
+        await Future<void>.delayed(Duration(milliseconds: (45 + 380 * t * t * t).round()));
+      }
+      if (!mounted) return;
+      setState(() {
+        cur = target;
+        landed.add(target);
+        flash = true;
+      });
+      if (!skip) await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (mounted) setState(() => flash = false);
+    }
+    if (mounted) setState(() => spinning = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final w = MediaQuery.sizeOf(context).width;
+    final cols = w >= 900 ? 5 : 4;
+    final have = widget.before;
+    var value = 0, fresh = 0;
+    final seen = <String>{};
+    for (final id in widget.won) {
+      value += cardPrice(s.data, s.catalog.item(id));
+      if (!have.containsKey(id) && seen.add(id)) fresh++;
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.name.toUpperCase())),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        // The crate.
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 16, side: const BorderSide(color: VColors.violet, width: 2)),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.violet.withValues(alpha: 0.35), VColors.bg]),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const Icon(Icons.redeem, color: VColors.violet),
+              const SizedBox(width: 8),
+              Expanded(child: Text(spinning ? 'OPENING ${round + 1 > widget.won.length ? widget.won.length : round + 1} OF ${widget.won.length}…' : 'YOU GOT ${widget.won.length} ITEM${widget.won.length == 1 ? '' : 'S'}', style: VText.d(18, weight: FontWeight.w900))),
+              if (spinning) TextButton(onPressed: () => setState(() => skip = true), child: const Text('SKIP')),
+            ]),
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: cols,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 6,
+              mainAxisSpacing: 6,
+              childAspectRatio: 0.72,
+              children: [
+                for (var i = 0; i < widget.items.length; i++)
+                  Builder(builder: (context) {
+                    final it = s.catalog.item(widget.items[i]);
+                    final hot = i == cur && spinning;
+                    final won = landed.contains(i);
+                    final c = cardColor(it);
+                    return AnimatedScale(
+                      duration: const Duration(milliseconds: 120),
+                      scale: hot ? (flash ? 1.12 : 1.06) : 1,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 90),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: hot ? VColors.gold : won ? VColors.green : Colors.transparent, width: hot || won ? 3 : 0),
+                          boxShadow: hot ? [BoxShadow(color: (flash ? VColors.gold : c).withValues(alpha: 0.8), blurRadius: flash ? 26 : 14)] : null,
+                        ),
+                        child: Stack(fit: StackFit.expand, children: [
+                          Opacity(opacity: spinning && !hot && !won ? 0.55 : 1, child: CollectCard(item: it, count: have[it.id] ?? 0)),
+                          if (won)
+                            Positioned(
+                              right: 2,
+                              bottom: 2,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                color: VColors.green,
+                                child: Text('×${landed.where((x) => x == i).length}', style: VText.b(10, weight: FontWeight.w900, color: Colors.black)),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ]),
+        ),
+        if (!spinning) ...[
+          const SizedBox(height: 16),
+          Text('YOUR ITEMS', style: VText.d(20, weight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var i = 0; i < widget.won.length; i++)
+              SizedBox(
+                width: 130,
+                height: 190,
+                child: CollectCard(
+                  item: s.catalog.item(widget.won[i]),
+                  count: CardBook(s.data).count(widget.won[i]),
+                  tag: Container(
+                    margin: const EdgeInsets.only(left: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    color: !have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? VColors.green : VColors.line,
+                    child: Text(!have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? 'NEW' : 'DUPLICATE', style: VText.b(8, weight: FontWeight.w900, color: !have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? Colors.black : VColors.text)),
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          Text('Worth ${coins(value)} · paid ${coins(widget.paid)} · $fresh new', style: VText.b(14, weight: FontWeight.w800, color: value >= widget.paid ? VColors.green : VColors.muted)),
+          const SizedBox(height: 10),
+          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('DONE')),
+        ],
+      ]),
+    );
   }
 }
 
