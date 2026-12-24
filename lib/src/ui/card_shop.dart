@@ -1011,7 +1011,7 @@ class _EarnCoinsState extends State<EarnCoins> {
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('PLAY VALORANT', style: VText.d(20, weight: FontWeight.w900)),
-              Text('${CardBook.kMatchCoins} per match, +${CardBook.kWinCoins} for a win, +${CardBook.kKillCoins} per kill, up to ${CardBook.kMatchesPerDay} matches a day on your connected Riot accounts.', style: VText.b(12, color: VColors.muted)),
+              Text('On your connected Riot accounts: ${CardBook.kMatchCoins} per match, +${CardBook.kWinCoins} for a win, +${CardBook.kKillCoins} per kill (up to ${CardBook.kMatchesPerDay} matches a day), ${CardBook.kMissionCoins} per weekly mission done and ${CardBook.kTierCoins} per battle pass tier. Checking your real store pays too: ${CardBook.kStoreCheckCoins} for the daily store, ${CardBook.kNightCheckCoins} for a Night Market and ${CardBook.kAccessoryCheckCoins} for the weekly accessories.', style: VText.b(12, color: VColors.muted)),
             ])),
           ]),
           const SizedBox(height: 8),
@@ -1022,7 +1022,7 @@ class _EarnCoinsState extends State<EarnCoins> {
           FilledButton.icon(
             onPressed: checking ? null : () => _matches(s),
             icon: checking ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_done),
-            label: Text(checking ? 'CHECKING YOUR MATCHES…' : 'COLLECT MATCH COINS'),
+            label: Text(checking ? 'CHECKING VALORANT…' : 'COLLECT VALORANT WISHCOINS'),
           ),
           if (matchMsg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(matchMsg, style: VText.b(12, color: VColors.muted))),
         ]),
@@ -1103,9 +1103,32 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
     }
   }
   final r = book.addMatches(found);
-  final got = r.coins;
-  if (got > 0) return (got, '+${coins(got)} for ${found.length} new match${found.length == 1 ? '' : 'es'}${r.bonus > 0 ? ', including +${fmt(r.bonus)} for your win streak' : ''}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
+  // Weekly missions and battle pass tiers done in VALORANT.
+  final missionKeys = <String>[];
+  final passLevels = <String, int>{};
+  for (final a in accounts) {
+    try {
+      final cs = await s.riot.client.contracts(await s.riot.client.fresh(a));
+      for (final m in cs.missions) {
+        final def = s.content.missions[m.id.toLowerCase()];
+        if (m.complete && (def?.type.toLowerCase().contains('weekly') ?? false)) missionKeys.add('${a.puuid}:${m.id}:${m.expires?.toIso8601String().substring(0, 10) ?? ''}');
+      }
+      for (final c in cs.contracts) {
+        final def = s.content.contract(c.contractId);
+        if (def != null && (def.relationType == 'Season' || def.relationType == 'Event')) passLevels['${a.puuid}:${c.contractId}'] = c.level;
+      }
+    } catch (_) {}
+  }
+  final mi = book.payMissions(missionKeys);
+  final pa = book.payPass(passLevels);
+  final extra = [
+    if (mi.n > 0) '+${coins(mi.coins)} for ${mi.n} weekly mission${mi.n == 1 ? '' : 's'}',
+    if (pa.n > 0) '+${coins(pa.coins)} for ${pa.n} battle pass tier${pa.n == 1 ? '' : 's'}',
+  ].join(' · ');
+  final got = r.coins + mi.coins + pa.coins;
+  if (r.coins == 0 && got > 0) return (got, '$extra.');
+  if (got > 0) return (got, '${extra.isEmpty ? '' : '$extra · '}+${coins(r.coins)} for ${found.length} new match${found.length == 1 ? '' : 'es'}${r.bonus > 0 ? ', including +${fmt(r.bonus)} for your win streak' : ''}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
   if (failed == accounts.length) return (0, 'Couldn\'t reach Riot right now. Try again in a bit.');
   if (book.matchesClaimedToday >= CardBook.kMatchesPerDay) return (0, 'You\'ve hit today\'s ${CardBook.kMatchesPerDay} matches. More tomorrow.');
-  return (0, 'No new matches since your last check. Matches count once you started collecting.');
+  return (0, 'Nothing new since your last check: no new matches, weekly missions or battle pass tiers. (A battle pass starts counting from the tier it was on when first checked.)');
 }

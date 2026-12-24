@@ -27,6 +27,8 @@ import 'ratings_view.dart' show RatingBadge;
 import 'store_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'wishcoin.dart' show wishCoins;
+import '../data/card_book.dart' show CardBook;
 import 'net_image.dart';
 
 class StoreTabs extends StatefulWidget {
@@ -145,6 +147,23 @@ class _StoreTabsState extends State<StoreTabs> {
         body = _AccessoriesTab(store: store);
       } else {
         body = const SizedBox.shrink();
+      }
+      // 14.1.2: checking your real store earns a few WishCoins, once per refresh.
+      if (store != null && a != null && (tab == 'daily' || tab == 'night' || tab == 'accessories')) {
+        final t = tab;
+        final day = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+        final (key, n, why) = switch (t) {
+          'night' => store.nightMarket.isEmpty ? ('', 0, '') : ('night:${store.nightMarket.map((o) => o.item).join().hashCode}', CardBook.kNightCheckCoins, 'Checked the Night Market'),
+          'accessories' => store.accessories.isEmpty ? ('', 0, '') : ('acc:${store.accessories.map((o) => o.item).join().hashCode}', CardBook.kAccessoryCheckCoins, 'Checked the accessory store'),
+          _ => ('daily:$day', CardBook.kStoreCheckCoins, 'Checked the daily store'),
+        };
+        if (n > 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
+            final got = CardBook(s.data).payStoreCheck(key, n, why);
+            if (got > 0) toast(context, '+${wishCoins(got)} for checking your store');
+          });
+        }
       }
       if (ShellTabs.bottom(context)) {
         // Phones: the store tabs sit above the dock instead of on top.

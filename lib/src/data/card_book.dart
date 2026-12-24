@@ -504,6 +504,58 @@ class CardBook {
     _put(m);
   }
 
+  // ------------------------------------------------------------ VALORANT activity
+
+  /// 25 per weekly mission completed in VALORANT, 10 per battle pass tier,
+  /// 5 for checking the daily store, 10 for a Night Market, 5 for the weekly
+  /// accessories. Each pays once.
+  static const kMissionCoins = 25, kTierCoins = 10, kStoreCheckCoins = 5, kNightCheckCoins = 10, kAccessoryCheckCoins = 5;
+
+  List<String> _list(String k) => [for (final x in asList(raw[k])) '$x'];
+
+  /// Pays for completed weekly missions (keys: account:mission:expiry) not paid yet.
+  ({int coins, int n}) payMissions(List<String> keys) {
+    final paid = _list('missionsPaid').toSet();
+    final fresh = keys.where((k) => !paid.contains(k)).toSet().toList();
+    if (fresh.isEmpty) return (coins: 0, n: 0);
+    final m = raw;
+    m['missionsPaid'] = [...fresh, ..._list('missionsPaid')].take(300).toList();
+    _put(m);
+    final c = fresh.length * kMissionCoins;
+    stats.earn(c, '${fresh.length} VALORANT weekly mission${fresh.length == 1 ? '' : 's'}');
+    return (coins: c, n: fresh.length);
+  }
+
+  /// Pays for battle pass tiers reached since last time (account:contract → tier).
+  /// The first time a pass is seen it only remembers where you are.
+  ({int coins, int n}) payPass(Map<String, int> levels) {
+    final seen = Map<String, dynamic>.from(asMap(raw['passLevels']));
+    var tiers = 0;
+    levels.forEach((k, v) {
+      final before = (seen[k] as num?)?.toInt();
+      if (before != null && v > before) tiers += v - before;
+      if (before == null || v > before) seen[k] = v;
+    });
+    final m = raw;
+    m['passLevels'] = seen;
+    _put(m);
+    if (tiers == 0) return (coins: 0, n: 0);
+    final c = tiers * kTierCoins;
+    stats.earn(c, '$tiers battle pass tier${tiers == 1 ? '' : 's'}');
+    return (coins: c, n: tiers);
+  }
+
+  /// Pays once for checking a real store (key names the store and its period).
+  int payStoreCheck(String key, int n, String why) {
+    final done = _list('storeChecks');
+    if (done.contains(key)) return 0;
+    final m = raw;
+    m['storeChecks'] = [key, ...done].take(60).toList();
+    _put(m);
+    stats.earn(n, why);
+    return n;
+  }
+
   List<String> get recent => [for (final x in asList(raw['recent'])) '$x'];
   int get packsOpened => (raw['packs'] as num?)?.toInt() ?? 0;
 }

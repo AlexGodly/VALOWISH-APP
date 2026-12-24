@@ -433,15 +433,6 @@ class MinigamesScreen extends StatelessWidget {
             ],
           ]);
 
-      Widget grid(List<Widget> l, int cols, double ratio) => GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: cols,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: ratio,
-            children: l,
-          );
 
       final body = ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
         hero,
