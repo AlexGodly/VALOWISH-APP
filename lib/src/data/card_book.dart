@@ -358,7 +358,6 @@ class CardBook {
     }
     final r = _rand('night-$wk');
     final last = {...asList(saved['items']).map((x) => '$x'), ...lastShown}.toList();
-    final have = cards;
     final l = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
     if (l.length < 6) return (items: const [], off: const []);
     final items = <String>[];
@@ -824,7 +823,6 @@ class CardBook {
     if (saved['day'] == day && saved['anyFor'] == key && asList(saved['any']).length == 4) return [for (final x in asList(saved['any'])) '$x'];
     final r = _rand('any-$day-$key');
     final last = lastShown;
-    final have = cards;
     final out = <String>[];
     for (var t = 0; t < 40 && out.length < 4; t++) {
       Item? x;
