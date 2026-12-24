@@ -326,7 +326,7 @@ class _StoreTab extends StatelessWidget {
           const SizedBox(height: 16),
           group('WEAPON SKINS', 'Priced like their VP price', st.skins, 'coin:$day:skins', VColors.red),
           const SizedBox(height: 22),
-          group('ACCESSORIES', 'Priced like the Accessory Store', st.accessories, 'coin:$day:acc', VColors.gold),
+          group('ACCESSORIES', 'Cheaper than any weapon skin', st.accessories, 'coin:$day:acc', VColors.gold),
         ]);
       },
     );

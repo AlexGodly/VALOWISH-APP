@@ -23,8 +23,9 @@ const kCardKinds = [
 const kAccessoryKinds = ['buddies', 'playercards', 'sprays', 'playertitles', 'flex'];
 
 /// Accessory prices follow the real Kingdom Credits tiers of the Accessory
-/// Store (flex isn't sold there, so it gets its own tier).
-const kAccessoryCoins = {'buddies': 5500, 'playercards': 4500, 'sprays': 4000, 'playertitles': 2500, 'flex': 5000};
+/// Store, divided by 10 so every weapon skin costs more than any accessory
+/// (flex isn't sold there, so it gets its own tier).
+const kAccessoryCoins = {'buddies': 550, 'playercards': 450, 'sprays': 400, 'playertitles': 250, 'flex': 500};
 
 /// Battle pass, event and agent skins cost 1,000; skins with no known price
 /// (VCT, limited, unknown) cost like an Ultra skin.
@@ -121,8 +122,8 @@ class CardPack {
 
 const kPacks = [
   CardPack('skin', 'Weapon pack', '1 random weapon skin, any edition', 2000, 1, 0),
-  CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 5500, 1, 1),
-  CardPack('accessory', 'Accessory pack', '3 random accessories', 10000, 0, 3),
+  CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 2300, 1, 1),
+  CardPack('accessory', 'Accessory pack', '3 random accessories', 1100, 0, 3),
   CardPack('vault', 'Vault pack', '3 weapon skins, one Premium or better', 7500, 3, 0),
 ];
 
