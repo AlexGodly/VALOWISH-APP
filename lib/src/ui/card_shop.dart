@@ -75,8 +75,9 @@ class CollectCard extends StatelessWidget {
               child: Text(item.name.toUpperCase(), textAlign: TextAlign.center, maxLines: 3, style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
             ),
           )
-        : item.kind == 'playercards' && item.small.isNotEmpty
-            ? Padding(padding: const EdgeInsets.all(4), child: webImage(item.hero.isNotEmpty ? item.hero : item.small, fit: BoxFit.contain))
+        : item.kind == 'playercards'
+            // The tall card art (largeArt), not the wide banner.
+            ? Padding(padding: const EdgeInsets.all(4), child: webImage(item.icon.isNotEmpty ? item.icon : item.small, fit: BoxFit.contain))
             : Padding(padding: const EdgeInsets.all(6), child: Art(item, height: 90));
     Widget body = Container(
       decoration: ShapeDecoration(
