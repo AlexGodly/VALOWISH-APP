@@ -831,7 +831,7 @@ extension RiotGameData on RiotClient {
   /// The tokens for the settings service: the Riot Client's own session on this
   /// PC when it's the same account (Riot accepts that one everywhere), then the
   /// VALOWISH sign-in.
-  Map<String, String> _prefsHeaders = const {};
+  static Map<String, String> _prefsHeaders = const {};
   Future<List<String>> _prefsTokens(RiotAccount a) async {
     final out = <String>[];
     final local = await localRiotSession();
