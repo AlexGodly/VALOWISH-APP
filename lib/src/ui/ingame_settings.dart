@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/game_settings_service.dart';
-import 'game_settings_page.dart';
+import 'crosshair_library_screen.dart' show CrosshairLibraryScreen;
 
 class InGameSettingsScreen extends StatefulWidget {
   const InGameSettingsScreen({super.key});
@@ -25,7 +25,7 @@ class _InGameSettingsScreenState extends State<InGameSettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => const GameSettingsPage();
+  Widget build(BuildContext context) => const CrosshairLibraryScreen(tab: 'account');
 }
 
 /// Moves backups kept by 1.8–11.x (a file on this device) into Game settings › Backups.

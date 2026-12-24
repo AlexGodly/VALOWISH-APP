@@ -13,6 +13,7 @@ import '../data/game_settings_service.dart';
 import 'crosshair_apply.dart';
 import 'crosshair_editor.dart';
 import 'crosshair_view.dart';
+import 'game_settings_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -29,10 +30,12 @@ class _Entry {
 }
 
 class CrosshairLibraryScreen extends StatefulWidget {
-  const CrosshairLibraryScreen({super.key, this.pick = false, this.tab = 'bookmark'});
+  const CrosshairLibraryScreen({super.key, this.pick = false, this.tab = 'bookmark', this.embedded = false});
   /// Picking one to add to the game: tapping returns its code.
   final bool pick;
   final String tab;
+  /// 13.1.1: inside Profile (no top bar of its own).
+  final bool embedded;
   @override
   State<CrosshairLibraryScreen> createState() => _CrosshairLibraryScreenState();
 }
@@ -234,8 +237,32 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
           'pro': CrosshairCatalog.instance.pro.length,
           'fun': CrosshairCatalog.instance.fun.length,
         };
+        // 13.1.1: Crosshairs is one page: your Riot account's crosshairs are its first tab.
+        final tabsRow = CutTabs(
+          tabs: [
+            if (!widget.pick) ('account', 'On account · ${GameSettingsStore.instance.of(AppScope.of(context).riot.active?.puuid ?? '')?.crosshairs.length ?? 0}'),
+            for (final (k, l) in [('bookmark', 'Bookmark'), ('general', 'General'), ('pro', 'Pro'), ('fun', 'Fun')]) (k, '$l · ${counts[k]}'),
+          ],
+          value: tab,
+          onChanged: (v) => setState(() {
+            tab = v;
+            selected.clear();
+            if ((sort == 'team' && v != 'pro') || (sort == 'recent' && v != 'bookmark')) sort = 'default';
+          }),
+        );
+        if (tab == 'account' && !widget.pick) {
+          final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: tabsRow),
+            const Expanded(child: GameSettingsPage(embedded: true, inLibrary: true)),
+          ]);
+          if (widget.embedded) return body;
+          return Scaffold(
+            appBar: AppBar(title: const Text('CROSSHAIRS'), actions: [IconButton(tooltip: 'Library settings', icon: const Icon(Icons.settings_outlined), onPressed: _settingsSheet)]),
+            body: body,
+          );
+        }
         return Scaffold(
-          appBar: AppBar(
+          appBar: widget.embedded ? null : AppBar(
             title: Text(widget.pick ? 'PICK A CROSSHAIR' : 'CROSSHAIRS'),
             actions: [
               IconButton(tooltip: 'Library settings', icon: const Icon(Icons.settings_outlined), onPressed: _settingsSheet),
@@ -291,15 +318,7 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               sliver: SliverList.list(children: [
-                CutTabs(
-                  tabs: [for (final (k, l) in [('bookmark', 'Bookmark'), ('general', 'General'), ('pro', 'Pro'), ('fun', 'Fun')]) (k, '$l · ${counts[k]}')],
-                  value: tab,
-                  onChanged: (v) => setState(() {
-                    tab = v;
-                    selected.clear();
-                    if ((sort == 'team' && v != 'pro') || (sort == 'recent' && v != 'bookmark')) sort = 'default';
-                  }),
-                ),
+                tabsRow,
                 const SizedBox(height: 10),
                 Row(children: [
                   Expanded(

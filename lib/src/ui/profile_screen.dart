@@ -13,7 +13,7 @@ import 'profiles.dart';
 import 'cosmetics.dart';
 import 'riot_screens.dart';
 import 'shell_tabs.dart';
-import 'game_settings_page.dart';
+import 'crosshair_library_screen.dart' show CrosshairLibraryScreen;
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
 import 'player_profile.dart' show openPlayerProfile;
@@ -64,7 +64,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'stats' => const StatisticsView(),
         'advanced' => StatsScreen(visible: widget.visible),
         'tools' => const ProfileToolsView(),
-        'game' => const GameSettingsPage(embedded: true),
+        'game' => const CrosshairLibraryScreen(embedded: true, tab: 'account'),
         _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
       };
       if (ShellTabs.bottom(context)) {
