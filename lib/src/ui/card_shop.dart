@@ -78,7 +78,10 @@ class CollectCard extends StatelessWidget {
         : item.kind == 'playercards'
             // The tall card art (largeArt), not the wide banner.
             ? Padding(padding: const EdgeInsets.all(4), child: webImage(item.icon.isNotEmpty ? item.icon : item.small, fit: BoxFit.contain))
-            : Padding(padding: const EdgeInsets.all(6), child: Art(item, height: 90));
+            : item.kind == 'skins' || item.icon.isEmpty
+                ? Padding(padding: const EdgeInsets.all(6), child: Art(item, height: 90))
+                // Sprays, gun buddies and flex: their full-size picture, as big as the card allows.
+                : Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 4), child: webImage(item.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high));
     // Player cards fill the whole card with their tall art, sharp, with the
     // rarity and name over it.
     if (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty)) {
