@@ -619,7 +619,7 @@ Future<void> showRunResult(BuildContext context, {required String game, required
         Text('Best: $best', style: VText.b(14, color: VColors.muted)),
         const SizedBox(height: 10),
         if (r.cooldown)
-          Text('No XP or WishCoins for ${MiniStats(s.data).cooldownLeft(game)} s more (cooldown between plays).', style: VText.b(12, color: VColors.amber))
+          Text('+${r.xp} XP · no WishCoins for ${MiniStats(s.data).cooldownLeft(game)} s more (cooldown between paid runs).', style: VText.b(12, color: VColors.amber))
         else
           Row(children: [
             Text('+${r.xp} XP  ·  ', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),
