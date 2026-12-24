@@ -134,9 +134,14 @@ class CardBook {
   CardBook(this.d);
   final AppData d;
 
-  Map<String, dynamic> get raw => Map<String, dynamic>.from(asMap(d.db['cardBook']));
+  /// On the VALOWISH account, the same on every Riot profile (14.1.5).
+  Map<String, dynamic> get raw {
+    accountGameData(d);
+    return Map<String, dynamic>.from(asMap(d.root['cardBook']));
+  }
+
   void _put(Map<String, dynamic> m) {
-    d.db['cardBook'] = m;
+    d.root['cardBook'] = m;
     d.save();
   }
 
