@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/crosshair.dart';
 import '../data/crosshair_library.dart';
-import '../data/game_settings_service.dart';
 import 'crosshair_editor.dart';
 import 'crosshair_view.dart';
 import 'theme.dart';

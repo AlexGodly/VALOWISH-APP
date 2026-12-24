@@ -621,7 +621,7 @@ class _ExtrasRow extends StatelessWidget {
     final patch = card(Icons.article_outlined, 'PATCH NOTES', latest == null ? 'VALORANT updates' : 'latest ${latest.version}', VColors.gold,
         () => _push(context, const PatchNotesPage()));
     final esports = card(Icons.emoji_events_outlined, 'ESPORTS', 'teams and Champions', VColors.violet, () => openEsports(context));
-    final crosshairs = card(Icons.center_focus_strong_outlined, 'CROSSHAIRS', 'pro, fun and yours', VColors.green, () => setState(() => tab = 'crosshairs'));
+    final crosshairs = card(Icons.center_focus_strong_outlined, 'CROSSHAIRS', 'pro, fun and yours', VColors.green, () => openCrosshairLibrary(context, tab: 'pro'));
     final playbook = card(Icons.draw_outlined, 'PLAYBOOK', 'draw your strats', VColors.green, () => _push(context, const PlaybookScreen()));
     final commands = card(Icons.terminal, 'COMMANDS', '/ff, /remake, /cc and more', VColors.green, () => openGameCommands(context));
     final errors = card(Icons.report_problem_outlined, 'ERROR CODES', 'VAL and VAN fixes', VColors.amber, () => openErrorCodes(context));
