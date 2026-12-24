@@ -16,6 +16,7 @@ import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt, uid;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
+import 'minigames_extra.dart' show kWeeklyReward;
 import 'reveal_card.dart';
 import 'skin_page.dart' show openSkin;
 import 'store_tabs.dart' show revealAllButton, RevealProgress, nightBanner;
@@ -1054,6 +1055,7 @@ class _EarnCoinsState extends State<EarnCoins> {
       for (final (i, t, sub) in [
         (Icons.videogame_asset_outlined, 'Minigames', '5 WishCoins a run plus 3 per point, +15 for a new best, up to 60 (2 minutes between paid runs per game)'),
         (Icons.today, 'Daily five', 'Five questions a day: WishCoins for every right answer'),
+        (Icons.emoji_events_outlined, 'Play this week', 'Finish the weekly theme World Cup for ${wishCoins(kWeeklyReward)}'),
         (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}'),
         (Icons.quiz_outlined, 'Quiz Show', 'WishCoins for every answer you get without too many hints'),
         (Icons.sell_outlined, 'Sell duplicates', '10% of a card\'s price for each extra copy'),

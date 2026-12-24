@@ -31,6 +31,7 @@ import 'game_commands_screen.dart';
 import 'skin_cup.dart' show SkinCupScreen, openSkinCups;
 import 'store_draws.dart' show StoreDrawsScreen;
 import 'minigames_screen.dart' show MinigamesScreen;
+import 'minigames_extra.dart' show SkinPicker, TasteSync;
 import 'glossary_screen.dart';
 import 'playbook_screen.dart';
 
@@ -97,6 +98,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     ('cups', 'World Cup', Icons.emoji_events),
     ('draws', 'Store draws', Icons.casino_outlined),
     ('games', 'Minigames', Icons.sports_esports_outlined),
+    ('picker', 'Skin Picker', Icons.casino),
+    ('taste', 'Taste Sync', Icons.compare_arrows),
     ('crosshairs', 'Crosshairs', Icons.center_focus_strong_outlined),
     ('playbook', 'Playbook', Icons.draw_outlined),
     ('roulette', 'Strat Roulette', Icons.casino_outlined),
@@ -138,6 +141,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       'cups' => const SkinCupScreen(embedded: true),
       'draws' => const StoreDrawsScreen(embedded: true),
       'games' => const MinigamesScreen(embedded: true),
+      'picker' => const SkinPicker(embedded: true),
+      'taste' => const TasteSync(embedded: true),
       'crosshairs' => const CrosshairLibraryScreen(embedded: true, tab: 'pro'),
       'playbook' => const PlaybookScreen(embedded: true),
       'roulette' => const StratRoulettePage(embedded: true),

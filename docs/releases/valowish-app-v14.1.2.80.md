@@ -12,4 +12,10 @@
 - VALORANT matches: 15 per match, +10 for a win, +1 per kill; win streaks add 5 more per win, up to +25.
 - Using VALOWISH: 2 every 5 minutes, up to 24 a day.
 - Collection milestones: 5 per card of the milestone.
+- New: finishing the weekly theme World Cup in "Play this week" pays 100 WishCoins.
 - A skin now takes a few days of playing, so every card feels earned.
+
+## Minigames and Discover
+- The weekly loadout challenge was removed.
+- Random Skin Picker and Taste Sync moved out of Minigames into their own Discover tabs. Skin World Cup keeps its own World Cup tab and left Minigames too.
+- "More to play" now has Quiz Show and Daily five.

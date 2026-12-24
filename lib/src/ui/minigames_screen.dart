@@ -19,7 +19,6 @@ import 'card_shop.dart';
 import 'collectors.dart';
 import 'wishcoin.dart';
 import 'net_image.dart';
-import 'skin_cup.dart' show openSkinCups;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -466,12 +465,10 @@ class MinigamesScreen extends StatelessWidget {
         section('Skins', 'Prices, editions and collections', VColors.gold),
         section('Weapons', 'Stats and gun buddies', VColors.green),
         Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('MORE TO PLAY', style: VText.d(22, weight: FontWeight.w900))),
-        grid([
+        rows([
           _ExtraTile(Icons.quiz_outlined, 'Quiz Show', 'Type the answer from clues', VColors.violet, () => _push(context, const QuizShow())),
-          _ExtraTile(Icons.casino_outlined, 'Random Skin Picker', 'Spin the reel', VColors.red, () => _push(context, const SkinPicker())),
-          _ExtraTile(Icons.compare_arrows, 'Taste Sync', 'Compare tastes with a friend', VColors.green, () => _push(context, const TasteSync())),
-          _ExtraTile(Icons.emoji_events, 'Skin World Cup', 'Your own theme, share it', VColors.gold, () => openSkinCups(context)),
-        ], w >= 900 ? 4 : 2, 1.35),
+          _ExtraTile(Icons.today, 'Daily five', 'Five questions a day', VColors.red, () => _push(context, const DailyFive())),
+        ], 2),
         const SizedBox(height: 12),
         const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 10),
       ]);
