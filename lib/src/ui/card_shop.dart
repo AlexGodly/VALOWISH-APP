@@ -594,7 +594,7 @@ Color editionColor(String e) => switch (e) {
       _ => VColors.muted,
     };
 
-class PackOpenScreen extends StatelessWidget {
+class PackOpenScreen extends StatefulWidget {
   const PackOpenScreen({super.key, required this.title, required this.paid, required this.ids, required this.fresh});
   final String title;
   final int paid;
@@ -602,12 +602,20 @@ class PackOpenScreen extends StatelessWidget {
   /// Positions of cards that are new to the collection.
   final Set<String> fresh;
   @override
+  State<PackOpenScreen> createState() => _PackOpenScreenState();
+}
+
+class _PackOpenScreenState extends State<PackOpenScreen> {
+  /// Made once: revealing a card redraws the screen, and a new scope then would
+  /// turn every card face down again.
+  late final String scope = 'pack:${uid()}';
+  late final List<String> keys = [for (var i = 0; i < widget.ids.length; i++) '$i'];
+
+  @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final scope = 'pack:${uid()}';
-    final keys = [for (var i = 0; i < ids.length; i++) '$i'];
     final w = MediaQuery.sizeOf(context).width;
-    return _PackBody(scope: scope, keys: keys, ids: ids, fresh: fresh, title: title, paid: paid, s: s, w: w);
+    return _PackBody(scope: scope, keys: keys, ids: widget.ids, fresh: widget.fresh, title: widget.title, paid: widget.paid, s: s, w: w);
   }
 }
 
