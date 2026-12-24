@@ -1011,13 +1011,23 @@ class _EarnCoinsState extends State<EarnCoins> {
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('PLAY VALORANT', style: VText.d(20, weight: FontWeight.w900)),
-              Text('On your connected Riot accounts: ${CardBook.kMatchCoins} per match, +${CardBook.kWinCoins} for a win, +${CardBook.kKillCoins} per kill (up to ${CardBook.kMatchesPerDay} paid matches a day per account), ${CardBook.kCheckpointCoins} per daily checkpoint, ${CardBook.kMissionCoins} per weekly mission, ${CardBook.kTierCoins} per battle pass tier and ${CardBook.kRiotLevelCoins} per Riot account level. Every connected account earns on its own. Checking your real store pays too: ${CardBook.kStoreCheckCoins} for the daily store, ${CardBook.kNightCheckCoins} for a Night Market and ${CardBook.kAccessoryCheckCoins} for the weekly accessories.', style: VText.b(12, color: VColors.muted)),
+              Text('On your connected Riot accounts: ${CardBook.kMatchCoins} per match, +${CardBook.kWinCoins} for a win, +${CardBook.kKillCoins} per kill (a daily cap per account that starts at ${CardBook.kCapMin}, grows by 1 each day you fill it up to ${CardBook.kCapMax}, and drops by 1 when you don't), ${CardBook.kCheckpointCoins} per daily checkpoint, ${CardBook.kMissionCoins} per weekly mission, ${CardBook.kTierCoins} per battle pass tier and ${CardBook.kRiotLevelCoins} per Riot account level. Every connected account earns on its own. Checking your real store pays too: ${CardBook.kStoreCheckCoins} for the daily store, ${CardBook.kNightCheckCoins} for a Night Market and ${CardBook.kAccessoryCheckCoins} for the weekly accessories.', style: VText.b(12, color: VColors.muted)),
             ])),
           ]),
           const SizedBox(height: 8),
           Text('Win streaks: from the 2nd win in a row, +5 more per win (up to +25).', style: VText.b(12, color: VColors.gold)),
           const SizedBox(height: 4),
-          Text('${book.matchesClaimedToday} paid match${book.matchesClaimedToday == 1 ? '' : 'es'} today (${CardBook.kMatchesPerDay} per account)${book.winStreak >= 2 ? ' · ${book.winStreak} wins in a row' : ''}', style: VText.m(9)),
+          for (final a in s.riot.accounts)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(children: [
+                Expanded(child: Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700))),
+                Text('${book.matchesToday(a.puuid)} / ${book.capToday(a.puuid)} paid today', style: VText.m(9)),
+                const SizedBox(width: 6),
+                SizedBox(width: 70, child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: (book.matchesToday(a.puuid) / book.capToday(a.puuid)).clamp(0, 1).toDouble(), minHeight: 4, backgroundColor: VColors.line, color: VColors.red))),
+              ]),
+            ),
+          if (book.winStreak >= 2) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${book.winStreak} wins in a row', style: VText.m(9, color: VColors.gold))),
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: checking ? null : () => _matches(s),
@@ -1153,6 +1163,6 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
   if (r.coins == 0 && got > 0) return (got, '$extra.');
   if (got > 0) return (got, '${extra.isEmpty ? '' : '$extra · '}+${coins(r.coins)} for ${found.length} new match${found.length == 1 ? '' : 'es'}${r.bonus > 0 ? ', including +${fmt(r.bonus)} for your win streak' : ''}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
   if (failed == accounts.length) return (0, 'Couldn\'t reach Riot right now. Try again in a bit.');
-  if (accounts.every((a) => book.matchesToday(a.puuid) >= CardBook.kMatchesPerDay)) return (0, 'Every account hit today\'s ${CardBook.kMatchesPerDay} paid matches. Matches still give XP; more WishCoins tomorrow.');
+  if (accounts.every((a) => book.matchesToday(a.puuid) >= book.capToday(a.puuid))) return (0, 'Every account filled today\'s paid matches, so tomorrow\'s cap goes up. Matches still give their XP.');
   return (0, 'Nothing new since your last check: no new matches, daily checkpoints, weekly missions or battle pass tiers. (A battle pass starts counting from the tier it was on when first checked.)');
 }

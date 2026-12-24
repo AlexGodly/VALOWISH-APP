@@ -446,8 +446,8 @@ class CardBook {
   }
 
   /// Match coins: 15 per new VALORANT match, +10 for a win, +1 per kill, up to
-  /// 15 matches a day. Only matches played after you started collecting count.
-  static const kMatchCoins = 15, kWinCoins = 10, kKillCoins = 1, kMatchesPerDay = 15;
+  /// each account's daily cap (capState). Only matches played after you started collecting count.
+  static const kMatchCoins = 15, kWinCoins = 10, kKillCoins = 1;
 
   String get matchesSince {
     final s = '${raw['matchSince'] ?? ''}';
@@ -461,15 +461,35 @@ class CardBook {
 
   List<String> get claimedMatches => [for (final x in asList(raw['matches'])) '$x'];
 
-  /// Matches paid today, per Riot account (each account has its own daily cap).
-  Map<String, int> get _matchesToday {
-    final t = asMap(raw['matchDay']);
-    if (t['day'] != dayKey()) return {};
-    return {for (final e in asMap(t['per']).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0};
+  /// Paid matches per Riot account: a daily cap that starts at 3, goes up by
+  /// one each day you fill it (up to 10) and down by one for each day you
+  /// don't (down to 3). Matches past the cap still give their XP.
+  static const kCapMin = 3, kCapMax = 10;
+
+  ({int cap, int n}) capState(String puuid) {
+    final c = asMap(asMap(raw['matchCaps'])[puuid]);
+    final today = dayKey();
+    final last = '${c['day'] ?? ''}';
+    var cap = (c['cap'] as num?)?.toInt() ?? kCapMin;
+    final n = (c['n'] as num?)?.toInt() ?? 0;
+    if (last == today) return (cap: cap, n: n);
+    if (last.isEmpty) return (cap: kCapMin, n: 0);
+    final gap = DateTime.parse('${today}T00:00:00Z').difference(DateTime.parse('${last}T00:00:00Z')).inDays;
+    cap = n >= cap ? cap + 1 : cap - 1;
+    cap -= math.max(0, gap - 1);
+    return (cap: cap.clamp(kCapMin, kCapMax).toInt(), n: 0);
   }
 
-  int matchesToday(String puuid) => _matchesToday[puuid] ?? 0;
-  int get matchesClaimedToday => _matchesToday.values.fold(0, (a, b) => a + b);
+  int matchesToday(String puuid) => capState(puuid).n;
+  int capToday(String puuid) => capState(puuid).cap;
+
+  Map<String, dynamic> _caps(Map<String, int> per, Map<String, int> caps) {
+    final all = Map<String, dynamic>.from(asMap(raw['matchCaps']));
+    for (final k in per.keys) {
+      all[k] = {'day': dayKey(), 'cap': caps[k] ?? kCapMin, 'n': per[k] ?? 0};
+    }
+    return all;
+  }
 
   /// Win streaks: from the 2nd win in a row, +5 more per win (up to +25).
   static int streakBonus(int streak) => streak < 2 ? 0 : math.min(25, 5 * (streak - 1));
@@ -478,19 +498,24 @@ class CardBook {
   /// Records new matches (oldest first, so streaks count in order); returns coins earned.
   ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start, String account, int xp})> found) {
     final have = claimedMatches.toSet();
-    final per = _matchesToday;
-    var total = 0, n = 0, bonus = 0, wins = 0, streak = winStreak, xpOnly = 0, xpPaid = 0;
+    final per = <String, int>{};
+    final caps = <String, int>{};
+    for (final f in found) {
+      final st = capState(f.account);
+      per[f.account] = st.n;
+      caps[f.account] = st.cap;
+    }
+    var total = 0, n = 0, bonus = 0, streak = winStreak, xpOnly = 0, xpPaid = 0;
     final ids = <String>[];
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
       if (have.contains(f.id)) continue;
-      if ((per[f.account] ?? 0) >= kMatchesPerDay) {
+      if ((per[f.account] ?? 0) >= (caps[f.account] ?? kCapMin)) {
         // Past today's WishCoin cap a match still gives XP.
         xpOnly += f.xp;
         ids.add(f.id);
         continue;
       }
       streak = f.won ? streak + 1 : 0;
-      if (f.won) wins++;
       xpPaid += f.xp;
       final b = f.won ? streakBonus(streak) : 0;
       bonus += b;
@@ -503,6 +528,7 @@ class CardBook {
       if (xpOnly > 0) {
         final m = raw;
         m['matches'] = [...ids, ...claimedMatches].take(300).toList();
+        m['matchCaps'] = _caps(per, caps);
         _put(m);
         stats.earn(0, 'VALORANT matches', xp: xpOnly);
       }
@@ -510,7 +536,7 @@ class CardBook {
     }
     final m = raw;
     m['matches'] = [...ids, ...claimedMatches].take(300).toList();
-    m['matchDay'] = {'day': dayKey(), 'per': per};
+    m['matchCaps'] = _caps(per, caps);
     m['winStreak'] = streak;
     m['bestWinStreak'] = math.max((m['bestWinStreak'] as num?)?.toInt() ?? 0, streak);
     _put(m);
