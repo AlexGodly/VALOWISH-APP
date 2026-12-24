@@ -37,7 +37,9 @@ void submitScore(String game, int score) {
 
 Future<List<Map>> _top(String game) async {
   try {
-    final r = await Supabase.instance.client.rpc('vw_top_scores', params: {'game': game});
+    final r = game == 'wishcoins' || game == 'level'
+        ? await Supabase.instance.client.rpc('vw_top_stat', params: {'stat': game})
+        : await Supabase.instance.client.rpc('vw_top_scores', params: {'game': game});
     return [for (final x in (r as List? ?? const [])) if (x is Map) x];
   } catch (_) {
     return const [];
@@ -45,7 +47,7 @@ Future<List<Map>> _top(String game) async {
 }
 
 Future<void> showLeaderboards(BuildContext context, {String? game}) async {
-  var g = game ?? kMiniGames.first.id;
+  var g = game ?? 'wishcoins';
   final signedIn = (() {
     try {
       return Supabase.instance.client.auth.currentUser != null;
@@ -66,8 +68,8 @@ Future<void> showLeaderboards(BuildContext context, {String? game}) async {
           SizedBox(
             height: 44,
             child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-              for (final d in kMiniGames)
-                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(d.title), selected: g == d.id, onSelected: (_) => setS(() => g = d.id))),
+              for (final (id, title) in [('wishcoins', 'WishCoins'), ('level', 'Level'), for (final d in kMiniGames) (d.id, d.title)])
+                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(title), selected: g == id, onSelected: (_) => setS(() => g = id))),
             ]),
           ),
           Expanded(
@@ -80,7 +82,7 @@ Future<void> showLeaderboards(BuildContext context, {String? game}) async {
                 if (l.isEmpty) return const Center(child: Muted('No scores yet. Be the first.'));
                 return ListView(padding: const EdgeInsets.all(16), children: [
                   for (final (i, x) in l.indexed)
-                    _LeaderRow(rank: i + 1, row: x),
+                    _LeaderRow(rank: i + 1, row: x, kind: g),
                 ]);
               },
             ),
@@ -93,9 +95,11 @@ Future<void> showLeaderboards(BuildContext context, {String? game}) async {
 
 /// One leaderboard row: rank, picture (their VALOWISH picture, else their Riot card), name, badges, best.
 class _LeaderRow extends StatelessWidget {
-  const _LeaderRow({required this.rank, required this.row});
+  const _LeaderRow({required this.rank, required this.row, this.kind = ''});
   final int rank;
   final Map row;
+  /// 'wishcoins', 'level' or a game id.
+  final String kind;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -126,7 +130,9 @@ class _LeaderRow extends StatelessWidget {
           Flexible(child: Text('@${row['username'] ?? '?'}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
           if (asList(row['badges']).isNotEmpty) ...[const SizedBox(width: 6), VwBadgeRow(data: {'badges': row['badges']}, compact: true)],
         ])),
-        Text('${row['best']}', style: VText.d(22, weight: FontWeight.w900, color: medal ?? VColors.text)),
+        if (kind == 'wishcoins') ...[const WishCoin(size: 20), const SizedBox(width: 4)],
+        if (kind == 'level') Text('LVL ', style: VText.m(9, color: medal ?? VColors.muted)),
+        Text(kind == 'wishcoins' ? fmt((row['best'] as num?) ?? 0) : '${row['best']}', style: VText.d(22, weight: FontWeight.w900, color: medal ?? VColors.text)),
       ]),
     );
   }

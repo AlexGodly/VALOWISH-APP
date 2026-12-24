@@ -191,6 +191,7 @@ class _CardShopScreenState extends State<CardShopScreen> {
               for (final (k, l, i) in const [
                 ('store', 'Store', Icons.storefront_outlined),
                 ('night', 'Night Market', Icons.nightlight_outlined),
+                ('packages', 'Packages', Icons.redeem),
                 ('packs', 'Packs', Icons.inventory_2_outlined),
                 ('collection', 'Collection', Icons.collections_bookmark_outlined),
                 ('earn', 'Earn WishCoins', Icons.savings_outlined),
@@ -205,6 +206,7 @@ class _CardShopScreenState extends State<CardShopScreen> {
             child: switch (tab) {
               'night' => _NightTab(book: book),
               'packs' => _PacksTab(book: book),
+              'packages' => _PackagesTab(book: book),
               'collection' => const CardCollection(embedded: true),
               'earn' => EarnCoins(book: book),
               _ => _StoreTab(book: book),
@@ -221,7 +223,8 @@ Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {Stri
     toast(context, 'You need ${coins(price - book.coins)} more. Play minigames or check Earn WishCoins.');
     return;
   }
-  final ok = await confirm(context, title: 'BUY THIS CARD?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.', ok: 'BUY');
+  final dupe = book.has(it.id);
+  final ok = await confirm(context, title: 'BUY THIS CARD?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.${dupe ? ' You already have it, so this one is a duplicate you can sell later.' : ''}', ok: 'BUY');
   if (!ok || !context.mounted) return;
   if (book.buy(it.id, price, it.name, from: from)) {
     final m = book.claimMilestones();
@@ -233,12 +236,21 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
   final it = s.catalog.item(id);
   final full = cardPrice(s.data, it);
   final price = off > 0 ? (full * (100 - off) / 100).round() : full;
-  final bought = (night ? book.boughtNight : book.boughtToday).contains(id) || book.has(id);
+  final bought = (night ? book.boughtNight : book.boughtToday).contains(id);
+  final have = book.count(id);
   final face = CollectCard(
     item: it,
     count: book.count(id),
     onTap: it.kind == 'skins' ? () => openSkin(context, it.id) : null,
-    tag: off > 0 ? Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.violet, child: Text('−$off%', style: VText.b(10, weight: FontWeight.w900))) : null,
+    tag: Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        margin: const EdgeInsets.only(left: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        color: have > 0 ? VColors.line : VColors.green,
+        child: Text(have > 0 ? 'HAVE IT' : 'NEW', style: VText.b(8, weight: FontWeight.w900, color: have > 0 ? VColors.text : Colors.black)),
+      ),
+      if (off > 0) Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.violet, child: Text('−$off%', style: VText.b(10, weight: FontWeight.w900))),
+    ]),
     footer: Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
       child: Column(children: [
@@ -247,7 +259,7 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
         SizedBox(
           width: double.infinity,
           child: bought
-              ? const Center(child: Badge2('COLLECTED', VColors.green, small: true))
+              ? const Center(child: Badge2('BOUGHT', VColors.green, small: true))
               : FilledButton(
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= price ? (night ? VColors.violet : VColors.red) : VColors.line),
                   onPressed: () => _buy(context, book, it, price, from: night ? 'night' : 'store'),
@@ -306,7 +318,7 @@ class _StoreTab extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('TODAY\'S WISHCOIN STORE', style: VText.d(20, weight: FontWeight.w900)),
-                Text('Cards you don\'t have yet, picked for you. New ones at 00:00 UTC.', style: VText.b(12, color: VColors.muted)),
+                Text('Picked for you: a new card is a rare find. New store at 00:00 UTC.', style: VText.b(12, color: VColors.muted)),
               ])),
               ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red),
             ]),
@@ -462,7 +474,113 @@ class _PacksTab extends StatelessWidget {
     for (final id in got) {
       if (!before.containsKey(id) && seen.add(id)) fresh.add('${got.indexOf(id)}');
     }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackOpenScreen(pack: p, ids: got, fresh: fresh)));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackOpenScreen(title: p.title, paid: p.price, ids: got, fresh: fresh)));
+  }
+}
+
+/// Shared by packs and packages: which positions hold cards new to the collection.
+Set<String> freshPositions(Map<String, int> before, List<String> got) {
+  final out = <String>{}, seen = <String>{};
+  for (var i = 0; i < got.length; i++) {
+    if (!before.containsKey(got[i]) && seen.add(got[i])) out.add('$i');
+  }
+  return out;
+}
+
+class _PackagesTab extends StatelessWidget {
+  const _PackagesTab({required this.book});
+  final CardBook book;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final live = activePackages();
+    final w = MediaQuery.sizeOf(context).width;
+    final cols = w >= 900 ? 5 : w >= 600 ? 4 : 3;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+      Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
+      const Muted('Two packages a month, each on for 7 days, each with 20 random items. Open one item, or 5 for the price of 3. Something new is always a rare pull.', size: 12),
+      const SizedBox(height: 12),
+      if (live.isEmpty)
+        Panel(
+          child: Row(children: [
+            const Icon(Icons.redeem, color: VColors.violet, size: 30),
+            const SizedBox(width: 12),
+            Expanded(child: Text('No package right now. The next one opens in ${daysToNextPackage()} day${daysToNextPackage() == 1 ? '' : 's'} (packages start on the 8th and the 22nd).', style: VText.b(13))),
+          ]),
+        ),
+      for (final p in live)
+        Builder(builder: (context) {
+          final items = packageItems(s.catalog, p.id);
+          final have = book.cards;
+          final got = items.where(have.containsKey).length;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Container(
+              decoration: ShapeDecoration(
+                shape: cutShape(cut: 14, side: const BorderSide(color: VColors.violet, width: 1.4)),
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColors.violet.withValues(alpha: 0.35), VColors.panel]),
+              ),
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  const Icon(Icons.redeem, color: VColors.violet, size: 30),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
+                    Text('$got of 20 collected · opened ${book.packageOpens(p.id)} time${book.packageOpens(p.id) == 1 ? '' : 's'}', style: VText.b(12, color: VColors.muted)),
+                  ])),
+                  ShopClock(seconds: () => p.end.difference(DateTime.now().toUtc()).inSeconds.clamp(0, 1 << 30), color: VColors.violet),
+                ]),
+                const SizedBox(height: 10),
+                ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: got / 20, minHeight: 6, backgroundColor: VColors.line, color: VColors.violet)),
+                const SizedBox(height: 12),
+                if (items.length < 20)
+                  const Center(child: CircularProgressIndicator())
+                else
+                  GridView.count(
+                    crossAxisCount: cols,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 6,
+                    mainAxisSpacing: 6,
+                    childAspectRatio: 0.72,
+                    children: [for (final id in items) CollectCard(item: s.catalog.item(id), count: have[id] ?? 0, locked: !have.containsKey(id))],
+                  ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: VColors.violet, padding: const EdgeInsets.symmetric(vertical: 12)),
+                      onPressed: () => _open(context, s, p, 1),
+                      child: Column(children: [const Text('OPEN 1'), CoinAmount(kPackageOpen, size: 12, color: Colors.white)]),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 12)),
+                      onPressed: () => _open(context, s, p, 5),
+                      child: Column(children: [const Text('OPEN 5 · PAY FOR 3'), CoinAmount(kPackageFive, size: 12, color: Colors.black)]),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+          );
+        }),
+    ]);
+  }
+
+  Future<void> _open(BuildContext context, AppScope s, Package p, int n) async {
+    final book = CardBook(s.data);
+    final price = n == 5 ? kPackageFive : kPackageOpen * n;
+    if (book.coins < price) return toast(context, 'You need ${coins(price - book.coins)} more.');
+    final ok = await confirm(context, title: n == 5 ? 'OPEN 5 ITEMS?' : 'OPEN 1 ITEM?', message: '${p.name}: $n random item${n == 1 ? '' : 's'} from its 20 for ${coins(price)}.', ok: 'OPEN');
+    if (!ok || !context.mounted) return;
+    final before = book.cards;
+    final got = book.openPackage(s.catalog, p, n);
+    if (got == null) return toast(context, 'Still loading the package, try again in a moment');
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackOpenScreen(title: p.name, paid: price, ids: got, fresh: freshPositions(before, got))));
   }
 }
 
@@ -476,8 +594,9 @@ Color editionColor(String e) => switch (e) {
     };
 
 class PackOpenScreen extends StatelessWidget {
-  const PackOpenScreen({super.key, required this.pack, required this.ids, required this.fresh});
-  final CardPack pack;
+  const PackOpenScreen({super.key, required this.title, required this.paid, required this.ids, required this.fresh});
+  final String title;
+  final int paid;
   final List<String> ids;
   /// Positions of cards that are new to the collection.
   final Set<String> fresh;
@@ -487,16 +606,16 @@ class PackOpenScreen extends StatelessWidget {
     final scope = 'pack:${uid()}';
     final keys = [for (var i = 0; i < ids.length; i++) '$i'];
     final w = MediaQuery.sizeOf(context).width;
-    return _PackBody(scope: scope, keys: keys, ids: ids, fresh: fresh, pack: pack, s: s, w: w);
+    return _PackBody(scope: scope, keys: keys, ids: ids, fresh: fresh, title: title, paid: paid, s: s, w: w);
   }
 }
 
 class _PackBody extends StatefulWidget {
-  const _PackBody({required this.scope, required this.keys, required this.ids, required this.fresh, required this.pack, required this.s, required this.w});
-  final String scope;
+  const _PackBody({required this.scope, required this.keys, required this.ids, required this.fresh, required this.title, required this.paid, required this.s, required this.w});
+  final String scope, title;
+  final int paid;
   final List<String> keys, ids;
   final Set<String> fresh;
-  final CardPack pack;
   final AppScope s;
   final double w;
   @override
@@ -509,7 +628,7 @@ class _PackBodyState extends State<_PackBody> {
     final s = widget.s;
     final book = CardBook(s.data);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.pack.title.toUpperCase())),
+      appBar: AppBar(title: Text(widget.title.toUpperCase())),
       body: ListenableBuilder(
         listenable: StorePrefs.instance,
         builder: (context, _) {
@@ -554,7 +673,7 @@ class _PackBodyState extends State<_PackBody> {
             ]),
             if (shown == widget.keys.length) ...[
               const SizedBox(height: 16),
-              Center(child: Text('Worth ${coins(value)} · paid ${coins(widget.pack.price)}', style: VText.b(14, weight: FontWeight.w800, color: value >= widget.pack.price ? VColors.green : VColors.muted))),
+              Center(child: Text('Worth ${coins(value)} · paid ${coins(widget.paid)} · ${widget.fresh.length} new', style: VText.b(14, weight: FontWeight.w800, color: value >= widget.paid ? VColors.green : VColors.muted))),
               const SizedBox(height: 10),
               FilledButton(onPressed: () => Navigator.pop(context), child: const Text('DONE')),
             ],

@@ -99,8 +99,9 @@ class _PicturePickerState extends State<PicturePicker> {
   bool ownedOnly = false;
 
   /// 14.1: your Riot accounts' cards (worn or owned) and cards in your
-  /// WishCoin collection are free; any other card is bought with WishCoins.
-  bool _free(AppScope s, String id, Set<String> mine) => mine.contains(id) || s.data.owned.contains('playercards:$id') || CardBook(s.data).has('playercards:$id');
+  /// pictures you unlocked are free; any other card is unlocked with WishCoins
+  /// (as a picture only: it doesn't add the card to your collection).
+  bool _free(AppScope s, String id, Set<String> mine) => mine.contains(id) || s.data.owned.contains('playercards:$id') || CardBook(s.data).pictureUnlocked(id);
 
   Future<void> _pick(AppScope s, String id, Set<String> mine) async {
     final it = s.catalog.item('playercards:$id');
@@ -112,9 +113,9 @@ class _PicturePickerState extends State<PicturePicker> {
         toast(context, 'This picture costs ${wishCoins(price)}. You have ${wishCoins(book.coins)}: play Minigames to earn more.');
         return;
       }
-      final ok = await confirm(context, title: 'BUY THIS PICTURE?', message: '$name for ${wishCoins(price)}. It also goes into your card collection. Your Riot accounts\' cards are always free.', ok: 'BUY');
+      final ok = await confirm(context, title: 'UNLOCK THIS PICTURE?', message: '$name as your VALOWISH picture for ${wishCoins(price)}. It stays unlocked, so you can switch back to it for free. (It doesn\'t add the card to your collection.) Your Riot accounts\' cards are always free.', ok: 'UNLOCK');
       if (!ok || !mounted) return;
-      if (!book.unlock(it.id, price, 'Picture: $name')) return;
+      if (!book.unlockPicture(id, price, name)) return;
     }
     setMyPicture(s, id);
     if (!mounted) return;
@@ -189,7 +190,7 @@ class _PicturePickerState extends State<PicturePicker> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 sliver: SliverList.list(children: [
-                  const Muted('Your picture shows to your VALOWISH friends, in search, on leaderboards and on your page. Your Riot accounts\' cards are free; any other card costs WishCoins and joins your card collection.', size: 12),
+                  const Muted('Your picture shows to your VALOWISH friends, in search, on leaderboards and on your page. Your Riot accounts\' cards are free; any other card is unlocked once with WishCoins.', size: 12),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () {

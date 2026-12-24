@@ -365,7 +365,7 @@ class MinigamesScreen extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.28), VColors.panel])),
                 padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [Icon(i, color: c, size: 26), const Spacer(), if (trailing != null) trailing]),
                   const SizedBox(height: 10),
                   Text(eyebrow, style: VText.m(8, color: c)),
@@ -385,8 +385,11 @@ class MinigamesScreen extends StatelessWidget {
       final coll = bigCard(Icons.collections_bookmark, '${book.unique} OF $totalCards', 'MY COLLECTION', book.duplicates > 0 ? '${book.duplicates} duplicates to sell' : 'Track every card you collect', VColors.gold,
           () => _push(context, const CardShopScreen(tab: 'collection')),
           progress: totalCards == 0 ? 0 : book.unique / totalCards);
-      final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', VColors.violet, () => _push(context, const CollectorsScreen()));
-      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'Top 20 best scores', VColors.green, () => showLeaderboards(context));
+      final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', const Color(0xFF4FB8E8), () => _push(context, const CollectorsScreen()));
+      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', VColors.green, () => showLeaderboards(context));
+      final pk = activePackages();
+      final packages = bigCard(Icons.redeem, pk.isEmpty ? 'NEXT IN ${daysToNextPackage()} DAYS' : 'ON NOW · ${pk.length} PACKAGE${pk.length == 1 ? '' : 'S'}', 'PACKAGES', pk.isEmpty ? '2 packages of 20 items every month' : 'Open 1, or 5 for the price of 3', VColors.violet,
+          () => _push(context, const CardShopScreen(tab: 'packages')));
       final earn = bigCard(Icons.savings_outlined, 'MATCHES, CHECK-INS, LEVELS', 'EARN WISHCOINS', 'Every way to earn, in one place', VColors.amber, () => _push(context, const CardShopScreen(tab: 'earn')));
 
       final dailyFive = Material(
@@ -416,6 +419,21 @@ class MinigamesScreen extends StatelessWidget {
         ),
       );
 
+      // Cards in rows that size to their content (no empty space).
+      Widget rows(List<Widget> l, int cols) => Column(children: [
+            for (var i = 0; i < l.length; i += cols) ...[
+              if (i > 0) const SizedBox(height: 10),
+              IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (var j = i; j < i + cols; j++) ...[
+                    if (j > i) const SizedBox(width: 10),
+                    Expanded(child: j < l.length ? l[j] : const SizedBox()),
+                  ],
+                ]),
+              ),
+            ],
+          ]);
+
       Widget grid(List<Widget> l, int cols, double ratio) => GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -430,14 +448,16 @@ class MinigamesScreen extends StatelessWidget {
         hero,
         checkIn,
         const SizedBox(height: 12),
-        if (wide) grid([shop, coll, earn, collectors, boards, dailyFive], 3, 1.75) else ...[
-          grid([shop, coll], 2, 0.98),
+        if (wide) ...[
+          rows([shop, coll, earn], 3),
           const SizedBox(height: 10),
-          grid([earn, collectors], 2, 1.1),
+          rows([collectors, boards, packages], 3),
           const SizedBox(height: 10),
           dailyFive,
+        ] else ...[
+          rows([shop, coll, earn, collectors, boards, packages], 2),
           const SizedBox(height: 10),
-          boards,
+          dailyFive,
         ],
         Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('PLAY THIS WEEK', style: VText.d(22, weight: FontWeight.w900))),
         WeeklyCards(stats: st),

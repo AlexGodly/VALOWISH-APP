@@ -1,5 +1,5 @@
-// 14.1: the WishCoin, Minigames' currency: a gold coin stamped with the
-// VALOWISH V. Vector, so it stays crisp at any size.
+// 14.1: the WishCoin, Minigames' currency: a gold coin with the VALOWISH
+// logo in the middle. Vector, so it stays crisp at any size.
 import 'package:flutter/material.dart';
 
 import '../engine/engine.dart' show fmt;
@@ -10,15 +10,31 @@ class WishCoin extends StatelessWidget {
   /// Greyed out (not enough WishCoins, a crossed-out price).
   final bool dim;
   @override
-  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _CoinPainter(dim)));
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: Stack(fit: StackFit.expand, children: [
+          CustomPaint(painter: _CoinPainter(dim)),
+          // The VALOWISH logo, stamped in the middle.
+          Padding(
+            padding: EdgeInsets.all(size * 0.24),
+            child: dim
+                ? Opacity(
+                    opacity: 0.55,
+                    child: ColorFiltered(
+                      colorFilter: const ColorFilter.matrix(<double>[0.33, 0.33, 0.33, 0, 0, 0.33, 0.33, 0.33, 0, 0, 0.33, 0.33, 0.33, 0, 0, 0, 0, 0, 1, 0]),
+                      child: Image.asset('assets/branding/valowish-mark-256.png', fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                    ),
+                  )
+                : Image.asset('assets/branding/valowish-mark-256.png', fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+          ),
+        ]),
+      );
 }
 
 class _CoinPainter extends CustomPainter {
   _CoinPainter(this.dim);
   final bool dim;
-
-  // The V of the VALOWISH wordmark, on its 10-unit grid (8.2 wide).
-  static const _v = [Offset(0.00, 0.00), Offset(2.50, 0.00), Offset(4.10, 6.00), Offset(5.70, 0.00), Offset(8.20, 0.00), Offset(5.40, 10.00), Offset(2.80, 10.00)];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -37,12 +53,6 @@ class _CoinPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = r * 0.07
       ..color = lo.withValues(alpha: 0.85));
-    // The V, stamped (a light edge under a dark mark).
-    final k = r * 0.95 / 10;
-    final off = Offset(c.dx - 4.1 * k, c.dy - 5.0 * k);
-    final path = Path()..addPolygon([for (final o in _v) off + o * k], true);
-    canvas.drawPath(path.shift(Offset(0, r * 0.05)), Paint()..color = hi.withValues(alpha: 0.7));
-    canvas.drawPath(path, Paint()..color = dim ? const Color(0xFF3A3A38) : const Color(0xFF8A2A1E));
     // Shine.
     if (!dim) {
       canvas.drawArc(Rect.fromCircle(center: c, radius: r * 0.66), 3.6, 1.2, false, Paint()
