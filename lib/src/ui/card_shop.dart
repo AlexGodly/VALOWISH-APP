@@ -1204,12 +1204,16 @@ class CardCollection extends StatefulWidget {
 }
 
 class _CardCollectionState extends State<CardCollection> {
-  String kind = 'skins', show = 'all', q = '', weapon = '', edition = '', setF = '', rarityF = '';
+  String kind = 'all', show = 'all', q = '', weapon = '', edition = '', setF = '', rarityF = '';
   String sort = 'rarity';
   // The filtered, sorted list, kept until a filter or the collection changes
   // (big card games have tens of thousands of cards).
   String _memoKey = '';
   List<Item> _memo = const [];
+  String _statsKey = '';
+  Map<String, (int, int)> _perKind = {};
+  List<Item>? _allItems;
+  int _dupValue = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -1222,10 +1226,28 @@ class _CardCollectionState extends State<CardCollection> {
       final book = CardBook(s.data);
       final have = book.cards;
       final kinds = book.kinds;
-      if (!kinds.any((k) => k.$1 == kind)) kind = 'skins';
+      if (kind != 'all' && !kinds.any((k) => k.$1 == kind)) kind = 'all';
       final tcg = kind.startsWith('tcg:');
       final game = tcg ? TcgBook.instance.games[kind.substring(4)] : null;
-      final all = kindItems(s, kind);
+      // Counts per tab and the All cards list, worked out again only when the
+      // collection, the games or the catalog change (not on every redraw).
+      final statsKey = '${kinds.map((k) => '${k.$1}:${kindCount(s, k.$1)}').join(',')}|${have.length}|${book.unique}|${book.duplicates}';
+      if (statsKey != _statsKey) {
+        _statsKey = statsKey;
+        _perKind = {};
+        for (final k in kinds) {
+          final n = k.$1.startsWith('tcg:') ? have.keys.where((id) => id.startsWith('${k.$1}:')).length : kindItems(s, k.$1).where((x) => (have[x.id] ?? 0) > 0).length;
+          _perKind[k.$1] = (kindCount(s, k.$1), n);
+        }
+        _allItems = null;
+        var dv = 0;
+        for (final e in have.entries) {
+          if (e.value > 1) dv += sellPrice(s.data, cardItem(s.catalog, e.key)) * (e.value - 1);
+        }
+        _dupValue = dv;
+      }
+      // 'all': every VALORANT kind and every card game turned on, together.
+      final all = kind == 'all' ? (_allItems ??= [for (final k in kinds) ...kindItems(s, k.$1)]) : kindItems(s, kind);
       final weapons = kind == 'skins' ? ({for (final x in all) x.weapon}.toList()..sort()) : <String>[];
       final memoKey = '$kind|$show|$q|$weapon|$edition|$setF|$rarityF|$sort|${have.length}|${book.duplicates}|${all.length}';
       final cached = memoKey == _memoKey ? _memo : null;
@@ -1241,7 +1263,7 @@ class _CardCollectionState extends State<CardCollection> {
         if (q.isNotEmpty && !x.name.toLowerCase().contains(q.toLowerCase())) return false;
         return true;
       }).toList();
-      int rank(Item x) => tcg ? TcgBook.instance.tier(x.id) : x.editionInfo?.rank ?? -1;
+      int rank(Item x) => x.kind.startsWith('tcg:') ? TcgBook.instance.tier(x.id) : x.editionInfo?.rank ?? -1;
       if (cached == null) {
         l.sort((a, b) => switch (sort) {
               'name' => a.name.compareTo(b.name),
@@ -1258,16 +1280,13 @@ class _CardCollectionState extends State<CardCollection> {
         _memoKey = memoKey;
         _memo = l;
       }
-      final got = tcg ? have.keys.where((id) => id.startsWith('$kind:')).length : all.where((x) => (have[x.id] ?? 0) > 0).length;
+      final got = kind == 'all' ? 0 : (_perKind[kind]?.$2 ?? 0);
       var totalAll = 0, gotAll = 0;
-      for (final k in kinds) {
-        totalAll += kindCount(s, k.$1);
-        gotAll += k.$1.startsWith('tcg:') ? have.keys.where((id) => id.startsWith('${k.$1}:')).length : kindItems(s, k.$1).where((x) => (have[x.id] ?? 0) > 0).length;
+      for (final v in _perKind.values) {
+        totalAll += v.$1;
+        gotAll += v.$2;
       }
-      var dupValue = 0;
-      for (final e in have.entries) {
-        if (e.value > 1) dupValue += sellPrice(s.data, cardItem(s.catalog, e.key)) * (e.value - 1);
-      }
+      final dupValue = _dupValue;
       final w = MediaQuery.sizeOf(context).width;
       final cols = w >= 1100 ? 7 : w >= 800 ? 5 : w >= 560 ? 4 : 3;
       final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1309,10 +1328,10 @@ class _CardCollectionState extends State<CardCollection> {
         SizedBox(
           height: 66,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final k in kinds)
+            for (final k in [('all', 'All cards'), ...kinds])
               Builder(builder: (context) {
-                final total = kindCount(s, k.$1);
-                final n = k.$1.startsWith('tcg:') ? have.keys.where((id) => id.startsWith('${k.$1}:')).length : kindItems(s, k.$1).where((x) => (have[x.id] ?? 0) > 0).length;
+                final total = k.$1 == 'all' ? totalAll : (_perKind[k.$1]?.$1 ?? 0);
+                final n = k.$1 == 'all' ? gotAll : (_perKind[k.$1]?.$2 ?? 0);
                 final on = kind == k.$1;
                 final gc = k.$1.startsWith('tcg:') ? Color(tcgGame(k.$1.substring(4))?.color ?? 0xFF888888) : VColors.red;
                 return Padding(
@@ -1392,7 +1411,7 @@ class _CardCollectionState extends State<CardCollection> {
             ),
         ]),
         const SizedBox(height: 6),
-        Text('${kinds.firstWhere((k) => k.$1 == kind).$2}: $got of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
+        Text('${kind == 'all' ? 'All cards' : kinds.firstWhere((k) => k.$1 == kind).$2}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
         const SizedBox(height: 8),
       ]);
       final grid = CustomScrollView(slivers: [
