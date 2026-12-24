@@ -1014,7 +1014,7 @@ class _EarnCoinsState extends State<EarnCoins> {
             ])),
           ]),
           const SizedBox(height: 8),
-          Text('Win streaks: from the 2nd win in a row, +20 more per win (up to +100).', style: VText.b(12, color: VColors.gold)),
+          Text('Win streaks: from the 2nd win in a row, +5 more per win (up to +25).', style: VText.b(12, color: VColors.gold)),
           const SizedBox(height: 4),
           Text('${book.matchesClaimedToday} / ${CardBook.kMatchesPerDay} matches counted today${book.winStreak >= 2 ? ' · ${book.winStreak} wins in a row' : ''}', style: VText.m(9)),
           const SizedBox(height: 8),
@@ -1052,7 +1052,7 @@ class _EarnCoinsState extends State<EarnCoins> {
       Text('MORE WAYS TO EARN', style: VText.d(18, weight: FontWeight.w900)),
       const SizedBox(height: 6),
       for (final (i, t, sub) in [
-        (Icons.videogame_asset_outlined, 'Minigames', '25 WishCoins a run plus 12 per point, +60 for a new best (2 minutes between paid runs per game)'),
+        (Icons.videogame_asset_outlined, 'Minigames', '5 WishCoins a run plus 3 per point, +15 for a new best, up to 60 (2 minutes between paid runs per game)'),
         (Icons.today, 'Daily five', 'Five questions a day: WishCoins for every right answer'),
         (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}'),
         (Icons.quiz_outlined, 'Quiz Show', 'WishCoins for every answer you get without too many hints'),

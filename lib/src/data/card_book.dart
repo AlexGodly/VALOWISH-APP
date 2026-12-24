@@ -66,7 +66,7 @@ Item? lowNewPick(List<Item> pool, Map<String, int> have, math.Random r, {double 
 
 /// Packages: two a month, each on for 7 days (from the 8th and the 22nd, UTC),
 /// each with 20 random items. Open one item, or 5 for the price of 3.
-const kPackageOpen = 1500, kPackageFive = 4500, kPackageStarts = [8, 22];
+const kPackageOpen = 300, kPackageFive = 900, kPackageStarts = [8, 22];
 const _kPackageNames = ['Midnight Cache', 'Spike Crate', 'Radiant Drop', 'Ascent Stash', 'Kingdom Vault', 'Ember Box', 'Neon Bundle', 'Tactical Trunk', 'Ghost Locker', 'Sentinel Safe', 'Duelist Haul', 'Lotus Chest'];
 
 class Package {
@@ -111,7 +111,7 @@ List<String> packageItems(Catalog c, String id) {
 }
 
 const kMilestones = [10, 25, 50, 100, 150, 250, 400, 600, 800, 1000, 1500, 2000, 3000];
-int milestoneReward(int n) => n * 25;
+int milestoneReward(int n) => n * 5;
 
 /// Packs: what's inside and how much they cost.
 class CardPack {
@@ -121,10 +121,10 @@ class CardPack {
 }
 
 const kPacks = [
-  CardPack('skin', 'Weapon pack', '1 random weapon skin, any edition', 2000, 1, 0),
-  CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 2300, 1, 1),
+  CardPack('skin', 'Weapon pack', '1 random weapon skin, any edition', 1200, 1, 0),
+  CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 1500, 1, 1),
   CardPack('accessory', 'Accessory pack', '3 random accessories', 1100, 0, 3),
-  CardPack('vault', 'Vault pack', '3 weapon skins, one Premium or better', 7500, 3, 0),
+  CardPack('vault', 'Vault pack', '3 weapon skins, one Premium or better', 3600, 3, 0),
 ];
 
 /// How likely each edition is in a pack (higher editions are rarer).
@@ -400,8 +400,8 @@ class CardBook {
 
   // ------------------------------------------------------------ earning
 
-  /// Daily check-in: day 1 gives 150 coins and every day in a row adds 50,
-  /// up to 800 at day 14. Missing a day starts again from day 1.
+  /// Daily check-in: day 1 gives 30 coins and every day in a row adds 10,
+  /// up to 160 at day 14. Missing a day starts again from day 1.
   ({int day, int reward, bool claimed}) get checkIn {
     final c = asMap(raw['checkIn']);
     final today = dayKey(), yesterday = dayKey(DateTime.now().toUtc().subtract(const Duration(days: 1)));
@@ -412,7 +412,7 @@ class CardBook {
     return (day: next, reward: checkInReward(next), claimed: false);
   }
 
-  static int checkInReward(int day) => 150 + 50 * (math.min(day, 14) - 1);
+  static int checkInReward(int day) => 30 + 10 * (math.min(day, 14) - 1);
 
   int claimCheckIn() {
     final c = checkIn;
@@ -445,9 +445,9 @@ class CardBook {
     return total;
   }
 
-  /// Match coins: 80 per new VALORANT match, +60 for a win, +3 per kill, up to
+  /// Match coins: 15 per new VALORANT match, +10 for a win, +1 per kill, up to
   /// 15 matches a day. Only matches played after you started collecting count.
-  static const kMatchCoins = 80, kWinCoins = 60, kKillCoins = 3, kMatchesPerDay = 15;
+  static const kMatchCoins = 15, kWinCoins = 10, kKillCoins = 1, kMatchesPerDay = 15;
 
   String get matchesSince {
     final s = '${raw['matchSince'] ?? ''}';
@@ -465,8 +465,8 @@ class CardBook {
     return t['day'] == dayKey() ? (t['n'] as num?)?.toInt() ?? 0 : 0;
   }
 
-  /// Win streaks: from the 2nd win in a row, +20 more per win (up to +100).
-  static int streakBonus(int streak) => streak < 2 ? 0 : math.min(100, 20 * (streak - 1));
+  /// Win streaks: from the 2nd win in a row, +5 more per win (up to +25).
+  static int streakBonus(int streak) => streak < 2 ? 0 : math.min(25, 5 * (streak - 1));
   int get winStreak => (raw['winStreak'] as num?)?.toInt() ?? 0;
 
   /// Records new matches (oldest first, so streaks count in order); returns coins earned.
