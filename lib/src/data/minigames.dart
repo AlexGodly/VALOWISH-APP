@@ -16,11 +16,16 @@ class MiniStats {
     d.save();
   }
 
-  int get xp => (raw['xp'] as num?)?.toInt() ?? 0;
+  /// XP is on VALORANT's scale since 14.1.2 (a match gives its real XP), so
+  /// older saves (without xp100) are multiplied by 100 when read.
+  int get xp {
+    final v = (raw['xp'] as num?) ?? 0;
+    return (raw['xp100'] == true ? v : v * 100).toInt();
+  }
   int get coins => (raw['coins'] as num?)?.toInt() ?? 0;
   int get level => levelFor(xp);
-  static int levelFor(int xp) => math.sqrt(xp / 40).floor() + 1;
-  static int xpFor(int level) => 40 * (level - 1) * (level - 1);
+  static int levelFor(int xp) => math.sqrt(xp / 4000).floor() + 1;
+  static int xpFor(int level) => 4000 * (level - 1) * (level - 1);
   double get levelProgress {
     final a = xpFor(level), b = xpFor(level + 1);
     return ((xp - a) / (b - a)).clamp(0, 1).toDouble();
@@ -56,7 +61,7 @@ class MiniStats {
     final isBest = score > oldBest;
     final cd = cooldownLeft(id) > 0;
     // XP has no cooldown or limit; only WishCoins wait between runs.
-    final gainXp = 10 + score * 4;
+    final gainXp = (10 + score * 4) * 100;
     // 14.1: coins buy collectible cards, so runs pay more.
     var gainCoins = cd ? 0 : (5 + score * 3 + (isBest ? 15 : 0)).clamp(0, 60).toInt();
     final oldLevel = level;
@@ -72,6 +77,7 @@ class MiniStats {
     games[id] = g;
     m['games'] = games;
     m['xp'] = xp + gainXp;
+    m['xp100'] = true;
     m['coins'] = coins + gainCoins;
     if (gainCoins > 0) {
       m['coinLog'] = [
@@ -109,6 +115,7 @@ class MiniStats {
     if (xp > 0) {
       final before = levelFor(this.xp), after = levelFor(this.xp + xp);
       m['xp'] = this.xp + xp;
+      m['xp100'] = true;
       if (after > before) {
         final bonus = levelReward(after);
         add += bonus;
@@ -137,7 +144,7 @@ class MiniStats {
 
   /// App use: 2 coins every 5 minutes, up to 24 a day.
   static int _minutes = 0;
-  static const kUsageCoins = 2, kUsageCap = 24, kUsageXp = 5;
+  static const kUsageCoins = 2, kUsageCap = 24, kUsageXp = 500;
   int usageToday() {
     final u = asMap(raw['usage']);
     return u['day'] == today() ? (u['n'] as num?)?.toInt() ?? 0 : 0;
@@ -151,12 +158,14 @@ class MiniStats {
       // WishCoins for app use stop at the daily cap; XP keeps coming.
       final m = raw;
       m['xp'] = xp + kUsageXp;
+      m['xp100'] = true;
       _put(m);
       return;
     }
     final m = raw;
     m['usage'] = {'day': today(), 'n': got + kUsageCoins};
     m['xp'] = xp + kUsageXp;
+    m['xp100'] = true;
     m['coins'] = coins + kUsageCoins;
     m['earned'] = ((m['earned'] as num?) ?? 0) + kUsageCoins;
     // Grouped into one line per day in the history.

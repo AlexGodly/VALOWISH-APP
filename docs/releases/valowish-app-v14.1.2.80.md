@@ -20,7 +20,10 @@
 - A skin now takes a few days of playing, so every card feels earned.
 
 ## XP
-- XP now also comes from the other ways to earn WishCoins, with its own amounts: daily check-in 20 (+5 a day in a row), VALORANT matches 30 (+20 for a win), weekly missions 50, battle pass tiers 15, store checks 10, the weekly theme 100, using VALOWISH 5 every 5 minutes. Minigame runs give XP as before. XP has no limits: it keeps coming past the daily WishCoin caps (matches, app use) and during the minigame cooldown.
+- XP is now on VALORANT's scale: a VALORANT match gives its real account XP and a weekly mission its real XP. Everything you already had was multiplied by 100 and levels need 100 times the XP, so your level stays the same.
+- XP also comes from daily checkpoints (2,000), check-ins (2,000, +500 a day in a row), store checks (1,000), the weekly theme (10,000) and using VALOWISH (500 every 5 minutes). Minigame runs give XP as before (×100).
+- XP has no limits: it keeps coming past the daily WishCoin caps (matches, app use) and during the minigame cooldown.
+- Every Riot account level you gain pays 20 WishCoins.
 
 ## Minigames and Discover
 - The weekly loadout challenge was removed.
