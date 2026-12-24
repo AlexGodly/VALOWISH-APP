@@ -79,6 +79,56 @@ class CollectCard extends StatelessWidget {
             // The tall card art (largeArt), not the wide banner.
             ? Padding(padding: const EdgeInsets.all(4), child: webImage(item.icon.isNotEmpty ? item.icon : item.small, fit: BoxFit.contain))
             : Padding(padding: const EdgeInsets.all(6), child: Art(item, height: 90));
+    // Player cards fill the whole card with their tall art, sharp, with the
+    // rarity and name over it.
+    if (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty)) {
+      Widget full = Material(
+        shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
+        clipBehavior: Clip.antiAlias,
+        color: VColors.panel,
+        child: Stack(fit: StackFit.expand, children: [
+          if (locked)
+            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: webImage(item.icon.isNotEmpty ? item.icon : item.small, fit: BoxFit.cover, alignment: Alignment.topCenter, filterQuality: FilterQuality.high)))
+          else
+            webImage(item.icon.isNotEmpty ? item.icon : item.small, fit: BoxFit.cover, alignment: Alignment.topCenter, filterQuality: FilterQuality.high),
+          if (locked) const Center(child: Icon(Icons.lock_outline, color: VColors.muted, size: 22)),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 6, 6, 10),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xCC000000), Color(0x00000000)])),
+              child: Row(children: [
+                Expanded(child: Text(cardRarity(item).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: locked ? VColors.muted : c))),
+                if (count > 1)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
+                    child: Text('×$count', style: VText.b(10, weight: FontWeight.w900, color: Colors.black)),
+                  ),
+                if (tag != null) tag!,
+              ]),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xE6000000)])),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.b(11, weight: FontWeight.w800, color: locked ? VColors.muted : Colors.white)),
+                if (footer != null) footer!,
+              ]),
+            ),
+          ),
+          if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
+        ]),
+      );
+      return full;
+    }
     Widget body = Container(
       decoration: ShapeDecoration(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
