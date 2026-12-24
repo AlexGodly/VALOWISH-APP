@@ -4,6 +4,8 @@
 // big tiles and grids). The choice is saved on the device.
 
 import 'package:flutter/material.dart';
+import '../data/perf.dart';
+import '../data/store_prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/pass_book.dart';
@@ -118,10 +120,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     dd.ensureMaps();
     dd.ensureWeapons();
     PatchNotes.instance.load();
+    StorePrefs.instance.addListener(_mgChanged);
+  }
+
+  late bool _mg = minigamesOn();
+  void _mgChanged() {
+    if (minigamesOn() != _mg && mounted) setState(() => _mg = minigamesOn());
   }
 
   @override
   void dispose() {
+    StorePrefs.instance.removeListener(_mgChanged);
     _q.dispose();
     super.dispose();
   }
@@ -129,8 +138,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   Widget build(BuildContext context) {
     final bottom = ShellTabs.bottom(context);
+    // 16.0: Minigames hide while they're off (Settings › Minigames).
+    final mg = minigamesOn();
+    final tabs = [for (final t in _tabs) if (mg || t.$1 != 'games') t];
+    if (!mg && tab == 'games') tab = 'home';
     ShellTabs.publish('Discover', !bottom ? const [] : [
-      TabRowSpec([for (final t in _tabs) TabEntry(t.$1, t.$2, t.$3)], tab, (id) => setState(() => tab = id)),
+      TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2, t.$3)], tab, (id) => setState(() => tab = id)),
     ]);
     final Widget body = switch (tab) {
       'overview' => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 140), children: const [
@@ -157,7 +170,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       SizedBox(
         height: 44,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-          for (final t in _tabs)
+          for (final t in tabs)
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
@@ -650,7 +663,7 @@ class _ExtrasRow extends StatelessWidget {
         const SizedBox(height: 10),
         Row(children: [glossary, const SizedBox(width: 10), errors]),
         const SizedBox(height: 10),
-        Row(children: [games, const SizedBox(width: 10), draws]),
+        Row(children: [if (minigamesOn()) ...[games, const SizedBox(width: 10)], draws]),
         const SizedBox(height: 10),
         Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
       ]);

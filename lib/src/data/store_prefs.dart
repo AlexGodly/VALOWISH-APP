@@ -112,6 +112,10 @@ class StorePrefs extends ChangeNotifier {
     'ui.scale': 'auto',
     // Launch loading screen: 'default', 'fast' (accelerated) or 'instant' (none).
     'launch.loading': 'default',
+    // 16.0: Minigames are off until turned on (Settings › Minigames), and the
+    // performance mode: 'auto', 'potato' or 'nasa'.
+    'minigames.enabled': false,
+    'perf.mode': 'auto',
   };
 
   final Map<String, Object> _v = {};

@@ -15,6 +15,7 @@ import '../data/minigames.dart';
 import '../engine/engine.dart' show fmt;
 import 'minigames_extra.dart';
 import '../data/card_book.dart';
+import '../data/perf.dart';
 import 'card_shop.dart';
 import 'collectors.dart';
 import 'wishcoin.dart';
@@ -237,6 +238,8 @@ class MinigamesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
+      // 16.0: off by default; nothing below runs until it's turned on.
+      if (!minigamesOn()) return MinigamesOff(embedded: embedded);
       ensureMiniData(s);
       ensureCardData(s);
       final st = MiniStats(s.data);
@@ -247,10 +250,6 @@ class MinigamesScreen extends StatelessWidget {
       final doneToday = daily['day'] == MiniStats.today();
       final ci = book.checkIn;
       final plays = kMiniGames.fold<num>(0, (n, g) => n + ((st.game(g.id)['plays'] as num?) ?? 0));
-      var totalCards = 0;
-      for (final k in book.kinds) {
-        totalCards += kindCount(s, k.$1);
-      }
 
       Widget section(String name, String sub, Color c) {
         final games = kMiniGames.where((g) => g.section == name).toList();
@@ -324,6 +323,11 @@ class MinigamesScreen extends StatelessWidget {
                 _chip(Icons.local_fire_department, '${st.streak}', 'day streak', VColors.red),
                 _chip(Icons.sports_esports_outlined, '$plays', 'plays', VColors.violet),
                 _chip(Icons.collections_bookmark_outlined, '${book.unique}', 'cards', VColors.green),
+                _chip(Icons.sports_esports, '${st.count('valorant')}', 'VALORANT games', VColors.red),
+                _chip(Icons.sell_outlined, '${st.count('sold')}', 'quick sold', VColors.amber),
+                _chip(Icons.storefront_outlined, '${st.count('market')}', 'sold to players', const Color(0xFF4FB8E8)),
+                _chip(Icons.shopping_bag_outlined, '${st.count('bought')}', 'bought from players', VColors.violet),
+                _chip(Icons.swap_horiz, '${st.count('trades')}', 'trades', VColors.green),
               ]),
             ])),
           ]),
@@ -381,9 +385,9 @@ class MinigamesScreen extends StatelessWidget {
 
       final shop = bigCard(Icons.storefront, 'NEW CARDS DAILY', 'WISHCOIN SHOP', '4 skins + 4 accessories today, a Night Market every week, packs', VColors.red, () => _push(context, const CardShopScreen()),
           trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red));
-      final coll = bigCard(Icons.collections_bookmark, '${book.unique} OF $totalCards', 'MY COLLECTION', book.duplicates > 0 ? '${book.duplicates} duplicates to sell' : 'Track every card you collect', VColors.gold,
-          () => _push(context, const CardShopScreen(tab: 'collection')),
-          progress: totalCards == 0 ? 0 : book.unique / totalCards);
+      // 16.0: just the cards you have; the totals are inside the collection.
+      final coll = bigCard(Icons.collections_bookmark, '${fmt(book.unique)} CARD${book.unique == 1 ? '' : 'S'} COLLECTED', 'MY COLLECTION', book.duplicates > 0 ? '${book.duplicates} duplicates to sell' : 'Track every card you collect', VColors.gold,
+          () => _push(context, const CardShopScreen(tab: 'collection')));
       final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', const Color(0xFF4FB8E8), () => _push(context, const CollectorsScreen()));
       final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', VColors.green, () => showLeaderboards(context));
       final pk = activePackages();
@@ -467,6 +471,16 @@ class MinigamesScreen extends StatelessWidget {
         ], 2),
         const SizedBox(height: 12),
         const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 10),
+        const SizedBox(height: 18),
+        Panel(
+          child: Row(children: [
+            const Icon(Icons.power_settings_new, color: VColors.muted),
+            const SizedBox(width: 10),
+            const Expanded(child: Muted('Turn Minigames off to hide them and stop everything they do in the background. Your WishCoins, XP and cards are kept for when you turn them back on.', size: 12)),
+            const SizedBox(width: 10),
+            OutlinedButton(onPressed: () => setMinigames(false), child: const Text('TURN OFF MINIGAMES')),
+          ]),
+        ),
       ]);
       if (embedded) return body;
       return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
@@ -480,6 +494,37 @@ class MinigamesScreen extends StatelessWidget {
         const SizedBox(width: 3),
         Text(k, style: VText.b(12, color: VColors.muted)),
       ]);
+}
+
+/// 16.0: what Minigames show while they're off: one option to turn them on.
+class MinigamesOff extends StatelessWidget {
+  const MinigamesOff({super.key, this.embedded = false});
+  final bool embedded;
+  @override
+  Widget build(BuildContext context) {
+    final body = Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Panel(
+            accent: VColors.red,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Icon(Icons.sports_esports_outlined, color: VColors.red, size: 44),
+              const SizedBox(height: 10),
+              Text('MINIGAMES ARE OFF', textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              const Muted('Games, WishCoins, cards, the WishCoin shop, the player market and collectors. While off, none of it runs, so VALOWISH uses less. You can also turn this on in Settings › Minigames.', size: 12),
+              const SizedBox(height: 14),
+              FilledButton.icon(onPressed: () => setMinigames(true), icon: const Icon(Icons.power_settings_new), label: const Text('TURN ON MINIGAMES')),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (embedded) return body;
+    return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
+  }
 }
 
 /// The art behind a game tile, picked from the game's own subject.

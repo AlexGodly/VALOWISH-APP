@@ -12,9 +12,11 @@ import '../config.dart' show kWebsiteUrl;
 import '../data/card_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
+import '../data/perf.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart';
 import 'collectors.dart' show CollectorProfile;
+import 'minigames_screen.dart' show MinigamesOff;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -76,6 +78,7 @@ Future<bool> listCard(BuildContext context, AppScope s, Item it) async {
   book.removeCard(it.id);
   try {
     await _db.rpc('vw_market_list', params: {'card': it.id, 'name': it.name, 'price': price});
+    book.stats.earn(0, 'Put ${it.name} on the market', xp: 500);
     if (context.mounted) toast(context, '${it.name} is on the market for ${coins(price)}');
     return true;
   } catch (e) {
@@ -109,6 +112,7 @@ Future<bool> buyListing(BuildContext context, AppScope s, Map l) async {
     // Coins changed in between: still give the card, it's paid on the server.
     book.addCards([it.id]);
   }
+  book.stats.bump('bought');
   if (context.mounted) toast(context, 'Added ${it.name} to your collection');
   return true;
 }
@@ -147,7 +151,15 @@ Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = fals
       for (final x in r) {
         final n = (x['coins'] as num?)?.toInt() ?? 0;
         final ids = [for (final c in asList(x['cards'])) '$c'];
-        if (n > 0) book.stats.earn(n, '${x['note']}');
+        final note = '${x['note']}';
+        if (n > 0) {
+          // A card you sold to a player: WishCoins and XP.
+          book.stats.earn(n, note, xp: 1500 + n * 2);
+          book.stats.bump('market');
+        } else if (ids.isNotEmpty && note.contains('accepted')) {
+          book.stats.earn(0, note, xp: 2000 + 500 * ids.length);
+          book.stats.bump('trades');
+        }
         book.addCards(ids);
         got += n;
         cards += ids.length;
@@ -209,7 +221,10 @@ Future<bool> acceptTrade(BuildContext context, AppScope s, Map t) async {
   }
   try {
     final r = await _db.rpc('vw_trade_accept', params: {'trade': '${t['id']}'});
-    book.addCards([for (final x in (r is List ? r : const [])) '$x']);
+    final got = [for (final x in (r is List ? r : const [])) '$x'];
+    book.addCards(got);
+    book.stats.earn(0, 'Traded with @${t['from']}', xp: 2000 + 500 * got.length);
+    book.stats.bump('trades');
     if (context.mounted) toast(context, 'Trade done. The cards are in your collection.');
     return true;
   } catch (e) {
@@ -980,7 +995,10 @@ Future<void> shareCollector(BuildContext context, String username) async {
 void openCollectorFromStartLink(BuildContext context) {
   final u = Uri.base.queryParameters['collector'];
   if (u != null && RegExp(r'^[A-Za-z0-9_.]{3,20}$').hasMatch(u)) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: u.toLowerCase())));
+    // Minigames off: the link offers to turn them on first.
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Live(builder: (context, s) => minigamesOn() ? CollectorProfile(username: u.toLowerCase()) : const MinigamesOff()),
+    ));
   }
 }
 

@@ -16,6 +16,7 @@ import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../engine/engine.dart' show fmt, uid;
+import '../data/perf.dart';
 import 'card_market.dart';
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
@@ -624,8 +625,24 @@ class MinigameSettings extends StatelessWidget {
   const MinigameSettings({super.key});
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
+        final on = minigamesOn();
+        final master = SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: on,
+          onChanged: (v) => setMinigames(v),
+          title: const Text('Minigames', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(
+            on
+                ? 'On: games, WishCoins, cards, the shop, the market and collectors. Everything is kept when you turn it off.'
+                : 'Off: the Minigames tab is hidden and nothing of it runs, so VALOWISH uses less. Turn on to get it all back as you left it.',
+            style: const TextStyle(fontSize: 11, color: VColors.muted),
+          ),
+        );
+        if (!on) return master;
         final book = CardBook(s.data);
         return Column(children: [
+          master,
+          const Divider(height: 18),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: book.tcgOn,

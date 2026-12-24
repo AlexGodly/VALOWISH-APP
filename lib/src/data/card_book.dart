@@ -557,7 +557,8 @@ class CardBook {
     if (k <= 0) return 0;
     final got = sellValue(it, k);
     removeCard(it.id, k);
-    stats.earn(got, 'Sold ${k == 1 ? 'a copy' : '$k copies'} of ${it.name}');
+    stats.earn(got, 'Sold ${k == 1 ? 'a copy' : '$k copies'} of ${it.name}', xp: 500 * k + got * 2);
+    stats.bump('sold', k);
     return got;
   }
 
@@ -676,7 +677,8 @@ class CardBook {
     m['cards'] = cs;
     m['dupeAt'] = <String, dynamic>{};
     _put(m);
-    stats.earn(total, 'Sold $n duplicate${n == 1 ? '' : 's'}');
+    stats.earn(total, 'Sold $n duplicate${n == 1 ? '' : 's'}', xp: math.min(100000, 500 * n + total * 2));
+    stats.bump('sold', n);
     return total;
   }
 
@@ -851,6 +853,7 @@ class CardBook {
       n++;
       per[f.account] = (per[f.account] ?? 0) + 1;
     }
+    stats.bump('valorant', ids.length);
     if (n == 0) {
       if (xpOnly > 0) {
         final m = raw;

@@ -160,6 +160,7 @@ class MiniStats {
   }
 
   /// Spends coins; false (and nothing changes) when there aren't enough.
+  /// 16.0: spending earns XP too (2 XP per WishCoin, up to 50,000).
   bool spend(int n, String why) {
     if (n < 0 || coins < n) return false;
     final m = raw;
@@ -167,7 +168,20 @@ class MiniStats {
     m['spent'] = ((m['spent'] as num?) ?? 0) + n;
     _log(m, -n, why);
     _put(m);
+    if (n > 0) earn(0, why, xp: math.min(50000, n * 2));
     return true;
+  }
+
+  /// 16.0: running counts shown with your level (VALORANT matches, cards sold,
+  /// sold to players, bought from players, trades).
+  int count(String k) => ((asMap(raw['counts'])[k] as num?) ?? 0).toInt();
+  void bump(String k, [int n = 1]) {
+    if (n <= 0) return;
+    final m = raw;
+    final c = Map<String, dynamic>.from(asMap(m['counts']));
+    c[k] = count(k) + n;
+    m['counts'] = c;
+    _put(m);
   }
 
   int get earned => (raw['earned'] as num?)?.toInt() ?? 0;
