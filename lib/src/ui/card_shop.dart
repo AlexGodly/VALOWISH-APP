@@ -43,14 +43,14 @@ List<Item> kindItems(AppScope s, String kind) => kind.startsWith('tcg:')
 /// How many cards a kind has, without building them.
 int kindCount(AppScope s, String kind) => kind.startsWith('tcg:') ? (TcgBook.instance.games[kind.substring(4)]?.length ?? 0) : kindItems(s, kind).length;
 
-/// A card picture from the web; card game art also gets an image proxy on the
-/// website (some card image servers don't allow other sites to load them).
+/// A card picture from the web. On the website, Riot's Data Dragon pictures go
+/// through the free wsrv.nl image service, because Riot's server doesn't let
+/// other sites load them (the apps load them directly).
 Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center}) => webImage(
-      url,
+      kIsWeb && url.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(url)}' : url,
       fit: fit,
       alignment: alignment,
       filterQuality: FilterQuality.high,
-      fallbacks: kIsWeb && url.contains('tcgplayer') ? ['https://images.weserv.nl/?url=${Uri.encodeComponent(url.replaceFirst('https://', ''))}'] : const [],
     );
 
 Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.substring(4))?.color ?? 0xFF888888) : switch (it.kind) {
