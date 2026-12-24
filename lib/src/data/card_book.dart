@@ -466,27 +466,70 @@ class CardBook {
   /// don't (down to 3). Matches past the cap still give their XP.
   static const kCapMin = 3, kCapMax = 10;
 
-  ({int cap, int n}) capState(String puuid) {
+  /// Extra cap bought with WishCoins: +1 paid match a day for 7 days, 100
+  /// WishCoins each, up to 2 bought a day per account. A day with fewer
+  /// matches than the total cap takes a day off every boost.
+  static const kBoostCoins = 100, kBoostDays = 7, kBoostsPerDay = 2;
+
+  static DateTime _d(String k) => DateTime.parse('${k}T00:00:00Z');
+  static String _k(DateTime d) => dayKey(d);
+
+  /// Today's state for an account: base cap, paid matches, and boosts (each with
+  /// the last day it counts and the day it was bought).
+  ({int cap, int n, List<Map<String, dynamic>> boosts}) capState(String puuid) {
     final c = asMap(asMap(raw['matchCaps'])[puuid]);
     final today = dayKey();
     final last = '${c['day'] ?? ''}';
     var cap = (c['cap'] as num?)?.toInt() ?? kCapMin;
     final n = (c['n'] as num?)?.toInt() ?? 0;
-    if (last == today) return (cap: cap, n: n);
-    if (last.isEmpty) return (cap: kCapMin, n: 0);
-    final gap = DateTime.parse('${today}T00:00:00Z').difference(DateTime.parse('${last}T00:00:00Z')).inDays;
+    var boosts = [for (final b in asList(c['boosts'])) if (b is Map) Map<String, dynamic>.from(b)];
+    if (last == today) return (cap: cap, n: n, boosts: boosts.where((b) => '${b['until']}'.compareTo(today) >= 0).toList());
+    if (last.isEmpty) return (cap: kCapMin, n: 0, boosts: const []);
+    final gap = _d(today).difference(_d(last)).inDays;
+    // Boosts: a short day (fewer matches than the total cap) and every day not
+    // played take one day off each boost.
+    final activeLast = boosts.where((b) => '${b['until']}'.compareTo(last) >= 0).length;
+    final int shrink = (n < cap + activeLast ? 1 : 0) + math.max(0, gap - 1);
+    boosts = [
+      for (final b in boosts) {...b, 'until': _k(_d('${b['until']}').subtract(Duration(days: shrink)))},
+    ].where((b) => '${b['until']}'.compareTo(today) >= 0).toList();
     cap = n >= cap ? cap + 1 : cap - 1;
     cap -= math.max(0, gap - 1);
-    return (cap: cap.clamp(kCapMin, kCapMax).toInt(), n: 0);
+    return (cap: cap.clamp(kCapMin, kCapMax).toInt(), n: 0, boosts: boosts);
   }
 
   int matchesToday(String puuid) => capState(puuid).n;
-  int capToday(String puuid) => capState(puuid).cap;
+  int baseCap(String puuid) => capState(puuid).cap;
+  int capToday(String puuid) {
+    final st = capState(puuid);
+    return st.cap + st.boosts.length;
+  }
 
-  Map<String, dynamic> _caps(Map<String, int> per, Map<String, int> caps) {
+  int boostsBoughtToday(String puuid) => capState(puuid).boosts.where((b) => b['bought'] == dayKey()).length;
+
+  /// Buys +1 paid match a day for 7 days on one account.
+  String? buyBoost(String puuid) {
+    if (boostsBoughtToday(puuid) >= kBoostsPerDay) return 'You can buy $kBoostsPerDay extra caps a day for this account. More tomorrow.';
+    if (!stats.spend(kBoostCoins, 'Extra match cap (7 days)')) return 'An extra cap costs $kBoostCoins WishCoins.';
+    final st = capState(puuid);
+    final today = dayKey();
+    final all = Map<String, dynamic>.from(asMap(raw['matchCaps']));
+    all[puuid] = {
+      'day': today,
+      'cap': st.cap,
+      'n': st.n,
+      'boosts': [...st.boosts, {'until': _k(DateTime.now().toUtc().add(const Duration(days: kBoostDays - 1))), 'bought': today}],
+    };
+    final m = raw;
+    m['matchCaps'] = all;
+    _put(m);
+    return null;
+  }
+
+  Map<String, dynamic> _caps(Map<String, int> per, Map<String, int> caps, Map<String, List<Map<String, dynamic>>> boosts) {
     final all = Map<String, dynamic>.from(asMap(raw['matchCaps']));
     for (final k in per.keys) {
-      all[k] = {'day': dayKey(), 'cap': caps[k] ?? kCapMin, 'n': per[k] ?? 0};
+      all[k] = {'day': dayKey(), 'cap': caps[k] ?? kCapMin, 'n': per[k] ?? 0, 'boosts': boosts[k] ?? const []};
     }
     return all;
   }
@@ -500,16 +543,18 @@ class CardBook {
     final have = claimedMatches.toSet();
     final per = <String, int>{};
     final caps = <String, int>{};
+    final boosts = <String, List<Map<String, dynamic>>>{};
     for (final f in found) {
       final st = capState(f.account);
       per[f.account] = st.n;
       caps[f.account] = st.cap;
+      boosts[f.account] = st.boosts;
     }
     var total = 0, n = 0, bonus = 0, streak = winStreak, xpOnly = 0, xpPaid = 0;
     final ids = <String>[];
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
       if (have.contains(f.id)) continue;
-      if ((per[f.account] ?? 0) >= (caps[f.account] ?? kCapMin)) {
+      if ((per[f.account] ?? 0) >= (caps[f.account] ?? kCapMin) + (boosts[f.account]?.length ?? 0)) {
         // Past today's WishCoin cap a match still gives XP.
         xpOnly += f.xp;
         ids.add(f.id);
@@ -528,7 +573,7 @@ class CardBook {
       if (xpOnly > 0) {
         final m = raw;
         m['matches'] = [...ids, ...claimedMatches].take(300).toList();
-        m['matchCaps'] = _caps(per, caps);
+        m['matchCaps'] = _caps(per, caps, boosts);
         _put(m);
         stats.earn(0, 'VALORANT matches', xp: xpOnly);
       }
@@ -536,7 +581,7 @@ class CardBook {
     }
     final m = raw;
     m['matches'] = [...ids, ...claimedMatches].take(300).toList();
-    m['matchCaps'] = _caps(per, caps);
+    m['matchCaps'] = _caps(per, caps, boosts);
     m['winStreak'] = streak;
     m['bestWinStreak'] = math.max((m['bestWinStreak'] as num?)?.toInt() ?? 0, streak);
     _put(m);
