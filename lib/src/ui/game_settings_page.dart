@@ -10,8 +10,6 @@ import '../data/crosshair.dart';
 import '../data/crosshair_library.dart';
 import '../data/game_settings.dart';
 import '../data/game_settings_service.dart';
-import '../data/json_util.dart';
-import '../data/keybinds.dart';
 import '../riot/riot_client.dart';
 import 'crosshair_apply.dart';
 import 'crosshair_editor.dart';
