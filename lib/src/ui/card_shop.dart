@@ -1018,15 +1018,41 @@ class _EarnCoinsState extends State<EarnCoins> {
           Text('Win streaks: from the 2nd win in a row, +5 more per win (up to +25).', style: VText.b(12, color: VColors.gold)),
           const SizedBox(height: 4),
           for (final a in s.riot.accounts)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(children: [
-                Expanded(child: Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700))),
-                Text('${book.matchesToday(a.puuid)} / ${book.capToday(a.puuid)} paid today', style: VText.m(9)),
-                const SizedBox(width: 6),
-                SizedBox(width: 70, child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: (book.matchesToday(a.puuid) / book.capToday(a.puuid)).clamp(0, 1).toDouble(), minHeight: 4, backgroundColor: VColors.line, color: VColors.red))),
-              ]),
-            ),
+            Builder(builder: (context) {
+              final st = book.capState(a.puuid);
+              final total = st.cap + st.boosts.length;
+              final ends = [for (final b in st.boosts) '${b['until']}']..sort();
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(child: Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700))),
+                    Text('${st.n} / $total paid today', style: VText.m(9)),
+                    const SizedBox(width: 6),
+                    SizedBox(width: 60, child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: total == 0 ? 0 : (st.n / total).clamp(0, 1).toDouble(), minHeight: 4, backgroundColor: VColors.line, color: VColors.red))),
+                  ]),
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                        'Cap ${st.cap}${st.boosts.isEmpty ? '' : ' + ${st.boosts.length} extra (first ends ${ends.first.substring(5)})'}',
+                        style: VText.b(11, color: VColors.muted),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        final err = book.buyBoost(a.puuid);
+                        toast(context, err ?? '+1 paid match a day on ${a.riotId} for ${CardBook.kBoostDays} days');
+                        setState(() {});
+                      },
+                      icon: const WishCoin(size: 14),
+                      label: Text('+1 CAP · ${CardBook.kBoostCoins}'),
+                    ),
+                  ]),
+                ]),
+              );
+            }),
+          const SizedBox(height: 4),
+          Text('Extra cap: +1 paid match a day for ${CardBook.kBoostDays} days for ${wishCoins(CardBook.kBoostCoins)}, up to ${CardBook.kBoostsPerDay} a day per account. A day with fewer matches than your total cap (or not played) takes a day off every extra cap.', style: VText.b(11, color: VColors.muted)),
           if (book.winStreak >= 2) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${book.winStreak} wins in a row', style: VText.m(9, color: VColors.gold))),
           const SizedBox(height: 8),
           FilledButton.icon(
