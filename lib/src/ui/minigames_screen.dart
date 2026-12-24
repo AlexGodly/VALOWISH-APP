@@ -387,8 +387,11 @@ class MinigamesScreen extends StatelessWidget {
       final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', const Color(0xFF4FB8E8), () => _push(context, const CollectorsScreen()));
       final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', VColors.green, () => showLeaderboards(context));
       final pk = activePackages();
-      final packages = bigCard(Icons.redeem, pk.isEmpty ? 'NEXT IN ${daysToNextPackage()} DAYS' : 'ON NOW · ${pk.length} PACKAGE${pk.length == 1 ? '' : 'S'}', 'PACKAGES', pk.isEmpty ? '2 packages of 20 items every month' : 'Open 1, or 5 for the price of 3', VColors.violet,
+      final packages = bigCard(Icons.redeem, pk.isEmpty ? 'NEXT IN ${daysToNextPackage()} DAYS' : 'ON NOW · ${pk.length} PACKAGE${pk.length == 1 ? '' : 'S'}', 'PACKAGES', pk.isEmpty ? '2 packages of 20 items every week' : 'Open 1, or 5 for the price of 3', VColors.violet,
           () => _push(context, const CardShopScreen(tab: 'packages')));
+      final market = bigCard(Icons.groups_outlined, 'BUY, SELL, TRADE', 'PLAYER MARKET', 'Players sell any card at their own price', const Color(0xFF4FB8E8), () => _push(context, const CardShopScreen(tab: 'market')));
+      final vp = vaultPeriod();
+      final vault = bigCard(Icons.diamond_outlined, vp.open ? 'OPEN NOW' : 'CLOSED · OPENS ${vp.opens.day}/${vp.opens.month}', 'VAULT & BUNDLES', '10 rare cards and bundles every 2 months', VColors.gold, () => _push(context, const CardShopScreen(tab: 'vault')));
       final earn = bigCard(Icons.savings_outlined, 'MATCHES, CHECK-INS, LEVELS', 'EARN WISHCOINS', 'Every way to earn, in one place', VColors.amber, () => _push(context, const CardShopScreen(tab: 'earn')));
 
       final dailyFive = Material(
@@ -434,7 +437,7 @@ class MinigamesScreen extends StatelessWidget {
           ]);
 
 
-      final body = ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+      final body = ListView(padding: pagePad(context, top: 8), children: [
         hero,
         checkIn,
         const SizedBox(height: 12),
@@ -443,9 +446,11 @@ class MinigamesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           rows([collectors, boards, packages], 3),
           const SizedBox(height: 10),
+          rows([market, vault], 2),
+          const SizedBox(height: 10),
           dailyFive,
         ] else ...[
-          rows([shop, coll, earn, collectors, boards, packages], 2),
+          rows([shop, coll, earn, collectors, boards, packages, market, vault], 2),
           const SizedBox(height: 10),
           dailyFive,
         ],

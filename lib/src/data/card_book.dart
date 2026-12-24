@@ -51,11 +51,50 @@ int cardPrice(AppData d, Item it) {
 
 int sellPrice(AppData d, Item it) => math.max(25, (cardPrice(d, it) * 0.1).round());
 
+/// Duplicates gain value the longer you hold them (15.0): +25% a week, up to 3×
+/// after 8 weeks. The last copy of a card sells for the base price.
+double heldBonus(String since) {
+  final t = DateTime.tryParse(since);
+  if (t == null) return 1;
+  final weeks = DateTime.now().toUtc().difference(t).inDays / 7;
+  return math.min(3.0, 1 + 0.25 * weeks);
+}
+
 /// Rarity of a card, for its frame: the edition for skins, the kind otherwise.
 String cardRarity(Item it) {
   if (it.kind.startsWith('tcg:')) return it.tierName.isEmpty ? (tcgGame(tcgGameOf(it.id))?.name ?? 'Card') : it.tierName;
   if (it.kind == 'skins') return it.edition.isEmpty ? 'Special' : it.edition;
   return switch (it.kind) { 'buddies' => 'Gun buddy', 'playercards' => 'Player card', 'sprays' => 'Spray', 'playertitles' => 'Title', 'flex' => 'Flex', _ => 'Card' };
+}
+
+/// Store picks (15.0): completely random from everything, with a chance (30%)
+/// of showing again a card from the last store you saw.
+Item? repeatPick(List<Item> pool, List<String> last, math.Random r, {Set<String> not = const {}}) {
+  if (pool.isEmpty) return null;
+  if (last.isNotEmpty && r.nextDouble() < 0.3) {
+    final ids = pool.map((x) => x.id).toSet();
+    final again = [for (final id in last) if (ids.contains(id) && !not.contains(id)) id];
+    if (again.isNotEmpty) {
+      final id = again[r.nextInt(again.length)];
+      return pool.firstWhere((x) => x.id == id);
+    }
+  }
+  for (var t = 0; t < 8; t++) {
+    final x = pool[r.nextInt(pool.length)];
+    if (!not.contains(x.id)) return x;
+  }
+  return pool[r.nextInt(pool.length)];
+}
+
+/// The same for a card game (without building every card).
+Item? tcgRepeat(String game, List<String> last, math.Random r, {Set<String> not = const {}}) {
+  final g = TcgBook.instance.games[game];
+  if (g == null || g.length == 0) return null;
+  if (r.nextDouble() < 0.3) {
+    final again = [for (final id in last) if (id.startsWith('tcg:$game:') && !not.contains(id)) id];
+    if (again.isNotEmpty) return TcgBook.instance.item(again[r.nextInt(again.length)]);
+  }
+  return g.itemAt(r.nextInt(g.length));
 }
 
 /// Picks a card where something new is a low chance (20%): most picks are
@@ -83,9 +122,9 @@ Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChan
   return g.itemAt(r.nextInt(g.length));
 }
 
-/// Packages: two a month, each on for 7 days (from the 8th and the 22nd, UTC),
-/// each with 20 random items. Open one item, or 5 for the price of 3.
-const kPackageOpen = 300, kPackageFive = 900, kPackageStarts = [8, 22];
+/// Packages: two every week (15.0), both on from Monday to Sunday (UTC), each
+/// with 20 random items. Open one item, or 5 for the price of 3.
+const kPackageOpen = 300, kPackageFive = 900;
 const _kPackageNames = ['Midnight Cache', 'Spike Crate', 'Radiant Drop', 'Ascent Stash', 'Kingdom Vault', 'Ember Box', 'Neon Bundle', 'Tactical Trunk', 'Ghost Locker', 'Sentinel Safe', 'Duelist Haul', 'Lotus Chest'];
 
 class Package {
@@ -94,31 +133,15 @@ class Package {
   final DateTime start, end;
 }
 
-Package _package(int year, int month, int slot) {
-  final start = DateTime.utc(year, month, kPackageStarts[slot]);
-  final id = '$year-${month.toString().padLeft(2, '0')}-$slot';
-  final name = _kPackageNames[seededFor('pkgname-$id').nextInt(_kPackageNames.length)];
-  return Package(id, name, start, start.add(const Duration(days: 7)));
-}
-
 List<Package> activePackages([DateTime? at]) {
   final n = (at ?? DateTime.now()).toUtc();
-  return [
-    for (var slot = 0; slot < kPackageStarts.length; slot++)
-      if (!n.isBefore(_package(n.year, n.month, slot).start) && n.isBefore(_package(n.year, n.month, slot).end)) _package(n.year, n.month, slot),
-  ];
+  final monday = DateTime.utc(n.year, n.month, n.day).subtract(Duration(days: n.weekday - 1));
+  final wk = CardBook.dayKey(monday);
+  final names = [..._kPackageNames]..shuffle(seededFor('pkgname-$wk'));
+  return [for (var slot = 0; slot < 2; slot++) Package('w$wk-$slot', names[slot], monday, monday.add(const Duration(days: 7)))];
 }
 
-int daysToNextPackage([DateTime? at]) {
-  final n = (at ?? DateTime.now()).toUtc();
-  for (var m = 0; m < 2; m++) {
-    for (var slot = 0; slot < kPackageStarts.length; slot++) {
-      final p = _package(n.year, n.month + m, slot);
-      if (p.start.isAfter(n)) return p.start.difference(n).inHours ~/ 24 + 1;
-    }
-  }
-  return 0;
-}
+int daysToNextPackage([DateTime? at]) => CardBook.secondsToNextWeek() ~/ 86400 + 1;
 
 /// A package's 20 items: 12 weapon skins and 8 accessories, the same for
 /// everyone. With other card games on (14.2), 6 skins, 4 accessories and 10
@@ -139,6 +162,95 @@ List<String> packageItems(Catalog c, String id, {List<String> games = const []})
   }
   return [...(skins..shuffle(r)).take(6).map((x) => x.id), ...(acc..shuffle(r)).take(4).map((x) => x.id), ...tcg];
 }
+
+/// The Vault (15.0): every 2 months, 10 rare cards (Exclusive and Ultra skins)
+/// for the first month only, the same for everyone and very expensive: 8× their
+/// store price, at least 15,000. Each can be bought once.
+const kVaultMultiplier = 8, kVaultMin = 15000;
+
+({String id, bool open, DateTime opens, DateTime closes}) vaultPeriod([DateTime? at]) {
+  final n = (at ?? DateTime.now()).toUtc();
+  final startMonth = n.month.isOdd ? n.month : n.month - 1;
+  final start = DateTime.utc(n.year, startMonth, 1);
+  final closes = DateTime.utc(n.year, startMonth + 1, 1);
+  final next = DateTime.utc(n.year, startMonth + 2, 1);
+  final open = n.isBefore(closes);
+  return (id: '${start.year}-${start.month}', open: open, opens: open ? start : next, closes: open ? closes : DateTime.utc(next.year, next.month + 1, 1));
+}
+
+String _prevPeriod(String id) {
+  final y = int.parse(id.split('-')[0]), m = int.parse(id.split('-')[1]);
+  final t = DateTime.utc(y, m - 2, 1);
+  return '${t.year}-${t.month}';
+}
+
+/// Mixes this period's picks with last period's: each slot has a 30% chance of
+/// showing again what was there last time.
+List<T> withRepeats<T>(List<T> now, List<T> before, math.Random r, [Object? Function(T)? key]) {
+  final k = key ?? (T x) => x;
+  final out = <T>[];
+  for (var i = 0; i < now.length; i++) {
+    final again = i < before.length && r.nextDouble() < 0.3 && !out.any((x) => k(x) == k(before[i]));
+    final x = again ? before[i] : now[i];
+    out.add(out.any((y) => k(y) == k(x)) ? now[i] : x);
+  }
+  return out;
+}
+
+List<String> vaultItems(Catalog c) {
+  final p = vaultPeriod();
+  final pool = c.kind('skins').where((x) => collectible(x) && (x.edition == 'Ultra' || x.edition == 'Exclusive')).toList()..sort((a, b) => a.id.compareTo(b.id));
+  if (pool.length < 10) return const [];
+  List<String> base(String id) => ([...pool]..shuffle(seededFor('vault-$id'))).take(10).map((x) => x.id).toList();
+  return withRepeats(base(p.id), base(_prevPeriod(p.id)), seededFor('vault-mix-${p.id}'));
+}
+
+/// Bundles (15.0): every 2 months, on sale the first month, like the Vault.
+/// VALORANT bundles hold a real bundle's cosmetics; card bundles mix VALORANT
+/// with your card games. Bought whole, once each per period, for 3× what the
+/// cards inside cost (at least 20,000).
+const kBundleMultiplier = 3, kBundleMin = 20000;
+
+class CardBundle {
+  const CardBundle(this.id, this.name, this.items, {this.cover});
+  final String id, name;
+  final List<String> items;
+  final String? cover;
+}
+
+int vaultPrice(AppData d, Item it) => math.max(kVaultMin, cardPrice(d, it) * kVaultMultiplier);
+
+/// The limited drop (15.0): 6 VALORANT cards a day, the same for everyone, each
+/// with a small stock shared by all players (one per player). Completely random,
+/// with a chance of yesterday's cards coming back.
+List<({String id, int stock})> dropItems(Catalog c, [DateTime? at]) {
+  final day = CardBook.dayKey(at);
+  final pool = [for (final k in ['skins', 'skins', 'skins', ...kAccessoryKinds]) ...c.kind(k).where(collectible)].toSet().toList()..sort((a, b) => a.id.compareTo(b.id));
+  if (pool.length < 12) return const [];
+  List<String> base(String key) {
+    final r = seededFor('drop-$key');
+    final out = <String>[];
+    for (var t = 0; t < 40 && out.length < 6; t++) {
+      final x = pool[r.nextInt(pool.length)];
+      if (!out.contains(x.id)) out.add(x.id);
+    }
+    return out;
+  }
+
+  final today = base(day);
+  final yesterday = base(CardBook.dayKey(_dayDate(day).subtract(const Duration(days: 1))));
+  final r = seededFor('drop-mix-$day');
+  final ids = <String>[];
+  for (var i = 0; i < 6; i++) {
+    final again = r.nextDouble() < 0.3 && i < yesterday.length && !ids.contains(yesterday[i]);
+    final id = again ? yesterday[i] : today[i];
+    ids.add(ids.contains(id) ? today[i] : id);
+  }
+  final rs = seededFor('drop-stock-$day');
+  return [for (final id in ids) (id: id, stock: 3 + rs.nextInt(10))];
+}
+
+DateTime _dayDate(String k) => DateTime.parse('${k}T00:00:00Z');
 
 const kMilestones = [10, 25, 50, 100, 150, 250, 400, 600, 800, 1000, 1500, 2000, 3000];
 int milestoneReward(int n) => n * 5;
@@ -234,12 +346,13 @@ class CardBook {
       return (skins: [for (final x in asList(saved['skins'])) '$x'], accessories: [for (final x in asList(saved['acc'])) '$x']);
     }
     final r = _rand('store-$day');
-    final have = cards;
+    // Yesterday's store (and the any-card slots): some of its cards can come back.
+    final last = [...asList(saved['skins']), ...asList(saved['acc']), ...asList(saved['any'])].map((x) => '$x').toList();
     final skins = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
     final pick = <String>[];
     final weapons = <String>{};
     for (var t = 0; t < 40 && pick.length < 4; t++) {
-      final x = lowNewPick(skins.where((x) => !weapons.contains(x.weapon)).toList(), have, r);
+      final x = repeatPick(skins.where((x) => !weapons.contains(x.weapon)).toList(), last, r);
       if (x == null) break;
       weapons.add(x.weapon);
       pick.add(x.id);
@@ -249,11 +362,12 @@ class CardBook {
     for (final k in kinds) {
       if (acc.length >= 4) break;
       final l = c.kind(k).where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
-      final x = lowNewPick(l, have, r);
+      final x = repeatPick(l, last, r);
       if (x != null) acc.add(x.id);
     }
     if (pick.length < 4 || acc.length < 4) return (skins: pick, accessories: acc);
     final m = raw;
+    m['lastShown'] = [...last, ...lastShown].toSet().take(40).toList();
     m['store'] = {'day': day, 'skins': pick, 'acc': acc, 'bought': <String>[]};
     _put(m);
     return (skins: pick, accessories: acc);
@@ -275,7 +389,7 @@ class CardBook {
       return (items: [for (final x in asList(saved['items'])) '$x'], off: [for (final x in asList(saved['off'])) (x as num).toInt()]);
     }
     final r = _rand('night-$wk');
-    final have = cards;
+    final last = {...asList(saved['items']).map((x) => '$x'), ...lastShown}.toList();
     final l = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
     if (l.length < 6) return (items: const [], off: const []);
     final items = <String>[];
@@ -283,8 +397,8 @@ class CardBook {
     for (var t = 0; t < 60 && items.length < 6; t++) {
       // With other card games on, about half the market is their cards.
       final x = readyGames.isNotEmpty && rt.nextBool()
-          ? tcgPick(readyGames[rt.nextInt(readyGames.length)], have, rt, not: items.toSet())
-          : lowNewPick(l.where((x) => !items.contains(x.id)).toList(), have, r);
+          ? tcgRepeat(readyGames[rt.nextInt(readyGames.length)], last, rt, not: items.toSet())
+          : repeatPick(l.where((x) => !items.contains(x.id)).toList(), last, r);
       if (x != null && !items.contains(x.id)) items.add(x.id);
     }
     if (items.length < 6) return (items: const [], off: const []);
@@ -306,6 +420,12 @@ class CardBook {
     final cs = Map<String, dynamic>.from(asMap(m['cards']));
     cs[id] = ((cs[id] as num?) ?? 0) + 1;
     m['cards'] = cs;
+    if (cs[id] >= 2) {
+      // Since when this card has a duplicate (its sell value grows with time).
+      final ds = Map<String, dynamic>.from(asMap(m['dupeAt']));
+      ds.putIfAbsent(id, () => DateTime.now().toUtc().toIso8601String());
+      m['dupeAt'] = ds;
+    }
     final got = Map<String, dynamic>.from(asMap(m['got']));
     got.putIfAbsent(id, () => DateTime.now().toUtc().toIso8601String());
     m['got'] = got;
@@ -418,19 +538,128 @@ class CardBook {
   }
 
   /// Sells [n] duplicates of a card (never the last copy).
+  String dupeSince(String id) => '${asMap(raw['dupeAt'])[id] ?? ''}';
+
+  /// What selling [n] copies brings: duplicates with their held bonus, the
+  /// last copy at the base price.
+  int sellValue(Item it, int n) {
+    final have = count(it.id);
+    final k = math.min(n, have);
+    if (k <= 0) return 0;
+    final dupes = math.min(k, have - 1), last = k - dupes;
+    return (sellPrice(d, it) * heldBonus(dupeSince(it.id)) * dupes).round() + sellPrice(d, it) * last;
+  }
+
+  /// Sells [n] copies of a card (15.0: even the last one).
   int sell(Item it, int n) {
     final have = count(it.id);
-    final k = math.min(n, have - 1);
+    final k = math.min(n, have);
     if (k <= 0) return 0;
-    final m = raw;
-    final cs = Map<String, dynamic>.from(asMap(m['cards']));
-    cs[it.id] = have - k;
-    m['cards'] = cs;
-    _put(m);
-    final got = sellPrice(d, it) * k;
-    stats.earn(got, 'Sold ${k == 1 ? 'a duplicate' : '$k duplicates'} of ${it.name}');
+    final got = sellValue(it, k);
+    removeCard(it.id, k);
+    stats.earn(got, 'Sold ${k == 1 ? 'a copy' : '$k copies'} of ${it.name}');
     return got;
   }
+
+  /// Takes copies out of the collection (selling, market, trades).
+  void removeCard(String id, [int n = 1]) {
+    final m = raw;
+    final cs = Map<String, dynamic>.from(asMap(m['cards']));
+    final left = ((cs[id] as num?) ?? 0).toInt() - n;
+    if (left > 0) {
+      cs[id] = left;
+    } else {
+      cs.remove(id);
+    }
+    m['cards'] = cs;
+    if (left < 2) {
+      final ds = Map<String, dynamic>.from(asMap(m['dupeAt']))..remove(id);
+      m['dupeAt'] = ds;
+    }
+    _put(m);
+  }
+
+  /// Puts cards into the collection (trades, deliveries, market buys).
+  void addCards(List<String> ids) {
+    if (ids.isEmpty) return;
+    final m = raw;
+    for (final id in ids) {
+      _add(m, id);
+    }
+    _put(m);
+  }
+
+  /// Buys a card outside the stores (market, limited drop, vault).
+  bool buyOther(String id, int price, String why) {
+    if (!stats.spend(price, why)) return false;
+    addCards([id]);
+    return true;
+  }
+
+  /// Bought from today's limited drop / this period's vault.
+  bool boughtFor(String key, String id, String period) => '${raw['${key}For'] ?? ''}' == period && boughtIn(key, id);
+  bool boughtIn(String key, String id) => [for (final x in asList(raw[key])) '$x'].contains(id);
+  void markBought(String key, String id, String period) {
+    final m = raw;
+    final prev = '${m['${key}For'] ?? ''}';
+    m[key] = [if (prev == period) ...asList(m[key]).map((x) => '$x'), id];
+    m['${key}For'] = period;
+    _put(m);
+  }
+
+  /// This period's VALORANT bundles (3), unique to you.
+  List<CardBundle> valorantBundles(Catalog c) {
+    final p = vaultPeriod();
+    final bs = c.kind('bundles').where((b) => c.themedContents(b).where(collectible).length >= 3).toList()..sort((a, b) => a.id.compareTo(b.id));
+    if (bs.isEmpty) return const [];
+    List<Item> base(String id) => ([...bs]..shuffle(_rand('vbundle-$id'))).take(3).toList();
+    final picks = withRepeats(base(p.id), base(_prevPeriod(p.id)), _rand('vbundle-mix-${p.id}'), (x) => x.id);
+    return [
+      for (final b in picks)
+        CardBundle('vb:${b.id}', b.name, [for (final x in c.themedContents(b).where(collectible).take(12)) x.id], cover: b.hero.isNotEmpty ? b.hero : b.icon),
+    ];
+  }
+
+  /// This period's card bundles (3 × 8 cards), unique to you: VALORANT cards
+  /// mixed with your card games (VALORANT only with card games off).
+  List<CardBundle> cardBundles(Catalog c) {
+    final p = vaultPeriod();
+    const names = ['Collector Crate', 'Mixed Deck', 'Grand Binder'];
+    final games = readyGames;
+    final pool = [for (final k in ['skins', ...kAccessoryKinds]) ...c.kind(k).where(collectible)]..sort((a, b) => a.id.compareTo(b.id));
+    if (pool.isEmpty) return const [];
+    List<List<String>> base(String id) {
+      final r = _rand('cbundle-$id-${games.join(',')}');
+      return [
+        for (var b = 0; b < 3; b++)
+          () {
+            final out = <String>[];
+            for (var t = 0; t < 40 && out.length < 8; t++) {
+              final x = games.isNotEmpty && r.nextBool() ? tcgRepeat(games[r.nextInt(games.length)], const [], r) : pool[r.nextInt(pool.length)];
+              if (x != null && !out.contains(x.id)) out.add(x.id);
+            }
+            return out;
+          }(),
+      ];
+    }
+
+    final picks = withRepeats(base(p.id), base(_prevPeriod(p.id)), _rand('cbundle-mix-${p.id}'), (x) => x.join(','));
+    return [for (var i = 0; i < picks.length; i++) CardBundle('cb:${p.id}:$i', names[i], picks[i])];
+  }
+
+  int bundlePrice(Catalog c, CardBundle b) => math.max(kBundleMin, b.items.fold<int>(0, (s, id) => s + cardPrice(d, cardItem(c, id))) * kBundleMultiplier);
+
+  /// Buys a whole bundle; false when you can't afford it.
+  bool buyBundle(Catalog c, CardBundle b) {
+    if (boughtFor('bundlesBought', b.id, vaultPeriod().id) || b.items.isEmpty) return false;
+    if (!stats.spend(bundlePrice(c, b), 'Bought the ${b.name} bundle')) return false;
+    addCards(b.items);
+    markBought('bundlesBought', b.id, vaultPeriod().id);
+    return true;
+  }
+
+  /// The last stores you saw (for cards coming back).
+  List<String> get lastShown => [for (final x in asList(raw['lastShown'])) '$x'];
 
   /// Sells every duplicate in the collection at once.
   int sellAllDuplicates(Catalog c) {
@@ -439,12 +668,13 @@ class CardBook {
     final cs = Map<String, dynamic>.from(asMap(m['cards']));
     for (final e in cards.entries) {
       if (e.value <= 1) continue;
-      total += sellPrice(d, cardItem(c, e.key)) * (e.value - 1);
+      total += (sellPrice(d, cardItem(c, e.key)) * heldBonus(dupeSince(e.key)) * (e.value - 1)).round();
       n += e.value - 1;
       cs[e.key] = 1;
     }
     if (n == 0) return 0;
     m['cards'] = cs;
+    m['dupeAt'] = <String, dynamic>{};
     _put(m);
     stats.earn(total, 'Sold $n duplicate${n == 1 ? '' : 's'}');
     return total;
@@ -676,15 +906,15 @@ class CardBook {
     final key = readyGames.join(',');
     if (saved['day'] == day && saved['anyFor'] == key && asList(saved['any']).length == 4) return [for (final x in asList(saved['any'])) '$x'];
     final r = _rand('any-$day-$key');
-    final have = cards;
+    final last = lastShown;
     final out = <String>[];
     for (var t = 0; t < 40 && out.length < 4; t++) {
       Item? x;
       if (r.nextBool()) {
-        x = tcgPick(readyGames[r.nextInt(readyGames.length)], have, r, not: out.toSet());
+        x = tcgRepeat(readyGames[r.nextInt(readyGames.length)], last, r, not: out.toSet());
       } else {
         final k = ['skins', 'skins', ...kAccessoryKinds][r.nextInt(2 + kAccessoryKinds.length)];
-        x = lowNewPick(c.kind(k).where((i) => collectible(i) && !out.contains(i.id)).toList()..sort((a, b) => a.id.compareTo(b.id)), have, r);
+        x = repeatPick(c.kind(k).where((i) => collectible(i) && !out.contains(i.id)).toList()..sort((a, b) => a.id.compareTo(b.id)), last, r);
       }
       if (x != null && !out.contains(x.id)) out.add(x.id);
     }
