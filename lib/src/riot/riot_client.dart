@@ -6,6 +6,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../platform/local_riot.dart';
+
 const String kRiotLoginUrl = 'https://auth.riotgames.com/authorize'
     '?redirect_uri=https%3A%2F%2Fplayvalorant.com%2Fopt_in'
     '&client_id=play-valorant-web-prod'
@@ -813,24 +815,61 @@ extension RiotGameData on RiotClient {
     if (!removed && have.any((e) => all.contains(e.item))) throw RiotException('Riot didn\'t remove the star.');
   }
 
-  // 13.0: Riot's player settings live on one global host (the old regional
-  // name no longer resolves). The second host is a fallback, tried only when
-  // the first can't be reached at all.
-  static const _prefsHosts = ['https://playerpreferences.riotgames.com/playerPref/v3', 'https://pprefsv2.riotgames.com/playerPref/v3'];
-
-  Future<http.Response> _prefs(Future<http.Response> Function(String host) call) async {
-    for (final h in _prefsHosts) {
-      try {
-        return await call(h);
-      } catch (_) {}
-    }
-    throw RiotException('Couldn\'t reach Riot\'s settings server. Check your connection and try again.');
+  // 13.1.2: Riot's settings service. The regional host for the account comes
+  // first, then the other regions, then the old global hosts. A host that
+  // can't be reached, or refuses the sign-in, is skipped for the next one.
+  static String _prefsCluster(RiotAccount a) => switch (a.shard) { 'eu' => 'euc1', 'ap' => 'apse1', 'kr' => 'apne1', _ => 'usw2' };
+  List<String> _prefsHosts(RiotAccount a) {
+    final mine = _prefsCluster(a);
+    return [
+      for (final c in [mine, ...['euc1', 'usw2', 'apse1', 'apne1'].where((x) => x != mine)]) 'https://player-preferences-$c.pp.sgp.pvp.net/playerPref/v3',
+      'https://playerpreferences.riotgames.com/playerPref/v3',
+      'https://pprefsv2.riotgames.com/playerPref/v3',
+    ];
   }
+
+  /// The tokens for the settings service: the Riot Client's own session on this
+  /// PC when it's the same account (Riot accepts that one everywhere), then the
+  /// VALOWISH sign-in.
+  Future<List<String>> _prefsTokens(RiotAccount a) async {
+    final out = <String>[];
+    final local = await localRiotSession();
+    if (local != null && local.puuid.toLowerCase() == a.puuid.toLowerCase()) out.add('Bearer ${local.access}');
+    final h = await _headers(a);
+    final mine = h['Authorization'];
+    if (mine != null && !out.contains(mine)) out.add(mine);
+    return out;
+  }
+
+  Future<http.Response> _prefs(RiotAccount a, Future<http.Response> Function(String host, String auth) call) async {
+    http.Response? refused;
+    var reached = false;
+    for (final auth in await _prefsTokens(a)) {
+      for (final h in _prefsHosts(a)) {
+        try {
+          final r = await call(h, auth).timeout(const Duration(seconds: 12));
+          reached = true;
+          if (r.statusCode == 401 || r.statusCode == 403) {
+            refused = r;
+            continue;
+          }
+          return r;
+        } catch (_) {}
+      }
+    }
+    if (refused != null) {
+      throw RiotException(localHint ? 'Riot\'s settings service refused this sign-in. Open the Riot Client on your PC signed in to this account, then try again in the Windows app.'
+          : 'Riot\'s settings service refused this sign-in. Sign in again, or open the VALOWISH Windows app with the Riot Client running.', expired: !localHint);
+    }
+    throw RiotException(reached ? 'Riot\'s settings service didn\'t answer. Try again in a moment.' : 'Couldn\'t reach Riot\'s settings service. Check your connection and try again.');
+  }
+
+  /// True on the Windows app, where the Riot Client's session can be used.
+  static bool localHint = false;
 
   /// The in-game settings (crosshair, keybinds, sensitivity…) as Riot stores them: an opaque string.
   Future<String> settingsBlob(RiotAccount a) async {
-    final h = await _headers(a);
-    final r = await _prefs((host) => _http.get(Uri.parse('$host/getPreference/Ares.PlayerSettings'), headers: {'Authorization': h['Authorization']!}));
+    final r = await _prefs(a, (host, auth) => _http.get(Uri.parse('$host/getPreference/Ares.PlayerSettings'), headers: {'Authorization': auth}));
     if (r.statusCode == 404) throw RiotException('Riot has no settings saved for this account yet. Open VALORANT once and try again.');
     final j = await _json(r, 'your in-game settings') as Map;
     final data = '${j['data'] ?? ''}';
@@ -840,9 +879,8 @@ extension RiotGameData on RiotClient {
 
   /// Puts a saved settings string back on the account.
   Future<void> restoreSettings(RiotAccount a, String blob) async {
-    final h = await _headers(a);
-    final r = await _prefs((host) => _http.put(Uri.parse('$host/savePreference'),
-        headers: {'Authorization': h['Authorization']!, 'Content-Type': 'application/json'},
+    final r = await _prefs(a, (host, auth) => _http.put(Uri.parse('$host/savePreference'),
+        headers: {'Authorization': auth, 'Content-Type': 'application/json'},
         body: jsonEncode({'type': 'Ares.PlayerSettings', 'data': blob})));
     await _json(r, 'saving your in-game settings');
   }
