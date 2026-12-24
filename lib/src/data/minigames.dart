@@ -55,7 +55,8 @@ class MiniStats {
     final oldBest = (g['best'] as num?)?.toInt() ?? 0;
     final isBest = score > oldBest;
     final cd = cooldownLeft(id) > 0;
-    final gainXp = cd ? 0 : 10 + score * 4;
+    // XP has no cooldown or limit; only WishCoins wait between runs.
+    final gainXp = 10 + score * 4;
     // 14.1: coins buy collectible cards, so runs pay more.
     var gainCoins = cd ? 0 : (5 + score * 3 + (isBest ? 15 : 0)).clamp(0, 60).toInt();
     final oldLevel = level;
@@ -101,7 +102,7 @@ class MiniStats {
   /// Adds WishCoins, and [xp] XP: every way to earn WishCoins also gives XP
   /// of its own (14.1.2). Reaching a new level adds its WishCoin bonus.
   void earn(int n, String why, {int xp = 0}) {
-    if (n <= 0) return;
+    if (n <= 0 && xp <= 0) return;
     final m = raw;
     var add = n;
     var note = why;
@@ -116,7 +117,7 @@ class MiniStats {
     }
     m['coins'] = coins + add;
     m['earned'] = ((m['earned'] as num?) ?? 0) + add;
-    _log(m, add, note);
+    if (add > 0) _log(m, add, note);
     _put(m);
   }
 
@@ -146,7 +147,13 @@ class MiniStats {
     _minutes++;
     if (_minutes % 5 != 0) return;
     final got = usageToday();
-    if (got >= kUsageCap) return;
+    if (got >= kUsageCap) {
+      // WishCoins for app use stop at the daily cap; XP keeps coming.
+      final m = raw;
+      m['xp'] = xp + kUsageXp;
+      _put(m);
+      return;
+    }
     final m = raw;
     m['usage'] = {'day': today(), 'n': got + kUsageCoins};
     m['xp'] = xp + kUsageXp;

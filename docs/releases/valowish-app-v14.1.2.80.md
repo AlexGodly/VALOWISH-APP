@@ -18,7 +18,7 @@
 - A skin now takes a few days of playing, so every card feels earned.
 
 ## XP
-- XP now also comes from the other ways to earn WishCoins, with its own amounts: daily check-in 20 (+5 a day in a row), VALORANT matches 30 (+20 for a win), weekly missions 50, battle pass tiers 15, store checks 10, the weekly theme 100, using VALOWISH 5 every 5 minutes. Minigame runs give XP as before.
+- XP now also comes from the other ways to earn WishCoins, with its own amounts: daily check-in 20 (+5 a day in a row), VALORANT matches 30 (+20 for a win), weekly missions 50, battle pass tiers 15, store checks 10, the weekly theme 100, using VALOWISH 5 every 5 minutes. Minigame runs give XP as before. XP has no limits: it keeps coming past the daily WishCoin caps (matches, app use) and during the minigame cooldown.
 
 ## Minigames and Discover
 - The weekly loadout challenge was removed.

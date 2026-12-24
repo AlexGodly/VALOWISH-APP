@@ -1051,7 +1051,7 @@ class _EarnCoinsState extends State<EarnCoins> {
       ),
       const SizedBox(height: 16),
       Text('MORE WAYS TO EARN', style: VText.d(18, weight: FontWeight.w900)),
-      Text('These also give XP: check-ins 20+, matches 30 (+20 for a win), weekly missions 50, battle pass tiers 15, store checks 10, the weekly theme 100, app use 5.', style: VText.b(12, color: VColors.gold)),
+      Text('These also give XP: check-ins 20+, matches 30 (+20 for a win), weekly missions 50, battle pass tiers 15, store checks 10, the weekly theme 100, app use 5. XP has no limits: matches past the daily cap, minigames during the cooldown and app use keep giving XP.', style: VText.b(12, color: VColors.gold)),
       const SizedBox(height: 6),
       for (final (i, t, sub) in [
         (Icons.videogame_asset_outlined, 'Minigames', '5 WishCoins a run plus 3 per point, +15 for a new best, up to 60 (2 minutes between paid runs per game)'),
@@ -1086,7 +1086,7 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
       final h = await s.riot.client.matchHistory(f);
       for (final m in h) {
         if (m.start < since || claimed.contains(m.id) || found.any((x) => x.id == m.id)) continue;
-        if (found.length >= CardBook.kMatchesPerDay) break;
+        if (found.length >= 30) break;
         var won = false, kills = 0;
         try {
           final j = await s.riot.client.matchJson(f, m.id);

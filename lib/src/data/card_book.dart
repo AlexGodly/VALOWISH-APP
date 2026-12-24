@@ -473,10 +473,16 @@ class CardBook {
   ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start})> found) {
     final have = claimedMatches.toSet();
     var left = kMatchesPerDay - matchesClaimedToday;
-    var total = 0, n = 0, bonus = 0, wins = 0, streak = winStreak;
+    var total = 0, n = 0, bonus = 0, wins = 0, streak = winStreak, xpOnly = 0;
     final ids = <String>[];
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
-      if (have.contains(f.id) || left <= 0) continue;
+      if (have.contains(f.id)) continue;
+      if (left <= 0) {
+        // Past today's WishCoin cap a match still gives XP.
+        xpOnly += 30 + (f.won ? 20 : 0);
+        ids.add(f.id);
+        continue;
+      }
       streak = f.won ? streak + 1 : 0;
       if (f.won) wins++;
       final b = f.won ? streakBonus(streak) : 0;
@@ -486,14 +492,22 @@ class CardBook {
       n++;
       left--;
     }
-    if (n == 0) return (coins: 0, bonus: 0, streak: winStreak);
+    if (n == 0) {
+      if (xpOnly > 0) {
+        final m = raw;
+        m['matches'] = [...ids, ...claimedMatches].take(300).toList();
+        _put(m);
+        stats.earn(0, 'VALORANT matches', xp: xpOnly);
+      }
+      return (coins: 0, bonus: 0, streak: winStreak);
+    }
     final m = raw;
     m['matches'] = [...ids, ...claimedMatches].take(300).toList();
     m['matchDay'] = {'day': dayKey(), 'n': matchesClaimedToday + n};
     m['winStreak'] = streak;
     m['bestWinStreak'] = math.max((m['bestWinStreak'] as num?)?.toInt() ?? 0, streak);
     _put(m);
-    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}', xp: n * 30 + wins * 20);
+    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}', xp: n * 30 + wins * 20 + xpOnly);
     return (coins: total, bonus: bonus, streak: streak);
   }
 
