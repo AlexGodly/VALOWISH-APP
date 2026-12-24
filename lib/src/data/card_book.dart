@@ -53,6 +53,62 @@ String cardRarity(Item it) {
   return switch (it.kind) { 'buddies' => 'Gun buddy', 'playercards' => 'Player card', 'sprays' => 'Spray', 'playertitles' => 'Title', 'flex' => 'Flex', _ => 'Card' };
 }
 
+/// Picks a card where something new is a low chance (20%): most picks are
+/// cards you already have, once you have some of that kind.
+Item? lowNewPick(List<Item> pool, Map<String, int> have, math.Random r, {double newChance = 0.2}) {
+  if (pool.isEmpty) return null;
+  final owned = pool.where((x) => (have[x.id] ?? 0) > 0).toList();
+  final fresh = pool.where((x) => (have[x.id] ?? 0) == 0).toList();
+  final l = owned.isEmpty || (fresh.isNotEmpty && r.nextDouble() < newChance) ? fresh : owned;
+  return l.isEmpty ? pool[r.nextInt(pool.length)] : l[r.nextInt(l.length)];
+}
+
+/// Packages: two a month, each on for 7 days (from the 8th and the 22nd, UTC),
+/// each with 20 random items. Open one item, or 5 for the price of 3.
+const kPackageOpen = 1500, kPackageFive = 4500, kPackageStarts = [8, 22];
+const _kPackageNames = ['Midnight Cache', 'Spike Crate', 'Radiant Drop', 'Ascent Stash', 'Kingdom Vault', 'Ember Box', 'Neon Bundle', 'Tactical Trunk', 'Ghost Locker', 'Sentinel Safe', 'Duelist Haul', 'Lotus Chest'];
+
+class Package {
+  const Package(this.id, this.name, this.start, this.end);
+  final String id, name;
+  final DateTime start, end;
+}
+
+Package _package(int year, int month, int slot) {
+  final start = DateTime.utc(year, month, kPackageStarts[slot]);
+  final id = '$year-${month.toString().padLeft(2, '0')}-$slot';
+  final name = _kPackageNames[seededFor('pkgname-$id').nextInt(_kPackageNames.length)];
+  return Package(id, name, start, start.add(const Duration(days: 7)));
+}
+
+List<Package> activePackages([DateTime? at]) {
+  final n = (at ?? DateTime.now()).toUtc();
+  return [
+    for (var slot = 0; slot < kPackageStarts.length; slot++)
+      if (!n.isBefore(_package(n.year, n.month, slot).start) && n.isBefore(_package(n.year, n.month, slot).end)) _package(n.year, n.month, slot),
+  ];
+}
+
+int daysToNextPackage([DateTime? at]) {
+  final n = (at ?? DateTime.now()).toUtc();
+  for (var m = 0; m < 2; m++) {
+    for (var slot = 0; slot < kPackageStarts.length; slot++) {
+      final p = _package(n.year, n.month + m, slot);
+      if (p.start.isAfter(n)) return p.start.difference(n).inHours ~/ 24 + 1;
+    }
+  }
+  return 0;
+}
+
+/// A package's 20 items (12 weapon skins, 8 accessories), the same for everyone.
+List<String> packageItems(Catalog c, String id) {
+  final r = seededFor('pkg-$id');
+  final skins = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
+  final acc = [for (final k in kAccessoryKinds) ...c.kind(k).where(collectible)]..sort((a, b) => a.id.compareTo(b.id));
+  if (skins.length < 12 || acc.length < 8) return const [];
+  return [...(skins..shuffle(r)).take(12).map((x) => x.id), ...(acc..shuffle(r)).take(8).map((x) => x.id)];
+}
+
 const kMilestones = [10, 25, 50, 100, 150, 250, 400, 600, 800, 1000, 1500, 2000, 3000];
 int milestoneReward(int n) => n * 25;
 
@@ -139,21 +195,22 @@ class CardBook {
     }
     final r = _rand('store-$day');
     final have = cards;
-    final skins = c.kind('skins').where((x) => collectible(x) && !have.containsKey(x.id)).toList()..sort((a, b) => a.id.compareTo(b.id));
+    final skins = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
     final pick = <String>[];
     final weapons = <String>{};
-    skins.shuffle(r);
-    for (final x in skins) {
-      if (pick.length >= 4) break;
-      if (weapons.add(x.weapon)) pick.add(x.id);
+    for (var t = 0; t < 40 && pick.length < 4; t++) {
+      final x = lowNewPick(skins.where((x) => !weapons.contains(x.weapon)).toList(), have, r);
+      if (x == null) break;
+      weapons.add(x.weapon);
+      pick.add(x.id);
     }
     final acc = <String>[];
     final kinds = [...kAccessoryKinds]..shuffle(r);
     for (final k in kinds) {
       if (acc.length >= 4) break;
-      final l = c.kind(k).where((x) => collectible(x) && !have.containsKey(x.id)).toList()..sort((a, b) => a.id.compareTo(b.id));
-      if (l.isEmpty) continue;
-      acc.add(l[r.nextInt(l.length)].id);
+      final l = c.kind(k).where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
+      final x = lowNewPick(l, have, r);
+      if (x != null) acc.add(x.id);
     }
     if (pick.length < 4 || acc.length < 4) return (skins: pick, accessories: acc);
     final m = raw;
@@ -176,10 +233,14 @@ class CardBook {
     }
     final r = _rand('night-$wk');
     final have = cards;
-    final l = c.kind('skins').where((x) => collectible(x) && !have.containsKey(x.id)).toList()..sort((a, b) => a.id.compareTo(b.id));
+    final l = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
     if (l.length < 6) return (items: const [], off: const []);
-    l.shuffle(r);
-    final items = l.take(6).map((x) => x.id).toList();
+    final items = <String>[];
+    for (var t = 0; t < 60 && items.length < 6; t++) {
+      final x = lowNewPick(l.where((x) => !items.contains(x.id)).toList(), have, r);
+      if (x != null) items.add(x.id);
+    }
+    if (items.length < 6) return (items: const [], off: const []);
     final off = [for (var i = 0; i < 6; i++) 10 + r.nextInt(40)];
     final m = raw;
     m['night'] = {'week': wk, 'items': items, 'off': off, 'bought': <String>[], 'seen': <String>[]};
@@ -217,13 +278,53 @@ class CardBook {
     return true;
   }
 
-  /// Buys a card outside the stores (a VALOWISH picture).
-  bool unlock(String id, int price, String why) {
-    if (!stats.spend(price, why)) return false;
+  /// VALOWISH pictures unlocked with WishCoins (player card uuids). Unlocking a
+  /// picture doesn't add the card to the collection.
+  List<String> get pictures => [for (final x in asList(raw['pictures'])) '$x'];
+  bool pictureUnlocked(String uuid) => pictures.contains(uuid);
+  bool unlockPicture(String uuid, int price, String name) {
+    if (pictureUnlocked(uuid)) return true;
+    if (!stats.spend(price, 'Picture: $name')) return false;
     final m = raw;
-    _add(m, id);
+    m['pictures'] = [...pictures, uuid];
     _put(m);
     return true;
+  }
+
+  // ------------------------------------------------------------ packages
+
+  /// How many times each package was opened.
+  int packageOpens(String id) => (asMap(raw['packages'])[id] as num?)?.toInt() ?? 0;
+
+  /// Opens a package [n] times (1, or 5 for the price of 3). Returns the cards.
+  List<String>? openPackage(Catalog c, Package p, int n) {
+    final items = packageItems(c, p.id);
+    if (items.length < 20) return null;
+    final price = n == 5 ? kPackageFive : kPackageOpen * n;
+    final r = math.Random();
+    final have = cards;
+    final out = <String>[];
+    for (var i = 0; i < n; i++) {
+      // Cards you already have weigh 5, new ones 1: something new is always a low chance.
+      final w = [for (final id in items) (have.containsKey(id) || out.contains(id)) ? 5 : 1];
+      var roll = r.nextInt(w.fold(0, (a, b) => a + b));
+      var k = 0;
+      while (roll >= w[k]) {
+        roll -= w[k];
+        k++;
+      }
+      out.add(items[k]);
+    }
+    if (!stats.spend(price, 'Opened ${p.name} ×$n')) return null;
+    final m = raw;
+    for (final id in out) {
+      _add(m, id);
+    }
+    final opens = Map<String, dynamic>.from(asMap(m['packages']));
+    opens[p.id] = ((opens[p.id] as num?) ?? 0) + n;
+    m['packages'] = opens;
+    _put(m);
+    return out;
   }
 
   /// Opens a pack: picks its cards (duplicates possible), pays and adds them.
@@ -243,15 +344,15 @@ class CardBook {
       }
       if (p.id == 'vault' && i == 0 && const ['Select', 'Deluxe'].contains(ed)) ed = 'Premium';
       final l = skins.where((x) => x.edition == ed).toList();
-      final pool = l.isEmpty ? skins : l;
-      if (pool.isEmpty) return null;
-      out.add(pool[r.nextInt(pool.length)].id);
+      final pick = lowNewPick(l.isEmpty ? skins : l, cards, r);
+      if (pick == null) return null;
+      out.add(pick.id);
     }
     for (var i = 0; i < p.accessories; i++) {
       final k = kAccessoryKinds[r.nextInt(kAccessoryKinds.length)];
-      final l = c.kind(k).where(collectible).toList();
-      if (l.isEmpty) return null;
-      out.add(l[r.nextInt(l.length)].id);
+      final pick = lowNewPick(c.kind(k).where(collectible).toList(), cards, r);
+      if (pick == null) return null;
+      out.add(pick.id);
     }
     if (!stats.spend(p.price, 'Opened a ${p.title}')) return null;
     final m = raw;
