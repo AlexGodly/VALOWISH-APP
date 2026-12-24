@@ -489,7 +489,7 @@ class CardBook {
     // Boosts: a short day (fewer matches than the total cap) and every day not
     // played take one day off each boost.
     final activeLast = boosts.where((b) => '${b['until']}'.compareTo(last) >= 0).length;
-    final shrink = (n < cap + activeLast ? 1 : 0) + math.max(0, gap - 1);
+    final int shrink = (n < cap + activeLast ? 1 : 0) + math.max(0, gap - 1);
     boosts = [
       for (final b in boosts) {...b, 'until': _k(_d('${b['until']}').subtract(Duration(days: shrink)))},
     ].where((b) => '${b['until']}'.compareTo(today) >= 0).toList();
