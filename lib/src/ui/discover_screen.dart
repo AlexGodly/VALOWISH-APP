@@ -29,6 +29,7 @@ import 'crosshair_library_screen.dart' show CrosshairLibraryScreen, openCrosshai
 import 'error_codes_screen.dart';
 import 'game_commands_screen.dart';
 import 'skin_cup.dart' show SkinCupScreen, openSkinCups;
+import 'store_draws.dart' show StoreDrawsScreen;
 import 'glossary_screen.dart';
 import 'playbook_screen.dart';
 
@@ -93,6 +94,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     ('overview', 'Overview', Icons.dashboard_outlined),
     ('esports', 'Esports', Icons.emoji_events_outlined),
     ('cups', 'World Cup', Icons.emoji_events),
+    ('draws', 'Store draws', Icons.casino_outlined),
     ('crosshairs', 'Crosshairs', Icons.center_focus_strong_outlined),
     ('playbook', 'Playbook', Icons.draw_outlined),
     ('roulette', 'Strat Roulette', Icons.casino_outlined),
@@ -132,6 +134,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ]),
       'esports' => const EsportsScreen(embedded: true),
       'cups' => const SkinCupScreen(embedded: true),
+      'draws' => const StoreDrawsScreen(embedded: true),
       'crosshairs' => const CrosshairLibraryScreen(embedded: true, tab: 'pro'),
       'playbook' => const PlaybookScreen(embedded: true),
       'roulette' => const StratRoulettePage(embedded: true),
