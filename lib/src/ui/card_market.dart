@@ -340,7 +340,6 @@ class _CardPickerState extends State<_CardPicker> {
         final all = [for (final id in widget.counts.keys) cardItem(s.catalog, id)].where((x) => x.known).toList()..sort((a, b) => a.name.compareTo(b.name));
         final ql = q.trim().toLowerCase();
         final items = ql.isEmpty ? all : all.where((x) => x.name.toLowerCase().contains(ql)).toList();
-        final w = MediaQuery.sizeOf(context).width;
         return Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),

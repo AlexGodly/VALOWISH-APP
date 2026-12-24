@@ -289,7 +289,6 @@ class _CollectorProfileState extends State<CollectorProfile> {
     final xp = (d['xp'] as num?)?.toInt() ?? 0;
     final lvl = MiniStats.levelFor(xp);
     final mine = CardBook(s.data).cards;
-    final w = MediaQuery.sizeOf(context).width;
     final cols = gridCols(context, 165, min: 3);
     final ofKind = _items(s, kind);
     final games = asMap(d['games']);

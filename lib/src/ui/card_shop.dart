@@ -405,7 +405,6 @@ class _StoreTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final st = book.dailyStore(s.catalog);
-    final w = MediaQuery.sizeOf(context).width;
     if (st.skins.length < 4 || st.accessories.length < 4) return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 10), Muted('Stocking today\'s store…')]));
     final day = CardBook.dayKey();
     return ListenableBuilder(
@@ -473,7 +472,6 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
   final keys = [for (var i = 0; i < ids.length; i++) '$i'];
   final sp = StorePrefs.instance;
   final shown = keys.where((k) => sp.isRevealed(scope, k)).length;
-  final w = MediaQuery.sizeOf(context).width;
   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -731,7 +729,6 @@ class _NightTab extends StatelessWidget {
     final s = AppScope.of(context);
     final nm = book.nightMarket(s.catalog);
     if (nm.items.length < 6) return const Center(child: CircularProgressIndicator());
-    final w = MediaQuery.sizeOf(context).width;
     final scope = 'coinnight:${CardBook.weekKey()}';
     final keys = [for (var i = 0; i < 6; i++) '$i'];
     return ListenableBuilder(
@@ -783,7 +780,6 @@ class _PacksTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final w = MediaQuery.sizeOf(context).width;
     final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
     return ListView(padding: pagePad(context), children: [
       Text('CARD PACKS', style: VText.d(24, weight: FontWeight.w900)),
@@ -884,7 +880,6 @@ class _PackagesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final live = activePackages();
-    final w = MediaQuery.sizeOf(context).width;
     final cols = gridCols(context, 150, min: 3);
     return ListView(padding: pagePad(context), children: [
       Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
@@ -1035,7 +1030,6 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final w = MediaQuery.sizeOf(context).width;
     final cols = gridCols(context, 170, min: 4);
     final have = widget.before;
     var value = 0, fresh = 0;
@@ -1339,7 +1333,6 @@ class _CardCollectionState extends State<CardCollection> {
         gotAll += v.$2;
       }
       final dupValue = _dupValue;
-      final w = MediaQuery.sizeOf(context).width;
       final cols = gridCols(context, 165, min: 3);
       final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Panel(
