@@ -10,8 +10,6 @@ import '../data/crosshair.dart';
 import '../data/crosshair_library.dart';
 import '../data/game_settings.dart';
 import '../data/game_settings_service.dart';
-import '../data/json_util.dart';
-import '../data/keybinds.dart';
 import '../riot/riot_client.dart';
 import 'crosshair_apply.dart';
 import 'crosshair_editor.dart';
@@ -432,10 +430,3 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
   // ------------------------------------------------------------------ minimap
 }
 
-List<String> presetParts(Map p) => [
-      for (final (k, l) in [('crosshairs', 'Crosshairs'), ('sensitivity', 'Sensitivity'), ('keys', 'Key bindings'), ('minimap', 'Minimap')])
-        if (asMap(p['parts']).containsKey(k)) l,
-    ];
-
-/// "EAresBoolSettingName::MinimapRotation" → "Minimap rotation".
-String settingLabel(String e) => bindLabel(e.contains('::') ? e.split('::').last : e);
