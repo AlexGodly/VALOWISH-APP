@@ -11,6 +11,7 @@ import 'json_util.dart';
 import 'minigames.dart';
 import 'pass_book.dart';
 import 'prices.dart';
+import 'tcg_book.dart';
 
 const kCardKinds = [
   ('skins', 'Skins'),
@@ -32,6 +33,7 @@ const kAccessoryCoins = {'buddies': 550, 'playercards': 450, 'sprays': 400, 'pla
 const kPassSkinCoins = 1000, kUltraCoins = 2475;
 
 bool collectible(Item it) {
+  if (it.kind.startsWith('tcg:')) return it.icon.isNotEmpty;
   if (!it.known) return false;
   if (it.kind == 'skins') return !it.isDefault && it.weapon.isNotEmpty && it.icon.isNotEmpty && !it.name.toLowerCase().startsWith('standard ');
   if (it.kind == 'playertitles') return it.name.trim().isNotEmpty;
@@ -39,6 +41,7 @@ bool collectible(Item it) {
 }
 
 int cardPrice(AppData d, Item it) {
+  if (it.kind.startsWith('tcg:')) return kTcgTierCoins[TcgBook.instance.tier(it.id)] ?? 450;
   if (it.kind != 'skins') return kAccessoryCoins[it.kind] ?? 4000;
   final p = PriceBook.instance.price(it.id);
   if (p != null && p > 0) return p.round();
@@ -50,6 +53,7 @@ int sellPrice(AppData d, Item it) => math.max(25, (cardPrice(d, it) * 0.1).round
 
 /// Rarity of a card, for its frame: the edition for skins, the kind otherwise.
 String cardRarity(Item it) {
+  if (it.kind.startsWith('tcg:')) return it.tierName.isEmpty ? (tcgGame(tcgGameOf(it.id))?.name ?? 'Card') : it.tierName;
   if (it.kind == 'skins') return it.edition.isEmpty ? 'Special' : it.edition;
   return switch (it.kind) { 'buddies' => 'Gun buddy', 'playercards' => 'Player card', 'sprays' => 'Spray', 'playertitles' => 'Title', 'flex' => 'Flex', _ => 'Card' };
 }
@@ -62,6 +66,21 @@ Item? lowNewPick(List<Item> pool, Map<String, int> have, math.Random r, {double 
   final fresh = pool.where((x) => (have[x.id] ?? 0) == 0).toList();
   final l = owned.isEmpty || (fresh.isNotEmpty && r.nextDouble() < newChance) ? fresh : owned;
   return l.isEmpty ? pool[r.nextInt(pool.length)] : l[r.nextInt(l.length)];
+}
+
+/// A random card of another card game (14.2), with the same low chance of
+/// something new: cards you have are picked from your collection, new ones at
+/// random from the game's whole list (without building every card).
+Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChance = 0.2, Set<String> not = const {}}) {
+  final g = TcgBook.instance.games[game];
+  if (g == null || g.length == 0) return null;
+  final owned = [for (final id in have.keys) if (id.startsWith('tcg:$game:') && !not.contains(id)) id];
+  if (owned.isNotEmpty && r.nextDouble() >= newChance) return TcgBook.instance.item(owned[r.nextInt(owned.length)]);
+  for (var t = 0; t < 12; t++) {
+    final it = g.itemAt(r.nextInt(g.length));
+    if (!have.containsKey(it.id) && !not.contains(it.id)) return it;
+  }
+  return g.itemAt(r.nextInt(g.length));
 }
 
 /// Packages: two a month, each on for 7 days (from the 8th and the 22nd, UTC),
@@ -101,13 +120,24 @@ int daysToNextPackage([DateTime? at]) {
   return 0;
 }
 
-/// A package's 20 items (12 weapon skins, 8 accessories), the same for everyone.
-List<String> packageItems(Catalog c, String id) {
+/// A package's 20 items: 12 weapon skins and 8 accessories, the same for
+/// everyone. With other card games on (14.2), 6 skins, 4 accessories and 10
+/// cards from your card games.
+List<String> packageItems(Catalog c, String id, {List<String> games = const []}) {
   final r = seededFor('pkg-$id');
   final skins = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
   final acc = [for (final k in kAccessoryKinds) ...c.kind(k).where(collectible)]..sort((a, b) => a.id.compareTo(b.id));
   if (skins.length < 12 || acc.length < 8) return const [];
-  return [...(skins..shuffle(r)).take(12).map((x) => x.id), ...(acc..shuffle(r)).take(8).map((x) => x.id)];
+  final live = [for (final g in games) if ((TcgBook.instance.games[g]?.length ?? 0) > 0) g];
+  if (live.isEmpty) return [...(skins..shuffle(r)).take(12).map((x) => x.id), ...(acc..shuffle(r)).take(8).map((x) => x.id)];
+  final rt = seededFor('pkg-$id-${live.join(',')}');
+  final tcg = <String>[];
+  for (var t = 0; t < 60 && tcg.length < 10; t++) {
+    final g = TcgBook.instance.games[live[rt.nextInt(live.length)]]!;
+    final it = g.itemAt(rt.nextInt(g.length));
+    if (!tcg.contains(it.id)) tcg.add(it.id);
+  }
+  return [...(skins..shuffle(r)).take(6).map((x) => x.id), ...(acc..shuffle(r)).take(4).map((x) => x.id), ...tcg];
 }
 
 const kMilestones = [10, 25, 50, 100, 150, 250, 400, 600, 800, 1000, 1500, 2000, 3000];
@@ -115,9 +145,11 @@ int milestoneReward(int n) => n * 5;
 
 /// Packs: what's inside and how much they cost.
 class CardPack {
-  const CardPack(this.id, this.title, this.sub, this.price, this.skins, this.accessories);
+  const CardPack(this.id, this.title, this.sub, this.price, this.skins, this.accessories, {this.tcg = 0});
   final String id, title, sub;
   final int price, skins, accessories;
+  /// Cards from your other card games (14.2).
+  final int tcg;
 }
 
 const kPacks = [
@@ -125,6 +157,8 @@ const kPacks = [
   CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 1500, 1, 1),
   CardPack('accessory', 'Accessory pack', '3 random accessories', 1100, 0, 3),
   CardPack('vault', 'Vault pack', '3 weapon skins, one Premium or better', 3600, 3, 0),
+  CardPack('cards', 'Card game pack', '3 cards from your card games', 1000, 0, 0, tcg: 3),
+  CardPack('allin', 'Everything pack', '1 weapon skin, 1 accessory and 2 cards from your card games', 2400, 1, 1, tcg: 2),
 ];
 
 /// How likely each edition is in a pack (higher editions are rarer).
@@ -234,7 +268,10 @@ class CardBook {
   ({List<String> items, List<int> off}) nightMarket(Catalog c) {
     final wk = weekKey();
     final saved = asMap(raw['night']);
-    if (saved['week'] == wk && asList(saved['items']).length == 6) {
+    final key = readyGames.join(',');
+    // A market made before other card games were turned on is remade if nothing was bought from it.
+    final fresh = saved['week'] == wk && (saved['for'] ?? '') != key && asList(saved['bought']).isEmpty;
+    if (saved['week'] == wk && asList(saved['items']).length == 6 && !fresh) {
       return (items: [for (final x in asList(saved['items'])) '$x'], off: [for (final x in asList(saved['off'])) (x as num).toInt()]);
     }
     final r = _rand('night-$wk');
@@ -242,14 +279,18 @@ class CardBook {
     final l = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
     if (l.length < 6) return (items: const [], off: const []);
     final items = <String>[];
+    final rt = _rand('night-$wk-$key');
     for (var t = 0; t < 60 && items.length < 6; t++) {
-      final x = lowNewPick(l.where((x) => !items.contains(x.id)).toList(), have, r);
-      if (x != null) items.add(x.id);
+      // With other card games on, about half the market is their cards.
+      final x = readyGames.isNotEmpty && rt.nextBool()
+          ? tcgPick(readyGames[rt.nextInt(readyGames.length)], have, rt, not: items.toSet())
+          : lowNewPick(l.where((x) => !items.contains(x.id)).toList(), have, r);
+      if (x != null && !items.contains(x.id)) items.add(x.id);
     }
     if (items.length < 6) return (items: const [], off: const []);
     final off = [for (var i = 0; i < 6; i++) 10 + r.nextInt(40)];
     final m = raw;
-    m['night'] = {'week': wk, 'items': items, 'off': off, 'bought': <String>[], 'seen': <String>[]};
+    m['night'] = {'week': wk, 'items': items, 'off': off, 'bought': <String>[], 'seen': <String>[], 'for': key};
     _put(m);
     return (items: items, off: off);
   }
@@ -304,7 +345,7 @@ class CardBook {
 
   /// Opens a package [n] times (1, or 5 for the price of 3). Returns the cards.
   List<String>? openPackage(Catalog c, Package p, int n) {
-    final items = packageItems(c, p.id);
+    final items = packageItems(c, p.id, games: readyGames);
     if (items.length < 20) return null;
     final price = n == 5 ? kPackageFive : kPackageOpen * n;
     final r = math.Random();
@@ -360,6 +401,12 @@ class CardBook {
       if (pick == null) return null;
       out.add(pick.id);
     }
+    for (var i = 0; i < p.tcg; i++) {
+      if (readyGames.isEmpty) return null;
+      final pick = tcgPick(readyGames[r.nextInt(readyGames.length)], cards, r, not: out.toSet());
+      if (pick == null) return null;
+      out.add(pick.id);
+    }
     if (!stats.spend(p.price, 'Opened a ${p.title}')) return null;
     final m = raw;
     for (final id in out) {
@@ -392,7 +439,7 @@ class CardBook {
     final cs = Map<String, dynamic>.from(asMap(m['cards']));
     for (final e in cards.entries) {
       if (e.value <= 1) continue;
-      total += sellPrice(d, c.item(e.key)) * (e.value - 1);
+      total += sellPrice(d, cardItem(c, e.key)) * (e.value - 1);
       n += e.value - 1;
       cs[e.key] = 1;
     }
@@ -592,6 +639,60 @@ class CardBook {
     _put(m);
     stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}', xp: xpPaid + xpOnly);
     return (coins: total, bonus: bonus, streak: streak);
+  }
+
+  // ------------------------------------------------------------ other card games (14.2)
+
+  /// Off by default: VALORANT only, like before. On: the games picked (all when none picked).
+  bool get tcgOn => asMap(raw['tcg'])['on'] == true;
+  List<String> get tcgGames {
+    final l = [for (final x in asList(asMap(raw['tcg'])['games'])) '$x'].where((g) => tcgGame(g) != null).toList();
+    return l.isEmpty ? [for (final g in kTcgGames) g.id] : l;
+  }
+
+  /// The games to collect from now (none when turned off).
+  List<String> get activeGames => tcgOn ? tcgGames : const [];
+  /// Turned-on games whose card lists are downloaded.
+  List<String> get readyGames => [for (final g in activeGames) if (TcgBook.instance.loaded(g)) g];
+
+  void setTcg({bool? on, List<String>? games}) {
+    final m = raw;
+    final t = Map<String, dynamic>.from(asMap(m['tcg']));
+    if (on != null) t['on'] = on;
+    if (games != null) t['games'] = games;
+    m['tcg'] = t;
+    _put(m);
+  }
+
+  /// Every kind of card the collection shows: VALORANT's, then each game turned on.
+  List<(String, String)> get kinds => [...kCardKinds, for (final g in activeGames) ('tcg:$g', tcgGame(g)!.name)];
+
+  /// Today's 4 big "any card" slots (other card games on): any VALORANT cosmetic
+  /// or a card from your games, half and half.
+  List<String> anySlots(Catalog c) {
+    if (readyGames.isEmpty) return const [];
+    final day = dayKey();
+    final saved = asMap(raw['store']);
+    final key = readyGames.join(',');
+    if (saved['day'] == day && saved['anyFor'] == key && asList(saved['any']).length == 4) return [for (final x in asList(saved['any'])) '$x'];
+    final r = _rand('any-$day-$key');
+    final have = cards;
+    final out = <String>[];
+    for (var t = 0; t < 40 && out.length < 4; t++) {
+      Item? x;
+      if (r.nextBool()) {
+        x = tcgPick(readyGames[r.nextInt(readyGames.length)], have, r, not: out.toSet());
+      } else {
+        final k = ['skins', 'skins', ...kAccessoryKinds][r.nextInt(2 + kAccessoryKinds.length)];
+        x = lowNewPick(c.kind(k).where((i) => collectible(i) && !out.contains(i.id)).toList()..sort((a, b) => a.id.compareTo(b.id)), have, r);
+      }
+      if (x != null && !out.contains(x.id)) out.add(x.id);
+    }
+    if (out.length < 4 || saved['day'] != day) return out;
+    final m = raw;
+    m['store'] = {...saved, 'any': out, 'anyFor': key};
+    _put(m);
+    return out;
   }
 
   /// Hidden from Collectors (search and profiles).
