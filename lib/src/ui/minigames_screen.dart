@@ -504,7 +504,7 @@ class _GameTile extends StatelessWidget {
     final s = AppScope.of(context);
     final plays = (stats['plays'] as num?)?.toInt() ?? 0, best = (stats['best'] as num?)?.toInt() ?? 0;
     final total = (stats['total'] as num?)?.toInt() ?? 0, right = (stats['right'] as num?)?.toInt() ?? 0;
-    final cd = MiniStats(s.data).cooldownLeft(def.id);
+    final left = MiniStats(s.data).paidLeft(def.id);
     var art = _tileArt(def, index);
     Item? skin;
     if (def.section == 'Skins') {
@@ -557,7 +557,7 @@ class _GameTile extends StatelessWidget {
                   if (total > 0) Text('  ·  ${(right * 100 / total).round()}%', style: VText.b(11, color: VColors.muted)),
                 ],
                 const Spacer(),
-                if (cd > 0) Text('${cd}s', style: VText.m(8, color: VColors.amber)) else const WishCoin(size: 14),
+                Row(mainAxisSize: MainAxisSize.min, children: [WishCoin(size: 14, dim: left == 0), const SizedBox(width: 3), Text(left == 0 ? 'XP ONLY' : '$left LEFT', style: VText.m(8, color: left == 0 ? VColors.amber : VColors.gold))]),
               ]),
             ]),
           ),
@@ -619,7 +619,7 @@ Future<void> showRunResult(BuildContext context, {required String game, required
         Text('Best: $best', style: VText.b(14, color: VColors.muted)),
         const SizedBox(height: 10),
         if (r.cooldown)
-          Text('+${r.xp} XP · no WishCoins for ${MiniStats(s.data).cooldownLeft(game)} s more (cooldown between paid runs).', style: VText.b(12, color: VColors.amber))
+          Text('+${fmt(r.xp)} XP · today\'s ${MiniStats(s.data).capFor(game)} paid runs of this game are used, so no WishCoins. XP keeps coming; buy an extra minigame cap in Earn WishCoins.', style: VText.b(12, color: VColors.amber))
         else
           Row(children: [
             Text('+${r.xp} XP  ·  ', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),

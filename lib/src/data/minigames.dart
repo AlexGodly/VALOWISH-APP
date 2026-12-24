@@ -44,23 +44,45 @@ class MiniStats {
   Map<String, dynamic> game(String id) => Map<String, dynamic>.from(asMap(asMap(raw['games'])[id]));
   List<Map<String, dynamic>> get coinLog => [for (final x in asList(raw['coinLog'])) if (x is Map) Map<String, dynamic>.from(x)];
 
-  /// Seconds left before this game gives XP and coins again.
-  int cooldownLeft(String id) {
-    final last = DateTime.tryParse('${game(id)['rewardAt'] ?? ''}');
-    if (last == null) return 0;
-    final left = 120 - DateTime.now().difference(last).inSeconds;
-    return left > 0 ? left : 0;
+  /// 14.1.4: each game pays WishCoins for a few runs a day (Quiz Show: answers);
+  /// after that runs still give XP and count for bests, without limit.
+  static const kPaidRuns = 5, kQuizPaid = 15, kBoostCoins = 150, kBoostRuns = 2, kBoostDays = 7, kBoostsPerDay = 2;
+
+  /// Extra minigame cap bought with WishCoins: each adds 2 paid runs on every
+  /// game for 7 days.
+  List<Map<String, dynamic>> get boosts => [
+        for (final b in asList(raw['gameBoosts']))
+          if (b is Map && '${b['until']}'.compareTo(today()) >= 0) Map<String, dynamic>.from(b),
+      ];
+  int get boostsBoughtToday => boosts.where((b) => b['bought'] == today()).length;
+
+  int capFor(String id) => (id == 'quiz' ? kQuizPaid : id == 'daily' ? 1 : kPaidRuns) + (id == 'daily' ? 0 : boosts.length * kBoostRuns);
+  int paidToday(String id) {
+    final g = game(id);
+    return g['paidDay'] == today() ? (g['paidN'] as num?)?.toInt() ?? 0 : 0;
   }
 
-  /// Saves a finished run. Returns what it earned (nothing during the cooldown).
+  int paidLeft(String id) => math.max(0, capFor(id) - paidToday(id));
+
+  String? buyBoost() {
+    if (boostsBoughtToday >= kBoostsPerDay) return 'You can buy $kBoostsPerDay extra minigame caps a day. More tomorrow.';
+    if (!spend(kBoostCoins, 'Extra minigame cap (7 days)')) return 'An extra minigame cap costs $kBoostCoins WishCoins.';
+    final m = raw;
+    final until = _day(DateTime.now().add(const Duration(days: kBoostDays - 1)));
+    m['gameBoosts'] = [...boosts, {'until': until, 'bought': today()}];
+    _put(m);
+    return null;
+  }
+
+  /// Saves a finished run. Returns what it earned (no WishCoins past the day's cap).
   ({int xp, int coins, bool best, bool cooldown}) record(String id, {required int score, int right = 0, int total = 0, String title = ''}) {
     final m = raw;
     final games = Map<String, dynamic>.from(asMap(m['games']));
     final g = Map<String, dynamic>.from(asMap(games[id]));
     final oldBest = (g['best'] as num?)?.toInt() ?? 0;
     final isBest = score > oldBest;
-    final cd = cooldownLeft(id) > 0;
-    // XP has no cooldown or limit; only WishCoins wait between runs.
+    final cd = paidLeft(id) <= 0;
+    // XP has no limit; only WishCoins stop at the game's daily cap.
     final gainXp = (10 + score * 4) * 100;
     // 14.1: coins buy collectible cards, so runs pay more.
     var gainCoins = cd ? 0 : (5 + score * 3 + (isBest ? 15 : 0)).clamp(0, 60).toInt();
@@ -73,7 +95,10 @@ class MiniStats {
     g['right'] = ((g['right'] as num?) ?? 0) + right;
     g['total'] = ((g['total'] as num?) ?? 0) + total;
     g['last'] = DateTime.now().toUtc().toIso8601String();
-    if (!cd) g['rewardAt'] = DateTime.now().toUtc().toIso8601String();
+    if (!cd) {
+      g['paidN'] = paidToday(id) + 1;
+      g['paidDay'] = today();
+    }
     games[id] = g;
     m['games'] = games;
     m['xp'] = xp + gainXp;
