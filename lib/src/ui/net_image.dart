@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import '../data/perf.dart';
 import '../platform/media_cache.dart';
 
 /// Image.network, with fallbacks and the offline copy.
