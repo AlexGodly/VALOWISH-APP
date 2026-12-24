@@ -106,7 +106,16 @@ class CollectCard extends StatelessWidget {
             : item.kind == 'skins' || item.icon.isEmpty
                 ? Padding(padding: const EdgeInsets.all(6), child: Art(item, height: 90))
                 // Sprays, gun buddies and flex: their full-size picture, as big as the card allows.
-                : Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 4), child: webImage(item.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high));
+                : item.kind == 'sprays'
+                    ? Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 4), child: webImage(item.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high))
+                    // Gun buddies and flex only come as small pictures: shown close to their
+                    // real size, centered, instead of stretched (which made them blurry).
+                    : Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 112, maxHeight: 112),
+                          child: webImage(item.icon, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                        ),
+                      );
     // Player cards fill the whole card with their tall art, sharp, with the
     // rarity and name over it.
     final tcg = item.kind.startsWith('tcg:');
