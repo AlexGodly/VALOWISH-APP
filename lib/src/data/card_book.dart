@@ -250,6 +250,35 @@ List<({String id, int stock})> dropItems(Catalog c, [DateTime? at]) {
   return [for (final id in ids) (id: id, stock: 3 + rs.nextInt(10))];
 }
 
+/// 16.0: the card-game limited drop, the same for every player: 6 cards from
+/// 6 of the card games each day (with a chance of yesterday's coming back).
+/// Each entry names its game and a number that picks the card once that
+/// game's list is on the device.
+List<({String game, int pick, int stock})> tcgDropPlan([DateTime? at]) {
+  final day = CardBook.dayKey(at);
+  List<({String game, int pick})> base(String key) {
+    final r = seededFor('tcgdrop-$key');
+    final games = [for (final g in kTcgGames) g.id]..shuffle(r);
+    return [for (final g in games.take(6)) (game: g, pick: r.nextInt(1 << 30))];
+  }
+
+  final today = base(day), yesterday = base(CardBook.dayKey(_dayDate(day).subtract(const Duration(days: 1))));
+  final r = seededFor('tcgdrop-mix-$day'), rs = seededFor('tcgdrop-stock-$day');
+  return [
+    for (var i = 0; i < 6; i++)
+      () {
+        final x = r.nextDouble() < 0.3 && !today.any((t) => t.game == yesterday[i].game && t != today[i]) ? yesterday[i] : today[i];
+        return (game: x.game, pick: x.pick, stock: 3 + rs.nextInt(10));
+      }(),
+  ];
+}
+
+/// The card ids of today's card-game drop whose games are on this device.
+List<({String id, int stock})> tcgDropItems([DateTime? at]) => [
+      for (final p in tcgDropPlan(at))
+        if (TcgBook.instance.games[p.game] case final g? when g.length > 0) (id: g.cardId(g.rows[p.pick % g.length]), stock: p.stock),
+    ];
+
 DateTime _dayDate(String k) => DateTime.parse('${k}T00:00:00Z');
 
 const kMilestones = [10, 25, 50, 100, 150, 250, 400, 600, 800, 1000, 1500, 2000, 3000];
@@ -619,6 +648,51 @@ class CardBook {
       for (final b in picks)
         CardBundle('vb:${b.id}', b.name, [for (final x in c.themedContents(b).where(collectible).take(12)) x.id], cover: b.hero.isNotEmpty ? b.hero : b.icon),
     ];
+  }
+
+  /// 16.0: the card-game Vault: 10 of the rarest cards from your card games,
+  /// on sale the first month of every 2, like the VALORANT Vault.
+  List<String> tcgVaultItems() {
+    final games = readyGames;
+    if (games.isEmpty) return const [];
+    final p = vaultPeriod();
+    List<String> base(String id) {
+      final r = _rand('tcgvault-$id-${games.join(',')}');
+      final out = <String>[];
+      for (var t = 0; t < 400 && out.length < 10; t++) {
+        final g = TcgBook.instance.games[games[r.nextInt(games.length)]]!;
+        if (g.length == 0) continue;
+        final i = r.nextInt(g.length);
+        // The rarest prints only (or close to it after many tries).
+        if (g.tierOf(g.rows[i]) < (t < 300 ? 5 : 4)) continue;
+        final id = g.cardId(g.rows[i]);
+        if (!out.contains(id)) out.add(id);
+      }
+      return out;
+    }
+
+    return withRepeats(base(p.id), base(_prevPeriod(p.id)), _rand('tcgvault-mix-${p.id}'));
+  }
+
+  /// 16.0: one bundle of 8 cards for each of your card games (up to 6).
+  List<CardBundle> gameBundles() {
+    final p = vaultPeriod();
+    final games = readyGames.take(6).toList();
+    List<List<String>> base(String id) => [
+          for (final gid in games)
+            () {
+              final g = TcgBook.instance.games[gid]!;
+              final r = _rand('gbundle-$id-$gid');
+              final out = <String>[];
+              for (var t = 0; t < 40 && out.length < 8 && g.length > 0; t++) {
+                final x = g.cardId(g.rows[r.nextInt(g.length)]);
+                if (!out.contains(x)) out.add(x);
+              }
+              return out;
+            }(),
+        ];
+    final picks = withRepeats(base(p.id), base(_prevPeriod(p.id)), _rand('gbundle-mix-${p.id}'), (x) => x.join(','));
+    return [for (var i = 0; i < picks.length; i++) CardBundle('gb:${p.id}:${games[i]}', '${tcgGame(games[i])?.name ?? games[i]} bundle', picks[i])];
   }
 
   /// This period's card bundles (3 × 8 cards), unique to you: VALORANT cards

@@ -257,9 +257,9 @@ Future<bool> cancelTrade(BuildContext context, AppScope s, Map t) async {
 
 // ---------------------------------------------------------------- widgets
 
-Widget _grid(BuildContext context, List<Widget> children, {double ratio = 0.62}) {
+Widget _grid(BuildContext context, List<Widget> children, {double ratio = 0.62, int even = 0}) {
   return GridView.count(
-    crossAxisCount: gridCols(context, 190),
+    crossAxisCount: even > 0 ? evenCols(context, 190, even) : gridCols(context, 190),
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
     crossAxisSpacing: 10,
@@ -734,7 +734,9 @@ class _MarketTabState extends State<MarketTab> {
 
 /// Store › Limited drop: the same 6 cards for everyone today, a small stock each.
 class LimitedDrop extends StatefulWidget {
-  const LimitedDrop({super.key});
+  const LimitedDrop({super.key, this.tcg = false});
+  /// 16.0: the card-game drop (6 cards from the card games, same rules).
+  final bool tcg;
   @override
   State<LimitedDrop> createState() => _LimitedDropState();
 }
@@ -746,8 +748,15 @@ class _LimitedDropState extends State<LimitedDrop> {
   @override
   void initState() {
     super.initState();
+    if (widget.tcg) {
+      for (final p in tcgDropPlan()) {
+        TcgBook.instance.ensure(p.game);
+      }
+    }
     _load();
   }
+
+  String get _key => widget.tcg ? 'tcgDropBought' : 'dropBought';
 
   Future<void> _load() async {
     try {
@@ -775,7 +784,7 @@ class _LimitedDropState extends State<LimitedDrop> {
     try {
       await _db.rpc('vw_drop_buy', params: {'d': day, 'card': it.id, 'stock': stock});
       book.buyOther(it.id, p, 'Bought ${it.name} from the limited drop');
-      book.markBought('dropBought', it.id, day);
+      book.markBought(_key, it.id, day);
       if (mounted) toast(context, 'Got it! ${it.name} is in your collection');
     } catch (e) {
       if (mounted) toast(context, _err(e));
@@ -787,10 +796,14 @@ class _LimitedDropState extends State<LimitedDrop> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final book = CardBook(s.data);
-    final items = dropItems(s.catalog);
+    return ListenableBuilder(listenable: TcgBook.instance, builder: (context, _) => _body(context, s, book));
+  }
+
+  Widget _body(BuildContext context, AppScope s, CardBook book) {
+    final items = widget.tcg ? tcgDropItems() : dropItems(s.catalog);
     final st = sold;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionTitle('LIMITED DROP', 'The same for every player, a few of each. Hurry.',
+      _sectionTitle(widget.tcg ? 'CARD GAME DROP' : 'LIMITED DROP', widget.tcg ? '6 cards from the card games, the same for every player. Hurry.' : 'The same for every player, a few of each. Hurry.',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(tooltip: 'Refresh stock', onPressed: _load, icon: const Icon(Icons.refresh)),
             ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.amber),
@@ -798,13 +811,13 @@ class _LimitedDropState extends State<LimitedDrop> {
       if (items.isEmpty || st == null)
         const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
       else
-        _grid(context, [
+        _grid(context, even: items.length, [
           for (final x in items)
             () {
               final it = cardItem(s.catalog, x.id);
               final info = asMap(st[x.id]);
               final left = x.stock - ((info['n'] as num?)?.toInt() ?? 0);
-              final got = info['me'] == true || book.boughtFor('dropBought', x.id, day);
+              final got = info['me'] == true || book.boughtFor(_key, x.id, day);
               final p = price(s, it);
               return CollectCard(
                 item: it,
@@ -877,57 +890,69 @@ class VaultTab extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _sectionTitle('THE VAULT', '10 rare cards · ${kVaultMultiplier}× their store price'),
-            if (vault.isEmpty)
-              const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
-            else
-              _grid(context, [
-                for (final id in vault)
-                  () {
-                    final it = cardItem(s.catalog, id);
-                    final price = vaultPrice(s.data, it);
-                    final got = book.boughtFor('vaultBought', id, p.id);
-                    return CollectCard(
-                      item: it,
-                      count: book.count(id),
-                      onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id)),
-                      footer: Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: got
-                              ? const Center(child: Badge2('BOUGHT', VColors.green, small: true))
-                              : FilledButton(
-                                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: p.open && book.coins >= price ? VColors.gold : VColors.line),
-                                  onPressed: !p.open
-                                      ? null
-                                      : () async {
-                                          if (book.coins < price) {
-                                            toast(context, 'You need ${coins(price - book.coins)} more.');
-                                            return;
-                                          }
-                                          final ok = await confirm(context, title: 'BUY FROM THE VAULT?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.', ok: 'BUY');
-                                          if (!ok || !context.mounted) return;
-                                          if (book.buyOther(id, price, 'Bought ${it.name} from the Vault')) {
-                                            book.markBought('vaultBought', id, p.id);
-                                            toast(context, 'Added ${it.name} to your collection');
-                                          }
-                                        },
-                                  child: CoinAmount(price, size: 12, color: p.open ? Colors.black : VColors.muted),
-                                ),
-                        ),
-                      ),
-                    );
-                  }(),
-              ]),
+            _vaultGrid(context, s, book, vault, 'vaultBought', p),
+            if (book.tcgOn) ...[
+              const SizedBox(height: 22),
+              _sectionTitle('CARD GAME VAULT', '10 of the rarest cards from your card games · ${kVaultMultiplier}× their price'),
+              _vaultGrid(context, s, book, book.tcgVaultItems(), 'tcgVaultBought', p),
+            ],
             const SizedBox(height: 22),
             _sectionTitle('VALORANT BUNDLES', 'Whole bundles at once, picked for you · ${kBundleMultiplier}× what is inside'),
             if (vb.isEmpty) const Muted('Loading bundles…') else for (final b in vb) _bundle(context, s, book, b, p.open),
             const SizedBox(height: 22),
             _sectionTitle('CARD BUNDLES', book.readyGames.isEmpty ? '8 VALORANT cards each · turn on other card games in Settings to mix them in' : '8 cards each from VALORANT and your card games'),
             for (final b in cb) _bundle(context, s, book, b, p.open),
+            if (book.tcgOn) ...[
+              const SizedBox(height: 22),
+              _sectionTitle('CARD GAME BUNDLES', 'One bundle of 8 cards for each of your card games'),
+              for (final b in book.gameBundles()) _bundle(context, s, book, b, p.open),
+            ],
           ]),
         );
       });
+
+  Widget _vaultGrid(BuildContext context, AppScope s, CardBook book, List<String> vault, String key, ({String id, bool open, DateTime opens, DateTime closes}) p) {
+    if (vault.isEmpty) return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
+    return _grid(context, even: vault.length, [
+      for (final id in vault)
+        () {
+          final it = cardItem(s.catalog, id);
+          final price = vaultPrice(s.data, it);
+          final got = book.boughtFor(key, id, p.id);
+          return CollectCard(
+            item: it,
+            count: book.count(id),
+            onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id)),
+            footer: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: got
+                    ? const Center(child: Badge2('BOUGHT', VColors.green, small: true))
+                    : FilledButton(
+                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: p.open && book.coins >= price ? VColors.gold : VColors.line),
+                        onPressed: !p.open
+                            ? null
+                            : () async {
+                                if (book.coins < price) {
+                                  toast(context, 'You need ${coins(price - book.coins)} more.');
+                                  return;
+                                }
+                                final ok = await confirm(context, title: 'BUY FROM THE VAULT?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.', ok: 'BUY');
+                                if (!ok || !context.mounted) return;
+                                if (book.buyOther(id, price, 'Bought ${it.name} from the Vault')) {
+                                  book.markBought(key, id, p.id);
+                                  toast(context, 'Added ${it.name} to your collection');
+                                }
+                              },
+                        child: CoinAmount(price, size: 12, color: p.open ? Colors.black : VColors.muted),
+                      ),
+              ),
+            ),
+          );
+        }(),
+    ]);
+  }
 
   Widget _bundle(BuildContext context, AppScope s, CardBook book, CardBundle b, bool open) {
     final items = [for (final id in b.items) cardItem(s.catalog, id)];

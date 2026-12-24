@@ -97,6 +97,17 @@ int gridCols(BuildContext context, double card, {int min = 2}) {
   return n < min ? min : n;
 }
 
+/// Like [gridCols], but for a fixed number of cards: the most columns that
+/// fit and leave no row half empty (6 cards → 6, 3 or 2 per row).
+int evenCols(BuildContext context, double card, int count, {int min = 2}) {
+  final fit = gridCols(context, card, min: min);
+  if (count <= fit) return count < min ? min : count;
+  for (var c = fit; c >= min; c--) {
+    if (count % c == 0) return c;
+  }
+  return fit;
+}
+
 String coins(int n) => wishCoins(n);
 
 class CoinAmount extends StatelessWidget {
@@ -440,7 +451,7 @@ class _StoreTab extends StatelessWidget {
             RevealProgress(scope: scope, keys: keys, color: color),
             const SizedBox(height: 10),
             GridView.count(
-              crossAxisCount: gridCols(context, 210),
+              crossAxisCount: evenCols(context, 210, ids.length),
               shrinkWrap: true,
               clipBehavior: Clip.none,
               physics: const NeverScrollableScrollPhysics(),
@@ -467,6 +478,10 @@ class _StoreTab extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const LimitedDrop(),
+          if (book.tcgOn) ...[
+            const SizedBox(height: 22),
+            const LimitedDrop(tcg: true),
+          ],
           const SizedBox(height: 22),
           group('WEAPON SKINS', 'Priced like their VP price', st.skins, 'coin:$day:skins', VColors.red),
           const SizedBox(height: 22),
@@ -511,7 +526,7 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
       RevealProgress(scope: scope, keys: keys, color: VColors.violet),
       const SizedBox(height: 10),
       GridView.count(
-        crossAxisCount: gridCols(context, 240),
+        crossAxisCount: evenCols(context, 240, ids.length),
         shrinkWrap: true,
         clipBehavior: Clip.none,
         physics: const NeverScrollableScrollPhysics(),
@@ -790,7 +805,7 @@ class _NightTab extends StatelessWidget {
           RevealProgress(scope: scope, keys: keys, color: VColors.violet),
           const SizedBox(height: 10),
           GridView.count(
-            crossAxisCount: gridCols(context, 210),
+            crossAxisCount: evenCols(context, 210, 6),
             shrinkWrap: true,
             clipBehavior: Clip.none,
             physics: const NeverScrollableScrollPhysics(),
@@ -819,7 +834,7 @@ class _PacksTab extends StatelessWidget {
       const Muted('Packs can hold cards you already have: sell the duplicates for WishCoins in Collection.', size: 12),
       const SizedBox(height: 10),
       GridView.count(
-        crossAxisCount: gridCols(context, 230),
+        crossAxisCount: evenCols(context, 230, kPacks.where((p) => p.tcg == 0 || book.tcgOn).length),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 10,
@@ -906,89 +921,141 @@ Set<String> freshPositions(Map<String, int> before, List<String> got) {
   return out;
 }
 
-class _PackagesTab extends StatelessWidget {
+class _PackagesTab extends StatefulWidget {
   const _PackagesTab({required this.book});
   final CardBook book;
   @override
+  State<_PackagesTab> createState() => _PackagesTabState();
+}
+
+/// 16.0: pick a package at the top, see its 20 items and open it, all on one
+/// screen (no scrolling on desktop).
+class _PackagesTabState extends State<_PackagesTab> {
+  int sel = 0;
+
+  @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final book = widget.book;
     final live = activePackages();
-    final cols = gridCols(context, 150, min: 3);
-    return ListView(padding: pagePad(context), children: [
-      Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
-      const Muted('Two packages every week, on from Monday to Sunday, each with 20 random items. Open one item, or 5 for the price of 3. Something new is always a rare pull.', size: 12),
-      const SizedBox(height: 12),
-      if (live.isEmpty)
-        Panel(
-          child: Row(children: [
-            const Icon(Icons.redeem, color: VColors.violet, size: 30),
-            const SizedBox(width: 12),
-            Expanded(child: Text('No package right now. The next one opens in ${daysToNextPackage()} day${daysToNextPackage() == 1 ? '' : 's'} (packages start on the 8th and the 22nd).', style: VText.b(13))),
-          ]),
-        ),
-      for (final p in live)
-        Builder(builder: (context) {
-          final items = packageItems(s.catalog, p.id, games: book.readyGames);
-          final have = book.cards;
-          final got = items.where(have.containsKey).length;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: Container(
-              decoration: ShapeDecoration(
-                shape: cutShape(cut: 14, side: const BorderSide(color: VColors.violet, width: 1.4)),
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColors.violet.withValues(alpha: 0.35), VColors.panel]),
-              ),
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  const Icon(Icons.redeem, color: VColors.violet, size: 30),
+    if (live.isEmpty) {
+      return ListView(padding: pagePad(context), children: [
+        Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
+        Panel(child: Text('No package right now. The next one opens in ${daysToNextPackage()} day${daysToNextPackage() == 1 ? '' : 's'}.', style: VText.b(13))),
+      ]);
+    }
+    if (sel >= live.length) sel = 0;
+    final have = book.cards;
+    final p = live[sel];
+    final items = packageItems(s.catalog, p.id, games: book.readyGames);
+    final got = items.where(have.containsKey).length;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+
+    Widget picker(int i) {
+      final x = live[i];
+      final xs = packageItems(s.catalog, x.id, games: book.readyGames);
+      final g = xs.where(have.containsKey).length;
+      final on = i == sel;
+      return Expanded(
+        child: Padding(
+          padding: EdgeInsets.only(right: i == live.length - 1 ? 0 : 10),
+          child: Material(
+            color: on ? VColors.violet.withValues(alpha: 0.22) : VColors.panel,
+            shape: cutShape(cut: 10, side: BorderSide(color: on ? VColors.violet : VColors.line, width: on ? 1.6 : 1)),
+            child: InkWell(
+              onTap: () => setState(() => sel = i),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(children: [
+                  Icon(Icons.redeem, color: on ? VColors.violet : VColors.muted, size: 28),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p.name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
-                    Text('$got of 20 collected · opened ${book.packageOpens(p.id)} time${book.packageOpens(p.id) == 1 ? '' : 's'}', style: VText.b(12, color: VColors.muted)),
+                    Text(x.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
+                    Text('$g of 20 collected', style: VText.b(11, color: VColors.muted)),
                   ])),
-                  ShopClock(seconds: () => p.end.difference(DateTime.now().toUtc()).inSeconds.clamp(0, 1 << 30), color: VColors.violet),
+                  if (on) const Icon(Icons.check_circle, color: VColors.violet, size: 20),
                 ]),
-                const SizedBox(height: 10),
-                ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: got / 20, minHeight: 6, backgroundColor: VColors.line, color: VColors.violet)),
-                const SizedBox(height: 12),
-                if (items.length < 20)
-                  const Center(child: CircularProgressIndicator())
-                else
-                  GridView.count(
-                    crossAxisCount: cols,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 6,
-                    mainAxisSpacing: 6,
-                    childAspectRatio: 0.72,
-                    children: [
-                      for (final (i, id) in items.indexed)
-                        CollectCard(item: cardItem(s.catalog, id), count: have[id] ?? 0, locked: !have.containsKey(id), onTap: () => openCardViewer(context, [for (final x in items) cardItem(s.catalog, x)], i)),
-                    ],
-                  ),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: VColors.violet, padding: const EdgeInsets.symmetric(vertical: 12)),
-                      onPressed: () => _open(context, s, p, 1),
-                      child: Column(children: [const Text('OPEN 1'), CoinAmount(kPackageOpen, size: 12, color: Colors.white)]),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 12)),
-                      onPressed: () => _open(context, s, p, 5),
-                      child: Column(children: [const Text('OPEN 5 · PAY FOR 3'), CoinAmount(kPackageFive, size: 12, color: Colors.black)]),
-                    ),
-                  ),
-                ]),
-              ]),
+              ),
             ),
-          );
-        }),
+          ),
+        ),
+      );
+    }
+
+    final buttons = [
+      FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: VColors.violet, padding: const EdgeInsets.symmetric(vertical: 12)),
+        onPressed: () => _open(context, s, p, 1),
+        child: Column(children: [const Text('OPEN 1'), CoinAmount(kPackageOpen, size: 12, color: Colors.white)]),
+      ),
+      FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 12)),
+        onPressed: () => _open(context, s, p, 5),
+        child: Column(children: [const Text('OPEN 5 · PAY FOR 3'), CoinAmount(kPackageFive, size: 12, color: Colors.black)]),
+      ),
+    ];
+
+    final info = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Text(p.name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900))),
+        ShopClock(seconds: () => p.end.difference(DateTime.now().toUtc()).inSeconds.clamp(0, 1 << 30), color: VColors.violet),
+      ]),
+      Text('$got of 20 collected · opened ${book.packageOpens(p.id)} time${book.packageOpens(p.id) == 1 ? '' : 's'}', style: VText.b(12, color: VColors.muted)),
+      const SizedBox(height: 8),
+      ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: got / 20, minHeight: 6, backgroundColor: VColors.line, color: VColors.violet)),
+    ]);
+
+    final grid = items.length < 20
+        ? const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+        : LayoutBuilder(builder: (context, box) {
+            // 20 items in full rows: 10, 5 or 4 per row, whatever fits.
+            final cols = [10, 5, 4].firstWhere((c) => box.maxWidth / c >= 92, orElse: () => 4);
+            return GridView.count(
+              crossAxisCount: cols,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 6,
+              mainAxisSpacing: 6,
+              childAspectRatio: 0.72,
+              children: [
+                for (final (i, id) in items.indexed)
+                  CollectCard(item: cardItem(s.catalog, id), count: have[id] ?? 0, locked: !have.containsKey(id), onTap: () => openCardViewer(context, [for (final x in items) cardItem(s.catalog, x)], i)),
+              ],
+            );
+          });
+
+    return ListView(padding: pagePad(context), children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
+        const SizedBox(width: 10),
+        const Expanded(child: Muted('Two every week, Monday to Sunday, 20 random items each. Open 1, or 5 for the price of 3.', size: 12)),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [for (var i = 0; i < live.length; i++) picker(i)]),
+      const SizedBox(height: 12),
+      Container(
+        decoration: ShapeDecoration(
+          shape: cutShape(cut: 14, side: const BorderSide(color: VColors.violet, width: 1.4)),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColors.violet.withValues(alpha: 0.30), VColors.panel]),
+        ),
+        padding: const EdgeInsets.all(14),
+        child: wide
+            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: grid),
+                const SizedBox(width: 16),
+                SizedBox(
+                  width: 260,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [info, const SizedBox(height: 16), buttons[0], const SizedBox(height: 10), buttons[1]]),
+                ),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                info,
+                const SizedBox(height: 12),
+                grid,
+                const SizedBox(height: 12),
+                Row(children: [Expanded(child: buttons[0]), const SizedBox(width: 10), Expanded(child: buttons[1])]),
+              ]),
+      ),
     ]);
   }
 
