@@ -1051,6 +1051,7 @@ class _EarnCoinsState extends State<EarnCoins> {
       ),
       const SizedBox(height: 16),
       Text('MORE WAYS TO EARN', style: VText.d(18, weight: FontWeight.w900)),
+      Text('Every WishCoin you earn also gives the same XP (selling duplicates gives none).', style: VText.b(12, color: VColors.gold)),
       const SizedBox(height: 6),
       for (final (i, t, sub) in [
         (Icons.videogame_asset_outlined, 'Minigames', '5 WishCoins a run plus 3 per point, +15 for a new best, up to 60 (2 minutes between paid runs per game)'),

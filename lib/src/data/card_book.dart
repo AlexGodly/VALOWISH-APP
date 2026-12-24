@@ -376,7 +376,7 @@ class CardBook {
     m['cards'] = cs;
     _put(m);
     final got = sellPrice(d, it) * k;
-    stats.earn(got, 'Sold ${k == 1 ? 'a duplicate' : '$k duplicates'} of ${it.name}');
+    stats.earn(got, 'Sold ${k == 1 ? 'a duplicate' : '$k duplicates'} of ${it.name}', xp: false);
     return got;
   }
 
@@ -394,7 +394,7 @@ class CardBook {
     if (n == 0) return 0;
     m['cards'] = cs;
     _put(m);
-    stats.earn(total, 'Sold $n duplicate${n == 1 ? '' : 's'}');
+    stats.earn(total, 'Sold $n duplicate${n == 1 ? '' : 's'}', xp: false);
     return total;
   }
 

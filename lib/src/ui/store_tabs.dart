@@ -153,8 +153,8 @@ class _StoreTabsState extends State<StoreTabs> {
         final t = tab;
         final day = DateTime.now().toUtc().toIso8601String().substring(0, 10);
         final (key, n, why) = switch (t) {
-          'night' => store.nightMarket.isEmpty ? ('', 0, '') : ('night:${store.nightMarket.map((o) => o.item).join().hashCode}', CardBook.kNightCheckCoins, 'Checked the Night Market'),
-          'accessories' => store.accessories.isEmpty ? ('', 0, '') : ('acc:${store.accessories.map((o) => o.item).join().hashCode}', CardBook.kAccessoryCheckCoins, 'Checked the accessory store'),
+          'night' => store.nightMarket.isEmpty ? ('', 0, '') : ('night:${store.nightMarket.map((o) => o.itemId).join().hashCode}', CardBook.kNightCheckCoins, 'Checked the Night Market'),
+          'accessories' => store.accessories.isEmpty ? ('', 0, '') : ('acc:${store.accessories.map((o) => o.itemId).join().hashCode}', CardBook.kAccessoryCheckCoins, 'Checked the accessory store'),
           _ => ('daily:$day', CardBook.kStoreCheckCoins, 'Checked the daily store'),
         };
         if (n > 0) {

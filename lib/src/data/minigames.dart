@@ -98,12 +98,25 @@ class MiniStats {
     ].take(120).toList();
   }
 
-  void earn(int n, String why) {
+  /// Adds WishCoins. Earning also gives the same amount of XP (14.1.2), so
+  /// every way to earn levels you up; selling duplicates passes xp: false.
+  void earn(int n, String why, {bool xp = true}) {
     if (n <= 0) return;
     final m = raw;
-    m['coins'] = coins + n;
-    m['earned'] = ((m['earned'] as num?) ?? 0) + n;
-    _log(m, n, why);
+    var add = n;
+    var note = why;
+    if (xp) {
+      final before = levelFor(this.xp), after = levelFor(this.xp + n);
+      m['xp'] = this.xp + n;
+      if (after > before) {
+        final bonus = levelReward(after);
+        add += bonus;
+        note = '$why + level $after bonus';
+      }
+    }
+    m['coins'] = coins + add;
+    m['earned'] = ((m['earned'] as num?) ?? 0) + add;
+    _log(m, add, note);
     _put(m);
   }
 
@@ -136,6 +149,7 @@ class MiniStats {
     if (got >= kUsageCap) return;
     final m = raw;
     m['usage'] = {'day': today(), 'n': got + kUsageCoins};
+    m['xp'] = xp + kUsageCoins;
     m['coins'] = coins + kUsageCoins;
     m['earned'] = ((m['earned'] as num?) ?? 0) + kUsageCoins;
     // Grouped into one line per day in the history.

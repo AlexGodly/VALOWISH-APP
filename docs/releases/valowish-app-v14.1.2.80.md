@@ -17,6 +17,9 @@
 - New: finishing the weekly theme World Cup in "Play this week" pays 100 WishCoins.
 - A skin now takes a few days of playing, so every card feels earned.
 
+## XP
+- XP now comes from every way you earn WishCoins, not only minigame runs: each WishCoin earned gives 1 XP (selling duplicates gives none).
+
 ## Minigames and Discover
 - The weekly loadout challenge was removed.
 - Random Skin Picker and Taste Sync moved out of Minigames into their own Discover tabs. Skin World Cup keeps its own World Cup tab and left Minigames too.
