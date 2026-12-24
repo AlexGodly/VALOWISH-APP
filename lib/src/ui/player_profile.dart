@@ -58,6 +58,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   bool asked = false;
   /// Their VALOWISH page, when they share it and use VALOWISH (8.0).
   Map? _vw;
+  /// 14.0.1: badges and VALOWISH-since date for a connected Riot account, even when its page is off.
+  Map? _vwBadges;
   /// Their Agent Mastery (11.2), loaded when the tab opens.
   List<MasteryAgent>? mastery;
   String masterySort = 'lifetime';
@@ -76,6 +78,9 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
       } else if (mounted && widget.page) {
         toast(context, 'Your page is off or this account isn\'t on it: turn it on in Share profile.');
       }
+    });
+    riotBadges(widget.puuid).then((r) {
+      if (mounted && r != null) setState(() => _vwBadges = r);
     });
     final a = s.riot.active;
     if (a == null) return;
@@ -179,7 +184,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                         ])),
                         if (level > 0) Text('Level $level', style: VText.b(13, color: VColors.text)),
                         // 13.1: the VALOWISH account behind this Riot account.
-                        if (_vw != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: _vw!, compact: true, onDark: true)),
+                        if ((_vw ?? _vwBadges) != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: {...?_vwBadges, ...?_vw}, compact: true, onDark: true)),
                       ]),
                     ),
                   ]),
