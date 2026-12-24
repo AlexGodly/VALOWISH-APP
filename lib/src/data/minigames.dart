@@ -10,9 +10,15 @@ class MiniStats {
   MiniStats(this.d);
   final AppData d;
 
-  Map<String, dynamic> get raw => Map<String, dynamic>.from(asMap(d.db['minigames']));
+  /// Minigames, WishCoins and cards belong to the VALOWISH account (14.1.5),
+  /// the same on every Riot profile, so they live on the root, not the profile.
+  Map<String, dynamic> get raw {
+    accountGameData(d);
+    return Map<String, dynamic>.from(asMap(d.root['minigames']));
+  }
+
   void _put(Map<String, dynamic> m) {
-    d.db['minigames'] = m;
+    d.root['minigames'] = m;
     d.save();
   }
 
@@ -211,6 +217,89 @@ class MiniStats {
     m[k] = v;
     _put(m);
   }
+}
+
+/// Before 14.1.5 Minigames and cards were saved in whichever Riot profile was
+/// open. This moves them to the VALOWISH account once: XP and WishCoins add up,
+/// best scores keep the highest, and card counts add up.
+void accountGameData(AppData d) {
+  final root = d.root;
+  final mg = Map<String, dynamic>.from(asMap(root['minigames']));
+  if (mg['account'] == true) return;
+  final cb = Map<String, dynamic>.from(asMap(root['cardBook']));
+  num xpOf(Map m) => ((m['xp'] as num?) ?? 0) * (m['xp100'] == true ? 1 : 100);
+  var xp = xpOf(mg), coins = (mg['coins'] as num?) ?? 0, earned = (mg['earned'] as num?) ?? 0, spent = (mg['spent'] as num?) ?? 0;
+  final games = Map<String, dynamic>.from(asMap(mg['games']));
+  final cards = Map<String, dynamic>.from(asMap(cb['cards']));
+  final got = Map<String, dynamic>.from(asMap(cb['got']));
+  var log = [...asList(mg['coinLog'])];
+  final rp = root['riotProfiles'];
+  if (rp is Map) {
+    // The profile with the most XP keeps its other parts (streaks, quiz, check-in…).
+    Map<String, dynamic>? bestMg, bestCb;
+    num bestXp = -1;
+    for (final p in rp.values) {
+      if (p is! Map || p['data'] is! Map) continue;
+      final pd = p['data'] as Map;
+      final pm = asMap(pd['minigames']), pc = asMap(pd['cardBook']);
+      if (pm.isNotEmpty) {
+        xp += xpOf(pm);
+        coins += (pm['coins'] as num?) ?? 0;
+        earned += (pm['earned'] as num?) ?? 0;
+        spent += (pm['spent'] as num?) ?? 0;
+        log = [...log, ...asList(pm['coinLog'])];
+        for (final e in asMap(pm['games']).entries) {
+          final a = asMap(games[e.key]), b = asMap(e.value);
+          games[e.key] = {
+            ...a, ...b,
+            'best': math.max((a['best'] as num?) ?? 0, (b['best'] as num?) ?? 0),
+            'plays': ((a['plays'] as num?) ?? 0) + ((b['plays'] as num?) ?? 0),
+            'right': ((a['right'] as num?) ?? 0) + ((b['right'] as num?) ?? 0),
+            'total': ((a['total'] as num?) ?? 0) + ((b['total'] as num?) ?? 0),
+          };
+        }
+        if (xpOf(pm) > bestXp) {
+          bestXp = xpOf(pm);
+          bestMg = Map<String, dynamic>.from(pm);
+          bestCb = Map<String, dynamic>.from(pc);
+        }
+      }
+      for (final e in asMap(pc['cards']).entries) {
+        cards[e.key] = ((cards[e.key] as num?) ?? 0) + ((e.value as num?) ?? 0);
+      }
+      for (final e in asMap(pc['got']).entries) {
+        got.putIfAbsent(e.key, () => e.value);
+      }
+      pd.remove('minigames');
+      pd.remove('cardBook');
+    }
+    if (bestMg != null) {
+      for (final e in bestMg.entries) {
+        mg.putIfAbsent(e.key, () => e.value);
+      }
+    }
+    if (bestCb != null) {
+      for (final e in bestCb.entries) {
+        cb.putIfAbsent(e.key, () => e.value);
+      }
+    }
+  }
+  log.sort((a, b) => '${asMap(b)['at']}'.compareTo('${asMap(a)['at']}'));
+  mg
+    ..['xp'] = xp.toInt()
+    ..['xp100'] = true
+    ..['coins'] = coins.toInt()
+    ..['earned'] = earned.toInt()
+    ..['spent'] = spent.toInt()
+    ..['games'] = games
+    ..['coinLog'] = log.take(120).toList()
+    ..['account'] = true;
+  cb
+    ..['cards'] = cards
+    ..['got'] = got;
+  root['minigames'] = mg;
+  root['cardBook'] = cb;
+  d.save();
 }
 
 /// A random generator that gives everyone the same numbers on the same day.
