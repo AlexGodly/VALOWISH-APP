@@ -273,7 +273,6 @@ class _CardShopScreenState extends State<CardShopScreen> {
         appBar: AppBar(
           title: const Text('WISHCOIN SHOP'),
           actions: [
-            IconButton(tooltip: 'Other card games', onPressed: () => showCardGames(context), icon: Icon(Icons.style_outlined, color: book.tcgOn ? VColors.violet : null)),
             Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17))),
           ],
         ),
@@ -424,9 +423,6 @@ class _StoreTab extends StatelessWidget {
           if (book.tcgOn) ...[
             const SizedBox(height: 22),
             _anyGroup(context, s, book, day),
-          ] else ...[
-            const SizedBox(height: 18),
-            OutlinedButton.icon(onPressed: () => showCardGames(context), icon: const Icon(Icons.style_outlined), label: const Text('COLLECT CARDS FROM OTHER CARD GAMES TOO')),
           ],
         ]);
       },
@@ -449,7 +445,6 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
         Text('ANY CARD', style: VText.d(22, weight: FontWeight.w900)),
         Text('4 big slots: VALORANT or your card games', style: VText.b(12, color: VColors.muted)),
       ])),
-      IconButton(tooltip: 'Card games', onPressed: () => showCardGames(context), icon: const Icon(Icons.tune)),
       if (ids.isNotEmpty && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
     ]),
     const SizedBox(height: 8),
@@ -503,6 +498,40 @@ Future<void> showCardDetail(BuildContext context, Item it) => showModalBottomShe
         );
       }),
     );
+
+/// Settings › Minigames: the other card games switch and which games.
+class MinigameSettings extends StatelessWidget {
+  const MinigameSettings({super.key});
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        return Column(children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: book.tcgOn,
+            onChanged: (v) {
+              book.setTcg(on: v);
+              if (v) {
+                for (final g in book.tcgGames) {
+                  TcgBook.instance.ensure(g);
+                }
+              }
+            },
+            title: const Text('Collect cards from other card games', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Pokémon, Magic, Yu-Gi-Oh!, One Piece and more in the WishCoin shop, packs, packages and your collection. Off: VALORANT only', style: TextStyle(fontSize: 11, color: VColors.muted)),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            enabled: book.tcgOn,
+            leading: const Icon(Icons.style_outlined, color: VColors.red),
+            title: const Text('Card games', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(book.tcgOn ? '${book.tcgGames.length} of ${kTcgGames.length} games' : 'Turn on to pick games', style: const TextStyle(fontSize: 11, color: VColors.muted)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showCardGames(context),
+          ),
+        ]);
+      });
+}
 
 /// Turn other card games on or off, and pick which ones.
 Future<void> showCardGames(BuildContext context) => showModalBottomSheet<void>(
@@ -1289,8 +1318,6 @@ class _CardCollectionState extends State<CardCollection> {
         ]),
         const SizedBox(height: 6),
         Text('${kinds.firstWhere((k) => k.$1 == kind).$2}: $got of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
-        if (!book.tcgOn)
-          TextButton.icon(onPressed: () => showCardGames(context), icon: const Icon(Icons.style_outlined, size: 16), label: const Text('Collect cards from other card games too')),
         const SizedBox(height: 8),
       ]);
       final grid = CustomScrollView(slivers: [
