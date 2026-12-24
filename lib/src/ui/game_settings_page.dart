@@ -21,8 +21,10 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class GameSettingsPage extends StatefulWidget {
-  const GameSettingsPage({super.key, this.embedded = false});
+  const GameSettingsPage({super.key, this.embedded = false, this.inLibrary = false});
   final bool embedded;
+  /// 13.1.1: shown as the "On account" tab of Crosshairs.
+  final bool inLibrary;
   @override
   State<GameSettingsPage> createState() => _GameSettingsPageState();
 }
@@ -138,7 +140,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
                         Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
                           OutlinedButton.icon(onPressed: () => _load(fresh: true), icon: const Icon(Icons.refresh), label: const Text('TRY AGAIN')),
                           // 13.0: the library and editor don't need Riot's settings.
-                          FilledButton.tonalIcon(onPressed: () => openCrosshairLibrary(context), icon: const Icon(Icons.add), label: const Text('CROSSHAIR LIBRARY')),
+                          if (!widget.inLibrary) FilledButton.tonalIcon(onPressed: () => openCrosshairLibrary(context), icon: const Icon(Icons.add), label: const Text('CROSSHAIR LIBRARY')),
                         ]),
                       ]),
               ),
@@ -183,7 +185,7 @@ class _GameSettingsPageState extends State<GameSettingsPage> {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('CROSSHAIRS', style: VText.d(26, weight: FontWeight.w900)),
+              if (!widget.inLibrary) Text('CROSSHAIRS', style: VText.d(26, weight: FontWeight.w900)),
               Text(a == null ? 'No Riot account' : '${a.riotId} · the crosshairs saved on your Riot account', style: VText.b(12, color: VColors.muted)),
             ]),
           ),
