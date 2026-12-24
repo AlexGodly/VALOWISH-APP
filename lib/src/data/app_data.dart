@@ -15,7 +15,7 @@ Map<String, dynamic> blankData() => <String, dynamic>{
       'rarityPrices': <String, dynamic>{'Select': 875, 'Deluxe': 1275, 'Premium': 1775, 'Exclusive': 2175, 'Ultra': 2475},
       'history': <dynamic>[], 'notes': <String, dynamic>{}, 'tags': <String, dynamic>{}, 'acquired': <String, dynamic>{},
       'loadouts': <dynamic>[], 'goals': <dynamic>[], 'buyingPlans': <dynamic>[], 'priorityViews': <String, dynamic>{},
-      'bundleContents': <String, dynamic>{}, 'bundleEdits': <String, dynamic>{}, 'customLists': <dynamic>[], 'skinCups': <dynamic>[], 'storeDraws': <dynamic>[], 'minigames': <String, dynamic>{}, 'tierLists': <dynamic>[], 'bundleReserve': <dynamic>[], 'purchases': <dynamic>[],
+      'bundleContents': <String, dynamic>{}, 'bundleEdits': <String, dynamic>{}, 'customLists': <dynamic>[], 'skinCups': <dynamic>[], 'storeDraws': <dynamic>[], 'minigames': <String, dynamic>{}, 'cardBook': <String, dynamic>{}, 'tierLists': <dynamic>[], 'bundleReserve': <dynamic>[], 'purchases': <dynamic>[],
       'storeDecisionRules': <String, dynamic>{'skipOwned': true, 'flagWishlist': true, 'flagPriority': true, 'flagPlan': true, 'vpThreshold': 0},
       'preferences': <String, dynamic>{'density': 'comfortable', 'reducedMotion': false, 'pageSize': 18, 'view': 'grid'},
       'strategy': eng.defaultStrategy(),

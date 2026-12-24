@@ -56,7 +56,12 @@ class MiniStats {
     final isBest = score > oldBest;
     final cd = cooldownLeft(id) > 0;
     final gainXp = cd ? 0 : 10 + score * 4;
-    final gainCoins = cd ? 0 : (score * 2 + (isBest ? 10 : 0)).clamp(0, 200).toInt();
+    // 14.1: coins buy collectible cards, so runs pay more.
+    var gainCoins = cd ? 0 : (25 + score * 12 + (isBest ? 60 : 0)).clamp(0, 400).toInt();
+    final oldLevel = level;
+    final newLevel = levelFor(xp + gainXp);
+    final levelBonus = newLevel > oldLevel ? levelReward(newLevel) : 0;
+    gainCoins += levelBonus;
     g['best'] = math.max(oldBest, score);
     g['plays'] = ((g['plays'] as num?) ?? 0) + 1;
     g['right'] = ((g['right'] as num?) ?? 0) + right;
@@ -69,7 +74,7 @@ class MiniStats {
     m['coins'] = coins + gainCoins;
     if (gainCoins > 0) {
       m['coinLog'] = [
-        {'at': DateTime.now().toUtc().toIso8601String(), 'n': gainCoins, 'why': title.isEmpty ? id : title},
+        {'at': DateTime.now().toUtc().toIso8601String(), 'n': gainCoins, 'why': '${title.isEmpty ? id : title}${levelBonus > 0 ? ' + level $newLevel bonus' : ''}'},
         ...coinLog,
       ].take(80).toList();
     }
@@ -81,6 +86,67 @@ class MiniStats {
     }
     _put(m);
     return (xp: gainXp, coins: gainCoins, best: isBest, cooldown: cd);
+  }
+
+  /// Coins for reaching a level: 250 per level, up to 5,000.
+  static int levelReward(int level) => math.min(5000, 250 * level);
+
+  void _log(Map<String, dynamic> m, int n, String why) {
+    m['coinLog'] = [
+      {'at': DateTime.now().toUtc().toIso8601String(), 'n': n, 'why': why},
+      ...coinLog,
+    ].take(120).toList();
+  }
+
+  void earn(int n, String why) {
+    if (n <= 0) return;
+    final m = raw;
+    m['coins'] = coins + n;
+    m['earned'] = ((m['earned'] as num?) ?? 0) + n;
+    _log(m, n, why);
+    _put(m);
+  }
+
+  /// Spends coins; false (and nothing changes) when there aren't enough.
+  bool spend(int n, String why) {
+    if (n < 0 || coins < n) return false;
+    final m = raw;
+    m['coins'] = coins - n;
+    m['spent'] = ((m['spent'] as num?) ?? 0) + n;
+    _log(m, -n, why);
+    _put(m);
+    return true;
+  }
+
+  int get earned => (raw['earned'] as num?)?.toInt() ?? 0;
+  int get spent => (raw['spent'] as num?)?.toInt() ?? 0;
+
+  /// App use: 10 coins every 5 minutes, up to 120 a day.
+  static int _minutes = 0;
+  static const kUsageCoins = 10, kUsageCap = 120;
+  int usageToday() {
+    final u = asMap(raw['usage']);
+    return u['day'] == today() ? (u['n'] as num?)?.toInt() ?? 0 : 0;
+  }
+
+  void usageMinute() {
+    _minutes++;
+    if (_minutes % 5 != 0) return;
+    final got = usageToday();
+    if (got >= kUsageCap) return;
+    final m = raw;
+    m['usage'] = {'day': today(), 'n': got + kUsageCoins};
+    m['coins'] = coins + kUsageCoins;
+    m['earned'] = ((m['earned'] as num?) ?? 0) + kUsageCoins;
+    // Grouped into one line per day in the history.
+    final log = coinLog;
+    if (log.isNotEmpty && log.first['why'] == 'Using VALOWISH' && '${log.first['at']}'.startsWith(today())) {
+      log.first['n'] = ((log.first['n'] as num?) ?? 0) + kUsageCoins;
+      m['coinLog'] = log;
+    } else {
+      _log(m, kUsageCoins, 'Using VALOWISH');
+    }
+    _put(m);
   }
 
   /// Saves any other part (daily, quiz, taste…).

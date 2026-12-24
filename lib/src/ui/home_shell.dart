@@ -2,6 +2,8 @@ import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import '../config.dart';
+import 'dart:async' show Timer;
+import '../data/minigames.dart' show MiniStats;
 import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -173,8 +175,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
   }
 
+  /// 14.1: a few Minigames coins for using the app (counted while it's open in front).
+  Timer? _usage;
+
   @override
   void dispose() {
+    _usage?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     StorePrefs.instance.removeListener(_syncWatch);
     _watch?.stop();
@@ -190,6 +196,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     StorePrefs.instance.addListener(_syncWatch);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
     shellGo.addListener(_shellGo);
+    _usage = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (!mounted || !_fg) return;
+      try {
+        MiniStats(AppScope.of(context).data).usageMinute();
+      } catch (_) {}
+    });
     AppNotifications.tapped.addListener(_tapped);
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     // 13.0: a World Cup link (…/app/?cup=…) opens it.
