@@ -376,7 +376,7 @@ class CardBook {
     m['cards'] = cs;
     _put(m);
     final got = sellPrice(d, it) * k;
-    stats.earn(got, 'Sold ${k == 1 ? 'a duplicate' : '$k duplicates'} of ${it.name}', xp: false);
+    stats.earn(got, 'Sold ${k == 1 ? 'a duplicate' : '$k duplicates'} of ${it.name}');
     return got;
   }
 
@@ -394,7 +394,7 @@ class CardBook {
     if (n == 0) return 0;
     m['cards'] = cs;
     _put(m);
-    stats.earn(total, 'Sold $n duplicate${n == 1 ? '' : 's'}', xp: false);
+    stats.earn(total, 'Sold $n duplicate${n == 1 ? '' : 's'}');
     return total;
   }
 
@@ -420,7 +420,7 @@ class CardBook {
     final m = raw;
     m['checkIn'] = {'day': dayKey(), 'n': c.day};
     _put(m);
-    stats.earn(c.reward, 'Daily check-in, day ${c.day}');
+    stats.earn(c.reward, 'Daily check-in, day ${c.day}', xp: 20 + 5 * (math.min(c.day, 14) - 1));
     return c.reward;
   }
 
@@ -473,11 +473,12 @@ class CardBook {
   ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start})> found) {
     final have = claimedMatches.toSet();
     var left = kMatchesPerDay - matchesClaimedToday;
-    var total = 0, n = 0, bonus = 0, streak = winStreak;
+    var total = 0, n = 0, bonus = 0, wins = 0, streak = winStreak;
     final ids = <String>[];
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
       if (have.contains(f.id) || left <= 0) continue;
       streak = f.won ? streak + 1 : 0;
+      if (f.won) wins++;
       final b = f.won ? streakBonus(streak) : 0;
       bonus += b;
       total += kMatchCoins + (f.won ? kWinCoins : 0) + f.kills * kKillCoins + b;
@@ -492,7 +493,7 @@ class CardBook {
     m['winStreak'] = streak;
     m['bestWinStreak'] = math.max((m['bestWinStreak'] as num?)?.toInt() ?? 0, streak);
     _put(m);
-    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}');
+    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}', xp: n * 30 + wins * 20);
     return (coins: total, bonus: bonus, streak: streak);
   }
 
@@ -522,7 +523,7 @@ class CardBook {
     m['missionsPaid'] = [...fresh, ..._list('missionsPaid')].take(300).toList();
     _put(m);
     final c = fresh.length * kMissionCoins;
-    stats.earn(c, '${fresh.length} VALORANT weekly mission${fresh.length == 1 ? '' : 's'}');
+    stats.earn(c, '${fresh.length} VALORANT weekly mission${fresh.length == 1 ? '' : 's'}', xp: fresh.length * 50);
     return (coins: c, n: fresh.length);
   }
 
@@ -541,7 +542,7 @@ class CardBook {
     _put(m);
     if (tiers == 0) return (coins: 0, n: 0);
     final c = tiers * kTierCoins;
-    stats.earn(c, '$tiers battle pass tier${tiers == 1 ? '' : 's'}');
+    stats.earn(c, '$tiers battle pass tier${tiers == 1 ? '' : 's'}', xp: tiers * 15);
     return (coins: c, n: tiers);
   }
 
@@ -552,7 +553,7 @@ class CardBook {
     final m = raw;
     m['storeChecks'] = [key, ...done].take(60).toList();
     _put(m);
-    stats.earn(n, why);
+    stats.earn(n, why, xp: 10);
     return n;
   }
 

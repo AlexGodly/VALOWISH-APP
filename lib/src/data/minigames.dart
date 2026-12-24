@@ -98,16 +98,16 @@ class MiniStats {
     ].take(120).toList();
   }
 
-  /// Adds WishCoins. Earning also gives the same amount of XP (14.1.2), so
-  /// every way to earn levels you up; selling duplicates passes xp: false.
-  void earn(int n, String why, {bool xp = true}) {
+  /// Adds WishCoins, and [xp] XP: every way to earn WishCoins also gives XP
+  /// of its own (14.1.2). Reaching a new level adds its WishCoin bonus.
+  void earn(int n, String why, {int xp = 0}) {
     if (n <= 0) return;
     final m = raw;
     var add = n;
     var note = why;
-    if (xp) {
-      final before = levelFor(this.xp), after = levelFor(this.xp + n);
-      m['xp'] = this.xp + n;
+    if (xp > 0) {
+      final before = levelFor(this.xp), after = levelFor(this.xp + xp);
+      m['xp'] = this.xp + xp;
       if (after > before) {
         final bonus = levelReward(after);
         add += bonus;
@@ -136,7 +136,7 @@ class MiniStats {
 
   /// App use: 2 coins every 5 minutes, up to 24 a day.
   static int _minutes = 0;
-  static const kUsageCoins = 2, kUsageCap = 24;
+  static const kUsageCoins = 2, kUsageCap = 24, kUsageXp = 5;
   int usageToday() {
     final u = asMap(raw['usage']);
     return u['day'] == today() ? (u['n'] as num?)?.toInt() ?? 0 : 0;
@@ -149,7 +149,7 @@ class MiniStats {
     if (got >= kUsageCap) return;
     final m = raw;
     m['usage'] = {'day': today(), 'n': got + kUsageCoins};
-    m['xp'] = xp + kUsageCoins;
+    m['xp'] = xp + kUsageXp;
     m['coins'] = coins + kUsageCoins;
     m['earned'] = ((m['earned'] as num?) ?? 0) + kUsageCoins;
     // Grouped into one line per day in the history.

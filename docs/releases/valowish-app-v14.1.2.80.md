@@ -18,7 +18,7 @@
 - A skin now takes a few days of playing, so every card feels earned.
 
 ## XP
-- XP now comes from every way you earn WishCoins, not only minigame runs: each WishCoin earned gives 1 XP (selling duplicates gives none).
+- XP now also comes from the other ways to earn WishCoins, with its own amounts: daily check-in 20 (+5 a day in a row), VALORANT matches 30 (+20 for a win), weekly missions 50, battle pass tiers 15, store checks 10, the weekly theme 100, using VALOWISH 5 every 5 minutes. Minigame runs give XP as before.
 
 ## Minigames and Discover
 - The weekly loadout challenge was removed.

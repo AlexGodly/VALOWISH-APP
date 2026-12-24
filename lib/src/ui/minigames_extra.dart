@@ -983,7 +983,7 @@ class WeeklyCards extends StatelessWidget {
                 style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black),
                 onPressed: () {
                   stats.putPart('weekly', {'claimed': wk});
-                  stats.earn(kWeeklyReward, 'Weekly theme: ${theme.$1}');
+                  stats.earn(kWeeklyReward, 'Weekly theme: ${theme.$1}', xp: 100);
                   toast(context, '+${wishCoins(kWeeklyReward)}');
                 },
                 child: Row(mainAxisSize: MainAxisSize.min, children: [const WishCoin(size: 16), const SizedBox(width: 4), Text('+$kWeeklyReward')]),
