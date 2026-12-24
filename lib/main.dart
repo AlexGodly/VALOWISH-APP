@@ -12,6 +12,7 @@ import 'src/platform/discord_mobile.dart';
 import 'src/riot/riot_profile.dart' show ProfileApi;
 import 'src/riot/riot_client.dart' show riotLocalHint;
 import 'src/data/json_util.dart';
+import 'src/data/perf.dart';
 import 'src/data/shop_history.dart';
 import 'src/data/live_board.dart';
 import 'src/platform/chat_watch.dart';
@@ -111,9 +112,9 @@ Future<void> main() async {
   // Decoded artwork stays in memory; keep that bounded on phones with little RAM.
   // 13.1.2: the Windows app can use the Riot Client's session for game settings.
   if (!kIsWeb && Platform.isWindows) riotLocalHint = true;
-  PaintingBinding.instance.imageCache
-    ..maximumSizeBytes = 48 << 20
-    ..maximumSize = 200;
+  // 16.0: sized by the performance mode (Settings › Performance).
+  applyPerf();
+  StorePrefs.instance.addListener(applyPerf);
   step(0.08, 'Loading your lists');
   final data = AppData();
   await data.load();
@@ -604,19 +605,36 @@ class ValowishApp extends StatelessWidget {
       riot: riot,
       updater: updater,
       content: content,
-      child: MaterialApp(
+      child: ValueListenableBuilder<String>(valueListenable: perfModeNotifier, builder: (context, mode, _) => MaterialApp(
         title: 'VALOWISH',
         navigatorKey: appNavigatorKey,
         navigatorObservers: [CrashRouteObserver()],
         scaffoldMessengerKey: appMessengerKey,
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
+        theme: mode == 'potato' ? _potatoTheme : _theme,
         // Swipe lists with the mouse too (bundle contents, carousels…).
         scrollBehavior: const MaterialScrollBehavior().copyWith(dragDevices: PointerDeviceKind.values.toSet()),
         // Settings → Interface → GUI scale, like Minecraft's.
-        builder: (context, child) => UiScale(child: child ?? const SizedBox()),
+        builder: (context, child) {
+          final c = UiScale(child: child ?? const SizedBox());
+          // 16.0 potato mode: no decorative animations.
+          return mode == 'potato' ? MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: c) : c;
+        },
         home: const HomeShell(),
-      ),
+      )),
     );
   }
+}
+
+final ThemeData _theme = buildTheme();
+
+/// Potato mode: pages switch without sliding or fading.
+final ThemeData _potatoTheme = _theme.copyWith(
+  pageTransitionsTheme: PageTransitionsTheme(builders: {for (final p in TargetPlatform.values) p: const _NoTransition()}),
+);
+
+class _NoTransition extends PageTransitionsBuilder {
+  const _NoTransition();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) => child;
 }

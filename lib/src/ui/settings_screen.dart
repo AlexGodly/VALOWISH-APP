@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../data/perf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -526,6 +528,31 @@ class SettingsScreen extends StatelessWidget {
               ]),
             ]),
             page([
+              SettingsSection(id: 'performance', title: 'PERFORMANCE', icon: Icons.speed, initiallyOpen: true, children: [
+                ListenableBuilder(
+                  listenable: StorePrefs.instance,
+                  builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('PERFORMANCE MODE', style: VText.m(10, color: VColors.text)),
+                    const Muted('How much of your device VALOWISH may use.', size: 11),
+                    const SizedBox(height: 4),
+                    for (final o in const [
+                      ('auto', 'Auto', 'Balanced and optimized for this device. Recommended.'),
+                      ('potato', 'Potato PC', 'For old laptops, PCs and phones: the least memory and CPU, lighter pictures, no decorative animations or page transitions. Smooth on anything.'),
+                      ('nasa', 'NASA PC', 'For powerful devices: keeps many more pictures in memory and loads sharper art, so scrolling back is instant. Uses much more memory.'),
+                    ])
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        value: o.$1,
+                        groupValue: perfMode(),
+                        onChanged: (v) => StorePrefs.instance.put('perf.mode', v!),
+                        title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(o.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                      ),
+                    const Muted('Applies right away. Minigames can be turned off below to use even less.', size: 10),
+                  ])),
+                ),
+              ]),
               SettingsSection(id: 'interface', title: 'INTERFACE', icon: Icons.aspect_ratio, initiallyOpen: true, children: [
                   ListenableBuilder(
                     listenable: StorePrefs.instance,

@@ -8,6 +8,7 @@ import '../data/minigames.dart' show MiniStats;
 import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../data/perf.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../platform/background_service.dart';
@@ -198,7 +199,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
     shellGo.addListener(_shellGo);
     _usage = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (!mounted || !_fg) return;
+      if (!mounted || !_fg || !minigamesOn()) return;
       try {
         MiniStats(AppScope.of(context).data).usageMinute();
       } catch (_) {}

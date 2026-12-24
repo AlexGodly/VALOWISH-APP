@@ -5,6 +5,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../data/perf.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 
@@ -152,7 +154,12 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
           if (_idle.isAnimating) _idle.stop();
           return afterglow(widget.item, widget.child, revealed: true);
         }
-        if (!_idle.isAnimating) _idle.repeat();
+        // 16.0: no idle loop in potato mode.
+        if (liteEffects) {
+          if (_idle.isAnimating) _idle.stop();
+        } else if (!_idle.isAnimating) {
+          _idle.repeat();
+        }
         final tier = p.on('reveal.hideTier') ? null : widget.item.editionInfo;
         final glow = cardTheme(widget.item, night: widget.night, hideTier: tier == null);
         final q = widget.queue;

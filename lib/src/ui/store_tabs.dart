@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../data/perf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/catalog.dart';
@@ -157,7 +158,7 @@ class _StoreTabsState extends State<StoreTabs> {
           'accessories' => store.accessories.isEmpty ? ('', 0, '') : ('${a.puuid}:acc:${store.accessories.map((o) => o.item).join().hashCode}', CardBook.kAccessoryCheckCoins, 'Checked the accessory store'),
           _ => ('${a.puuid}:daily:$day', CardBook.kStoreCheckCoins, 'Checked the daily store'),
         };
-        if (n > 0) {
+        if (n > 0 && minigamesOn()) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted) return;
             final got = CardBook(s.data).payStoreCheck(key, n, why);
