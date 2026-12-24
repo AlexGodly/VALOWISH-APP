@@ -8,7 +8,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/crosshair.dart';
 import '../data/crosshair_library.dart';
-import 'crosshair_apply.dart';
 import 'crosshair_view.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -272,34 +271,30 @@ class _CrosshairEditorState extends State<CrosshairEditor> {
             ),
           ]),
         ]),
-        if (AppScope.of(context).riot.accounts.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Material(
-              color: VColors.panel,
-              shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                onTap: () => applyCrosshair(context, name, x),
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: VColors.red.withValues(alpha: 0.18), shape: BoxShape.circle),
-                  child: const Icon(Icons.tune, color: VColors.red, size: 20),
-                ),
-                title: Text('Apply to my account', style: VText.b(15, weight: FontWeight.w800)),
-                subtitle: const Text('Puts it in the game and uses it. Your settings are backed up first.'),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: VColors.gold.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
-                    child: Text('BETA', style: VText.m(9, color: VColors.gold)),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ]),
+        // 13.1.3: no Riot account needed: copy the code and import it in VALORANT.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Material(
+            color: VColors.panel,
+            shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: x.code));
+                toast(context, 'Code copied. In VALORANT: Settings › Crosshair › Import Profile Code.');
+              },
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: VColors.red.withValues(alpha: 0.18), shape: BoxShape.circle),
+                child: const Icon(Icons.copy, color: VColors.red, size: 20),
               ),
+              title: Text('Copy code for VALORANT', style: VText.b(15, weight: FontWeight.w800)),
+              subtitle: const Text('Then in the game: Settings › Crosshair › Import Profile Code, and paste it.'),
+              trailing: const Icon(Icons.chevron_right),
             ),
           ),
+        ),
         _group('Options', [
           _switch('Use advanced options', 'Separate ADS and sniper crosshairs', x.advanced, (v) => _edit(() => x.advanced = v)),
           _switch('Show spectated player\'s crosshair', null, x.showSpectated, (v) => _edit(() => x.showSpectated = v)),
