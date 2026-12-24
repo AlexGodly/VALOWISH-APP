@@ -248,8 +248,8 @@ class MinigamesScreen extends StatelessWidget {
       final ci = book.checkIn;
       final plays = kMiniGames.fold<num>(0, (n, g) => n + ((st.game(g.id)['plays'] as num?) ?? 0));
       var totalCards = 0;
-      for (final k in kCardKinds) {
-        totalCards += s.catalog.kind(k.$1).where(collectible).length;
+      for (final k in book.kinds) {
+        totalCards += kindCount(s, k.$1);
       }
 
       Widget section(String name, String sub, Color c) {

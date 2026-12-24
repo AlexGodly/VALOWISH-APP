@@ -13,6 +13,8 @@ import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/minigames.dart';
 import '../data/store_prefs.dart';
+import '../data/tcg_book.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../engine/engine.dart' show fmt, uid;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
@@ -25,12 +27,33 @@ import 'wishcoin.dart';
 import 'widgets.dart';
 
 void ensureCardData(AppScope s) {
+  for (final g in CardBook(s.data).activeGames) {
+    TcgBook.instance.ensure(g);
+  }
   for (final k in kCardKinds) {
     s.catalog.ensure(k.$1);
   }
 }
 
-Color cardColor(Item it) => switch (it.kind) {
+/// Every card of one kind: a VALORANT kind from the catalog, or a card game.
+List<Item> kindItems(AppScope s, String kind) => kind.startsWith('tcg:')
+    ? (TcgBook.instance.games[kind.substring(4)]?.all ?? const [])
+    : s.catalog.kind(kind).where(collectible).toList();
+
+/// How many cards a kind has, without building them.
+int kindCount(AppScope s, String kind) => kind.startsWith('tcg:') ? (TcgBook.instance.games[kind.substring(4)]?.length ?? 0) : kindItems(s, kind).length;
+
+/// A card picture from the web; card game art also gets an image proxy on the
+/// website (some card image servers don't allow other sites to load them).
+Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center}) => webImage(
+      url,
+      fit: fit,
+      alignment: alignment,
+      filterQuality: FilterQuality.high,
+      fallbacks: kIsWeb && url.contains('tcgplayer') ? ['https://images.weserv.nl/?url=${Uri.encodeComponent(url.replaceFirst('https://', ''))}'] : const [],
+    );
+
+Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.substring(4))?.color ?? 0xFF888888) : switch (it.kind) {
       'skins' => itemColor(it),
       'buddies' => VColors.amber,
       'playercards' => VColors.violet,
@@ -57,7 +80,9 @@ class CoinAmount extends StatelessWidget {
 
 /// A collectible card: rarity frame, art, name, how many you have.
 class CollectCard extends StatelessWidget {
-  const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag});
+  const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag, this.big = false});
+  /// Shown big (store slots, details): card games use their full-size picture.
+  final bool big;
   final Item item;
   final int count;
   final bool locked;
@@ -84,16 +109,19 @@ class CollectCard extends StatelessWidget {
                 : Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 4), child: webImage(item.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high));
     // Player cards fill the whole card with their tall art, sharp, with the
     // rarity and name over it.
-    if (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty)) {
+    final tcg = item.kind.startsWith('tcg:');
+    if (tcg || (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty))) {
+      // Card games: the light picture in grids, the full one when big.
+      final pic = tcg ? (big ? item.icon : (item.small.isNotEmpty ? item.small : item.icon)) : (item.icon.isNotEmpty ? item.icon : item.small);
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
         clipBehavior: Clip.antiAlias,
         color: VColors.panel,
         child: Stack(fit: StackFit.expand, children: [
           if (locked)
-            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: webImage(item.icon.isNotEmpty ? item.icon : item.small, fit: BoxFit.cover, alignment: Alignment.topCenter, filterQuality: FilterQuality.high)))
+            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: cardPic(pic, fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter)))
           else
-            webImage(item.icon.isNotEmpty ? item.icon : item.small, fit: BoxFit.cover, alignment: Alignment.topCenter, filterQuality: FilterQuality.high),
+            cardPic(pic, fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter),
           if (locked) const Center(child: Icon(Icons.lock_outline, color: VColors.muted, size: 22)),
           Positioned(
             left: 0,
@@ -229,13 +257,14 @@ class _CardShopScreenState extends State<CardShopScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Live(builder: (context, s) {
+    return ListenableBuilder(listenable: TcgBook.instance, builder: (context, _) => Live(builder: (context, s) {
       ensureCardData(s);
       final book = CardBook(s.data);
       return Scaffold(
         appBar: AppBar(
           title: const Text('WISHCOIN SHOP'),
           actions: [
+            IconButton(tooltip: 'Other card games', onPressed: () => showCardGames(context), icon: Icon(Icons.style_outlined, color: book.tcgOn ? VColors.violet : null)),
             Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17))),
           ],
         ),
@@ -269,7 +298,7 @@ class _CardShopScreenState extends State<CardShopScreen> {
           ),
         ]),
       );
-    });
+    }));
   }
 }
 
@@ -287,16 +316,17 @@ Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {Stri
   }
 }
 
-Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false}) {
-  final it = s.catalog.item(id);
+Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false}) {
+  final it = cardItem(s.catalog, id);
   final full = cardPrice(s.data, it);
   final price = off > 0 ? (full * (100 - off) / 100).round() : full;
   final bought = (night ? book.boughtNight : book.boughtToday).contains(id);
   final have = book.count(id);
   final face = CollectCard(
     item: it,
+    big: big || it.kind.startsWith('tcg:'),
     count: book.count(id),
-    onTap: it.kind == 'skins' ? () => openSkin(context, it.id) : null,
+    onTap: it.kind == 'skins' ? () => openSkin(context, it.id) : it.kind.startsWith('tcg:') ? () => showCardDetail(context, it) : null,
     tag: Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         margin: const EdgeInsets.only(left: 4),
@@ -382,11 +412,156 @@ class _StoreTab extends StatelessWidget {
           group('WEAPON SKINS', 'Priced like their VP price', st.skins, 'coin:$day:skins', VColors.red),
           const SizedBox(height: 22),
           group('ACCESSORIES', 'Cheaper than any weapon skin', st.accessories, 'coin:$day:acc', VColors.gold),
+          if (book.tcgOn) ...[
+            const SizedBox(height: 22),
+            _anyGroup(context, s, book, day),
+          ] else ...[
+            const SizedBox(height: 18),
+            OutlinedButton.icon(onPressed: () => showCardGames(context), icon: const Icon(Icons.style_outlined), label: const Text('COLLECT CARDS FROM OTHER CARD GAMES TOO')),
+          ],
         ]);
       },
     );
   }
 }
+
+/// The 4 big "any card" slots: any VALORANT cosmetic or a card from your games.
+Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
+  final ids = book.anySlots(s.catalog);
+  final waiting = book.activeGames.where((g) => !TcgBook.instance.loaded(g)).toList();
+  final scope = 'coin:$day:any';
+  final keys = [for (var i = 0; i < ids.length; i++) '$i'];
+  final sp = StorePrefs.instance;
+  final shown = keys.where((k) => sp.isRevealed(scope, k)).length;
+  final w = MediaQuery.sizeOf(context).width;
+  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('ANY CARD', style: VText.d(22, weight: FontWeight.w900)),
+        Text('4 big slots: VALORANT or your card games', style: VText.b(12, color: VColors.muted)),
+      ])),
+      IconButton(tooltip: 'Card games', onPressed: () => showCardGames(context), icon: const Icon(Icons.tune)),
+      if (ids.isNotEmpty && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
+    ]),
+    const SizedBox(height: 8),
+    if (ids.length < 4)
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: 10),
+          Expanded(child: Muted(waiting.isEmpty ? 'Stocking the slots…' : 'Loading ${waiting.length} card game${waiting.length == 1 ? '' : 's'}…')),
+        ]),
+      )
+    else ...[
+      RevealProgress(scope: scope, keys: keys, color: VColors.violet),
+      const SizedBox(height: 10),
+      GridView.count(
+        crossAxisCount: w >= 900 ? 4 : 2,
+        shrinkWrap: true,
+        clipBehavior: Clip.none,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 0.6,
+        children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i], big: true)],
+      ),
+    ],
+  ]);
+}
+
+/// A card game card, big, with its game, set, rarity and number.
+Future<void> showCardDetail(BuildContext context, Item it) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: VColors.bg,
+      builder: (c) => Live(builder: (c, s) {
+        final n = CardBook(s.data).count(it.id);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Center(child: SizedBox(width: 250, height: 350, child: CollectCard(item: it, count: n, big: true))),
+              const SizedBox(height: 12),
+              Text(it.name, textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),
+              Text([tcgGame(tcgGameOf(it.id))?.name ?? '', it.theme, cardRarity(it), if (it.weapon.isNotEmpty) '#${it.weapon}'].where((x) => x.isNotEmpty).join(' · '), textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted)),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Store price ', style: VText.b(13, color: VColors.muted)), CoinAmount(cardPrice(s.data, it), size: 14)]),
+              const SizedBox(height: 4),
+              Center(child: Text(n == 0 ? 'Not in your collection yet' : 'You have $n', style: VText.b(13))),
+            ]),
+          ),
+        );
+      }),
+    );
+
+/// Turn other card games on or off, and pick which ones.
+Future<void> showCardGames(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: VColors.bg,
+      builder: (c) => FractionallySizedBox(
+        heightFactor: 0.88,
+        child: Live(builder: (c, s) {
+          final book = CardBook(s.data);
+          final picked = book.tcgGames.toSet();
+          return ListenableBuilder(
+            listenable: TcgBook.instance,
+            builder: (c, _) => ListView(padding: const EdgeInsets.all(16), children: [
+              Text('OTHER CARD GAMES', style: VText.d(24, weight: FontWeight.w900)),
+              const Muted('Off: you collect VALORANT cosmetics only, like before. On: the store\'s 4 big slots, the Night Market, packs and packages also bring cards from the games you pick, and your collection tracks them too.', size: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: book.tcgOn,
+                onChanged: (v) {
+                  book.setTcg(on: v);
+                  if (v) {
+                    for (final g in book.tcgGames) {
+                      TcgBook.instance.ensure(g);
+                    }
+                  }
+                },
+                title: Text('Collect cards from other card games', style: VText.b(15, weight: FontWeight.w800)),
+              ),
+              if (book.tcgOn) ...[
+                Row(children: [
+                  Text('GAMES · ${picked.length} OF ${kTcgGames.length}', style: VText.m(10)),
+                  const Spacer(),
+                  TextButton(onPressed: () => book.setTcg(games: [for (final g in kTcgGames) g.id]), child: const Text('ALL')),
+                  TextButton(onPressed: () => book.setTcg(games: [kTcgGames.first.id]), child: const Text('ONLY ONE')),
+                ]),
+                for (final g in kTcgGames)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: picked.contains(g.id),
+                    onChanged: (v) {
+                      final next = {...picked};
+                      v == true ? next.add(g.id) : next.remove(g.id);
+                      if (next.isEmpty) return;
+                      book.setTcg(games: [for (final x in kTcgGames) if (next.contains(x.id)) x.id]);
+                      if (v == true) TcgBook.instance.ensure(g.id);
+                    },
+                    secondary: Container(width: 14, height: 14, decoration: BoxDecoration(color: Color(g.color), shape: BoxShape.circle)),
+                    title: Text(g.name),
+                    subtitle: Text(
+                      TcgBook.instance.loading(g.id)
+                          ? 'Loading…'
+                          : TcgBook.instance.failed.contains(g.id)
+                              ? 'Couldn\'t load right now'
+                              : TcgBook.instance.loaded(g.id)
+                                  ? '${fmt(TcgBook.instance.games[g.id]!.length)} cards · ${TcgBook.instance.games[g.id]!.sets.length} sets'
+                                  : 'Loads when picked',
+                      style: VText.m(9),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                const Muted('Card lists come from public card databases (TCGplayer\'s catalog through tcgcsv.com, and Riot\'s Data Dragon for Legends of Runeterra), updated every week. Card art belongs to its publishers. Like everything in Minigames, cards are just for fun and have no value.', size: 11),
+              ],
+            ]),
+          );
+        }),
+      ),
+    );
 
 class _NightTab extends StatelessWidget {
   const _NightTab({required this.book});
@@ -406,7 +581,7 @@ class _NightTab extends StatelessWidget {
         final shown = keys.where((k) => sp.isRevealed(scope, k)).length;
         var full = 0, pay = 0;
         for (var i = 0; i < 6; i++) {
-          final p = cardPrice(s.data, s.catalog.item(nm.items[i]));
+          final p = cardPrice(s.data, cardItem(s.catalog, nm.items[i]));
           full += p;
           pay += (p * (100 - nm.off[i]) / 100).round();
         }
@@ -462,7 +637,7 @@ class _PacksTab extends StatelessWidget {
         mainAxisSpacing: 10,
         childAspectRatio: 0.72,
         children: [
-          for (final p in kPacks)
+          for (final p in kPacks.where((p) => p.tcg == 0 || book.tcgOn))
             Builder(builder: (context) {
               final c = colors[p.id] ?? VColors.red;
               return Material(
@@ -523,7 +698,7 @@ class _PacksTab extends StatelessWidget {
     if (!ok || !context.mounted) return;
     final before = book.cards;
     final got = book.openPack(s.catalog, p);
-    if (got == null) return toast(context, 'Still loading the cards, try again in a moment');
+    if (got == null) return toast(context, p.tcg > 0 && book.readyGames.isEmpty ? 'Your card games are still loading, try again in a moment' : 'Still loading the cards, try again in a moment');
     final fresh = <String>{};
     final seen = <String>{};
     for (final id in got) {
@@ -565,7 +740,7 @@ class _PackagesTab extends StatelessWidget {
         ),
       for (final p in live)
         Builder(builder: (context) {
-          final items = packageItems(s.catalog, p.id);
+          final items = packageItems(s.catalog, p.id, games: book.readyGames);
           final have = book.cards;
           final got = items.where(have.containsKey).length;
           return Padding(
@@ -599,7 +774,7 @@ class _PackagesTab extends StatelessWidget {
                     crossAxisSpacing: 6,
                     mainAxisSpacing: 6,
                     childAspectRatio: 0.72,
-                    children: [for (final id in items) CollectCard(item: s.catalog.item(id), count: have[id] ?? 0, locked: !have.containsKey(id))],
+                    children: [for (final id in items) CollectCard(item: cardItem(s.catalog, id), count: have[id] ?? 0, locked: !have.containsKey(id))],
                   ),
                 const SizedBox(height: 12),
                 Row(children: [
@@ -635,7 +810,7 @@ class _PackagesTab extends StatelessWidget {
     final before = book.cards;
     final got = book.openPackage(s.catalog, p, n);
     if (got == null) return toast(context, 'Still loading the package, try again in a moment');
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackageSpinScreen(name: p.name, items: packageItems(s.catalog, p.id), won: got, before: before, paid: price)));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackageSpinScreen(name: p.name, items: packageItems(s.catalog, p.id, games: book.readyGames), won: got, before: before, paid: price)));
   }
 }
 
@@ -703,7 +878,7 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
     var value = 0, fresh = 0;
     final seen = <String>{};
     for (final id in widget.won) {
-      value += cardPrice(s.data, s.catalog.item(id));
+      value += cardPrice(s.data, cardItem(s.catalog, id));
       if (!have.containsKey(id) && seen.add(id)) fresh++;
     }
     return Scaffold(
@@ -734,7 +909,7 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
               children: [
                 for (var i = 0; i < widget.items.length; i++)
                   Builder(builder: (context) {
-                    final it = s.catalog.item(widget.items[i]);
+                    final it = cardItem(s.catalog, widget.items[i]);
                     final hot = i == cur && spinning;
                     final won = landed.contains(i);
                     final c = cardColor(it);
@@ -777,7 +952,7 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
                 width: 130,
                 height: 190,
                 child: CollectCard(
-                  item: s.catalog.item(widget.won[i]),
+                  item: cardItem(s.catalog, widget.won[i]),
                   count: CardBook(s.data).count(widget.won[i]),
                   tag: Container(
                     margin: const EdgeInsets.only(left: 4),
@@ -858,7 +1033,7 @@ class _PackBodyState extends State<_PackBody> {
           final shown = widget.keys.where((k) => sp.isRevealed(widget.scope, k)).length;
           var value = 0;
           for (final id in widget.ids) {
-            value += cardPrice(s.data, s.catalog.item(id));
+            value += cardPrice(s.data, cardItem(s.catalog, id));
           }
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
@@ -876,11 +1051,11 @@ class _PackBodyState extends State<_PackBody> {
                   child: RevealCard(
                     scope: widget.scope,
                     cardKey: '$i',
-                    item: s.catalog.item(widget.ids[i]),
+                    item: cardItem(s.catalog, widget.ids[i]),
                     minHeight: 0,
                     queue: widget.keys,
                     child: CollectCard(
-                      item: s.catalog.item(widget.ids[i]),
+                      item: cardItem(s.catalog, widget.ids[i]),
                       count: book.count(widget.ids[i]),
                       tag: Container(
                         margin: const EdgeInsets.only(left: 4),
@@ -888,7 +1063,7 @@ class _PackBodyState extends State<_PackBody> {
                         color: widget.fresh.contains('$i') ? VColors.green : VColors.line,
                         child: Text(widget.fresh.contains('$i') ? 'NEW' : 'DUPLICATE', style: VText.b(9, weight: FontWeight.w900, color: widget.fresh.contains('$i') ? Colors.black : VColors.text)),
                       ),
-                      footer: Padding(padding: const EdgeInsets.only(bottom: 8), child: Center(child: CoinAmount(cardPrice(s.data, s.catalog.item(widget.ids[i])), size: 12))),
+                      footer: Padding(padding: const EdgeInsets.only(bottom: 8), child: Center(child: CoinAmount(cardPrice(s.data, cardItem(s.catalog, widget.ids[i])), size: 12))),
                     ),
                   ),
                 ),
@@ -916,48 +1091,69 @@ class CardCollection extends StatefulWidget {
 }
 
 class _CardCollectionState extends State<CardCollection> {
-  String kind = 'skins', show = 'all', q = '', weapon = '', edition = '';
+  String kind = 'skins', show = 'all', q = '', weapon = '', edition = '', setF = '', rarityF = '';
   String sort = 'rarity';
+  // The filtered, sorted list, kept until a filter or the collection changes
+  // (big card games have tens of thousands of cards).
+  String _memoKey = '';
+  List<Item> _memo = const [];
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(listenable: TcgBook.instance, builder: (context, _) => _build(context));
+  }
+
+  Widget _build(BuildContext context) {
     return Live(builder: (context, s) {
       ensureCardData(s);
       final book = CardBook(s.data);
       final have = book.cards;
-      final all = s.catalog.kind(kind).where(collectible).toList();
+      final kinds = book.kinds;
+      if (!kinds.any((k) => k.$1 == kind)) kind = 'skins';
+      final tcg = kind.startsWith('tcg:');
+      final game = tcg ? TcgBook.instance.games[kind.substring(4)] : null;
+      final all = kindItems(s, kind);
       final weapons = kind == 'skins' ? ({for (final x in all) x.weapon}.toList()..sort()) : <String>[];
-      var l = all.where((x) {
+      final memoKey = '$kind|$show|$q|$weapon|$edition|$setF|$rarityF|$sort|${have.length}|${book.duplicates}|${all.length}';
+      final cached = memoKey == _memoKey ? _memo : null;
+      var l = cached ?? all.where((x) {
         final n = have[x.id] ?? 0;
         if (show == 'collected' && n == 0) return false;
         if (show == 'missing' && n > 0) return false;
         if (show == 'duplicates' && n < 2) return false;
-        if (weapon.isNotEmpty && x.weapon != weapon) return false;
-        if (edition.isNotEmpty && x.edition != edition) return false;
+        if (!tcg && weapon.isNotEmpty && x.weapon != weapon) return false;
+        if (!tcg && edition.isNotEmpty && x.edition != edition) return false;
+        if (tcg && setF.isNotEmpty && x.theme != setF) return false;
+        if (tcg && rarityF.isNotEmpty && x.tierName != rarityF) return false;
         if (q.isNotEmpty && !x.name.toLowerCase().contains(q.toLowerCase())) return false;
         return true;
       }).toList();
-      int rank(Item x) => x.editionInfo?.rank ?? -1;
-      l.sort((a, b) => switch (sort) {
-            'name' => a.name.compareTo(b.name),
-            'price' => cardPrice(s.data, b).compareTo(cardPrice(s.data, a)),
-            'newest' => book.firstGot(b.id).compareTo(book.firstGot(a.id)),
-            _ => ((have[b.id] ?? 0) > 0 ? 1 : 0).compareTo((have[a.id] ?? 0) > 0 ? 1 : 0) != 0
-                ? ((have[b.id] ?? 0) > 0 ? 1 : 0).compareTo((have[a.id] ?? 0) > 0 ? 1 : 0)
-                : rank(b) != rank(a)
-                    ? rank(b).compareTo(rank(a))
-                    : a.name.compareTo(b.name),
-          });
-      final got = all.where((x) => (have[x.id] ?? 0) > 0).length;
+      int rank(Item x) => tcg ? TcgBook.instance.tier(x.id) : x.editionInfo?.rank ?? -1;
+      if (cached == null) {
+        l.sort((a, b) => switch (sort) {
+              'name' => a.name.compareTo(b.name),
+              'price' => cardPrice(s.data, b).compareTo(cardPrice(s.data, a)),
+              'newest' => book.firstGot(b.id).compareTo(book.firstGot(a.id)),
+              _ => ((have[b.id] ?? 0) > 0 ? 1 : 0).compareTo((have[a.id] ?? 0) > 0 ? 1 : 0) != 0
+                  ? ((have[b.id] ?? 0) > 0 ? 1 : 0).compareTo((have[a.id] ?? 0) > 0 ? 1 : 0)
+                  : rank(b) != rank(a)
+                      ? rank(b).compareTo(rank(a))
+                      : a.name.compareTo(b.name),
+            });
+      }
+      if (cached == null) {
+        _memoKey = memoKey;
+        _memo = l;
+      }
+      final got = tcg ? have.keys.where((id) => id.startsWith('$kind:')).length : all.where((x) => (have[x.id] ?? 0) > 0).length;
       var totalAll = 0, gotAll = 0;
-      for (final k in kCardKinds) {
-        final items = s.catalog.kind(k.$1).where(collectible);
-        totalAll += items.length;
-        gotAll += items.where((x) => (have[x.id] ?? 0) > 0).length;
+      for (final k in kinds) {
+        totalAll += kindCount(s, k.$1);
+        gotAll += k.$1.startsWith('tcg:') ? have.keys.where((id) => id.startsWith('${k.$1}:')).length : kindItems(s, k.$1).where((x) => (have[x.id] ?? 0) > 0).length;
       }
       var dupValue = 0;
       for (final e in have.entries) {
-        if (e.value > 1) dupValue += sellPrice(s.data, s.catalog.item(e.key)) * (e.value - 1);
+        if (e.value > 1) dupValue += sellPrice(s.data, cardItem(s.catalog, e.key)) * (e.value - 1);
       }
       final w = MediaQuery.sizeOf(context).width;
       final cols = w >= 1100 ? 7 : w >= 800 ? 5 : w >= 560 ? 4 : 3;
@@ -1000,11 +1196,12 @@ class _CardCollectionState extends State<CardCollection> {
         SizedBox(
           height: 66,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final k in kCardKinds)
+            for (final k in kinds)
               Builder(builder: (context) {
-                final items = s.catalog.kind(k.$1).where(collectible).toList();
-                final n = items.where((x) => (have[x.id] ?? 0) > 0).length;
+                final total = kindCount(s, k.$1);
+                final n = k.$1.startsWith('tcg:') ? have.keys.where((id) => id.startsWith('${k.$1}:')).length : kindItems(s, k.$1).where((x) => (have[x.id] ?? 0) > 0).length;
                 final on = kind == k.$1;
+                final gc = k.$1.startsWith('tcg:') ? Color(tcgGame(k.$1.substring(4))?.color ?? 0xFF888888) : VColors.red;
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: Material(
@@ -1015,16 +1212,18 @@ class _CardCollectionState extends State<CardCollection> {
                         kind = k.$1;
                         weapon = '';
                         edition = '';
+                        setF = '';
+                        rarityF = '';
                       }),
                       child: Container(
                         width: 118,
                         padding: const EdgeInsets.all(8),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(k.$2, style: VText.b(12, weight: FontWeight.w800)),
+                          Text(k.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w800)),
                           const Spacer(),
-                          Text('$n / ${items.length}', style: VText.m(9)),
+                          Text(total == 0 && k.$1.startsWith('tcg:') ? 'Loading…' : '$n / ${fmt(total)}', style: VText.m(9)),
                           const SizedBox(height: 3),
-                          ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: items.isEmpty ? 0 : n / items.length, minHeight: 4, backgroundColor: VColors.line, color: VColors.red)),
+                          ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: total == 0 ? 0 : n / total, minHeight: 4, backgroundColor: VColors.line, color: gc)),
                         ]),
                       ),
                     ),
@@ -1060,6 +1259,18 @@ class _CardCollectionState extends State<CardCollection> {
               itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All weapons')), for (final x in weapons) PopupMenuItem(value: x, child: Text(x))],
               child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(weapon.isEmpty ? 'Weapon' : weapon)),
             ),
+          if (tcg && game != null)
+            PopupMenuButton<String>(
+              onSelected: (v) => setState(() => setF = v),
+              itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All sets')), for (final x in game.setNames.reversed) PopupMenuItem(value: x, child: Text(x))],
+              child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(setF.isEmpty ? 'Set' : setF, overflow: TextOverflow.ellipsis)),
+            ),
+          if (tcg && game != null)
+            PopupMenuButton<String>(
+              onSelected: (v) => setState(() => rarityF = v),
+              itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All rarities')), for (final x in game.rarityNames.where((x) => x.isNotEmpty)) PopupMenuItem(value: x, child: Text(x))],
+              child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(rarityF.isEmpty ? 'Rarity' : rarityF)),
+            ),
           if (kind == 'skins')
             PopupMenuButton<String>(
               onSelected: (v) => setState(() => edition = v),
@@ -1068,13 +1279,22 @@ class _CardCollectionState extends State<CardCollection> {
             ),
         ]),
         const SizedBox(height: 6),
-        Text('${kCardKinds.firstWhere((k) => k.$1 == kind).$2}: $got of ${all.length} collected · showing ${l.length}', style: VText.m(9)),
+        Text('${kinds.firstWhere((k) => k.$1 == kind).$2}: $got of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
+        if (!book.tcgOn)
+          TextButton.icon(onPressed: () => showCardGames(context), icon: const Icon(Icons.style_outlined, size: 16), label: const Text('Collect cards from other card games too')),
         const SizedBox(height: 8),
       ]);
       final grid = CustomScrollView(slivers: [
         SliverPadding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), sliver: SliverToBoxAdapter(child: header)),
         if (all.isEmpty)
-          const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator()))
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: tcg && TcgBook.instance.failed.contains(kind.substring(4))
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [const Muted('This card game couldn\'t load.'), TextButton(onPressed: () => TcgBook.instance.ensure(kind.substring(4)), child: const Text('TRY AGAIN'))])
+                  : const CircularProgressIndicator(),
+            ),
+          )
         else if (l.isEmpty)
           SliverFillRemaining(hasScrollBody: false, child: Center(child: Muted(show == 'collected' ? 'No cards here yet. Buy some in the coin store or open a pack.' : 'Nothing matches.')))
         else
@@ -1111,10 +1331,18 @@ class _CardCollectionState extends State<CardCollection> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Center(child: SizedBox(width: 190, height: 260, child: CollectCard(item: it, count: n, locked: n == 0))),
+                Center(child: SizedBox(width: it.kind.startsWith('tcg:') ? 230 : 190, height: it.kind.startsWith('tcg:') ? 320 : 260, child: CollectCard(item: it, count: n, locked: n == 0, big: true))),
                 const SizedBox(height: 12),
                 Text(it.name, textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
-                Center(child: Text([cardRarity(it), if (it.weapon.isNotEmpty) it.weapon].join(' · '), style: VText.b(13, color: VColors.muted))),
+                Center(
+                  child: Text(
+                    it.kind.startsWith('tcg:')
+                        ? [tcgGame(it.kind.substring(4))?.name ?? '', it.theme, cardRarity(it), if (it.weapon.isNotEmpty) '#${it.weapon}'].where((x) => x.isNotEmpty).join(' · ')
+                        : [cardRarity(it), if (it.weapon.isNotEmpty) it.weapon].join(' · '),
+                    textAlign: TextAlign.center,
+                    style: VText.b(13, color: VColors.muted),
+                  ),
+                ),
                 const SizedBox(height: 10),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text('Store price ', style: VText.b(13, color: VColors.muted)),

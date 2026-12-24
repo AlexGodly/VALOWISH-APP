@@ -12,6 +12,7 @@ import '../data/minigames.dart';
 import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart';
+import '../data/tcg_book.dart';
 import 'net_image.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
@@ -38,7 +39,7 @@ Future<Map?> loadCollector(String username) async {
 /// A user's picture: a player card id → its small art.
 Widget collectorPic(AppScope s, String pfp, {double size = 44, Color? border}) {
   s.catalog.ensure('playercards');
-  final card = pfp.isEmpty ? null : s.catalog.item('playercards:${pfp.toLowerCase()}');
+  final card = pfp.isEmpty ? null : cardItem(s.catalog, 'playercards:${pfp.toLowerCase()}');
   final img = card == null ? '' : (card.small.isNotEmpty ? card.small : card.icon);
   return Container(
     width: size,
@@ -193,7 +194,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
           : d == null
               ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('This collection is hidden, or this user hasn\'t started collecting yet.')))
               : ListenableBuilder(
-                  listenable: s.catalog,
+                  listenable: Listenable.merge([s.catalog, TcgBook.instance]),
                   builder: (context, _) => _profile(context, s, d),
                 ),
     );
@@ -201,19 +202,24 @@ class _CollectorProfileState extends State<CollectorProfile> {
 
   Widget _profile(BuildContext context, AppScope s, Map d) {
     final cards = {for (final e in asMap(d['cards']).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
+    // Their other card games load only when one of them is opened.
+    final games = {for (final id in cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)}.where((g) => tcgGame(g) != null).toList();
+    if (kind.startsWith('tcg:')) TcgBook.instance.ensure(kind.substring(4));
     final xp = (d['xp'] as num?)?.toInt() ?? 0;
     final lvl = MiniStats.levelFor(xp);
     final mine = CardBook(s.data).cards;
     final w = MediaQuery.sizeOf(context).width;
     final cols = w >= 1100 ? 7 : w >= 800 ? 5 : w >= 560 ? 4 : 3;
-    final ofKind = [for (final id in cards.keys) s.catalog.item(id)].where((x) => x.kind == kind && x.known).toList()
+    final ofKind = [for (final id in cards.keys) if (kind.startsWith('tcg:') ? id.startsWith('$kind:') : !id.startsWith('tcg:')) cardItem(s.catalog, id)].where((x) => x.kind == kind && x.known).toList()
       ..sort((a, b) => (b.editionInfo?.rank ?? -1).compareTo(a.editionInfo?.rank ?? -1));
     final games = asMap(d['games']);
     final best = [for (final e in games.entries) (e.key, (asMap(e.value)['best'] as num?)?.toInt() ?? 0)]..sort((a, b) => b.$2.compareTo(a.$2));
     final both = cards.keys.where(mine.containsKey).length;
     var value = 0;
     for (final e in cards.entries) {
-      value += cardPrice(s.data, s.catalog.item(e.key)) * e.value;
+      // Card games not downloaded on this device are left out of the worth.
+      if (e.key.startsWith('tcg:') && !TcgBook.instance.loaded(tcgGameOf(e.key))) continue;
+      value += cardPrice(s.data, cardItem(s.catalog, e.key)) * e.value;
     }
     final recent = [for (final x in asList(d['recent'])) '$x'].where(cards.containsKey).take(8).toList();
     return CustomScrollView(slivers: [
@@ -260,7 +266,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
               SizedBox(
                 height: 170,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
-                  for (final id in recent) Padding(padding: const EdgeInsets.only(right: 8), child: SizedBox(width: 120, child: CollectCard(item: s.catalog.item(id), count: cards[id] ?? 0))),
+                  for (final id in recent) Padding(padding: const EdgeInsets.only(right: 8), child: SizedBox(width: 120, child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0))),
                 ]),
               ),
             ],
@@ -268,11 +274,11 @@ class _CollectorProfileState extends State<CollectorProfile> {
             SizedBox(
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final k in kCardKinds)
+                for (final k in [...kCardKinds, for (final g in games) ('tcg:$g', tcgGame(g)!.name)])
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
-                      label: Text('${k.$2} ${[for (final id in cards.keys) s.catalog.item(id)].where((x) => x.kind == k.$1).length}'),
+                      label: Text('${k.$2} ${cards.keys.where((id) => k.$1.startsWith('tcg:') ? id.startsWith('${k.$1}:') : cardItem(s.catalog, id).kind == k.$1).length}'),
                       selected: kind == k.$1,
                       onSelected: (_) => setState(() => kind = k.$1),
                     ),
