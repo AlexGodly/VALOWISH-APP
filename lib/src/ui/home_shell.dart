@@ -1,6 +1,7 @@
 import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
+import 'card_market.dart' show openCollectorFromStartLink;
 import '../config.dart';
 import 'dart:async' show Timer;
 import '../data/minigames.dart' show MiniStats;
@@ -210,6 +211,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       openCupFromStartLink(context);
       openPlaybookStartLink(context);
       openTasteFromStartLink(context);
+      openCollectorFromStartLink(context);
     });
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;

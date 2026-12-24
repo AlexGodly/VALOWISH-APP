@@ -1,0 +1,996 @@
+// Minigames 15.0: the player market, trades, the limited drop, the Vault and
+// bundles. The server only carries what moves between players (active
+// listings, waiting trades, undelivered WishCoins and cards, who bought from
+// today's drop); everything else stays in each player's own data.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config.dart' show kWebsiteUrl;
+import '../data/card_book.dart';
+import '../data/catalog.dart';
+import '../data/json_util.dart';
+import '../data/tcg_book.dart';
+import 'card_shop.dart';
+import 'collectors.dart' show CollectorProfile;
+import 'theme.dart';
+import 'widgets.dart';
+
+SupabaseClient get _db => Supabase.instance.client;
+
+bool marketReady(AppScope s) => s.cloudAvailable && s.cloud.user != null;
+
+String _err(Object e) {
+  final m = e is PostgrestException ? e.message : '$e';
+  return m.length > 140 ? 'Something went wrong. Try again in a moment.' : m;
+}
+
+List<Map<String, dynamic>> _rows(dynamic r) => [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
+
+/// Card games used by these card ids get downloaded (only those).
+void _ensureGames(Iterable<String> ids) {
+  for (final g in {for (final id in ids) if (id.startsWith('tcg:')) tcgGameOf(id)}) {
+    if (tcgGame(g) != null) TcgBook.instance.ensure(g);
+  }
+}
+
+// ---------------------------------------------------------------- market
+
+Future<List<Map<String, dynamic>>> marketSearch(String q, String kind) async {
+  final r = await _db.rpc('vw_market_search', params: {'q': q.trim(), 'kind': kind});
+  final out = _rows(r);
+  _ensureGames(out.map((x) => '${x['card']}'));
+  return out;
+}
+
+Future<List<Map<String, dynamic>>> marketOf(String username) async {
+  final r = await _db.rpc('vw_market_of', params: {'uname': username});
+  final out = _rows(r);
+  _ensureGames(out.map((x) => '${x['card']}'));
+  return out;
+}
+
+/// Puts a card on the market. The card leaves your collection while it's listed.
+Future<bool> listCard(BuildContext context, AppScope s, Item it) async {
+  if (!marketReady(s)) {
+    toast(context, 'Log in to your VALOWISH account to sell to other players.');
+    return false;
+  }
+  final book = CardBook(s.data);
+  if (book.count(it.id) == 0) return false;
+  final v = await askText(context, title: 'SELL ${it.name.toUpperCase()}', initial: '${cardPrice(s.data, it)}', hint: 'Your price in WishCoins', number: true);
+  final price = int.tryParse((v ?? '').replaceAll(RegExp(r'[^0-9]'), ''));
+  if (price == null || !context.mounted) return false;
+  if (price < 1 || price > 1000000) {
+    toast(context, 'Pick a price from 1 to 1,000,000 WishCoins.');
+    return false;
+  }
+  final last = book.count(it.id) == 1;
+  final ok = await confirm(context,
+      title: 'PUT IT ON THE MARKET?',
+      message: '${it.name} for ${coins(price)}. It leaves your collection while it\'s listed${last ? ' (it\'s your only copy)' : ''}. Take it back any time before someone buys it.',
+      ok: 'LIST IT');
+  if (!ok || !context.mounted) return false;
+  book.removeCard(it.id);
+  try {
+    await _db.rpc('vw_market_list', params: {'card': it.id, 'name': it.name, 'price': price});
+    if (context.mounted) toast(context, '${it.name} is on the market for ${coins(price)}');
+    return true;
+  } catch (e) {
+    book.addCards([it.id]);
+    if (context.mounted) toast(context, _err(e));
+    return false;
+  }
+}
+
+Future<bool> buyListing(BuildContext context, AppScope s, Map l) async {
+  if (!marketReady(s)) {
+    toast(context, 'Log in to your VALOWISH account to buy from other players.');
+    return false;
+  }
+  final book = CardBook(s.data);
+  final it = cardItem(s.catalog, '${l['card']}');
+  final price = (l['price'] as num?)?.toInt() ?? 0;
+  if (book.coins < price) {
+    toast(context, 'You need ${coins(price - book.coins)} more.');
+    return false;
+  }
+  final ok = await confirm(context, title: 'BUY FROM @${l['seller']}?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left. @${l['seller']} gets the WishCoins.', ok: 'BUY');
+  if (!ok || !context.mounted) return false;
+  try {
+    await _db.rpc('vw_market_buy', params: {'listing': '${l['id']}'});
+  } catch (e) {
+    if (context.mounted) toast(context, _err(e));
+    return false;
+  }
+  if (!book.buyOther(it.id, price, 'Bought ${it.name} from @${l['seller']}')) {
+    // Coins changed in between: still give the card, it's paid on the server.
+    book.addCards([it.id]);
+  }
+  if (context.mounted) toast(context, 'Added ${it.name} to your collection');
+  return true;
+}
+
+Future<bool> cancelListing(BuildContext context, AppScope s, Map l) async {
+  try {
+    final r = await _db.rpc('vw_market_cancel', params: {'listing': '${l['id']}'});
+    if (r is String && r.isNotEmpty) {
+      CardBook(s.data).addCards([r]);
+      if (context.mounted) toast(context, 'Taken off the market and back in your collection');
+      return true;
+    }
+  } catch (e) {
+    if (context.mounted) toast(context, _err(e));
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- deliveries
+
+DateTime? _lastTake;
+Future<void>? _taking;
+
+/// Hands over what other players sent you (market sales, trades). Called when
+/// the shop, the market or Minigames opens, at most once a minute; no polling.
+Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = false}) {
+  if (!marketReady(s)) return Future.value();
+  if (!force && _lastTake != null && DateTime.now().difference(_lastTake!) < const Duration(minutes: 1)) return Future.value();
+  return _taking ??= () async {
+    try {
+      _lastTake = DateTime.now();
+      final r = _rows(await _db.rpc('vw_inbox_take'));
+      if (r.isEmpty) return;
+      final book = CardBook(s.data);
+      var got = 0, cards = 0;
+      for (final x in r) {
+        final n = (x['coins'] as num?)?.toInt() ?? 0;
+        final ids = [for (final c in asList(x['cards'])) '$c'];
+        if (n > 0) book.stats.earn(n, '${x['note']}');
+        book.addCards(ids);
+        got += n;
+        cards += ids.length;
+      }
+      if (context.mounted) {
+        toast(context, [if (got > 0) '+${coins(got)} from the market', if (cards > 0) '$cards card${cards == 1 ? '' : 's'} from trades'].join(' · '));
+      }
+    } catch (_) {
+      // Tried again next time.
+    } finally {
+      _taking = null;
+    }
+  }();
+}
+
+// ---------------------------------------------------------------- trades
+
+Future<List<Map<String, dynamic>>> tradeList() async {
+  final out = _rows(await _db.rpc('vw_trade_list'));
+  _ensureGames([for (final t in out) ...asList(t['give']).map((x) => '$x'), for (final t in out) ...asList(t['want']).map((x) => '$x')]);
+  return out;
+}
+
+Future<bool> sendTrade(BuildContext context, AppScope s, String to, List<String> give, List<String> want) async {
+  final book = CardBook(s.data);
+  for (final id in give.toSet()) {
+    if (book.count(id) < give.where((x) => x == id).length) {
+      toast(context, 'You don\'t have enough copies of one of the cards you\'re giving.');
+      return false;
+    }
+  }
+  for (final id in give) {
+    book.removeCard(id);
+  }
+  try {
+    await _db.rpc('vw_trade_offer', params: {'to_name': to, 'give': give, 'want': want});
+    if (context.mounted) toast(context, 'Trade offer sent to @$to');
+    return true;
+  } catch (e) {
+    book.addCards(give);
+    if (context.mounted) toast(context, _err(e));
+    return false;
+  }
+}
+
+Future<bool> acceptTrade(BuildContext context, AppScope s, Map t) async {
+  final book = CardBook(s.data);
+  final want = [for (final x in asList(t['want'])) '$x'];
+  for (final id in want.toSet()) {
+    if (book.count(id) < want.where((x) => x == id).length) {
+      toast(context, 'You don\'t have the cards @${t['from']} wants anymore.');
+      return false;
+    }
+  }
+  final ok = await confirm(context, title: 'ACCEPT THIS TRADE?', message: 'You give ${want.length} card${want.length == 1 ? '' : 's'} and get ${asList(t['give']).length} from @${t['from']}.', ok: 'ACCEPT');
+  if (!ok || !context.mounted) return false;
+  for (final id in want) {
+    book.removeCard(id);
+  }
+  try {
+    final r = await _db.rpc('vw_trade_accept', params: {'trade': '${t['id']}'});
+    book.addCards([for (final x in (r is List ? r : const [])) '$x']);
+    if (context.mounted) toast(context, 'Trade done. The cards are in your collection.');
+    return true;
+  } catch (e) {
+    book.addCards(want);
+    if (context.mounted) toast(context, _err(e));
+    return false;
+  }
+}
+
+Future<bool> declineTrade(BuildContext context, Map t) async {
+  try {
+    await _db.rpc('vw_trade_decline', params: {'trade': '${t['id']}'});
+    return true;
+  } catch (e) {
+    if (context.mounted) toast(context, _err(e));
+    return false;
+  }
+}
+
+Future<bool> cancelTrade(BuildContext context, AppScope s, Map t) async {
+  try {
+    final r = await _db.rpc('vw_trade_cancel', params: {'trade': '${t['id']}'});
+    if (r is List) CardBook(s.data).addCards([for (final x in r) '$x']);
+    return true;
+  } catch (e) {
+    if (context.mounted) toast(context, _err(e));
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------- widgets
+
+Widget _grid(BuildContext context, List<Widget> children, {double ratio = 0.62}) {
+  final w = MediaQuery.sizeOf(context).width;
+  return GridView.count(
+    crossAxisCount: w >= 1100 ? 6 : w >= 800 ? 4 : w >= 520 ? 3 : 2,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    crossAxisSpacing: 10,
+    mainAxisSpacing: 10,
+    childAspectRatio: ratio,
+    children: children,
+  );
+}
+
+Widget _sectionTitle(String title, String sub, {Widget? trailing}) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: VText.d(22, weight: FontWeight.w900)), Text(sub, style: VText.b(12, color: VColors.muted))])),
+        if (trailing != null) trailing,
+      ]),
+    );
+
+/// One market listing as a card, with buy (or take back for your own).
+Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed, {bool showSeller = true}) {
+  final it = cardItem(s.catalog, '${l['card']}');
+  final book = CardBook(s.data);
+  final price = (l['price'] as num?)?.toInt() ?? 0;
+  final mine = l['mine'] == true;
+  return CollectCard(
+    item: it,
+    big: it.kind.startsWith('tcg:'),
+    count: book.count(it.id),
+    onTap: () => openCardViewer(context, [it], 0),
+    tag: book.has(it.id) ? null : Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.green, child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: Colors.black))),
+    footer: Padding(
+      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (showSeller)
+          InkWell(
+            onTap: mine ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${l['seller']}'))),
+            child: Text(mine ? 'YOUR LISTING' : '@${l['seller']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w800, color: mine ? VColors.gold : const Color(0xFF4FB8E8))),
+          ),
+        const SizedBox(height: 3),
+        SizedBox(
+          width: double.infinity,
+          child: mine
+              ? OutlinedButton(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
+                  onPressed: () async {
+                    if (await cancelListing(context, s, l)) changed();
+                  },
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [CoinAmount(price, size: 11), Text('TAKE BACK', style: VText.b(9, weight: FontWeight.w900))]),
+                )
+              : FilledButton(
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= price ? VColors.red : VColors.line),
+                  onPressed: () async {
+                    if (await buyListing(context, s, l)) changed();
+                  },
+                  child: CoinAmount(price, size: 13, color: Colors.white),
+                ),
+        ),
+      ]),
+    ),
+  );
+}
+
+/// Pick cards from a set of counts (yours or another collector's).
+Future<List<String>?> pickCards(BuildContext context, AppScope s, Map<String, int> counts, {required String title, int max = 10, List<String> start = const []}) {
+  _ensureGames(counts.keys);
+  return showModalBottomSheet<List<String>>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: VColors.bg,
+    builder: (c) => FractionallySizedBox(heightFactor: 0.9, child: _CardPicker(counts: counts, title: title, max: max, start: start)),
+  );
+}
+
+class _CardPicker extends StatefulWidget {
+  const _CardPicker({required this.counts, required this.title, required this.max, required this.start});
+  final Map<String, int> counts;
+  final String title;
+  final int max;
+  final List<String> start;
+  @override
+  State<_CardPicker> createState() => _CardPickerState();
+}
+
+class _CardPickerState extends State<_CardPicker> {
+  late final picked = [...widget.start];
+  String q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([s.catalog, TcgBook.instance]),
+      builder: (context, _) {
+        final all = [for (final id in widget.counts.keys) cardItem(s.catalog, id)].where((x) => x.known).toList()..sort((a, b) => a.name.compareTo(b.name));
+        final ql = q.trim().toLowerCase();
+        final items = ql.isEmpty ? all : all.where((x) => x.name.toLowerCase().contains(ql)).toList();
+        final w = MediaQuery.sizeOf(context).width;
+        return Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
+            child: Row(children: [
+              Expanded(child: Text(widget.title, style: VText.d(20, weight: FontWeight.w900))),
+              Text('${picked.length}/${widget.max}', style: VText.b(12, color: VColors.muted)),
+              const SizedBox(width: 8),
+              FilledButton(onPressed: () => Navigator.pop(context, picked), child: const Text('DONE')),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards'), onChanged: (v) => setState(() => q = v)),
+          ),
+          Expanded(
+            child: items.isEmpty
+                ? const Center(child: Muted('No cards here.'))
+                : GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: w >= 900 ? 6 : w >= 600 ? 4 : 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.7),
+                    itemCount: items.length,
+                    itemBuilder: (c, i) {
+                      final it = items[i];
+                      final n = picked.where((x) => x == it.id).length;
+                      final have = widget.counts[it.id] ?? 0;
+                      return Stack(children: [
+                        Positioned.fill(
+                          child: CollectCard(
+                            item: it,
+                            count: have,
+                            onTap: () => setState(() {
+                              if (n < have && picked.length < widget.max) {
+                                picked.add(it.id);
+                              } else {
+                                picked.removeWhere((x) => x == it.id);
+                              }
+                            }),
+                          ),
+                        ),
+                        if (n > 0)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: IgnorePointer(child: CircleAvatar(radius: 13, backgroundColor: VColors.green, child: Text('$n', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)))),
+                          ),
+                      ]);
+                    },
+                  ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// Makes a trade offer to [username]: cards you give, cards of theirs you want.
+Future<void> openTradeOffer(BuildContext context, String username, Map<String, int> theirs) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TradeOfferScreen(username: username, theirs: theirs)));
+
+class _TradeOfferScreen extends StatefulWidget {
+  const _TradeOfferScreen({required this.username, required this.theirs});
+  final String username;
+  final Map<String, int> theirs;
+  @override
+  State<_TradeOfferScreen> createState() => _TradeOfferScreenState();
+}
+
+class _TradeOfferScreenState extends State<_TradeOfferScreen> {
+  List<String> give = [], want = [];
+  bool busy = false;
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        Widget side(String title, String sub, List<String> ids, Map<String, int> from, void Function(List<String>) set, Color c) => Panel(
+              accent: c,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _sectionTitle(title, sub,
+                    trailing: OutlinedButton.icon(
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('PICK'),
+                      onPressed: () async {
+                        final r = await pickCards(context, s, from, title: title, start: ids);
+                        if (r != null) setState(() => set(r));
+                      },
+                    )),
+                if (ids.isEmpty)
+                  const Muted('Nothing picked yet.')
+                else
+                  _grid(context, [for (final id in ids) CollectCard(item: cardItem(s.catalog, id), onTap: () => openCardViewer(context, [cardItem(s.catalog, id)], 0))], ratio: 0.72),
+              ]),
+            );
+        return Scaffold(
+          appBar: AppBar(title: Text('TRADE WITH @${widget.username}')),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+            side('YOU GIVE', 'Up to 10 of your cards, duplicates or not. They\'re held until @${widget.username} answers.', give, book.cards, (x) => give = x, VColors.red),
+            const SizedBox(height: 14),
+            side('YOU GET', 'Up to 10 of @${widget.username}\'s cards', want, widget.theirs, (x) => want = x, VColors.green),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.swap_horiz),
+              label: const Text('SEND TRADE OFFER'),
+              onPressed: busy || give.length + want.length == 0
+                  ? null
+                  : () async {
+                      setState(() => busy = true);
+                      final ok = await sendTrade(context, s, widget.username, give, want);
+                      if (!context.mounted) return;
+                      setState(() => busy = false);
+                      if (ok) Navigator.pop(context);
+                    },
+            ),
+          ]),
+        );
+      });
+}
+
+/// Your waiting trades: offers to you and offers you sent.
+class TradesPanel extends StatefulWidget {
+  const TradesPanel({super.key});
+  @override
+  State<TradesPanel> createState() => _TradesPanelState();
+}
+
+class _TradesPanelState extends State<TradesPanel> {
+  List<Map<String, dynamic>>? trades;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await tradeList();
+      if (mounted) setState(() => trades = r);
+    } catch (_) {
+      if (mounted) setState(() => trades = const []);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final t = trades;
+    return ListenableBuilder(
+      listenable: Listenable.merge([s.catalog, TcgBook.instance]),
+      builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _sectionTitle('TRADES', 'Offer any cards to a collector from their profile', trailing: IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh))),
+        if (t == null)
+          const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+        else if (t.isEmpty)
+          const Muted('No trades waiting. Open a collector\'s profile and tap OFFER A TRADE.')
+        else
+          for (final x in t) _trade(context, s, x),
+      ]),
+    );
+  }
+
+  Widget _trade(BuildContext context, AppScope s, Map x) {
+    final incoming = x['incoming'] == true;
+    final give = [for (final c in asList(x['give'])) '$c'], want = [for (final c in asList(x['want'])) '$c'];
+    Widget strip(String label, List<String> ids) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: VText.m(8)),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 110,
+            child: ids.isEmpty
+                ? const Align(alignment: Alignment.centerLeft, child: Muted('Nothing'))
+                : ListView(scrollDirection: Axis.horizontal, children: [
+                    for (final (i, id) in ids.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: SizedBox(width: 78, child: CollectCard(item: cardItem(s.catalog, id), onTap: () => openCardViewer(context, [for (final y in ids) cardItem(s.catalog, y)], i))),
+                      ),
+                  ]),
+          ),
+        ]);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Panel(
+        accent: incoming ? VColors.green : VColors.line,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(incoming ? '@${x['from']} OFFERS YOU A TRADE' : 'YOUR OFFER TO @${x['to']}', style: VText.d(16, weight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          strip(incoming ? 'YOU GET' : 'YOU GIVE', give),
+          const SizedBox(height: 6),
+          strip(incoming ? 'YOU GIVE' : 'YOU GET', want),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            if (incoming) ...[
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: VColors.green),
+                onPressed: () async {
+                  if (await acceptTrade(context, s, x)) _load();
+                },
+                child: const Text('ACCEPT'),
+              ),
+              OutlinedButton(
+                onPressed: () async {
+                  if (await declineTrade(context, x)) _load();
+                },
+                child: const Text('DECLINE'),
+              ),
+            ] else
+              OutlinedButton(
+                onPressed: () async {
+                  if (await cancelTrade(context, s, x)) _load();
+                },
+                child: const Text('TAKE BACK OFFER'),
+              ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Store › Player Market: search what players sell, sell your own cards.
+class MarketTab extends StatefulWidget {
+  const MarketTab({super.key});
+  @override
+  State<MarketTab> createState() => _MarketTabState();
+}
+
+class _MarketTabState extends State<MarketTab> {
+  final ctl = TextEditingController();
+  String kind = '';
+  List<Map<String, dynamic>>? results, mine;
+  Timer? _debounce;
+  bool failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final s = AppScope.of(context);
+      takeDeliveries(context, s);
+      _search();
+      _loadMine(s);
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    ctl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    try {
+      final r = await marketSearch(ctl.text, kind);
+      if (mounted) {
+        setState(() {
+          results = r;
+          failed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          results = const [];
+          failed = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadMine(AppScope s) async {
+    if (!marketReady(s)) return;
+    try {
+      final r = await marketOf(s.cloud.username);
+      if (mounted) setState(() => mine = r);
+    } catch (_) {}
+  }
+
+  void _changed() {
+    final s = AppScope.of(context);
+    _search();
+    _loadMine(s);
+  }
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        final ready = marketReady(s);
+        final r = results;
+        return ListenableBuilder(
+          listenable: TcgBook.instance,
+          builder: (context, _) => RefreshIndicator(
+            onRefresh: () async {
+              await takeDeliveries(context, s, force: true);
+              _changed();
+            },
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+              Panel(
+                accent: const Color(0xFF4FB8E8),
+                child: Row(children: [
+                  const Icon(Icons.storefront, color: Color(0xFF4FB8E8), size: 30),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('PLAYER MARKET', style: VText.d(20, weight: FontWeight.w900)),
+                    Text('Players sell any card at their own price. When yours sells, the WishCoins come to you.', style: VText.b(12, color: VColors.muted)),
+                  ])),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              if (!ready)
+                const Panel(child: Muted('Log in to your VALOWISH account (Settings › Account) to buy and sell on the player market and trade cards.'))
+              else ...[
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: ctl,
+                      decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards on the market'),
+                      onChanged: (_) {
+                        _debounce?.cancel();
+                        _debounce = Timer(const Duration(milliseconds: 450), _search);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.sell_outlined, size: 18),
+                    label: const Text('SELL A CARD'),
+                    onPressed: () async {
+                      final p = await pickCards(context, s, book.cards, title: 'PICK A CARD TO SELL', max: 1);
+                      if (p == null || p.isEmpty || !context.mounted) return;
+                      if (await listCard(context, s, cardItem(s.catalog, p.first))) _changed();
+                    },
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 40,
+                  child: ListView(scrollDirection: Axis.horizontal, children: [
+                    for (final k in [('', 'All'), for (final x in kCardKinds) ('${x.$1}:', x.$2), for (final g in book.activeGames) ('tcg:$g:', tcgGame(g)!.name)])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(k.$2),
+                          selected: kind == k.$1,
+                          onSelected: (_) {
+                            setState(() => kind = k.$1);
+                            _search();
+                          },
+                        ),
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                if (mine != null && mine!.isNotEmpty) ...[
+                  _sectionTitle('YOUR LISTINGS', '${mine!.length} of 20 · take one back any time before it sells'),
+                  _grid(context, [for (final l in mine!) listingCard(context, s, l, _changed, showSeller: false)]),
+                  const SizedBox(height: 18),
+                ],
+                _sectionTitle(ctl.text.trim().isEmpty ? 'LATEST ON THE MARKET' : 'RESULTS', failed ? 'The market didn\'t answer. Pull down to try again.' : 'Newest first'),
+                if (r == null)
+                  const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+                else if (r.isEmpty)
+                  Muted(ctl.text.trim().isEmpty ? 'Nothing on the market yet. Be the first to sell a card.' : 'No one is selling that right now.')
+                else
+                  _grid(context, [for (final l in r) listingCard(context, s, l, _changed)]),
+                const SizedBox(height: 22),
+                const TradesPanel(),
+              ],
+            ]),
+          ),
+        );
+      });
+}
+
+// ---------------------------------------------------------------- limited drop
+
+/// Store › Limited drop: the same 6 cards for everyone today, a small stock each.
+class LimitedDrop extends StatefulWidget {
+  const LimitedDrop({super.key});
+  @override
+  State<LimitedDrop> createState() => _LimitedDropState();
+}
+
+class _LimitedDropState extends State<LimitedDrop> {
+  Map<String, dynamic>? sold;
+  late final String day = CardBook.dayKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await _db.rpc('vw_drop_state', params: {'d': day});
+      if (mounted) setState(() => sold = r is Map ? Map<String, dynamic>.from(r) : {});
+    } catch (_) {
+      if (mounted) setState(() => sold = {});
+    }
+  }
+
+  static int price(AppScope s, Item it) => cardPrice(s.data, it) * 2;
+
+  Future<void> _buy(AppScope s, CardBook book, Item it, int stock) async {
+    if (!marketReady(s)) {
+      toast(context, 'Log in to your VALOWISH account to buy from the limited drop.');
+      return;
+    }
+    final p = price(s, it);
+    if (book.coins < p) {
+      toast(context, 'You need ${coins(p - book.coins)} more.');
+      return;
+    }
+    final ok = await confirm(context, title: 'BUY FROM THE DROP?', message: '${it.name} for ${coins(p)}. One per player while stock lasts.', ok: 'BUY');
+    if (!ok || !mounted) return;
+    try {
+      await _db.rpc('vw_drop_buy', params: {'d': day, 'card': it.id, 'stock': stock});
+      book.buyOther(it.id, p, 'Bought ${it.name} from the limited drop');
+      book.markBought('dropBought', it.id, day);
+      if (mounted) toast(context, 'Got it! ${it.name} is in your collection');
+    } catch (e) {
+      if (mounted) toast(context, _err(e));
+    }
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final book = CardBook(s.data);
+    final items = dropItems(s.catalog);
+    final st = sold;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _sectionTitle('LIMITED DROP', 'The same for every player, a few of each. Hurry.',
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: 'Refresh stock', onPressed: _load, icon: const Icon(Icons.refresh)),
+            ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.amber),
+          ])),
+      if (items.isEmpty || st == null)
+        const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+      else
+        _grid(context, [
+          for (final x in items)
+            () {
+              final it = cardItem(s.catalog, x.id);
+              final info = asMap(st[x.id]);
+              final left = x.stock - ((info['n'] as num?)?.toInt() ?? 0);
+              final got = info['me'] == true || book.boughtFor('dropBought', x.id, day);
+              final p = price(s, it);
+              return CollectCard(
+                item: it,
+                count: book.count(it.id),
+                onTap: () => openCardViewer(context, [it], 0),
+                tag: Container(
+                  margin: const EdgeInsets.only(left: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  color: left <= 0 ? VColors.line : left <= 2 ? VColors.red : VColors.amber,
+                  child: Text(left <= 0 ? 'SOLD OUT' : '$left OF ${x.stock} LEFT', style: VText.b(8, weight: FontWeight.w900, color: left <= 0 ? VColors.text : Colors.black)),
+                ),
+                footer: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: got
+                        ? const Center(child: Badge2('YOU GOT ONE', VColors.green, small: true))
+                        : left <= 0
+                            ? const Center(child: Badge2('SOLD OUT', VColors.line, small: true))
+                            : FilledButton(
+                                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= p ? VColors.amber : VColors.line),
+                                onPressed: () => _buy(s, book, it, x.stock),
+                                child: CoinAmount(p, size: 13, color: Colors.black),
+                              ),
+                  ),
+                ),
+              );
+            }(),
+        ]),
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------- vault and bundles
+
+String _date(DateTime t) => '${t.day}/${t.month}/${t.year}';
+
+/// Store › Vault & Bundles: every 2 months, on sale for the first month.
+class VaultTab extends StatelessWidget {
+  const VaultTab({super.key});
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        final p = vaultPeriod();
+        final vault = vaultItems(s.catalog);
+        final vb = book.valorantBundles(s.catalog);
+        final cb = book.cardBundles(s.catalog);
+        int secs() => vaultPeriod().closes.difference(DateTime.now().toUtc()).inSeconds;
+        int opensIn() => vaultPeriod().opens.difference(DateTime.now().toUtc()).inSeconds;
+        return ListenableBuilder(
+          listenable: TcgBook.instance,
+          builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+            Panel(
+              accent: VColors.gold,
+              child: Row(children: [
+                const Icon(Icons.diamond_outlined, color: VColors.gold, size: 30),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(p.open ? 'THE VAULT IS OPEN' : 'THE VAULT IS CLOSED', style: VText.d(20, weight: FontWeight.w900)),
+                  Text(
+                    p.open
+                        ? 'Every 2 months: 10 rare cards and new bundles, on sale until ${_date(p.closes)}. Very expensive, one of each.'
+                        : 'It opens again on ${_date(p.opens)} with 10 new rare cards and new bundles. Have a look at what was in it.',
+                    style: VText.b(12, color: VColors.muted),
+                  ),
+                ])),
+                ShopClock(seconds: p.open ? secs : opensIn, color: VColors.gold),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            _sectionTitle('THE VAULT', '10 rare cards · ${kVaultMultiplier}× their store price'),
+            if (vault.isEmpty)
+              const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+            else
+              _grid(context, [
+                for (final id in vault)
+                  () {
+                    final it = cardItem(s.catalog, id);
+                    final price = vaultPrice(s.data, it);
+                    final got = book.boughtFor('vaultBought', id, p.id);
+                    return CollectCard(
+                      item: it,
+                      count: book.count(id),
+                      onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id)),
+                      footer: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: got
+                              ? const Center(child: Badge2('BOUGHT', VColors.green, small: true))
+                              : FilledButton(
+                                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: p.open && book.coins >= price ? VColors.gold : VColors.line),
+                                  onPressed: !p.open
+                                      ? null
+                                      : () async {
+                                          if (book.coins < price) {
+                                            toast(context, 'You need ${coins(price - book.coins)} more.');
+                                            return;
+                                          }
+                                          final ok = await confirm(context, title: 'BUY FROM THE VAULT?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.', ok: 'BUY');
+                                          if (!ok || !context.mounted) return;
+                                          if (book.buyOther(id, price, 'Bought ${it.name} from the Vault')) {
+                                            book.markBought('vaultBought', id, p.id);
+                                            toast(context, 'Added ${it.name} to your collection');
+                                          }
+                                        },
+                                  child: CoinAmount(price, size: 12, color: p.open ? Colors.black : VColors.muted),
+                                ),
+                        ),
+                      ),
+                    );
+                  }(),
+              ]),
+            const SizedBox(height: 22),
+            _sectionTitle('VALORANT BUNDLES', 'Whole bundles at once, picked for you · ${kBundleMultiplier}× what is inside'),
+            if (vb.isEmpty) const Muted('Loading bundles…') else for (final b in vb) _bundle(context, s, book, b, p.open),
+            const SizedBox(height: 22),
+            _sectionTitle('CARD BUNDLES', book.readyGames.isEmpty ? '8 VALORANT cards each · turn on other card games in Settings to mix them in' : '8 cards each from VALORANT and your card games'),
+            for (final b in cb) _bundle(context, s, book, b, p.open),
+          ]),
+        );
+      });
+
+  Widget _bundle(BuildContext context, AppScope s, CardBook book, CardBundle b, bool open) {
+    final items = [for (final id in b.items) cardItem(s.catalog, id)];
+    final price = book.bundlePrice(s.catalog, b);
+    final got = book.boughtFor('bundlesBought', b.id, vaultPeriod().id);
+    final have = items.where((x) => book.has(x.id)).length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Panel(
+        accent: VColors.violet,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (b.cover != null && b.cover!.isNotEmpty)
+            ClipRRect(borderRadius: BorderRadius.circular(4), child: AspectRatio(aspectRatio: 3.2, child: cardPic(b.cover!, fit: BoxFit.cover))),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(b.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
+              Text('${items.length} cards · you have $have', style: VText.b(12, color: VColors.muted)),
+            ])),
+            got
+                ? const Badge2('BOUGHT', VColors.green, small: true)
+                : FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: open && book.coins >= price ? VColors.violet : VColors.line),
+                    onPressed: !open
+                        ? null
+                        : () async {
+                            if (book.coins < price) {
+                              toast(context, 'You need ${coins(price - book.coins)} more.');
+                              return;
+                            }
+                            final ok = await confirm(context, title: 'BUY THE WHOLE BUNDLE?', message: '${b.name}: ${items.length} cards for ${coins(price)}.', ok: 'BUY');
+                            if (!ok || !context.mounted) return;
+                            if (book.buyBundle(s.catalog, b)) toast(context, '${items.length} cards added to your collection');
+                          },
+                    child: CoinAmount(price, size: 13, color: Colors.white),
+                  ),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 120,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final (i, it) in items.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: SizedBox(width: 86, child: CollectCard(item: it, count: book.count(it.id), onTap: () => openCardViewer(context, items, i))),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- links
+
+String collectorLink(String username) => '${kWebsiteUrl}collector/$username';
+
+Future<void> shareCollector(BuildContext context, String username) async {
+  await Clipboard.setData(ClipboardData(text: collectorLink(username)));
+  if (context.mounted) toast(context, 'Link copied: ${collectorLink(username)}');
+}
+
+/// Opens a collector link the web app was started with (…/app/?collector=…).
+void openCollectorFromStartLink(BuildContext context) {
+  final u = Uri.base.queryParameters['collector'];
+  if (u != null && RegExp(r'^[A-Za-z0-9_.]{3,20}$').hasMatch(u)) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: u.toLowerCase())));
+  }
+}
+
+/// A short "x days" text for how long a duplicate has been held.
+String heldText(String since) {
+  final t = DateTime.tryParse(since);
+  if (t == null) return '';
+  final d = DateTime.now().toUtc().difference(t).inDays;
+  return d < 1 ? 'today' : '$d day${d == 1 ? '' : 's'}';
+}
+

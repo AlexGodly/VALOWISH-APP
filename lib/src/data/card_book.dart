@@ -178,12 +178,44 @@ const kVaultMultiplier = 8, kVaultMin = 15000;
   return (id: '${start.year}-${start.month}', open: open, opens: open ? start : next, closes: open ? closes : DateTime.utc(next.year, next.month + 1, 1));
 }
 
+String _prevPeriod(String id) {
+  final y = int.parse(id.split('-')[0]), m = int.parse(id.split('-')[1]);
+  final t = DateTime.utc(y, m - 2, 1);
+  return '${t.year}-${t.month}';
+}
+
+/// Mixes this period's picks with last period's: each slot has a 30% chance of
+/// showing again what was there last time.
+List<T> withRepeats<T>(List<T> now, List<T> before, math.Random r, [Object? Function(T)? key]) {
+  final k = key ?? (T x) => x;
+  final out = <T>[];
+  for (var i = 0; i < now.length; i++) {
+    final again = i < before.length && r.nextDouble() < 0.3 && !out.any((x) => k(x) == k(before[i]));
+    final x = again ? before[i] : now[i];
+    out.add(out.any((y) => k(y) == k(x)) ? now[i] : x);
+  }
+  return out;
+}
+
 List<String> vaultItems(Catalog c) {
   final p = vaultPeriod();
-  final r = seededFor('vault-${p.id}');
   final pool = c.kind('skins').where((x) => collectible(x) && (x.edition == 'Ultra' || x.edition == 'Exclusive')).toList()..sort((a, b) => a.id.compareTo(b.id));
   if (pool.length < 10) return const [];
-  return (pool..shuffle(r)).take(10).map((x) => x.id).toList();
+  List<String> base(String id) => ([...pool]..shuffle(seededFor('vault-$id'))).take(10).map((x) => x.id).toList();
+  return withRepeats(base(p.id), base(_prevPeriod(p.id)), seededFor('vault-mix-${p.id}'));
+}
+
+/// Bundles (15.0): every 2 months, on sale the first month, like the Vault.
+/// VALORANT bundles hold a real bundle's cosmetics; card bundles mix VALORANT
+/// with your card games. Bought whole, once each per period, for 3× what the
+/// cards inside cost (at least 20,000).
+const kBundleMultiplier = 3, kBundleMin = 20000;
+
+class CardBundle {
+  const CardBundle(this.id, this.name, this.items, {this.cover});
+  final String id, name;
+  final List<String> items;
+  final String? cover;
 }
 
 int vaultPrice(AppData d, Item it) => math.max(kVaultMin, cardPrice(d, it) * kVaultMultiplier);
@@ -565,6 +597,7 @@ class CardBook {
   }
 
   /// Bought from today's limited drop / this period's vault.
+  bool boughtFor(String key, String id, String period) => '${raw['${key}For'] ?? ''}' == period && boughtIn(key, id);
   bool boughtIn(String key, String id) => [for (final x in asList(raw[key])) '$x'].contains(id);
   void markBought(String key, String id, String period) {
     final m = raw;
@@ -572,6 +605,57 @@ class CardBook {
     m[key] = [if (prev == period) ...asList(m[key]).map((x) => '$x'), id];
     m['${key}For'] = period;
     _put(m);
+  }
+
+  /// This period's VALORANT bundles (3), unique to you.
+  List<CardBundle> valorantBundles(Catalog c) {
+    final p = vaultPeriod();
+    final bs = c.kind('bundles').where((b) => c.themedContents(b).where(collectible).length >= 3).toList()..sort((a, b) => a.id.compareTo(b.id));
+    if (bs.isEmpty) return const [];
+    List<Item> base(String id) => ([...bs]..shuffle(_rand('vbundle-$id'))).take(3).toList();
+    final picks = withRepeats(base(p.id), base(_prevPeriod(p.id)), _rand('vbundle-mix-${p.id}'), (x) => x.id);
+    return [
+      for (final b in picks)
+        CardBundle('vb:${b.id}', b.name, [for (final x in c.themedContents(b).where(collectible).take(12)) x.id], cover: b.hero.isNotEmpty ? b.hero : b.icon),
+    ];
+  }
+
+  /// This period's card bundles (3 × 8 cards), unique to you: VALORANT cards
+  /// mixed with your card games (VALORANT only with card games off).
+  List<CardBundle> cardBundles(Catalog c) {
+    final p = vaultPeriod();
+    const names = ['Collector Crate', 'Mixed Deck', 'Grand Binder'];
+    final games = readyGames;
+    final pool = [for (final k in ['skins', ...kAccessoryKinds]) ...c.kind(k).where(collectible)]..sort((a, b) => a.id.compareTo(b.id));
+    if (pool.isEmpty) return const [];
+    List<List<String>> base(String id) {
+      final r = _rand('cbundle-$id-${games.join(',')}');
+      return [
+        for (var b = 0; b < 3; b++)
+          () {
+            final out = <String>[];
+            for (var t = 0; t < 40 && out.length < 8; t++) {
+              final x = games.isNotEmpty && r.nextBool() ? tcgRepeat(games[r.nextInt(games.length)], const [], r) : pool[r.nextInt(pool.length)];
+              if (x != null && !out.contains(x.id)) out.add(x.id);
+            }
+            return out;
+          }(),
+      ];
+    }
+
+    final picks = withRepeats(base(p.id), base(_prevPeriod(p.id)), _rand('cbundle-mix-${p.id}'), (x) => x.join(','));
+    return [for (var i = 0; i < picks.length; i++) CardBundle('cb:${p.id}:$i', names[i], picks[i])];
+  }
+
+  int bundlePrice(Catalog c, CardBundle b) => math.max(kBundleMin, b.items.fold<int>(0, (s, id) => s + cardPrice(d, cardItem(c, id))) * kBundleMultiplier);
+
+  /// Buys a whole bundle; false when you can't afford it.
+  bool buyBundle(Catalog c, CardBundle b) {
+    if (boughtFor('bundlesBought', b.id, vaultPeriod().id) || b.items.isEmpty) return false;
+    if (!stats.spend(bundlePrice(c, b), 'Bought the ${b.name} bundle')) return false;
+    addCards(b.items);
+    markBought('bundlesBought', b.id, vaultPeriod().id);
+    return true;
   }
 
   /// The last stores you saw (for cards coming back).

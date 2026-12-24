@@ -16,6 +16,7 @@ import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../engine/engine.dart' show fmt, uid;
+import 'card_market.dart';
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
 import 'minigames_extra.dart' show kWeeklyReward;
@@ -267,6 +268,15 @@ class _CardShopScreenState extends State<CardShopScreen> {
   late String tab = widget.tab;
 
   @override
+  void initState() {
+    super.initState();
+    // WishCoins and cards other players sent (market sales, trades).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) takeDeliveries(context, AppScope.of(context));
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(listenable: TcgBook.instance, builder: (context, _) => Live(builder: (context, s) {
       ensureCardData(s);
@@ -285,6 +295,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
               for (final (k, l, i) in const [
                 ('store', 'Store', Icons.storefront_outlined),
                 ('night', 'Night Market', Icons.nightlight_outlined),
+                ('market', 'Player Market', Icons.groups_outlined),
+                ('vault', 'Vault & Bundles', Icons.diamond_outlined),
                 ('packages', 'Packages', Icons.redeem),
                 ('packs', 'Packs', Icons.inventory_2_outlined),
                 ('collection', 'Collection', Icons.collections_bookmark_outlined),
@@ -299,6 +311,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
           Expanded(
             child: switch (tab) {
               'night' => _NightTab(book: book),
+              'market' => const MarketTab(),
+              'vault' => const VaultTab(),
               'packs' => _PacksTab(book: book),
               'packages' => _PackagesTab(book: book),
               'collection' => const CardCollection(embedded: true),
@@ -413,12 +427,14 @@ class _StoreTab extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('TODAY\'S WISHCOIN STORE', style: VText.d(20, weight: FontWeight.w900)),
-                Text('Picked for you: a new card is a rare find. New store at 00:00 UTC.', style: VText.b(12, color: VColors.muted)),
+                Text('Yours alone and completely random: cards you have can show up, and some from your last store can come back. New store at 00:00 UTC.', style: VText.b(12, color: VColors.muted)),
               ])),
               ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red),
             ]),
           ),
           const SizedBox(height: 16),
+          const LimitedDrop(),
+          const SizedBox(height: 22),
           group('WEAPON SKINS', 'Priced like their VP price', st.skins, 'coin:$day:skins', VColors.red),
           const SizedBox(height: 22),
           group('ACCESSORIES', 'Cheaper than any weapon skin', st.accessories, 'coin:$day:acc', VColors.gold),
@@ -551,10 +567,27 @@ class _CardViewerState extends State<CardViewer> {
                     textAlign: TextAlign.center,
                     style: VText.b(13),
                   ),
+                  if (mine && count > 1) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Duplicates held ${heldText(book.dupeSince(it.id))} sell for ${heldBonus(book.dupeSince(it.id)).toStringAsFixed(2)}× (${fmt(sell)} base, up to 3× after 8 weeks)',
+                      textAlign: TextAlign.center,
+                      style: VText.b(12, color: VColors.gold),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                    if (mine && count > 1) FilledButton.icon(onPressed: () => toast(context, '+${coins(book.sell(it, 1))}'), icon: const Icon(Icons.sell_outlined, size: 18), label: Text('SELL 1 FOR ${fmt(sell)}')),
-                    if (mine && count > 2) OutlinedButton(onPressed: () => toast(context, '+${coins(book.sell(it, count - 1))}'), child: Text('SELL ${count - 1} FOR ${fmt(sell * (count - 1))}')),
+                    if (mine && count > 0)
+                      FilledButton.icon(
+                        onPressed: () async {
+                          if (count == 1 && !await confirm(context, title: 'SELL YOUR ONLY COPY?', message: '${it.name} leaves your collection for ${coins(book.sellValue(it, 1))}.', ok: 'SELL', danger: true)) return;
+                          if (context.mounted) toast(context, '+${coins(book.sell(it, 1))}');
+                        },
+                        icon: const Icon(Icons.sell_outlined, size: 18),
+                        label: Text('SELL 1 FOR ${fmt(book.sellValue(it, 1))}'),
+                      ),
+                    if (mine && count > 2) OutlinedButton(onPressed: () => toast(context, '+${coins(book.sell(it, count - 1))}'), child: Text('SELL ${count - 1} DUPLICATES FOR ${fmt(book.sellValue(it, count - 1))}')),
+                    if (mine && count > 0) OutlinedButton.icon(onPressed: () => listCard(context, s, it), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('SELL TO PLAYERS')),
                     if (it.kind == 'skins') OutlinedButton.icon(onPressed: () => openSkin(context, it.id), icon: const Icon(Icons.info_outline, size: 18), label: const Text('SKIN DETAILS')),
                   ]),
                   if (n > 1) ...[
@@ -838,7 +871,7 @@ class _PackagesTab extends StatelessWidget {
     final cols = w >= 900 ? 5 : w >= 600 ? 4 : 3;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
       Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
-      const Muted('Two packages a month, each on for 7 days, each with 20 random items. Open one item, or 5 for the price of 3. Something new is always a rare pull.', size: 12),
+      const Muted('Two packages every week, on from Monday to Sunday, each with 20 random items. Open one item, or 5 for the price of 3. Something new is always a rare pull.', size: 12),
       const SizedBox(height: 12),
       if (live.isEmpty)
         Panel(
@@ -1244,7 +1277,7 @@ class _CardCollectionState extends State<CardCollection> {
         _allItems = null;
         var dv = 0;
         for (final e in have.entries) {
-          if (e.value > 1) dv += sellPrice(s.data, cardItem(s.catalog, e.key)) * (e.value - 1);
+          if (e.value > 1) dv += (sellPrice(s.data, cardItem(s.catalog, e.key)) * heldBonus(book.dupeSince(e.key)) * (e.value - 1)).round();
         }
         _dupValue = dv;
       }
