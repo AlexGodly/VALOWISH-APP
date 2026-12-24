@@ -874,7 +874,7 @@ class _PixelatedState extends State<_Pixelated> with SingleTickerProviderStateMi
         final out = <Color?>[];
         for (var y = 0; y < n; y++) {
           for (var x = 0; x < n; x++) {
-            var r = 0, g = 0, b = 0, a = 0, k = 0;
+            var r = 0, g = 0, b = 0, a = 0;
             for (var sy = 0; sy < 4; sy++) {
               for (var sx = 0; sx < 4; sx++) {
                 final ix = ((x + (sx + 0.5) / 4) / n * w).floor().clamp(0, w - 1);
@@ -885,7 +885,6 @@ class _PixelatedState extends State<_Pixelated> with SingleTickerProviderStateMi
                 r += d.getUint8(o) * pa;
                 g += d.getUint8(o + 1) * pa;
                 b += d.getUint8(o + 2) * pa;
-                k++;
               }
             }
             out.add(a < 16 * 40 ? null : Color.fromARGB(255, r ~/ a, g ~/ a, b ~/ a));

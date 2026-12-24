@@ -6,9 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../data/bridge.dart';
 import '../data/card_book.dart';
-import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/minigames.dart';
 import '../data/vw_friends.dart';
@@ -18,7 +16,6 @@ import 'net_image.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
-import 'wishcoin.dart';
 
 Future<List<Map>> searchCollectors(String q) async {
   try {

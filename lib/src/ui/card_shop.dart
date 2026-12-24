@@ -7,7 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../data/bridge.dart';
+import '../riot/riot_client.dart' show RiotGameData;
 import '../data/card_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
