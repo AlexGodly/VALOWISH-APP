@@ -132,6 +132,9 @@ class CollectCard extends StatelessWidget {
           else
             cardPic(pic, fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter),
           if (locked) const Center(child: Icon(Icons.lock_outline, color: VColors.muted, size: 22)),
+          // Tapping the art opens the card; it sits under the name and the
+          // footer, so buttons there (Buy) still get their taps.
+          if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
           Positioned(
             left: 0,
             right: 0,
@@ -164,7 +167,6 @@ class CollectCard extends StatelessWidget {
               ]),
             ),
           ),
-          if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
         ]),
       );
       return full;
