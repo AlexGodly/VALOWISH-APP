@@ -23,8 +23,9 @@ const kCardKinds = [
 const kAccessoryKinds = ['buddies', 'playercards', 'sprays', 'playertitles', 'flex'];
 
 /// Accessory prices follow the real Kingdom Credits tiers of the Accessory
-/// Store (flex isn't sold there, so it gets its own tier).
-const kAccessoryCoins = {'buddies': 5500, 'playercards': 4500, 'sprays': 4000, 'playertitles': 2500, 'flex': 5000};
+/// Store, divided by 10 so every weapon skin costs more than any accessory
+/// (flex isn't sold there, so it gets its own tier).
+const kAccessoryCoins = {'buddies': 550, 'playercards': 450, 'sprays': 400, 'playertitles': 250, 'flex': 500};
 
 /// Battle pass, event and agent skins cost 1,000; skins with no known price
 /// (VCT, limited, unknown) cost like an Ultra skin.
@@ -65,7 +66,7 @@ Item? lowNewPick(List<Item> pool, Map<String, int> have, math.Random r, {double 
 
 /// Packages: two a month, each on for 7 days (from the 8th and the 22nd, UTC),
 /// each with 20 random items. Open one item, or 5 for the price of 3.
-const kPackageOpen = 1500, kPackageFive = 4500, kPackageStarts = [8, 22];
+const kPackageOpen = 300, kPackageFive = 900, kPackageStarts = [8, 22];
 const _kPackageNames = ['Midnight Cache', 'Spike Crate', 'Radiant Drop', 'Ascent Stash', 'Kingdom Vault', 'Ember Box', 'Neon Bundle', 'Tactical Trunk', 'Ghost Locker', 'Sentinel Safe', 'Duelist Haul', 'Lotus Chest'];
 
 class Package {
@@ -110,7 +111,7 @@ List<String> packageItems(Catalog c, String id) {
 }
 
 const kMilestones = [10, 25, 50, 100, 150, 250, 400, 600, 800, 1000, 1500, 2000, 3000];
-int milestoneReward(int n) => n * 25;
+int milestoneReward(int n) => n * 5;
 
 /// Packs: what's inside and how much they cost.
 class CardPack {
@@ -120,10 +121,10 @@ class CardPack {
 }
 
 const kPacks = [
-  CardPack('skin', 'Weapon pack', '1 random weapon skin, any edition', 2000, 1, 0),
-  CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 5500, 1, 1),
-  CardPack('accessory', 'Accessory pack', '3 random accessories', 10000, 0, 3),
-  CardPack('vault', 'Vault pack', '3 weapon skins, one Premium or better', 7500, 3, 0),
+  CardPack('skin', 'Weapon pack', '1 random weapon skin, any edition', 1200, 1, 0),
+  CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 1500, 1, 1),
+  CardPack('accessory', 'Accessory pack', '3 random accessories', 1100, 0, 3),
+  CardPack('vault', 'Vault pack', '3 weapon skins, one Premium or better', 3600, 3, 0),
 ];
 
 /// How likely each edition is in a pack (higher editions are rarer).
@@ -399,8 +400,8 @@ class CardBook {
 
   // ------------------------------------------------------------ earning
 
-  /// Daily check-in: day 1 gives 150 coins and every day in a row adds 50,
-  /// up to 800 at day 14. Missing a day starts again from day 1.
+  /// Daily check-in: day 1 gives 30 coins and every day in a row adds 10,
+  /// up to 160 at day 14. Missing a day starts again from day 1.
   ({int day, int reward, bool claimed}) get checkIn {
     final c = asMap(raw['checkIn']);
     final today = dayKey(), yesterday = dayKey(DateTime.now().toUtc().subtract(const Duration(days: 1)));
@@ -411,7 +412,7 @@ class CardBook {
     return (day: next, reward: checkInReward(next), claimed: false);
   }
 
-  static int checkInReward(int day) => 150 + 50 * (math.min(day, 14) - 1);
+  static int checkInReward(int day) => 30 + 10 * (math.min(day, 14) - 1);
 
   int claimCheckIn() {
     final c = checkIn;
@@ -419,7 +420,7 @@ class CardBook {
     final m = raw;
     m['checkIn'] = {'day': dayKey(), 'n': c.day};
     _put(m);
-    stats.earn(c.reward, 'Daily check-in, day ${c.day}');
+    stats.earn(c.reward, 'Daily check-in, day ${c.day}', xp: 2000 + 500 * (math.min(c.day, 14) - 1));
     return c.reward;
   }
 
@@ -444,9 +445,9 @@ class CardBook {
     return total;
   }
 
-  /// Match coins: 80 per new VALORANT match, +60 for a win, +3 per kill, up to
-  /// 15 matches a day. Only matches played after you started collecting count.
-  static const kMatchCoins = 80, kWinCoins = 60, kKillCoins = 3, kMatchesPerDay = 15;
+  /// Match coins: 15 per new VALORANT match, +10 for a win, +1 per kill, up to
+  /// each account's daily cap (capState). Only matches played after you started collecting count.
+  static const kMatchCoins = 15, kWinCoins = 10, kKillCoins = 1;
 
   String get matchesSince {
     final s = '${raw['matchSince'] ?? ''}';
@@ -459,39 +460,87 @@ class CardBook {
   }
 
   List<String> get claimedMatches => [for (final x in asList(raw['matches'])) '$x'];
-  int get matchesClaimedToday {
-    final t = asMap(raw['matchDay']);
-    return t['day'] == dayKey() ? (t['n'] as num?)?.toInt() ?? 0 : 0;
+
+  /// Paid matches per Riot account: a daily cap that starts at 3, goes up by
+  /// one each day you fill it (up to 10) and down by one for each day you
+  /// don't (down to 3). Matches past the cap still give their XP.
+  static const kCapMin = 3, kCapMax = 10;
+
+  ({int cap, int n}) capState(String puuid) {
+    final c = asMap(asMap(raw['matchCaps'])[puuid]);
+    final today = dayKey();
+    final last = '${c['day'] ?? ''}';
+    var cap = (c['cap'] as num?)?.toInt() ?? kCapMin;
+    final n = (c['n'] as num?)?.toInt() ?? 0;
+    if (last == today) return (cap: cap, n: n);
+    if (last.isEmpty) return (cap: kCapMin, n: 0);
+    final gap = DateTime.parse('${today}T00:00:00Z').difference(DateTime.parse('${last}T00:00:00Z')).inDays;
+    cap = n >= cap ? cap + 1 : cap - 1;
+    cap -= math.max(0, gap - 1);
+    return (cap: cap.clamp(kCapMin, kCapMax).toInt(), n: 0);
   }
 
-  /// Win streaks: from the 2nd win in a row, +20 more per win (up to +100).
-  static int streakBonus(int streak) => streak < 2 ? 0 : math.min(100, 20 * (streak - 1));
+  int matchesToday(String puuid) => capState(puuid).n;
+  int capToday(String puuid) => capState(puuid).cap;
+
+  Map<String, dynamic> _caps(Map<String, int> per, Map<String, int> caps) {
+    final all = Map<String, dynamic>.from(asMap(raw['matchCaps']));
+    for (final k in per.keys) {
+      all[k] = {'day': dayKey(), 'cap': caps[k] ?? kCapMin, 'n': per[k] ?? 0};
+    }
+    return all;
+  }
+
+  /// Win streaks: from the 2nd win in a row, +5 more per win (up to +25).
+  static int streakBonus(int streak) => streak < 2 ? 0 : math.min(25, 5 * (streak - 1));
   int get winStreak => (raw['winStreak'] as num?)?.toInt() ?? 0;
 
   /// Records new matches (oldest first, so streaks count in order); returns coins earned.
-  ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start})> found) {
+  ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start, String account, int xp})> found) {
     final have = claimedMatches.toSet();
-    var left = kMatchesPerDay - matchesClaimedToday;
-    var total = 0, n = 0, bonus = 0, streak = winStreak;
+    final per = <String, int>{};
+    final caps = <String, int>{};
+    for (final f in found) {
+      final st = capState(f.account);
+      per[f.account] = st.n;
+      caps[f.account] = st.cap;
+    }
+    var total = 0, n = 0, bonus = 0, streak = winStreak, xpOnly = 0, xpPaid = 0;
     final ids = <String>[];
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
-      if (have.contains(f.id) || left <= 0) continue;
+      if (have.contains(f.id)) continue;
+      if ((per[f.account] ?? 0) >= (caps[f.account] ?? kCapMin)) {
+        // Past today's WishCoin cap a match still gives XP.
+        xpOnly += f.xp;
+        ids.add(f.id);
+        continue;
+      }
       streak = f.won ? streak + 1 : 0;
+      xpPaid += f.xp;
       final b = f.won ? streakBonus(streak) : 0;
       bonus += b;
       total += kMatchCoins + (f.won ? kWinCoins : 0) + f.kills * kKillCoins + b;
       ids.add(f.id);
       n++;
-      left--;
+      per[f.account] = (per[f.account] ?? 0) + 1;
     }
-    if (n == 0) return (coins: 0, bonus: 0, streak: winStreak);
+    if (n == 0) {
+      if (xpOnly > 0) {
+        final m = raw;
+        m['matches'] = [...ids, ...claimedMatches].take(300).toList();
+        m['matchCaps'] = _caps(per, caps);
+        _put(m);
+        stats.earn(0, 'VALORANT matches', xp: xpOnly);
+      }
+      return (coins: 0, bonus: 0, streak: winStreak);
+    }
     final m = raw;
     m['matches'] = [...ids, ...claimedMatches].take(300).toList();
-    m['matchDay'] = {'day': dayKey(), 'n': matchesClaimedToday + n};
+    m['matchCaps'] = _caps(per, caps);
     m['winStreak'] = streak;
     m['bestWinStreak'] = math.max((m['bestWinStreak'] as num?)?.toInt() ?? 0, streak);
     _put(m);
-    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}');
+    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}', xp: xpPaid + xpOnly);
     return (coins: total, bonus: bonus, streak: streak);
   }
 
@@ -501,6 +550,91 @@ class CardBook {
     final m = raw;
     m['private'] = v;
     _put(m);
+  }
+
+  // ------------------------------------------------------------ VALORANT activity
+
+  /// 25 per weekly mission completed in VALORANT, 10 per battle pass tier,
+  /// 5 for checking the daily store, 10 for a Night Market, 5 for the weekly
+  /// accessories. Each pays once.
+  static const kMissionCoins = 25, kTierCoins = 10, kStoreCheckCoins = 5, kNightCheckCoins = 10, kAccessoryCheckCoins = 5;
+
+  List<String> _list(String k) => [for (final x in asList(raw[k])) '$x'];
+
+  /// Pays for completed weekly missions (keys: account:mission:expiry) not paid yet.
+  ({int coins, int n}) payMissions(Map<String, int> keysXp) {
+    final paid = _list('missionsPaid').toSet();
+    final fresh = keysXp.keys.where((k) => !paid.contains(k)).toSet().toList();
+    if (fresh.isEmpty) return (coins: 0, n: 0);
+    final m = raw;
+    m['missionsPaid'] = [...fresh, ..._list('missionsPaid')].take(300).toList();
+    _put(m);
+    final c = fresh.length * kMissionCoins;
+    stats.earn(c, '${fresh.length} VALORANT weekly mission${fresh.length == 1 ? '' : 's'}', xp: fresh.fold(0, (a, k) => a + (keysXp[k] ?? 0)));
+    return (coins: c, n: fresh.length);
+  }
+
+  /// Pays for battle pass tiers reached since last time (account:contract → tier).
+  /// The first time a pass is seen it only remembers where you are.
+  ({int coins, int n}) payPass(Map<String, int> levels) {
+    final seen = Map<String, dynamic>.from(asMap(raw['passLevels']));
+    var tiers = 0;
+    levels.forEach((k, v) {
+      final before = (seen[k] as num?)?.toInt();
+      if (before != null && v > before) tiers += v - before;
+      if (before == null || v > before) seen[k] = v;
+    });
+    final m = raw;
+    m['passLevels'] = seen;
+    _put(m);
+    if (tiers == 0) return (coins: 0, n: 0);
+    final c = tiers * kTierCoins;
+    stats.earn(c, '$tiers battle pass tier${tiers == 1 ? '' : 's'}');
+    return (coins: c, n: tiers);
+  }
+
+  /// VALORANT daily checkpoints: 10 WishCoins and 15 XP each (keys: account:day:index).
+  static const kCheckpointCoins = 10, kCheckpointXp = 2000;
+  ({int coins, int n}) payCheckpoints(List<String> keys) {
+    final paid = _list('checkpointsPaid').toSet();
+    final fresh = keys.where((k) => !paid.contains(k)).toSet().toList();
+    if (fresh.isEmpty) return (coins: 0, n: 0);
+    final m = raw;
+    m['checkpointsPaid'] = [...fresh, ..._list('checkpointsPaid')].take(200).toList();
+    _put(m);
+    final c = fresh.length * kCheckpointCoins;
+    stats.earn(c, '${fresh.length} VALORANT daily checkpoint${fresh.length == 1 ? '' : 's'}', xp: fresh.length * kCheckpointXp);
+    return (coins: c, n: fresh.length);
+  }
+
+  /// Riot account levels: 20 WishCoins per level gained (account → level). The
+  /// first time an account is seen it only remembers its level.
+  static const kRiotLevelCoins = 20;
+  ({int coins, int n}) payRiotLevels(Map<String, int> levels) {
+    final seen = Map<String, dynamic>.from(asMap(raw['riotLevels']));
+    var n = 0;
+    levels.forEach((k, v) {
+      final before = (seen[k] as num?)?.toInt();
+      if (before != null && v > before) n += v - before;
+      if (before == null || v > before) seen[k] = v;
+    });
+    final m = raw;
+    m['riotLevels'] = seen;
+    _put(m);
+    if (n == 0) return (coins: 0, n: 0);
+    stats.earn(n * kRiotLevelCoins, '$n Riot account level${n == 1 ? '' : 's'}');
+    return (coins: n * kRiotLevelCoins, n: n);
+  }
+
+  /// Pays once for checking a real store (key names the store and its period).
+  int payStoreCheck(String key, int n, String why) {
+    final done = _list('storeChecks');
+    if (done.contains(key)) return 0;
+    final m = raw;
+    m['storeChecks'] = [key, ...done].take(60).toList();
+    _put(m);
+    stats.earn(n, why, xp: 1000);
+    return n;
   }
 
   List<String> get recent => [for (final x in asList(raw['recent'])) '$x'];

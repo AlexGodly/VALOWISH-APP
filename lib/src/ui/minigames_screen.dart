@@ -19,7 +19,6 @@ import 'card_shop.dart';
 import 'collectors.dart';
 import 'wishcoin.dart';
 import 'net_image.dart';
-import 'skin_cup.dart' show openSkinCups;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -434,15 +433,6 @@ class MinigamesScreen extends StatelessWidget {
             ],
           ]);
 
-      Widget grid(List<Widget> l, int cols, double ratio) => GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: cols,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: ratio,
-            children: l,
-          );
 
       final body = ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
         hero,
@@ -466,12 +456,10 @@ class MinigamesScreen extends StatelessWidget {
         section('Skins', 'Prices, editions and collections', VColors.gold),
         section('Weapons', 'Stats and gun buddies', VColors.green),
         Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('MORE TO PLAY', style: VText.d(22, weight: FontWeight.w900))),
-        grid([
+        rows([
           _ExtraTile(Icons.quiz_outlined, 'Quiz Show', 'Type the answer from clues', VColors.violet, () => _push(context, const QuizShow())),
-          _ExtraTile(Icons.casino_outlined, 'Random Skin Picker', 'Spin the reel', VColors.red, () => _push(context, const SkinPicker())),
-          _ExtraTile(Icons.compare_arrows, 'Taste Sync', 'Compare tastes with a friend', VColors.green, () => _push(context, const TasteSync())),
-          _ExtraTile(Icons.emoji_events, 'Skin World Cup', 'Your own theme, share it', VColors.gold, () => openSkinCups(context)),
-        ], w >= 900 ? 4 : 2, 1.35),
+          _ExtraTile(Icons.today, 'Daily five', 'Five questions a day', VColors.red, () => _push(context, const DailyFive())),
+        ], 2),
         const SizedBox(height: 12),
         const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 10),
       ]);
@@ -631,7 +619,7 @@ Future<void> showRunResult(BuildContext context, {required String game, required
         Text('Best: $best', style: VText.b(14, color: VColors.muted)),
         const SizedBox(height: 10),
         if (r.cooldown)
-          Text('No XP or WishCoins for ${MiniStats(s.data).cooldownLeft(game)} s more (cooldown between plays).', style: VText.b(12, color: VColors.amber))
+          Text('+${r.xp} XP · no WishCoins for ${MiniStats(s.data).cooldownLeft(game)} s more (cooldown between paid runs).', style: VText.b(12, color: VColors.amber))
         else
           Row(children: [
             Text('+${r.xp} XP  ·  ', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),

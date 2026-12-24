@@ -16,6 +16,7 @@ import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt, uid;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
+import 'minigames_extra.dart' show kWeeklyReward;
 import 'reveal_card.dart';
 import 'skin_page.dart' show openSkin;
 import 'store_tabs.dart' show revealAllButton, RevealProgress, nightBanner;
@@ -326,7 +327,7 @@ class _StoreTab extends StatelessWidget {
           const SizedBox(height: 16),
           group('WEAPON SKINS', 'Priced like their VP price', st.skins, 'coin:$day:skins', VColors.red),
           const SizedBox(height: 22),
-          group('ACCESSORIES', 'Priced like the Accessory Store', st.accessories, 'coin:$day:acc', VColors.gold),
+          group('ACCESSORIES', 'Cheaper than any weapon skin', st.accessories, 'coin:$day:acc', VColors.gold),
         ]);
       },
     );
@@ -1010,18 +1011,28 @@ class _EarnCoinsState extends State<EarnCoins> {
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('PLAY VALORANT', style: VText.d(20, weight: FontWeight.w900)),
-              Text('${CardBook.kMatchCoins} per match, +${CardBook.kWinCoins} for a win, +${CardBook.kKillCoins} per kill, up to ${CardBook.kMatchesPerDay} matches a day on your connected Riot accounts.', style: VText.b(12, color: VColors.muted)),
+              Text('On your connected Riot accounts: ${CardBook.kMatchCoins} per match, +${CardBook.kWinCoins} for a win, +${CardBook.kKillCoins} per kill (a daily cap per account that starts at ${CardBook.kCapMin}, grows by 1 each day you fill it up to ${CardBook.kCapMax}, and drops by 1 when you don\'t), ${CardBook.kCheckpointCoins} per daily checkpoint, ${CardBook.kMissionCoins} per weekly mission, ${CardBook.kTierCoins} per battle pass tier and ${CardBook.kRiotLevelCoins} per Riot account level. Every connected account earns on its own. Checking your real store pays too: ${CardBook.kStoreCheckCoins} for the daily store, ${CardBook.kNightCheckCoins} for a Night Market and ${CardBook.kAccessoryCheckCoins} for the weekly accessories.', style: VText.b(12, color: VColors.muted)),
             ])),
           ]),
           const SizedBox(height: 8),
-          Text('Win streaks: from the 2nd win in a row, +20 more per win (up to +100).', style: VText.b(12, color: VColors.gold)),
+          Text('Win streaks: from the 2nd win in a row, +5 more per win (up to +25).', style: VText.b(12, color: VColors.gold)),
           const SizedBox(height: 4),
-          Text('${book.matchesClaimedToday} / ${CardBook.kMatchesPerDay} matches counted today${book.winStreak >= 2 ? ' · ${book.winStreak} wins in a row' : ''}', style: VText.m(9)),
+          for (final a in s.riot.accounts)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(children: [
+                Expanded(child: Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700))),
+                Text('${book.matchesToday(a.puuid)} / ${book.capToday(a.puuid)} paid today', style: VText.m(9)),
+                const SizedBox(width: 6),
+                SizedBox(width: 70, child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: (book.matchesToday(a.puuid) / book.capToday(a.puuid)).clamp(0, 1).toDouble(), minHeight: 4, backgroundColor: VColors.line, color: VColors.red))),
+              ]),
+            ),
+          if (book.winStreak >= 2) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${book.winStreak} wins in a row', style: VText.m(9, color: VColors.gold))),
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: checking ? null : () => _matches(s),
             icon: checking ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_done),
-            label: Text(checking ? 'CHECKING YOUR MATCHES…' : 'COLLECT MATCH COINS'),
+            label: Text(checking ? 'CHECKING VALORANT…' : 'COLLECT VALORANT WISHCOINS'),
           ),
           if (matchMsg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(matchMsg, style: VText.b(12, color: VColors.muted))),
         ]),
@@ -1050,10 +1061,12 @@ class _EarnCoinsState extends State<EarnCoins> {
       ),
       const SizedBox(height: 16),
       Text('MORE WAYS TO EARN', style: VText.d(18, weight: FontWeight.w900)),
+      Text('XP: VALORANT matches and weekly missions give the same XP as in the game, daily checkpoints 2,000, check-ins 2,000+, store checks 1,000, the weekly theme 10,000, app use 500, and minigames as before. XP has no limits: matches past the daily cap, minigames during the cooldown and app use keep giving XP.', style: VText.b(12, color: VColors.gold)),
       const SizedBox(height: 6),
       for (final (i, t, sub) in [
-        (Icons.videogame_asset_outlined, 'Minigames', '25 WishCoins a run plus 12 per point, +60 for a new best (2 minutes between paid runs per game)'),
+        (Icons.videogame_asset_outlined, 'Minigames', '5 WishCoins a run plus 3 per point, +15 for a new best, up to 60 (2 minutes between paid runs per game)'),
         (Icons.today, 'Daily five', 'Five questions a day: WishCoins for every right answer'),
+        (Icons.emoji_events_outlined, 'Play this week', 'Finish the weekly theme World Cup for ${wishCoins(kWeeklyReward)}'),
         (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}'),
         (Icons.quiz_outlined, 'Quiz Show', 'WishCoins for every answer you get without too many hints'),
         (Icons.sell_outlined, 'Sell duplicates', '10% of a card\'s price for each extra copy'),
@@ -1074,16 +1087,26 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
   final accounts = [for (final a in s.riot.accounts) if (!a.needsSignIn) a];
   if (accounts.isEmpty) return (0, 'Connect a Riot account in Profile to earn WishCoins from your matches.');
   final since = DateTime.tryParse(book.matchesSince)?.millisecondsSinceEpoch ?? 0;
+  final levelsNow = <String, int>{};
   final claimed = book.claimedMatches.toSet();
-  final found = <({String id, bool won, int kills, int start})>[];
+  final found = <({String id, bool won, int kills, int start, String account, int xp})>[];
   var failed = 0;
   for (final a in accounts) {
     try {
       final f = await s.riot.client.fresh(a);
+      // The real account XP each match gave, from Riot's XP history.
+      final xpBy = <String, int>{};
+      try {
+        final ax = await s.riot.client.accountXp(f);
+        levelsNow[a.puuid] = ax.level;
+        for (final g in ax.history) {
+          xpBy[g.id] = g.delta;
+        }
+      } catch (_) {}
       final h = await s.riot.client.matchHistory(f);
       for (final m in h) {
         if (m.start < since || claimed.contains(m.id) || found.any((x) => x.id == m.id)) continue;
-        if (found.length >= CardBook.kMatchesPerDay) break;
+        if (found.where((x) => x.account == a.puuid).length >= 30) break;
         var won = false, kills = 0;
         try {
           final j = await s.riot.client.matchJson(f, m.id);
@@ -1094,16 +1117,52 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
             won = asList(j['teams']).whereType<Map>().any((t) => t['teamId'] == team && t['won'] == true);
           }
         } catch (_) {}
-        found.add((id: m.id, won: won, kills: kills, start: m.start));
+        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000)));
       }
     } catch (_) {
       failed++;
     }
   }
   final r = book.addMatches(found);
-  final got = r.coins;
-  if (got > 0) return (got, '+${coins(got)} for ${found.length} new match${found.length == 1 ? '' : 'es'}${r.bonus > 0 ? ', including +${fmt(r.bonus)} for your win streak' : ''}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
+  // Weekly missions and battle pass tiers done in VALORANT.
+  final missionKeys = <String, int>{};
+  final checkpointKeys = <String>[];
+  final passLevels = <String, int>{};
+  final today = CardBook.dayKey();
+  for (final a in accounts) {
+    try {
+      final f = await s.riot.client.fresh(a);
+      try {
+        final t = await s.riot.client.dailyTicket(f);
+        for (var i = 0; i < t.length; i++) {
+          if (t[i] >= 4) checkpointKeys.add('${a.puuid}:$today:$i');
+        }
+      } catch (_) {}
+      final cs = await s.riot.client.contracts(f);
+      for (final m in cs.missions) {
+        final def = s.content.missions[m.id.toLowerCase()];
+        if (m.complete && (def?.type.toLowerCase().contains('weekly') ?? false)) missionKeys['${a.puuid}:${m.id}:${m.expires?.toIso8601String().substring(0, 10) ?? ''}'] = (def?.xp ?? 0) > 0 ? def!.xp : 5000;
+      }
+      for (final c in cs.contracts) {
+        final def = s.content.contract(c.contractId);
+        if (def != null && (def.relationType == 'Season' || def.relationType == 'Event')) passLevels['${a.puuid}:${c.contractId}'] = c.level;
+      }
+    } catch (_) {}
+  }
+  final cp = book.payCheckpoints(checkpointKeys);
+  final mi = book.payMissions(missionKeys);
+  final pa = book.payPass(passLevels);
+  final lv = book.payRiotLevels(levelsNow);
+  final extra = [
+    if (cp.n > 0) '+${coins(cp.coins)} for ${cp.n} daily checkpoint${cp.n == 1 ? '' : 's'}',
+    if (mi.n > 0) '+${coins(mi.coins)} for ${mi.n} weekly mission${mi.n == 1 ? '' : 's'}',
+    if (pa.n > 0) '+${coins(pa.coins)} for ${pa.n} battle pass tier${pa.n == 1 ? '' : 's'}',
+    if (lv.n > 0) '+${coins(lv.coins)} for ${lv.n} Riot account level${lv.n == 1 ? '' : 's'}',
+  ].join(' · ');
+  final got = r.coins + cp.coins + mi.coins + pa.coins + lv.coins;
+  if (r.coins == 0 && got > 0) return (got, '$extra.');
+  if (got > 0) return (got, '${extra.isEmpty ? '' : '$extra · '}+${coins(r.coins)} for ${found.length} new match${found.length == 1 ? '' : 'es'}${r.bonus > 0 ? ', including +${fmt(r.bonus)} for your win streak' : ''}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
   if (failed == accounts.length) return (0, 'Couldn\'t reach Riot right now. Try again in a bit.');
-  if (book.matchesClaimedToday >= CardBook.kMatchesPerDay) return (0, 'You\'ve hit today\'s ${CardBook.kMatchesPerDay} matches. More tomorrow.');
-  return (0, 'No new matches since your last check. Matches count once you started collecting.');
+  if (accounts.every((a) => book.matchesToday(a.puuid) >= book.capToday(a.puuid))) return (0, 'Every account filled today\'s paid matches, so tomorrow\'s cap goes up. Matches still give their XP.');
+  return (0, 'Nothing new since your last check: no new matches, daily checkpoints, weekly missions or battle pass tiers. (A battle pass starts counting from the tier it was on when first checked.)');
 }

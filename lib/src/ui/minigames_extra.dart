@@ -483,7 +483,9 @@ class _QuizShowState extends State<QuizShow> {
 // ---------------------------------------------------------------- Random Skin Picker
 
 class SkinPicker extends StatefulWidget {
-  const SkinPicker({super.key});
+  const SkinPicker({super.key, this.embedded = false});
+  /// 14.1.2: its own Discover tab (no app bar there).
+  final bool embedded;
   @override
   State<SkinPicker> createState() => _SkinPickerState();
 }
@@ -545,7 +547,8 @@ class _SkinPickerState extends State<SkinPicker> {
       final allWeapons = {for (final x in s.catalog.kind('skins')) if (x.weapon.isNotEmpty) x.weapon}.toList()..sort();
       final res = result;
       return Scaffold(
-        appBar: AppBar(title: const Text('RANDOM SKIN PICKER')),
+        backgroundColor: widget.embedded ? Colors.transparent : null,
+        appBar: widget.embedded ? null : AppBar(title: const Text('RANDOM SKIN PICKER')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           SizedBox(
             height: 170,
@@ -651,13 +654,16 @@ void openTasteFromStartLink(BuildContext context) {
 }
 
 class TasteSync extends StatelessWidget {
-  const TasteSync({super.key});
+  const TasteSync({super.key, this.embedded = false});
+  /// 14.1.2: its own Discover tab (no app bar there).
+  final bool embedded;
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final recent = [for (final x in asList(MiniStats(s.data).part('taste')['recent'])) if (x is Map) Map<String, dynamic>.from(x)];
       return Scaffold(
-        appBar: AppBar(title: const Text('TASTE SYNC')),
+        backgroundColor: embedded ? Colors.transparent : null,
+        appBar: embedded ? null : AppBar(title: const Text('TASTE SYNC')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           const Muted('Pick between two options a few times, then send the link. Your friend picks the same pairs and you both see how much your tastes match. The link holds everything: no account, never expires.', size: 12),
           const SizedBox(height: 12),
@@ -933,16 +939,8 @@ const _themes = [
   ('Favorite Ghost skin', 'skins', 'Ghost'),
 ];
 
-const _styles = [
-  ('A touch of white', 10000, 'Sheriff'),
-  ('Dark and moody', 12000, 'Vandal'),
-  ('Full rainbow', 15000, 'Phantom'),
-  ('Budget king', 6000, 'Classic'),
-  ('Anime night', 14000, 'Operator'),
-  ('All gold everything', 16000, 'Melee'),
-  ('Neon city', 11000, 'Spectre'),
-  ('Nature walk', 9000, 'Ghost'),
-];
+/// WishCoins for finishing the week's theme World Cup.
+const kWeeklyReward = 100;
 
 class WeeklyCards extends StatelessWidget {
   const WeeklyCards({super.key, required this.stats});
@@ -953,31 +951,49 @@ class WeeklyCards extends StatelessWidget {
     final wk = weekKey();
     final r = seededFor('week-$wk');
     final theme = _themes[r.nextInt(_themes.length)];
-    final style = _styles[seededFor('style-$wk').nextInt(_styles.length)];
     final cups = skinCups(s.data).where((c) => c['weekly'] == wk).toList();
     final done = cups.where((c) => CupState(c).finished).toList();
-    Widget card(IconData i, String eyebrow, String title, String sub, Color c, VoidCallback onTap) => Expanded(
-          child: Material(
-            color: VColors.panel,
-            shape: cutShape(cut: 10, side: BorderSide(color: c.withValues(alpha: 0.5))),
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [Icon(i, color: c, size: 18), const SizedBox(width: 6), Text(eyebrow, style: VText.m(9, color: c))]),
-                  const SizedBox(height: 6),
-                  Text(title, style: VText.d(17, weight: FontWeight.w900)),
-                  Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
-                ]),
-              ),
-            ),
-          ),
-        );
-    final w = MediaQuery.sizeOf(context).width;
-    final a = card(Icons.emoji_events_outlined, 'WEEKLY THEME · $wk', theme.$1, done.isEmpty ? 'A Round of 8. ${cups.isEmpty ? 'Not played yet' : 'In progress'}' : 'Your winner: ${s.catalog.item(CupState(done.first).winner!).name}', VColors.gold, () => _playTheme(context, s, wk, theme));
-    final b = card(Icons.checkroom, 'WEEKLY LOADOUT', style.$1, 'Budget ${fmt(style.$2)} VP · must have a ${style.$3}', VColors.violet, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LoadoutChallenge(week: wk, name: style.$1, budget: style.$2, weapon: style.$3))));
-    return w < 600 ? Column(children: [Row(children: [a]), const SizedBox(height: 8), Row(children: [b])]) : Row(children: [a, const SizedBox(width: 8), b]);
+    final claimed = stats.part('weekly')['claimed'] == wk;
+    final winner = done.isEmpty ? null : s.catalog.item(CupState(done.first).winner!);
+    return Material(
+      color: VColors.panel,
+      shape: cutShape(cut: 12, side: const BorderSide(color: VColors.gold, width: 1.4)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _playTheme(context, s, wk, theme),
+        child: Container(
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColors.gold.withValues(alpha: 0.25), VColors.panel])),
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            if (winner != null)
+              SizedBox(width: 90, height: 60, child: Art(winner, height: 60))
+            else
+              const Icon(Icons.emoji_events, color: VColors.gold, size: 40),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('WEEKLY THEME · $wk', style: VText.m(9, color: VColors.gold)),
+              Text(theme.$1.toUpperCase(), style: VText.d(19, weight: FontWeight.w900)),
+              Text(winner != null ? 'Your winner: ${winner.name}' : 'A Round of 8 World Cup. ${cups.isEmpty ? 'Not played yet.' : 'In progress.'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
+            ])),
+            const SizedBox(width: 8),
+            if (claimed)
+              const Badge2('DONE', VColors.green, small: true)
+            else if (winner != null)
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black),
+                onPressed: () {
+                  stats.putPart('weekly', {'claimed': wk});
+                  stats.earn(kWeeklyReward, 'Weekly theme: ${theme.$1}', xp: 10000);
+                  toast(context, '+${wishCoins(kWeeklyReward)}');
+                },
+                child: Row(mainAxisSize: MainAxisSize.min, children: [const WishCoin(size: 16), const SizedBox(width: 4), Text('+$kWeeklyReward')]),
+              )
+            else
+              Row(mainAxisSize: MainAxisSize.min, children: [const WishCoin(size: 16), const SizedBox(width: 3), Text('+$kWeeklyReward', style: VText.b(13, weight: FontWeight.w900, color: VColors.gold))]),
+          ]),
+        ),
+      ),
+    );
   }
 
   void _playTheme(BuildContext context, AppScope s, String wk, (String, String, String) theme) {
@@ -1004,87 +1020,5 @@ class WeeklyCards extends StatelessWidget {
     s.data.db['skinCups'] = [c, ...cups];
     s.data.save();
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => CupPlayScreen(id: '${c['id']}')));
-  }
-}
-
-class LoadoutChallenge extends StatefulWidget {
-  const LoadoutChallenge({super.key, required this.week, required this.name, required this.budget, required this.weapon});
-  final String week, name, weapon;
-  final int budget;
-  @override
-  State<LoadoutChallenge> createState() => _LoadoutChallengeState();
-}
-
-class _LoadoutChallengeState extends State<LoadoutChallenge> {
-  String? chosen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Live(builder: (context, s) {
-      s.catalog.ensure('skins');
-      final lists = s.data.records('loadouts');
-      final l = lists.where((x) => x['id'] == chosen).firstOrNull;
-      final items = l == null ? <Item>[] : [for (final e in asMap(l['items']).entries) if (!'${e.key}'.contains(':')) s.catalog.item('${e.value}')];
-      num total = 0;
-      var missing = 0;
-      for (final it in items) {
-        final p = priceOf(s.data, it);
-        if (p == null || p <= 0) {
-          if (!it.isDefault) missing++;
-        } else {
-          total += p;
-        }
-      }
-      final hasWeapon = items.any((x) => x.weapon == widget.weapon && !x.isDefault);
-      return Scaffold(
-        appBar: AppBar(title: const Text('WEEKLY LOADOUT')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          Panel(
-            accent: VColors.violet,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('THIS WEEK\'S STYLE · ${widget.week}', style: VText.m(9, color: VColors.violet)),
-              Text(widget.name, style: VText.d(26, weight: FontWeight.w900)),
-              Text('Budget ${fmt(widget.budget)} VP · must include a ${widget.weapon} skin', style: VText.b(13, color: VColors.muted)),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          Text('CHOOSE A LOADOUT', style: VText.m(10)),
-          if (lists.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Muted('You have no saved loadouts yet. Make one in Collection › Loadouts, then come back.')),
-          for (final x in lists)
-            RadioListTile<String>(
-              contentPadding: EdgeInsets.zero,
-              value: '${x['id']}',
-              groupValue: chosen,
-              onChanged: (v) => setState(() => chosen = v),
-              title: Text('${x['name']}'),
-              subtitle: Row(children: [
-                for (final e in asMap(x['items']).entries.where((e) => !'${e.key}'.contains(':')).take(3)) Padding(padding: const EdgeInsets.only(right: 4), child: SizedBox(width: 50, height: 22, child: Art(s.catalog.item('${e.value}'), height: 22))),
-                Text('${asMap(x['items']).keys.where((k) => !'$k'.contains(':')).length} weapons', style: VText.m(9)),
-              ]),
-            ),
-          if (l != null) ...[
-            const SizedBox(height: 12),
-            Text('BRIEF CHECK', style: VText.m(10)),
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(total <= widget.budget ? Icons.check_circle : Icons.cancel, color: total <= widget.budget ? VColors.green : VColors.red), title: Text('${fmt(total)} VP of ${fmt(widget.budget)} VP'), subtitle: missing > 0 ? Text('$missing skin${missing == 1 ? ' has' : 's have'} no known price, so the budget result can\'t be confirmed.') : null),
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(hasWeapon ? Icons.check_circle : Icons.cancel, color: hasWeapon ? VColors.green : VColors.red), title: Text(hasWeapon ? '${widget.weapon} skin included' : 'No ${widget.weapon} skin yet')),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('View weapons'),
-              children: [
-                for (final it in items) ListTile(dense: true, leading: SizedBox(width: 60, child: Art(it, height: 24)), title: Text(it.name), trailing: Text(priceOf(s.data, it) == null ? '—' : '${fmt(priceOf(s.data, it)!)} VP')),
-              ],
-            ),
-            OutlinedButton.icon(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: 'My "${widget.name}" loadout (${widget.week}): ${items.where((x) => !x.isDefault).map((x) => x.name).join(', ')} · ${fmt(total)} VP'));
-                toast(context, 'Loadout copied. Share it with your friends.');
-              },
-              icon: const Icon(Icons.share_outlined),
-              label: const Text('SHARE THIS LOADOUT'),
-            ),
-          ],
-        ]),
-      );
-    });
   }
 }

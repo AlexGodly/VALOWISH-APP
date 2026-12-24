@@ -16,11 +16,16 @@ class MiniStats {
     d.save();
   }
 
-  int get xp => (raw['xp'] as num?)?.toInt() ?? 0;
+  /// XP is on VALORANT's scale since 14.1.2 (a match gives its real XP), so
+  /// older saves (without xp100) are multiplied by 100 when read.
+  int get xp {
+    final v = (raw['xp'] as num?) ?? 0;
+    return (raw['xp100'] == true ? v : v * 100).toInt();
+  }
   int get coins => (raw['coins'] as num?)?.toInt() ?? 0;
   int get level => levelFor(xp);
-  static int levelFor(int xp) => math.sqrt(xp / 40).floor() + 1;
-  static int xpFor(int level) => 40 * (level - 1) * (level - 1);
+  static int levelFor(int xp) => math.sqrt(xp / 4000).floor() + 1;
+  static int xpFor(int level) => 4000 * (level - 1) * (level - 1);
   double get levelProgress {
     final a = xpFor(level), b = xpFor(level + 1);
     return ((xp - a) / (b - a)).clamp(0, 1).toDouble();
@@ -55,9 +60,10 @@ class MiniStats {
     final oldBest = (g['best'] as num?)?.toInt() ?? 0;
     final isBest = score > oldBest;
     final cd = cooldownLeft(id) > 0;
-    final gainXp = cd ? 0 : 10 + score * 4;
+    // XP has no cooldown or limit; only WishCoins wait between runs.
+    final gainXp = (10 + score * 4) * 100;
     // 14.1: coins buy collectible cards, so runs pay more.
-    var gainCoins = cd ? 0 : (25 + score * 12 + (isBest ? 60 : 0)).clamp(0, 400).toInt();
+    var gainCoins = cd ? 0 : (5 + score * 3 + (isBest ? 15 : 0)).clamp(0, 60).toInt();
     final oldLevel = level;
     final newLevel = levelFor(xp + gainXp);
     final levelBonus = newLevel > oldLevel ? levelReward(newLevel) : 0;
@@ -71,6 +77,7 @@ class MiniStats {
     games[id] = g;
     m['games'] = games;
     m['xp'] = xp + gainXp;
+    m['xp100'] = true;
     m['coins'] = coins + gainCoins;
     if (gainCoins > 0) {
       m['coinLog'] = [
@@ -88,8 +95,8 @@ class MiniStats {
     return (xp: gainXp, coins: gainCoins, best: isBest, cooldown: cd);
   }
 
-  /// Coins for reaching a level: 250 per level, up to 5,000.
-  static int levelReward(int level) => math.min(5000, 250 * level);
+  /// Coins for reaching a level: 50 per level, up to 1,000.
+  static int levelReward(int level) => math.min(1000, 50 * level);
 
   void _log(Map<String, dynamic> m, int n, String why) {
     m['coinLog'] = [
@@ -98,12 +105,26 @@ class MiniStats {
     ].take(120).toList();
   }
 
-  void earn(int n, String why) {
-    if (n <= 0) return;
+  /// Adds WishCoins, and [xp] XP: every way to earn WishCoins also gives XP
+  /// of its own (14.1.2). Reaching a new level adds its WishCoin bonus.
+  void earn(int n, String why, {int xp = 0}) {
+    if (n <= 0 && xp <= 0) return;
     final m = raw;
-    m['coins'] = coins + n;
-    m['earned'] = ((m['earned'] as num?) ?? 0) + n;
-    _log(m, n, why);
+    var add = n;
+    var note = why;
+    if (xp > 0) {
+      final before = levelFor(this.xp), after = levelFor(this.xp + xp);
+      m['xp'] = this.xp + xp;
+      m['xp100'] = true;
+      if (after > before) {
+        final bonus = levelReward(after);
+        add += bonus;
+        note = '$why + level $after bonus';
+      }
+    }
+    m['coins'] = coins + add;
+    m['earned'] = ((m['earned'] as num?) ?? 0) + add;
+    if (add > 0) _log(m, add, note);
     _put(m);
   }
 
@@ -121,9 +142,9 @@ class MiniStats {
   int get earned => (raw['earned'] as num?)?.toInt() ?? 0;
   int get spent => (raw['spent'] as num?)?.toInt() ?? 0;
 
-  /// App use: 10 coins every 5 minutes, up to 120 a day.
+  /// App use: 2 coins every 5 minutes, up to 24 a day.
   static int _minutes = 0;
-  static const kUsageCoins = 10, kUsageCap = 120;
+  static const kUsageCoins = 2, kUsageCap = 24, kUsageXp = 500;
   int usageToday() {
     final u = asMap(raw['usage']);
     return u['day'] == today() ? (u['n'] as num?)?.toInt() ?? 0 : 0;
@@ -133,9 +154,18 @@ class MiniStats {
     _minutes++;
     if (_minutes % 5 != 0) return;
     final got = usageToday();
-    if (got >= kUsageCap) return;
+    if (got >= kUsageCap) {
+      // WishCoins for app use stop at the daily cap; XP keeps coming.
+      final m = raw;
+      m['xp'] = xp + kUsageXp;
+      m['xp100'] = true;
+      _put(m);
+      return;
+    }
     final m = raw;
     m['usage'] = {'day': today(), 'n': got + kUsageCoins};
+    m['xp'] = xp + kUsageXp;
+    m['xp100'] = true;
     m['coins'] = coins + kUsageCoins;
     m['earned'] = ((m['earned'] as num?) ?? 0) + kUsageCoins;
     // Grouped into one line per day in the history.
