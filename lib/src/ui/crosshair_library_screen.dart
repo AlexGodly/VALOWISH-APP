@@ -216,7 +216,6 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
           'pro': CrosshairCatalog.instance.pro.length,
           'fun': CrosshairCatalog.instance.fun.length,
         };
-        // 13.1.1: Crosshairs is one page: your Riot account's crosshairs are its first tab.
         final tabsRow = CutTabs(
           tabs: [
             for (final (k, l) in [('bookmark', 'Bookmark'), ('general', 'General'), ('pro', 'Pro'), ('fun', 'Fun')]) (k, '$l · ${counts[k]}'),
@@ -228,11 +227,6 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
             if ((sort == 'team' && v != 'pro') || (sort == 'recent' && v != 'bookmark')) sort = 'default';
           }),
         );
-        return Scaffold(
-            appBar: AppBar(title: const Text('CROSSHAIRS'), actions: [IconButton(tooltip: 'Library settings', icon: const Icon(Icons.settings_outlined), onPressed: _settingsSheet)]),
-            body: body,
-          );
-        }
         return Scaffold(
           appBar: widget.embedded ? null : AppBar(
             title: Text(widget.pick ? 'PICK A CROSSHAIR' : 'CROSSHAIRS'),
