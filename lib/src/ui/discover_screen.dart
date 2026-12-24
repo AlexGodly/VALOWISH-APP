@@ -25,10 +25,12 @@ import 'theme.dart';
 import 'weapons_wishlist.dart' show WeaponWishlistPage;
 import 'widgets.dart';
 import 'net_image.dart';
-import 'crosshair_library_screen.dart' show openCrosshairLibrary;
+import 'crosshair_library_screen.dart' show CrosshairLibraryScreen, openCrosshairLibrary;
 import 'error_codes_screen.dart';
 import 'game_commands_screen.dart';
 import 'skin_cup.dart' show SkinCupScreen, openSkinCups;
+import 'store_draws.dart' show StoreDrawsScreen;
+import 'minigames_screen.dart' show MinigamesScreen;
 import 'glossary_screen.dart';
 import 'playbook_screen.dart';
 
@@ -93,6 +95,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     ('overview', 'Overview', Icons.dashboard_outlined),
     ('esports', 'Esports', Icons.emoji_events_outlined),
     ('cups', 'World Cup', Icons.emoji_events),
+    ('draws', 'Store draws', Icons.casino_outlined),
+    ('games', 'Minigames', Icons.sports_esports_outlined),
+    ('crosshairs', 'Crosshairs', Icons.center_focus_strong_outlined),
     ('playbook', 'Playbook', Icons.draw_outlined),
     ('roulette', 'Strat Roulette', Icons.casino_outlined),
     ('glossary', 'Glossary', Icons.menu_book_outlined),
@@ -131,6 +136,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ]),
       'esports' => const EsportsScreen(embedded: true),
       'cups' => const SkinCupScreen(embedded: true),
+      'draws' => const StoreDrawsScreen(embedded: true),
+      'games' => const MinigamesScreen(embedded: true),
+      'crosshairs' => const CrosshairLibraryScreen(embedded: true, tab: 'pro'),
       'playbook' => const PlaybookScreen(embedded: true),
       'roulette' => const StratRoulettePage(embedded: true),
       'glossary' => const GlossaryScreen(embedded: true),
@@ -619,12 +627,14 @@ class _ExtrasRow extends StatelessWidget {
     final patch = card(Icons.article_outlined, 'PATCH NOTES', latest == null ? 'VALORANT updates' : 'latest ${latest.version}', VColors.gold,
         () => _push(context, const PatchNotesPage()));
     final esports = card(Icons.emoji_events_outlined, 'ESPORTS', 'teams and Champions', VColors.violet, () => openEsports(context));
-    final crosshairs = card(Icons.add, 'CROSSHAIRS', 'pro, fun and yours', VColors.green, () => openCrosshairLibrary(context, tab: 'pro'));
+    final crosshairs = card(Icons.center_focus_strong_outlined, 'CROSSHAIRS', 'pro, fun and yours', VColors.green, () => openCrosshairLibrary(context, tab: 'pro'));
     final playbook = card(Icons.draw_outlined, 'PLAYBOOK', 'draw your strats', VColors.green, () => _push(context, const PlaybookScreen()));
     final commands = card(Icons.terminal, 'COMMANDS', '/ff, /remake, /cc and more', VColors.green, () => openGameCommands(context));
     final errors = card(Icons.report_problem_outlined, 'ERROR CODES', 'VAL and VAN fixes', VColors.amber, () => openErrorCodes(context));
     final glossary = card(Icons.menu_book_outlined, 'GLOSSARY', 'VALORANT words explained', VColors.violet, () => openGlossary(context));
     final cups = card(Icons.emoji_events, 'SKIN WORLD CUP', 'pick your favorite skin', VColors.gold, () => openSkinCups(context));
+    final games = card(Icons.sports_esports_outlined, 'MINIGAMES', 'quizzes, guesses, daily five', VColors.red, () => _push(context, const MinigamesScreen()));
+    final draws = card(Icons.casino_outlined, 'STORE DRAWS', 'roll a daily store or night market', VColors.violet, () => _push(context, const StoreDrawsScreen()));
     if (MediaQuery.sizeOf(context).width < 600) {
       return Column(children: [
         Row(children: [cups, const SizedBox(width: 10), playbook]),
@@ -635,6 +645,8 @@ class _ExtrasRow extends StatelessWidget {
         const SizedBox(height: 10),
         Row(children: [glossary, const SizedBox(width: 10), errors]),
         const SizedBox(height: 10),
+        Row(children: [games, const SizedBox(width: 10), draws]),
+        const SizedBox(height: 10),
         Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
       ]);
     }
@@ -643,7 +655,7 @@ class _ExtrasRow extends StatelessWidget {
       const SizedBox(height: 10),
       Row(children: [patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs, const SizedBox(width: 10), errors]),
       const SizedBox(height: 10),
-      Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox())]),
+      Row(children: [games, const SizedBox(width: 10), draws, const SizedBox(width: 10), commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
     ]);
   }
 }

@@ -9,11 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/crosshair.dart';
 import '../data/crosshair_library.dart';
-import '../data/game_settings_service.dart';
-import 'crosshair_apply.dart';
 import 'crosshair_editor.dart';
 import 'crosshair_view.dart';
-import 'game_settings_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -41,7 +38,7 @@ class CrosshairLibraryScreen extends StatefulWidget {
 }
 
 class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
-  late String tab = widget.tab;
+  late String tab = widget.tab == 'account' ? 'bookmark' : widget.tab;
   String query = '', sort = 'default';
   bool grid = true, selecting = false;
   final selected = <String>{};
@@ -53,11 +50,6 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
     CrossBackgrounds.load();
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => grid = p.getBool('crosshair.grid') ?? true);
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final s = AppScope.of(context);
-      final a = s.riot.active;
-      if (a != null && !a.needsSignIn) GameSettingsStore.instance.load(s.riot.client, a);
     });
   }
 
@@ -113,9 +105,6 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
   Future<void> _settingsSheet() async {
     final s = AppScope.of(context);
     final lib = CrosshairLibrary(s.data);
-    final p = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    var leastUsed = p.getBool(GameSettingsStore.replaceLeastUsedKey) ?? false;
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: VColors.panel,
@@ -147,17 +136,6 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
                 }),
                 title: const Text('A library per Riot account'),
                 subtitle: const Text('Each Riot account keeps its own. Switching copies your crosshairs over, nothing is deleted.'),
-              ),
-              const Divider(),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: leastUsed,
-                onChanged: (v) {
-                  p.setBool(GameSettingsStore.replaceLeastUsedKey, v);
-                  setS(() => leastUsed = v);
-                },
-                title: const Text('When the 15 game slots are full, replace the least used'),
-                subtitle: const Text('Off: VALOWISH asks which slot to replace. Pinned slots are never replaced.'),
               ),
             ]),
           ),
@@ -226,7 +204,7 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([CrosshairCatalog.instance, GameSettingsStore.instance, s.data]),
+      listenable: Listenable.merge([CrosshairCatalog.instance, s.data]),
       builder: (context, _) {
         final entries = _entries(s);
         final lib = CrosshairLibrary(s.data);
@@ -237,10 +215,8 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
           'pro': CrosshairCatalog.instance.pro.length,
           'fun': CrosshairCatalog.instance.fun.length,
         };
-        // 13.1.1: Crosshairs is one page: your Riot account's crosshairs are its first tab.
         final tabsRow = CutTabs(
           tabs: [
-            if (!widget.pick) ('account', 'On account · ${GameSettingsStore.instance.of(AppScope.of(context).riot.active?.puuid ?? '')?.crosshairs.length ?? 0}'),
             for (final (k, l) in [('bookmark', 'Bookmark'), ('general', 'General'), ('pro', 'Pro'), ('fun', 'Fun')]) (k, '$l · ${counts[k]}'),
           ],
           value: tab,
@@ -250,17 +226,6 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
             if ((sort == 'team' && v != 'pro') || (sort == 'recent' && v != 'bookmark')) sort = 'default';
           }),
         );
-        if (tab == 'account' && !widget.pick) {
-          final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: tabsRow),
-            const Expanded(child: GameSettingsPage(embedded: true, inLibrary: true)),
-          ]);
-          if (widget.embedded) return body;
-          return Scaffold(
-            appBar: AppBar(title: const Text('CROSSHAIRS'), actions: [IconButton(tooltip: 'Library settings', icon: const Icon(Icons.settings_outlined), onPressed: _settingsSheet)]),
-            body: body,
-          );
-        }
         return Scaffold(
           appBar: widget.embedded ? null : AppBar(
             title: Text(widget.pick ? 'PICK A CROSSHAIR' : 'CROSSHAIRS'),
@@ -404,20 +369,8 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
         ]),
       );
 
-  /// In game / in use badge for the active Riot account.
-  Widget? _badge(AppScope s, _Entry e) {
-    final a = s.riot.active;
-    if (a == null) return null;
-    final store = GameSettingsStore.instance;
-    final i = store.slotOf(a.puuid, e.code);
-    if (i < 0) return null;
-    final using = store.inUse(a.puuid, e.code);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: using ? VColors.red : Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(4)),
-      child: Text(using ? 'IN USE' : 'IN GAME · ${i + 1}', style: VText.m(8, color: Colors.white)),
-    );
-  }
+  /// 13.1.3: crosshairs don't use the Riot account anymore: no in-game badge.
+  Widget? _badge(AppScope s, _Entry e) => null;
 
   Widget _pin(AppScope s, _Entry e) {
     final saved = CrosshairLibrary(s.data).has(e.code);
@@ -506,13 +459,6 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
                   toast(context, 'Code copied');
                 },
               ),
-              if (s.riot.active != null && e.x != null)
-                IconButton(
-                  tooltip: 'Use in game',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.download_done_outlined, size: 18, color: VColors.muted),
-                  onPressed: () => applyCrosshair(context, e.name, e.x!),
-                ),
               _pin(s, e),
             ],
           ]),

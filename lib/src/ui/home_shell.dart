@@ -1,4 +1,5 @@
 import 'playbook_screen.dart' show openPlaybookStartLink;
+import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import '../config.dart';
 import 'package:flutter/foundation.dart';
@@ -196,6 +197,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted || !kIsWeb) return;
       openCupFromStartLink(context);
       openPlaybookStartLink(context);
+      openTasteFromStartLink(context);
     });
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;
