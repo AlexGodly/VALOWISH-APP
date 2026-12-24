@@ -281,6 +281,9 @@ class _TimeoutClient extends http.BaseClient {
       onTimeout: () => throw RiotException('Riot did not answer in time. Check your connection and try again.'));
 }
 
+/// 13.1.2: true on the Windows app, where the Riot Client's session can be used.
+bool riotLocalHint = false;
+
 class RiotClient {
   RiotClient({http.Client? client}) : _http = client ?? _TimeoutClient(http.Client(), const Duration(seconds: 25));
   final http.Client _http;
@@ -860,14 +863,11 @@ extension RiotGameData on RiotClient {
       }
     }
     if (refused != null) {
-      throw RiotException(localHint ? 'Riot\'s settings service refused this sign-in. Open the Riot Client on your PC signed in to this account, then try again in the Windows app.'
-          : 'Riot\'s settings service refused this sign-in. Sign in again, or open the VALOWISH Windows app with the Riot Client running.', expired: !localHint);
+      throw RiotException(riotLocalHint ? 'Riot\'s settings service refused this sign-in. Open the Riot Client on your PC signed in to this account, then try again in the Windows app.'
+          : 'Riot\'s settings service refused this sign-in. Sign in again, or open the VALOWISH Windows app with the Riot Client running.', expired: !riotLocalHint);
     }
     throw RiotException(reached ? 'Riot\'s settings service didn\'t answer. Try again in a moment.' : 'Couldn\'t reach Riot\'s settings service. Check your connection and try again.');
   }
-
-  /// True on the Windows app, where the Riot Client's session can be used.
-  static bool localHint = false;
 
   /// The in-game settings (crosshair, keybinds, sensitivity…) as Riot stores them: an opaque string.
   Future<String> settingsBlob(RiotAccount a) async {

@@ -10,7 +10,7 @@ import 'src/platform/discord_rpc.dart';
 import 'src/platform/discord_handoff.dart';
 import 'src/platform/discord_mobile.dart';
 import 'src/riot/riot_profile.dart' show ProfileApi;
-import 'src/riot/riot_client.dart' show RiotClient;
+import 'src/riot/riot_client.dart' show riotLocalHint;
 import 'src/data/json_util.dart';
 import 'src/data/shop_history.dart';
 import 'src/data/live_board.dart';
@@ -110,7 +110,7 @@ Future<void> main() async {
   await CrashLog.instance.init();
   // Decoded artwork stays in memory; keep that bounded on phones with little RAM.
   // 13.1.2: the Windows app can use the Riot Client's session for game settings.
-  if (!kIsWeb && Platform.isWindows) RiotClient.localHint = true;
+  if (!kIsWeb && Platform.isWindows) riotLocalHint = true;
   PaintingBinding.instance.imageCache
     ..maximumSizeBytes = 48 << 20
     ..maximumSize = 200;
