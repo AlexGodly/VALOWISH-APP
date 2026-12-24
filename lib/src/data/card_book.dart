@@ -217,6 +217,15 @@ class CardBook {
     return true;
   }
 
+  /// Buys a card outside the stores (a VALOWISH picture).
+  bool unlock(String id, int price, String why) {
+    if (!stats.spend(price, why)) return false;
+    final m = raw;
+    _add(m, id);
+    _put(m);
+    return true;
+  }
+
   /// Opens a pack: picks its cards (duplicates possible), pays and adds them.
   List<String>? openPack(Catalog c, CardPack p) {
     final r = math.Random();
