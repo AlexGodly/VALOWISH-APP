@@ -236,9 +236,9 @@ class _DailyFiveState extends State<DailyFive> {
 // ---------------------------------------------------------------- Quiz Show
 
 class _Quiz {
-  _Quiz(this.answer, this.topic, this.clues, this.image, {this.aka = const []});
+  _Quiz(this.answer, this.topic, this.clues, this.image);
   final String answer, topic, image;
-  final List<String> clues, aka;
+  final List<String> clues;
 }
 
 List<_Quiz> _quizPool(AppScope s) {
@@ -319,7 +319,7 @@ class _QuizShowState extends State<QuizShow> {
   void _check(AppScope s, {bool giveUp = false}) {
     final cur = q;
     if (cur == null || done) return;
-    final ok = !giveUp && answerMatches(c.text, cur.answer, typos: typos, aka: cur.aka);
+    final ok = !giveUp && answerMatches(c.text, cur.answer, typos: typos);
     final ms = MiniStats(s.data);
     final st = ms.part('quiz');
     final streak = ok ? ((st['streak'] as num?) ?? 0) + 1 : 0;
