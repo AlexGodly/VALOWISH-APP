@@ -266,7 +266,14 @@ class _CollectorProfileState extends State<CollectorProfile> {
               SizedBox(
                 height: 170,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
-                  for (final id in recent) Padding(padding: const EdgeInsets.only(right: 8), child: SizedBox(width: 120, child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0))),
+                  for (final (i, id) in recent.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: SizedBox(
+                        width: 120,
+                        child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0, onTap: () => openCardViewer(context, [for (final x in recent) cardItem(s.catalog, x)], i, counts: cards, owner: '${d['username']}')),
+                      ),
+                    ),
                 ]),
               ),
             ],
@@ -300,6 +307,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
               return CollectCard(
                 item: it,
                 count: cards[it.id] ?? 0,
+                onTap: () => openCardViewer(context, ofKind, i, counts: cards, owner: '${d['username']}'),
                 tag: mine.containsKey(it.id) ? null : Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.red, child: Text('YOU DON\'T HAVE', style: VText.b(7, weight: FontWeight.w900))),
               );
             },
