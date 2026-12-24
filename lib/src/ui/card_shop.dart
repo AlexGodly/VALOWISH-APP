@@ -1085,12 +1085,43 @@ class _EarnCoinsState extends State<EarnCoins> {
           ],
         ]),
       ),
+      const SizedBox(height: 12),
+      Panel(
+        accent: VColors.violet,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.videogame_asset, color: VColors.violet, size: 28),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('MINIGAME CAP', style: VText.d(20, weight: FontWeight.w900)),
+              Text('${st.capFor('ability')} paid runs a day per game${st.boosts.isEmpty ? '' : ' (${st.boosts.length} extra cap${st.boosts.length == 1 ? '' : 's'} on)'}. Past that, runs give XP only.', style: VText.b(12, color: VColors.muted)),
+            ])),
+          ]),
+          if (st.boosts.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('Extra caps end ${[for (final b in st.boosts) '${b['until']}'.substring(5)].join(', ')}', style: VText.m(9)),
+          ],
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: VColors.violet),
+            onPressed: () {
+              final err = st.buyBoost();
+              toast(context, err ?? '+${MiniStats.kBoostRuns} paid runs on every game for ${MiniStats.kBoostDays} days');
+              setState(() {});
+            },
+            icon: const WishCoin(size: 16),
+            label: Text('+${MiniStats.kBoostRuns} RUNS ON EVERY GAME FOR ${MiniStats.kBoostDays} DAYS · ${MiniStats.kBoostCoins}'),
+          ),
+          const SizedBox(height: 4),
+          Text('Up to ${MiniStats.kBoostsPerDay} a day; they stack.', style: VText.m(9)),
+        ]),
+      ),
       const SizedBox(height: 16),
       Text('MORE WAYS TO EARN', style: VText.d(18, weight: FontWeight.w900)),
-      Text('XP: VALORANT matches and weekly missions give the same XP as in the game, daily checkpoints 2,000, check-ins 2,000+, store checks 1,000, the weekly theme 10,000, app use 500, and minigames as before. XP has no limits: matches past the daily cap, minigames during the cooldown and app use keep giving XP.', style: VText.b(12, color: VColors.gold)),
+      Text('XP: VALORANT matches and weekly missions give the same XP as in the game, daily checkpoints 2,000, check-ins 2,000+, store checks 1,000, the weekly theme 10,000, app use 500, and minigames as before. XP has no limits: matches past the daily cap, minigames past their daily paid runs and app use keep giving XP.', style: VText.b(12, color: VColors.gold)),
       const SizedBox(height: 6),
       for (final (i, t, sub) in [
-        (Icons.videogame_asset_outlined, 'Minigames', '5 WishCoins a run plus 3 per point, +15 for a new best, up to 60 (2 minutes between paid runs per game)'),
+        (Icons.videogame_asset_outlined, 'Minigames', '5 WishCoins a run plus 3 per point, +15 for a new best, up to 60, for ${MiniStats.kPaidRuns} paid runs a day per game (Quiz Show: ${MiniStats.kQuizPaid} answers). Play on as much as you like for XP.'),
         (Icons.today, 'Daily five', 'Five questions a day: WishCoins for every right answer'),
         (Icons.emoji_events_outlined, 'Play this week', 'Finish the weekly theme World Cup for ${wishCoins(kWeeklyReward)}'),
         (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}'),
