@@ -460,24 +460,30 @@ class CardBook {
   }
 
   List<String> get claimedMatches => [for (final x in asList(raw['matches'])) '$x'];
-  int get matchesClaimedToday {
+
+  /// Matches paid today, per Riot account (each account has its own daily cap).
+  Map<String, int> get _matchesToday {
     final t = asMap(raw['matchDay']);
-    return t['day'] == dayKey() ? (t['n'] as num?)?.toInt() ?? 0 : 0;
+    if (t['day'] != dayKey()) return {};
+    return {for (final e in asMap(t['per']).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0};
   }
+
+  int matchesToday(String puuid) => _matchesToday[puuid] ?? 0;
+  int get matchesClaimedToday => _matchesToday.values.fold(0, (a, b) => a + b);
 
   /// Win streaks: from the 2nd win in a row, +5 more per win (up to +25).
   static int streakBonus(int streak) => streak < 2 ? 0 : math.min(25, 5 * (streak - 1));
   int get winStreak => (raw['winStreak'] as num?)?.toInt() ?? 0;
 
   /// Records new matches (oldest first, so streaks count in order); returns coins earned.
-  ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start})> found) {
+  ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start, String account})> found) {
     final have = claimedMatches.toSet();
-    var left = kMatchesPerDay - matchesClaimedToday;
+    final per = _matchesToday;
     var total = 0, n = 0, bonus = 0, wins = 0, streak = winStreak, xpOnly = 0;
     final ids = <String>[];
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
       if (have.contains(f.id)) continue;
-      if (left <= 0) {
+      if ((per[f.account] ?? 0) >= kMatchesPerDay) {
         // Past today's WishCoin cap a match still gives XP.
         xpOnly += 30 + (f.won ? 20 : 0);
         ids.add(f.id);
@@ -490,7 +496,7 @@ class CardBook {
       total += kMatchCoins + (f.won ? kWinCoins : 0) + f.kills * kKillCoins + b;
       ids.add(f.id);
       n++;
-      left--;
+      per[f.account] = (per[f.account] ?? 0) + 1;
     }
     if (n == 0) {
       if (xpOnly > 0) {
@@ -503,7 +509,7 @@ class CardBook {
     }
     final m = raw;
     m['matches'] = [...ids, ...claimedMatches].take(300).toList();
-    m['matchDay'] = {'day': dayKey(), 'n': matchesClaimedToday + n};
+    m['matchDay'] = {'day': dayKey(), 'per': per};
     m['winStreak'] = streak;
     m['bestWinStreak'] = math.max((m['bestWinStreak'] as num?)?.toInt() ?? 0, streak);
     _put(m);
@@ -558,6 +564,20 @@ class CardBook {
     final c = tiers * kTierCoins;
     stats.earn(c, '$tiers battle pass tier${tiers == 1 ? '' : 's'}', xp: tiers * 15);
     return (coins: c, n: tiers);
+  }
+
+  /// VALORANT daily checkpoints: 10 WishCoins and 15 XP each (keys: account:day:index).
+  static const kCheckpointCoins = 10, kCheckpointXp = 15;
+  ({int coins, int n}) payCheckpoints(List<String> keys) {
+    final paid = _list('checkpointsPaid').toSet();
+    final fresh = keys.where((k) => !paid.contains(k)).toSet().toList();
+    if (fresh.isEmpty) return (coins: 0, n: 0);
+    final m = raw;
+    m['checkpointsPaid'] = [...fresh, ..._list('checkpointsPaid')].take(200).toList();
+    _put(m);
+    final c = fresh.length * kCheckpointCoins;
+    stats.earn(c, '${fresh.length} VALORANT daily checkpoint${fresh.length == 1 ? '' : 's'}', xp: fresh.length * kCheckpointXp);
+    return (coins: c, n: fresh.length);
   }
 
   /// Pays once for checking a real store (key names the store and its period).

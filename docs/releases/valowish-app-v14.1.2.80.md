@@ -13,6 +13,8 @@
 - Using VALOWISH: 2 every 5 minutes, up to 24 a day.
 - Collection milestones: 5 per card of the milestone.
 - New: VALORANT weekly missions you complete pay 25 WishCoins each, and every battle pass tier you reach pays 10 (counted from the tier your pass was on when first checked). Tap Collect VALORANT WishCoins in Earn WishCoins.
+- New: VALORANT daily checkpoints pay 10 WishCoins and 15 XP each.
+- Every connected Riot account earns on its own: matches (15 paid a day per account), checkpoints, weekly missions, battle pass tiers and store checks.
 - New: checking your real store pays 5 for the daily store, 10 for a Night Market and 5 for the weekly accessories, once each per refresh.
 - New: finishing the weekly theme World Cup in "Play this week" pays 100 WishCoins.
 - A skin now takes a few days of playing, so every card feels earned.
