@@ -30,6 +30,7 @@ import 'bundle_editor.dart';
 import 'backup_screen.dart';
 import 'live_agents.dart' show InstalockerSettings;
 import '../riot/riot_chat.dart';
+import 'card_shop.dart' show MinigameSettings;
 import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
@@ -272,6 +273,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ])),
               ]),
+              SettingsSection(id: 'minigames', title: 'MINIGAMES', icon: Icons.sports_esports_outlined, initiallyOpen: false, children: const [Panel(child: MinigameSettings())]),
               SettingsSection(id: 'bundles', title: 'BUNDLE EDITING', icon: Icons.inventory_2_outlined, initiallyOpen: false, children: [
                   Live(builder: (context, s) {
                     final d = s.data;
