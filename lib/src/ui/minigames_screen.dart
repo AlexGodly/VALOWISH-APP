@@ -437,7 +437,7 @@ class MinigamesScreen extends StatelessWidget {
           ]);
 
 
-      final body = ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+      final body = ListView(padding: pagePad(context, top: 8), children: [
         hero,
         checkIn,
         const SizedBox(height: 12),

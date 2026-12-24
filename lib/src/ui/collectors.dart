@@ -132,7 +132,7 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
           }
 
           final me = s.cloud.user != null ? s.cloud.username : '';
-          return ListView(padding: const EdgeInsets.all(16), children: [
+          return ListView(padding: pagePad(context, top: 16, bottom: 40), children: [
             if (me.isNotEmpty) ...[
               Material(
                 color: VColors.panel,
@@ -290,7 +290,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
     final lvl = MiniStats.levelFor(xp);
     final mine = CardBook(s.data).cards;
     final w = MediaQuery.sizeOf(context).width;
-    final cols = w >= 1100 ? 7 : w >= 800 ? 5 : w >= 560 ? 4 : 3;
+    final cols = gridCols(context, 165, min: 3);
     final ofKind = _items(s, kind);
     final games = asMap(d['games']);
     final best = [for (final e in games.entries) (e.key, (asMap(e.value)['best'] as num?)?.toInt() ?? 0)]..sort((a, b) => b.$2.compareTo(a.$2));
@@ -301,7 +301,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
     final notLoaded = cardGames.where((g) => !TcgBook.instance.loaded(g)).length;
     return CustomScrollView(slivers: [
       SliverPadding(
-        padding: const EdgeInsets.all(16),
+        padding: pagePad(context, top: 16, bottom: 16),
         sliver: SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Panel(
@@ -406,7 +406,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
         ),
       ),
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+        padding: pagePad(context, top: 0, bottom: 80),
         sliver: SliverGrid(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.72),
           delegate: SliverChildBuilderDelegate(

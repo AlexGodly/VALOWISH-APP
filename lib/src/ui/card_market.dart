@@ -243,9 +243,8 @@ Future<bool> cancelTrade(BuildContext context, AppScope s, Map t) async {
 // ---------------------------------------------------------------- widgets
 
 Widget _grid(BuildContext context, List<Widget> children, {double ratio = 0.62}) {
-  final w = MediaQuery.sizeOf(context).width;
   return GridView.count(
-    crossAxisCount: w >= 1100 ? 6 : w >= 800 ? 4 : w >= 520 ? 3 : 2,
+    crossAxisCount: gridCols(context, 190),
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
     crossAxisSpacing: 10,
@@ -361,7 +360,7 @@ class _CardPickerState extends State<_CardPicker> {
                 ? const Center(child: Muted('No cards here.'))
                 : GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: w >= 900 ? 6 : w >= 600 ? 4 : 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.7),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: gridCols(context, 150, min: 3), mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.7),
                     itemCount: items.length,
                     itemBuilder: (c, i) {
                       final it = items[i];
@@ -436,7 +435,7 @@ class _TradeOfferScreenState extends State<_TradeOfferScreen> {
             );
         return Scaffold(
           appBar: AppBar(title: Text('TRADE WITH @${widget.username}')),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+          body: ListView(padding: pagePad(context, top: 8), children: [
             side('YOU GIVE', 'Up to 10 of your cards, duplicates or not. They\'re held until @${widget.username} answers.', give, book.cards, (x) => give = x, VColors.red),
             const SizedBox(height: 14),
             side('YOU GET', 'Up to 10 of @${widget.username}\'s cards', want, widget.theirs, (x) => want = x, VColors.green),
@@ -639,7 +638,7 @@ class _MarketTabState extends State<MarketTab> {
               await takeDeliveries(context, s, force: true);
               _changed();
             },
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+            child: ListView(padding: pagePad(context), children: [
               Panel(
                 accent: const Color(0xFF4FB8E8),
                 child: Row(children: [
@@ -844,7 +843,7 @@ class VaultTab extends StatelessWidget {
         int opensIn() => vaultPeriod().opens.difference(DateTime.now().toUtc()).inSeconds;
         return ListenableBuilder(
           listenable: TcgBook.instance,
-          builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+          builder: (context, _) => ListView(padding: pagePad(context), children: [
             Panel(
               accent: VColors.gold,
               child: Row(children: [

@@ -63,6 +63,23 @@ Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.s
       _ => VColors.red,
     };
 
+/// Desktop layout (15.0): pages stay at most 1280 wide, centered, and cards
+/// keep a sensible size instead of stretching to fill a big window.
+const double kPageMax = 1280;
+EdgeInsets pagePad(BuildContext context, {double top = 4, double bottom = 120}) {
+  final w = MediaQuery.sizeOf(context).width;
+  final side = w > kPageMax + 32 ? (w - kPageMax) / 2 : 16.0;
+  return EdgeInsets.fromLTRB(side, top, side, bottom);
+}
+
+/// How many cards fit in a row when each should be about [card] wide.
+int gridCols(BuildContext context, double card, {int min = 2}) {
+  final w = MediaQuery.sizeOf(context).width;
+  final inner = (w > kPageMax + 32 ? kPageMax : w - 32) + 10;
+  final n = (inner / (card + 10)).floor();
+  return n < min ? min : n;
+}
+
 String coins(int n) => wishCoins(n);
 
 class CoinAmount extends StatelessWidget {
@@ -407,7 +424,7 @@ class _StoreTab extends StatelessWidget {
             RevealProgress(scope: scope, keys: keys, color: color),
             const SizedBox(height: 10),
             GridView.count(
-              crossAxisCount: w >= 900 ? 4 : 2,
+              crossAxisCount: gridCols(context, 210),
               shrinkWrap: true,
               clipBehavior: Clip.none,
               physics: const NeverScrollableScrollPhysics(),
@@ -419,7 +436,7 @@ class _StoreTab extends StatelessWidget {
           ]);
         }
 
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+        return ListView(padding: pagePad(context), children: [
           Panel(
             accent: VColors.red,
             child: Row(children: [
@@ -479,7 +496,7 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
       RevealProgress(scope: scope, keys: keys, color: VColors.violet),
       const SizedBox(height: 10),
       GridView.count(
-        crossAxisCount: w >= 900 ? 4 : 2,
+        crossAxisCount: gridCols(context, 240),
         shrinkWrap: true,
         clipBehavior: Clip.none,
         physics: const NeverScrollableScrollPhysics(),
@@ -728,7 +745,7 @@ class _NightTab extends StatelessWidget {
           full += p;
           pay += (p * (100 - nm.off[i]) / 100).round();
         }
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+        return ListView(padding: pagePad(context), children: [
           nightBanner(
             title: 'NIGHT MARKET',
             sub: 'Six weapon skin cards with up to 49% off, all week',
@@ -743,7 +760,7 @@ class _NightTab extends StatelessWidget {
           RevealProgress(scope: scope, keys: keys, color: VColors.violet),
           const SizedBox(height: 10),
           GridView.count(
-            crossAxisCount: w >= 700 ? 3 : 2,
+            crossAxisCount: gridCols(context, 210),
             shrinkWrap: true,
             clipBehavior: Clip.none,
             physics: const NeverScrollableScrollPhysics(),
@@ -768,12 +785,12 @@ class _PacksTab extends StatelessWidget {
     final s = AppScope.of(context);
     final w = MediaQuery.sizeOf(context).width;
     final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+    return ListView(padding: pagePad(context), children: [
       Text('CARD PACKS', style: VText.d(24, weight: FontWeight.w900)),
       const Muted('Packs can hold cards you already have: sell the duplicates for WishCoins in Collection.', size: 12),
       const SizedBox(height: 10),
       GridView.count(
-        crossAxisCount: w >= 700 ? 4 : 2,
+        crossAxisCount: gridCols(context, 230),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 10,
@@ -868,8 +885,8 @@ class _PackagesTab extends StatelessWidget {
     final s = AppScope.of(context);
     final live = activePackages();
     final w = MediaQuery.sizeOf(context).width;
-    final cols = w >= 900 ? 5 : w >= 600 ? 4 : 3;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+    final cols = gridCols(context, 150, min: 3);
+    return ListView(padding: pagePad(context), children: [
       Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
       const Muted('Two packages every week, on from Monday to Sunday, each with 20 random items. Open one item, or 5 for the price of 3. Something new is always a rare pull.', size: 12),
       const SizedBox(height: 12),
@@ -1019,7 +1036,7 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final w = MediaQuery.sizeOf(context).width;
-    final cols = w >= 900 ? 5 : 4;
+    final cols = gridCols(context, 170, min: 4);
     final have = widget.before;
     var value = 0, fresh = 0;
     final seen = <String>{};
@@ -1323,7 +1340,7 @@ class _CardCollectionState extends State<CardCollection> {
       }
       final dupValue = _dupValue;
       final w = MediaQuery.sizeOf(context).width;
-      final cols = w >= 1100 ? 7 : w >= 800 ? 5 : w >= 560 ? 4 : 3;
+      final cols = gridCols(context, 165, min: 3);
       final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Panel(
           accent: VColors.gold,
@@ -1464,7 +1481,7 @@ class _CardCollectionState extends State<CardCollection> {
           SliverFillRemaining(hasScrollBody: false, child: Center(child: Muted(show == 'collected' ? 'No cards here yet. Buy some in the coin store or open a pack.' : 'Nothing matches.')))
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+            padding: pagePad(context, top: 0),
             sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.72),
               delegate: SliverChildBuilderDelegate(
@@ -1529,7 +1546,7 @@ class _EarnCoinsState extends State<EarnCoins> {
     final st = book.stats;
     final ci = book.checkIn;
     final first = math.max(1, ci.day - 3);
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+    return ListView(padding: pagePad(context), children: [
       Panel(
         accent: VColors.gold,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
