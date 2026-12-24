@@ -633,6 +633,8 @@ class _ExtrasRow extends StatelessWidget {
     final errors = card(Icons.report_problem_outlined, 'ERROR CODES', 'VAL and VAN fixes', VColors.amber, () => openErrorCodes(context));
     final glossary = card(Icons.menu_book_outlined, 'GLOSSARY', 'VALORANT words explained', VColors.violet, () => openGlossary(context));
     final cups = card(Icons.emoji_events, 'SKIN WORLD CUP', 'pick your favorite skin', VColors.gold, () => openSkinCups(context));
+    final games = card(Icons.sports_esports_outlined, 'MINIGAMES', 'quizzes, guesses, daily five', VColors.red, () => _push(context, const MinigamesScreen()));
+    final draws = card(Icons.casino_outlined, 'STORE DRAWS', 'roll a daily store or night market', VColors.violet, () => _push(context, const StoreDrawsScreen()));
     if (MediaQuery.sizeOf(context).width < 600) {
       return Column(children: [
         Row(children: [cups, const SizedBox(width: 10), playbook]),
@@ -643,6 +645,8 @@ class _ExtrasRow extends StatelessWidget {
         const SizedBox(height: 10),
         Row(children: [glossary, const SizedBox(width: 10), errors]),
         const SizedBox(height: 10),
+        Row(children: [games, const SizedBox(width: 10), draws]),
+        const SizedBox(height: 10),
         Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
       ]);
     }
@@ -651,7 +655,7 @@ class _ExtrasRow extends StatelessWidget {
       const SizedBox(height: 10),
       Row(children: [patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs, const SizedBox(width: 10), errors]),
       const SizedBox(height: 10),
-      Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox()), const SizedBox(width: 10), const Expanded(child: SizedBox())]),
+      Row(children: [games, const SizedBox(width: 10), draws, const SizedBox(width: 10), commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
     ]);
   }
 }
