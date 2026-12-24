@@ -16,6 +16,7 @@ import '../platform/media_cache.dart';
 import '../platform/notifications.dart';
 import '../platform/updater.dart';
 import 'error_codes_screen.dart' show openErrorCodes;
+import 'game_options_page.dart' show GameOptionsPage;
 import 'ingame_settings.dart';
 import 'profile_screen.dart' show AccountScreen, CloudCard;
 import 'alerts_screen.dart';
@@ -123,6 +124,17 @@ class SettingsScreen extends StatelessWidget {
                   const CloudCard(),
               ]),
               SettingsSection(id: 'riot', title: 'RIOT ACCOUNTS', icon: Icons.switch_account_outlined, initiallyOpen: false, children: [
+                  Panel(
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.tune, color: VColors.gold),
+                      title: const Text('Game settings', style: TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: const Text('Sensitivity, key bindings, minimap, graphics, presets and backups (also in Profile)'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GameOptionsPage())),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Panel(
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,

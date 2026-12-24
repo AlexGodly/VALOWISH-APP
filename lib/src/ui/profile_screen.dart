@@ -14,6 +14,7 @@ import 'cosmetics.dart';
 import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import 'crosshair_library_screen.dart' show CrosshairLibraryScreen;
+import 'game_options_page.dart' show GameOptionsPage;
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
 import 'player_profile.dart' show openPlayerProfile;
@@ -50,6 +51,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('advanced', 'ADVANCED STATS', Icons.insights),
         // 13.1: only crosshairs are left of the game settings.
         ('game', 'CROSSHAIRS', Icons.center_focus_strong_outlined),
+        // 13.1.2: the rest of VALORANT's settings for this Riot account.
+        ('options', 'GAME SETTINGS', Icons.tune),
         ('matches', 'MATCHES', Icons.sports_esports_outlined),
         ('tools', 'RANK & TOOLS', Icons.military_tech_outlined),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
@@ -65,11 +68,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'advanced' => StatsScreen(visible: widget.visible),
         'tools' => const ProfileToolsView(),
         'game' => const CrosshairLibraryScreen(embedded: true, tab: 'account'),
+        'options' => const GameOptionsPage(embedded: true),
         _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'game' ? 'Crosshairs' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'game' ? 'Crosshairs' : t.$1 == 'options' ? 'Game settings' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;

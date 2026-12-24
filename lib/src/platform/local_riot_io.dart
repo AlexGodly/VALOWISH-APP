@@ -13,7 +13,7 @@ Future<({String access, String puuid})?> localRiotSession() async {
     if (parts.length < 5) return null;
     final port = parts[2], password = parts[3], scheme = parts[4];
     final client = HttpClient()
-      ..badCertificateCallback = (cert, host, p) => host == '127.0.0.1'
+      ..badCertificateCallback = ((cert, host, p) => host == '127.0.0.1')
       ..connectionTimeout = const Duration(seconds: 3);
     try {
       final req = await client.getUrl(Uri.parse('$scheme://127.0.0.1:$port/entitlements/v1/token'));

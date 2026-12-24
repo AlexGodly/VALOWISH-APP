@@ -831,11 +831,13 @@ extension RiotGameData on RiotClient {
   /// The tokens for the settings service: the Riot Client's own session on this
   /// PC when it's the same account (Riot accepts that one everywhere), then the
   /// VALOWISH sign-in.
+  Map<String, String> _prefsHeaders = const {};
   Future<List<String>> _prefsTokens(RiotAccount a) async {
     final out = <String>[];
     final local = await localRiotSession();
     if (local != null && local.puuid.toLowerCase() == a.puuid.toLowerCase()) out.add('Bearer ${local.access}');
     final h = await _headers(a);
+    _prefsHeaders = {for (final e in h.entries) if (e.key != 'Authorization') e.key: e.value};
     final mine = h['Authorization'];
     if (mine != null && !out.contains(mine)) out.add(mine);
     return out;
@@ -869,7 +871,7 @@ extension RiotGameData on RiotClient {
 
   /// The in-game settings (crosshair, keybinds, sensitivity…) as Riot stores them: an opaque string.
   Future<String> settingsBlob(RiotAccount a) async {
-    final r = await _prefs(a, (host, auth) => _http.get(Uri.parse('$host/getPreference/Ares.PlayerSettings'), headers: {'Authorization': auth}));
+    final r = await _prefs(a, (host, auth) => _http.get(Uri.parse('$host/getPreference/Ares.PlayerSettings'), headers: {..._prefsHeaders, 'Authorization': auth}));
     if (r.statusCode == 404) throw RiotException('Riot has no settings saved for this account yet. Open VALORANT once and try again.');
     final j = await _json(r, 'your in-game settings') as Map;
     final data = '${j['data'] ?? ''}';
@@ -880,7 +882,7 @@ extension RiotGameData on RiotClient {
   /// Puts a saved settings string back on the account.
   Future<void> restoreSettings(RiotAccount a, String blob) async {
     final r = await _prefs(a, (host, auth) => _http.put(Uri.parse('$host/savePreference'),
-        headers: {'Authorization': auth, 'Content-Type': 'application/json'},
+        headers: {..._prefsHeaders, 'Authorization': auth, 'Content-Type': 'application/json'},
         body: jsonEncode({'type': 'Ares.PlayerSettings', 'data': blob})));
     await _json(r, 'saving your in-game settings');
   }
