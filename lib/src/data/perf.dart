@@ -54,6 +54,3 @@ void applyPerf() {
   }
   if (c.currentSizeBytes > c.maximumSizeBytes) c.clear();
 }
-
-/// The width card art is fetched at: smaller in potato mode, full in NASA mode.
-int artWidth(int auto) => potatoMode ? (auto * 0.6).round() : nasaMode ? auto * 2 : auto;
