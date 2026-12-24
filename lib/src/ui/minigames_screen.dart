@@ -3,6 +3,8 @@
 // Random Skin Picker, Taste Sync and the weekly challenges (minigames_extra).
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data' show ByteData;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -12,6 +14,10 @@ import '../data/discover_data.dart';
 import '../data/minigames.dart';
 import '../engine/engine.dart' show fmt;
 import 'minigames_extra.dart';
+import '../data/card_book.dart';
+import 'card_shop.dart';
+import 'collectors.dart';
+import 'wishcoin.dart';
 import 'net_image.dart';
 import 'skin_cup.dart' show openSkinCups;
 import 'theme.dart';
@@ -194,7 +200,7 @@ MiniQ? qFireRate(AppScope s, math.Random r) {
 
 final kMiniGames = <MiniGameDef>[
   const MiniGameDef('ability', 'Ability Master', 'Name the ability from its icon', Icons.bolt, VColors.red, 'Agents', make: qAbilityMaster),
-  const MiniGameDef('agentGuess', 'Agent Guess', 'A blurry agent clears up: who is it?', Icons.blur_on, VColors.violet, 'Agents', make: qAgentGuess),
+  const MiniGameDef('agentGuess', 'Agent Guess', 'A mosaic sharpens step by step: who is it?', Icons.blur_on, VColors.violet, 'Agents', make: qAgentGuess),
   const MiniGameDef('kitMaster', 'Kit Master', 'Whose ability? Beat the clock', Icons.timer_outlined, VColors.amber, 'Agents', mode: 'timed', make: qKitMaster),
   const MiniGameDef('kitCheck', 'Kit Check', 'Which ability is theirs? 2 lives', Icons.favorite_border, VColors.green, 'Agents', mode: 'lives', make: qKitCheck),
   MiniGameDef('callout', 'Callout Rush', 'Tap where the callout is', Icons.my_location, VColors.red, 'Maps', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const CalloutRush()))),
@@ -226,154 +232,328 @@ void ensureMiniData(AppScope s) {
 class MinigamesScreen extends StatelessWidget {
   const MinigamesScreen({super.key, this.embedded = false});
   final bool embedded;
+
+  static void _push(BuildContext context, Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       ensureMiniData(s);
+      ensureCardData(s);
       final st = MiniStats(s.data);
+      final book = CardBook(s.data);
       final w = MediaQuery.sizeOf(context).width;
+      final wide = w >= 760;
       final daily = st.part('daily');
       final doneToday = daily['day'] == MiniStats.today();
-      Widget section(String name) {
+      final ci = book.checkIn;
+      final plays = kMiniGames.fold<num>(0, (n, g) => n + ((st.game(g.id)['plays'] as num?) ?? 0));
+      var totalCards = 0;
+      for (final k in kCardKinds) {
+        totalCards += s.catalog.kind(k.$1).where(collectible).length;
+      }
+
+      Widget section(String name, String sub, Color c) {
         final games = kMiniGames.where((g) => g.section == name).toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.only(top: 16, bottom: 8), child: Text(name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900))),
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: w >= 900 ? 4 : w >= 600 ? 3 : 2,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 1.25,
-            children: [for (final g in games) _GameTile(def: g, stats: st.game(g.id))],
+          Padding(
+            padding: const EdgeInsets.only(top: 22, bottom: 10),
+            child: Row(children: [
+              Container(width: 4, height: 26, color: c),
+              const SizedBox(width: 8),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
+                Text(sub, style: VText.b(12, color: VColors.muted)),
+              ])),
+            ]),
+          ),
+          SizedBox(
+            height: 196,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: games.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (c, i) => SizedBox(width: wide ? 240 : 196, child: _GameTile(def: games[i], stats: st.game(games[i].id), index: i)),
+            ),
           ),
         ]);
       }
 
-      final body = ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-        Row(children: [
-          Expanded(child: Text('MINIGAMES', style: VText.d(28, weight: FontWeight.w900))),
-          IconButton(tooltip: 'Coin history', icon: const Icon(Icons.receipt_long_outlined), onPressed: () => showCoinLog(context, st)),
-          IconButton(tooltip: 'Leaderboards', icon: const Icon(Icons.leaderboard_outlined), onPressed: () => showLeaderboards(context)),
+      final hero = Container(
+        decoration: ShapeDecoration(
+          shape: cutShape(cut: 14, side: const BorderSide(color: VColors.lineHi)),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColors.red.withValues(alpha: 0.38), VColors.panel, VColors.violet.withValues(alpha: 0.30)]),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('MINIGAMES', style: VText.d(34, weight: FontWeight.w900)),
+              Text('Play, earn WishCoins, collect every card.', style: VText.b(13, color: VColors.muted)),
+            ])),
+            InkWell(
+              onTap: () => showCoinLog(context, st),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: ShapeDecoration(color: VColors.bg.withValues(alpha: 0.6), shape: cutShape(cut: 8, side: const BorderSide(color: VColors.gold))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('WISHCOINS', style: VText.m(8, color: VColors.gold)),
+                  CoinAmount(st.coins, size: 20),
+                ]),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          Row(children: [
+            SizedBox(
+              width: 62,
+              height: 62,
+              child: Stack(alignment: Alignment.center, children: [
+                SizedBox(width: 62, height: 62, child: CircularProgressIndicator(value: st.levelProgress, strokeWidth: 5, backgroundColor: VColors.line, color: VColors.gold)),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('LVL', style: VText.m(7, color: VColors.gold)),
+                  Text('${st.level}', style: VText.d(22, weight: FontWeight.w900, color: VColors.gold)),
+                ]),
+              ]),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${fmt(MiniStats.xpFor(st.level + 1) - st.xp)} XP TO LEVEL ${st.level + 1}', style: VText.b(13, weight: FontWeight.w800)),
+              Text('Next level pays ${wishCoins(MiniStats.levelReward(st.level + 1))}', style: VText.b(12, color: VColors.gold)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 14, runSpacing: 6, children: [
+                _chip(Icons.local_fire_department, '${st.streak}', 'day streak', VColors.red),
+                _chip(Icons.sports_esports_outlined, '$plays', 'plays', VColors.violet),
+                _chip(Icons.collections_bookmark_outlined, '${book.unique}', 'cards', VColors.green),
+              ]),
+            ])),
+          ]),
         ]),
-        Panel(
-          accent: VColors.gold,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+      );
+
+      final checkIn = ci.claimed
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Material(
+                color: VColors.gold.withValues(alpha: 0.14),
+                shape: cutShape(cut: 10, side: const BorderSide(color: VColors.gold)),
+                child: InkWell(
+                  onTap: () => toast(context, 'Day ${ci.day}: +${wishCoins(book.claimCheckIn())}'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(children: [
+                      const WishCoin(size: 34),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('DAILY CHECK-IN · DAY ${ci.day}', style: VText.d(17, weight: FontWeight.w900)),
+                        Text('Tap to collect ${wishCoins(ci.reward)}. It grows every day in a row.', style: VText.b(12, color: VColors.muted)),
+                      ])),
+                      const Badge2('CLAIM', VColors.gold),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+
+      Widget bigCard(IconData i, String eyebrow, String title, String sub, Color c, VoidCallback onTap, {Widget? trailing, double? progress}) => Material(
+            color: VColors.panel,
+            shape: cutShape(cut: 12, side: BorderSide(color: c.withValues(alpha: 0.7), width: 1.4)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Container(
+                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.28), VColors.panel])),
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [Icon(i, color: c, size: 26), const Spacer(), if (trailing != null) trailing]),
+                  const SizedBox(height: 10),
+                  Text(eyebrow, style: VText.m(8, color: c)),
+                  Text(title, style: VText.d(20, weight: FontWeight.w900)),
+                  Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
+                  if (progress != null) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: progress, minHeight: 5, backgroundColor: VColors.line, color: c)),
+                  ],
+                ]),
+              ),
+            ),
+          );
+
+      final shop = bigCard(Icons.storefront, 'NEW CARDS DAILY', 'WISHCOIN SHOP', '4 skins + 4 accessories today, a Night Market every week, packs', VColors.red, () => _push(context, const CardShopScreen()),
+          trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red));
+      final coll = bigCard(Icons.collections_bookmark, '${book.unique} OF $totalCards', 'MY COLLECTION', book.duplicates > 0 ? '${book.duplicates} duplicates to sell' : 'Track every card you collect', VColors.gold,
+          () => _push(context, const CardShopScreen(tab: 'collection')),
+          progress: totalCards == 0 ? 0 : book.unique / totalCards);
+      final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', VColors.violet, () => _push(context, const CollectorsScreen()));
+      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'Top 20 best scores', VColors.green, () => showLeaderboards(context));
+      final earn = bigCard(Icons.savings_outlined, 'MATCHES, CHECK-INS, LEVELS', 'EARN WISHCOINS', 'Every way to earn, in one place', VColors.amber, () => _push(context, const CardShopScreen(tab: 'earn')));
+
+      final dailyFive = Material(
+        color: VColors.panel,
+        shape: cutShape(cut: 12, side: BorderSide(color: doneToday ? VColors.green : VColors.red, width: 1.4)),
+        child: InkWell(
+          onTap: () => _push(context, const DailyFive()),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
               Container(
-                width: 52,
-                height: 52,
+                width: 54,
+                height: 54,
                 alignment: Alignment.center,
-                decoration: ShapeDecoration(color: VColors.gold.withValues(alpha: 0.18), shape: cutShape(cut: 8, side: const BorderSide(color: VColors.gold))),
-                child: Text('${st.level}', style: VText.d(24, weight: FontWeight.w900, color: VColors.gold)),
+                decoration: ShapeDecoration(color: (doneToday ? VColors.green : VColors.red).withValues(alpha: 0.15), shape: cutShape(cut: 8, side: BorderSide(color: doneToday ? VColors.green : VColors.red))),
+                child: doneToday ? Text('${daily['score']}/5', style: VText.d(18, weight: FontWeight.w900, color: VColors.green)) : const Icon(Icons.today, color: VColors.red, size: 28),
               ),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('LEVEL ${st.level}', style: VText.d(18, weight: FontWeight.w900)),
-                const SizedBox(height: 4),
-                ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: st.levelProgress, minHeight: 7, backgroundColor: VColors.line, color: VColors.gold)),
-                const SizedBox(height: 2),
-                Text('${fmt(st.xp)} XP · ${fmt(MiniStats.xpFor(st.level + 1) - st.xp)} to level ${st.level + 1}', style: VText.m(9)),
+                Text('TODAY · ${MiniStats.today()}', style: VText.m(9)),
+                Text('DAILY FIVE', style: VText.d(20, weight: FontWeight.w900)),
+                Text(doneToday ? 'Done for today. Tap to review your answers.' : 'Five questions, the same for everyone today.', style: VText.b(12, color: VColors.muted)),
               ])),
+              const Icon(Icons.chevron_right),
             ]),
-            const SizedBox(height: 12),
-            Row(children: [
-              _stat(Icons.local_fire_department, '${st.streak}', 'DAY STREAK', VColors.red),
-              _stat(Icons.toll, fmt(st.coins), 'COINS', VColors.gold),
-              _stat(Icons.sports_esports_outlined, '${kMiniGames.fold<num>(0, (n, g) => n + ((st.game(g.id)['plays'] as num?) ?? 0))}', 'PLAYS', VColors.violet),
-            ]),
-            const SizedBox(height: 4),
-            const Muted('Coins are just for fun and have no value.', size: 10),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        // Today: the Daily five, the same five questions for everyone.
-        Material(
-          color: VColors.panel,
-          shape: cutShape(cut: 12, side: BorderSide(color: doneToday ? VColors.green : VColors.red)),
-          child: InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DailyFive())),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                Icon(doneToday ? Icons.check_circle : Icons.today, color: doneToday ? VColors.green : VColors.red, size: 34),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('TODAY · ${MiniStats.today()}', style: VText.m(9)),
-                  Text('DAILY FIVE', style: VText.d(20, weight: FontWeight.w900)),
-                  Text(doneToday ? 'You got ${daily['score']}/5 today. Tap to review.' : 'Five questions, the same for everyone today, with explanations.', style: VText.b(12, color: VColors.muted)),
-                ])),
-                const Icon(Icons.chevron_right),
-              ]),
-            ),
           ),
         ),
+      );
+
+      Widget grid(List<Widget> l, int cols, double ratio) => GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: cols,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: ratio,
+            children: l,
+          );
+
+      final body = ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
+        hero,
+        checkIn,
         const SizedBox(height: 12),
-        Text('PLAY THIS WEEK', style: VText.d(20, weight: FontWeight.w900)),
-        const SizedBox(height: 8),
+        if (wide) grid([shop, coll, earn, collectors, boards, dailyFive], 3, 1.75) else ...[
+          grid([shop, coll], 2, 0.98),
+          const SizedBox(height: 10),
+          grid([earn, collectors], 2, 1.1),
+          const SizedBox(height: 10),
+          dailyFive,
+          const SizedBox(height: 10),
+          boards,
+        ],
+        Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('PLAY THIS WEEK', style: VText.d(22, weight: FontWeight.w900))),
         WeeklyCards(stats: st),
-        section('Agents'),
-        section('Maps'),
-        section('Skins'),
-        section('Weapons'),
-        Padding(padding: const EdgeInsets.only(top: 16, bottom: 8), child: Text('MORE', style: VText.d(20, weight: FontWeight.w900))),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: w >= 900 ? 4 : w >= 600 ? 3 : 2,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.25,
-          children: [
-            _ExtraTile(Icons.quiz_outlined, 'Quiz Show', 'Type the answer from clues', VColors.violet, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuizShow()))),
-            _ExtraTile(Icons.casino_outlined, 'Random Skin Picker', 'Spin the reel', VColors.red, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SkinPicker()))),
-            _ExtraTile(Icons.compare_arrows, 'Taste Sync', 'Compare tastes with a friend', VColors.green, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TasteSync()))),
-            _ExtraTile(Icons.emoji_events, 'Skin World Cup', 'Your own theme, share it', VColors.gold, () => openSkinCups(context)),
-          ],
-        ),
+        section('Agents', 'Abilities, kits and faces', VColors.red),
+        section('Maps', 'Callouts and spots', VColors.violet),
+        section('Skins', 'Prices, editions and collections', VColors.gold),
+        section('Weapons', 'Stats and gun buddies', VColors.green),
+        Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('MORE TO PLAY', style: VText.d(22, weight: FontWeight.w900))),
+        grid([
+          _ExtraTile(Icons.quiz_outlined, 'Quiz Show', 'Type the answer from clues', VColors.violet, () => _push(context, const QuizShow())),
+          _ExtraTile(Icons.casino_outlined, 'Random Skin Picker', 'Spin the reel', VColors.red, () => _push(context, const SkinPicker())),
+          _ExtraTile(Icons.compare_arrows, 'Taste Sync', 'Compare tastes with a friend', VColors.green, () => _push(context, const TasteSync())),
+          _ExtraTile(Icons.emoji_events, 'Skin World Cup', 'Your own theme, share it', VColors.gold, () => openSkinCups(context)),
+        ], w >= 900 ? 4 : 2, 1.35),
+        const SizedBox(height: 12),
+        const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 10),
       ]);
       if (embedded) return body;
       return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
     });
   }
 
-  Widget _stat(IconData i, String v, String k, Color c) => Expanded(
-        child: Row(children: [
-          Icon(i, color: c, size: 20),
-          const SizedBox(width: 6),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(v, style: VText.d(18, weight: FontWeight.w900)), Text(k, style: VText.m(8))]),
-        ]),
-      );
+  Widget _chip(IconData i, String v, String k, Color c) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(i, color: c, size: 16),
+        const SizedBox(width: 4),
+        Text(v, style: VText.b(13, weight: FontWeight.w900)),
+        const SizedBox(width: 3),
+        Text(k, style: VText.b(12, color: VColors.muted)),
+      ]);
+}
+
+/// The art behind a game tile, picked from the game's own subject.
+String _tileArt(MiniGameDef def, int i) {
+  final dd = DiscoverData.instance;
+  switch (def.section) {
+    case 'Agents':
+      final a = dd.agents.where((x) => x.portrait.isNotEmpty).toList();
+      return a.isEmpty ? '' : a[(def.id.hashCode.abs() + i * 7) % a.length].portrait;
+    case 'Maps':
+      final m = dd.maps.where((x) => x.splash.isNotEmpty && x.sites.isNotEmpty).toList();
+      return m.isEmpty ? '' : m[(def.id.hashCode.abs() + i) % m.length].splash;
+    case 'Weapons':
+      final w = dd.weapons.where((x) => x.icon.isNotEmpty && x.category != 'Melee').toList();
+      return w.isEmpty ? '' : w[(def.id.hashCode.abs() + i * 3) % w.length].icon;
+  }
+  return '';
 }
 
 class _GameTile extends StatelessWidget {
-  const _GameTile({required this.def, required this.stats});
+  const _GameTile({required this.def, required this.stats, this.index = 0});
   final MiniGameDef def;
   final Map<String, dynamic> stats;
+  final int index;
   @override
   Widget build(BuildContext context) {
+    final s = AppScope.of(context);
     final plays = (stats['plays'] as num?)?.toInt() ?? 0, best = (stats['best'] as num?)?.toInt() ?? 0;
     final total = (stats['total'] as num?)?.toInt() ?? 0, right = (stats['right'] as num?)?.toInt() ?? 0;
+    final cd = MiniStats(s.data).cooldownLeft(def.id);
+    var art = _tileArt(def, index);
+    Item? skin;
+    if (def.section == 'Skins') {
+      final l = _skins(s).where((x) => x.edition == 'Ultra' || x.edition == 'Exclusive').toList();
+      if (l.isNotEmpty) skin = l[(def.id.hashCode.abs() + index * 11) % l.length];
+    }
+    final mode = switch (def.mode) { 'streak' => 'STREAK', 'lives' => '2 LIVES', 'timed' => '60 SECONDS', _ => def.open != null ? 'CHALLENGE' : '10 QUESTIONS' };
     return Material(
       color: VColors.panel,
-      shape: cutShape(cut: 10, side: BorderSide(color: def.color.withValues(alpha: 0.45))),
+      shape: cutShape(cut: 12, side: BorderSide(color: def.color.withValues(alpha: 0.6), width: 1.4)),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def))),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(def.icon, color: def.color),
+        child: Stack(fit: StackFit.expand, children: [
+          if (skin != null)
+            Positioned(right: -20, top: 14, width: 200, height: 80, child: Opacity(opacity: 0.55, child: Art(skin, height: 80)))
+          else if (art.isNotEmpty)
+            Positioned.fill(
+              child: Opacity(
+                opacity: def.section == 'Maps' ? 0.45 : 0.6,
+                child: webImage(art, fit: def.section == 'Weapons' ? BoxFit.contain : BoxFit.cover, alignment: def.section == 'Agents' ? const Alignment(0.6, -0.6) : Alignment.center),
+              ),
+            ),
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, VColors.panel.withValues(alpha: 0.75), VColors.panel], stops: const [0.15, 0.55, 1]))),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: ShapeDecoration(color: def.color.withValues(alpha: 0.85), shape: cutShape(cut: 5)),
+                  child: Icon(def.icon, size: 18, color: Colors.white),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  color: VColors.bg.withValues(alpha: 0.7),
+                  child: Text(mode, style: VText.m(8, color: def.color)),
+                ),
+              ]),
               const Spacer(),
-              if (def.mode != 'rounds') Text(def.mode.toUpperCase(), style: VText.m(8, color: def.color)),
+              Text(def.title.toUpperCase(), style: VText.d(19, weight: FontWeight.w900)),
+              Text(def.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
+              const SizedBox(height: 6),
+              Row(children: [
+                if (plays == 0)
+                  const Badge2('NEW', VColors.green, small: true)
+                else ...[
+                  Text('BEST $best', style: VText.b(11, weight: FontWeight.w900, color: def.color)),
+                  if (total > 0) Text('  ·  ${(right * 100 / total).round()}%', style: VText.b(11, color: VColors.muted)),
+                ],
+                const Spacer(),
+                if (cd > 0) Text('${cd}s', style: VText.m(8, color: VColors.amber)) else const WishCoin(size: 14),
+              ]),
             ]),
-            const Spacer(),
-            Text(def.title, style: VText.d(16, weight: FontWeight.w900)),
-            Text(def.sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
-            const SizedBox(height: 4),
-            Text(plays == 0 ? 'NEW' : 'BEST $best · ${total == 0 ? '' : '${(right * 100 / total).round()}% · '}$plays PLAY${plays == 1 ? '' : 'S'}', style: VText.m(8, color: plays == 0 ? VColors.green : VColors.muted)),
-          ]),
-        ),
+          ),
+        ]),
       ),
     );
   }
@@ -388,15 +568,17 @@ class _ExtraTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: VColors.panel,
-        shape: cutShape(cut: 10, side: BorderSide(color: color.withValues(alpha: 0.45))),
+        shape: cutShape(cut: 12, side: BorderSide(color: color.withValues(alpha: 0.6), width: 1.4)),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
+          child: Container(
+            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color.withValues(alpha: 0.25), VColors.panel])),
+            padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(icon, color: color),
+              Icon(icon, color: color, size: 28),
               const Spacer(),
-              Text(title, style: VText.d(16, weight: FontWeight.w900)),
+              Text(title.toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
               Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
             ]),
           ),
@@ -429,9 +611,13 @@ Future<void> showRunResult(BuildContext context, {required String game, required
         Text('Best: $best', style: VText.b(14, color: VColors.muted)),
         const SizedBox(height: 10),
         if (r.cooldown)
-          Text('No XP or coins for ${MiniStats(s.data).cooldownLeft(game)} s more (cooldown between plays).', style: VText.b(12, color: VColors.amber))
+          Text('No XP or WishCoins for ${MiniStats(s.data).cooldownLeft(game)} s more (cooldown between plays).', style: VText.b(12, color: VColors.amber))
         else
-          Text('+${r.xp} XP · +${r.coins} coins', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),
+          Row(children: [
+            Text('+${r.xp} XP  ·  ', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),
+            const WishCoin(size: 18),
+            Text(' +${fmt(r.coins)}', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),
+          ]),
       ]),
       actions: [
         TextButton(onPressed: () {
@@ -629,7 +815,10 @@ class _QuestionGameState extends State<QuestionGame> {
   }
 }
 
-/// Agent Guess: a picture that starts as big blocks and sharpens over 8 seconds.
+/// Agent Guess: the picture as a coarse mosaic of big blocks that gets finer
+/// in steps (6 → 8 → 10 → 13 → 17 → 22 blocks across), every 2.5 seconds. The
+/// mosaic is painted block by block from the picture's pixels, so it is never
+/// readable early. If the pixels can't be read, a heavy blur is used instead.
 class _Pixelated extends StatefulWidget {
   const _Pixelated({super.key, required this.url, required this.revealed});
   final String url;
@@ -639,31 +828,129 @@ class _Pixelated extends StatefulWidget {
 }
 
 class _PixelatedState extends State<_Pixelated> with SingleTickerProviderStateMixin {
-  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(seconds: 8))..forward();
+  static const steps = [6, 8, 10, 13, 17, 22];
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 15000))..forward();
+  ui.Image? img;
+  ByteData? px;
+  bool noPixels = false;
+  final Map<int, List<Color?>> _cells = {};
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _stream = NetworkImage(widget.url).resolve(ImageConfiguration.empty);
+    _listener = ImageStreamListener((info, _) async {
+      final i = info.image;
+      try {
+        final d = await i.toByteData(format: ui.ImageByteFormat.rawRgba);
+        if (!mounted) return;
+        setState(() {
+          img = i;
+          px = d;
+          noPixels = d == null;
+        });
+      } catch (_) {
+        if (mounted) setState(() => noPixels = true);
+      }
+    }, onError: (_, __) {
+      if (mounted) setState(() => noPixels = true);
+    });
+    _stream!.addListener(_listener!);
+  }
+
   @override
   void dispose() {
+    if (_listener != null) _stream?.removeListener(_listener!);
     c.dispose();
     super.dispose();
   }
+
+  /// The average colour of each block for an n×n mosaic (null = transparent).
+  List<Color?> _mosaic(int n) => _cells.putIfAbsent(n, () {
+        final i = img!, d = px!;
+        final w = i.width, h = i.height;
+        final out = <Color?>[];
+        for (var y = 0; y < n; y++) {
+          for (var x = 0; x < n; x++) {
+            var r = 0, g = 0, b = 0, a = 0;
+            for (var sy = 0; sy < 4; sy++) {
+              for (var sx = 0; sx < 4; sx++) {
+                final ix = ((x + (sx + 0.5) / 4) / n * w).floor().clamp(0, w - 1);
+                final iy = ((y + (sy + 0.5) / 4) / n * h).floor().clamp(0, h - 1);
+                final o = (iy * w + ix) * 4;
+                final pa = d.getUint8(o + 3);
+                a += pa;
+                r += d.getUint8(o) * pa;
+                g += d.getUint8(o + 1) * pa;
+                b += d.getUint8(o + 2) * pa;
+              }
+            }
+            out.add(a < 16 * 40 ? null : Color.fromARGB(255, r ~/ a, g ~/ a, b ~/ a));
+          }
+        }
+        return out;
+      });
 
   @override
   Widget build(BuildContext context) => Center(
         child: AnimatedBuilder(
           animation: c,
           builder: (context, _) {
-            final t = widget.revealed ? 1.0 : c.value;
-            final px = (6 + (t * t) * 120).round();
-            return SizedBox(
-              width: 160,
-              height: 160,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(80),
-                child: Image.network(widget.url, fit: BoxFit.cover, cacheWidth: px, filterQuality: FilterQuality.none, gaplessPlayback: true, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            final step = math.min(steps.length - 1, (c.value * steps.length).floor());
+            final n = steps[step];
+            Widget child;
+            if (widget.revealed) {
+              child = webImage(widget.url, fit: BoxFit.cover);
+            } else if (img != null && px != null) {
+              child = CustomPaint(painter: _MosaicPainter(_mosaic(n), n));
+            } else if (noPixels) {
+              final sigma = 26.0 - step * 3.5;
+              child = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma), child: webImage(widget.url, fit: BoxFit.cover));
+            } else {
+              child = const Center(child: CircularProgressIndicator());
+            }
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 190,
+                height: 190,
+                decoration: ShapeDecoration(color: VColors.bg, shape: cutShape(cut: 14, side: const BorderSide(color: VColors.violet, width: 2))),
+                clipBehavior: Clip.antiAlias,
+                child: child,
               ),
-            );
+              const SizedBox(height: 8),
+              if (!widget.revealed)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < steps.length; i++)
+                    Container(width: 18, height: 4, margin: const EdgeInsets.symmetric(horizontal: 2), color: i <= step ? VColors.violet : VColors.line),
+                ]),
+            ]);
           },
         ),
       );
+}
+
+class _MosaicPainter extends CustomPainter {
+  _MosaicPainter(this.cells, this.n);
+  final List<Color?> cells;
+  final int n;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cw = size.width / n, ch = size.height / n;
+    final p = Paint()..isAntiAlias = false;
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
+        final c = cells[y * n + x];
+        if (c == null) continue;
+        p.color = c;
+        canvas.drawRect(Rect.fromLTWH(x * cw, y * ch, cw + 0.6, ch + 0.6), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MosaicPainter old) => old.n != n || old.cells != cells;
 }
 
 // ---------------------------------------------------------------- Callout Rush

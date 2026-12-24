@@ -6,6 +6,9 @@ import 'net_image.dart';
 import 'profiles.dart' show orderedRiotProfiles;
 import 'theme.dart';
 import 'widgets.dart';
+import 'wishcoin.dart';
+import '../data/card_book.dart';
+import '../engine/engine.dart' show fmt;
 
 /// Your VALOWISH picture (9.0): a Valorant player card id saved in your own
 /// synced data ('pfp'). No image is uploaded: everyone sees the card from the
@@ -95,17 +98,38 @@ class _PicturePickerState extends State<PicturePicker> {
   String q = '';
   bool ownedOnly = false;
 
-  Widget _tile(AppScope s, String id, {String? label}) {
+  /// 14.1: your Riot accounts' cards (worn or owned) and cards in your
+  /// WishCoin collection are free; any other card is bought with WishCoins.
+  bool _free(AppScope s, String id, Set<String> mine) => mine.contains(id) || s.data.owned.contains('playercards:$id') || CardBook(s.data).has('playercards:$id');
+
+  Future<void> _pick(AppScope s, String id, Set<String> mine) async {
+    final it = s.catalog.item('playercards:$id');
+    final name = it.known ? it.name : 'that card';
+    if (!_free(s, id, mine)) {
+      final book = CardBook(s.data);
+      final price = cardPrice(s.data, it);
+      if (book.coins < price) {
+        toast(context, 'This picture costs ${wishCoins(price)}. You have ${wishCoins(book.coins)}: play Minigames to earn more.');
+        return;
+      }
+      final ok = await confirm(context, title: 'BUY THIS PICTURE?', message: '$name for ${wishCoins(price)}. It also goes into your card collection. Your Riot accounts\' cards are always free.', ok: 'BUY');
+      if (!ok || !mounted) return;
+      if (!book.unlock(it.id, price, 'Picture: $name')) return;
+    }
+    setMyPicture(s, id);
+    if (!mounted) return;
+    toast(context, 'Picture changed to $name.');
+    Navigator.pop(context);
+  }
+
+  Widget _tile(AppScope s, String id, Set<String> mine, {String? label}) {
     final it = s.catalog.item('playercards:$id');
     final on = myPicture(s) == id && '${s.data.root['pfp'] ?? ''}'.isNotEmpty;
+    final free = _free(s, id, mine);
     return Tooltip(
       message: it.known ? it.name : 'Player card',
       child: InkWell(
-        onTap: () {
-          setMyPicture(s, id);
-          toast(context, 'Picture changed to ${it.known ? it.name : 'that card'}.');
-          Navigator.pop(context);
-        },
+        onTap: () => _pick(s, id, mine),
         child: Container(
           decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: on ? VColors.red : VColors.line, width: on ? 2 : 1)),
           child: Stack(fit: StackFit.expand, children: [
@@ -119,6 +143,17 @@ class _PicturePickerState extends State<PicturePicker> {
                   color: const Color(0xCC000000),
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.m(8, color: Colors.white)),
+                ),
+              ),
+            if (!free && label == null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  color: const Color(0xCC000000),
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const WishCoin(size: 11), const SizedBox(width: 3), Text(fmt(cardPrice(s.data, it)), style: VText.m(8, color: Colors.white))]),
                 ),
               ),
             if (on) const Positioned(right: 4, top: 4, child: Icon(Icons.check_circle, color: VColors.red, size: 18)),
@@ -137,9 +172,9 @@ class _PicturePickerState extends State<PicturePicker> {
         final c = Identities.of(s, '${e.key}').card;
         if (c.isNotEmpty && !mine.any((m) => m.$1 == c)) mine.add((c, '${(e.value as Map?)?['riotId'] ?? ''}'.split('#').first));
       }
-      final owned = s.data.owned.toSet();
+      final mineIds = {for (final m in mine) m.$1};
       final all = s.catalog.kind('playercards').where((i) {
-        if (ownedOnly && !owned.contains(i.id)) return false;
+        if (ownedOnly && !_free(s, i.id.split(':').last, mineIds)) return false;
         return q.isEmpty || i.name.toLowerCase().contains(q);
       }).toList()
         ..sort((a, b) => a.name.compareTo(b.name));
@@ -154,7 +189,7 @@ class _PicturePickerState extends State<PicturePicker> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 sliver: SliverList.list(children: [
-                  const Muted('Your picture shows to your VALOWISH friends, in search and on your page. It is a Valorant player card, so nothing is uploaded.', size: 12),
+                  const Muted('Your picture shows to your VALOWISH friends, in search, on leaderboards and on your page. Your Riot accounts\' cards are free; any other card costs WishCoins and joins your card collection.', size: 12),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () {
@@ -173,7 +208,7 @@ class _PicturePickerState extends State<PicturePicker> {
               if (mine.isNotEmpty)
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverGrid.count(crossAxisCount: cols, mainAxisSpacing: 6, crossAxisSpacing: 6, children: [for (final m in mine) _tile(s, m.$1, label: m.$2)]),
+                  sliver: SliverGrid.count(crossAxisCount: cols, mainAxisSpacing: 6, crossAxisSpacing: 6, children: [for (final m in mine) _tile(s, m.$1, mineIds, label: m.$2)]),
                 ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
@@ -188,7 +223,7 @@ class _PicturePickerState extends State<PicturePicker> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilterChip(label: const Text('OWNED'), selected: ownedOnly, onSelected: (v) => setState(() => ownedOnly = v)),
+                    FilterChip(label: const Text('FREE FOR ME'), selected: ownedOnly, onSelected: (v) => setState(() => ownedOnly = v)),
                   ]),
                 ]),
               ),
@@ -197,7 +232,7 @@ class _PicturePickerState extends State<PicturePicker> {
                 sliver: SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 6, crossAxisSpacing: 6),
                   itemCount: all.length,
-                  itemBuilder: (context, i) => _tile(s, all[i].id.split(':').last),
+                  itemBuilder: (context, i) => _tile(s, all[i].id.split(':').last, mineIds),
                 ),
               ),
             ]),

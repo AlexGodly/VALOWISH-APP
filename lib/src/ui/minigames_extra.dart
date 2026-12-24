@@ -22,6 +22,8 @@ import 'skin_cup.dart' show CupPlayScreen, CupState, skinCups;
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'wishcoin.dart';
+import 'vw_badges.dart';
 
 // ---------------------------------------------------------------- leaderboards
 
@@ -78,11 +80,7 @@ Future<void> showLeaderboards(BuildContext context, {String? game}) async {
                 if (l.isEmpty) return const Center(child: Muted('No scores yet. Be the first.'));
                 return ListView(padding: const EdgeInsets.all(16), children: [
                   for (final (i, x) in l.indexed)
-                    ListTile(
-                      leading: CircleAvatar(backgroundColor: i == 0 ? VColors.gold : i < 3 ? VColors.lineHi : VColors.panel, child: Text('${i + 1}', style: VText.b(13, weight: FontWeight.w900, color: i == 0 ? Colors.black : VColors.text))),
-                      title: Text('@${x['username'] ?? '?'}', style: VText.b(14, weight: FontWeight.w800)),
-                      trailing: Text('${x['best']}', style: VText.d(20, weight: FontWeight.w900)),
-                    ),
+                    _LeaderRow(rank: i + 1, row: x),
                 ]);
               },
             ),
@@ -93,23 +91,76 @@ Future<void> showLeaderboards(BuildContext context, {String? game}) async {
   );
 }
 
+/// One leaderboard row: rank, picture (their VALOWISH picture, else their Riot card), name, badges, best.
+class _LeaderRow extends StatelessWidget {
+  const _LeaderRow({required this.rank, required this.row});
+  final int rank;
+  final Map row;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    s.catalog.ensure('playercards');
+    final pfp = '${row['pfp'] ?? ''}'.toLowerCase();
+    final card = pfp.isEmpty ? null : s.catalog.item('playercards:$pfp');
+    final img = card == null ? '' : (card.small.isNotEmpty ? card.small : card.icon);
+    final medal = rank == 1 ? VColors.gold : rank == 2 ? const Color(0xFFC9D1D9) : rank == 3 ? const Color(0xFFCD7F32) : null;
+    final me = '${row['username']}' == s.cloud.username;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.all(8),
+      decoration: ShapeDecoration(
+        color: me ? VColors.red.withValues(alpha: 0.12) : VColors.panel,
+        shape: cutShape(cut: 8, side: BorderSide(color: medal ?? (me ? VColors.red : VColors.line))),
+      ),
+      child: Row(children: [
+        SizedBox(width: 30, child: Text('$rank', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900, color: medal ?? VColors.muted))),
+        const SizedBox(width: 6),
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(border: Border.all(color: medal ?? VColors.lineHi, width: 1.5)),
+          child: img.isEmpty ? const Icon(Icons.person, color: VColors.muted) : webImage(img, fit: BoxFit.cover),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Row(children: [
+          Flexible(child: Text('@${row['username'] ?? '?'}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
+          if (asList(row['badges']).isNotEmpty) ...[const SizedBox(width: 6), VwBadgeRow(data: {'badges': row['badges']}, compact: true)],
+        ])),
+        Text('${row['best']}', style: VText.d(22, weight: FontWeight.w900, color: medal ?? VColors.text)),
+      ]),
+    );
+  }
+}
+
 Future<void> showCoinLog(BuildContext context, MiniStats st) => showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: VColors.bg,
-      builder: (c) => SafeArea(
+      builder: (c) => FractionallySizedBox(
+        heightFactor: 0.8,
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Text('COINS · ${fmt(st.coins)}', style: VText.d(24, weight: FontWeight.w900)),
-          const Muted('Just for fun: coins have no value and can\'t be bought or spent on real items.', size: 12),
+          Row(children: [
+            const WishCoin(size: 30),
+            const SizedBox(width: 10),
+            Expanded(child: Text(wishCoins(st.coins).toUpperCase(), style: VText.d(24, weight: FontWeight.w900))),
+          ]),
+          const SizedBox(height: 4),
+          Text('Earned ${fmt(st.earned)} · spent ${fmt(st.spent)} all time', style: VText.m(9)),
+          const Muted('Just for fun: WishCoins have no real value and unlock nothing in VALORANT.', size: 12),
           const SizedBox(height: 8),
-          if (st.coinLog.isEmpty) const Muted('Play a minigame to earn your first coins.'),
+          if (st.coinLog.isEmpty) const Muted('Play a minigame or check in to earn your first WishCoins.'),
           for (final x in st.coinLog)
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.toll, color: VColors.gold),
-              title: Text('${x['why']}'),
-              subtitle: Text(DateTime.tryParse('${x['at']}')?.toLocal().toString().substring(0, 16) ?? ''),
-              trailing: Text('+${x['n']}', style: VText.b(14, weight: FontWeight.w800, color: VColors.gold)),
-            ),
+            Builder(builder: (context) {
+              final n = (x['n'] as num?)?.toInt() ?? 0;
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: n < 0 ? const Icon(Icons.shopping_bag_outlined, color: VColors.red) : const WishCoin(size: 24),
+                title: Text('${x['why']}'),
+                subtitle: Text(DateTime.tryParse('${x['at']}')?.toLocal().toString().substring(0, 16) ?? ''),
+                trailing: Text('${n < 0 ? '−' : '+'}${fmt(n.abs())}', style: VText.b(14, weight: FontWeight.w800, color: n < 0 ? VColors.red : VColors.gold)),
+              );
+            }),
         ]),
       ),
     );

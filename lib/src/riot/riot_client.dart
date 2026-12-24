@@ -959,6 +959,15 @@ extension RiotGameData on RiotClient {
     return [for (final h in (j['History'] as List? ?? const []).whereType<Map>()) '${h['MatchID']}'];
   }
 
+  /// 14.1: recent matches with their start time (ms since epoch), newest first.
+  Future<List<({String id, int start})>> matchHistory(RiotAccount a, {int count = 15}) async {
+    final j = await _get(a, '${a.pd}/match-history/v1/history/${a.puuid}?startIndex=0&endIndex=$count', 'your match history');
+    return [
+      for (final h in (j['History'] as List? ?? const []).whereType<Map>())
+        if (h['MatchID'] != null) (id: '${h['MatchID']}', start: (h['GameStartTime'] as num?)?.toInt() ?? 0),
+    ];
+  }
+
   /// RR won or lost per competitive match (match id → RR).
   Future<Map<String, int>> rrChanges(RiotAccount a, {int count = 20}) async {
     final j = await _get(a, '${a.pd}/mmr/v1/players/${a.puuid}/competitiveupdates?startIndex=0&endIndex=$count&queue=competitive', 'your rank history');
