@@ -37,3 +37,6 @@
 
 ## Minigames
 - New Player Market and Vault & Bundles cards in the Minigames hub.
+
+## Desktop
+- On big windows, the Minigames hub, store, Night Market, packages, packs, collection, Earn WishCoins, market, Vault and collector profiles stay centered at a comfortable width, and cards keep a sensible size. You see far more without scrolling.
