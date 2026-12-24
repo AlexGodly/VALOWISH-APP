@@ -203,7 +203,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
   Widget _profile(BuildContext context, AppScope s, Map d) {
     final cards = {for (final e in asMap(d['cards']).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
     // Their other card games load only when one of them is opened.
-    final games = {for (final id in cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)}.where((g) => tcgGame(g) != null).toList();
+    final cardGames = {for (final id in cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)}.where((g) => tcgGame(g) != null).toList();
     if (kind.startsWith('tcg:')) TcgBook.instance.ensure(kind.substring(4));
     final xp = (d['xp'] as num?)?.toInt() ?? 0;
     final lvl = MiniStats.levelFor(xp);
@@ -274,7 +274,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
             SizedBox(
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final k in [...kCardKinds, for (final g in games) ('tcg:$g', tcgGame(g)!.name)])
+                for (final k in [...kCardKinds, for (final g in cardGames) ('tcg:$g', tcgGame(g)!.name)])
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
