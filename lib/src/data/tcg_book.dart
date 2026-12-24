@@ -74,10 +74,15 @@ class TcgGame {
     return r >= 0 && r < rarities.length ? rarities[r].$2 : 3;
   }
 
-  Item itemAt(int i) {
+  /// A card, kept for later (owned cards, stores, packs).
+  Item itemAt(int i) => _items.putIfAbsent(cardId(rows[i]), () => make(i));
+
+  /// A card made fresh and not kept: for long lists (16.0) so only the cards
+  /// on screen live in memory.
+  Item make(int i) {
     final row = rows[i];
     final id = cardId(row);
-    return _items.putIfAbsent(id, () {
+    return _items[id] ?? () {
       final r = row.length > 3 ? (row[3] as num).toInt() : -1;
       final s = row.length > 2 ? (row[2] as num).toInt() : -1;
       final own = row.length > 5 ? '${row[5]}'.replaceFirst('http://', 'https://') : '';
@@ -96,7 +101,18 @@ class TcgGame {
         theme: s >= 0 && s < sets.length ? sets[s] : '',
         weapon: row.length > 4 ? '${row[4]}' : '',
       );
-    });
+    }();
+  }
+
+  String nameAt(int i) => '${rows[i].length > 1 ? rows[i][1] : ''}';
+  String setAt(int i) {
+    final s = rows[i].length > 2 ? (rows[i][2] as num).toInt() : -1;
+    return s >= 0 && s < sets.length ? sets[s] : '';
+  }
+
+  String rarityAt(int i) {
+    final r = rows[i].length > 3 ? (rows[i][3] as num).toInt() : -1;
+    return r >= 0 && r < rarities.length ? rarities[r].$1 : '';
   }
 
   int? indexOf(String id) {
@@ -106,9 +122,8 @@ class TcgGame {
 
   int get length => rows.length;
 
-  List<Item>? _all;
-  /// Every card of the game (made once, then kept).
-  List<Item> get all => _all ??= [for (var i = 0; i < rows.length; i++) itemAt(i)];
+  /// Every card of the game, made fresh (not kept).
+  List<Item> get all => [for (var i = 0; i < rows.length; i++) make(i)];
   List<String> get setNames => sets;
   List<String> get rarityNames => [for (final r in rarities) r.$1];
 }

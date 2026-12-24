@@ -45,6 +45,22 @@ List<Item> kindItems(AppScope s, String kind) => kind.startsWith('tcg:')
 /// How many cards a kind has, without building them.
 int kindCount(AppScope s, String kind) => kind.startsWith('tcg:') ? (TcgBook.instance.games[kind.substring(4)]?.length ?? 0) : kindItems(s, kind).length;
 
+/// 16.0: one card of a long list without building it: a VALORANT item, or a
+/// row of a card game made only while it's on screen.
+class CardRef {
+  const CardRef.item(Item this.it)
+      : g = null,
+        i = 0;
+  const CardRef.row(TcgGame this.g, this.i) : it = null;
+  final Item? it;
+  final TcgGame? g;
+  final int i;
+  String get id => it?.id ?? g!.cardId(g!.rows[i]);
+  Item get item => it ?? g!.make(i);
+  String get name => it?.name ?? g!.nameAt(i);
+  int get rank => it == null ? g!.tierOf(g!.rows[i]) : it!.editionInfo?.rank ?? -1;
+}
+
 /// A card picture from the web. On the website, Riot's Data Dragon pictures go
 /// through the free wsrv.nl image service, because Riot's server doesn't let
 /// other sites load them (the apps load them directly).
@@ -1272,10 +1288,10 @@ class _CardCollectionState extends State<CardCollection> {
   // The filtered, sorted list, kept until a filter or the collection changes
   // (big card games have tens of thousands of cards).
   String _memoKey = '';
-  List<Item> _memo = const [];
   String _statsKey = '';
   Map<String, (int, int)> _perKind = {};
-  List<Item>? _allItems;
+  List<CardRef>? _allRefs;
+  List<CardRef> _memoRefs = const [];
   int _dupValue = 0;
 
   @override
@@ -1294,7 +1310,7 @@ class _CardCollectionState extends State<CardCollection> {
       final game = tcg ? TcgBook.instance.games[kind.substring(4)] : null;
       // Counts per tab and the All cards list, worked out again only when the
       // collection, the games or the catalog change (not on every redraw).
-      final statsKey = '${kinds.map((k) => '${k.$1}:${kindCount(s, k.$1)}').join(',')}|${have.length}|${book.unique}|${book.duplicates}';
+      final statsKey = '${kinds.map((k) => '${k.$1}:${k.$1.startsWith('tcg:') ? kindCount(s, k.$1) : s.catalog.kind(k.$1).length}').join(',')}|${have.length}|${book.unique}|${book.duplicates}';
       if (statsKey != _statsKey) {
         _statsKey = statsKey;
         _perKind = {};
@@ -1302,7 +1318,7 @@ class _CardCollectionState extends State<CardCollection> {
           final n = k.$1.startsWith('tcg:') ? have.keys.where((id) => id.startsWith('${k.$1}:')).length : kindItems(s, k.$1).where((x) => (have[x.id] ?? 0) > 0).length;
           _perKind[k.$1] = (kindCount(s, k.$1), n);
         }
-        _allItems = null;
+        _allRefs = null;
         var dv = 0;
         for (final e in have.entries) {
           if (e.value > 1) dv += (sellPrice(s.data, cardItem(s.catalog, e.key)) * heldBonus(book.dupeSince(e.key)) * (e.value - 1)).round();
@@ -1310,39 +1326,59 @@ class _CardCollectionState extends State<CardCollection> {
         _dupValue = dv;
       }
       // 'all': every VALORANT kind and every card game turned on, together.
-      final all = kind == 'all' ? (_allItems ??= [for (final k in kinds) ...kindItems(s, k.$1)]) : kindItems(s, kind);
-      final weapons = kind == 'skins' ? ({for (final x in all) x.weapon}.toList()..sort()) : <String>[];
+      // Card games stay as light references; a card is only built on screen.
+      List<CardRef> refsOf(String k) {
+        if (k.startsWith('tcg:')) {
+          final g = TcgBook.instance.games[k.substring(4)];
+          return g == null ? const [] : [for (var i = 0; i < g.length; i++) CardRef.row(g, i)];
+        }
+        return [for (final x in kindItems(s, k)) CardRef.item(x)];
+      }
+
+      final all = kind == 'all' ? (_allRefs ??= [for (final k in kinds) ...refsOf(k.$1)]) : refsOf(kind);
+      final weapons = kind == 'skins' ? ({for (final x in all) x.it!.weapon}.toList()..sort()) : <String>[];
       final memoKey = '$kind|$show|$q|$weapon|$edition|$setF|$rarityF|$sort|${have.length}|${book.duplicates}|${all.length}';
-      final cached = memoKey == _memoKey ? _memo : null;
-      var l = cached ?? all.where((x) {
-        final n = have[x.id] ?? 0;
-        if (show == 'collected' && n == 0) return false;
-        if (show == 'missing' && n > 0) return false;
-        if (show == 'duplicates' && n < 2) return false;
-        if (!tcg && weapon.isNotEmpty && x.weapon != weapon) return false;
-        if (!tcg && edition.isNotEmpty && x.edition != edition) return false;
-        if (tcg && setF.isNotEmpty && x.theme != setF) return false;
-        if (tcg && rarityF.isNotEmpty && x.tierName != rarityF) return false;
-        if (q.isNotEmpty && !x.name.toLowerCase().contains(q.toLowerCase())) return false;
-        return true;
-      }).toList();
-      int rank(Item x) => x.kind.startsWith('tcg:') ? TcgBook.instance.tier(x.id) : x.editionInfo?.rank ?? -1;
-      if (cached == null) {
-        l.sort((a, b) => switch (sort) {
-              'name' => a.name.compareTo(b.name),
-              'price' => cardPrice(s.data, b).compareTo(cardPrice(s.data, a)),
-              'newest' => book.firstGot(b.id).compareTo(book.firstGot(a.id)),
-              _ => ((have[b.id] ?? 0) > 0 ? 1 : 0).compareTo((have[a.id] ?? 0) > 0 ? 1 : 0) != 0
-                  ? ((have[b.id] ?? 0) > 0 ? 1 : 0).compareTo((have[a.id] ?? 0) > 0 ? 1 : 0)
-                  : rank(b) != rank(a)
-                      ? rank(b).compareTo(rank(a))
-                      : a.name.compareTo(b.name),
+      if (memoKey != _memoKey) {
+        final ql = q.toLowerCase();
+        final picked = <(CardRef, String, int)>[];
+        for (final x in all) {
+          final id = x.id;
+          final n = have[id] ?? 0;
+          if (show == 'collected' && n == 0) continue;
+          if (show == 'missing' && n > 0) continue;
+          if (show == 'duplicates' && n < 2) continue;
+          final it = x.it;
+          if (it != null) {
+            if (weapon.isNotEmpty && it.weapon != weapon) continue;
+            if (edition.isNotEmpty && it.edition != edition) continue;
+          } else {
+            if (setF.isNotEmpty && x.g!.setAt(x.i) != setF) continue;
+            if (rarityF.isNotEmpty && x.g!.rarityAt(x.i) != rarityF) continue;
+          }
+          if (ql.isNotEmpty && !x.name.toLowerCase().contains(ql)) continue;
+          picked.add((x, id, n));
+        }
+        // Sort keys worked out once per card, not on every comparison.
+        int price((CardRef, String, int) e) => e.$1.it == null ? (kTcgTierCoins[e.$1.rank] ?? 450) : cardPrice(s.data, e.$1.it!);
+        final keyed = [
+          for (final e in picked)
+            (
+              e.$1,
+              sort == 'price' ? price(e) : sort == 'newest' ? 0 : e.$1.rank,
+              sort == 'name' || sort == 'rarity' ? e.$1.name : (sort == 'newest' ? book.firstGot(e.$2) : ''),
+              e.$3 > 0 ? 1 : 0,
+            ),
+        ];
+        keyed.sort((a, b) => switch (sort) {
+              'name' => a.$3.compareTo(b.$3),
+              'price' => b.$2.compareTo(a.$2),
+              'newest' => b.$3.compareTo(a.$3),
+              _ => b.$4 != a.$4 ? b.$4.compareTo(a.$4) : (b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$3.compareTo(b.$3)),
             });
-      }
-      if (cached == null) {
         _memoKey = memoKey;
-        _memo = l;
+        _memoRefs = [for (final e in keyed) e.$1];
       }
+      final l = _memoRefs;
       final got = kind == 'all' ? 0 : (_perKind[kind]?.$2 ?? 0);
       var totalAll = 0, gotAll = 0;
       for (final v in _perKind.values) {
@@ -1496,7 +1532,7 @@ class _CardCollectionState extends State<CardCollection> {
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.72),
               delegate: SliverChildBuilderDelegate(
                 (c, i) {
-                  final it = l[i];
+                  final it = l[i].item;
                   final n = have[it.id] ?? 0;
                   return CollectCard(
                     item: it,
@@ -1504,7 +1540,7 @@ class _CardCollectionState extends State<CardCollection> {
                     locked: n == 0,
                     // Swipe through every collected card of this tab and filter.
                     onTap: () {
-                      final owned = n > 0 ? l.where((x) => (have[x.id] ?? 0) > 0).toList() : [it];
+                      final owned = n > 0 ? [for (final x in l) if ((have[x.id] ?? 0) > 0) x.item] : [it];
                       openCardViewer(context, owned, owned.indexWhere((x) => x.id == it.id));
                     },
                   );
