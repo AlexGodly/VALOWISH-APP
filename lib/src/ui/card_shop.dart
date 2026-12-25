@@ -125,7 +125,7 @@ class CoinAmount extends StatelessWidget {
 }
 
 /// A collectible card: rarity frame, art, name, how many you have.
-class CollectCard extends StatelessWidget {
+class CollectCard extends StatefulWidget {
   const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag, this.big = false});
   /// Shown big (store slots, details): card games use their full-size picture.
   final bool big;
@@ -137,8 +137,47 @@ class CollectCard extends StatelessWidget {
   final Widget? tag;
 
   @override
+  State<CollectCard> createState() => _CollectCardState();
+}
+
+/// Gun buddies and flex only come as small pictures: they're enlarged with a
+/// sharp (Lanczos) resize on an image CDN, falling back to the original.
+String sharpUrl(String url, int px) => 'https://wsrv.nl/?url=${Uri.encodeComponent(url)}&w=$px&h=$px&fit=inside&output=png';
+
+class _CollectCardState extends State<CollectCard> {
+  /// 16.1: tapping the lock shows the real card (tap again to hide it).
+  bool peek = false;
+
+  Item get item => widget.item;
+  int get count => widget.count;
+  bool get locked => widget.locked && !peek;
+  VoidCallback? get onTap => widget.onTap;
+  Widget? get footer => widget.footer;
+  Widget? get tag => widget.tag;
+  bool get big => widget.big;
+
+  Widget _lockButton() => widget.locked
+      ? Positioned.fill(
+          child: Align(
+            alignment: peek ? Alignment.topRight : Alignment.center,
+            child: Padding(
+              padding: EdgeInsets.only(top: peek ? 22 : 0, right: peek ? 2 : 0),
+              child: IconButton(
+                tooltip: peek ? 'Hide (you don\'t have this card)' : 'See this card',
+                visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(backgroundColor: peek ? const Color(0xAA000000) : null),
+                onPressed: () => setState(() => peek = !peek),
+                icon: Icon(peek ? Icons.lock_open : Icons.lock_outline, color: peek ? Colors.white : VColors.muted, size: peek ? 16 : 22),
+              ),
+            ),
+          ),
+        )
+      : const SizedBox.shrink();
+
+  @override
   Widget build(BuildContext context) {
     final c = cardColor(item);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     final art = item.kind == 'playertitles'
         ? Center(
             child: Padding(
@@ -150,37 +189,41 @@ class CollectCard extends StatelessWidget {
             // The tall card art (largeArt), not the wide banner.
             ? Padding(padding: const EdgeInsets.all(4), child: webImage(item.icon.isNotEmpty ? item.icon : item.small, fit: BoxFit.contain))
             : item.kind == 'skins' || item.icon.isEmpty
-                ? Padding(padding: const EdgeInsets.all(6), child: Art(item, height: 90))
+                // 16.1: as big as the card allows, decoded for that size (sharp at any scale).
+                ? Padding(padding: const EdgeInsets.all(6), child: LayoutBuilder(builder: (context, box) => Center(child: Art(item, height: box.maxHeight.isFinite ? box.maxHeight.clamp(40, 600).toDouble() : 90))))
                 // Sprays, gun buddies and flex: their full-size picture, as big as the card allows.
                 : item.kind == 'sprays'
                     ? Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 4), child: webImage(item.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high))
-                    // Gun buddies and flex only come as small pictures: shown close to their
-                    // real size, centered, instead of stretched (which made them blurry).
-                    : Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 112, maxHeight: 112),
-                          child: webImage(item.icon, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
-                        ),
+                    // Gun buddies and flex: enlarged sharply to fill the card.
+                    : Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: LayoutBuilder(builder: (context, box) {
+                          final side = (box.biggest.shortestSide.isFinite ? box.biggest.shortestSide : 120) * dpr;
+                          final px = side <= 256 ? 256 : side <= 512 ? 512 : 1024;
+                          return webImage(sharpUrl(item.icon, px), fallbacks: [item.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high);
+                        }),
                       );
     // Player cards fill the whole card with their tall art, sharp, with the
     // rarity and name over it.
     final tcg = item.kind.startsWith('tcg:');
     if (tcg || (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty))) {
-      // Card games: the light picture in grids, the full one when big.
-      final pic = tcg ? (big ? item.icon : (item.small.isNotEmpty ? item.small : item.icon)) : (item.icon.isNotEmpty ? item.icon : item.small);
+      // Card games: the light picture in small cards, the full one when the
+      // card is shown big or wide (desktop, high GUI scale).
+      String picFor(double w) => tcg ? (big || w * dpr > 380 || item.small.isEmpty ? item.icon : item.small) : (item.icon.isNotEmpty ? item.icon : item.small);
+      Widget pic0() => LayoutBuilder(builder: (context, box) => cardPic(picFor(box.maxWidth), fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter));
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
         clipBehavior: Clip.antiAlias,
         color: VColors.panel,
         child: Stack(fit: StackFit.expand, children: [
           if (locked)
-            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: cardPic(pic, fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter)))
+            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: pic0()))
           else
-            cardPic(pic, fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter),
-          if (locked) const Center(child: Icon(Icons.lock_outline, color: VColors.muted, size: 22)),
+            pic0(),
           // Tapping the art opens the card; it sits under the name and the
           // footer, so buttons there (Buy) still get their taps.
           if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
+          _lockButton(),
           Positioned(
             left: 0,
             right: 0,
@@ -241,12 +284,7 @@ class CollectCard extends StatelessWidget {
           ]),
         ),
         Expanded(
-          child: locked
-              ? Stack(fit: StackFit.expand, children: [
-                  Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: art)),
-                  const Center(child: Icon(Icons.lock_outline, color: VColors.muted, size: 22)),
-                ])
-              : art,
+          child: locked ? Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: art)) : art,
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
@@ -256,7 +294,7 @@ class CollectCard extends StatelessWidget {
       ]),
     );
     if (onTap != null) body = Material(type: MaterialType.transparency, child: InkWell(customBorder: cutShape(cut: 10), onTap: onTap, child: body));
-    return body;
+    return widget.locked ? Stack(children: [Positioned.fill(child: body), _lockButton()]) : body;
   }
 
   static const _grey = <double>[0.2126, 0.7152, 0.0722, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0, 0, 0, 0, 1, 0];
@@ -1708,48 +1746,19 @@ class _EarnCoinsState extends State<EarnCoins> {
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('PLAY VALORANT', style: VText.d(20, weight: FontWeight.w900)),
-              Text('On your connected Riot accounts: ${CardBook.kMatchCoins} per match, +${CardBook.kWinCoins} for a win, +${CardBook.kKillCoins} per kill (a daily cap per account that starts at ${CardBook.kCapMin}, grows by 1 each day you fill it up to ${CardBook.kCapMax}, and drops by 1 when you don\'t), ${CardBook.kCheckpointCoins} per daily checkpoint, ${CardBook.kMissionCoins} per weekly mission, ${CardBook.kTierCoins} per battle pass tier and ${CardBook.kRiotLevelCoins} per Riot account level. Every connected account earns on its own. Checking your real store pays too: ${CardBook.kStoreCheckCoins} for the daily store, ${CardBook.kNightCheckCoins} for a Night Market and ${CardBook.kAccessoryCheckCoins} for the weekly accessories.', style: VText.b(12, color: VColors.muted)),
+              Text('Every match on your connected Riot accounts pays the most WishCoins in VALOWISH, with no caps. Every account earns on its own.', style: VText.b(12, color: VColors.muted)),
             ])),
           ]),
-          const SizedBox(height: 8),
-          Text('Win streaks: from the 2nd win in a row, +5 more per win (up to +25).', style: VText.b(12, color: VColors.gold)),
-          const SizedBox(height: 4),
-          for (final a in s.riot.accounts)
-            Builder(builder: (context) {
-              final st = book.capState(a.puuid);
-              final total = st.cap + st.boosts.length;
-              final ends = [for (final b in st.boosts) '${b['until']}']..sort();
-              return Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Expanded(child: Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700))),
-                    Text('${st.n} / $total paid today', style: VText.m(9)),
-                    const SizedBox(width: 6),
-                    SizedBox(width: 60, child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: total == 0 ? 0 : (st.n / total).clamp(0, 1).toDouble(), minHeight: 4, backgroundColor: VColors.line, color: VColors.red))),
-                  ]),
-                  Row(children: [
-                    Expanded(
-                      child: Text(
-                        'Cap ${st.cap}${st.boosts.isEmpty ? '' : ' + ${st.boosts.length} extra (first ends ${ends.first.substring(5)})'}',
-                        style: VText.b(11, color: VColors.muted),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () {
-                        final err = book.buyBoost(a.puuid);
-                        toast(context, err ?? '+1 paid match a day on ${a.riotId} for ${CardBook.kBoostDays} days');
-                        setState(() {});
-                      },
-                      icon: const WishCoin(size: 14),
-                      label: Text('+1 CAP · ${CardBook.kBoostCoins}'),
-                    ),
-                  ]),
-                ]),
-              );
-            }),
-          const SizedBox(height: 4),
-          Text('Extra cap: +1 paid match a day for ${CardBook.kBoostDays} days for ${wishCoins(CardBook.kBoostCoins)}, up to ${CardBook.kBoostsPerDay} a day per account. A day with fewer matches than your total cap (or not played) takes a day off every extra cap.', style: VText.b(11, color: VColors.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in const [('Competitive', 'competitive'), ('Unrated', 'unrated'), ('Swiftplay', 'swiftplay')])
+              Chip(avatar: const WishCoin(size: 16), label: Text('${m.$1} ${CardBook.modeCoins(m.$2)}')),
+            const Chip(label: Text('Other modes 100 to 200')),
+          ]),
+          const SizedBox(height: 6),
+          Text('A win adds half again. Win streaks: +${CardBook.kStreakCoins} for every win in a row after the first (up to +${CardBook.kStreakCoins * CardBook.kStreakMax}). Plus ${CardBook.kKillCoins} per kill, ${CardBook.kAssistCoins} per assist, ${CardBook.kRoundCoins} per round won and ${CardBook.kPlantCoins} per spike plant. XP is the real account XP each match gave.', style: VText.b(12, color: VColors.gold)),
+          const SizedBox(height: 6),
+          Text('Also: ${CardBook.kCheckpointCoins} per daily checkpoint, ${CardBook.kMissionCoins} per weekly mission, ${CardBook.kTierCoins} per battle pass tier, ${CardBook.kRiotLevelCoins} per Riot account level, and ${CardBook.kStoreCheckCoins} / ${CardBook.kNightCheckCoins} / ${CardBook.kAccessoryCheckCoins} for checking your daily store, Night Market and accessories.', style: VText.b(11, color: VColors.muted)),
           if (book.winStreak >= 2) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${book.winStreak} wins in a row', style: VText.m(9, color: VColors.gold))),
           const SizedBox(height: 8),
           FilledButton.icon(
@@ -1843,7 +1852,7 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
   final since = DateTime.tryParse(book.matchesSince)?.millisecondsSinceEpoch ?? 0;
   final levelsNow = <String, int>{};
   final claimed = book.claimedMatches.toSet();
-  final found = <({String id, bool won, int kills, int start, String account, int xp})>[];
+  final found = <({String id, bool won, int kills, int start, String account, int xp, String queue, int assists, int rounds, int plants})>[];
   var failed = 0;
   for (final a in accounts) {
     try {
@@ -1861,17 +1870,24 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
       for (final m in h) {
         if (m.start < since || claimed.contains(m.id) || found.any((x) => x.id == m.id)) continue;
         if (found.where((x) => x.account == a.puuid).length >= 30) break;
-        var won = false, kills = 0;
+        var won = false, kills = 0, assists = 0, rounds = 0, plants = 0;
+        var queue = '';
         try {
           final j = await s.riot.client.matchJson(f, m.id);
+          queue = '${asMap(j['matchInfo'])['queueID'] ?? ''}';
           final me = asList(j['players']).whereType<Map>().where((p) => p['subject'] == a.puuid).firstOrNull;
           if (me != null) {
-            kills = (asMap(me['stats'])['kills'] as num?)?.toInt() ?? 0;
+            final st = asMap(me['stats']);
+            kills = (st['kills'] as num?)?.toInt() ?? 0;
+            assists = (st['assists'] as num?)?.toInt() ?? 0;
             final team = me['teamId'];
-            won = asList(j['teams']).whereType<Map>().any((t) => t['teamId'] == team && t['won'] == true);
+            final t = asList(j['teams']).whereType<Map>().where((t) => t['teamId'] == team).firstOrNull;
+            won = t?['won'] == true;
+            rounds = (t?['roundsWon'] as num?)?.toInt() ?? 0;
+            plants = asList(j['roundResults']).whereType<Map>().where((r) => r['bombPlanter'] == a.puuid).length;
           }
         } catch (_) {}
-        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000)));
+        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000), queue: queue, assists: assists, rounds: rounds, plants: plants));
       }
     } catch (_) {
       failed++;
@@ -1917,6 +1933,5 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
   if (r.coins == 0 && got > 0) return (got, '$extra.');
   if (got > 0) return (got, '${extra.isEmpty ? '' : '$extra · '}+${coins(r.coins)} for ${found.length} new match${found.length == 1 ? '' : 'es'}${r.bonus > 0 ? ', including +${fmt(r.bonus)} for your win streak' : ''}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
   if (failed == accounts.length) return (0, 'Couldn\'t reach Riot right now. Try again in a bit.');
-  if (accounts.every((a) => book.matchesToday(a.puuid) >= book.capToday(a.puuid))) return (0, 'Every account filled today\'s paid matches, so tomorrow\'s cap goes up. Matches still give their XP.');
   return (0, 'Nothing new since your last check: no new matches, daily checkpoints, weekly missions or battle pass tiers. (A battle pass starts counting from the tier it was on when first checked.)');
 }

@@ -41,7 +41,7 @@ Widget webImage(
       if (mq != null) {
         final dpr = mq.devicePixelRatio;
         final shown = width != null && width.isFinite ? width : (height != null && height.isFinite && fit != BoxFit.cover ? null : mq.size.width);
-        if (shown != null) cacheWidth = (shown * dpr).round().clamp(48, nasaMode ? 3200 : 1600);
+        if (shown != null) cacheWidth = (shown * dpr).round().clamp(48, nasaMode ? 3840 : 2560);
       }
     }
     // 16.0 potato mode: lighter pictures in memory and cheaper scaling.
