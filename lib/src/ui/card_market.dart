@@ -154,7 +154,7 @@ Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = fals
         final note = '${x['note']}';
         if (n > 0) {
           // A card you sold to a player: WishCoins and XP.
-          book.stats.earn(n, note, xp: 1500 + n * 2);
+          book.stats.earn(n, note, xp: 1500 + n * 2, boost: false);
           book.stats.bump('market');
         } else if (ids.isNotEmpty && note.contains('accepted')) {
           book.stats.earn(0, note, xp: 2000 + 500 * ids.length);
