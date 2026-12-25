@@ -65,12 +65,27 @@ class CardRef {
 /// A card picture from the web. On the website, Riot's Data Dragon pictures go
 /// through the free wsrv.nl image service, because Riot's server doesn't let
 /// other sites load them (the apps load them directly).
-Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center}) => webImage(
-      kIsWeb && url.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(url)}' : url,
+Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const []}) {
+  String web(String u) => kIsWeb && u.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(u)}' : u;
+  // 16.2: decoded for the card's real size (a little over, for crisp scaling),
+  // not the whole screen: sharp, and light on memory with many cards.
+  return LayoutBuilder(builder: (context, box) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
+    final h = box.maxHeight.isFinite ? box.maxHeight : w * 1.5;
+    // Cover fills the box, so the picture's other side may be larger: decode
+    // by the bigger side for cover, the box width for contain.
+    final side = fit == BoxFit.cover ? math.max(w, h) : w;
+    return webImage(
+      web(url),
+      fallbacks: [for (final f in fallbacks) web(f)],
       fit: fit,
       alignment: alignment,
       filterQuality: FilterQuality.high,
+      cacheWidth: (side * dpr * 1.25).round().clamp(64, 2400),
     );
+  });
+}
 
 Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.substring(4))?.color ?? 0xFF888888) : switch (it.kind) {
       'skins' => itemColor(it),
@@ -201,7 +216,8 @@ class _CollectCardState extends State<CollectCard> {
                         child: LayoutBuilder(builder: (context, box) {
                           final side = (box.biggest.shortestSide.isFinite ? box.biggest.shortestSide : 120) * dpr;
                           final px = side <= 256 ? 256 : side <= 512 ? 512 : 1024;
-                          return webImage(sharpUrl(item.icon, px), fallbacks: [item.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high);
+                          // The HD (AI-upscaled) copy, then a sharp resize, then the original.
+                          return webImage(hdArt(item) ?? sharpUrl(item.icon, px), fallbacks: [sharpUrl(item.icon, px), item.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: (side * 1.25).round().clamp(64, 1024));
                         }),
                       );
     // Player cards fill the whole card with their tall art, sharp, with the
@@ -210,8 +226,11 @@ class _CollectCardState extends State<CollectCard> {
     if (tcg || (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty))) {
       // Card games: the light picture in small cards, the full one when the
       // card is shown big or wide (desktop, high GUI scale).
-      String picFor(double w) => tcg ? (big || w * dpr > 380 || item.small.isEmpty ? item.icon : item.small) : (item.icon.isNotEmpty ? item.icon : item.small);
-      Widget pic0() => LayoutBuilder(builder: (context, box) => cardPic(picFor(box.maxWidth), fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter));
+      // 16.2: card games always use the full picture (decoded at the card's
+      // size); player cards use their HD copy.
+      final hd = hdArt(item);
+      final orig = tcg ? (item.icon.isNotEmpty ? item.icon : item.small) : (item.icon.isNotEmpty ? item.icon : item.small);
+      Widget pic0() => cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter);
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
         clipBehavior: Clip.antiAlias,
