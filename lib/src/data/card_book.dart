@@ -883,14 +883,6 @@ class CardBook {
     return null;
   }
 
-  Map<String, dynamic> _caps(Map<String, int> per, Map<String, int> caps, Map<String, List<Map<String, dynamic>>> boosts) {
-    final all = Map<String, dynamic>.from(asMap(raw['matchCaps']));
-    for (final k in per.keys) {
-      all[k] = {'day': dayKey(), 'cap': caps[k] ?? kCapMin, 'n': per[k] ?? 0, 'boosts': boosts[k] ?? const []};
-    }
-    return all;
-  }
-
   /// Win streaks: from the 2nd win in a row, +5 more per win (up to +25).
   static int streakBonus(int streak) => streak < 2 ? 0 : math.min(25, 5 * (streak - 1));
   int get winStreak => (raw['winStreak'] as num?)?.toInt() ?? 0;
