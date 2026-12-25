@@ -805,7 +805,6 @@ class CardBook {
 
   /// Match coins: 15 per new VALORANT match, +10 for a win, +1 per kill, up to
   /// each account's daily cap (capState). Only matches played after you started collecting count.
-  static const kMatchCoins = 15, kWinCoins = 10, kKillCoins = 1;
 
   String get matchesSince {
     final s = '${raw['matchSince'] ?? ''}';
@@ -884,67 +883,68 @@ class CardBook {
     return null;
   }
 
-  Map<String, dynamic> _caps(Map<String, int> per, Map<String, int> caps, Map<String, List<Map<String, dynamic>>> boosts) {
-    final all = Map<String, dynamic>.from(asMap(raw['matchCaps']));
-    for (final k in per.keys) {
-      all[k] = {'day': dayKey(), 'cap': caps[k] ?? kCapMin, 'n': per[k] ?? 0, 'boosts': boosts[k] ?? const []};
-    }
-    return all;
-  }
-
   /// Win streaks: from the 2nd win in a row, +5 more per win (up to +25).
   static int streakBonus(int streak) => streak < 2 ? 0 : math.min(25, 5 * (streak - 1));
   int get winStreak => (raw['winStreak'] as num?)?.toInt() ?? 0;
 
   /// Records new matches (oldest first, so streaks count in order); returns coins earned.
-  ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start, String account, int xp})> found) {
-    final have = claimedMatches.toSet();
-    final per = <String, int>{};
-    final caps = <String, int>{};
-    final boosts = <String, List<Map<String, dynamic>>>{};
-    for (final f in found) {
-      final st = capState(f.account);
-      per[f.account] = st.n;
-      caps[f.account] = st.cap;
-      boosts[f.account] = st.boosts;
+  /// 16.1: a VALORANT match pays far more than anything else, with no caps.
+  /// Competitive pays the most, then Unrated, then Swiftplay; every other mode
+  /// (and any new one) pays its own amount around Swiftplay's. On top: a win,
+  /// a win streak, kills, assists, rounds won and spike plants.
+  static const kModeCoins = {'competitive': 300, 'premier': 300, 'unrated': 220, 'swiftplay': 150};
+  static const kWinMatchShare = 0.5, kStreakCoins = 30, kStreakMax = 10, kKillCoins = 3, kAssistCoins = 2, kRoundCoins = 4, kPlantCoins = 10;
+
+  /// What a mode pays before the extras. Unknown modes get their own amount
+  /// between 100 and 200, the same every time.
+  static int modeCoins(String queue) {
+    final q = queue.toLowerCase();
+    final known = kModeCoins[q];
+    if (known != null) return known;
+    var h = 0;
+    for (final c in q.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
     }
-    var total = 0, n = 0, bonus = 0, streak = winStreak, xpOnly = 0, xpPaid = 0;
+    return 100 + h % 101;
+  }
+
+  static String modeName(String queue) => switch (queue.toLowerCase()) {
+        'competitive' => 'Competitive',
+        'premier' => 'Premier',
+        'unrated' => 'Unrated',
+        'swiftplay' => 'Swiftplay',
+        'spikerush' => 'Spike Rush',
+        'deathmatch' => 'Deathmatch',
+        'hurm' => 'Team Deathmatch',
+        'ggteam' => 'Escalation',
+        'newmap' => 'New Map',
+        '' => 'Custom',
+        final q => q[0].toUpperCase() + q.substring(1),
+      };
+
+  ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start, String account, int xp, String queue, int assists, int rounds, int plants})> found) {
+    final have = claimedMatches.toSet();
+    var total = 0, n = 0, bonus = 0, streak = winStreak, xp = 0;
     final ids = <String>[];
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
       if (have.contains(f.id)) continue;
-      if ((per[f.account] ?? 0) >= (caps[f.account] ?? kCapMin) + (boosts[f.account]?.length ?? 0)) {
-        // Past today's WishCoin cap a match still gives XP.
-        xpOnly += f.xp;
-        ids.add(f.id);
-        continue;
-      }
       streak = f.won ? streak + 1 : 0;
-      xpPaid += f.xp;
-      final b = f.won ? streakBonus(streak) : 0;
+      xp += f.xp;
+      final base = modeCoins(f.queue);
+      final b = f.won && streak >= 2 ? math.min(kStreakMax, streak - 1) * kStreakCoins : 0;
       bonus += b;
-      total += kMatchCoins + (f.won ? kWinCoins : 0) + f.kills * kKillCoins + b;
+      total += base + (f.won ? (base * kWinMatchShare).round() : 0) + b + f.kills * kKillCoins + f.assists * kAssistCoins + f.rounds * kRoundCoins + f.plants * kPlantCoins;
       ids.add(f.id);
       n++;
-      per[f.account] = (per[f.account] ?? 0) + 1;
     }
-    stats.bump('valorant', ids.length);
-    if (n == 0) {
-      if (xpOnly > 0) {
-        final m = raw;
-        m['matches'] = [...ids, ...claimedMatches].take(300).toList();
-        m['matchCaps'] = _caps(per, caps, boosts);
-        _put(m);
-        stats.earn(0, 'VALORANT matches', xp: xpOnly);
-      }
-      return (coins: 0, bonus: 0, streak: winStreak);
-    }
+    if (n == 0) return (coins: 0, bonus: 0, streak: winStreak);
+    stats.bump('valorant', n);
     final m = raw;
     m['matches'] = [...ids, ...claimedMatches].take(300).toList();
-    m['matchCaps'] = _caps(per, caps, boosts);
     m['winStreak'] = streak;
     m['bestWinStreak'] = math.max((m['bestWinStreak'] as num?)?.toInt() ?? 0, streak);
     _put(m);
-    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}', xp: xpPaid + xpOnly);
+    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}', xp: xp);
     return (coins: total, bonus: bonus, streak: streak);
   }
 
