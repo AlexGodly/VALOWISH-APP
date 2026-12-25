@@ -201,10 +201,14 @@ class Art extends StatelessWidget {
       );
     }
     if (item.icon.isEmpty && others.isEmpty) return fallback;
+    // 16.2: the HD copy first for buddies, flex and player cards.
+    final hd = item.icon.isEmpty ? null : hdArt(item);
+    final main = hd ?? (item.icon.isEmpty ? others.first : item.icon);
+    final rest = hd != null ? [item.icon, ...others] : (item.icon.isEmpty ? others.skip(1).toList() : others);
     return SizedBox(
       height: height,
       // Decoded at the size it's shown, not the full artwork: long lists stay light on memory.
-      child: webImage(item.icon.isEmpty ? others.first : item.icon, fallbacks: item.icon.isEmpty ? others.skip(1).toList() : others, fit: fit, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => fallback,
+      child: webImage(main, fallbacks: rest, fit: fit, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => fallback,
           cacheHeight: (height * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 1024),
           loadingBuilder: (c, child, p) => p == null ? child : SizedBox(height: height, child: const Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))))),
     );

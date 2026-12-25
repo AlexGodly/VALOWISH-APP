@@ -462,3 +462,10 @@ class Catalog extends ChangeNotifier {
     return out;
   }
 }
+
+/// 16.2: HD copies of gun buddies, flex (128 px from Riot) and player cards
+/// (268 x 640), made once with an AI upscaler and served by the VALOWISH
+/// website. Null for other kinds; always pass the original as a fallback for
+/// items too new to have one yet.
+const kHdArtBase = 'https://alexgodly.github.io/VALOWISH/data/hd/';
+String? hdArt(Item it) => (it.kind == 'buddies' || it.kind == 'flex' || it.kind == 'playercards') && it.id.contains(':') ? '$kHdArtBase${it.kind}/${it.id.split(':').last}.webp' : null;

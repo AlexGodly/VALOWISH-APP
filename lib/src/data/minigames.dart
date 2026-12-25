@@ -138,8 +138,29 @@ class MiniStats {
 
   /// Adds WishCoins, and [xp] XP: every way to earn WishCoins also gives XP
   /// of its own (14.1.2). Reaching a new level adds its WishCoin bonus.
-  void earn(int n, String why, {int xp = 0}) {
+  /// 16.2: your daily check-in streak multiplies everything you earn: ×1.1 on
+  /// day 2, +0.1 every day in a row after that, up to ×5. Missing a day starts
+  /// it over.
+  static const kStreakStep = 0.1, kStreakMaxMult = 5.0;
+  int get streakDays {
+    final c = asMap(asMap(d.root['cardBook'])['checkIn']);
+    final last = '${c['day'] ?? ''}';
+    final now = DateTime.now().toUtc();
+    String k(DateTime t) => t.toIso8601String().substring(0, 10);
+    if (last != k(now) && last != k(now.subtract(const Duration(days: 1)))) return 0;
+    return (c['n'] as num?)?.toInt() ?? 0;
+  }
+
+  double get streakMultiplier => streakDays <= 1 ? 1 : math.min(kStreakMaxMult, 1 + kStreakStep * (streakDays - 1));
+
+  void earn(int n, String why, {int xp = 0, bool boost = true}) {
     if (n <= 0 && xp <= 0) return;
+    final mult = boost ? streakMultiplier : 1.0;
+    if (mult > 1) {
+      n = (n * mult).round();
+      xp = (xp * mult).round();
+      if (n > 0) why = '$why (streak ×${mult.toStringAsFixed(1)})';
+    }
     final m = raw;
     var add = n;
     var note = why;

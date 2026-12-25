@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../riot/riot_client.dart' show RiotGameData;
 import '../data/card_book.dart';
 import '../data/catalog.dart';
+import '../data/game_content.dart' show ContractDef;
 import '../data/json_util.dart';
 import '../data/minigames.dart';
 import '../data/store_prefs.dart';
@@ -64,12 +65,27 @@ class CardRef {
 /// A card picture from the web. On the website, Riot's Data Dragon pictures go
 /// through the free wsrv.nl image service, because Riot's server doesn't let
 /// other sites load them (the apps load them directly).
-Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center}) => webImage(
-      kIsWeb && url.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(url)}' : url,
+Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const []}) {
+  String web(String u) => kIsWeb && u.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(u)}' : u;
+  // 16.2: decoded for the card's real size (a little over, for crisp scaling),
+  // not the whole screen: sharp, and light on memory with many cards.
+  return LayoutBuilder(builder: (context, box) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final w = box.maxWidth.isFinite ? box.maxWidth : MediaQuery.sizeOf(context).width;
+    final h = box.maxHeight.isFinite ? box.maxHeight : w * 1.5;
+    // Cover fills the box, so the picture's other side may be larger: decode
+    // by the bigger side for cover, the box width for contain.
+    final side = fit == BoxFit.cover ? math.max(w, h) : w;
+    return webImage(
+      web(url),
+      fallbacks: [for (final f in fallbacks) web(f)],
       fit: fit,
       alignment: alignment,
       filterQuality: FilterQuality.high,
+      cacheWidth: (side * dpr * 1.25).round().clamp(64, 2400),
     );
+  });
+}
 
 Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.substring(4))?.color ?? 0xFF888888) : switch (it.kind) {
       'skins' => itemColor(it),
@@ -200,7 +216,8 @@ class _CollectCardState extends State<CollectCard> {
                         child: LayoutBuilder(builder: (context, box) {
                           final side = (box.biggest.shortestSide.isFinite ? box.biggest.shortestSide : 120) * dpr;
                           final px = side <= 256 ? 256 : side <= 512 ? 512 : 1024;
-                          return webImage(sharpUrl(item.icon, px), fallbacks: [item.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high);
+                          // The HD (AI-upscaled) copy, then a sharp resize, then the original.
+                          return webImage(hdArt(item) ?? sharpUrl(item.icon, px), fallbacks: [sharpUrl(item.icon, px), item.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: (side * 1.25).round().clamp(64, 1024));
                         }),
                       );
     // Player cards fill the whole card with their tall art, sharp, with the
@@ -209,8 +226,11 @@ class _CollectCardState extends State<CollectCard> {
     if (tcg || (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty))) {
       // Card games: the light picture in small cards, the full one when the
       // card is shown big or wide (desktop, high GUI scale).
-      String picFor(double w) => tcg ? (big || w * dpr > 380 || item.small.isEmpty ? item.icon : item.small) : (item.icon.isNotEmpty ? item.icon : item.small);
-      Widget pic0() => LayoutBuilder(builder: (context, box) => cardPic(picFor(box.maxWidth), fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter));
+      // 16.2: card games always use the full picture (decoded at the card's
+      // size); player cards use their HD copy.
+      final hd = hdArt(item);
+      final orig = tcg ? (item.icon.isNotEmpty ? item.icon : item.small) : (item.icon.isNotEmpty ? item.icon : item.small);
+      Widget pic0() => cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter);
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
         clipBehavior: Clip.antiAlias,
@@ -1731,6 +1751,25 @@ class _EarnCoinsState extends State<EarnCoins> {
               ),
           ]),
           const SizedBox(height: 10),
+          Builder(builder: (context) {
+            final mult = book.stats.streakMultiplier;
+            final next = math.min(MiniStats.kStreakMaxMult, 1 + MiniStats.kStreakStep * ci.day);
+            return Container(
+              padding: const EdgeInsets.all(10),
+              decoration: ShapeDecoration(color: VColors.gold.withValues(alpha: 0.12), shape: cutShape(cut: 6, side: const BorderSide(color: VColors.gold))),
+              child: Row(children: [
+                Text('×${mult.toStringAsFixed(1)}', style: VText.d(26, weight: FontWeight.w900, color: VColors.gold)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'STREAK MULTIPLIER on everything you earn: VALORANT, minigames, missions, the battle pass, all of it. +0.1 every day in a row (up to ×${MiniStats.kStreakMaxMult.toStringAsFixed(0)}); missing a day resets it.${ci.claimed ? '' : ' Check in today for ×${next.toStringAsFixed(1)}.'}',
+                    style: VText.b(11, color: VColors.text),
+                  ),
+                ),
+              ]),
+            );
+          }),
+          const SizedBox(height: 10),
           FilledButton(
             onPressed: ci.claimed ? null : () => toast(context, 'Day ${ci.day}: +${coins(book.claimCheckIn())}'),
             child: Text(ci.claimed ? 'CHECKED IN TODAY' : 'CHECK IN FOR ${fmt(ci.reward)}'),
@@ -1752,13 +1791,21 @@ class _EarnCoinsState extends State<EarnCoins> {
           const SizedBox(height: 10),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final m in const [('Competitive', 'competitive'), ('Unrated', 'unrated'), ('Swiftplay', 'swiftplay')])
-              Chip(avatar: const WishCoin(size: 16), label: Text('${m.$1} ${CardBook.modeCoins(m.$2)}')),
-            const Chip(label: Text('Other modes 100 to 200')),
+              Chip(avatar: const WishCoin(size: 16), label: Text('${m.$1} ${fmt(CardBook.modeCoins(m.$2))} · win +${fmt(CardBook.winCoins(m.$2))}')),
+            Chip(label: Text('Other modes 1,000 to 1,500 · win +${CardBook.kOtherWin}')),
           ]),
           const SizedBox(height: 6),
-          Text('A win adds half again. Win streaks: +${CardBook.kStreakCoins} for every win in a row after the first (up to +${CardBook.kStreakCoins * CardBook.kStreakMax}). Plus ${CardBook.kKillCoins} per kill, ${CardBook.kAssistCoins} per assist, ${CardBook.kRoundCoins} per round won and ${CardBook.kPlantCoins} per spike plant. XP is the real account XP each match gave.', style: VText.b(12, color: VColors.gold)),
+          Text(
+            'Plus: the after-game XP as WishCoins, +${fmt(CardBook.kFirstWinCoins)} for the first win of the day, +${CardBook.kStreakCoins} for every win in a row after the first (up to +${fmt(CardBook.kStreakCoins * CardBook.kStreakMax)}), ${CardBook.kKillCoins} per kill, ${CardBook.kAssistCoins} per assist, ${CardBook.kRoundCoins} per round won and ${CardBook.kPlantCoins} per spike plant. '
+            'Then it\'s all multiplied by your rank (every rank pays more, from Iron 1 ×1.15 to Radiant ×4.75, plus your RR and your peak rank) and your party (duo ×1.5, trio ×2, four ×2.5, five-stack ×3). '
+            'RR you win in Competitive pays ${CardBook.kRrCoins} × your rank multiplier per RR. Match XP is multiplied by your rank too.',
+            style: VText.b(12, color: VColors.gold),
+          ),
           const SizedBox(height: 6),
-          Text('Also: ${CardBook.kCheckpointCoins} per daily checkpoint, ${CardBook.kMissionCoins} per weekly mission, ${CardBook.kTierCoins} per battle pass tier, ${CardBook.kRiotLevelCoins} per Riot account level, and ${CardBook.kStoreCheckCoins} / ${CardBook.kNightCheckCoins} / ${CardBook.kAccessoryCheckCoins} for checking your daily store, Night Market and accessories.', style: VText.b(11, color: VColors.muted)),
+          Text(
+            'Also: ${fmt(CardBook.kMissionCoins)} per weekly mission, ${CardBook.kCheckpointCoins} per daily checkpoint and ${CardBook.kCheckpointPartCoins} per part of one, and the battle pass: each tier pays 100 more than the one before on its page, each page steps by 100 more, epilogue tiers ${fmt(CardBook.kEpilogueTierCoins)}, +${CardBook.kPageDoneCoins} for every page finished and 10,000 to 50,000 for finishing the pass. ${CardBook.kRiotLevelCoins} per Riot account level, and ${CardBook.kStoreCheckCoins} / ${CardBook.kNightCheckCoins} / ${CardBook.kAccessoryCheckCoins} for checking your store, Night Market and accessories.',
+            style: VText.b(11, color: VColors.muted),
+          ),
           if (book.winStreak >= 2) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${book.winStreak} wins in a row', style: VText.m(9, color: VColors.gold))),
           const SizedBox(height: 8),
           FilledButton.icon(
@@ -1852,7 +1899,7 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
   final since = DateTime.tryParse(book.matchesSince)?.millisecondsSinceEpoch ?? 0;
   final levelsNow = <String, int>{};
   final claimed = book.claimedMatches.toSet();
-  final found = <({String id, bool won, int kills, int start, String account, int xp, String queue, int assists, int rounds, int plants})>[];
+  final found = <VMatch>[];
   var failed = 0;
   for (final a in accounts) {
     try {
@@ -1866,11 +1913,23 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
           xpBy[g.id] = g.delta;
         }
       } catch (_) {}
+      // Rank, RR and peak for the rank multiplier; RR won per match.
+      var tier = 0, rr = 0, peak = 0;
+      try {
+        final rk = await s.riot.client.rank(f, '');
+        tier = rk.tier;
+        rr = rk.rr;
+        peak = rk.peakTier;
+      } catch (_) {}
+      var rrBy = <String, int>{};
+      try {
+        rrBy = await s.riot.client.rrChanges(f);
+      } catch (_) {}
       final h = await s.riot.client.matchHistory(f);
       for (final m in h) {
         if (m.start < since || claimed.contains(m.id) || found.any((x) => x.id == m.id)) continue;
         if (found.where((x) => x.account == a.puuid).length >= 30) break;
-        var won = false, kills = 0, assists = 0, rounds = 0, plants = 0;
+        var won = false, kills = 0, assists = 0, rounds = 0, plants = 0, party = 1;
         var queue = '';
         try {
           final j = await s.riot.client.matchJson(f, m.id);
@@ -1885,9 +1944,12 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
             won = t?['won'] == true;
             rounds = (t?['roundsWon'] as num?)?.toInt() ?? 0;
             plants = asList(j['roundResults']).whereType<Map>().where((r) => r['bombPlanter'] == a.puuid).length;
+            // Players who queued with you share your party.
+            final pid = me['partyId'];
+            if (pid != null && '$pid'.isNotEmpty) party = asList(j['players']).whereType<Map>().where((p) => p['partyId'] == pid).length.clamp(1, 5);
           }
         } catch (_) {}
-        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000), queue: queue, assists: assists, rounds: rounds, plants: plants));
+        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000), queue: queue, assists: assists, rounds: rounds, plants: plants, party: party, tier: tier, rr: rr, peak: peak, rrGain: rrBy[m.id] ?? 0));
       }
     } catch (_) {
       failed++;
@@ -1897,7 +1959,8 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
   // Weekly missions and battle pass tiers done in VALORANT.
   final missionKeys = <String, int>{};
   final checkpointKeys = <String>[];
-  final passLevels = <String, int>{};
+  final partKeys = <String>[];
+  final passLevels = <String, (int, ContractDef?)>{};
   final today = CardBook.dayKey();
   for (final a in accounts) {
     try {
@@ -1906,6 +1969,9 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
         final t = await s.riot.client.dailyTicket(f);
         for (var i = 0; i < t.length; i++) {
           if (t[i] >= 4) checkpointKeys.add('${a.puuid}:$today:$i');
+          for (var p = 1; p <= t[i].clamp(0, 4); p++) {
+            partKeys.add('${a.puuid}:$today:$i:$p');
+          }
         }
       } catch (_) {}
       final cs = await s.riot.client.contracts(f);
@@ -1915,23 +1981,23 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
       }
       for (final c in cs.contracts) {
         final def = s.content.contract(c.contractId);
-        if (def != null && (def.relationType == 'Season' || def.relationType == 'Event')) passLevels['${a.puuid}:${c.contractId}'] = c.level;
+        if (def != null && (def.relationType == 'Season' || def.relationType == 'Event')) passLevels['${a.puuid}:${c.contractId}'] = (c.level, def);
       }
     } catch (_) {}
   }
-  final cp = book.payCheckpoints(checkpointKeys);
+  final cp = book.payCheckpoints(checkpointKeys, partKeys);
   final mi = book.payMissions(missionKeys);
   final pa = book.payPass(passLevels);
   final lv = book.payRiotLevels(levelsNow);
   final extra = [
-    if (cp.n > 0) '+${coins(cp.coins)} for ${cp.n} daily checkpoint${cp.n == 1 ? '' : 's'}',
+    if (cp.coins > 0) '+${coins(cp.coins)} for daily checkpoints',
     if (mi.n > 0) '+${coins(mi.coins)} for ${mi.n} weekly mission${mi.n == 1 ? '' : 's'}',
     if (pa.n > 0) '+${coins(pa.coins)} for ${pa.n} battle pass tier${pa.n == 1 ? '' : 's'}',
     if (lv.n > 0) '+${coins(lv.coins)} for ${lv.n} Riot account level${lv.n == 1 ? '' : 's'}',
   ].join(' · ');
   final got = r.coins + cp.coins + mi.coins + pa.coins + lv.coins;
   if (r.coins == 0 && got > 0) return (got, '$extra.');
-  if (got > 0) return (got, '${extra.isEmpty ? '' : '$extra · '}+${coins(r.coins)} for ${found.length} new match${found.length == 1 ? '' : 'es'}${r.bonus > 0 ? ', including +${fmt(r.bonus)} for your win streak' : ''}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
+  if (got > 0) return (got, '${extra.isEmpty ? '' : '$extra · '}+${coins(r.coins)} for ${found.length} new match${found.length == 1 ? '' : 'es'}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
   if (failed == accounts.length) return (0, 'Couldn\'t reach Riot right now. Try again in a bit.');
   return (0, 'Nothing new since your last check: no new matches, daily checkpoints, weekly missions or battle pass tiers. (A battle pass starts counting from the tier it was on when first checked.)');
 }

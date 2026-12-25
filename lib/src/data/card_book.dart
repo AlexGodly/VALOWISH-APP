@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'app_data.dart';
 import 'catalog.dart';
+import 'game_content.dart' show ContractDef;
 import 'json_util.dart';
 import 'minigames.dart';
 import 'pass_book.dart';
@@ -121,6 +122,9 @@ Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChan
   }
   return g.itemAt(r.nextInt(g.length));
 }
+
+/// One VALORANT match for WishCoins (16.2).
+typedef VMatch = ({String id, bool won, int kills, int start, String account, int xp, String queue, int assists, int rounds, int plants, int party, int tier, int rr, int peak, int rrGain});
 
 /// Packages: two every week (15.0), both on from Monday to Sunday (UTC), each
 /// with 20 random items. Open one item, or 5 for the price of 3.
@@ -888,25 +892,41 @@ class CardBook {
   int get winStreak => (raw['winStreak'] as num?)?.toInt() ?? 0;
 
   /// Records new matches (oldest first, so streaks count in order); returns coins earned.
-  /// 16.1: a VALORANT match pays far more than anything else, with no caps.
-  /// Competitive pays the most, then Unrated, then Swiftplay; every other mode
-  /// (and any new one) pays its own amount around Swiftplay's. On top: a win,
-  /// a win streak, kills, assists, rounds won and spike plants.
-  static const kModeCoins = {'competitive': 300, 'premier': 300, 'unrated': 220, 'swiftplay': 150};
-  static const kWinMatchShare = 0.5, kStreakCoins = 30, kStreakMax = 10, kKillCoins = 3, kAssistCoins = 2, kRoundCoins = 4, kPlantCoins = 10;
+  /// 16.2: a VALORANT match pays far more than anything else, with no caps.
+  /// Competitive 3000 (+1000 for a win), Unrated 2000 (+1000), Swiftplay 1500
+  /// (+500); every other mode (and any new one) 1000 to 1500, mostly 1000
+  /// (+500). Then the extras, the match's after-game XP as WishCoins, the
+  /// first win of the day, then the rank and party multipliers.
+  static const kModeCoins = {'competitive': 3000, 'premier': 3000, 'unrated': 2000, 'swiftplay': 1500};
+  static const kModeWin = {'competitive': 1000, 'premier': 1000, 'unrated': 1000, 'swiftplay': 500};
+  static const kOtherWin = 500, kStreakCoins = 300, kStreakMax = 10, kKillCoins = 30, kAssistCoins = 20, kRoundCoins = 40, kPlantCoins = 100;
+  static const kFirstWinCoins = 1000, kRrCoins = 50;
 
-  /// What a mode pays before the extras. Unknown modes get their own amount
-  /// between 100 and 200, the same every time.
-  static int modeCoins(String queue) {
-    final q = queue.toLowerCase();
-    final known = kModeCoins[q];
+  static bool knownMode(String queue) => kModeCoins.containsKey(queue.toLowerCase());
+
+  /// What a mode pays before the extras. Other modes: 1000 to 1500 for each
+  /// match, mostly close to 1000 ([matchId] decides, so it never changes).
+  static int modeCoins(String queue, [String matchId = '']) {
+    final known = kModeCoins[queue.toLowerCase()];
     if (known != null) return known;
-    var h = 0;
-    for (final c in q.codeUnits) {
-      h = (h * 31 + c) & 0x7fffffff;
-    }
-    return 100 + h % 101;
+    final r = math.Random(matchId.hashCode).nextDouble();
+    return 1000 + (500 * r * r * r * r).round();
   }
+
+  static int winCoins(String queue) => kModeWin[queue.toLowerCase()] ?? kOtherWin;
+
+  /// Rank multiplier: every rank pays more than the one below (Iron 1 ×1.15 up
+  /// to Radiant ×4.75), RR in the rank adds up to one more step, and your peak
+  /// rank adds ×0.05 per rank. Unranked is ×1.
+  static double rankMultiplier(int tier, int rr, int peak) {
+    if (tier < 3 && peak < 3) return 1;
+    final t = tier < 3 ? 0.0 : 0.15 * (tier - 2) + 0.15 * (math.min(rr, 200) / 100).clamp(0, 2);
+    final p = peak < 3 ? 0.0 : 0.05 * (peak - 2);
+    return 1 + t + p;
+  }
+
+  /// Party multiplier: solo ×1, duo ×1.5, trio ×2, four ×2.5, five-stack ×3.
+  static double partyMultiplier(int size) => 1 + 0.5 * (size.clamp(1, 5) - 1);
 
   static String modeName(String queue) => switch (queue.toLowerCase()) {
         'competitive' => 'Competitive',
@@ -922,18 +942,30 @@ class CardBook {
         final q => q[0].toUpperCase() + q.substring(1),
       };
 
-  ({int coins, int bonus, int streak}) addMatches(List<({String id, bool won, int kills, int start, String account, int xp, String queue, int assists, int rounds, int plants})> found) {
+  ({int coins, int bonus, int streak}) addMatches(List<VMatch> found) {
     final have = claimedMatches.toSet();
-    var total = 0, n = 0, bonus = 0, streak = winStreak, xp = 0;
+    var total = 0, n = 0, bonus = 0, streak = winStreak, xp = 0, firsts = 0;
     final ids = <String>[];
+    final firstWin = Map<String, dynamic>.from(asMap(raw['firstWin']));
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
       if (have.contains(f.id)) continue;
       streak = f.won ? streak + 1 : 0;
-      xp += f.xp;
-      final base = modeCoins(f.queue);
+      final rank = rankMultiplier(f.tier, f.rr, f.peak), party = partyMultiplier(f.party);
+      final mx = (f.xp * rank).round();
+      xp += mx;
       final b = f.won && streak >= 2 ? math.min(kStreakMax, streak - 1) * kStreakCoins : 0;
       bonus += b;
-      total += base + (f.won ? (base * kWinMatchShare).round() : 0) + b + f.kills * kKillCoins + f.assists * kAssistCoins + f.rounds * kRoundCoins + f.plants * kPlantCoins;
+      var c = modeCoins(f.queue, f.id) + (f.won ? winCoins(f.queue) : 0) + b + f.kills * kKillCoins + f.assists * kAssistCoins + f.rounds * kRoundCoins + f.plants * kPlantCoins + mx;
+      // First win of the day, per Riot account.
+      final day = dayKey(DateTime.fromMillisecondsSinceEpoch(f.start, isUtc: true));
+      if (f.won && firstWin[f.account] != day) {
+        firstWin[f.account] = day;
+        c += kFirstWinCoins;
+        firsts++;
+      }
+      var got = c * rank * party;
+      if (f.rrGain > 0) got += f.rrGain * rank * kRrCoins;
+      total += got.round();
       ids.add(f.id);
       n++;
     }
@@ -942,9 +974,10 @@ class CardBook {
     final m = raw;
     m['matches'] = [...ids, ...claimedMatches].take(300).toList();
     m['winStreak'] = streak;
+    m['firstWin'] = firstWin;
     m['bestWinStreak'] = math.max((m['bestWinStreak'] as num?)?.toInt() ?? 0, streak);
     _put(m);
-    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${bonus > 0 ? ' (win streak +$bonus)' : ''}', xp: xp);
+    stats.earn(total, '$n VALORANT match${n == 1 ? '' : 'es'}${firsts > 0 ? ' (first win of the day)' : ''}${bonus > 0 ? ' (win streak)' : ''}', xp: xp);
     return (coins: total, bonus: bonus, streak: streak);
   }
 
@@ -1015,7 +1048,7 @@ class CardBook {
   /// 25 per weekly mission completed in VALORANT, 10 per battle pass tier,
   /// 5 for checking the daily store, 10 for a Night Market, 5 for the weekly
   /// accessories. Each pays once.
-  static const kMissionCoins = 25, kTierCoins = 10, kStoreCheckCoins = 5, kNightCheckCoins = 10, kAccessoryCheckCoins = 5;
+  static const kMissionCoins = 2000, kTierCoins = 100, kStoreCheckCoins = 5, kNightCheckCoins = 10, kAccessoryCheckCoins = 5;
 
   List<String> _list(String k) => [for (final x in asList(raw[k])) '$x'];
 
@@ -1032,36 +1065,68 @@ class CardBook {
     return (coins: c, n: fresh.length);
   }
 
+  /// 16.2 battle pass: each tier pays 100 more than the one before it on its
+  /// page, and each page steps by 100 more (page 1: 100, 200, …; page 2: 200,
+  /// 400, …). Epilogue tiers pay 1000. Finishing a page adds 500, and
+  /// finishing the whole pass pays 10,000 to 50,000 (above 10,000 is rare).
+  static const kEpilogueTierCoins = 1000, kPageDoneCoins = 500;
+
+  static int tierCoins(ContractDef? def, int tier) {
+    if (def == null || tier < 1 || tier > def.levels.length) return kTierCoins;
+    final l = def.levels[tier - 1];
+    if (l.epilogue) return kEpilogueTierCoins;
+    final pos = def.levels.sublist(0, tier).where((x) => x.chapter == l.chapter).length;
+    return pos * kTierCoins * (l.chapter + 1);
+  }
+
+  static bool pageDone(ContractDef? def, int tier) => def != null && tier >= 1 && tier <= def.levels.length && (tier == def.levels.length || def.levels[tier].chapter != def.levels[tier - 1].chapter);
+
   /// Pays for battle pass tiers reached since last time (account:contract → tier).
   /// The first time a pass is seen it only remembers where you are.
-  ({int coins, int n}) payPass(Map<String, int> levels) {
+  ({int coins, int n}) payPass(Map<String, (int, ContractDef?)> levels) {
     final seen = Map<String, dynamic>.from(asMap(raw['passLevels']));
-    var tiers = 0;
+    var tiers = 0, c = 0, pages = 0, done = 0;
     levels.forEach((k, v) {
       final before = (seen[k] as num?)?.toInt();
-      if (before != null && v > before) tiers += v - before;
-      if (before == null || v > before) seen[k] = v;
+      final def = v.$2;
+      if (before != null && v.$1 > before) {
+        for (var t = before + 1; t <= v.$1; t++) {
+          tiers++;
+          c += tierCoins(def, t);
+          if (pageDone(def, t)) {
+            c += kPageDoneCoins;
+            pages++;
+          }
+          if (def != null && t == def.levels.length) {
+            final r = math.Random().nextDouble();
+            c += 10000 + (40000 * math.pow(r, 8)).round();
+            done++;
+          }
+        }
+      }
+      if (before == null || v.$1 > before) seen[k] = v.$1;
     });
     final m = raw;
     m['passLevels'] = seen;
     _put(m);
     if (tiers == 0) return (coins: 0, n: 0);
-    final c = tiers * kTierCoins;
-    stats.earn(c, '$tiers battle pass tier${tiers == 1 ? '' : 's'}');
+    stats.earn(c, '$tiers battle pass tier${tiers == 1 ? '' : 's'}${pages > 0 ? ', $pages page${pages == 1 ? '' : 's'} finished' : ''}${done > 0 ? ', pass completed!' : ''}');
     return (coins: c, n: tiers);
   }
 
-  /// VALORANT daily checkpoints: 10 WishCoins and 15 XP each (keys: account:day:index).
-  static const kCheckpointCoins = 10, kCheckpointXp = 2000;
-  ({int coins, int n}) payCheckpoints(List<String> keys) {
+  /// 16.2 daily checkpoints: 50 per part, 500 per checkpoint finished (keys:
+  /// account:day:index for checkpoints, account:day:index:part for parts).
+  static const kCheckpointCoins = 500, kCheckpointPartCoins = 50, kCheckpointXp = 2000;
+  ({int coins, int n}) payCheckpoints(List<String> keys, [List<String> parts = const []]) {
     final paid = _list('checkpointsPaid').toSet();
     final fresh = keys.where((k) => !paid.contains(k)).toSet().toList();
-    if (fresh.isEmpty) return (coins: 0, n: 0);
+    final freshParts = parts.where((k) => !paid.contains(k)).toSet().toList();
+    if (fresh.isEmpty && freshParts.isEmpty) return (coins: 0, n: 0);
     final m = raw;
-    m['checkpointsPaid'] = [...fresh, ..._list('checkpointsPaid')].take(200).toList();
+    m['checkpointsPaid'] = [...fresh, ...freshParts, ..._list('checkpointsPaid')].take(400).toList();
     _put(m);
-    final c = fresh.length * kCheckpointCoins;
-    stats.earn(c, '${fresh.length} VALORANT daily checkpoint${fresh.length == 1 ? '' : 's'}', xp: fresh.length * kCheckpointXp);
+    final c = fresh.length * kCheckpointCoins + freshParts.length * kCheckpointPartCoins;
+    stats.earn(c, '${fresh.length} VALORANT daily checkpoint${fresh.length == 1 ? '' : 's'}${freshParts.isEmpty ? '' : ' (${freshParts.length} part${freshParts.length == 1 ? '' : 's'})'}', xp: fresh.length * kCheckpointXp);
     return (coins: c, n: fresh.length);
   }
 
