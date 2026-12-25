@@ -31,7 +31,15 @@ Widget webImage(
   ImageFrameBuilder? frameBuilder,
   bool gaplessPlayback = false,
 }) {
-  final urls = [src, ...fallbacks].where((u) => u.startsWith('http')).toList();
+  // 16.2: Riot's small buddy, flex and player card pictures load their HD
+  // copy first (the original stays as the fallback), everywhere in the app.
+  final urls = <String>[];
+  for (final u in [src, ...fallbacks]) {
+    if (!u.startsWith('http')) continue;
+    final hd = hdCopy(u);
+    if (hd != null && !urls.contains(hd)) urls.add(hd);
+    if (!urls.contains(u)) urls.add(u);
+  }
   Widget attempt(int i, BuildContext context, Object error, StackTrace? stack) {
     // 13.1: never decode a picture bigger than it can be shown. Big map and
     // agent art decoded at full size could use enough memory on phones for
@@ -120,4 +128,23 @@ class _OfflineCopy extends StatelessWidget {
       },
     );
   }
+}
+
+final _riotArt = RegExp(r'^https://media\.valorant-api\.com/(buddies|flex|playercards)/([0-9a-fA-F-]{36})/(displayicon|largeart|wideart|smallart)\.png$');
+
+/// The HD copy (website, AI-upscaled) of a Riot buddy, flex or player card
+/// picture, or null.
+String? hdCopy(String url) {
+  final m = _riotArt.firstMatch(url);
+  if (m == null) return null;
+  final kind = m.group(1)!, id = m.group(2)!.toLowerCase(), pic = m.group(3)!;
+  final folder = switch ((kind, pic)) {
+    ('buddies', 'displayicon') => 'buddies',
+    ('flex', 'displayicon') => 'flex',
+    ('playercards', 'largeart') => 'playercards',
+    ('playercards', 'wideart') => 'playercards-wide',
+    ('playercards', 'smallart') || ('playercards', 'displayicon') => 'playercards-small',
+    _ => null,
+  };
+  return folder == null ? null : 'https://alexgodly.github.io/VALOWISH/data/hd/$folder/$id.webp';
 }
