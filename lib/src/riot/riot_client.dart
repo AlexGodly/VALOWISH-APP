@@ -1006,14 +1006,6 @@ extension RiotGameData on RiotClient {
   Future<AccountXp> accountXp(RiotAccount a) async => AccountXp.fromJson(await _get(a, '${a.pd}/account-xp/v1/players/${a.puuid}', 'your account level'));
 
   /// Daily checkpoints: four milestones of four round wins each (0–4 progress per milestone).
-  /// RR won or lost in recent competitive matches (match id → RR).
-  Future<Map<String, int>> rrChanges(RiotAccount a) async {
-    final j = await _get(a, '${a.pd}/mmr/v1/players/${a.puuid}/competitiveupdates?startIndex=0&endIndex=20&queue=competitive', 'your RR');
-    return {
-      for (final m in (j['Matches'] as List? ?? const []).whereType<Map>()) '${m['MatchID']}': (m['RankedRatingEarned'] as num?)?.toInt() ?? 0,
-    };
-  }
-
   Future<List<int>> dailyTicket(RiotAccount a) async {
     final j = await _get(a, '${a.pd}/daily-ticket/v1/${a.puuid}', 'your daily checkpoints');
     final m = ((j['DailyRewards'] as Map?)?['Milestones'] as List? ?? const []).whereType<Map>();
