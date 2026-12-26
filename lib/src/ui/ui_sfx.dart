@@ -9,6 +9,7 @@
 // what's under the finger. A [SfxTag] picks the special sounds; otherwise
 // anything that reacts to a tap clicks. Nothing else runs.
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
