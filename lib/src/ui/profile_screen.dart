@@ -15,7 +15,7 @@ import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
-import 'player_profile.dart' show openPlayerProfile;
+import 'player_profile.dart' show openPlayerProfile, PlayerProfileScreen;
 import 'share_profile_screen.dart';
 import '../data/identity.dart';
 import 'profile_tools.dart' show RankPair;
