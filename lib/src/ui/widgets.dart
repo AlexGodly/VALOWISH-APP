@@ -556,8 +556,12 @@ const String kLockerLockedMessage = 'Your Locker follows your Riot account. To c
 
 /// VALORANT-style tab bar: cut corners, red active tab (Live, matches, profiles).
 class CutTabs extends StatelessWidget {
-  const CutTabs({super.key, required this.tabs, required this.value, required this.onChanged});
+  const CutTabs({super.key, required this.tabs, required this.value, required this.onChanged, this.icons});
   final List<(String, String)> tabs;
+
+  /// 18.0: icons instead of words (the name shows as a tooltip, and next to
+  /// the icon on the selected tab), so many tabs never squeeze into each other.
+  final Map<String, IconData>? icons;
   final String value;
   final ValueChanged<String> onChanged;
   @override
@@ -578,7 +582,17 @@ class CutTabs extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: ShapeDecoration(color: value == t.$1 ? VColors.red : Colors.transparent, shape: cutShape(cut: 8)),
                     alignment: Alignment.center,
-                    child: FittedBox(child: Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w800, spacing: 1))),
+                    child: icons?[t.$1] == null
+                        ? FittedBox(child: Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w800, spacing: 1)))
+                        : Tooltip(
+                            message: t.$2,
+                            child: FittedBox(
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(icons![t.$1], size: 20, color: value == t.$1 ? Colors.white : VColors.muted),
+                                if (value == t.$1) ...[const SizedBox(width: 6), Text(t.$2.toUpperCase(), style: VText.d(14, weight: FontWeight.w800, spacing: 1))],
+                              ]),
+                            ),
+                          ),
                   ),
                 ),
               ),

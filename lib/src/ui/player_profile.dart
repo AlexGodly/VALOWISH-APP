@@ -224,13 +224,17 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           ),
           const SizedBox(height: 14),
           CutTabs(
-            tabs: [if (_vw != null) ('valowish', 'VALOWISH'), ('matches', 'Match history'), ('mastery', 'Agent mastery'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
+            tabs: [if (_vw != null) ('valowish', 'VALOWISH'), if ((_vw ?? _vwBadges) != null) ('badges', 'Badges'), ('matches', 'Matches'), ('mastery', 'Mastery'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
+            icons: const {'valowish': Icons.public, 'badges': Icons.military_tech_outlined, 'matches': Icons.sports_esports_outlined, 'mastery': Icons.person_pin_outlined, 'loadout': Icons.inventory_2_outlined, 'tracker': Icons.query_stats},
             value: tab,
             onChanged: (v) => setState(() => tab = v),
           ),
           const SizedBox(height: 10),
           if (tab == 'valowish' && _vw != null)
             SharedProfileView(data: _vw!, focus: widget.puuid)
+          else if (tab == 'badges')
+            // 18.0: every badge of the VALOWISH account this Riot profile belongs to.
+            Panel(child: VwBadgeRow(data: {...?_vwBadges, ...?_vw}, all: true))
           else if (tab == 'tracker')
             ..._tracker(name, tag)
           else if (tab == 'mastery')
