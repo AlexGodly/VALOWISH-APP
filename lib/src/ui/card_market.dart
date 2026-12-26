@@ -12,6 +12,7 @@ import '../config.dart' show kWebsiteUrl;
 import '../data/card_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
+import '../engine/engine.dart' show fmt;
 import '../data/perf.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart';
@@ -153,11 +154,15 @@ Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = fals
         final n = (x['coins'] as num?)?.toInt() ?? 0;
         final ids = [for (final c in asList(x['cards'])) '$c'];
         final note = '${x['note']}';
-        if (n > 0) {
+        if (n > 0 && note.startsWith('Sold')) {
           // A card you sold to a player: WishCoins and XP.
           book.stats.earn(n, note, xp: 1500 + n * 2, boost: false);
           book.stats.bump('market');
-        } else if (ids.isNotEmpty && note.contains('accepted')) {
+        } else if (n > 0) {
+          // Gifts, trades and returned offers: just the WishCoins.
+          book.stats.transfer(n, note);
+        }
+        if (ids.isNotEmpty && note.contains('accepted')) {
           book.stats.earn(0, note, xp: 2000 + 500 * ids.length);
           book.stats.bump('trades');
         }
@@ -184,7 +189,7 @@ Future<List<Map<String, dynamic>>> tradeList() async {
   return out;
 }
 
-Future<bool> sendTrade(BuildContext context, AppScope s, String to, List<String> give, List<String> want) async {
+Future<bool> sendTrade(BuildContext context, AppScope s, String to, List<String> give, List<String> want, {int giveCoins = 0, int wantCoins = 0}) async {
   final book = CardBook(s.data);
   for (final id in give.toSet()) {
     if (book.count(id) < give.where((x) => x == id).length) {
@@ -192,44 +197,65 @@ Future<bool> sendTrade(BuildContext context, AppScope s, String to, List<String>
       return false;
     }
   }
+  if (giveCoins > book.coins) {
+    toast(context, 'You have ${coins(book.coins)}.');
+    return false;
+  }
+  // Held until they answer: your cards and WishCoins leave now.
   for (final id in give) {
     book.removeCard(id);
   }
+  if (giveCoins > 0) book.stats.transfer(-giveCoins, 'Trade offer to @$to (held)');
   try {
-    await _db.rpc('vw_trade_offer', params: {'to_name': to, 'give': give, 'want': want});
+    await _db.rpc('vw_trade_offer2', params: {'to_name': to, 'give': give, 'want': want, 'give_coins': giveCoins, 'want_coins': wantCoins});
     if (context.mounted) toast(context, 'Trade offer sent to @$to');
     return true;
   } catch (e) {
     book.addCards(give);
+    if (giveCoins > 0) book.stats.transfer(giveCoins, 'Trade offer to @$to didn\'t go through');
     if (context.mounted) toast(context, _err(e));
     return false;
   }
 }
 
+int _coinsOf(Map t, String k) => (t[k] as num?)?.toInt() ?? 0;
+
 Future<bool> acceptTrade(BuildContext context, AppScope s, Map t) async {
   final book = CardBook(s.data);
   final want = [for (final x in asList(t['want'])) '$x'];
+  final wantCoins = _coinsOf(t, 'want_coins');
   for (final id in want.toSet()) {
     if (book.count(id) < want.where((x) => x == id).length) {
       toast(context, 'You don\'t have the cards @${t['from']} wants anymore.');
       return false;
     }
   }
-  final ok = await confirm(context, title: 'ACCEPT THIS TRADE?', message: 'You give ${want.length} card${want.length == 1 ? '' : 's'} and get ${asList(t['give']).length} from @${t['from']}.', ok: 'ACCEPT');
+  if (wantCoins > book.coins) {
+    toast(context, '@${t['from']} wants ${coins(wantCoins)}; you have ${coins(book.coins)}.');
+    return false;
+  }
+  final ok = await confirm(context,
+      title: 'ACCEPT THIS TRADE?',
+      message: 'You give ${want.length} card${want.length == 1 ? '' : 's'}${wantCoins > 0 ? ' and ${coins(wantCoins)}' : ''}, and get ${asList(t['give']).length} card${asList(t['give']).length == 1 ? '' : 's'}${_coinsOf(t, 'give_coins') > 0 ? ' and ${coins(_coinsOf(t, 'give_coins'))}' : ''} from @${t['from']}.',
+      ok: 'ACCEPT');
   if (!ok || !context.mounted) return false;
   for (final id in want) {
     book.removeCard(id);
   }
+  if (wantCoins > 0) book.stats.transfer(-wantCoins, 'Trade with @${t['from']}');
   try {
-    final r = await _db.rpc('vw_trade_accept', params: {'trade': '${t['id']}'});
-    final got = [for (final x in (r is List ? r : const [])) '$x'];
+    final r = asMap(await _db.rpc('vw_trade_accept', params: {'trade': '${t['id']}'}));
+    final got = [for (final x in asList(r['cards'])) '$x'];
     book.addCards(got);
+    final gc = (r['coins'] as num?)?.toInt() ?? 0;
+    if (gc > 0) book.stats.transfer(gc, 'Trade with @${t['from']}');
     book.stats.earn(0, 'Traded with @${t['from']}', xp: 2000 + 500 * got.length);
     book.stats.bump('trades');
     if (context.mounted) toast(context, 'Trade done. The cards are in your collection.');
     return true;
   } catch (e) {
     book.addCards(want);
+    if (wantCoins > 0) book.stats.transfer(wantCoins, 'Trade with @${t['from']} didn\'t go through');
     if (context.mounted) toast(context, _err(e));
     return false;
   }
@@ -248,12 +274,101 @@ Future<bool> declineTrade(BuildContext context, Map t) async {
 Future<bool> cancelTrade(BuildContext context, AppScope s, Map t) async {
   try {
     final r = await _db.rpc('vw_trade_cancel', params: {'trade': '${t['id']}'});
-    if (r is List) CardBook(s.data).addCards([for (final x in r) '$x']);
+    final book = CardBook(s.data);
+    if (r is List) {
+      book.addCards([for (final x in r) '$x']);
+    } else if (r is Map) {
+      book.addCards([for (final x in asList(r['cards'])) '$x']);
+      final c = (r['coins'] as num?)?.toInt() ?? 0;
+      if (c > 0) book.stats.transfer(c, 'Trade offer taken back');
+    }
     return true;
   } catch (e) {
     if (context.mounted) toast(context, _err(e));
     return false;
   }
+}
+
+/// 17.0: gifts WishCoins and cards to another collector.
+Future<void> openGift(BuildContext context, String username) async {
+  final s = AppScope.of(context);
+  if (!marketReady(s)) {
+    toast(context, 'Log in to your VALOWISH account to send gifts.');
+    return;
+  }
+  final book = CardBook(s.data);
+  final ctl = TextEditingController(), note = TextEditingController();
+  var cards = <String>[];
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text('GIFT TO @$username'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(controller: ctl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'WishCoins (you have ${fmt(book.coins)})', prefixIcon: const Icon(Icons.toll))),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.style_outlined, size: 18),
+              label: Text(cards.isEmpty ? 'ADD CARDS' : '${cards.length} CARD${cards.length == 1 ? '' : 'S'} PICKED'),
+              onPressed: () async {
+                final r = await pickCards(c, s, book.cards, title: 'CARDS TO GIFT', max: 50, start: cards);
+                if (r != null) set(() => cards = r);
+              },
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: note, maxLength: 60, decoration: const InputDecoration(labelText: 'Message (optional)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('SEND GIFT')),
+        ],
+      ),
+    ),
+  );
+  final n = int.tryParse(ctl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  if (ok != true || !context.mounted) return;
+  if (n == 0 && cards.isEmpty) {
+    toast(context, 'Add WishCoins or cards to the gift.');
+    return;
+  }
+  if (n > book.coins) {
+    toast(context, 'You have ${coins(book.coins)}.');
+    return;
+  }
+  for (final id in cards) {
+    book.removeCard(id);
+  }
+  if (n > 0) book.stats.transfer(-n, 'Gift to @$username');
+  try {
+    await _db.rpc('vw_gift', params: {'to_name': username, 'coins': n, 'cards': cards, 'note': note.text.trim()});
+    book.stats.bump('gifts');
+    if (context.mounted) toast(context, 'Gift sent to @$username');
+  } catch (e) {
+    book.addCards(cards);
+    if (n > 0) book.stats.transfer(n, 'Gift to @$username didn\'t go through');
+    if (context.mounted) toast(context, _err(e));
+  }
+}
+
+/// 17.0: what the market says cards are worth (median of their last sales),
+/// cached for the session.
+final Map<String, int> _values = {};
+final Set<String> _asked = {};
+Future<Map<String, int>> marketValues(Iterable<String> ids) async {
+  final need = ids.where((x) => !_asked.contains(x)).take(500).toList();
+  if (need.isNotEmpty) {
+    _asked.addAll(need);
+    try {
+      final r = asMap(await _db.rpc('vw_market_values', params: {'cards': need}));
+      r.forEach((k, v) => _values['$k'] = (v as num).toInt());
+    } catch (_) {
+      _asked.removeAll(need);
+    }
+  }
+  return {for (final id in ids) if (_values.containsKey(id)) id: _values[id]!};
 }
 
 // ---------------------------------------------------------------- widgets
@@ -458,6 +573,8 @@ class _TradeOfferScreen extends StatefulWidget {
 
 class _TradeOfferScreenState extends State<_TradeOfferScreen> {
   List<String> give = [], want = [];
+  final giveC = TextEditingController(), wantC = TextEditingController();
+  int _n(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
   bool busy = false;
 
   @override
@@ -471,7 +588,7 @@ class _TradeOfferScreenState extends State<_TradeOfferScreen> {
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('PICK'),
                       onPressed: () async {
-                        final r = await pickCards(context, s, from, title: title, start: ids);
+                        final r = await pickCards(context, s, from, title: title, start: ids, max: 50);
                         if (r != null) setState(() => set(r));
                       },
                     )),
@@ -484,18 +601,22 @@ class _TradeOfferScreenState extends State<_TradeOfferScreen> {
         return Scaffold(
           appBar: AppBar(title: Text('TRADE WITH @${widget.username}')),
           body: ListView(padding: pagePad(context, top: 8), children: [
-            side('YOU GIVE', 'Up to 10 of your cards, duplicates or not. They\'re held until @${widget.username} answers.', give, book.cards, (x) => give = x, VColors.red),
+            side('YOU GIVE', 'Up to 50 of your cards, duplicates or not, and WishCoins. They\'re held until @${widget.username} answers.', give, book.cards, (x) => give = x, VColors.red),
+            const SizedBox(height: 8),
+            TextField(controller: giveC, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'WishCoins you give (you have ${fmt(book.coins)})', prefixIcon: const Icon(Icons.toll))),
             const SizedBox(height: 14),
-            side('YOU GET', 'Up to 10 of @${widget.username}\'s cards', want, widget.theirs, (x) => want = x, VColors.green),
+            side('YOU GET', 'Up to 50 of @${widget.username}\'s cards, and WishCoins', want, widget.theirs, (x) => want = x, VColors.green),
+            const SizedBox(height: 8),
+            TextField(controller: wantC, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'WishCoins you want', prefixIcon: Icon(Icons.toll))),
             const SizedBox(height: 18),
             FilledButton.icon(
               icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.swap_horiz),
               label: const Text('SEND TRADE OFFER'),
-              onPressed: busy || give.length + want.length == 0
+              onPressed: busy || (give.length + want.length == 0 && _n(giveC) + _n(wantC) == 0)
                   ? null
                   : () async {
                       setState(() => busy = true);
-                      final ok = await sendTrade(context, s, widget.username, give, want);
+                      final ok = await sendTrade(context, s, widget.username, give, want, giveCoins: _n(giveC), wantCoins: _n(wantC));
                       if (!context.mounted) return;
                       setState(() => busy = false);
                       if (ok) Navigator.pop(context);
@@ -576,8 +697,10 @@ class _TradesPanelState extends State<TradesPanel> {
           Text(incoming ? '@${x['from']} OFFERS YOU A TRADE' : 'YOUR OFFER TO @${x['to']}', style: VText.d(16, weight: FontWeight.w900)),
           const SizedBox(height: 8),
           strip(incoming ? 'YOU GET' : 'YOU GIVE', give),
+          if (_coinsOf(x, 'give_coins') > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [Text('+ ', style: VText.b(12)), CoinAmount(_coinsOf(x, 'give_coins'), size: 13)])),
           const SizedBox(height: 6),
           strip(incoming ? 'YOU GIVE' : 'YOU GET', want),
+          if (_coinsOf(x, 'want_coins') > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [Text('+ ', style: VText.b(12)), CoinAmount(_coinsOf(x, 'want_coins'), size: 13)])),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (incoming) ...[

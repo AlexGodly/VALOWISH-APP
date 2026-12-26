@@ -138,6 +138,18 @@ class MiniStats {
 
   /// Adds WishCoins, and [xp] XP: every way to earn WishCoins also gives XP
   /// of its own (14.1.2). Reaching a new level adds its WishCoin bonus.
+  /// 17.0: WishCoins moving between players (trades, gifts): no XP, no
+  /// streak multiplier, just the coins. False when there aren't enough.
+  bool transfer(int delta, String why) {
+    if (delta == 0) return true;
+    if (delta < 0 && coins < -delta) return false;
+    final m = raw;
+    m['coins'] = coins + delta;
+    _log(m, delta, why);
+    _put(m);
+    return true;
+  }
+
   /// 17.0 perks bought with WishCoins for 7 days: 'quicksell' (7,000, sell
   /// cards instantly instead of on the market) and 'bountyquick' (1,000, quick
   /// price buttons in Bounty Hunter).

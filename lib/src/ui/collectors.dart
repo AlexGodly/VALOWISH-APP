@@ -331,6 +331,8 @@ class _CollectorProfileState extends State<CollectorProfile> {
                   OutlinedButton.icon(onPressed: () => shareCollector(context, uname), icon: const Icon(Icons.share_outlined, size: 18), label: const Text('SHARE')),
                   if (!isMe && marketReady(s))
                     FilledButton.icon(onPressed: () => openTradeOffer(context, uname, cards), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
+                  if (!isMe && marketReady(s))
+                    OutlinedButton.icon(onPressed: () => openGift(context, uname), icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
                 ]),
               ]),
             ),
