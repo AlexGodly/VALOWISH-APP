@@ -60,6 +60,17 @@ Future<List<Map<String, dynamic>>> marketSearch2(String q, Set<String> kinds, {S
 }
 
 /// 18.0: sells many cards at once, each at its own price.
+/// 18.0.1: other players' listings only (yours are in Your listings).
+Future<List<Map<String, dynamic>>> marketSearch3(String q, Set<String> kinds, {String sort = 'new', int min = 0, int max = 1000000, int page = 0}) async {
+  try {
+    final r = await _db.rpc('vw_market_search3', params: {'q': q.trim(), 'kinds': kinds.toList(), 'sort': sort, 'min_price': min, 'max_price': max, 'lim': 60, 'off': page * 60});
+    return _rows(r);
+  } on PostgrestException catch (e) {
+    if (e.code != 'PGRST202') rethrow;
+    return [for (final l in await marketSearch2(q, kinds, sort: sort, min: min, max: max, page: page)) if (l['mine'] != true) l];
+  }
+}
+
 Future<void> openMultiSell(BuildContext context, VoidCallback done) async {
   final s = AppScope.of(context);
   if (!marketReady(s)) {
@@ -560,7 +571,15 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
         if (showSeller)
           InkWell(
             onTap: mine ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${l['seller']}'))),
-            child: Text(mine ? 'YOUR LISTING' : '@${l['seller']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w800, color: mine ? VColors.gold : const Color(0xFF4FB8E8))),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(mine ? Icons.sell_outlined : Icons.person_outline, size: 12, color: mine ? VColors.gold : const Color(0xFF4FB8E8)),
+                const SizedBox(width: 3),
+                Flexible(child: Text(mine ? 'YOUR LISTING' : 'BY @${l['seller']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w800, color: mine ? VColors.gold : const Color(0xFF4FB8E8)))),
+                if (!mine) const Icon(Icons.chevron_right, size: 12, color: Color(0xFF4FB8E8)),
+              ]),
+            ),
           ),
         const SizedBox(height: 3),
         SizedBox(
@@ -889,7 +908,7 @@ class MarketTab extends StatefulWidget {
 
 class _MarketTabState extends State<MarketTab> {
   final ctl = TextEditingController();
-  String kind = '', sort = 'new';
+  String kind = '', sort = 'new', view = 'market', mineSort = 'new';
   Set<String> kinds = {};
   RangeValues price = const RangeValues(0, 1000000);
   int page = 0;
@@ -918,7 +937,7 @@ class _MarketTabState extends State<MarketTab> {
 
   Future<void> _search() async {
     try {
-      final r = await marketSearch2(ctl.text, kinds, sort: sort, min: price.start.round(), max: price.end.round(), page: page);
+      final r = await marketSearch3(ctl.text, kinds, sort: sort, min: price.start.round(), max: price.end.round(), page: page);
       if (mounted) {
         setState(() {
           results = r;
@@ -949,6 +968,174 @@ class _MarketTabState extends State<MarketTab> {
     _loadMine(s);
   }
 
+  int get _filterCount => kinds.length + (price.start > 0 || price.end < 1000000 ? 1 : 0);
+
+  Future<void> _filters(CardBook book) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: VColors.bg,
+      builder: (c) => StatefulBuilder(builder: (c, set) {
+        void both(VoidCallback f) {
+          setState(f);
+          set(() {});
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text('FILTERS', style: VText.d(22, weight: FontWeight.w900))),
+                TextButton(onPressed: () => both(() {
+                      kinds = {};
+                      price = const RangeValues(0, 1000000);
+                    }), child: const Text('RESET')),
+              ]),
+              const SizedBox(height: 6),
+              Text('KIND', style: VText.m(10)),
+              const SizedBox(height: 4),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final k in [('val', 'All VALORANT'), for (final x in kCardKinds) (x.$1, x.$2), if (book.activeGames.isNotEmpty) ('tcg', 'All card games'), for (final g in book.activeGames) ('tcg:$g', tcgGame(g)!.name)])
+                  FilterChip(label: Text(k.$2), selected: kinds.contains(k.$1), onSelected: (v) => both(() => v ? kinds.add(k.$1) : kinds.remove(k.$1))),
+              ]),
+              const SizedBox(height: 12),
+              Text('PRICE · ${fmt(price.start.round())} TO ${price.end >= 1000000 ? 'ANY' : fmt(price.end.round())}', style: VText.m(10)),
+              RangeSlider(
+                values: RangeValues(math.sqrt(price.start), math.sqrt(price.end)),
+                min: 0,
+                max: 1000,
+                onChanged: (v) => both(() => price = RangeValues((v.start * v.start).roundToDouble(), (v.end * v.end).roundToDouble())),
+              ),
+              const SizedBox(height: 6),
+              FilledButton(onPressed: () => Navigator.pop(c), child: const Text('SHOW RESULTS')),
+            ]),
+          ),
+        );
+      }),
+    );
+    page = 0;
+    _search();
+  }
+
+  List<Widget> _marketView(BuildContext context, AppScope s, CardBook book, List<Map<String, dynamic>>? r) => [
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: ctl,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards or sellers', isDense: true),
+              onChanged: (_) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 450), () {
+                  page = 0;
+                  _search();
+                });
+              },
+            ),
+          ),
+          const SizedBox(width: 6),
+          Badge(
+            isLabelVisible: _filterCount > 0,
+            label: Text('$_filterCount'),
+            child: IconButton.filledTonal(tooltip: 'Filters', onPressed: () => _filters(book), icon: const Icon(Icons.tune)),
+          ),
+          const SizedBox(width: 2),
+          PopupMenuButton<String>(
+            tooltip: 'Sort',
+            icon: const Icon(Icons.sort),
+            initialValue: sort,
+            onSelected: (v) {
+              setState(() => sort = v);
+              page = 0;
+              _search();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'new', child: Text('Newest')),
+              PopupMenuItem(value: 'old', child: Text('Oldest')),
+              PopupMenuItem(value: 'cheap', child: Text('Cheapest')),
+              PopupMenuItem(value: 'expensive', child: Text('Most expensive')),
+              PopupMenuItem(value: 'name', child: Text('Name')),
+            ],
+          ),
+        ]),
+        if (_filterCount > 0 || sort != 'new') ...[
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            if (sort != 'new') InputChip(label: Text('Sort: ${const {'old': 'Oldest', 'cheap': 'Cheapest', 'expensive': 'Most expensive', 'name': 'Name'}[sort]}'), onDeleted: () {
+              setState(() => sort = 'new');
+              _search();
+            }),
+            for (final k in kinds) InputChip(label: Text(k == 'val' ? 'All VALORANT' : k == 'tcg' ? 'All card games' : k.startsWith('tcg:') ? (tcgGame(k.substring(4))?.name ?? k) : (kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k)), onDeleted: () {
+              setState(() => kinds.remove(k));
+              _search();
+            }),
+            if (price.start > 0 || price.end < 1000000) InputChip(label: Text('${fmt(price.start.round())}–${price.end >= 1000000 ? 'any' : fmt(price.end.round())}'), onDeleted: () {
+              setState(() => price = const RangeValues(0, 1000000));
+              _search();
+            }),
+          ]),
+        ],
+        const SizedBox(height: 8),
+        _sectionTitle(ctl.text.trim().isEmpty && _filterCount == 0 ? 'OTHER PLAYERS\' CARDS' : 'RESULTS', failed ? 'The market didn\'t answer. Pull down to try again.' : 'Page ${page + 1} · tap a seller to see their collector profile',
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(onPressed: page == 0 ? null : () {
+                page--;
+                _search();
+              }, icon: const Icon(Icons.chevron_left)),
+              IconButton(onPressed: (r?.length ?? 0) < 60 ? null : () {
+                page++;
+                _search();
+              }, icon: const Icon(Icons.chevron_right)),
+            ])),
+        if (r == null)
+          const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+        else if (r.isEmpty)
+          Muted(ctl.text.trim().isEmpty && _filterCount == 0 ? 'Nobody else is selling right now.' : 'No one is selling that right now.')
+        else
+          _grid(context, [for (final l in r) listingCard(context, s, l, _changed)]),
+      ];
+
+  List<Widget> _mineView(BuildContext context, AppScope s) {
+    final l = [...?mine];
+    int pr(Map x) => (x['price'] as num?)?.toInt() ?? 0;
+    switch (mineSort) {
+      case 'cheap':
+        l.sort((a, b) => pr(a).compareTo(pr(b)));
+      case 'expensive':
+        l.sort((a, b) => pr(b).compareTo(pr(a)));
+      case 'name':
+        l.sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+      default:
+        l.sort((a, b) => '${b['at']}'.compareTo('${a['at']}'));
+    }
+    final total = l.fold<int>(0, (a, x) => a + pr(x));
+    return [
+      Row(children: [
+        Expanded(child: _sectionTitle('YOUR LISTINGS', '${l.length} of 100 · worth ${fmt(total)} · take one back any time before it sells')),
+        PopupMenuButton<String>(
+          tooltip: 'Sort',
+          icon: const Icon(Icons.sort),
+          initialValue: mineSort,
+          onSelected: (v) => setState(() => mineSort = v),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'new', child: Text('Newest')),
+            PopupMenuItem(value: 'cheap', child: Text('Cheapest')),
+            PopupMenuItem(value: 'expensive', child: Text('Most expensive')),
+            PopupMenuItem(value: 'name', child: Text('Name')),
+          ],
+        ),
+      ]),
+      Align(alignment: Alignment.centerLeft, child: FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed))),
+      const SizedBox(height: 10),
+      if (mine == null)
+        const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+      else if (l.isEmpty)
+        const Muted('You\'re not selling anything. Tap Sell cards to put cards on the market at your own prices.')
+      else
+        _grid(context, [for (final x in l) listingCard(context, s, x, _changed, showSeller: false)]),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
@@ -977,104 +1164,20 @@ class _MarketTabState extends State<MarketTab> {
               if (!ready)
                 const Panel(child: Muted('Log in to your VALOWISH account (Settings › Account) to buy and sell on the player market and trade cards.'))
               else ...[
-                Row(children: [
-                  Expanded(
-                    child: TextField(
-                      controller: ctl,
-                      decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards on the market'),
-                      onChanged: (_) {
-                        _debounce?.cancel();
-                        _debounce = Timer(const Duration(milliseconds: 450), _search);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.sell_outlined, size: 18),
-                    label: const Text('SELL CARDS'),
-                    onPressed: () => openMultiSell(context, _changed),
-                  ),
-                ]),
-                const SizedBox(height: 8),
-                // 18.0: several kinds at once, sorting and a price range.
-                Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  for (final k in [('val', 'All VALORANT'), for (final x in kCardKinds) (x.$1, x.$2), if (book.activeGames.isNotEmpty) ('tcg', 'All card games'), for (final g in book.activeGames) ('tcg:$g', tcgGame(g)!.name)])
-                    FilterChip(
-                      label: Text(k.$2),
-                      selected: kinds.contains(k.$1),
-                      onSelected: (v) {
-                        setState(() => v ? kinds.add(k.$1) : kinds.remove(k.$1));
-                        page = 0;
-                        _search();
-                      },
-                    ),
-                  if (kinds.isNotEmpty)
-                    TextButton(
-                      onPressed: () {
-                        setState(() => kinds = {});
-                        _search();
-                      },
-                      child: const Text('CLEAR'),
-                    ),
-                ]),
-                const SizedBox(height: 6),
-                Row(children: [
-                  DropdownButton<String>(
-                    value: sort,
-                    onChanged: (v) {
-                      setState(() => sort = v!);
-                      page = 0;
-                      _search();
-                    },
-                    items: const [
-                      DropdownMenuItem(value: 'new', child: Text('Newest')),
-                      DropdownMenuItem(value: 'cheap', child: Text('Cheapest')),
-                      DropdownMenuItem(value: 'expensive', child: Text('Most expensive')),
-                      DropdownMenuItem(value: 'name', child: Text('Name')),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Price ${fmt(price.start.round())} to ${price.end >= 1000000 ? 'any' : fmt(price.end.round())}', style: VText.m(9)),
-                      RangeSlider(
-                        values: RangeValues(math.sqrt(price.start), math.sqrt(price.end)),
-                        min: 0,
-                        max: 1000,
-                        onChanged: (v) => setState(() => price = RangeValues((v.start * v.start).roundToDouble(), (v.end * v.end).roundToDouble())),
-                        onChangeEnd: (_) {
-                          page = 0;
-                          _search();
-                        },
-                      ),
-                    ]),
-                  ),
-                ]),
-                const SizedBox(height: 12),
-                if (mine != null && mine!.isNotEmpty) ...[
-                  _sectionTitle('YOUR LISTINGS', '${mine!.length} of 100 · take one back any time before it sells'),
-                  _grid(context, [for (final l in mine!) listingCard(context, s, l, _changed, showSeller: false)]),
-                  const SizedBox(height: 18),
-                ],
-                _sectionTitle(ctl.text.trim().isEmpty && kinds.isEmpty ? 'ON THE MARKET' : 'RESULTS', failed ? 'The market didn\'t answer. Pull down to try again.' : 'Page ${page + 1}',
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(onPressed: page == 0 ? null : () {
-                        page--;
-                        _search();
-                      }, icon: const Icon(Icons.chevron_left)),
-                      IconButton(onPressed: (r?.length ?? 0) < 60 ? null : () {
-                        page++;
-                        _search();
-                      }, icon: const Icon(Icons.chevron_right)),
-                    ])),
-                if (r == null)
-                  const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
-                else if (r.isEmpty)
-                  Muted(ctl.text.trim().isEmpty ? 'Nothing on the market yet. Be the first to sell a card.' : 'No one is selling that right now.')
+                // 18.0.1: Market (other players), Your listings and Trades.
+                CutTabs(
+                  tabs: [('market', 'MARKET'), ('mine', 'YOUR LISTINGS${mine == null ? '' : ' · ${mine!.length}'}'), ('trades', 'TRADES')],
+                  icons: const {'market': Icons.storefront, 'mine': Icons.sell_outlined, 'trades': Icons.swap_horiz},
+                  value: view,
+                  onChanged: (v) => setState(() => view = v),
+                ),
+                const SizedBox(height: 10),
+                if (view == 'trades')
+                  const TradesPanel()
+                else if (view == 'mine')
+                  ..._mineView(context, s)
                 else
-                  _grid(context, [for (final l in r) listingCard(context, s, l, _changed)]),
-                const SizedBox(height: 22),
-                const TradesPanel(),
+                  ..._marketView(context, s, book, r),
               ],
             ]),
           ),
