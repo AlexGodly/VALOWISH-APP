@@ -952,6 +952,71 @@ class _NightTab extends StatelessWidget {
 
 // ---------------------------------------------------------------- packs
 
+/// 17.0: gambling with WishCoins. A coin flip (45% to double it) and a dice
+/// roll (pick a number: 1 in 6 to win 5×). The house keeps a small edge.
+class _GambleBox extends StatefulWidget {
+  const _GambleBox();
+  @override
+  State<_GambleBox> createState() => _GambleBoxState();
+}
+
+class _GambleBoxState extends State<_GambleBox> {
+  final ctl = TextEditingController(text: '500');
+  final r = math.Random();
+  int pick = 6;
+  String last = '';
+
+  int get bet => int.tryParse(ctl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+  void _play(String game) {
+    final s = AppScope.of(context);
+    final st = MiniStats(s.data);
+    final b = bet;
+    if (b < 50) {
+      toast(context, 'Bet at least 50 WishCoins.');
+      return;
+    }
+    if (!st.transfer(-b, game == 'flip' ? 'Coin flip bet' : 'Dice roll bet')) {
+      toast(context, 'You have ${coins(st.coins)}.');
+      return;
+    }
+    if (game == 'flip') {
+      final won = r.nextDouble() < 0.45;
+      if (won) st.transfer(b * 2, 'Coin flip win');
+      RevealSfx.instance.play(won ? 'reveal_burst_3' : 'reveal_tap');
+      setState(() => last = won ? 'Heads! You won ${coins(b * 2)}' : 'Tails. You lost ${coins(b)}');
+    } else {
+      final roll = r.nextInt(6) + 1;
+      final won = roll == pick;
+      if (won) st.transfer(b * 5, 'Dice roll win');
+      RevealSfx.instance.play(won ? 'reveal_burst_5' : 'reveal_tap');
+      setState(() => last = won ? 'Rolled $roll! You won ${coins(b * 5)}' : 'Rolled $roll. You lost ${coins(b)}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        accent: VColors.amber,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.casino_outlined, color: VColors.amber),
+            const SizedBox(width: 8),
+            Expanded(child: Text('GAMBLE', style: VText.d(20, weight: FontWeight.w900))),
+            SizedBox(width: 140, child: TextField(controller: ctl, keyboardType: TextInputType.number, decoration: const InputDecoration(isDense: true, labelText: 'Bet', prefixIcon: Icon(Icons.toll, size: 18)))),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            FilledButton.icon(onPressed: () => _play('flip'), icon: const Icon(Icons.monetization_on_outlined, size: 18), label: const Text('COIN FLIP · 45% TO DOUBLE')),
+            DropdownButton<int>(value: pick, onChanged: (v) => setState(() => pick = v!), items: [for (var i = 1; i <= 6; i++) DropdownMenuItem(value: i, child: Text('Number $i'))]),
+            FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.violet), onPressed: () => _play('dice'), icon: const Icon(Icons.casino, size: 18), label: const Text('ROLL · 1 IN 6 FOR 5×')),
+          ]),
+          if (last.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(last, style: VText.b(13, weight: FontWeight.w800, color: last.contains('won') ? VColors.green : VColors.red))),
+          const SizedBox(height: 4),
+          const Muted('Just for fun: WishCoins have no real value.', size: 10),
+        ]),
+      );
+}
+
 class _PacksTab extends StatelessWidget {
   const _PacksTab({required this.book});
   final CardBook book;
@@ -960,6 +1025,8 @@ class _PacksTab extends StatelessWidget {
     final s = AppScope.of(context);
     final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
     return ListView(padding: pagePad(context), children: [
+      const _GambleBox(),
+      const SizedBox(height: 16),
       Text('CARD PACKS', style: VText.d(24, weight: FontWeight.w900)),
       const Muted('Packs can hold cards you already have: sell the duplicates for WishCoins in Collection.', size: 12),
       const SizedBox(height: 10),
