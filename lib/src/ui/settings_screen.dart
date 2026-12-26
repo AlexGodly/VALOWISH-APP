@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/perf.dart';
 import 'admin_screen.dart' show AdminState, AdminSettings, AppSettings;
+import 'settings_index.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -38,17 +39,107 @@ import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
 
-class SettingsScreen extends StatelessWidget {
+/// 18.0.1: Settings search jumps to a section: opens it and scrolls to it.
+class SettingsJump {
+  static String open = '';
+  static final Map<String, GlobalKey> keys = {};
+}
+
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProviderStateMixin {
+  late final TabController tabs = TabController(length: 5, vsync: this);
+  final searchC = TextEditingController();
+  bool searching = false;
+  String q = '';
+
+  @override
+  void dispose() {
+    tabs.dispose();
+    searchC.dispose();
+    super.dispose();
+  }
+
+  List<(String, int, String, String)> _results() {
+    final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return const [];
+    final admin = AdminState.instance.isAdmin;
+    final hits = <((String, int, String, String), int)>[];
+    for (final e in kSettingsIndex) {
+      if (e.$1 == 'admin' && !admin) continue;
+      if (e.$1 == 'discord' && kIsWeb) continue;
+      final title = e.$3.toLowerCase(), hay = '$title | ${e.$4}';
+      if (!words.every(hay.contains)) continue;
+      hits.add((e, words.every(title.contains) ? 0 : 1));
+    }
+    hits.sort((a, b) => a.$2.compareTo(b.$2));
+    return [for (final h in hits) h.$1];
+  }
+
+  /// The words around the first match, for the result's second line.
+  String _snippet(String kw) {
+    final w = q.toLowerCase().trim().split(RegExp(r'\s+')).first;
+    for (final part in kw.split(' | ')) {
+      if (part.contains(w)) return part.length > 90 ? '${part.substring(0, 90)}…' : part;
+    }
+    return '';
+  }
+
+  void _go((String, int, String, String) e) {
+    setState(() {
+      searching = false;
+      q = '';
+      searchC.clear();
+    });
+    SettingsJump.open = e.$1;
+    tabs.animateTo(e.$2);
+    void tryScroll(int n) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = SettingsJump.keys[e.$1]?.currentContext;
+        if (c != null && c.mounted) {
+          SettingsJump.open = '';
+          Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic, alignment: 0.02);
+        } else if (n > 0) {
+          Future.delayed(const Duration(milliseconds: 120), () => tryScroll(n - 1));
+        }
+      });
+    }
+
+    tryScroll(12);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 5,
-      child: Scaffold(
+    final results = _results();
+    return Scaffold(
         appBar: AppBar(
-          title: const Text('SETTINGS'),
-          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+          title: searching
+              ? TextField(
+                  controller: searchC,
+                  autofocus: true,
+                  decoration: const InputDecoration(hintText: 'Search settings', border: InputBorder.none, isDense: true),
+                  onChanged: (v) => setState(() => q = v),
+                  onSubmitted: (_) {
+                    if (results.isNotEmpty) _go(results.first);
+                  },
+                )
+              : const Text('SETTINGS'),
+          actions: [
+            IconButton(
+              tooltip: searching ? 'Close search' : 'Search settings',
+              icon: Icon(searching ? Icons.close : Icons.search),
+              onPressed: () => setState(() {
+                searching = !searching;
+                q = '';
+                searchC.clear();
+              }),
+            ),
+          ],
+          bottom: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
             Tab(icon: Icon(Icons.person_outline, size: 18), text: 'ACCOUNT'),
             Tab(icon: Icon(Icons.storefront_outlined, size: 18), text: 'STORE'),
             Tab(icon: Icon(Icons.sensors, size: 18), text: 'LIVE'),
@@ -56,7 +147,28 @@ class SettingsScreen extends StatelessWidget {
             Tab(icon: Icon(Icons.info_outline, size: 18), text: 'ABOUT'),
           ]),
         ),
-        body: Live(builder: (context, s) {
+        body: searching && q.trim().isNotEmpty
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 860),
+                  child: results.isEmpty
+                      ? const Padding(padding: EdgeInsets.all(24), child: Muted('No setting matches that. Try another word.'))
+                      : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
+                          for (final e in results)
+                            Card(
+                              color: VColors.panel,
+                              child: ListTile(
+                                leading: const Icon(Icons.tune, color: VColors.red),
+                                title: Text(e.$3, style: VText.d(16, weight: FontWeight.w900)),
+                                subtitle: Text([const ['ACCOUNT', 'STORE', 'LIVE', 'APP', 'ABOUT'][e.$2], _snippet(e.$4)].where((x) => x.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => _go(e),
+                              ),
+                            ),
+                        ]),
+                ),
+              )
+            : Live(builder: (context, s) {
           final r = s.riot;
           var n = 0;
           // Not lazy, and the scroll offset is kept per tab: sections no longer
@@ -71,7 +183,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               );
-          return TabBarView(children: [
+          return TabBarView(controller: tabs, children: [
             page([
               SettingsSection(id: 'account', title: 'VALOWISH ACCOUNT', icon: Icons.cloud_outlined, initiallyOpen: true, children: [
                   Panel(
@@ -813,7 +925,6 @@ class SettingsScreen extends StatelessWidget {
             ]),
           ]);
         }),
-      ),
     );
   }
 }
@@ -833,7 +944,7 @@ class SettingsSection extends StatefulWidget {
 class _SettingsSectionState extends State<SettingsSection> {
   /// Read once at startup, so sections open in their saved state without a jump.
   static SharedPreferences? prefs;
-  late bool open = prefs?.getBool('settings.open.${widget.id}') ?? widget.initiallyOpen;
+  late bool open = SettingsJump.open == widget.id || (prefs?.getBool('settings.open.${widget.id}') ?? widget.initiallyOpen);
 
   @override
   void initState() {
@@ -853,7 +964,9 @@ class _SettingsSectionState extends State<SettingsSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (SettingsJump.open == widget.id && !open) open = true;
     return Padding(
+      key: SettingsJump.keys.putIfAbsent(widget.id, GlobalKey.new),
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
         decoration: ShapeDecoration(
