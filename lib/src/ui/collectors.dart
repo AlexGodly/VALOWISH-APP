@@ -287,6 +287,22 @@ class _CollectorProfileState extends State<CollectorProfile> {
     );
   }
 
+  /// 18.0.1: the collector's chosen card behind their header.
+  Widget _withBackground(AppScope s, String bg, {required Widget child}) {
+    if (bg.isEmpty) return Panel(accent: VColors.gold, child: child);
+    final it = cardItem(s.catalog, bg);
+    final url = bgArt(it);
+    return Panel(
+      accent: VColors.gold,
+      padding: EdgeInsets.zero,
+      child: Stack(children: [
+        if (url.isNotEmpty) Positioned.fill(child: webImage(url, fit: it.kind == 'playercards' || it.kind.startsWith('tcg:') ? BoxFit.cover : BoxFit.contain, alignment: Alignment.center, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [VColors.panel.withValues(alpha: 0.96), VColors.panel.withValues(alpha: 0.75), VColors.panel.withValues(alpha: 0.35)])))),
+        Padding(padding: const EdgeInsets.all(16), child: child),
+      ]),
+    );
+  }
+
   Widget _profile(BuildContext context, AppScope s, Map d) {
     if (kind.startsWith('tcg:')) TcgBook.instance.ensure(kind.substring(4));
     final xp = (d['xp'] as num?)?.toInt() ?? 0;
@@ -325,8 +341,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
         padding: pagePad(context, top: 16, bottom: 16),
         sliver: SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Panel(
-              accent: VColors.gold,
+            _withBackground(s, isMe ? '${s.data.root['collectorBg'] ?? d['bg'] ?? ''}' : '${d['bg'] ?? ''}',
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   collectorPic(s, '${d['pfp'] ?? ''}', size: 64, border: VColors.gold),
@@ -351,6 +366,15 @@ class _CollectorProfileState extends State<CollectorProfile> {
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   OutlinedButton.icon(onPressed: () => openProfileLink(context, uname), icon: const Icon(Icons.person_outline, size: 18), label: const Text('VALOWISH PROFILE')),
                   OutlinedButton.icon(onPressed: () => shareCollector(context, uname), icon: const Icon(Icons.share_outlined, size: 18), label: const Text('SHARE')),
+                  if (isMe)
+                    FilledButton.icon(
+                      onPressed: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundPicker()));
+                        if (mounted) setState(() {});
+                      },
+                      icon: const Icon(Icons.wallpaper, size: 18),
+                      label: const Text('BACKGROUND'),
+                    ),
                   if (!isMe && marketReady(s))
                     FilledButton.icon(onPressed: () => openTradeOffer(context, uname, cards), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
                   if (!isMe && marketReady(s))
@@ -478,3 +502,155 @@ class _CollectorProfileState extends State<CollectorProfile> {
 
 }
 
+
+/// The art a card shows as a background: the wide banner for player cards.
+String bgArt(Item it) => it.kind == 'playercards' && it.hero.isNotEmpty ? it.hero : it.icon;
+
+const kBackgroundPrice = 500;
+
+/// 18.0.1: pick one of your collected cards as your collector profile's
+/// background. Each new one costs 500 WishCoins once; switching back is free.
+class CollectorBackgroundPicker extends StatefulWidget {
+  const CollectorBackgroundPicker({super.key});
+  @override
+  State<CollectorBackgroundPicker> createState() => _CollectorBackgroundPickerState();
+}
+
+class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
+  String q = '', sort = 'rarity', show = 'all';
+  Set<String> kinds = {};
+
+  List<String> _unlocked(AppScope s) => [for (final x in asList(s.data.root['collectorBgs'])) '$x'];
+
+  Future<void> _pick(AppScope s, Item it) async {
+    final book = CardBook(s.data);
+    final have = _unlocked(s);
+    if (!have.contains(it.id)) {
+      if (book.coins < kBackgroundPrice) {
+        toast(context, 'A background costs ${fmt(kBackgroundPrice)} WishCoins. You have ${fmt(book.coins)}.');
+        return;
+      }
+      final ok = await confirm(context, title: 'USE AS BACKGROUND?', message: '${it.name} as your collector profile background for ${fmt(kBackgroundPrice)} WishCoins. It stays unlocked, so you can switch back to it for free.', ok: 'UNLOCK');
+      if (!ok || !mounted) return;
+      if (!book.stats.spend(kBackgroundPrice, 'Collector background: ${it.name}')) return;
+      s.data.root['collectorBgs'] = [...have, it.id];
+    }
+    s.data.root['collectorBg'] = it.id;
+    s.data.save();
+    if (!mounted) return;
+    toast(context, 'Background changed to ${it.name}');
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        final have = _unlocked(s).toSet();
+        final cur = '${s.data.root['collectorBg'] ?? ''}';
+        String kindOf(String id) => id.startsWith('tcg:') ? 'tcg' : (id.contains(':') ? id.split(':').first : 'skins');
+        final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+        final all = <Item>[];
+        for (final id in book.cards.keys) {
+          if (kinds.isNotEmpty && !kinds.contains(kindOf(id))) continue;
+          if (show == 'unlocked' && !have.contains(id)) continue;
+          if (show == 'locked' && have.contains(id)) continue;
+          final it = cardItem(s.catalog, id);
+          if (!it.known || bgArt(it).isEmpty) continue;
+          final hay = '${it.name} ${it.weapon} ${it.edition}'.toLowerCase();
+          if (!words.every(hay.contains)) continue;
+          all.add(it);
+        }
+        all.sort((a, b) => switch (sort) {
+              'name' => a.name.compareTo(b.name),
+              'za' => b.name.compareTo(a.name),
+              'copies' => book.count(b.id).compareTo(book.count(a.id)),
+              _ => (b.editionInfo?.rank ?? -1).compareTo(a.editionInfo?.rank ?? -1),
+            });
+        final kindNames = {for (final k in kCardKinds) k.$1: k.$2, 'tcg': 'Card games'};
+        final present = {for (final id in book.cards.keys) kindOf(id)}.where(kindNames.containsKey).toList();
+        final w = MediaQuery.sizeOf(context).width;
+        return Scaffold(
+          appBar: AppBar(title: const Text('PROFILE BACKGROUND'), actions: [
+            if (cur.isNotEmpty)
+              TextButton(
+                onPressed: () {
+                  s.data.root.remove('collectorBg');
+                  s.data.save();
+                  Navigator.pop(context);
+                },
+                child: const Text('REMOVE'),
+              ),
+          ]),
+          body: CustomScrollView(slivers: [
+            SliverPadding(
+              padding: pagePad(context, top: 12, bottom: 0),
+              sliver: SliverList.list(children: [
+                Muted('Use any card you collected as the background of your collector profile. Each new background costs ${fmt(kBackgroundPrice)} WishCoins once; switching back to one you unlocked is free.', size: 12),
+                const SizedBox(height: 10),
+                TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your cards', isDense: true), onChanged: (v) => setState(() => q = v)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  MultiPickButton(label: 'Kinds', options: [for (final k in present) kindNames[k]!], selected: {for (final k in kinds) kindNames[k] ?? k}, onChanged: (v) => setState(() => kinds = {for (final e in kindNames.entries) if (v.contains(e.value)) e.key})),
+                  for (final o in const [('all', 'All'), ('unlocked', 'Unlocked'), ('locked', 'Not unlocked')])
+                    ChoiceChip(visualDensity: VisualDensity.compact, label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
+                  PopupMenuButton<String>(
+                    tooltip: 'Sort',
+                    initialValue: sort,
+                    onSelected: (v) => setState(() => sort = v),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'rarity', child: Text('Rarest first')),
+                      PopupMenuItem(value: 'name', child: Text('A to Z')),
+                      PopupMenuItem(value: 'za', child: Text('Z to A')),
+                      PopupMenuItem(value: 'copies', child: Text('Most copies')),
+                    ],
+                    child: const Padding(padding: EdgeInsets.all(8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.sort, size: 18), SizedBox(width: 4), Text('SORT')])),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                if (all.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Muted('No cards match. Collect cards in Minigames to use them here.')),
+              ]),
+            ),
+            SliverPadding(
+              padding: pagePad(context, top: 0, bottom: 40),
+              sliver: SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: w >= 900 ? 320 : 240, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 16 / 9),
+                itemCount: all.length,
+                itemBuilder: (context, i) {
+                  final it = all[i];
+                  final on = cur == it.id, owned = have.contains(it.id);
+                  return Material(
+                    color: VColors.panel2,
+                    shape: cutShape(cut: 8, side: BorderSide(color: on ? VColors.gold : VColors.line, width: on ? 2 : 1)),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => _pick(s, it),
+                      child: Stack(fit: StackFit.expand, children: [
+                        webImage(bgArt(it), fit: it.kind == 'playercards' || it.kind.startsWith('tcg:') ? BoxFit.cover : BoxFit.contain, cacheWidth: 640),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            color: const Color(0xCC000000),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            child: Row(children: [
+                              Expanded(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: Colors.white, weight: FontWeight.w700))),
+                              if (on)
+                                const Icon(Icons.check_circle, color: VColors.gold, size: 16)
+                              else if (owned)
+                                Text('FREE', style: VText.m(9, color: VColors.green))
+                              else
+                                CoinAmount(kBackgroundPrice, size: 11, color: Colors.white),
+                            ]),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ]),
+        );
+      });
+}
