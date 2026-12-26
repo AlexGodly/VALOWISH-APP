@@ -746,3 +746,62 @@ class MultiPickButton extends StatelessWidget {
     );
   }
 }
+
+/// 19.1: the premium page header used across the WishCoin shop: a glowing
+/// icon badge, a big title, a line of text and stat tiles.
+class PremiumHero extends StatelessWidget {
+  const PremiumHero({super.key, required this.icon, required this.title, required this.subtitle, required this.color, this.stats = const [], this.trailing, this.bottom});
+  final IconData icon;
+  final String title, subtitle;
+  final Color color;
+  final List<(String, String)> stats;
+  final Widget? trailing, bottom;
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 560;
+    return Container(
+      decoration: ShapeDecoration(
+        shape: cutShape(cut: 16, side: BorderSide(color: color.withValues(alpha: 0.65), width: 1.4)),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.alphaBlend(color.withValues(alpha: 0.32), VColors.panel), VColors.panel, Color.alphaBlend(color.withValues(alpha: 0.12), VColors.bg)]),
+        shadows: [BoxShadow(color: color.withValues(alpha: 0.18), blurRadius: 28)],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: narrow ? 48 : 60,
+            height: narrow ? 48 : 60,
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 10),
+              gradient: LinearGradient(colors: [color, Color.lerp(color, Colors.black, 0.45)!]),
+              shadows: [BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 18)],
+            ),
+            child: Icon(icon, color: Colors.white, size: narrow ? 26 : 32),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: VText.d(narrow ? 22 : 30, weight: FontWeight.w900, spacing: 1)),
+            Text(subtitle, style: VText.b(12, color: VColors.muted)),
+          ])),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        ]),
+        if (stats.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final st in stats)
+              Container(
+                constraints: const BoxConstraints(minWidth: 96),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.28), shape: cutShape(cut: 7, side: BorderSide(color: color.withValues(alpha: 0.3)))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(st.$1, style: VText.m(8)),
+                  Text(st.$2, style: VText.d(18, weight: FontWeight.w900, color: color)),
+                ]),
+              ),
+          ]),
+        ],
+        if (bottom != null) ...[const SizedBox(height: 12), bottom!],
+      ]),
+    );
+  }
+}

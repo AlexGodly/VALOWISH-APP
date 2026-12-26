@@ -20,6 +20,7 @@ import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../data/monthly_packs.dart';
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
+import 'cases_crates.dart' show BoxesTab;
 import '../engine/engine.dart' show fmt, uid;
 import '../data/perf.dart';
 import 'card_market.dart';
@@ -466,6 +467,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
               'singles' => const MonthlyPacksTab(singles: true),
               'packs' => _PacksTab(book: book),
               'packages' => const SpinTab(),
+              'cases' => const BoxesTab(kind: 'case'),
+              'crates' => const BoxesTab(kind: 'crate'),
               'collection' => const CardCollection(embedded: true),
               'earn' => EarnCoins(book: book),
               _ => _StoreTab(book: book),
@@ -1469,14 +1472,20 @@ class _CardCollectionState extends State<CardCollection> {
       final dupValue = _dupValue;
       final cols = gridCols(context, 165, min: 3);
       final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Panel(
-          accent: VColors.gold,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        PremiumHero(
+          icon: Icons.collections_bookmark,
+          title: 'MY COLLECTION',
+          subtitle: '$gotAll of $totalAll cards · ${totalAll == 0 ? 0 : (gotAll * 1000 / totalAll).round() / 10}% complete',
+          color: VColors.gold,
+          stats: [
+            ('CARDS', fmt(book.unique)),
+            ('DUPLICATES', fmt(book.duplicates)),
+            ('DUPLICATES WORTH', fmt(dupValue)),
+            if (book.nextMilestone != null) ('NEXT MILESTONE', '${book.nextMilestone}'),
+          ],
+          bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('MY CARD COLLECTION', style: VText.d(20, weight: FontWeight.w900)),
-                Text('$gotAll of $totalAll cards · ${totalAll == 0 ? 0 : (gotAll * 1000 / totalAll).round() / 10}%', style: VText.b(12, color: VColors.muted)),
-              ])),
+              const Spacer(),
               if (book.duplicates > 0 && book.stats.perkOn('quicksell'))
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -1678,6 +1687,19 @@ class _EarnCoinsState extends State<EarnCoins> {
     final ci = book.checkIn;
     final first = math.max(1, ci.day - 3);
     return ListView(padding: pagePad(context), children: [
+      PremiumHero(
+        icon: Icons.savings,
+        title: 'EARN WISHCOINS',
+        subtitle: 'Every way to earn, in one place. Both streaks multiply everything you earn.',
+        color: VColors.amber,
+        stats: [
+          ('WISHCOINS', fmt(book.coins)),
+          ('CHECK-IN STREAK', '${ci.claimed ? ci.day : ci.day - 1} days'),
+          ('PLAY STREAK', '${st.playDays} days'),
+          ('MULTIPLIER', '×${st.streakMultiplier.toStringAsFixed(1)}'),
+        ],
+      ),
+      const SizedBox(height: 12),
       Panel(
         accent: VColors.gold,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2037,6 +2059,8 @@ class _ShopTabs extends StatelessWidget {
     ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold, false),
     ('rip', 'Packs', Icons.inventory_2, VColors.red, true),
     ('singles', 'Singles', Icons.style, VColors.gold, true),
+    ('cases', 'Cases', Icons.work, VColors.amber, true),
+    ('crates', 'Crates', Icons.inventory, Color(0xFF9BA57A), true),
     ('packages', 'Spin', Icons.redeem, VColors.violet, false),
     ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
     ('market', 'Player Market', Icons.groups_outlined, Color(0xFF4FB8E8), false),
