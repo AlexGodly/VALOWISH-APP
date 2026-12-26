@@ -16,6 +16,7 @@ import '../engine/engine.dart' show fmt;
 import 'minigames_extra.dart';
 import '../data/card_book.dart';
 import '../data/perf.dart';
+import 'admin_screen.dart' show redeemCode;
 import 'card_shop.dart';
 import 'collectors.dart';
 import 'wishcoin.dart';
@@ -468,6 +469,9 @@ class MinigamesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           dailyFive,
         ],
+        const SizedBox(height: 10),
+        // 18.0: gift codes.
+        OutlinedButton.icon(onPressed: () => redeemCode(context), icon: const Icon(Icons.redeem), label: const Text('REDEEM A GIFT CODE')),
         Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('PLAY THIS WEEK', style: VText.d(22, weight: FontWeight.w900))),
         WeeklyCards(stats: st),
         section('Agents', 'Abilities, kits and faces', VColors.red),

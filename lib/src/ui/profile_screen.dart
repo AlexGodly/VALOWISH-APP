@@ -15,6 +15,7 @@ import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
+import 'admin_screen.dart' show BadgesView;
 import 'player_profile.dart' show openPlayerProfile, PlayerProfileScreen;
 import 'share_profile_screen.dart';
 import '../data/identity.dart';
@@ -46,6 +47,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('myinfo', 'MY INFO', Icons.person_outline),
         // 17.0: your own Riot profile, the way others see it.
         if (riot != null) ('riot', 'RIOT PROFILE', Icons.badge_outlined),
+        // 18.0: your badges, and the one you show.
+        if (s.cloud.user != null) ('badges', 'BADGES', Icons.military_tech_outlined),
         ('stats', 'STATISTICS', Icons.bar_chart),
         // 11.0.1: the tracker.gg-style stats, next to Statistics.
         ('advanced', 'ADVANCED STATS', Icons.insights),
@@ -63,6 +66,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'stats' => const StatisticsView(),
         'advanced' => StatsScreen(visible: widget.visible),
         'tools' => const ProfileToolsView(),
+        'badges' => const BadgesView(),
         'riot' when riot != null => PlayerProfileScreen(
             key: ValueKey(riot.puuid),
             puuid: riot.puuid,
@@ -73,7 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'riot' ? 'Riot' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'riot' ? 'Riot' : t.$1 == 'badges' ? 'Badges' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;
