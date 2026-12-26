@@ -10,3 +10,6 @@
 - Spike Timer: plant, then defuse on the exact millisecond. The clock hides after 1 second and the spike beeps faster, so you count it in your head. 5 tries, up to 100 points each.
 - Shooting Range: 30 seconds of targets that pop up and shrink away, faster as the clock runs down. Center hits count double, and your accuracy adds to the score.
 - They all pay WishCoins and XP like the other minigames, have leaderboards, and Emoji Agent, Silhouette, Skin Zoom and Buddy Name also show up in the Daily five.
+
+## A colour for everything
+- Every Minigames section, hub card, game, WishCoin shop tab and gambling game now has a colour of its own, and no two share one. New sections, tabs and games added later get their own new colour too.
