@@ -45,6 +45,7 @@ import 'shell_tabs.dart';
 import 'minigames_screen.dart' show MinigamesScreen;
 import 'store_tabs.dart';
 import 'theme.dart';
+import 'ui_sfx.dart';
 import 'update_dialog.dart' show showUpdateWindow;
 import 'unique_colors.dart' show reshuffleColors;
 import 'welcome_screen.dart';
@@ -506,7 +507,7 @@ class _DockItem extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    return Semantics(
+    return SfxTag('dock', child: Semantics(
       button: true,
       selected: active,
       label: label,
@@ -530,7 +531,7 @@ class _DockItem extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

@@ -37,6 +37,13 @@ class StorePrefs extends ChangeNotifier {
     'reveal.effects': true,
     'reveal.sound': true,
     'reveal.tierSound': true,
+    // 27.0: sounds for every tap, tabs, the dock, the account switcher and
+    // the start-up music. All on by default (Settings › Sounds).
+    'sound.click': true,
+    'sound.tab': true,
+    'sound.dock': true,
+    'sound.switch': true,
+    'sound.splash': true,
     'welcome.done': false,
     // Live (4.0): turn off everything that acts in your game client (queue,
     // ready, privacy, invites, agent pick and lock, leaving). On by default.
