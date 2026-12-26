@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/perf.dart';
-import 'admin_screen.dart' show AdminState, AdminSettings;
+import 'admin_screen.dart' show AdminState, AdminSettings, AppSettings;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -717,6 +717,40 @@ class SettingsScreen extends StatelessWidget {
                       OutlinedButton(onPressed: () => launchUrl(Uri.parse(kWebsiteUrl), mode: LaunchMode.externalApplication), child: const Text('OPEN WEBSITE')),
                       OutlinedButton(onPressed: () => launchUrl(Uri.parse('$kRepoUrl/releases/latest'), mode: LaunchMode.externalApplication), child: const Text('LATEST RELEASE')),
                     ]),
+                    // 18.0.1: the Discord server (admins change the link in Admin › App settings).
+                    ListenableBuilder(
+                      listenable: AppSettings.instance,
+                      builder: (context, _) {
+                        AppSettings.instance.load();
+                        final url = AppSettings.instance.discord;
+                        if (url.isEmpty) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: ShapeDecoration(
+                              shape: cutShape(cut: 12, side: BorderSide(color: const Color(0xFF5865F2).withValues(alpha: 0.6))),
+                              gradient: LinearGradient(colors: [const Color(0xFF5865F2).withValues(alpha: 0.2), VColors.panel2]),
+                            ),
+                            child: Row(children: [
+                              const Icon(Icons.discord, color: Color(0xFF5865F2), size: 30),
+                              const SizedBox(width: 12),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('JOIN THE DISCORD', style: VText.d(18, weight: FontWeight.w900)),
+                                const Muted('News, updates, help and the VALOWISH community.', size: 11),
+                              ])),
+                              const SizedBox(width: 8),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF5865F2)),
+                                onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                                icon: const Icon(Icons.open_in_new, size: 16),
+                                label: const Text('JOIN'),
+                              ),
+                            ]),
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.all(14),
