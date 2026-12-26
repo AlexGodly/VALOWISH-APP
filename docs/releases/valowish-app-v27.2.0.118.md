@@ -16,3 +16,6 @@
 
 ## Everywhere
 - Your crop shows in the account switcher, the VALOWISH tab and collector pages.
+
+## Desktop
+- Only one VALOWISH logo on desktop: the one at the top of the side rail (admins tap it to open admin).

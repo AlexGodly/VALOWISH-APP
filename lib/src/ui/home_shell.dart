@@ -283,6 +283,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           // 18.0.1: admins open the admin section from the logo.
           Live(builder: (context, s) {
             AdminState.instance.check(s);
+            // 27.2: on desktop the side rail already has the logo, so just one.
+            if (wide) return const SizedBox.shrink();
             return ListenableBuilder(
               listenable: AdminState.instance,
               builder: (context, _) {
@@ -302,7 +304,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               },
             );
           }),
-          const SizedBox(width: 10),
+          if (!wide) const SizedBox(width: 10),
           // The switcher takes the room that's left and shrinks long names.
           const Expanded(child: Align(alignment: Alignment.centerRight, child: ProfileChip())),
           const SizedBox(width: 6),
