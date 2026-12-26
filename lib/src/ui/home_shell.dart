@@ -20,6 +20,7 @@ import '../platform/discord_rpc.dart';
 
 import '../data/store_prefs.dart';
 import '../platform/notifications.dart';
+import '../platform/streak_alerts.dart';
 import '../riot/instalocker.dart';
 import '../riot/live_match.dart' show LiveWatch;
 import '../platform/crash_log.dart';
@@ -225,6 +226,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     });
     AppNotifications.tapped.addListener(_tapped);
     StorePrefs.instance.addListener(_prefsChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) StreakAlerts.instance.attach(AppScope.of(context).data);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     // 13.0: a World Cup link (…/app/?cup=…) opens it.
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -35,6 +35,7 @@ import 'store_tabs.dart' show revealAllButton, RevealProgress;
 import 'theme.dart';
 import 'wishcoin.dart';
 import 'widgets.dart';
+import 'streak_alert_switches.dart';
 
 void ensureCardData(AppScope s) {
   for (final g in CardBook(s.data).activeGames) {
@@ -1722,6 +1723,8 @@ class _EarnCoinsState extends State<EarnCoins> {
           ('MULTIPLIER', '×${st.streakMultiplier.toStringAsFixed(1)}'),
         ],
       ),
+      const SizedBox(height: 12),
+      const StreakAlertSwitches(),
       const SizedBox(height: 12),
       Panel(
         accent: VColors.gold,

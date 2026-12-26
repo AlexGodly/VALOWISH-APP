@@ -21,9 +21,9 @@ class AppNotifications extends ChangeNotifier {
   Timer? _desktopReset;
   SharedPreferences? _prefs;
 
-  static const _ids = {'update': 40, 'reset': 41, 'wishlist': 42, 'night': 43, 'patch': 44, 'daily': 45, 'premium': 46, 'reminder': 47, 'bundle': 48, 'match': 49, 'mailbox': 50, 'news': 51, 'test': 99};
+  static const _ids = {'update': 40, 'reset': 41, 'wishlist': 42, 'night': 43, 'patch': 44, 'daily': 45, 'premium': 46, 'reminder': 47, 'bundle': 48, 'match': 49, 'mailbox': 50, 'news': 51, 'streak.check': 52, 'streak.mini': 53, 'streak.play': 54, 'test': 99};
   // daily, premium, reminder and bundle are chosen per Riot account (alerts.dart).
-  static const _defaults = {'update': true, 'reset': false, 'wishlist': true, 'night': true, 'patch': true, 'daily': true, 'premium': true, 'reminder': true, 'bundle': true, 'mailbox': true, 'news': true, 'match': true};
+  static const _defaults = {'update': true, 'reset': false, 'wishlist': true, 'night': true, 'patch': true, 'daily': true, 'premium': true, 'reminder': true, 'bundle': true, 'mailbox': true, 'news': true, 'match': true, 'streak.check': true, 'streak.mini': true, 'streak.play': true};
 
   bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isWindows || Platform.isMacOS || Platform.isLinux);
 
@@ -89,7 +89,7 @@ class AppNotifications extends ChangeNotifier {
 
   NotificationDetails _details(String key) {
     final channel = const {'update': 'Updates', 'reset': 'Store reset', 'wishlist': 'Wishlist in your store', 'night': 'Night Market', 'patch': 'VALORANT patch notes',
-          'daily': 'Daily Store', 'premium': 'Premium skins in your store', 'reminder': 'Store reminder', 'bundle': 'New bundles', 'mailbox': 'Riot Messages', 'news': 'VALOWISH news', 'match': 'Match found'}[key] ?? 'Test';
+          'daily': 'Daily Store', 'premium': 'Premium skins in your store', 'reminder': 'Store reminder', 'bundle': 'New bundles', 'mailbox': 'Riot Messages', 'news': 'VALOWISH news', 'match': 'Match found', 'streak.check': 'Check-in streak', 'streak.mini': 'Minigames streak', 'streak.play': 'VALORANT streak'}[key] ?? 'Test';
     return NotificationDetails(
       android: AndroidNotificationDetails(key, channel, channelDescription: channel, importance: Importance.defaultImportance),
       iOS: const DarwinNotificationDetails(),
@@ -130,6 +130,34 @@ class AppNotifications extends ChangeNotifier {
         ),
         payload: payload,
       );
+    } catch (_) {}
+  }
+
+  final Map<String, Timer> _desktopLater = {};
+
+  /// 25.0: one notification at [when] (local time), replacing the last one for
+  /// [key]. Phones schedule it with the system; desktops while VALOWISH is open.
+  Future<void> showAt(String key, DateTime when, String title, String body) async {
+    if (!supported || !isOn(key)) return;
+    await init();
+    if (!_ready) return;
+    await cancel(key);
+    final wait = when.difference(DateTime.now());
+    if (wait.isNegative) return;
+    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+      _desktopLater[key] = Timer(wait, () => show(key, title, body));
+      return;
+    }
+    try {
+      await _plugin.zonedSchedule(_ids[key] ?? 0, title, body, tz.TZDateTime.from(when.toUtc(), tz.UTC), _details(key), androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle);
+    } catch (_) {}
+  }
+
+  Future<void> cancel(String key) async {
+    _desktopLater.remove(key)?.cancel();
+    if (!supported || !_ready) return;
+    try {
+      await _plugin.cancel(_ids[key] ?? 0);
     } catch (_) {}
   }
 

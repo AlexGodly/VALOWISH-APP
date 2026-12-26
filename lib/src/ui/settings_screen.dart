@@ -38,6 +38,7 @@ import 'card_shop.dart' show MinigameSettings;
 import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
+import 'streak_alert_switches.dart';
 
 /// 18.0.1: Settings search jumps to a section: opens it and scrolls to it.
 class SettingsJump {
@@ -419,6 +420,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               ]),
               SettingsSection(id: 'notifications', title: 'NOTIFICATIONS AND STORE ALERTS', icon: Icons.notifications_outlined, initiallyOpen: false, children: [
                   const SocialNotifySettings(),
+                  const SizedBox(height: 8),
+                  const StreakAlertSwitches(),
                   const SizedBox(height: 8),
                   ListenableBuilder(
                     listenable: AppNotifications.instance,
