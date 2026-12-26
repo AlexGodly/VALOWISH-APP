@@ -902,29 +902,18 @@ class JackpotArt extends StatelessWidget {
   }
 }
 
-/// Store › Jackpot: 3 grids of 20 items every week.
+/// Store › Jackpot: 6 grids of 20 items every week, plus 2 just for you.
 class JackpotTab extends StatelessWidget {
   const JackpotTab({super.key});
   @override
-  Widget build(BuildContext context) => Live(builder: (context, s) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: TcgBook.instance, builder: (context, _) => Live(builder: (context, s) {
         for (final k in ['skins', ...kAccessoryKinds]) {
           s.catalog.ensure(k);
         }
         final list = jackpots(s.data, s.catalog);
+        final mine = personalJackpots(s.data, s.catalog, who: s.cloud.user?.id ?? 'this-device');
         final book = CardBook(s.data);
-        final wk = untilNextWeek();
-        return ListView(padding: pagePad(context), children: [
-          PremiumHero(
-            icon: Icons.casino,
-            title: 'JACKPOT',
-            subtitle: '3 grids of 20 items, new every Monday. A highlight jumps around the grid and lands on your item. Spin 1, or 5 for the price of 3.',
-            color: VColors.gold,
-            stats: [('NEW IN', '${wk.inDays}D ${wk.inHours % 24}H'), ('YOUR WISHCOINS', '${book.coins}')],
-          ),
-          const SizedBox(height: 14),
-          if (list.isEmpty)
-            const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
-          else
+        Widget grid(List<MonthlyPack> l) =>
             GridView.count(
               crossAxisCount: gridCols(context, 260, min: 1),
               shrinkWrap: true,
@@ -933,7 +922,7 @@ class JackpotTab extends StatelessWidget {
               crossAxisSpacing: 12,
               childAspectRatio: 0.82,
               children: [
-                for (final p in list)
+                for (final p in l)
                   RepaintBoundary(
                     child: Material(
                       color: VColors.panel,
@@ -958,9 +947,32 @@ class JackpotTab extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
+            );
+        final wk = untilNextWeek();
+        return ListView(padding: pagePad(context), children: [
+          PremiumHero(
+            icon: Icons.casino,
+            title: 'JACKPOT',
+            subtitle: '6 grids of 20 items every Monday, plus 2 made just for you. A highlight jumps around the grid and lands on your item. Spin 1, or 5 for the price of 3.',
+            color: VColors.gold,
+            stats: [('NEW IN', '${wk.inDays}D ${wk.inHours % 24}H'), ('YOUR WISHCOINS', '${book.coins}')],
+          ),
+          const SizedBox(height: 14),
+          if (list.isEmpty)
+            const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
+          else ...[
+            if (mine.isNotEmpty) ...[
+              Text('JUST FOR YOU THIS WEEK', style: VText.m(11)),
+              const SizedBox(height: 8),
+              grid(mine),
+              const SizedBox(height: 18),
+            ],
+            Text('THIS WEEK\'S JACKPOTS', style: VText.m(11)),
+            const SizedBox(height: 8),
+            grid(list),
+          ],
         ]);
-      });
+      }));
 }
 
 /// The Jackpot opening: all 20 items in a grid; a gold highlight jumps
