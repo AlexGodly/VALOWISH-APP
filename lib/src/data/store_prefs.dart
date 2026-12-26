@@ -116,6 +116,7 @@ class StorePrefs extends ChangeNotifier {
     // performance mode: 'auto', 'potato' or 'nasa'.
     'minigames.enabled': false,
     'minigames.reveal': false,
+    'prio.daily': false,
     'perf.mode': 'auto',
   };
 
