@@ -6,6 +6,7 @@
 import 'dart:math' as math;
 
 import 'app_data.dart';
+import 'card_economy.dart';
 import 'catalog.dart';
 import 'game_content.dart' show ContractDef;
 import 'json_util.dart';
@@ -41,7 +42,12 @@ bool collectible(Item it) {
   return it.icon.isNotEmpty || it.small.isNotEmpty || it.hero.isNotEmpty;
 }
 
-int cardPrice(AppData d, Item it) {
+/// 26.0: what a card is worth today: its base price times the moving market
+/// index (card_economy.dart), so values rise and fall day to day.
+int cardPrice(AppData d, Item it) => math.max(1, (baseCardPrice(d, it) * CardEconomy.instance.index(it.id)).round());
+
+/// The fixed base price (packs use it to decide rarity, so it never moves).
+int baseCardPrice(AppData d, Item it) {
   if (it.kind.startsWith('tcg:')) return kTcgTierCoins[TcgBook.instance.tier(it.id)] ?? 450;
   if (it.kind != 'skins') return kAccessoryCoins[it.kind] ?? 4000;
   final p = PriceBook.instance.price(it.id);

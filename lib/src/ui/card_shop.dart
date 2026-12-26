@@ -36,6 +36,7 @@ import 'theme.dart';
 import 'wishcoin.dart';
 import 'widgets.dart';
 import 'streak_alert_switches.dart';
+import 'market_more.dart' show CardValueLine;
 
 void ensureCardData(AppScope s) {
   for (final g in CardBook(s.data).activeGames) {
@@ -716,7 +717,7 @@ class _CardViewerState extends State<CardViewer> {
             final count = mine ? book.count(it.id) : (widget.counts![it.id] ?? 0);
             final got = mine ? DateTime.tryParse(book.firstGot(it.id))?.toLocal() : null;
             final tcg = it.kind.startsWith('tcg:');
-            final price = cardPrice(s.data, it), sell = sellPrice(s.data, it);
+            final sell = sellPrice(s.data, it);
             final info = tcg
                 ? [tcgGame(tcgGameOf(it.id))?.name ?? '', it.theme, cardRarity(it), if (it.weapon.isNotEmpty) '#${it.weapon}']
                 : [cardRarity(it), if (it.weapon.isNotEmpty) it.weapon];
@@ -732,7 +733,8 @@ class _CardViewerState extends State<CardViewer> {
                   const SizedBox(height: 2),
                   Text(info.where((x) => x.isNotEmpty).join(' · '), textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted)),
                   const SizedBox(height: 10),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Store price ', style: VText.b(13, color: VColors.muted)), CoinAmount(price, size: 15)]),
+                  // 26.0: today's value moves; the trend and last 14 days.
+                  CardValueLine(item: it),
                   // 17.0: what players paid for it lately.
                   FutureBuilder<Map<String, int>>(
                     future: marketValues([it.id]),

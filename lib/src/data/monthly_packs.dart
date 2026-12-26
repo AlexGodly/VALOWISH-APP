@@ -224,7 +224,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       idx[j] = t;
     }
     final picked = [for (var k = 0; k < size; k++) pool[idx[k]]];
-    int value(Item it) => cardPrice(d, it);
+    int value(Item it) => baseCardPrice(d, it);
     picked.sort((a, b) {
       final v = value(b).compareTo(value(a));
       return v != 0 ? v : a.id.compareTo(b.id);
@@ -341,7 +341,7 @@ List<MonthlyPack> _spinCollections(AppData d, Catalog c, {String? week}) {
     }
     final picked = [for (var k = 0; k < 50; k++) pool[idx[k]]]
       ..sort((a, b) {
-        final v = cardPrice(d, b).compareTo(cardPrice(d, a));
+        final v = baseCardPrice(d, b).compareTo(baseCardPrice(d, a));
         return v != 0 ? v : a.id.compareTo(b.id);
       });
     final tiers = <int>[];
@@ -354,8 +354,8 @@ List<MonthlyPack> _spinCollections(AppData d, Catalog c, {String? week}) {
       tiers.add(tier);
       if (--left == 0) left = ++tier;
     }
-    final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
-    final best = cardPrice(d, picked.first);
+    final avg = picked.fold<int>(0, (a, it) => a + baseCardPrice(d, it)) / picked.length;
+    final best = baseCardPrice(d, picked.first);
     out.add(MonthlyPack(
       id: '$wk-spin$i',
       month: wk,
@@ -429,7 +429,7 @@ List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, r
     }
     final picked = [for (var k = 0; k < size; k++) pool[idx[k]]]
       ..sort((a, b) {
-        final v = cardPrice(d, b).compareTo(cardPrice(d, a));
+        final v = baseCardPrice(d, b).compareTo(baseCardPrice(d, a));
         return v != 0 ? v : a.id.compareTo(b.id);
       });
     final tiers = <int>[];
@@ -443,8 +443,8 @@ List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, r
       tiers.add(tier);
       if (--left == 0) left = ++tier;
     }
-    final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
-    final best = cardPrice(d, picked.first);
+    final avg = picked.fold<int>(0, (a, it) => a + baseCardPrice(d, it)) / picked.length;
+    final best = baseCardPrice(d, picked.first);
     out.add(MonthlyPack(
       id: '$wk-me-${singles ? 's' : 'p'}$i',
       month: wk,
@@ -486,7 +486,7 @@ MonthlyPack? _box(AppData d, List<Item> pool, String tag, String kind, int index
   }
   final picked = [for (var k = 0; k < 50; k++) pool[idx[k]]]
     ..sort((a, b) {
-      final v = cardPrice(d, b).compareTo(cardPrice(d, a));
+      final v = baseCardPrice(d, b).compareTo(baseCardPrice(d, a));
       return v != 0 ? v : a.id.compareTo(b.id);
     });
   // 1 rare item, then 2 a tier lower, then 3… (45 items), then 5 random ones.
@@ -500,8 +500,8 @@ MonthlyPack? _box(AppData d, List<Item> pool, String tag, String kind, int index
     tiers.add(tier);
     if (--left == 0) left = ++tier;
   }
-  final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
-  final best = cardPrice(d, picked.first);
+  final avg = picked.fold<int>(0, (a, it) => a + baseCardPrice(d, it)) / picked.length;
+  final best = baseCardPrice(d, picked.first);
   return MonthlyPack(
     id: tag.replaceAll(':', '-'),
     month: tag.split(':').first,
@@ -635,7 +635,7 @@ MonthlyPack _jackpot(AppData d, List<Item> pool, String tag, String id, String w
   }
   final picked = [for (var k = 0; k < 20; k++) pool[idx[k]]]
     ..sort((a, b) {
-      final v = cardPrice(d, b).compareTo(cardPrice(d, a));
+      final v = baseCardPrice(d, b).compareTo(baseCardPrice(d, a));
       return v != 0 ? v : a.id.compareTo(b.id);
     });
   final tiers = <int>[];
@@ -648,7 +648,7 @@ MonthlyPack _jackpot(AppData d, List<Item> pool, String tag, String id, String w
     tiers.add(tier);
     if (--left == 0) left = ++tier;
   }
-  final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
+  final avg = picked.fold<int>(0, (a, it) => a + baseCardPrice(d, it)) / picked.length;
   return MonthlyPack(
     id: id,
     month: wk,
@@ -659,7 +659,7 @@ MonthlyPack _jackpot(AppData d, List<Item> pool, String tag, String id, String w
     cards: [for (final it in picked) it.id],
     tiers: tiers,
     weights: [for (final t in tiers) math.pow(2.6, t - 1).toDouble()],
-    price: ((cardPrice(d, picked.first) * 0.25 + avg * 0.7) / 100).round().clamp(8, 150) * 100,
+    price: ((baseCardPrice(d, picked.first) * 0.25 + avg * 0.7) / 100).round().clamp(8, 150) * 100,
     palette: palette,
     game: game,
   );
