@@ -889,6 +889,10 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     flipped = false;
     banner = false;
     revealed.clear();
+    flip.value = 0;
+    slide.value = 0;
+    rip.value = 0;
+    deal.value = 0;
     intro.forward(from: 0).then((_) {
       if (!mounted) return;
       _sfx('pack_shake', volume: 0.6);
