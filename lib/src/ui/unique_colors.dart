@@ -13,7 +13,7 @@ import 'minigames_screen.dart' show kMiniGames;
 const kMiniHubKeys = [
   'section:Agents', 'section:Maps', 'section:Skins', 'section:Weapons',
   'hub:shop', 'hub:rip', 'hub:singles', 'hub:coll', 'hub:earn', 'hub:collectors', 'hub:boards',
-  'hub:packages', 'hub:gamble', 'hub:wheelReel', 'hub:market', 'hub:vault', 'hub:daily',
+  'hub:packages', 'hub:gamble', 'hub:wheelReel', 'hub:market', 'hub:vault', 'hub:daily', 'hub:multi',
   'gamble:tables', 'gamble:risk',
 ];
 

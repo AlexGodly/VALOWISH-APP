@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/discover_data.dart';
+import '../data/multiplayer.dart' show mpRng, Mp;
 import '../data/minigames.dart';
 import '../engine/engine.dart' show fmt;
 import 'gambling.dart' show GamblingHub;
@@ -18,6 +19,7 @@ import 'wheel_reel.dart' show WheelReelScreen;
 import 'minigames_extra.dart';
 import 'minigames_guess.dart';
 import 'unique_colors.dart';
+import 'multiplayer_screen.dart' show MultiplayerScreen;
 import '../data/card_book.dart';
 import '../data/perf.dart';
 import 'admin_screen.dart' show redeemCode;
@@ -416,6 +418,8 @@ class MinigamesScreen extends StatelessWidget {
       final gamble = bigCard(Icons.casino, '15 GAMES', 'GAMBLING', 'Coin flip, roulette, blackjack, crash, mines and more', uniqueColor('hub:gamble'), () => _push(context, const GamblingHub()));
       // 21.0: Wheel and Reel.
       final wheelReel = bigCard(Icons.album, 'DAILY FREE SPIN', 'WHEEL & REEL', 'Free spin every day: WishCoins, free spins, Luck and Pirate tokens', uniqueColor('hub:wheelReel'), () => _push(context, const WheelReelScreen()));
+      // 23.0: Multiplayer rooms.
+      final multi = bigCard(Icons.groups, 'PLAY WITH FRIENDS', 'MULTIPLAYER', 'Any minigame or a gambling tournament: the winner takes the pot', uniqueColor('hub:multi'), () => _push(context, const MultiplayerScreen()));
       // 19.0: monthly Packs and Singles.
       final rip = bigCard(Icons.inventory_2, 'NEW EVERY MONTH', 'PACKS', '10 packs of 100 cards: tear one open for 10 cards', uniqueColor('hub:rip'), () => _push(context, const CardShopScreen(tab: 'rip')));
       final singles = bigCard(Icons.style, 'NEW EVERY MONTH', 'SINGLES', '10 singles: spin for 1 card, the top ones are very rare', uniqueColor('hub:singles'), () => _push(context, const CardShopScreen(tab: 'singles')));
@@ -479,6 +483,8 @@ class MinigamesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           rows([market, vault, gamble, wheelReel], 4),
           const SizedBox(height: 10),
+          rows([multi], 1),
+          const SizedBox(height: 10),
           dailyFive,
         ] else if (wide) ...[
           rows([shop, rip, singles], 3),
@@ -487,11 +493,11 @@ class MinigamesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           rows([boards, packages, gamble, wheelReel], 4),
           const SizedBox(height: 10),
-          rows([market, vault], 2),
+          rows([market, vault, multi], 3),
           const SizedBox(height: 10),
           dailyFive,
         ] else ...[
-          rows([shop, rip, singles, gamble, wheelReel, coll, earn, collectors, boards, packages, market, vault], 2),
+          rows([multi, shop, rip, singles, gamble, wheelReel, coll, earn, collectors, boards, packages, market, vault], 2),
           const SizedBox(height: 10),
           dailyFive,
         ],
@@ -701,6 +707,12 @@ Future<bool> confirmLeaveRun(BuildContext context) =>
 
 /// The end of a run: score, best, what it earned, play again.
 Future<void> showRunResult(BuildContext context, {required String game, required String title, required int score, int right = 0, int total = 0, String unit = 'points', VoidCallback? again}) async {
+  // 23.0: in a multiplayer match the score goes to the room instead.
+  if (Mp.instance.playingMini(game)) {
+    Mp.instance.submit(score, final_: true);
+    Navigator.of(context).popUntil((r) => r.settings.name == 'mp-lobby' || r.isFirst);
+    return;
+  }
   final s = AppScope.of(context);
   final st = MiniStats(s.data);
   final r = st.record(game, score: score, right: right, total: total, title: title);
@@ -751,7 +763,7 @@ class QuestionGame extends StatefulWidget {
 }
 
 class _QuestionGameState extends State<QuestionGame> {
-  final r = math.Random();
+  final r = mpRng();
   MiniQ? q;
   int round = 0, right = 0, lives = 2, picked = -1, timeLeft = 60;
   bool over = false;
@@ -1069,7 +1081,7 @@ class CalloutRush extends StatefulWidget {
 }
 
 class _CalloutRushState extends State<CalloutRush> {
-  final r = math.Random();
+  final r = mpRng();
   MapInfo? map;
   Callout? target;
   Offset? tap, hover;
@@ -1263,7 +1275,7 @@ class BountyHunter extends StatefulWidget {
 }
 
 class _BountyHunterState extends State<BountyHunter> {
-  final r = math.Random();
+  final r = mpRng();
   Item? it;
   double guess = 1775;
   bool shown = false, over = false;
@@ -1385,7 +1397,7 @@ class PriceLadder extends StatefulWidget {
 }
 
 class _PriceLadderState extends State<PriceLadder> {
-  final r = math.Random();
+  final r = mpRng();
   List<Item> set = [];
   final List<Item> order = [];
   int round = 0, score = 0;
@@ -1521,7 +1533,7 @@ class BuddyMatch extends StatefulWidget {
 }
 
 class _BuddyMatchState extends State<BuddyMatch> {
-  final r = math.Random();
+  final r = mpRng();
   List<Item> cards = [];
   final Set<int> open = {}, found = {};
   int flips = 0;

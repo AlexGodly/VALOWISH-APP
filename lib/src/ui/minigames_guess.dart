@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/discover_data.dart';
+import '../data/multiplayer.dart' show mpRng;
 import 'minigames_screen.dart' show MiniQ, MiniOpt, showRunResult, gamePad, confirmLeaveRun;
 import 'net_image.dart';
 import 'pack_rip.dart' show sfxPlay;
@@ -175,7 +176,7 @@ class AgentWordle extends StatefulWidget {
 
 class _AgentWordleState extends State<AgentWordle> {
   static const tries = 6;
-  final r = math.Random();
+  final r = mpRng();
   AgentInfo? secret;
   final List<AgentInfo> guesses = [];
   String q = '';
@@ -323,7 +324,7 @@ class AbilityTiles extends StatefulWidget {
 
 class _AbilityTilesState extends State<AbilityTiles> {
   static const rounds = 5;
-  final r = math.Random();
+  final r = mpRng();
   int round = 0, score = 0, right = 0;
   AgentInfo? agent;
   Ability? ability;
@@ -482,7 +483,7 @@ class SpikeTimer extends StatefulWidget {
 
 class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateMixin {
   static const tries = 5;
-  final r = math.Random();
+  final r = mpRng();
   late final Ticker ticker = createTicker((_) => setState(() {}));
   final sw = Stopwatch();
   int target = 0, attempt = 0, score = 0;
@@ -625,7 +626,7 @@ class _Target {
 
 class _ShootingRangeState extends State<ShootingRange> with SingleTickerProviderStateMixin {
   static const seconds = 30, life = 1400;
-  final r = math.Random();
+  final r = mpRng();
   late final Ticker ticker = createTicker(_tick);
   final sw = Stopwatch();
   final List<_Target> targets = [];
