@@ -284,6 +284,8 @@ class CosmeticCard extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.all(tiny ? 6 : 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // 18.0.1: small cards still show their badges (the Priority rank).
+                if (tiny && badges.isNotEmpty) Wrap(spacing: 2, runSpacing: 2, children: badges),
                 if (!tiny)
                   Row(children: [
                     Flexible(child: EditionChip(item, size: small ? 9 : 10, iconOnly: box.maxWidth < 130)),
@@ -335,8 +337,9 @@ class CosmeticCard extends StatelessWidget {
 
 /// One cosmetic as a compact row; swipe right to wishlist, left to mark owned.
 class CosmeticRow extends StatelessWidget {
-  const CosmeticRow({super.key, required this.item, this.onTap, this.onLongPress, this.trailing});
+  const CosmeticRow({super.key, required this.item, this.onTap, this.onLongPress, this.trailing, this.badges = const []});
   final Item item;
+  final List<Widget> badges;
   final VoidCallback? onTap, onLongPress;
   final Widget? trailing;
   @override
@@ -371,6 +374,7 @@ class CosmeticRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(color: VColors.panel, border: Border(left: BorderSide(color: c, width: 3), bottom: const BorderSide(color: VColors.line))),
           child: Row(children: [
+            if (badges.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [for (final b in badges) Padding(padding: const EdgeInsets.only(bottom: 2), child: b)])),
             SizedBox(width: wide ? 130 : 84, child: Art(item, height: wide ? 52 : 34)),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -836,7 +840,7 @@ List<Widget> browserSlivers(BuildContext context, {required List<Item> items, re
       return [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(0, padding.top, 0, padding.bottom),
-          sliver: SliverList.builder(itemCount: items.length, itemBuilder: (c, i) => pick(items[i], CosmeticRow(item: items[i], onTap: () => onTap(items[i]), onLongPress: () => hold(items[i])))),
+          sliver: SliverList.builder(itemCount: items.length, itemBuilder: (c, i) => pick(items[i], CosmeticRow(item: items[i], onTap: () => onTap(items[i]), onLongPress: () => hold(items[i]), badges: badges?.call(items[i]) ?? const []))),
         ),
       ];
     case ViewMode.large:
