@@ -36,6 +36,7 @@ import 'theme.dart';
 import 'wishcoin.dart';
 import 'widgets.dart';
 import 'streak_alert_switches.dart';
+import 'market_more.dart' show CardValueLine;
 
 void ensureCardData(AppScope s) {
   for (final g in CardBook(s.data).activeGames) {
@@ -716,7 +717,7 @@ class _CardViewerState extends State<CardViewer> {
             final count = mine ? book.count(it.id) : (widget.counts![it.id] ?? 0);
             final got = mine ? DateTime.tryParse(book.firstGot(it.id))?.toLocal() : null;
             final tcg = it.kind.startsWith('tcg:');
-            final price = cardPrice(s.data, it), sell = sellPrice(s.data, it);
+            final sell = sellPrice(s.data, it);
             final info = tcg
                 ? [tcgGame(tcgGameOf(it.id))?.name ?? '', it.theme, cardRarity(it), if (it.weapon.isNotEmpty) '#${it.weapon}']
                 : [cardRarity(it), if (it.weapon.isNotEmpty) it.weapon];
@@ -732,7 +733,8 @@ class _CardViewerState extends State<CardViewer> {
                   const SizedBox(height: 2),
                   Text(info.where((x) => x.isNotEmpty).join(' · '), textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted)),
                   const SizedBox(height: 10),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Store price ', style: VText.b(13, color: VColors.muted)), CoinAmount(price, size: 15)]),
+                  // 26.0: today's value moves; the trend and last 14 days.
+                  CardValueLine(item: it),
                   // 17.0: what players paid for it lately.
                   FutureBuilder<Map<String, int>>(
                     future: marketValues([it.id]),
@@ -1730,8 +1732,7 @@ class _EarnCoinsState extends State<EarnCoins> {
         ],
       ),
       const SizedBox(height: 12),
-      const StreakAlertSwitches(),
-      const SizedBox(height: 12),
+
       Panel(
         accent: VColors.gold,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1784,6 +1785,7 @@ class _EarnCoinsState extends State<EarnCoins> {
             );
           }),
           const SizedBox(height: 10),
+          _RestoreStreak(book: book, kind: 'checkIn', color: VColors.gold, onDone: () => setState(() {})),
           FilledButton(
             onPressed: ci.claimed ? null : () => toast(context, 'Day ${ci.day}: +${coins(book.claimCheckIn())}'),
             child: Text(ci.claimed ? 'CHECKED IN TODAY' : 'CHECK IN FOR ${fmt(ci.reward)}'),
@@ -1847,18 +1849,42 @@ class _EarnCoinsState extends State<EarnCoins> {
       Text('XP: VALORANT matches and weekly missions give the same XP as in the game, daily checkpoints 2,000, check-ins 2,000+, store checks 1,000, the weekly theme 10,000, app use 500, and minigames as before. XP has no limits: matches past the daily cap, app use keep giving XP.', style: VText.b(12, color: VColors.gold)),
       const SizedBox(height: 6),
       for (final (i, t, sub) in [
-        (Icons.videogame_asset_outlined, 'Minigames', '25 WishCoins a run plus 12 per point, +75 for a new best. Every run pays (the Daily five pays once a day).'),
-        (Icons.shopping_bag_outlined, 'Buying in VALORANT', '20,000 WishCoins for every purchase you make in the game that VALOWISH records on your Riot account (skins, bundles, the battle pass, accessories). Purchases you log by hand don\'t count.'),
-        (Icons.today, 'Daily five', 'Five questions a day: WishCoins for every right answer'),
-        (Icons.emoji_events_outlined, 'Play this week', 'Finish the weekly theme World Cup for ${wishCoins(kWeeklyReward)}'),
-        (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}'),
-        (Icons.quiz_outlined, 'Quiz Show', 'WishCoins for every answer you get without too many hints'),
-        (Icons.sell_outlined, 'Sell duplicates', '10% of a card\'s price for each extra copy'),
-        (Icons.phone_android, 'Using VALOWISH', '${MiniStats.kUsageCoins} WishCoins every 5 minutes, up to ${MiniStats.kUsageCap} a day · ${st.usageToday()} today'),
+        (Icons.sports_esports, 'VALORANT matches', 'The biggest earner, with no caps: Premier ${fmt(CardBook.kModeCoins['premier']!)}, Competitive ${fmt(CardBook.kModeCoins['competitive']!)}, Unrated ${fmt(CardBook.kModeCoins['unrated']!)}, Swiftplay ${fmt(CardBook.kModeCoins['swiftplay']!)}, other modes 1,000 to 1,500, plus wins, streaks, kills, assists, rounds, plants, the first win of the day (${fmt(CardBook.kFirstWinCoins)}), the match XP, and your rank, party and account level multipliers.'),
+        (Icons.local_fire_department, 'Daily play streak', 'Play one VALORANT game a day: ${fmt(CardBook.playReward(1))} on day 1 up to ${fmt(CardBook.playReward(14))} on day 14, and up to ×${MiniStats.kPlayStreakMax.toStringAsFixed(0)} on everything you earn.'),
+        (Icons.event_available, 'Daily check-in', 'Open the app every day: ${fmt(CardBook.checkInReward(1))} on day 1 up to ${fmt(CardBook.checkInReward(14))} on day 14, and up to ×${MiniStats.kStreakMaxMult.toStringAsFixed(0)} on everything you earn.'),
+        (Icons.shopping_bag_outlined, 'Buying in VALORANT', '${fmt(CardBook.kGamePurchaseCoins)} WishCoins for every purchase you make in the game that VALOWISH records on your Riot account. Purchases you log by hand don\'t count.'),
+        (Icons.flag_outlined, 'Missions and battle pass', 'Weekly missions ${fmt(CardBook.kMissionCoins)} each, daily checkpoints ${fmt(CardBook.kCheckpointCoins)} plus ${CardBook.kCheckpointPartCoins} a part, battle pass tiers, epilogue tiers ${fmt(CardBook.kEpilogueTierCoins)}, ${fmt(CardBook.kPageDoneCoins)} for each finished page, and a big bonus for finishing the pass.'),
+        (Icons.videogame_asset_outlined, 'Minigames', '25 WishCoins a run plus 12 per point, +75 for a new best, multiplied by your streaks.'),
+        (Icons.today, 'Daily five', 'Five questions a day: WishCoins for every right answer.'),
+        (Icons.emoji_events_outlined, 'Play this week', 'Finish the weekly theme World Cup for ${wishCoins(kWeeklyReward)} and 10,000 XP.'),
+        (Icons.casino_outlined, 'Wheel and Reel', 'A free spin on each every day: WishCoins, free spins, Luck tokens or the Pirate token (and sometimes nothing).'),
+        (Icons.storefront, 'Player market', 'Sell your cards to other players at your own price, and buy deals to sell on. Values move every day.'),
+        (Icons.collections_bookmark_outlined, 'Collection milestones', 'WishCoins every time your collection reaches a milestone.'),
+        (Icons.redeem, 'Gift codes', 'Codes from admins can hold WishCoins, XP, cards, pictures and tokens.'),
+        (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}.'),
+        (Icons.quiz_outlined, 'Quiz Show', 'WishCoins for every answer you get without too many hints.'),
+        (Icons.store_outlined, 'Store checks', 'A few WishCoins each day you check your Daily Store, Night Market and accessories.'),
+        (Icons.phone_android, 'Using VALOWISH', '${MiniStats.kUsageCoins} WishCoins every 5 minutes, up to ${MiniStats.kUsageCap} a day · ${st.usageToday()} today.'),
       ])
         ListTile(contentPadding: EdgeInsets.zero, leading: Icon(i, color: VColors.gold), title: Text(t, style: VText.b(14, weight: FontWeight.w800)), subtitle: Text(sub)),
       const SizedBox(height: 8),
       Text('All time: earned ${coins(st.earned)} · spent ${coins(st.spent)}', style: VText.m(9)),
+      const SizedBox(height: 12),
+      // 26.0: streak reminders, folded away at the bottom.
+      Panel(
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: const ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            leading: Icon(Icons.notifications_active_outlined, color: VColors.amber),
+            title: Text('Streak reminders', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('Evening reminders before a streak resets', style: TextStyle(fontSize: 11, color: VColors.muted)),
+            children: [StreakAlertSwitches(panel: false)],
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
       const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 11),
     ]);
   }
@@ -2064,6 +2090,7 @@ class _PlayStreakPanel extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 10),
+        _RestoreStreak(book: book, kind: 'playStreak', color: VColors.red, onDone: onClaim),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: VColors.red),
           onPressed: !p.played || p.claimed
@@ -2159,4 +2186,47 @@ class _ShopTabs extends StatelessWidget {
         decoration: BoxDecoration(color: on ? Colors.white : VColors.green, borderRadius: BorderRadius.circular(3)),
         child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: on ? VColors.red : Colors.black)),
       );
+}
+
+
+/// 26.0: buy a broken streak back, day by day. Priced so that starting over is
+/// usually the better deal.
+class _RestoreStreak extends StatelessWidget {
+  const _RestoreStreak({required this.book, required this.kind, required this.color, required this.onDone});
+  final CardBook book;
+  final String kind;
+  final Color color;
+  final VoidCallback onDone;
+  @override
+  Widget build(BuildContext context) {
+    final r = book.restoreInfo(kind);
+    if (r == null) return const SizedBox();
+    final name = kind == 'playStreak' ? 'play streak' : 'check-in streak';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(foregroundColor: color, side: BorderSide(color: color.withValues(alpha: 0.6)), padding: const EdgeInsets.symmetric(vertical: 12)),
+        icon: const Icon(Icons.history, size: 18),
+        label: Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: Text('BUY BACK YOUR ${r.streak}-DAY STREAK  ', overflow: TextOverflow.ellipsis)), CoinAmount(r.cost, size: 12)]),
+        onPressed: () async {
+          final ok = await confirm(
+            context,
+            title: 'BUY BACK YOUR STREAK?',
+            message: 'You missed ${r.missed} day${r.missed == 1 ? '' : 's'} of your ${r.streak}-day $name. Bringing it back costs ${fmt(r.cost)} WishCoins (${fmt(r.cost ~/ r.missed)} for each missed day). Starting over is almost always the better deal.',
+            ok: 'PAY ${fmt(r.cost)}',
+            danger: true,
+          );
+          if (!ok || !context.mounted) return;
+          if (book.coins < r.cost) {
+            toast(context, 'You need ${coins(r.cost - book.coins)} more.');
+            return;
+          }
+          if (book.restoreStreak(kind)) {
+            toast(context, 'Your ${r.streak}-day $name is back');
+            onDone();
+          }
+        },
+      ),
+    );
+  }
 }

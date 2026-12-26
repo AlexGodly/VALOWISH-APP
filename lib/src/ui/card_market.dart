@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart' show kWebsiteUrl;
 import '../data/card_book.dart';
+import '../data/card_economy.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/store_prefs.dart';
@@ -19,6 +20,7 @@ import '../data/perf.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart';
 import 'collectors.dart' show CollectorProfile;
+import 'market_more.dart';
 import 'minigames_screen.dart' show MinigamesOff;
 import 'reveal_card.dart' show RevealCard;
 import 'theme.dart';
@@ -925,7 +927,8 @@ class MarketTab extends StatefulWidget {
 
 class _MarketTabState extends State<MarketTab> {
   final ctl = TextEditingController();
-  String kind = '', sort = 'new', view = 'market', mineSort = 'new';
+  String kind = '', sort = 'new', view = 'discover', mineSort = 'new';
+  int cap = 100;
   Set<String> kinds = {};
   RangeValues price = const RangeValues(0, 1000000);
   int page = 0;
@@ -940,6 +943,7 @@ class _MarketTabState extends State<MarketTab> {
       if (!mounted) return;
       final s = AppScope.of(context);
       takeDeliveries(context, s);
+      CardEconomy.instance.load();
       _search();
       _loadMine(s);
     });
@@ -975,7 +979,13 @@ class _MarketTabState extends State<MarketTab> {
     if (!marketReady(s)) return;
     try {
       final r = await marketOf(s.cloud.username);
-      if (mounted) setState(() => mine = r);
+      final c = await marketCap();
+      if (mounted) {
+        setState(() {
+          mine = r;
+          cap = c;
+        });
+      }
     } catch (_) {}
   }
 
@@ -1146,7 +1156,7 @@ class _MarketTabState extends State<MarketTab> {
     final total = l.fold<int>(0, (a, x) => a + pr(x));
     return [
       Row(children: [
-        Expanded(child: _sectionTitle('YOUR LISTINGS', '${l.length} of 100 · worth ${fmt(total)} · take one back any time before it sells')),
+        Expanded(child: _sectionTitle('YOUR LISTINGS', '${l.length} of ${fmt(cap)} · worth ${fmt(total)} · take one back any time before it sells')),
         PopupMenuButton<String>(
           tooltip: 'Sort',
           icon: const Icon(Icons.sort),
@@ -1161,7 +1171,18 @@ class _MarketTabState extends State<MarketTab> {
         ),
         _sizeMenu(),
       ]),
-      Align(alignment: Alignment.centerLeft, child: FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed))),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed)),
+        // 26.0: 100 more listing slots for 10,000.
+        OutlinedButton.icon(
+          icon: const Icon(Icons.add_box_outlined, size: 18),
+          label: Row(mainAxisSize: MainAxisSize.min, children: [const Text('+100 SLOTS  '), CoinAmount(kSlotPrice, size: 12)]),
+          onPressed: () async {
+            final n = await buyListingSlots(context, s, cap);
+            if (n != null && mounted) setState(() => cap = n);
+          },
+        ),
+      ]),
       const SizedBox(height: 10),
       if (mine == null)
         const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
@@ -1192,7 +1213,7 @@ class _MarketTabState extends State<MarketTab> {
                 color: const Color(0xFF4FB8E8),
                 stats: [
                   ('YOUR WISHCOINS', fmt(book.coins)),
-                  if (mine != null) ('YOUR LISTINGS', '${mine!.length} / 100'),
+                  if (mine != null) ('YOUR LISTINGS', '${mine!.length} / ${fmt(cap)}'),
                   if (r != null && view == 'market') ('ON THIS PAGE', '${r.length}'),
                 ],
               ),
@@ -1202,13 +1223,29 @@ class _MarketTabState extends State<MarketTab> {
               else ...[
                 // 18.0.1: Market (other players), Your listings and Trades.
                 CutTabs(
-                  tabs: [('market', 'MARKET'), ('mine', 'YOUR LISTINGS${mine == null ? '' : ' · ${mine!.length}'}'), ('trades', 'TRADES')],
-                  icons: const {'market': Icons.storefront, 'mine': Icons.sell_outlined, 'trades': Icons.swap_horiz},
+                  tabs: [('discover', 'DISCOVER'), ('market', 'BROWSE'), ('top', 'TOP TRADERS'), ('economy', 'ECONOMY'), ('mine', 'YOUR LISTINGS${mine == null ? '' : ' · ${mine!.length}'}'), ('trades', 'TRADES')],
+                  icons: const {'discover': Icons.explore_outlined, 'market': Icons.storefront, 'top': Icons.emoji_events_outlined, 'economy': Icons.query_stats, 'mine': Icons.sell_outlined, 'trades': Icons.swap_horiz},
                   value: view,
                   onChanged: (v) => setState(() => view = v),
                 ),
                 const SizedBox(height: 10),
-                if (view == 'trades')
+                if (view == 'discover')
+                  MarketDiscover(
+                    changed: _changed,
+                    onBrowse: (q, k, so) => setState(() {
+                      ctl.text = q;
+                      kinds = {...k};
+                      sort = so;
+                      page = 0;
+                      view = 'market';
+                      _search();
+                    }),
+                  )
+                else if (view == 'top')
+                  const MarketTop()
+                else if (view == 'economy')
+                  const MarketEconomy()
+                else if (view == 'trades')
                   const TradesPanel()
                 else if (view == 'mine')
                   ..._mineView(context, s)
