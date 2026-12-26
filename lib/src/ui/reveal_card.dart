@@ -170,14 +170,16 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
         final glow = cardTheme(widget.item, night: widget.night, hideTier: tier == null);
         final q = widget.queue;
         final waiting = p.on('reveal.oneByOne') && q != null && q.takeWhile((k) => k != widget.cardKey).any((k) => !p.isRevealed(widget.scope, k));
-        if (waiting) return IgnorePointer(child: _back(glow, tier?.name ?? '', locked: true));
+        if (waiting) return IgnorePointer(child: _sized(_back(glow, tier?.name ?? '', locked: true)));
         if (p.revealMode(widget.night ? 'night' : 'daily') == 'scratch' && !_c.isAnimating) {
           return _Scratch(color: glow, night: widget.night, tier: _tier, onDone: () {
             RevealSfx.instance.play(_burst);
             p.reveal(widget.scope, [widget.cardKey]);
           }, child: widget.child);
         }
-        final idleBack = _back(glow, tier?.name ?? '');
+        // 18.0: the face-down card takes exactly the size of the card it hides,
+        // so nothing jumps when it turns over.
+        final idleBack = _sized(_back(glow, tier?.name ?? ''));
         return AnimatedBuilder(
           animation: _c,
           builder: (context, _) {
@@ -209,7 +211,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
                           // A sweep of light across the new card.
                           Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ShinePainter(seg(0.66, 0.95), Colors.white)))),
                         ])
-                      : _back(glow, tier?.name ?? '', charge: seg(0, 0.28)),
+                      : _sized(_back(glow, tier?.name ?? '', charge: seg(0, 0.28))),
                 ),
               ),
             );
@@ -223,6 +225,12 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
       },
     );
   }
+
+  /// The back drawn over an invisible copy of the front, so both are one size.
+  Widget _sized(Widget back) => Stack(children: [
+        Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: IgnorePointer(child: widget.child)),
+        Positioned.fill(child: back),
+      ]);
 
   /// Tilts toward the mouse and presses down on touch (only the transform
   /// follows the mouse; the card itself isn't rebuilt).

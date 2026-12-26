@@ -3,6 +3,7 @@
 // Custom" sheet a skin page opens: a list, a loadout, a gear preset or a
 // buying plan.
 import 'package:flutter/material.dart';
+import 'share_links.dart' show shareListLink;
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
@@ -119,6 +120,7 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
         child: Scaffold(
           backgroundColor: VColors.bg,
           appBar: AppBar(title: Text('${cur['name']}'.toUpperCase()), actions: [
+            IconButton(tooltip: 'Share a link to this list', icon: const Icon(Icons.link), onPressed: () => shareListLink(context, kind: 'list', ref: '${cur['id']}', name: '${cur['name']}')),
             PopupMenuButton<String>(
               onSelected: (v) async {
                 if (v == 'rename') {

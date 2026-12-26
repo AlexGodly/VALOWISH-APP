@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/perf.dart';
+import 'admin_screen.dart' show AdminState, AdminSettings;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -528,6 +529,15 @@ class SettingsScreen extends StatelessWidget {
               ]),
             ]),
             page([
+              // 18.0: only admins see this (one check per session, signed-in users only).
+              ListenableBuilder(
+                listenable: AdminState.instance,
+                builder: (context, _) {
+                  AdminState.instance.check(AppScope.of(context));
+                  if (!AdminState.instance.isAdmin) return const SizedBox.shrink();
+                  return const SettingsSection(id: 'admin', title: 'ADMIN', icon: Icons.admin_panel_settings_outlined, initiallyOpen: true, children: [Panel(child: AdminSettings())]);
+                },
+              ),
               SettingsSection(id: 'performance', title: 'PERFORMANCE', icon: Icons.speed, initiallyOpen: true, children: [
                 ListenableBuilder(
                   listenable: StorePrefs.instance,

@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_VERSION: 17.0.0.95
-  TAG: valowish-app-v17.0.0.95
+  APP_VERSION: 18.0.0.96
+  TAG: valowish-app-v18.0.0.96
 
 jobs:
   guard:
@@ -38,7 +38,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      app_version: 17.0.0.95
+      app_version: 18.0.0.96
       only: android,windows,linux,web
 
   build_apple:
@@ -46,7 +46,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      app_version: 17.0.0.95
+      app_version: 18.0.0.96
       only: ios,macos
 
   release:

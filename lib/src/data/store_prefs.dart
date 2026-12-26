@@ -118,6 +118,7 @@ class StorePrefs extends ChangeNotifier {
     'minigames.reveal': false,
     'prio.daily': false,
     'rank.cache': '',
+    'admin.on': true,
     'perf.mode': 'auto',
   };
 

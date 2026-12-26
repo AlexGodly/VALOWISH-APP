@@ -301,7 +301,8 @@ List<({String id, int stock})> tcgDropItems([DateTime? at]) => [
 DateTime _dayDate(String k) => DateTime.parse('${k}T00:00:00Z');
 
 const kMilestones = [10, 25, 50, 100, 150, 250, 400, 600, 800, 1000, 1500, 2000, 3000];
-int milestoneReward(int n) => n * 5;
+/// 18.0: milestones pay ten times more.
+int milestoneReward(int n) => n * 50;
 
 /// Packs: what's inside and how much they cost.
 class CardPack {
@@ -998,6 +999,17 @@ class CardBook {
     if (n == 0) return (coins: 0, bonus: 0, streak: winStreak);
     stats.bump('valorant', n);
     final m = raw;
+    // 18.0: the play streak: days in a row with at least one match.
+    final ps = Map<String, dynamic>.from(asMap(m['playStreak']));
+    final days = {for (final f in found) if (ids.contains(f.id)) dayKey(DateTime.fromMillisecondsSinceEpoch(f.start, isUtc: true))}.toList()..sort();
+    for (final day in days) {
+      final last = '${ps['day'] ?? ''}';
+      if (day.compareTo(last) <= 0) continue;
+      final y = dayKey(DateTime.parse('${day}T00:00:00Z').subtract(const Duration(days: 1)));
+      ps['n'] = last == y ? ((ps['n'] as num?)?.toInt() ?? 0) + 1 : 1;
+      ps['day'] = day;
+    }
+    m['playStreak'] = ps;
     m['matches'] = [...ids, ...claimedMatches].take(300).toList();
     m['winStreak'] = streak;
     m['firstWin'] = firstWin;
@@ -1111,11 +1123,15 @@ class CardBook {
   /// The first time a pass is seen it only remembers where you are.
   ({int coins, int n}) payPass(Map<String, (int, ContractDef?)> levels) {
     final seen = Map<String, dynamic>.from(asMap(raw['passLevels']));
+    // 18.0: tiers reached before VALOWISH saw the pass pay too (once): the
+    // first time a pass is seen, and once for passes seen before 18.0.
+    final back = raw['passBack18'] != true;
     var tiers = 0, c = 0, pages = 0, done = 0;
     levels.forEach((k, v) {
-      final before = (seen[k] as num?)?.toInt();
+      final known = (seen[k] as num?)?.toInt();
+      final before = known == null || back ? 0 : known;
       final def = v.$2;
-      if (before != null && v.$1 > before) {
+      if (v.$1 > before) {
         for (var t = before + 1; t <= v.$1; t++) {
           tiers++;
           c += tierCoins(def, t);
@@ -1130,10 +1146,11 @@ class CardBook {
           }
         }
       }
-      if (before == null || v.$1 > before) seen[k] = v.$1;
+      if (known == null || v.$1 > known) seen[k] = v.$1;
     });
     final m = raw;
     m['passLevels'] = seen;
+    if (levels.isNotEmpty) m['passBack18'] = true;
     _put(m);
     if (tiers == 0) return (coins: 0, n: 0);
     stats.earn(c, '$tiers battle pass tier${tiers == 1 ? '' : 's'}${pages > 0 ? ', $pages page${pages == 1 ? '' : 's'} finished' : ''}${done > 0 ? ', pass completed!' : ''}');
@@ -1161,14 +1178,18 @@ class CardBook {
   static const kRiotLevelCoins = 20;
   ({int coins, int n}) payRiotLevels(Map<String, int> levels) {
     final seen = Map<String, dynamic>.from(asMap(raw['riotLevels']));
+    // 18.0: levels you had before VALOWISH pay too (once).
+    final back = raw['levelBack18'] != true;
     var n = 0;
     levels.forEach((k, v) {
-      final before = (seen[k] as num?)?.toInt();
-      if (before != null && v > before) n += v - before;
-      if (before == null || v > before) seen[k] = v;
+      final known = (seen[k] as num?)?.toInt();
+      final before = known == null || back ? 0 : known;
+      if (v > before) n += v - before;
+      if (known == null || v > known) seen[k] = v;
     });
     final m = raw;
     m['riotLevels'] = seen;
+    if (levels.isNotEmpty) m['levelBack18'] = true;
     _put(m);
     if (n == 0) return (coins: 0, n: 0);
     stats.earn(n * kRiotLevelCoins, '$n Riot account level${n == 1 ? '' : 's'}');

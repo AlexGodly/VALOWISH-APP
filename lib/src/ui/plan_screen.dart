@@ -450,6 +450,9 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
   bool coveredOnly = true;
   /// Off: only your Priority list. On: the rest of your Wishlist after it.
   bool withWishlist = false;
+  // 18.0: filters (several weapons and editions at once); ranks stay the
+  // full plan's, with each skin's rank among its weapon too.
+  Set<String> wf = {}, ef = {};
 
   @override
   Widget build(BuildContext context) {
@@ -463,8 +466,11 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
       var covered = 0, unknown = 0;
       int rpAll = 0, rpCovered = 0;
       final rows = <Widget>[];
+      final perWeapon = <String, int>{};
       for (var i = 0; i < targets.length; i++) {
         final it = s.catalog.item(targets[i]);
+        perWeapon[it.weapon] = (perWeapon[it.weapon] ?? 0) + 1;
+        final shown = (wf.isEmpty || wf.contains(it.weapon)) && (ef.isEmpty || ef.contains(it.edition));
         final p = priceOf(d, it);
         if (p == null) unknown++;
         total += p ?? 0;
@@ -474,7 +480,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
         final rp = PriceBook.instance.rpToMax(it, have: have) ?? 0;
         rpAll += rp;
         if (ok) rpCovered += rp;
-        if (all || i < 30) rows.add(_PlanRow(rank: i + 1, item: it, price: p, ok: ok, running: running));
+        if (shown && (all || rows.length < 30)) rows.add(_PlanRow(rank: i + 1, item: it, price: p, ok: ok, running: running, weaponRank: wf.isEmpty ? null : perWeapon[it.weapon]));
       }
       final rpShown = coveredOnly ? rpCovered : rpAll;
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
@@ -537,6 +543,19 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
             label: const Text('VP TO ADD'),
           ),
         ]),
+        // 18.0: filter the plan.
+        Builder(builder: (context) {
+          final weapons = {for (final id in targets) s.catalog.item(id).weapon}.where((w) => w.isNotEmpty).toList()..sort();
+          final eds = {for (final id in targets) s.catalog.item(id).edition}.where((e) => e.isNotEmpty).toList();
+          return Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final w in weapons) FilterChip(label: Text(w), selected: wf.contains(w), onSelected: (v) => setState(() => v ? wf.add(w) : wf.remove(w))),
+            for (final e in eds) FilterChip(label: Text(e), selected: ef.contains(e), onSelected: (v) => setState(() => v ? ef.add(e) : ef.remove(e))),
+            if (wf.isNotEmpty || ef.isNotEmpty) TextButton(onPressed: () => setState(() {
+              wf = {};
+              ef = {};
+            }), child: const Text('CLEAR')),
+          ]);
+        }),
         SwitchListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
@@ -556,8 +575,9 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
 
 /// One ranked skin: full rank, full name, full edition and price, covered tick. Tap opens the skin.
 class _PlanRow extends StatelessWidget {
-  const _PlanRow({required this.rank, required this.item, required this.price, required this.ok, required this.running});
+  const _PlanRow({required this.rank, required this.item, required this.price, required this.ok, required this.running, this.weaponRank});
   final int rank;
+  final int? weaponRank;
   final Item item;
   final num? price;
   final bool ok;
@@ -570,7 +590,7 @@ class _PlanRow extends StatelessWidget {
           item: item,
           price: price == null ? 'PRICE UNKNOWN' : '${fmt(price!)} VP',
           accent: ok ? VColors.green : null,
-          extra: ok ? 'covered' : '',
+          extra: [if (weaponRank != null) '#$weaponRank ${item.weapon.toUpperCase()}', if (ok) 'covered'].join(' · '),
           onTap: () => openSkin(context, item.id),
           trailing: [
             const SizedBox(width: 6),
