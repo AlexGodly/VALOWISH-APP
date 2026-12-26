@@ -234,7 +234,8 @@ class DiscoverData extends ChangeNotifier {
 
   Future<void> ensureMaps() async {
     if (maps.isNotEmpty || !_loading.add('maps')) return;
-    final data = await _cached('maps_v3', 'maps', (d) => [
+    // 19.1.1: fresh map data, so callouts sit on the right spots.
+    final data = await _cached('maps_v4', 'maps', (d) => [
           for (final x in d.whereType<Map>())
               () {
                 final xm = _d(x['xMultiplier']), ym = _d(x['yMultiplier']), xs = _d(x['xScalarToAdd']), ys = _d(x['yScalarToAdd']);
