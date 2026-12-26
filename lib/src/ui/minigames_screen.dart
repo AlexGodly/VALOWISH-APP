@@ -16,6 +16,7 @@ import '../engine/engine.dart' show fmt;
 import 'gambling.dart' show GamblingHub;
 import 'wheel_reel.dart' show WheelReelScreen;
 import 'minigames_extra.dart';
+import 'minigames_guess.dart';
 import '../data/card_book.dart';
 import '../data/perf.dart';
 import 'admin_screen.dart' show redeemCode;
@@ -215,12 +216,21 @@ final kMiniGames = <MiniGameDef>[
   const MiniGameDef('tier', 'Tier Guess', 'Which edition is it?', Icons.diamond_outlined, VColors.red, 'Skins', make: qTierGuess),
   const MiniGameDef('fireRate', 'Fire Rate', 'Which fires faster? Keep the streak', Icons.speed, VColors.amber, 'Weapons', mode: 'streak', make: qFireRate),
   MiniGameDef('buddy', 'Buddy Match', 'Find the gun buddy pairs', Icons.style_outlined, VColors.green, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const BuddyMatch()))),
+  // 22.0: new guessing games.
+  MiniGameDef('wordle', 'Agent Wordle', 'Guess the agent from role, gender, origin and year clues', Icons.grid_view, VColors.green, 'Agents', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AgentWordle()))),
+  const MiniGameDef('emoji', 'Emoji Agent', 'Which agent do the emojis describe?', Icons.emoji_emotions_outlined, VColors.amber, 'Agents', make: qEmojiAgent),
+  const MiniGameDef('silhouette', 'Silhouette', 'Name the agent from their shadow', Icons.person_outline, VColors.violet, 'Agents', make: qSilhouette),
+  MiniGameDef('abilityTiles', 'Ability Tiles', 'Tiles lift off an ability: whose is it?', Icons.apps, VColors.red, 'Agents', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AbilityTiles()))),
+  const MiniGameDef('skinZoom', 'Skin Zoom', 'A close-up of a skin: which one?', Icons.center_focus_strong, VColors.gold, 'Skins', make: qSkinZoom),
+  const MiniGameDef('buddyName', 'Buddy Name', 'Name the gun buddy from 6 choices', Icons.label_outline, VColors.green, 'Skins', make: qBuddyName),
+  MiniGameDef('spike', 'Spike Timer', 'Defuse on the exact millisecond', Icons.flare, VColors.red, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const SpikeTimer()))),
+  MiniGameDef('range', 'Shooting Range', '30 seconds: hit every target', Icons.gps_fixed, VColors.amber, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const ShootingRange()))),
 ];
 
 MiniGameDef miniDef(String id) => kMiniGames.firstWhere((g) => g.id == id);
 
 /// Every question kind, for the Daily five (custom games left out).
-final kQuestionMakers = <MiniQ? Function(AppScope, math.Random)>[qAbilityMaster, qKitCheck, qRecon, qTierGuess, qBundleGuess, qHigherLower, qFireRate, qKitMaster];
+final kQuestionMakers = <MiniQ? Function(AppScope, math.Random)>[qAbilityMaster, qKitCheck, qRecon, qTierGuess, qBundleGuess, qHigherLower, qFireRate, qKitMaster, qSilhouette, qEmojiAgent, qSkinZoom, qBuddyName];
 
 void ensureMiniData(AppScope s) {
   DiscoverData.instance.ensureAgents();
