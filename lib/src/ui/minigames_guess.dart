@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/discover_data.dart';
+import '../data/game_content.dart' show RankTier;
 import '../data/multiplayer.dart' show mpRng;
 import 'minigames_screen.dart' show MiniQ, MiniOpt, showRunResult, gamePad, confirmLeaveRun;
 import 'net_image.dart';
@@ -781,3 +782,80 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
     );
   }
 }
+
+// ---------------------------------------------------------------- 23.0: quotes and ranks
+
+String _hideName(String text, String name) => text.replaceAll(RegExp(RegExp.escape(name), caseSensitive: false), '▇▇▇');
+
+/// Agent Bio: the agent's official description, name hidden.
+MiniQ? qAgentBio(AppScope s, math.Random r) {
+  final ags = _agents().where((a) => a.description.length > 40).toList();
+  if (ags.length < 4) return null;
+  final a = ags[r.nextInt(ags.length)];
+  final wrong = ags.where((x) => x.id != a.id).toList()..shuffle(r);
+  final (opts, i) = _pick(MiniOpt(a.name, image: a.icon, round: true), [for (final w in wrong) MiniOpt(w.name, image: w.icon, round: true)], 4, r);
+  return MiniQ(
+    title: 'Whose bio is this?',
+    prompt: Padding(padding: const EdgeInsets.all(8), child: Text('“${_hideName(a.description, a.name)}”', textAlign: TextAlign.center, style: VText.b(15, weight: FontWeight.w600).copyWith(fontStyle: FontStyle.italic, height: 1.4))),
+    options: opts,
+    answer: i,
+    grid: true,
+    explain: 'That\'s ${a.name}\'s bio.',
+  );
+}
+
+/// Ability Quote: an ability's description, its name hidden. Name the ability.
+MiniQ? qAbilityQuote(AppScope s, math.Random r) {
+  final all = [for (final a in _agents()) for (final ab in a.abilities) if (ab.description.length > 30 && ab.icon.isNotEmpty) (a, ab)];
+  if (all.length < 8) return null;
+  final (a, ab) = all[r.nextInt(all.length)];
+  final wrong = all.where((x) => x.$2.name != ab.name).toList()..shuffle(r);
+  final (opts, i) = _pick(MiniOpt('${ab.name} · ${a.name}', image: ab.icon), [for (final w in wrong) MiniOpt('${w.$2.name} · ${w.$1.name}', image: w.$2.icon)], 4, r);
+  return MiniQ(
+    title: 'Which ability does this describe?',
+    prompt: Padding(padding: const EdgeInsets.all(8), child: Text('“${_hideName(_hideName(ab.description, ab.name), a.name)}”', textAlign: TextAlign.center, style: VText.b(14, weight: FontWeight.w600).copyWith(fontStyle: FontStyle.italic, height: 1.4))),
+    options: opts,
+    answer: i,
+    explain: 'That\'s ${a.name}\'s ${ab.name}.',
+  );
+}
+
+List<RankTier> _ranks(AppScope s) {
+  final seen = <String>{};
+  return [
+    for (final t in s.content.ranks)
+      if (t.tier >= 3 && t.icon.isNotEmpty && t.name.isNotEmpty && seen.add(t.name)) t,
+  ];
+}
+
+/// Rank Badge: name the rank from its badge.
+MiniQ? qRankBadge(AppScope s, math.Random r) {
+  final l = _ranks(s);
+  if (l.length < 8) return null;
+  final t = l[r.nextInt(l.length)];
+  // Neighbouring ranks make it harder.
+  final i0 = l.indexOf(t);
+  final near = [for (var k = 0; k < l.length; k++) if (k != i0) l[k]]..sort((a, b) => (l.indexOf(a) - i0).abs().compareTo((l.indexOf(b) - i0).abs()));
+  final (opts, i) = _pick(MiniOpt(_title(t.name)), [for (final w in near.take(6).toList()..shuffle(r)) MiniOpt(_title(w.name))], 4, r);
+  return MiniQ(title: 'Which rank is this badge?', prompt: SizedBox(height: 130, child: webImage(t.icon, fit: BoxFit.contain)), options: opts, answer: i, explain: 'That\'s ${_title(t.name)}.');
+}
+
+/// Higher Rank: which badge is the higher rank? Keep the streak.
+MiniQ? qHigherRank(AppScope s, math.Random r) {
+  final l = _ranks(s);
+  if (l.length < 8) return null;
+  final a = l[r.nextInt(l.length)];
+  final others = l.where((x) => x.tier != a.tier && (x.tier - a.tier).abs() <= 6).toList();
+  if (others.isEmpty) return null;
+  final b = others[r.nextInt(others.length)];
+  return MiniQ(
+    title: 'Which rank is higher?',
+    prompt: const SizedBox.shrink(),
+    options: [MiniOpt(_title(a.name), image: a.icon), MiniOpt(_title(b.name), image: b.icon)],
+    answer: a.tier > b.tier ? 0 : 1,
+    grid: true,
+    explain: '${_title(a.tier > b.tier ? a.name : b.name)} is higher.',
+  );
+}
+
+String _title(String n) => n.split(' ').map((w) => w.isEmpty ? w : w[0] + w.substring(1).toLowerCase()).join(' ');

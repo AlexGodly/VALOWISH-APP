@@ -11,7 +11,7 @@ import 'minigames_screen.dart' show kMiniGames;
 
 /// Hub cards and sections, in the order they appear.
 const kMiniHubKeys = [
-  'section:Agents', 'section:Maps', 'section:Skins', 'section:Weapons',
+  'section:Agents', 'section:Maps', 'section:Skins', 'section:Weapons', 'section:Ranks',
   'hub:shop', 'hub:rip', 'hub:singles', 'hub:coll', 'hub:earn', 'hub:collectors', 'hub:boards',
   'hub:packages', 'hub:gamble', 'hub:wheelReel', 'hub:market', 'hub:vault', 'hub:daily', 'hub:multi',
   'gamble:tables', 'gamble:risk',

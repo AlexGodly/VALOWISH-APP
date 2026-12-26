@@ -229,13 +229,18 @@ final kMiniGames = <MiniGameDef>[
   const MiniGameDef('skinZoom', 'Skin Zoom', 'A close-up of a skin: which one?', Icons.center_focus_strong, VColors.gold, 'Skins', make: qSkinZoom),
   const MiniGameDef('buddyName', 'Buddy Name', 'Name the gun buddy from 6 choices', Icons.label_outline, VColors.green, 'Skins', make: qBuddyName),
   MiniGameDef('spike', 'Spike Timer', 'Defuse on the exact millisecond', Icons.flare, VColors.red, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const SpikeTimer()))),
+  // 23.0: in place of voice lines and rank clips.
+  const MiniGameDef('agentBio', 'Agent Bio', 'Read the bio: which agent is it?', Icons.format_quote, VColors.violet, 'Agents', make: qAgentBio),
+  const MiniGameDef('abilityQuote', 'Ability Quote', 'Read the description: which ability?', Icons.notes, VColors.amber, 'Agents', make: qAbilityQuote),
+  const MiniGameDef('rankBadge', 'Rank Badge', 'Name the rank from its badge', Icons.military_tech, VColors.gold, 'Ranks', make: qRankBadge),
+  const MiniGameDef('higherRank', 'Higher Rank', 'Which badge is higher? Keep the streak', Icons.trending_up, VColors.green, 'Ranks', mode: 'streak', make: qHigherRank),
   MiniGameDef('range', 'Shooting Range', '30 seconds: hit every target', Icons.gps_fixed, VColors.amber, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const ShootingRange()))),
 ];
 
 MiniGameDef miniDef(String id) => kMiniGames.firstWhere((g) => g.id == id);
 
 /// Every question kind, for the Daily five (custom games left out).
-final kQuestionMakers = <MiniQ? Function(AppScope, math.Random)>[qAbilityMaster, qKitCheck, qRecon, qTierGuess, qBundleGuess, qHigherLower, qFireRate, qKitMaster, qSilhouette, qEmojiAgent, qSkinZoom, qBuddyName];
+final kQuestionMakers = <MiniQ? Function(AppScope, math.Random)>[qAbilityMaster, qKitCheck, qRecon, qTierGuess, qBundleGuess, qHigherLower, qFireRate, qKitMaster, qSilhouette, qEmojiAgent, qSkinZoom, qBuddyName, qAgentBio, qAbilityQuote, qRankBadge];
 
 void ensureMiniData(AppScope s) {
   DiscoverData.instance.ensureAgents();
@@ -243,6 +248,7 @@ void ensureMiniData(AppScope s) {
   DiscoverData.instance.ensureWeapons();
   s.catalog.ensure('skins');
   s.catalog.ensure('buddies');
+  s.content.ensureRanks();
 }
 
 // ---------------------------------------------------------------- hub
@@ -510,6 +516,7 @@ class MinigamesScreen extends StatelessWidget {
         section('Maps', 'Callouts and spots', uniqueColor('section:Maps')),
         section('Skins', 'Prices, editions and collections', uniqueColor('section:Skins')),
         section('Weapons', 'Stats and gun buddies', uniqueColor('section:Weapons')),
+        section('Ranks', 'Badges and the ladder', uniqueColor('section:Ranks')),
         Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('MORE TO PLAY', style: VText.d(22, weight: FontWeight.w900))),
         rows([
           _ExtraTile(Icons.quiz_outlined, 'Quiz Show', 'Type the answer from clues', VColors.violet, () => _push(context, const QuizShow())),
