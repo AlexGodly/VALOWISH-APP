@@ -68,7 +68,8 @@ class MiniStats {
     return g['paidDay'] == today() ? (g['paidN'] as num?)?.toInt() ?? 0 : 0;
   }
 
-  int paidLeft(String id) => math.max(0, capFor(id) - paidToday(id));
+  // 18.0.1: no cap on minigame coins (the Daily five stays once a day: it's the same puzzle).
+  int paidLeft(String id) => id == 'daily' ? math.max(0, 1 - paidToday(id)) : 999;
 
   String? buyBoost() {
     if (boostsBoughtToday >= kBoostsPerDay) return 'You can buy $kBoostsPerDay extra minigame caps a day. More tomorrow.';
@@ -92,7 +93,7 @@ class MiniStats {
     final gainXp = (10 + score * 4) * 100;
     // 14.1: coins buy collectible cards, so runs pay more.
     // 18.0: minigames pay more.
-    var gainCoins = cd ? 0 : (25 + score * 12 + (isBest ? 75 : 0)).clamp(0, 300).toInt();
+    var gainCoins = cd ? 0 : (25 + score * 12 + (isBest ? 75 : 0)).toInt();
     final oldLevel = level;
     final newLevel = levelFor(xp + gainXp);
     final levelBonus = newLevel > oldLevel ? levelReward(newLevel) : 0;

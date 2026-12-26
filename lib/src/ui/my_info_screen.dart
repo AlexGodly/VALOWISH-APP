@@ -257,7 +257,7 @@ class _ProfileCard extends StatelessWidget {
                 width: 74,
                 height: 74,
                 decoration: BoxDecoration(border: Border.all(color: color, width: 2), color: VColors.panel),
-                child: picUrl.isEmpty ? const Icon(Icons.person, size: 40, color: VColors.muted) : webImage(picUrl, fit: BoxFit.cover),
+                child: picUrl.isEmpty ? Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/branding/valowish-mark-256.png')) : webImage(picUrl, fit: BoxFit.cover),
               ),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
