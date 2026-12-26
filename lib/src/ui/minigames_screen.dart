@@ -394,8 +394,8 @@ class MinigamesScreen extends StatelessWidget {
           () => _push(context, const CardShopScreen(tab: 'collection')));
       final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', const Color(0xFF4FB8E8), () => _push(context, const CollectorsScreen()));
       final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', VColors.green, () => showLeaderboards(context));
-      final pk = activePackages();
-      final packages = bigCard(Icons.redeem, pk.isEmpty ? 'NEXT IN ${daysToNextPackage()} DAYS' : 'ON NOW · ${pk.length} SPIN${pk.length == 1 ? '' : 'S'}', 'SPIN', pk.isEmpty ? '2 spins of 20 items every week' : 'Spin 1, or 5 for the price of 3', VColors.violet,
+      // 19.0.2: Spin: 6 collections of 50 cards every week.
+      final packages = bigCard(Icons.redeem, 'NEW EVERY MONDAY', 'SPIN', '6 collections of 50 cards: spin 1, or 5 for the price of 3', VColors.violet,
           () => _push(context, const CardShopScreen(tab: 'packages')));
       // 19.0: monthly Packs and Singles.
       final rip = bigCard(Icons.inventory_2, 'NEW EVERY MONTH', 'PACKS', '10 packs of 100 cards: tear one open for 10 cards', VColors.red, () => _push(context, const CardShopScreen(tab: 'rip')));
