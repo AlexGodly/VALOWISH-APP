@@ -24,3 +24,9 @@
 - **Crates**: the crate shakes while its sound builds and the lid bursts open right on the hit (a long build-up for epic crates). Each item lifts, shakes and glows in its rarity colour while its reveal sound builds, then flips exactly on the hit with a flash.
 - **Singles**: spins last a little longer, a tick plays as each card passes the line, and the pointer sits exactly on the line.
 - **Jackpot**: a tick plays on every hop of the highlight, so the sound matches the movement with no delay.
+
+## Limited packs
+- Each Limited pack now opens 5 times a month (was 10), and they cost about three times as much (weapon 3,600, combo 4,500, accessory 3,300, vault 10,800, card game 6,000, everything 9,000).
+- Every card game you have on now has its own Limited pack (12,000, 3 cards of that game only).
+- Good cards are extremely rare in Limited packs: Exclusive skins 1.2%, Ultra 0.3%, and the best card-game tier 0.1%.
+- The odds list now shows everything: weapon skin editions, the accessory pick, and each card-game rarity tier.

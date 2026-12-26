@@ -270,8 +270,8 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
   return out;
 }
 
-/// 19.0: the old packs are Limited packs, with 10 openings a month each.
-const kLimitedOpensPerMonth = 10;
+/// 19.0: the old packs are Limited packs; 27.1: 5 openings a month each.
+const kLimitedOpensPerMonth = 5;
 
 extension MonthlyBook on CardBook {
   int limitedOpened(String packId) => ((rawMap('limitedOpens')[monthKey()] as Map?)?[packId] as num?)?.toInt() ?? 0;

@@ -1020,26 +1020,34 @@ class _PacksTab extends StatelessWidget {
     final s = AppScope.of(context);
     final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
     final left = untilNextMonth();
+    // 27.1: the mixed packs, then one for every card game you have on.
+    final packs = [...kPacks.where((p) => p.tcg == 0 || book.tcgOn), if (book.tcgOn) for (final g in book.readyGames) tcgLimitedPack(g)];
+    final skinTotal = kLimitedSkinOdds.values.fold(0, (a, b) => a + b);
+    final tcgTotal = kLimitedTcgOdds.values.fold(0, (a, b) => a + b);
+    String pct(int v, int t) {
+      final x = v * 100 / t;
+      return x >= 1 ? '${x.toStringAsFixed(x >= 10 ? 0 : 1)}%' : '${x.toStringAsFixed(2)}%';
+    }
     return ListView(padding: pagePad(context), children: [
       PremiumHero(
         icon: Icons.inventory_2_outlined,
         title: 'LIMITED PACKS',
-        subtitle: 'Each Limited pack opens $kLimitedOpensPerMonth times a month. Packs can hold cards you already have: sell the duplicates in Collection.',
+        subtitle: 'Each Limited pack opens $kLimitedOpensPerMonth times a month, and good cards are extremely rare. Every card game has its own pack too. Packs can hold cards you already have: sell the duplicates in Collection.',
         color: VColors.amber,
         stats: [('YOUR WISHCOINS', fmt(book.coins)), ('OPENINGS RESET IN', '${left.inDays}D ${left.inHours % 24}H')],
       ),
       const SizedBox(height: 10),
       GridView.count(
-        crossAxisCount: evenCols(context, 230, kPacks.where((p) => p.tcg == 0 || book.tcgOn).length),
+        crossAxisCount: evenCols(context, 230, packs.length),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
         childAspectRatio: 0.72,
         children: [
-          for (final p in kPacks.where((p) => p.tcg == 0 || book.tcgOn))
+          for (final p in packs)
             Builder(builder: (context) {
-              final c = colors[p.id] ?? VColors.red;
+              final c = p.game.isNotEmpty ? (tcgGame(p.game) == null ? VColors.violet : Color(tcgGame(p.game)!.color)) : (colors[p.id] ?? VColors.red);
               return Material(
                 shape: cutShape(cut: 12, side: BorderSide(color: c, width: 1.6)),
                 clipBehavior: Clip.antiAlias,
@@ -1051,13 +1059,13 @@ class _PacksTab extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        for (var i = 0; i < p.skins + p.accessories; i++)
+                        for (var i = 0; i < p.skins + p.accessories + p.tcg; i++)
                           Container(
                             width: 22,
                             height: 30,
                             margin: const EdgeInsets.only(right: 3),
                             decoration: ShapeDecoration(color: c.withValues(alpha: 0.25), shape: cutShape(cut: 4, side: BorderSide(color: c))),
-                            child: Icon(i < p.skins ? Icons.local_fire_department : Icons.style, size: 13, color: c),
+                            child: Icon(i < p.skins ? Icons.local_fire_department : i < p.skins + p.accessories ? Icons.style : Icons.style_outlined, size: 13, color: c),
                           ),
                       ]),
                       const Spacer(),
@@ -1076,16 +1084,33 @@ class _PacksTab extends StatelessWidget {
       const SizedBox(height: 16),
       Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('SKIN ODDS', style: VText.m(10)),
+          Text('WEAPON SKIN ODDS', style: VText.m(10)),
           const SizedBox(height: 6),
-          for (final e in kPackOdds.entries)
+          for (final e in kLimitedSkinOdds.entries)
             Row(children: [
               SizedBox(width: 90, child: Text(e.key, style: VText.b(13, weight: FontWeight.w700))),
-              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: e.value / 34, minHeight: 6, backgroundColor: VColors.line, color: editionColor(e.key)))),
-              SizedBox(width: 44, child: Text('${e.value}%', textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
+              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: e.value / skinTotal, minHeight: 6, backgroundColor: VColors.line, color: editionColor(e.key)))),
+              SizedBox(width: 56, child: Text(pct(e.value, skinTotal), textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
             ]),
           const SizedBox(height: 6),
           const Muted('The Vault pack\'s first skin is always Premium or better.', size: 11),
+          const SizedBox(height: 14),
+          Text('ACCESSORY ODDS', style: VText.m(10)),
+          const SizedBox(height: 4),
+          Muted('Each accessory is a ${kAccessoryKinds.length}-way pick: ${kAccessoryKinds.map((k) => kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k).join(', ')}, ${pct(1000 ~/ kAccessoryKinds.length, 1000)} each.', size: 11),
+          if (book.tcgOn) ...[
+            const SizedBox(height: 14),
+            Text('CARD GAME ODDS', style: VText.m(10)),
+            const SizedBox(height: 6),
+            for (final e in kLimitedTcgOdds.entries)
+              Row(children: [
+                SizedBox(width: 90, child: Text(const {1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Very rare', 5: 'Ultra rare', 6: 'Secret'}[e.key]!, style: VText.b(13, weight: FontWeight.w700))),
+                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: e.value / tcgTotal, minHeight: 6, backgroundColor: VColors.line, color: Color(rarityColorForTcg(e.key))))),
+                SizedBox(width: 56, child: Text(pct(e.value, tcgTotal), textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
+              ]),
+            const SizedBox(height: 6),
+            const Muted('The rarest tier is the best card of the game. Each card game\'s own pack only holds that game\'s cards.', size: 11),
+          ],
         ]),
       ),
       if (book.packsOpened > 0) Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${book.packsOpened} pack${book.packsOpened == 1 ? '' : 's'} opened', size: 11)),
@@ -2249,3 +2274,7 @@ class _RestoreStreak extends StatelessWidget {
     );
   }
 }
+
+
+/// 27.1: a colour for each card game rarity tier in the odds list.
+int rarityColorForTcg(int tier) => switch (tier) { 6 => 0xFFFF3D6E, 5 => 0xFFFFC23D, 4 => 0xFFB36BFF, 3 => 0xFF3FA9FF, 2 => 0xFF2FD18B, _ => 0xFF9AA4AE };
