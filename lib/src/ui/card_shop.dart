@@ -855,15 +855,18 @@ class MinigameSettings extends StatelessWidget {
 }
 
 /// Turn other card games on or off, and pick which ones.
-Future<void> showCardGames(BuildContext context) => showModalBottomSheet<void>(
+Future<void> showCardGames(BuildContext context) {
+  var q = '';
+  return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: VColors.bg,
       builder: (c) => FractionallySizedBox(
         heightFactor: 0.88,
-        child: Live(builder: (c, s) {
+        child: StatefulBuilder(builder: (c, setQ) => Live(builder: (c, s) {
           final book = CardBook(s.data);
           final picked = book.tcgGames.toSet();
+          final ql = q.toLowerCase();
           return ListenableBuilder(
             listenable: TcgBook.instance,
             builder: (c, _) => ListView(padding: const EdgeInsets.all(16), children: [
@@ -886,10 +889,15 @@ Future<void> showCardGames(BuildContext context) => showModalBottomSheet<void>(
                 Row(children: [
                   Text('GAMES · ${picked.length} OF ${kTcgGames.length}', style: VText.m(10)),
                   const Spacer(),
+                  TextButton(onPressed: () => book.setTcg(games: [for (final g in kBaseTcgGames) g.id]), child: const Text('POPULAR 17')),
                   TextButton(onPressed: () => book.setTcg(games: [for (final g in kTcgGames) g.id]), child: const Text('ALL')),
                   TextButton(onPressed: () => book.setTcg(games: [kTcgGames.first.id]), child: const Text('ONLY ONE')),
                 ]),
+                const Muted('Each game\'s card list downloads only when you pick it, one at a time.', size: 11),
+                const SizedBox(height: 6),
+                TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search card games'), onChanged: (v) => setQ(() => q = v)),
                 for (final g in kTcgGames)
+                  if (ql.isEmpty || g.name.toLowerCase().contains(ql))
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: picked.contains(g.id),
@@ -918,9 +926,10 @@ Future<void> showCardGames(BuildContext context) => showModalBottomSheet<void>(
               ],
             ]),
           );
-        }),
+        })),
       ),
     );
+}
 
 class _NightTab extends StatelessWidget {
   const _NightTab({required this.book});
