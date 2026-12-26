@@ -317,7 +317,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
           )
         else
           ...browserSlivers(context, items: items, prefs: prefs, onTap: (it) => openSkin(context, it.id),
-              aspect: tab != 'extras' ? 1.0 : extraKind == 'playercards' ? 0.62 : extraKind == 'agents' ? 0.8 : 1.0),
+              aspect: tab != 'extras' ? 1.0 : extraKind == 'playercards' ? 0.62 : extraKind == 'agents' ? 0.8 : 1.0,
+              // 18.0: Priority keeps its ranking with filters and in every view;
+              // with a weapon filter, each skin's rank among that weapon too.
+              badges: tab != 'priority' ? null : (it) => priorityBadges(d.priority, it, s.catalog, byWeapon: prefs.weapons.isNotEmpty)),
       ]);
     });
   }
@@ -506,4 +509,19 @@ class _PriorityListState extends State<_PriorityList> {
     )),
     ]);
   }
+}
+
+/// "#3" in your priority list, and "#1 VANDAL" among that weapon's skins.
+List<Widget> priorityBadges(List<String> priority, Item it, Catalog c, {bool byWeapon = false}) {
+  final i = priority.indexOf(it.id);
+  if (i < 0) return const [];
+  final out = <Widget>[TagChip('#${i + 1}')];
+  if (byWeapon && it.weapon.isNotEmpty) {
+    var n = 0;
+    for (final id in priority.take(i + 1)) {
+      if (c.item(id).weapon == it.weapon) n++;
+    }
+    out.add(TagChip('#$n ${it.weapon.toUpperCase()}'));
+  }
+  return out;
 }
