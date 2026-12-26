@@ -44,6 +44,7 @@ import 'minigames_screen.dart' show MinigamesScreen;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'update_dialog.dart' show showUpdateWindow;
+import 'unique_colors.dart' show reshuffleColors;
 import 'welcome_screen.dart';
 import 'widgets.dart';
 
@@ -183,6 +184,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     CrashLog.instance.setScreen(_shown[i].$2);
     // 10.0: "Playing VALOWISH · In Store" on Discord.
     DiscordRpc.instance.screen = _shown[i].$2;
+    // 24.0.1: Minigames deals new colours each time you open it.
+    if (index != i && _shown[i].$2 == 'Minigames') reshuffleColors();
     setState(() {
       index = i;
       dockHidden = false;

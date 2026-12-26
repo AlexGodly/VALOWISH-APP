@@ -20,6 +20,7 @@ import 'collection_actions.dart' show pickItems, addToTierList;
 import 'cosmetics.dart';
 import 'minigames_screen.dart';
 import 'net_image.dart';
+import 'profile_picture.dart' show pictureArt;
 import 'skin_cup.dart' show CupPlayScreen, CupState, skinCups;
 import 'skin_page.dart';
 import 'theme.dart';
@@ -105,10 +106,7 @@ class _LeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    s.catalog.ensure('playercards');
-    final pfp = '${row['pfp'] ?? ''}'.toLowerCase();
-    final card = pfp.isEmpty ? null : s.catalog.item('playercards:$pfp');
-    final img = card == null ? '' : (card.small.isNotEmpty ? card.small : card.icon);
+    final img = pictureArt(s, '${row['pfp'] ?? ''}'.toLowerCase());
     final medal = rank == 1 ? VColors.gold : rank == 2 ? const Color(0xFFC9D1D9) : rank == 3 ? const Color(0xFFCD7F32) : null;
     final me = '${row['username']}' == s.cloud.username;
     return Container(

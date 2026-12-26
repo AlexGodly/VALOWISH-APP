@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart' show Item;
+import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
 import '../data/identity.dart';
 import '../data/vw_friends.dart';
 import 'net_image.dart';
@@ -25,6 +26,29 @@ String myPicture(AppScope s) {
   return '';
 }
 
+/// 24.0.1: a picture's art. Player cards are a bare uuid (as before); any
+/// other collected card (skins, buddies, sprays, card games…) is its full id.
+String pictureArt(AppScope s, String pfp) {
+  if (pfp.isEmpty) return '';
+  if (pfp.contains(':')) {
+    final kind = pfp.startsWith('tcg:') ? '' : pfp.split(':').first;
+    if (kind.isNotEmpty) s.catalog.ensure(kind);
+    if (pfp.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(pfp));
+    final it = cardItem(s.catalog, pfp);
+    return it.small.isNotEmpty ? it.small : it.icon;
+  }
+  s.catalog.ensure('playercards');
+  final it = s.catalog.item('playercards:${pfp.toLowerCase()}');
+  return it.small.isNotEmpty ? it.small : it.icon;
+}
+
+/// The name of a picture's card ('' when unknown).
+String pictureName(AppScope s, String pfp) {
+  if (pfp.isEmpty) return '';
+  final it = pfp.contains(':') ? cardItem(s.catalog, pfp) : s.catalog.item('playercards:${pfp.toLowerCase()}');
+  return it.known && it.name != 'Card' ? it.name : '';
+}
+
 void setMyPicture(AppScope s, String card) {
   if (card.isEmpty) {
     s.data.root.remove('pfp');
@@ -43,7 +67,8 @@ class MyPictureCard extends StatelessWidget {
     return Live(builder: (context, s) {
       s.catalog.ensure('playercards');
       final id = myPicture(s);
-      final card = id.isEmpty ? null : s.catalog.item('playercards:$id');
+      final card = id.isEmpty || id.contains(':') ? null : s.catalog.item('playercards:$id');
+      final art = pictureArt(s, id);
       final chosen = '${s.data.root['pfp'] ?? ''}'.isNotEmpty;
       final name = s.cloud.displayName.isNotEmpty ? s.cloud.displayName : (s.cloud.username.isNotEmpty ? '@${s.cloud.username}' : 'VALOWISH');
       return Material(
@@ -62,15 +87,15 @@ class MyPictureCard extends StatelessWidget {
                   width: 78,
                   height: 78,
                   decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2)),
-                  child: card != null && card.known && card.small.isNotEmpty
-                      ? webImage(card.small, fit: BoxFit.cover)
+                  child: art.isNotEmpty
+                      ? webImage(art, fit: BoxFit.cover)
                       : Padding(padding: const EdgeInsets.all(12), child: Image.asset('assets/branding/valowish-mark-256.png')),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(24, weight: FontWeight.w900)),
-                    Text(chosen ? 'PICTURE: ${card != null && card.known ? card.name.toUpperCase() : 'CHOSEN CARD'}' : 'PICTURE: YOUR RIOT CARD (AUTOMATIC)',
+                    Text(chosen ? 'PICTURE: ${pictureName(s, id).isNotEmpty ? pictureName(s, id).toUpperCase() : 'CHOSEN CARD'}' : 'PICTURE: YOUR RIOT CARD (AUTOMATIC)',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.muted, spacing: 1)),
                   ]),
                 ),
@@ -126,6 +151,54 @@ class _PicturePickerState extends State<PicturePicker> {
     if (!mounted) return;
     toast(context, 'Picture changed to $name.');
     Navigator.pop(context);
+  }
+
+  /// Any collected card as your picture: 500 once, then free.
+  Future<void> _pickAny(AppScope s, Item it) async {
+    final book = CardBook(s.data);
+    if (!book.pictureUnlocked(it.id)) {
+      if (book.coins < kCollectedPicture) {
+        toast(context, 'This picture costs ${wishCoins(kCollectedPicture)}. You have ${wishCoins(book.coins)}.');
+        return;
+      }
+      final ok = await confirm(context, title: 'UNLOCK THIS PICTURE?', message: '${it.name} as your VALOWISH picture for ${wishCoins(kCollectedPicture)}. It stays unlocked, so you can switch back to it for free.', ok: 'UNLOCK');
+      if (!ok || !mounted) return;
+      if (!book.unlockPicture(it.id, kCollectedPicture, it.name)) return;
+    }
+    setMyPicture(s, it.id);
+    if (!mounted) return;
+    toast(context, 'Picture changed to ${it.name}.');
+    Navigator.pop(context);
+  }
+
+  Widget _anyTile(AppScope s, Item it) {
+    final on = myPicture(s) == it.id.toLowerCase() || myPicture(s) == it.id;
+    final free = CardBook(s.data).pictureUnlocked(it.id);
+    final img = it.small.isNotEmpty ? it.small : it.icon;
+    return Tooltip(
+      message: it.name,
+      child: InkWell(
+        onTap: () => _pickAny(s, it),
+        child: Container(
+          decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: on ? VColors.red : VColors.line, width: on ? 2 : 1)),
+          child: Stack(fit: StackFit.expand, children: [
+            webImage(img, fit: it.kind == 'skins' || it.kind == 'buddies' || it.kind == 'flex' ? BoxFit.contain : BoxFit.cover),
+            if (!free)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  color: const Color(0xCC000000),
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const WishCoin(size: 11), const SizedBox(width: 3), Text(fmt(kCollectedPicture), style: VText.m(8, color: Colors.white))]),
+                ),
+              ),
+            if (on) const Positioned(right: 4, top: 4, child: Icon(Icons.check_circle, color: VColors.red, size: 18)),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _tile(AppScope s, String id, Set<String> mine, {String? label}) {
@@ -199,6 +272,15 @@ class _PicturePickerState extends State<PicturePicker> {
                 : a.name.compareTo(b.name),
             _ => a.name.compareTo(b.name),
           });
+      final collected = <Item>[
+        for (final id in CardBook(s.data).cards.keys)
+          if (!id.startsWith('playercards:') && !id.startsWith('playertitles:'))
+            () {
+              final it = cardItem(s.catalog, id);
+              return it;
+            }(),
+      ].where((it) => it.known && it.name != 'Card' && (it.small.isNotEmpty || it.icon.isNotEmpty) && words.every(it.name.toLowerCase().contains)).toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
       final w = MediaQuery.sizeOf(context).width;
       final cols = (w.clamp(0, 1100) / 96).floor().clamp(3, 11);
       return Scaffold(
@@ -210,7 +292,7 @@ class _PicturePickerState extends State<PicturePicker> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 sliver: SliverList.list(children: [
-                  const Muted('Your picture shows to your VALOWISH friends, in search, on leaderboards and on your page. Your Riot accounts\' cards are free, player cards you collected in Minigames cost 500 WishCoins, and any other card is unlocked once at its card price.', size: 12),
+                  const Muted('Your picture shows to your VALOWISH friends, in search, on leaderboards and on your page. Your Riot accounts\' cards are free, any card you collected in Minigames (every kind and card game) costs 500 WishCoins, and any other player card is unlocked once at its card price.', size: 12),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () {
@@ -230,6 +312,25 @@ class _PicturePickerState extends State<PicturePicker> {
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverGrid.count(crossAxisCount: cols, mainAxisSpacing: 6, crossAxisSpacing: 6, children: [for (final m in mine) _tile(s, m.$1, mineIds, label: m.$2)]),
+                ),
+              // 24.0.1: any card you collected, of every kind and card game, for 500.
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                sliver: SliverList.list(children: [
+                  Text('YOUR COLLECTED CARDS · ${collected.length}', style: VText.d(18, weight: FontWeight.w900)),
+                  const SizedBox(height: 4),
+                  const Muted('Skins, buddies, sprays, flex and cards from every card game you collected in Minigames: 500 WishCoins each, once. The search above the game\'s cards below filters these too.', size: 11),
+                  if (collected.isEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Collect cards in Minigames to use them here.', size: 12)),
+                ]),
+              ),
+              if (collected.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 6, crossAxisSpacing: 6),
+                    itemCount: collected.length,
+                    itemBuilder: (context, i) => _anyTile(s, collected[i]),
+                  ),
                 ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),

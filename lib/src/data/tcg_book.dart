@@ -127,9 +127,14 @@ class TcgGame {
     return r >= 0 && r < rarities.length ? rarities[r].$1 : '';
   }
 
+  Map<String, int>? _lower;
   int? indexOf(String id) {
     _index ??= {for (var i = 0; i < rows.length; i++) cardId(rows[i]): i};
-    return _index![id];
+    final hit = _index![id];
+    if (hit != null) return hit;
+    // 24.0.1: pictures are saved in lower case; card codes may not be.
+    _lower ??= {for (final e in _index!.entries) e.key.toLowerCase(): e.value};
+    return _lower![id.toLowerCase()];
   }
 
   int get length => rows.length;
