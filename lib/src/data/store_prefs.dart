@@ -134,7 +134,7 @@ class StorePrefs extends ChangeNotifier {
   final Map<String, Set<String>> _revealed = {};
 
   T get<T>(String key) => (_v[key] ?? defaults[key]) as T;
-  bool on(String key) => (kAddonBeta && (key == 'addon.use' || key == 'addon.notice')) ? false : get<bool>(key);
+  bool on(String key) => (kAddonBeta && (key == 'addon.use' || key == 'addon.notice' || key == 'live.board')) ? false : get<bool>(key);
 
   /// How cards open in one store ('daily', 'night', 'accessories', 'bundles').
   bool revealFor(String store) => revealMode(store) != 'off';

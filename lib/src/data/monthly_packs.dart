@@ -180,7 +180,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       // Card games only: three card games picked for the month.
       final ids = <String>[];
       for (var k = 0; ids.length < 3 && k < 40; k++) {
-        final g = kTcgGames[stableHash('$m:only$k:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
+        final g = kPackTcgGames[stableHash('$m:only$k:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
         if (!ids.contains(g)) ids.add(g);
       }
       final games = [for (final g in ids) TcgBook.instance.games[g]];
@@ -194,9 +194,9 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       pool = [for (final g in games) ...g!.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
     } else if (i >= 10) {
       // All cards: VALORANT plus two card games picked for the month.
-      final g1 = kTcgGames[stableHash('$m:mix1:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
-      var g2 = kTcgGames[stableHash('$m:mix2:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
-      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final g1 = kPackTcgGames[stableHash('$m:mix1:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
+      var g2 = kPackTcgGames[stableHash('$m:mix2:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
+      if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
         TcgBook.instance.ensure(g1);
@@ -206,7 +206,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       game = 'all';
       pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
     } else if (i >= 8) {
-      game = kTcgGames[stableHash('$m:game:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
+      game = kPackTcgGames[stableHash('$m:game:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
       final g = TcgBook.instance.games[game];
       if (g == null) {
         TcgBook.instance.ensure(game);
@@ -406,9 +406,9 @@ List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, r
     var pool = val;
     var game = '';
     if (i == 1) {
-      final g1 = kTcgGames[stableHash('$tag:g1') % kTcgGames.length].id;
-      var g2 = kTcgGames[stableHash('$tag:g2') % kTcgGames.length].id;
-      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final g1 = kPackTcgGames[stableHash('$tag:g1') % kPackTcgGames.length].id;
+      var g2 = kPackTcgGames[stableHash('$tag:g2') % kPackTcgGames.length].id;
+      if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
         TcgBook.instance.ensure(g1);
@@ -546,9 +546,9 @@ List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required St
     final tag = '$wk:$kind:me:$who:$i';
     var pool = val, game = '';
     if (i >= 4) {
-      final g1 = kTcgGames[stableHash('$tag:g1') % kTcgGames.length].id;
-      var g2 = kTcgGames[stableHash('$tag:g2') % kTcgGames.length].id;
-      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final g1 = kPackTcgGames[stableHash('$tag:g1') % kPackTcgGames.length].id;
+      var g2 = kPackTcgGames[stableHash('$tag:g2') % kPackTcgGames.length].id;
+      if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
         TcgBook.instance.ensure(g1);
@@ -576,10 +576,15 @@ String _sig(Catalog c) {
   for (final k in ['skins', ...kAccessoryKinds]) {
     n = n * 31 + c.kind(k).length;
   }
-  return '$n|${TcgBook.instance.games.length}|${PriceBook.instance.riot.length}|${PriceBook.instance.shared.length}';
+  return '$n|${TcgBook.instance.games.length}|${kTcgGames.length}|${PriceBook.instance.riot.length}|${PriceBook.instance.shared.length}';
 }
 
 List<MonthlyPack> _cached(String key, Catalog c, List<MonthlyPack> Function() make) {
+  // 24.0: wait for the list of card games, so packs don't change once it arrives.
+  if (!TcgBook.instance.indexReady) {
+    TcgBook.instance.loadIndexOnce();
+    return const [];
+  }
   final k = '$key|${_sig(c)}';
   final hit = _memo[k];
   if (hit != null) return hit;
@@ -679,9 +684,9 @@ List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, 
     final tag = '$wk:jackpot:me:$who:$i';
     var pool = val, game = '';
     if (i == 1) {
-      final g1 = kTcgGames[stableHash('$tag:g1') % kTcgGames.length].id;
-      var g2 = kTcgGames[stableHash('$tag:g2') % kTcgGames.length].id;
-      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final g1 = kPackTcgGames[stableHash('$tag:g1') % kPackTcgGames.length].id;
+      var g2 = kPackTcgGames[stableHash('$tag:g2') % kPackTcgGames.length].id;
+      if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
         TcgBook.instance.ensure(g1);

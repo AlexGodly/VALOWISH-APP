@@ -277,7 +277,7 @@ List<({String game, int pick, int stock})> tcgDropPlan([DateTime? at]) {
   final day = CardBook.dayKey(at);
   List<({String game, int pick})> base(String key) {
     final r = seededFor('tcgdrop-$key');
-    final games = [for (final g in kTcgGames) g.id]..shuffle(r);
+    final games = [for (final g in kPackTcgGames) g.id]..shuffle(r);
     return [for (final g in games.take(6)) (game: g, pick: r.nextInt(1 << 30))];
   }
 
@@ -1146,7 +1146,8 @@ class CardBook {
   bool get tcgOn => asMap(raw['tcg'])['on'] == true;
   List<String> get tcgGames {
     final l = [for (final x in asList(asMap(raw['tcg'])['games'])) '$x'].where((g) => tcgGame(g) != null).toList();
-    return l.isEmpty ? [for (final g in kTcgGames) g.id] : l;
+    // 24.0: none picked means the first 17, never all 124 (that would download them all).
+    return l.isEmpty ? [for (final g in kBaseTcgGames) g.id] : l;
   }
 
   /// The games to collect from now (none when turned off).

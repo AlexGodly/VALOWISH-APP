@@ -545,6 +545,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       final use = StorePrefs.instance.on('addon.use');
                       return Panel(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          if (kAddonBeta)
+                            const _BetaLocked(icon: Icons.leaderboard_outlined, title: 'Board in a match')
+                          else
                           InfoSwitch(
                             icon: Icons.leaderboard_outlined,
                             title: 'Board in a match',
@@ -555,7 +558,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           if (kAddonBeta) ...[
                             const _BetaLocked(icon: Icons.extension_outlined, title: 'Use the Overwolf add-on'),
                             const _BetaLocked(icon: Icons.campaign_outlined, title: 'Add-on notice on the board'),
-                            const Padding(padding: EdgeInsets.only(top: 6), child: Muted('The Overwolf add-on is currently in beta, so it\'s off for everyone for now. It will come back in a later update.', size: 11)),
+                            const Padding(padding: EdgeInsets.only(top: 6), child: Muted('The match board and the Overwolf add-on are currently in beta, so they\'re off for everyone for now. They will come back in a later update.', size: 11)),
                           ] else ...[
                           InfoSwitch(
                             icon: Icons.extension_outlined,

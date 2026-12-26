@@ -25,6 +25,7 @@ import 'src/data/bundle_book.dart';
 import 'src/data/queues.dart';
 import 'src/data/riot_live.dart';
 import 'src/data/catalog.dart';
+import 'src/data/tcg_book.dart' show TcgBook;
 import 'src/data/cloud.dart';
 import 'src/data/game_content.dart';
 import 'src/data/pass_book.dart';
@@ -197,6 +198,8 @@ Future<void> main() async {
     }
     await Future<void>.delayed(Duration(milliseconds: launch == 'fast' ? 250 : 800));
   }
+  // 24.0: the list of card games (saved copy first, then the website's).
+  TcgBook.instance.loadIndexOnce();
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   updater.startup();
   MediaCache.instance.refreshStats();

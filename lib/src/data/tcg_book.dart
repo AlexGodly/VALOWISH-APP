@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io' show File;
 
 import 'catalog.dart';
@@ -16,13 +17,23 @@ import 'catalog.dart';
 const kTcgBase = 'https://alexgodly.github.io/VALOWISH/data/tcg';
 
 class TcgGameInfo {
-  const TcgGameInfo(this.id, this.name, this.color);
+  const TcgGameInfo(this.id, this.name, this.color, {this.cards = 100000});
   final String id, name;
   final int color;
+  /// How many cards it has (from the website's index; the first 17 are big).
+  final int cards;
 }
 
-/// Every card game, in the order players see them.
-const kTcgGames = [
+/// 24.0: every card game: the first 17, then the collections the website's
+/// weekly job lists in data/tcg/index.json (107 more). Their card lists only
+/// download when a player picks them, a pack needs them, or a card is shown.
+List<TcgGameInfo> get kTcgGames => TcgBook.instance.allGames;
+
+/// Games big enough for packs, singles, cases, crates and drops.
+List<TcgGameInfo> get kPackTcgGames => [for (final g in kTcgGames) if (g.cards >= 150) g];
+
+/// The first 17 card games, built in.
+const kBaseTcgGames = [
   TcgGameInfo('pokemon', 'Pokémon TCG', 0xFFFFCB05),
   TcgGameInfo('digimon', 'Digimon Card Game', 0xFFF37021),
   TcgGameInfo('yugioh', 'Yu-Gi-Oh! TCG', 0xFFC08A3E),
@@ -42,7 +53,7 @@ const kTcgGames = [
   TcgGameInfo('cyberpunk', 'Cyberpunk TCG', 0xFFF3E600),
 ];
 
-TcgGameInfo? tcgGame(String id) => kTcgGames.where((g) => g.id == id).firstOrNull;
+TcgGameInfo? tcgGame(String id) => TcgBook.instance.info(id);
 
 /// The game of a card or kind id ('tcg:pokemon:123' / 'tcg:pokemon' → 'pokemon').
 String tcgGameOf(String id) => id.startsWith('tcg:') ? id.split(':')[1] : '';
@@ -140,6 +151,73 @@ class TcgBook extends ChangeNotifier {
   bool loaded(String id) => games.containsKey(id);
   bool loading(String id) => _loading.contains(id);
 
+  // ---------------------------------------------------------------- 24.0 index
+
+  List<TcgGameInfo> _extra = const [];
+  List<TcgGameInfo>? _all;
+  Map<String, TcgGameInfo>? _byId;
+  bool indexReady = false;
+
+  List<TcgGameInfo> get allGames => _all ??= [...kBaseTcgGames, ..._extra];
+  TcgGameInfo? info(String id) => (_byId ??= {for (final g in allGames) g.id: g})[id];
+
+  static int _hex(String h) {
+    final v = int.tryParse(h.replaceFirst('#', ''), radix: 16) ?? 0x888888;
+    return 0xFF000000 | v;
+  }
+
+  void _readIndex(Map j) {
+    final base = {for (final g in kBaseTcgGames) g.id};
+    final l = <TcgGameInfo>[];
+    for (final g in (j['games'] as List? ?? const []).whereType<Map>()) {
+      final id = '${g['id'] ?? ''}';
+      final n = (g['cards'] as num?)?.toInt() ?? 0;
+      if (id.isEmpty || base.contains(id) || n < 20) continue;
+      l.add(TcgGameInfo(id, '${g['name'] ?? id}', _hex('${g['color'] ?? ''}'), cards: n));
+    }
+    l.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    _extra = l;
+    _all = null;
+    _byId = null;
+  }
+
+  bool _indexStarted = false;
+  void loadIndexOnce() {
+    if (_indexStarted) return;
+    _indexStarted = true;
+    loadIndex();
+  }
+
+  /// Reads the list of card games: the saved copy first, then the website's.
+  Future<void> loadIndex() async {
+    _indexStarted = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final saved = p.getString('tcg.index');
+      if (saved != null) {
+        final j = jsonDecode(saved);
+        if (j is Map) _readIndex(j);
+        indexReady = true;
+        notifyListeners();
+      }
+      final r = await http.get(Uri.parse('$kTcgBase/index.json'));
+      if (r.statusCode == 200) {
+        final body = utf8.decode(r.bodyBytes);
+        final j = jsonDecode(body);
+        if (j is Map) {
+          _readIndex(j);
+          await p.setString('tcg.index', body);
+        }
+      }
+    } catch (_) {}
+    indexReady = true;
+    notifyListeners();
+  }
+
+  // One download at a time, so picking many games never stalls the app.
+  final List<String> _queue = [];
+  bool _busy = false;
+
   /// Downloads a game's card list (kept on the device for offline use).
   Future<void> ensure(String id) async {
     if (games.containsKey(id) || _loading.contains(id)) return;
@@ -147,7 +225,22 @@ class TcgBook extends ChangeNotifier {
     if (info == null) return;
     _loading.add(id);
     failed.remove(id);
+    _queue.add(id);
     notifyListeners();
+    if (_busy) return;
+    _busy = true;
+    while (_queue.isNotEmpty) {
+      await _load(_queue.removeAt(0));
+    }
+    _busy = false;
+  }
+
+  Future<void> _load(String id) async {
+    final info = tcgGame(id);
+    if (info == null) {
+      _loading.remove(id);
+      return;
+    }
     String? body;
     try {
       final r = await http.get(Uri.parse('$kTcgBase/$id.json'));
