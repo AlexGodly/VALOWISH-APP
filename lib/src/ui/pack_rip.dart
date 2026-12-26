@@ -788,6 +788,22 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                         ),
                         const SizedBox(height: 16),
                         Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          // 25.0: crates open 1 or 10 at a time, like PUBG.
+                          if (p.kind == 'crate')
+                            for (final n in const [1, 10])
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: n == 10 ? VColors.red : const Color(0xFF2A2F37), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)),
+                                onPressed: () {
+                                  PackSfx.instance.play('click-confirm', 0.5);
+                                  setState(() => qty = n);
+                                  _open();
+                                },
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Text('OPEN ×$n  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
+                                  CoinAmount(p.price * n, size: 14, color: Colors.white),
+                                ]),
+                              ),
+                          if (p.kind != 'crate')
                           Container(
                             decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(24)),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -796,6 +812,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                               IconButton(onPressed: qty < (p.kind == 'crate' ? 10 : p.kind == 'case' || p.kind == 'jackpot' ? 5 : p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty = p.kind == 'crate' ? 10 : qty + 1) : null, icon: const Icon(Icons.add, color: Colors.white)),
                             ]),
                           ),
+                          if (p.kind != 'crate')
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16)),
                             onPressed: () => _open(),

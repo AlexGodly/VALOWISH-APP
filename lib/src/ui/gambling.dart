@@ -13,7 +13,7 @@ import 'card_shop.dart' show CoinAmount, pagePad, gridCols;
 import 'gambling_more.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'theme.dart';
-import '../data/multiplayer.dart' show Mp;
+import '../data/multiplayer.dart' show Mp, mpRng;
 import 'unique_colors.dart';
 import 'widgets.dart';
 import 'wishcoin.dart';
@@ -84,6 +84,7 @@ final kGambleGames = <GameDef>[
   GameDef('lucky', 'Lucky Number', 'Pick 1 to 100 and match the draw.', Icons.pin, Color(0xFFFF6EC7), () => const LuckyNumberGame(), risk: true),
   GameDef('chest', 'Treasure Chest', 'Three chests: a prize, a little, or nothing.', Icons.inventory_2, VColors.amber, () => const ChestGame(), risk: true),
   GameDef('splat', 'Paint Roulette', 'Six chambers, one paint splat. Pull and cash out.', Icons.format_paint, Color(0xFFFF6EC7), () => const SplatGame(), risk: true),
+  GameDef('russian', 'Russian Roulette', 'Six chambers, one bullet. Survive pulls to multiply, cash out before the bang.', Icons.adjust, Color(0xFFB0303C), () => const RussianRouletteGame(), risk: true),
 ];
 
 // ---------------------------------------------------------------- hub
@@ -1145,3 +1146,219 @@ class _SplatGameState extends State<SplatGame> {
       );
 }
 
+
+
+// ---------------------------------------------------------------- russian roulette
+
+/// 25.0: a six-chamber revolver with one round. Spin the cylinder, then pull
+/// the trigger: every empty chamber raises the multiplier (6/5, 6/4, … with a
+/// 3% edge); the bang loses the bet. Cash out any time; five clicks pays out
+/// by itself. Works in multiplayer tournaments like every gambling game.
+class RussianRouletteGame extends StatefulWidget {
+  const RussianRouletteGame({super.key});
+  @override
+  State<RussianRouletteGame> createState() => _RussianRouletteGameState();
+}
+
+class _RussianRouletteGameState extends State<RussianRouletteGame> with TickerProviderStateMixin {
+  static const _c = Color(0xFFB0303C);
+  int bet = 500, pulled = 0, bullet = -1;
+  bool live = false, bang = false, busy = false;
+  bool? win;
+  String msg = '';
+  double turn = 0;
+  late final AnimationController spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  late final AnimationController step = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  late final AnimationController flash = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  late final AnimationController kick = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+  double _from = 0, _to = 0;
+
+  static double multFor(int n) => n == 0 ? 1 : 6 / (6 - n) * 0.97;
+
+  @override
+  void dispose() {
+    for (final c in [spin, step, flash, kick]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  double get _angle {
+    if (spin.isAnimating) return _from + (_to - _from) * Curves.easeOutCubic.transform(spin.value);
+    if (step.isAnimating) return _from + (_to - _from) * Curves.easeOutBack.transform(step.value);
+    return turn;
+  }
+
+  Future<void> _start() async {
+    if (busy || !takeBet(context, bet, 'Russian Roulette')) return;
+    setState(() {
+      busy = true;
+      live = true;
+      bang = false;
+      pulled = 0;
+      bullet = mpRng().nextInt(6);
+      win = null;
+      msg = '';
+    });
+    // Spin the cylinder; it lands on chamber 0 (the first one to fire).
+    _from = turn;
+    _to = (turn / (2 * math.pi)).ceilToDouble() * 2 * math.pi + 4 * 2 * math.pi;
+    sfxPlay('spin_tick', volume: 0.5);
+    HapticFeedback.mediumImpact();
+    await spin.forward(from: 0);
+    turn = _to;
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> _pull() async {
+    if (!live || busy) return;
+    setState(() => busy = true);
+    HapticFeedback.selectionClick();
+    await Future.delayed(const Duration(milliseconds: 260));
+    if (!mounted) return;
+    if (pulled == bullet) {
+      kick.forward(from: 0);
+      flash.forward(from: 0);
+      sfxPlay('lose', volume: 0.8);
+      HapticFeedback.heavyImpact();
+      settle(context, bet, 0, 'Russian Roulette');
+      setState(() {
+        live = false;
+        bang = true;
+        busy = false;
+        win = false;
+        msg = 'BANG! LOST ${fmt(bet)}';
+      });
+      return;
+    }
+    sfxPlay('reveal_tap', volume: 0.7);
+    // The cylinder turns to the next chamber.
+    _from = turn;
+    _to = turn + math.pi / 3;
+    await step.forward(from: 0);
+    turn = _to;
+    if (!mounted) return;
+    setState(() {
+      pulled++;
+      busy = false;
+    });
+    if (pulled == 5) _cash();
+  }
+
+  void _cash() {
+    if (!live || pulled == 0) return;
+    final paid = (bet * multFor(pulled)).round();
+    settle(context, bet, paid, 'Russian Roulette');
+    sfxPlay('coin', volume: 0.7);
+    setState(() {
+      live = false;
+      win = true;
+      msg = 'SURVIVED ${pulled}× · ${multFor(pulled).toStringAsFixed(2)}× · +${fmt(paid - bet)}';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => GambleTable(
+        title: 'Russian Roulette',
+        color: _c,
+        bottom: Column(mainAxisSize: MainAxisSize.min, children: [
+          BetPicker(bet: bet, enabled: !live, color: _c, onChanged: (v) => setState(() => bet = v)),
+          const SizedBox(height: 10),
+          if (!live)
+            SizedBox(width: double.infinity, child: FilledButton(style: playStyle(_c), onPressed: busy ? null : _start, child: const Text('LOAD & SPIN THE CYLINDER')))
+          else
+            Row(children: [
+              Expanded(child: FilledButton(style: playStyle(_c), onPressed: busy ? null : _pull, child: Text('PULL THE TRIGGER (${multFor(pulled + 1).toStringAsFixed(2)}×)'))),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton(style: playStyle(VColors.green), onPressed: pulled == 0 || busy ? null : _cash, child: Text('CASH OUT ${multFor(pulled).toStringAsFixed(2)}×'))),
+            ]),
+        ]),
+        child: AnimatedBuilder(
+          animation: Listenable.merge([spin, step, flash, kick]),
+          builder: (context, _) => Stack(alignment: Alignment.center, children: [
+            Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Transform.translate(
+                offset: Offset(0, -math.sin(kick.value * math.pi) * 18),
+                child: Transform.rotate(
+                  angle: -math.sin(kick.value * math.pi) * 0.12,
+                  child: SizedBox(
+                    width: 250,
+                    height: 250,
+                    child: CustomPaint(painter: _CylinderPainter(angle: _angle, pulled: pulled, bullet: bullet, reveal: bang || (!live && win == true), bang: bang)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(spacing: 6, children: [
+                for (var i = 0; i < 6; i++)
+                  Container(
+                    width: 30,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      color: i < pulled ? VColors.green : (bang && i == pulled ? _c : Colors.white12),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              ResultLine(text: msg, win: win),
+              Text('One round in six chambers. Each empty click pays more; the odds get worse every pull.', textAlign: TextAlign.center, style: VText.b(12, color: Colors.white60)),
+            ]),
+            if (flash.value > 0 && flash.value < 1)
+              Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Colors.white.withValues(alpha: (1 - flash.value) * 0.55)))),
+          ]),
+        ),
+      );
+}
+
+class _CylinderPainter extends CustomPainter {
+  _CylinderPainter({required this.angle, required this.pulled, required this.bullet, required this.reveal, required this.bang});
+  final double angle;
+  final int pulled, bullet;
+  final bool reveal, bang;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    // Body: a dark steel cylinder with a soft rim light.
+    canvas.drawCircle(c, r * 0.96, Paint()..shader = const RadialGradient(colors: [Color(0xFF5A606A), Color(0xFF2A2E35), Color(0xFF15171B)], stops: [0, 0.7, 1]).createShader(Rect.fromCircle(center: c, radius: r)));
+    canvas.drawCircle(c, r * 0.96, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = Colors.white24);
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(angle);
+    // Flutes between the chambers.
+    for (var i = 0; i < 6; i++) {
+      final a = i * math.pi / 3 + math.pi / 6;
+      canvas.drawCircle(Offset(math.cos(a) * r * 0.93, math.sin(a) * r * 0.93), r * 0.16, Paint()..color = const Color(0xFF0E1013));
+    }
+    for (var i = 0; i < 6; i++) {
+      // Chamber i sits at the top (firing position) after i turns.
+      final a = -math.pi / 2 - i * math.pi / 3;
+      final p = Offset(math.cos(a) * r * 0.55, math.sin(a) * r * 0.55);
+      canvas.drawCircle(p, r * 0.2, Paint()..color = const Color(0xFF07080A));
+      canvas.drawCircle(p, r * 0.2, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = Colors.white30);
+      final fired = i < pulled;
+      if (reveal && i == bullet) {
+        // The round: brass case, copper tip.
+        canvas.drawCircle(p, r * 0.16, Paint()..color = bang ? const Color(0xFFB0303C) : const Color(0xFFD4A84A));
+        canvas.drawCircle(p, r * 0.07, Paint()..color = bang ? const Color(0xFFFFC2C7) : const Color(0xFFB8733A));
+      } else if (fired) {
+        canvas.drawCircle(p, r * 0.06, Paint()..color = const Color(0xFF3FD18B));
+      }
+    }
+    canvas.drawCircle(Offset.zero, r * 0.14, Paint()..color = const Color(0xFF3A3F47));
+    canvas.drawCircle(Offset.zero, r * 0.05, Paint()..color = const Color(0xFF15171B));
+    canvas.restore();
+    // The firing pin marker at the top.
+    final tri = Path()
+      ..moveTo(c.dx - 10, c.dy - r - 4)
+      ..lineTo(c.dx + 10, c.dy - r - 4)
+      ..lineTo(c.dx, c.dy - r + 12)
+      ..close();
+    canvas.drawPath(tri, Paint()..color = const Color(0xFFB0303C));
+  }
+
+  @override
+  bool shouldRepaint(covariant _CylinderPainter old) => old.angle != angle || old.pulled != pulled || old.reveal != reveal || old.bang != bang || old.bullet != bullet;
+}

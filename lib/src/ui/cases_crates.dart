@@ -14,7 +14,7 @@ import '../data/tcg_book.dart';
 import 'card_shop.dart' show CoinAmount, pagePad, gridCols, coins;
 import 'net_image.dart';
 import 'pack_sfx.dart';
-import 'pack_rip.dart' show PackDetailScreen, PackCardFace, TiltCard, showTiltCard, sfxPlay, PackMusic;
+import 'pack_rip.dart' show PackDetailScreen, PackCardFace, TiltCard, showTiltCard;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -649,6 +649,7 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
   }
 
   Future<void> _again(int n) async {
+    PackSfx.instance.play('click-confirm', 0.5);
     final s = AppScope.of(context);
     final book = CardBook(s.data);
     if (widget.demo) {
@@ -1007,14 +1008,13 @@ class _JackpotScreenState extends State<JackpotScreen> {
   @override
   void initState() {
     super.initState();
-    PackMusic.start();
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
   @override
   void dispose() {
     skip = true;
-    PackMusic.stop();
+    PackSfx.instance.stopAll();
     super.dispose();
   }
 
@@ -1023,12 +1023,13 @@ class _JackpotScreenState extends State<JackpotScreen> {
       final target = p.cards.indexOf(pull.first);
       if (!skip) {
         final steps = 24 + r.nextInt(10);
+        // 25.0: the moving sound runs for the whole spin, stretched to fit it.
+        PackSfx.instance.spin(Duration(milliseconds: steps * 125));
         for (var i = 0; i < steps && !skip; i++) {
           var next = r.nextInt(p.cards.length);
           if (next == cur) next = (next + 1) % p.cards.length;
           if (!mounted) return;
           setState(() => cur = next);
-          sfxPlay('spin_tick', volume: 0.35);
           final t = i / steps;
           await Future.delayed(Duration(milliseconds: (45 + 320 * t * t * t).round()));
         }
@@ -1039,8 +1040,8 @@ class _JackpotScreenState extends State<JackpotScreen> {
         landed.add(target);
       });
       final lv = p.rarityOf(pull.first).level;
-      sfxPlay('spin_land');
-      if (lv >= 1) sfxPlay('hit_$lv');
+      PackSfx.instance.stopSpin();
+      lv >= 3 ? PackSfx.instance.play('card-spin-win-grand', 0.22) : PackSfx.instance.play('card-spin-win-normal', 0.18);
       HapticFeedback.mediumImpact();
       if (!skip) await Future.delayed(const Duration(milliseconds: 900));
     }
