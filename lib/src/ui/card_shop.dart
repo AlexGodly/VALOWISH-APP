@@ -99,29 +99,42 @@ Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.s
 /// Desktop layout (15.0): pages stay at most 1280 wide, centered, and cards
 /// keep a sensible size instead of stretching to fill a big window.
 const double kPageMax = 1280;
+
+/// 17.0: how wide a page may be. Small windows and phones use all of it; big
+/// desktop windows (up to 4K) keep growing instead of a narrow column.
+double pageMax(BuildContext context) {
+  final w = MediaQuery.sizeOf(context).width;
+  if (w <= kPageMax + 32) return w - 32;
+  return (w * 0.92).clamp(kPageMax, 3000.0);
+}
+
+/// Cards get a little bigger on big screens, so they're not tiny on 4K.
+double cardScale(BuildContext context) => (MediaQuery.sizeOf(context).width / 1920).clamp(1.0, 1.6);
+
 EdgeInsets pagePad(BuildContext context, {double top = 4, double bottom = 120}) {
   final w = MediaQuery.sizeOf(context).width;
-  final side = w > kPageMax + 32 ? (w - kPageMax) / 2 : 16.0;
+  final m = pageMax(context);
+  final side = w > m + 32 ? (w - m) / 2 : 16.0;
   return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
 /// How many cards fit in a row when each should be about [card] wide.
 int gridCols(BuildContext context, double card, {int min = 2}) {
-  final w = MediaQuery.sizeOf(context).width;
-  final inner = (w > kPageMax + 32 ? kPageMax : w - 32) + 10;
-  final n = (inner / (card + 10)).floor();
+  final inner = pageMax(context) + 10;
+  final n = (inner / (card * cardScale(context) + 10)).floor();
   return n < min ? min : n;
 }
 
 /// Like [gridCols], but for a fixed number of cards: the most columns that
-/// fit and leave no row half empty (6 cards → 6, 3 or 2 per row).
+/// fit (cards may shrink a little) with no row half empty, so 6 cards make
+/// one row of 6 on desktop, or 3 rows of 2 on a phone.
 int evenCols(BuildContext context, double card, int count, {int min = 2}) {
-  final fit = gridCols(context, card, min: min);
+  final fit = gridCols(context, card * 0.75, min: min);
   if (count <= fit) return count < min ? min : count;
   for (var c = fit; c >= min; c--) {
     if (count % c == 0) return c;
   }
-  return fit;
+  return gridCols(context, card, min: min);
 }
 
 String coins(int n) => wishCoins(n);

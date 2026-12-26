@@ -445,7 +445,14 @@ class MinigamesScreen extends StatelessWidget {
         hero,
         checkIn,
         const SizedBox(height: 12),
-        if (wide) ...[
+        // 17.0: big desktop windows put more cards on a row.
+        if (pageMax(context) >= 1500) ...[
+          rows([shop, coll, earn, collectors], 4),
+          const SizedBox(height: 10),
+          rows([boards, packages, market, vault], 4),
+          const SizedBox(height: 10),
+          dailyFive,
+        ] else if (wide) ...[
           rows([shop, coll, earn], 3),
           const SizedBox(height: 10),
           rows([collectors, boards, packages], 3),
@@ -494,6 +501,15 @@ class MinigamesScreen extends StatelessWidget {
         const SizedBox(width: 3),
         Text(k, style: VText.b(12, color: VColors.muted)),
       ]);
+}
+
+/// 17.0: a game's page on desktop: centered and sized to the window's height,
+/// so a whole round fits on screen without scrolling.
+EdgeInsets gamePad(BuildContext context, {double top = 8, double bottom = 40}) {
+  final size = MediaQuery.sizeOf(context);
+  final maxW = (size.height * 1.05).clamp(560.0, 1100.0);
+  final side = size.width > maxW + 32 ? (size.width - maxW) / 2 : 16.0;
+  return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
 /// 16.0: what Minigames show while they're off: one option to turn them on.
@@ -803,7 +819,7 @@ class _QuestionGameState extends State<QuestionGame> {
         appBar: AppBar(title: Text(def.title.toUpperCase())),
         body: cur == null
             ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 10), Muted('Loading the game data…')]))
-            : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
+            : ListView(padding: gamePad(context), children: [
                 Row(children: [
                   Badge2(switch (def.mode) {
                     'streak' => 'STREAK $right',
@@ -1093,7 +1109,7 @@ class _CalloutRushState extends State<CalloutRush> {
         appBar: AppBar(title: const Text('CALLOUT RUSH')),
         body: m == null || t == null
             ? const Center(child: CircularProgressIndicator())
-            : ListView(padding: const EdgeInsets.all(16), children: [
+            : ListView(padding: gamePad(context), children: [
                 Row(children: [Badge2('${m.name.toUpperCase()} · ${math.min(round + 1, rounds)} / $rounds', VColors.red), const Spacer(), Text('${(score / 10).round()} pts', style: VText.b(14, weight: FontWeight.w800))]),
                 const SizedBox(height: 10),
                 Text('Tap: ${t.area.isEmpty ? '' : '${t.area} '}${t.region}', textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
@@ -1180,7 +1196,7 @@ class _BountyHunterState extends State<BountyHunter> {
         appBar: AppBar(title: const Text('BOUNTY HUNTER')),
         body: cur == null
             ? const Center(child: CircularProgressIndicator())
-            : ListView(padding: const EdgeInsets.all(16), children: [
+            : ListView(padding: gamePad(context), children: [
                 Row(children: [Badge2('SKIN ${math.min(round + 1, rounds)} / $rounds', VColors.gold), const Spacer(), Text('$score pts', style: VText.b(14, weight: FontWeight.w800))]),
                 const SizedBox(height: 14),
                 SizedBox(height: 150, child: Art(cur, height: 150)),
@@ -1286,7 +1302,7 @@ class _PriceLadderState extends State<PriceLadder> {
         appBar: AppBar(title: const Text('PRICE LADDER')),
         body: set.isEmpty
             ? const Center(child: CircularProgressIndicator())
-            : ListView(padding: const EdgeInsets.all(16), children: [
+            : ListView(padding: gamePad(context), children: [
                 Row(children: [Badge2('LADDER ${math.min(round + 1, rounds)} / $rounds', VColors.amber), const Spacer(), Text('$score right', style: VText.b(14, weight: FontWeight.w800))]),
                 const SizedBox(height: 10),
                 Text(done ? 'Cheapest to priciest' : 'Tap from cheapest to priciest', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900)),
@@ -1446,7 +1462,7 @@ class _BuddyMatchState extends State<BuddyMatch> {
         appBar: AppBar(title: const Text('BUDDY MATCH')),
         body: cards.isEmpty
             ? const Center(child: CircularProgressIndicator())
-            : ListView(padding: const EdgeInsets.all(16), children: [
+            : ListView(padding: gamePad(context), children: [
                 Row(children: [Badge2('${found.length ~/ 2} / $pairs PAIRS', VColors.green), const Spacer(), Text('${limit - flips} flips left', style: VText.b(14, weight: FontWeight.w800, color: limit - flips <= 6 ? VColors.red : VColors.text))]),
                 const SizedBox(height: 12),
                 GridView.count(
