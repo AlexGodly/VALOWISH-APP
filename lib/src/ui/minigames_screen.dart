@@ -14,6 +14,7 @@ import '../data/discover_data.dart';
 import '../data/minigames.dart';
 import '../engine/engine.dart' show fmt;
 import 'gambling.dart' show GamblingHub;
+import 'wheel_reel.dart' show WheelReelScreen;
 import 'minigames_extra.dart';
 import '../data/card_book.dart';
 import '../data/perf.dart';
@@ -400,6 +401,8 @@ class MinigamesScreen extends StatelessWidget {
           () => _push(context, const CardShopScreen(tab: 'packages')));
       // 20.0: Gambling, for WishCoins.
       final gamble = bigCard(Icons.casino, '15 GAMES', 'GAMBLING', 'Coin flip, roulette, blackjack, crash, mines and more', VColors.gold, () => _push(context, const GamblingHub()));
+      // 21.0: Wheel and Reel.
+      final wheelReel = bigCard(Icons.album, 'DAILY FREE SPIN', 'WHEEL & REEL', 'Free spin every day: WishCoins, free spins, Luck and Pirate tokens', VColors.gold, () => _push(context, const WheelReelScreen()));
       // 19.0: monthly Packs and Singles.
       final rip = bigCard(Icons.inventory_2, 'NEW EVERY MONTH', 'PACKS', '10 packs of 100 cards: tear one open for 10 cards', VColors.red, () => _push(context, const CardShopScreen(tab: 'rip')));
       final singles = bigCard(Icons.style, 'NEW EVERY MONTH', 'SINGLES', '10 singles: spin for 1 card, the top ones are very rare', VColors.gold, () => _push(context, const CardShopScreen(tab: 'singles')));
@@ -461,7 +464,7 @@ class MinigamesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           rows([earn, collectors, boards, packages], 4),
           const SizedBox(height: 10),
-          rows([market, vault, gamble], 3),
+          rows([market, vault, gamble, wheelReel], 4),
           const SizedBox(height: 10),
           dailyFive,
         ] else if (wide) ...[
@@ -469,13 +472,13 @@ class MinigamesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           rows([coll, earn, collectors], 3),
           const SizedBox(height: 10),
-          rows([boards, packages, gamble], 3),
+          rows([boards, packages, gamble, wheelReel], 4),
           const SizedBox(height: 10),
           rows([market, vault], 2),
           const SizedBox(height: 10),
           dailyFive,
         ] else ...[
-          rows([shop, rip, singles, gamble, coll, earn, collectors, boards, packages, market, vault], 2),
+          rows([shop, rip, singles, gamble, wheelReel, coll, earn, collectors, boards, packages, market, vault], 2),
           const SizedBox(height: 10),
           dailyFive,
         ],

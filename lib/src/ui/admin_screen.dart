@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/card_book.dart';
+import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
@@ -17,7 +18,8 @@ import 'widgets.dart';
 import 'wishcoin.dart' show WishCoin;
 import 'pack_rip.dart' show sfxPlay, PackCardFace, TiltCard, showTiltCard;
 import '../data/monthly_packs.dart' show PackRarity;
-import '../data/tcg_book.dart' show cardItem;
+import '../data/tcg_book.dart' show cardItem, kTcgGames, tcgGame, tcgGameOf, TcgBook;
+import 'wheel_reel.dart' show TokenIcon;
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -77,6 +79,8 @@ Future<void> redeemCode(BuildContext context) async {
     final cards = [for (final x in asList(r['cards'])) '$x'];
     final pics = [for (final x in asList(r['pictures'])) '$x'];
     final badges = [for (final x in asList(r['badges'])) '$x'];
+    final luck = (r['luck'] as num?)?.toInt() ?? 0, pirate = (r['pirate'] as num?)?.toInt() ?? 0;
+    book.addTokens(luck: luck, pirate: pirate);
     if (c > 0) book.stats.transfer(c, 'Gift code ${code.trim().toUpperCase()}');
     if (xp > 0) book.stats.earn(0, 'Gift code ${code.trim().toUpperCase()}', xp: xp, boost: false);
     book.addCards(cards);
@@ -89,7 +93,7 @@ Future<void> redeemCode(BuildContext context) async {
     await showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.85),
-      builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges),
+      builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges, luck: luck, pirate: pirate),
     );
   } catch (e) {
     if (context.mounted) toast(context, _err(e));
@@ -149,7 +153,7 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
               const SizedBox(height: 14),
               Text('REDEEM A CODE', style: VText.d(28, weight: FontWeight.w900, spacing: 2)),
               const SizedBox(height: 4),
-              const Muted('Got a gift code? Type it in for WishCoins, XP, cards, pictures or badges.', size: 12),
+              const Muted('Got a gift code? Type it in for WishCoins, XP, tokens, cards, pictures or badges.', size: 12),
               const SizedBox(height: 18),
               TextField(
                 controller: ctl,
@@ -197,15 +201,15 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
 }
 
 class _RewardReveal extends StatelessWidget {
-  const _RewardReveal({required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges});
+  const _RewardReveal({required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges, this.luck = 0, this.pirate = 0});
   final String code;
-  final int coinsN, xp;
+  final int coinsN, xp, luck, pirate;
   final List<String> cards, pics, badges;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     const gift = PackRarity('Gift', 0xFFFFC23D, 3);
-    final empty = coinsN == 0 && xp == 0 && cards.isEmpty && pics.isEmpty && badges.isEmpty;
+    final empty = coinsN == 0 && xp == 0 && luck == 0 && pirate == 0 && cards.isEmpty && pics.isEmpty && badges.isEmpty;
     Widget row(Widget icon, String text) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 8), Text(text, style: VText.d(20, weight: FontWeight.w900))]),
@@ -235,6 +239,8 @@ class _RewardReveal extends StatelessWidget {
               const SizedBox(height: 14),
               if (coinsN > 0) row(const WishCoin(size: 24), '+${fmt(coinsN)}'),
               if (xp > 0) row(const Icon(Icons.trending_up, color: VColors.green), '+${fmt(xp)} XP'),
+              if (luck > 0) row(const TokenIcon.luck(size: 24), '+$luck Luck token${luck == 1 ? '' : 's'}'),
+              if (pirate > 0) row(const TokenIcon.pirate(size: 24), '+$pirate Pirate token${pirate == 1 ? '' : 's'}'),
               if (pics.isNotEmpty) row(const Icon(Icons.account_circle, color: VColors.violet), '${pics.length} picture${pics.length == 1 ? '' : 's'} unlocked'),
               if (badges.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final b in badges) badgeChip(b)])),
               if (cards.isNotEmpty) ...[
@@ -663,6 +669,8 @@ class _CodesTabState extends State<_CodesTab> {
 String _rewardText(Map r) => [
       if ((r['coins'] as num? ?? 0) > 0) '${fmt((r['coins'] as num).toInt())} WishCoins',
       if ((r['xp'] as num? ?? 0) > 0) '${fmt((r['xp'] as num).toInt())} XP',
+      if ((r['luck'] as num? ?? 0) > 0) '${r['luck']} Luck tokens',
+      if ((r['pirate'] as num? ?? 0) > 0) '${r['pirate']} Pirate tokens',
       if (asList(r['cards']).isNotEmpty) '${asList(r['cards']).length} cards',
       if (asList(r['pictures']).isNotEmpty) '${asList(r['pictures']).length} pictures',
       if (asList(r['badges']).isNotEmpty) '${asList(r['badges']).length} badges',
@@ -680,6 +688,8 @@ class _CodeEditorState extends State<_CodeEditor> {
   late final code = TextEditingController(text: '${widget.existing?['code'] ?? ''}');
   late final coinsC = TextEditingController(text: '${r['coins'] ?? ''}');
   late final xpC = TextEditingController(text: '${r['xp'] ?? ''}');
+  late final luckC = TextEditingController(text: '${r['luck'] ?? ''}');
+  late final pirateC = TextEditingController(text: '${r['pirate'] ?? ''}');
   late final uses = TextEditingController(text: '${widget.existing?['max_uses'] ?? 1}');
   late final note = TextEditingController(text: '${widget.existing?['note'] ?? ''}');
   late List<String> cards = [for (final x in asList(r['cards'])) '$x'];
@@ -700,7 +710,7 @@ class _CodeEditorState extends State<_CodeEditor> {
   Future<void> _pickItems(String title, List<String> kinds, void Function(List<String>) set, List<String> start) async {
     final s = AppScope.of(context);
     for (final k in kinds) {
-      s.catalog.ensure(k);
+      if (!k.startsWith('tcg:')) s.catalog.ensure(k);
     }
     final r = await Navigator.of(context).push<List<String>>(MaterialPageRoute(builder: (_) => _ItemPicker(title: title, kinds: kinds, start: start)));
     if (r != null) setState(() => set(r));
@@ -719,6 +729,8 @@ class _CodeEditorState extends State<_CodeEditor> {
           'reward': {
             if (_n(coinsC) > 0) 'coins': _n(coinsC),
             if (_n(xpC) > 0) 'xp': _n(xpC),
+            if (_n(luckC) > 0) 'luck': _n(luckC),
+            if (_n(pirateC) > 0) 'pirate': _n(pirateC),
             if (cards.isNotEmpty) 'cards': cards,
             if (pictures.isNotEmpty) 'pictures': pictures,
             if (badges.isNotEmpty) 'badges': badges.toList(),
@@ -760,13 +772,19 @@ class _CodeEditorState extends State<_CodeEditor> {
               Expanded(child: TextField(controller: xpC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'XP'))),
             ]),
             const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: TextField(controller: luckC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Luck tokens', prefixIcon: Padding(padding: EdgeInsets.all(12), child: TokenIcon.luck(size: 20))))),
+              const SizedBox(width: 10),
+              Expanded(child: TextField(controller: pirateC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Pirate tokens', prefixIcon: Padding(padding: EdgeInsets.all(12), child: TokenIcon.pirate(size: 20))))),
+            ]),
+            const SizedBox(height: 10),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.style_outlined),
               title: Text(cards.isEmpty ? 'Cards: none' : 'Cards: ${cards.length}'),
-              subtitle: const Text('Any VALORANT card: skins, buddies, player cards, sprays, titles, flex'),
+              subtitle: const Text('Any card: VALORANT skins, buddies, player cards, sprays, titles, flex, and every card game'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => _pickItems('CARDS IN THIS CODE', const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex'], (x) => cards = x, cards),
+              onTap: () => _pickItems('CARDS IN THIS CODE', ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex', for (final g in kTcgGames) 'tcg:${g.id}'], (x) => cards = x, cards),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -825,7 +843,8 @@ class _CodeEditorState extends State<_CodeEditor> {
       );
 }
 
-/// Pick any VALORANT items for a gift code.
+/// Pick any VALORANT or card-game cards for a gift code. 21.0: card games are
+/// downloaded only when their chip is picked.
 class _ItemPicker extends StatefulWidget {
   const _ItemPicker({required this.title, required this.kinds, required this.start});
   final String title;
@@ -843,10 +862,27 @@ class _ItemPickerState extends State<_ItemPicker> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return ListenableBuilder(
-      listenable: s.catalog,
+      listenable: Listenable.merge([s.catalog, TcgBook.instance]),
       builder: (context, _) {
         final ql = q.toLowerCase();
-        final l = s.catalog.kind(kind).where((x) => collectible(x) && (ql.isEmpty || x.name.toLowerCase().contains(ql))).take(300).toList();
+        final List<Item> l;
+        var loading = false;
+        if (kind.startsWith('tcg:')) {
+          final g = TcgBook.instance.games[tcgGameOf(kind)];
+          if (g == null) {
+            loading = !TcgBook.instance.failed.contains(tcgGameOf(kind));
+            TcgBook.instance.ensure(tcgGameOf(kind));
+            l = const [];
+          } else {
+            final out = <Item>[];
+            for (var i = 0; i < g.length && out.length < 300; i++) {
+              if (ql.isEmpty || g.nameAt(i).toLowerCase().contains(ql)) out.add(g.make(i));
+            }
+            l = out;
+          }
+        } else {
+          l = s.catalog.kind(kind).where((x) => collectible(x) && (ql.isEmpty || x.name.toLowerCase().contains(ql))).take(300).toList();
+        }
         return Scaffold(
           appBar: AppBar(title: Text('${widget.title} (${picked.length})'), actions: [TextButton(onPressed: () => Navigator.pop(context, picked), child: const Text('DONE'))]),
           body: Column(children: [
@@ -855,9 +891,11 @@ class _ItemPickerState extends State<_ItemPicker> {
               SizedBox(
                 height: 40,
                 child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-                  for (final k in widget.kinds) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(k), selected: kind == k, onSelected: (_) => setState(() => kind = k))),
+                  for (final k in widget.kinds) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(_kindLabel(k)), selected: kind == k, onSelected: (_) => setState(() => kind = k))),
                 ]),
               ),
+            if (loading) const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+            if (!loading && l.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Muted('No cards here. Try another search.')),
             Expanded(
               child: GridView.builder(
                 padding: const EdgeInsets.all(16),
@@ -879,6 +917,16 @@ class _ItemPickerState extends State<_ItemPicker> {
     );
   }
 }
+
+String _kindLabel(String k) => switch (k) {
+      'skins' => 'Skins',
+      'buddies' => 'Buddies',
+      'playercards' => 'Player cards',
+      'sprays' => 'Sprays',
+      'playertitles' => 'Titles',
+      'flex' => 'Flex',
+      _ => tcgGame(tcgGameOf(k))?.name ?? k,
+    };
 
 class _BadgesAdminTab extends StatefulWidget {
   const _BadgesAdminTab();

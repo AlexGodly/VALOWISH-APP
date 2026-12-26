@@ -1250,15 +1250,15 @@ class _LimitedDropState extends State<LimitedDrop> {
       return;
     }
     final p = price(s, it);
-    if (book.coins < p) {
+    if (book.coins < p && !book.pirateArmed) {
       toast(context, 'You need ${coins(p - book.coins)} more.');
       return;
     }
-    final ok = await confirm(context, title: 'BUY FROM THE DROP?', message: '${it.name} for ${coins(p)}. One per player while stock lasts.', ok: 'BUY');
+    final ok = await confirm(context, title: 'BUY FROM THE DROP?', message: '${it.name} for ${book.pirateArmed ? 'free with your Pirate token' : coins(p)}. One per player while stock lasts.', ok: 'BUY');
     if (!ok || !mounted) return;
     try {
       await _db.rpc('vw_drop_buy', params: {'d': day, 'card': it.id, 'stock': stock});
-      book.buyOther(it.id, p, 'Bought ${it.name} from the limited drop');
+      book.buyOther(it.id, p, 'Bought ${it.name} from the limited drop', pirate: true);
       book.markBought(_key, it.id, day);
       if (mounted) toast(context, 'Got it! ${it.name} is in your collection');
     } catch (e) {
@@ -1404,13 +1404,13 @@ class VaultTab extends StatelessWidget {
                         onPressed: !p.open
                             ? null
                             : () async {
-                                if (book.coins < price) {
+                                if (book.coins < price && !book.pirateArmed) {
                                   toast(context, 'You need ${coins(price - book.coins)} more.');
                                   return;
                                 }
-                                final ok = await confirm(context, title: 'BUY FROM THE VAULT?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.', ok: 'BUY');
+                                final ok = await confirm(context, title: 'BUY FROM THE VAULT?', message: book.pirateArmed ? '${it.name} for free: your Pirate token pays for it.' : '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.', ok: 'BUY');
                                 if (!ok || !context.mounted) return;
-                                if (book.buyOther(id, price, 'Bought ${it.name} from the Vault')) {
+                                if (book.buyOther(id, price, 'Bought ${it.name} from the Vault', pirate: true)) {
                                   book.markBought(key, id, p.id);
                                   toast(context, 'Added ${it.name} to your collection');
                                 }
@@ -1457,11 +1457,11 @@ class VaultTab extends StatelessWidget {
                     onPressed: !open
                         ? null
                         : () async {
-                            if (book.coins < price) {
+                            if (book.coins < price && !book.pirateArmed) {
                               toast(context, 'You need ${coins(price - book.coins)} more.');
                               return;
                             }
-                            final ok = await confirm(context, title: 'BUY THE WHOLE BUNDLE?', message: '${b.name}: ${items.length} cards for ${coins(price)}.', ok: 'BUY');
+                            final ok = await confirm(context, title: 'BUY THE WHOLE BUNDLE?', message: '${b.name}: ${items.length} cards for ${book.pirateArmed ? 'free with your Pirate token' : coins(price)}.', ok: 'BUY');
                             if (!ok || !context.mounted) return;
                             if (book.buyBundle(s.catalog, b)) toast(context, '${items.length} cards added to your collection');
                           },

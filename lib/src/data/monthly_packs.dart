@@ -109,7 +109,9 @@ class MonthlyPack {
     return rarityForTier(i < 0 ? 99 : tiers[i]);
   }
 
-  int _weighted(math.Random r, int from, int to) {
+  int _weighted(math.Random r, int from, int to, [bool luck = false]) {
+    // 21.0: a Luck token rolls twice and keeps the rarer card (cards go rarest first).
+    if (luck) return math.min(_weighted(r, from, to), _weighted(r, from, to));
     var total = 0.0;
     for (var i = from; i < to; i++) {
       total += weights[i];
@@ -124,17 +126,17 @@ class MonthlyPack {
 
   /// One opening: 10 cards for a pack (slots 1-6 from the commons, 7-9 from
   /// the lower half, 10 at full odds), 1 card for a single.
-  List<String> roll(math.Random r) {
-    if (single) return [cards[_weighted(r, 0, cards.length)]];
+  List<String> roll(math.Random r, {bool luck = false}) {
+    if (single) return [cards[_weighted(r, 0, cards.length, luck)]];
     final n = cards.length;
     final out = <String>[];
     for (var s = 0; s < 6; s++) {
       out.add(cards[n - 1 - r.nextInt(math.min(40, n))]);
     }
     for (var s = 0; s < 3; s++) {
-      out.add(cards[_weighted(r, n ~/ 2, n)]);
+      out.add(cards[_weighted(r, n ~/ 2, n, luck)]);
     }
-    out.add(cards[_weighted(r, 0, n)]);
+    out.add(cards[_weighted(r, 0, n, luck)]);
     return out;
   }
 }
@@ -288,7 +290,8 @@ extension MonthlyBook on CardBook {
   List<List<String>>? openMonthly(MonthlyPack p, int n) {
     if (!stats.spend(p.price * n, '${p.single ? 'Single' : 'Pack'}: ${p.name}${n > 1 ? ' ×$n' : ''}')) return null;
     final r = math.Random();
-    final pulls = [for (var k = 0; k < n; k++) p.roll(r)];
+    final luck = takeLuck();
+    final pulls = [for (var k = 0; k < n; k++) p.roll(r, luck: luck)];
     addCards([for (final l in pulls) ...l]);
     bumpRaw(p.single ? 'singles' : 'packs', n);
     return pulls;
@@ -378,7 +381,8 @@ extension SpinBook on CardBook {
     final cost = n == 5 ? p.price * 3 : p.price * n;
     if (!stats.spend(cost, 'Spin: ${p.name}${n > 1 ? ' ×$n' : ''}')) return null;
     final r = math.Random();
-    final pulls = [for (var k = 0; k < n; k++) p.roll(r)];
+    final luck = takeLuck();
+    final pulls = [for (var k = 0; k < n; k++) p.roll(r, luck: luck)];
     addCards([for (final l in pulls) ...l]);
     bumpRaw('spins', n);
     return pulls;

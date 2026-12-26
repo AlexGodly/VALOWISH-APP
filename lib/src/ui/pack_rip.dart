@@ -19,6 +19,7 @@ import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols;
 import 'net_image.dart';
 import 'reveal_card.dart' show RevealSfx;
 import 'theme.dart';
+import 'wheel_reel.dart' show LuckToggle;
 import 'widgets.dart';
 import 'cases_crates.dart' show boxArt, CaseOpenScreen, CrateOpenScreen, JackpotScreen;
 
@@ -802,6 +803,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                               CoinAmount((p.spin || p.kind == 'jackpot') && qty == 5 ? p.price * 3 : p.price * qty, size: 14, color: Colors.white),
                             ]),
                           ),
+                          const LuckToggle(),
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16)),
                             onPressed: () => _open(demo: true),
