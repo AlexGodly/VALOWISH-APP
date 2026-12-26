@@ -14,6 +14,7 @@ import '../data/discover_data.dart';
 import '../data/json_util.dart';
 import '../data/minigames.dart';
 import '../engine/engine.dart' show fmt, uid;
+import 'card_shop.dart' show pagePad;
 import 'collection_actions.dart' show pickItems, addToTierList;
 import 'cosmetics.dart';
 import 'minigames_screen.dart';
