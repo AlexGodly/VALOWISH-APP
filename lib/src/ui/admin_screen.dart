@@ -14,6 +14,10 @@ import 'card_shop.dart' show coins, CollectCard;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
+import 'wishcoin.dart' show WishCoin;
+import 'pack_rip.dart' show sfxPlay, PackCardFace, TiltCard, showTiltCard;
+import '../data/monthly_packs.dart' show PackRarity;
+import '../data/tcg_book.dart' show cardItem;
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -57,13 +61,14 @@ class AdminState extends ChangeNotifier {
 // ---------------------------------------------------------------- redeem
 
 /// Redeems a gift code: WishCoins, XP, cards, VALOWISH pictures and badges.
+/// 19.1: a premium code box, then a reward reveal.
 Future<void> redeemCode(BuildContext context) async {
   final s = AppScope.of(context);
   if (s.cloud.user == null) {
     toast(context, 'Log in to your VALOWISH account to redeem codes.');
     return;
   }
-  final code = await askText(context, title: 'REDEEM A CODE', hint: 'Gift code');
+  final code = await showDialog<String>(context: context, barrierColor: Colors.black.withValues(alpha: 0.8), builder: (_) => const _RedeemBox());
   if (code == null || code.trim().isEmpty || !context.mounted) return;
   try {
     final r = asMap(await _db.rpc('vw_redeem', params: {'code': code.trim()}));
@@ -80,26 +85,191 @@ Future<void> redeemCode(BuildContext context) async {
     }
     if (badges.isNotEmpty) BadgeDefs.instance.load(force: true);
     if (!context.mounted) return;
+    sfxPlay('hit_3');
     await showDialog<void>(
       context: context,
-      builder: (c2) => AlertDialog(
-        title: const Text('CODE REDEEMED'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (c > 0) Text('+${coins(c)}'),
-          if (xp > 0) Text('+${fmt(xp)} XP'),
-          if (cards.isNotEmpty) Text('${cards.length} card${cards.length == 1 ? '' : 's'} added to your collection'),
-          if (pics.isNotEmpty) Text('${pics.length} VALOWISH picture${pics.length == 1 ? '' : 's'} unlocked'),
-          if (badges.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(spacing: 6, children: [for (final b in badges) badgeChip(b)]),
-          ],
-          if (c == 0 && xp == 0 && cards.isEmpty && pics.isEmpty && badges.isEmpty) const Text('This code had nothing in it.'),
-        ]),
-        actions: [FilledButton(onPressed: () => Navigator.pop(c2), child: const Text('NICE'))],
-      ),
+      barrierColor: Colors.black.withValues(alpha: 0.85),
+      builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges),
     );
   } catch (e) {
     if (context.mounted) toast(context, _err(e));
+  }
+}
+
+class _RedeemBox extends StatefulWidget {
+  const _RedeemBox();
+  @override
+  State<_RedeemBox> createState() => _RedeemBoxState();
+}
+
+class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMixin {
+  final ctl = TextEditingController();
+  late final AnimationController pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    pulse.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final v = ctl.text.trim();
+    if (v.isNotEmpty) Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Container(
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 18, side: BorderSide(color: VColors.gold.withValues(alpha: 0.7), width: 1.5)),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2210), VColors.panel, Color(0xFF15110A)]),
+              shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.25), blurRadius: 40)],
+            ),
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AnimatedBuilder(
+                animation: pulse,
+                builder: (context, child) => Transform.scale(scale: 1 + pulse.value * 0.06, child: child),
+                child: Container(
+                  width: 74,
+                  height: 74,
+                  decoration: ShapeDecoration(
+                    shape: cutShape(cut: 12),
+                    gradient: const LinearGradient(colors: [VColors.gold, Color(0xFF9C6B12)]),
+                    shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.6), blurRadius: 24)],
+                  ),
+                  child: const Icon(Icons.card_giftcard, color: Colors.black, size: 40),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('REDEEM A CODE', style: VText.d(28, weight: FontWeight.w900, spacing: 2)),
+              const SizedBox(height: 4),
+              const Muted('Got a gift code? Type it in for WishCoins, XP, cards, pictures or badges.', size: 12),
+              const SizedBox(height: 18),
+              TextField(
+                controller: ctl,
+                autofocus: true,
+                textAlign: TextAlign.center,
+                textCapitalization: TextCapitalization.characters,
+                style: VText.d(24, weight: FontWeight.w900, spacing: 4, color: VColors.gold),
+                onSubmitted: (_) => _send(),
+                decoration: InputDecoration(
+                  hintText: 'XXXX-XXXX',
+                  hintStyle: VText.d(24, weight: FontWeight.w900, spacing: 4, color: VColors.dim),
+                  filled: true,
+                  fillColor: Colors.black.withValues(alpha: 0.35),
+                  border: OutlineInputBorder(borderSide: BorderSide(color: VColors.gold.withValues(alpha: 0.5))),
+                  enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: VColors.gold.withValues(alpha: 0.4))),
+                  focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: VColors.gold, width: 2)),
+                  suffixIcon: IconButton(
+                    tooltip: 'Paste',
+                    icon: const Icon(Icons.content_paste),
+                    onPressed: () async {
+                      final d = await Clipboard.getData('text/plain');
+                      if (d?.text != null) setState(() => ctl.text = d!.text!.trim().toUpperCase());
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), child: const Text('CANCEL'))),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: _send,
+                    style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                    icon: const Icon(Icons.redeem),
+                    label: const Text('REDEEM'),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _RewardReveal extends StatelessWidget {
+  const _RewardReveal({required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges});
+  final String code;
+  final int coinsN, xp;
+  final List<String> cards, pics, badges;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    const gift = PackRarity('Gift', 0xFFFFC23D, 3);
+    final empty = coinsN == 0 && xp == 0 && cards.isEmpty && pics.isEmpty && badges.isEmpty;
+    Widget row(Widget icon, String text) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 8), Text(text, style: VText.d(20, weight: FontWeight.w900))]),
+        );
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(20),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.6, end: 1),
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutBack,
+        builder: (context, v, child) => Transform.scale(scale: v, child: child),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Container(
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 18, side: const BorderSide(color: VColors.gold, width: 1.5)),
+              gradient: const RadialGradient(center: Alignment(0, -0.6), radius: 1.2, colors: [Color(0xFF3A2C0E), VColors.panel]),
+              shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.35), blurRadius: 50)],
+            ),
+            padding: const EdgeInsets.all(22),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.auto_awesome, color: VColors.gold, size: 40),
+              const SizedBox(height: 6),
+              Text('CODE REDEEMED', style: VText.d(30, weight: FontWeight.w900, spacing: 2, color: VColors.gold)),
+              Text(code, style: VText.m(11)),
+              const SizedBox(height: 14),
+              if (coinsN > 0) row(const WishCoin(size: 24), '+${fmt(coinsN)}'),
+              if (xp > 0) row(const Icon(Icons.trending_up, color: VColors.green), '+${fmt(xp)} XP'),
+              if (pics.isNotEmpty) row(const Icon(Icons.account_circle, color: VColors.violet), '${pics.length} picture${pics.length == 1 ? '' : 's'} unlocked'),
+              if (badges.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final b in badges) badgeChip(b)])),
+              if (cards.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text('${cards.length} CARD${cards.length == 1 ? '' : 'S'} ADDED', style: VText.m(10)),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 140,
+                  child: ListView(scrollDirection: Axis.horizontal, shrinkWrap: true, children: [
+                    for (final id in cards)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: GestureDetector(
+                          onTap: () => showTiltCard(context, cardItem(s.catalog, id), gift),
+                          child: TiltCard(child: PackCardFace(item: cardItem(s.catalog, id), rarity: gift, width: 98)),
+                        ),
+                      ),
+                  ]),
+                ),
+              ],
+              if (empty) const Muted('This code had nothing in it.'),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  child: const Text('AWESOME'),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }
 
