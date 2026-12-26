@@ -507,7 +507,9 @@ Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {Stri
 
 Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false, List<String>? all}) {
   final it = cardItem(s.catalog, id);
-  final full = cardPrice(s.data, it);
+  // 27.1: the Daily Store costs ×3 a card's value; the Night Market ×1.6
+  // before its discount.
+  final full = (cardPrice(s.data, it) * (night ? kNightMarkup : kStoreMarkup)).round();
   final price = off > 0 ? (full * (100 - off) / 100).round() : full;
   final bought = (night ? book.boughtNight : book.boughtToday).contains(id);
   final have = book.count(id);
@@ -600,7 +602,7 @@ class _StoreTab extends StatelessWidget {
             const LimitedDrop(tcg: true),
           ],
           const SizedBox(height: 22),
-          group('WEAPON SKINS', 'Priced like their VP price', st.skins, 'coin:$day:skins', VColors.red),
+          group('WEAPON SKINS', 'Three times what they\'re worth today', st.skins, 'coin:$day:skins', VColors.red),
           const SizedBox(height: 22),
           group('ACCESSORIES', 'Cheaper than any weapon skin', st.accessories, 'coin:$day:acc', VColors.gold),
           if (book.tcgOn) ...[
@@ -941,6 +943,9 @@ Future<void> showCardGames(BuildContext context) {
     );
 }
 
+/// 27.1: store price multipliers on a card's value.
+const kStoreMarkup = 3.0, kNightMarkup = 1.6;
+
 class _NightTab extends StatelessWidget {
   const _NightTab({required this.book});
   final CardBook book;
@@ -948,8 +953,19 @@ class _NightTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final nm = book.nightMarket(s.catalog);
+    if (CardBook.nightKey().isEmpty) {
+      return ListView(padding: pagePad(context), children: const [
+        PremiumHero(
+          icon: Icons.nightlight_outlined,
+          title: 'NIGHT MARKET',
+          subtitle: 'Closed right now. The Night Market comes at random: some months it opens on a random day and stays for 30 days, some months it never comes. Check back.',
+          color: VColors.violet,
+          stats: [('STATUS', 'CLOSED'), ('WHEN IT OPENS', '30 DAYS')],
+        ),
+      ]);
+    }
     if (nm.items.length < 6) return const Center(child: CircularProgressIndicator());
-    final scope = 'coinnight:${CardBook.weekKey()}';
+    final scope = 'coinnight:${CardBook.nightKey()}';
     final keys = [for (var i = 0; i < 6; i++) '$i'];
     return ListenableBuilder(
       listenable: StorePrefs.instance,
@@ -958,7 +974,7 @@ class _NightTab extends StatelessWidget {
         final shown = keys.where((k) => sp.isRevealed(scope, k)).length;
         var full = 0, pay = 0;
         for (var i = 0; i < 6; i++) {
-          final p = cardPrice(s.data, cardItem(s.catalog, nm.items[i]));
+          final p = (cardPrice(s.data, cardItem(s.catalog, nm.items[i])) * kNightMarkup).round();
           full += p;
           pay += (p * (100 - nm.off[i]) / 100).round();
         }
@@ -966,10 +982,10 @@ class _NightTab extends StatelessWidget {
           PremiumHero(
             icon: Icons.nightlight_round,
             title: 'NIGHT MARKET',
-            subtitle: 'Six weapon skin cards with up to 49% off, all week.',
+            subtitle: 'Six cards with up to 54% off, open for 30 days. It comes at random, so some months there\'s none.',
             color: VColors.violet,
             stats: [('ALL SIX', fmt(pay)), ('YOU SAVE', fmt(full - pay)), ('REVEALED', '$shown / 6')],
-            trailing: ShopClock(seconds: CardBook.secondsToNextWeek, color: VColors.violet),
+            trailing: ShopClock(seconds: CardBook.secondsToNightEnd, color: VColors.violet),
           ),
           const SizedBox(height: 12),
           Row(children: [

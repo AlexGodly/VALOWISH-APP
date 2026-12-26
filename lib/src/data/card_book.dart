@@ -437,9 +437,36 @@ class CardBook {
     return s['day'] == dayKey() ? [for (final x in asList(s['bought'])) '$x'] : const [];
   }
 
-  /// This week's Night Market: 6 skins with 10–49% off.
+  /// 27.1: the Night Market comes at random. Each month it has an even chance
+  /// of opening (the same for everyone), on a random day, and then stays open
+  /// for 30 days with the same six cards. Some months it never comes.
+  static const kNightChance = 0.5, kNightDays = 30;
+  static ({DateTime start, DateTime end})? nightWindow([DateTime? at]) {
+    final now = (at ?? DateTime.now()).toUtc();
+    for (final back in const [0, 1]) {
+      final m = DateTime.utc(now.year, now.month - back, 1);
+      final r = math.Random(m.year * 100 + m.month + 7919);
+      if (r.nextDouble() >= kNightChance) continue;
+      final start = DateTime.utc(m.year, m.month, 1 + r.nextInt(28));
+      final end = start.add(const Duration(days: kNightDays));
+      if (!now.isBefore(start) && now.isBefore(end)) return (start: start, end: end);
+    }
+    return null;
+  }
+
+  /// The open Night Market's key ('' when it's closed).
+  static String nightKey() {
+    final w = nightWindow();
+    return w == null ? '' : 'nm-${dayKey(w.start)}';
+  }
+
+  static int secondsToNightEnd() => nightWindow()?.end.difference(DateTime.now().toUtc()).inSeconds ?? 0;
+
+  /// The open Night Market: 6 cards with 15–54% off, for its 30 days
+  /// (empty while it's closed).
   ({List<String> items, List<int> off}) nightMarket(Catalog c) {
-    final wk = weekKey();
+    final wk = nightKey();
+    if (wk.isEmpty) return (items: const [], off: const []);
     final saved = asMap(raw['night']);
     final key = readyGames.join(',');
     // A market made before other card games were turned on is remade if nothing was bought from it.
@@ -461,7 +488,7 @@ class CardBook {
       if (x != null && !items.contains(x.id)) items.add(x.id);
     }
     if (items.length < 6) return (items: const [], off: const []);
-    final off = [for (var i = 0; i < 6; i++) 10 + r.nextInt(40)];
+    final off = [for (var i = 0; i < 6; i++) 15 + r.nextInt(40)];
     final m = raw;
     m['night'] = {'week': wk, 'items': items, 'off': off, 'bought': <String>[], 'seen': <String>[], 'for': key};
     _put(m);
@@ -470,7 +497,8 @@ class CardBook {
 
   List<String> get boughtNight {
     final s = asMap(raw['night']);
-    return s['week'] == weekKey() ? [for (final x in asList(s['bought'])) '$x'] : const [];
+    final k = nightKey();
+    return k.isNotEmpty && s['week'] == k ? [for (final x in asList(s['bought'])) '$x'] : const [];
   }
 
   // ------------------------------------------------------------ buying
