@@ -543,6 +543,10 @@ class _AccountCardState extends State<_AccountCard> {
                         if (i > 0) await r.reorder(i, 0);
                       case 'alerts':
                         openAlertSettings(context, a.puuid);
+                      case 'relogin':
+                        // 27.2.3: a fresh Riot sign-in for this account, any time.
+                        showAppToast('Sign in as ${a.riotId} on Riot\'s page.');
+                        await riotSignIn(context, newAccount: true);
                       case 'refresh':
                         final e = await AccountCards.instance.refresh(r.client, a);
                         if (context.mounted) toast(context, e ?? 'Details updated');
@@ -557,6 +561,7 @@ class _AccountCardState extends State<_AccountCard> {
                     const PopupMenuItem(value: 'rename', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Rename'))),
                     PopupMenuItem(value: 'pin', child: ListTile(dense: true, leading: Icon(Icons.vertical_align_top), title: Text('Move to top'))),
                     const PopupMenuItem(value: 'alerts', child: ListTile(dense: true, leading: Icon(Icons.notifications_outlined), title: Text('Alert settings'))),
+                    const PopupMenuItem(value: 'relogin', child: ListTile(dense: true, leading: Icon(Icons.login), title: Text('Sign in again'))),
                     const PopupMenuItem(value: 'refresh', child: ListTile(dense: true, leading: Icon(Icons.refresh), title: Text('Refresh level and rank'))),
                     const PopupMenuItem(value: 'remove', child: ListTile(dense: true, leading: Icon(Icons.delete_outline, color: VColors.red), title: Text('Remove from this device'))),
                   ],
