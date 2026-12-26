@@ -1083,7 +1083,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
       _flipDrag += d.delta.dx;
       if (_flipDrag != 0) flipDir = _flipDrag.sign;
       flip.value = (_flipDrag.abs() / (cw * 1.1)).clamp(0.0, 1.0);
-      setState(() => drag = Offset(_flipDrag * 0.12, 0));
+      // Pushing it up lifts it: let go high enough and it reveals.
+      setState(() => drag = Offset(_flipDrag * 0.12, math.min(0.0, drag.dy + d.delta.dy)));
       return;
     }
     if (!flipped) return;
@@ -1095,7 +1096,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     if (stage != _Stage.cards || slide.isAnimating) return;
     final v = d.velocity.pixelsPerSecond;
     if (!flipped && _isLast) {
-      if (flip.value > 0.45 || v.dx.abs() > 700) {
+      final up = drag.dy < -cw * 0.25 || v.dy < -700;
+      if (flip.value > 0.45 || v.dx.abs() > 700 || up) {
         if (v.dx.abs() > 700 && flip.value < 0.1) flipDir = v.dx.sign;
         _flip();
       } else {
@@ -1476,7 +1478,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                     child: Row(children: [
                       const Icon(Icons.swipe, color: Colors.white, size: 18),
                       const SizedBox(width: 6),
-                      Text('Drag or tap the card to flip it!', style: VText.b(14, color: Colors.white, weight: FontWeight.w800)),
+                      Text('Swipe up, drag or tap the card to reveal it!', style: VText.b(14, color: Colors.white, weight: FontWeight.w800)),
                     ]),
                   ),
                 if (!_isLast && flipped && drag == Offset.zero && slide.value == 0 && card == 0)
