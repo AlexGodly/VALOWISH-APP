@@ -793,8 +793,9 @@ class CardBook {
 
   // ------------------------------------------------------------ earning
 
-  /// Daily check-in: day 1 gives 30 coins and every day in a row adds 10,
-  /// up to 160 at day 14. Missing a day starts again from day 1.
+  /// Daily check-in: day 1 gives 250 coins and every day in a row adds 75,
+  /// up to 1,225 at day 14 (26.0, was 30 to 160). Missing a day starts again
+  /// from day 1, unless you buy the streak back.
   ({int day, int reward, bool claimed}) get checkIn {
     final c = asMap(raw['checkIn']);
     final today = dayKey(), yesterday = dayKey(DateTime.now().toUtc().subtract(const Duration(days: 1)));
@@ -805,7 +806,7 @@ class CardBook {
     return (day: next, reward: checkInReward(next), claimed: false);
   }
 
-  static int checkInReward(int day) => 30 + 10 * (math.min(day, 14) - 1);
+  static int checkInReward(int day) => 250 + 75 * (math.min(day, 14) - 1);
 
   int claimCheckIn() {
     final c = checkIn;
@@ -818,8 +819,9 @@ class CardBook {
   }
 
   /// 18.0.1: the daily play streak works like the check-in: play at least one
-  /// VALORANT game a day, then claim that day's reward. Day 1 gives 100
-  /// WishCoins and every day in a row adds 50, up to 750 at day 14.
+  /// VALORANT game a day, then claim that day's reward. Day 1 gives 2,000
+  /// WishCoins and every day in a row adds 750, up to 11,750 at day 14
+  /// (26.0, was 100 to 750): playing VALORANT pays far more than the app.
   ({int day, int reward, bool played, bool claimed}) get playStreak {
     final c = asMap(raw['playStreak']);
     final today = dayKey(), yesterday = dayKey(DateTime.now().toUtc().subtract(const Duration(days: 1)));
@@ -830,7 +832,36 @@ class CardBook {
     return (day: next, reward: playReward(next), played: false, claimed: false);
   }
 
-  static int playReward(int day) => 100 + 50 * (math.min(day, 14) - 1);
+  static int playReward(int day) => 2000 + 750 * (math.min(day, 14) - 1);
+
+  /// 26.0: a broken streak can be bought back, day by day, at a price meant to
+  /// make starting over the smarter choice: 50,000 (check-in) or 150,000
+  /// (play) for every missed day, ×1 more for every full week the streak had.
+  /// Up to 30 missed days; streaks of 2 days or more.
+  static const kRestoreCheckIn = 50000, kRestorePlay = 150000;
+
+  ({int streak, int missed, int cost})? restoreInfo(String key) {
+    final c = asMap(raw[key]);
+    final last = DateTime.tryParse('${c['day'] ?? ''}');
+    final n = (c['n'] as num?)?.toInt() ?? 0;
+    if (last == null || n < 2) return null;
+    final now = DateTime.now().toUtc();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final missed = today.difference(DateTime.utc(last.year, last.month, last.day)).inDays - 1;
+    if (missed < 1 || missed > 30) return null;
+    final per = key == 'playStreak' ? kRestorePlay : kRestoreCheckIn;
+    return (streak: n, missed: missed, cost: per * missed * (1 + n ~/ 7));
+  }
+
+  /// Pays to bring a streak back: it continues as if yesterday was done.
+  bool restoreStreak(String key) {
+    final r = restoreInfo(key);
+    if (r == null || !stats.spend(r.cost, 'Bought back a ${r.streak}-day ${key == 'playStreak' ? 'play' : 'check-in'} streak (${r.missed} missed day${r.missed == 1 ? '' : 's'})')) return false;
+    final m = raw;
+    m[key] = {...asMap(m[key]), 'day': dayKey(DateTime.now().toUtc().subtract(const Duration(days: 1)))};
+    _put(m);
+    return true;
+  }
 
   int claimPlayStreak() {
     final p = playStreak;

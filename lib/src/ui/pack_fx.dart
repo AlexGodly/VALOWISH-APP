@@ -34,7 +34,7 @@ class FxImage extends StatelessWidget {
   Widget build(BuildContext context) => IgnorePointer(
         child: Opacity(
           opacity: opacity.clamp(0.0, 1.0),
-          child: Image.asset(asset, fit: fit, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (_, _, _) => const SizedBox()),
+          child: Image.asset(asset, fit: fit, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (a, b, c) => const SizedBox()),
         ),
       );
 }
