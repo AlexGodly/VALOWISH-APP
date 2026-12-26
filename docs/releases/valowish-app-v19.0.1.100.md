@@ -18,3 +18,6 @@
 
 ## Limited packs
 - The coin flip and dice are gone from Limited packs.
+
+## WishCoin shop
+- New tabs: icon tiles in each tab's colour, with a clear selected tab and NEW on Packs and Singles. They line up in rows on big screens and scroll on phones.

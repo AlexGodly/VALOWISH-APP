@@ -455,29 +455,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
           ],
         ),
         body: Column(children: [
-          SizedBox(
-            height: 48,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), children: [
-              for (final (k, l, i) in const [
-                ('store', 'Store', Icons.storefront_outlined),
-                ('night', 'Night Market', Icons.nightlight_outlined),
-                ('market', 'Player Market', Icons.groups_outlined),
-                ('vault', 'Vault & Bundles', Icons.diamond_outlined),
-                // 19.0: monthly Packs and Singles; the old packs are Limited
-                // packs and packages are Spin.
-                ('rip', 'Packs', Icons.inventory_2),
-                ('singles', 'Singles', Icons.style),
-                ('packs', 'Limited packs', Icons.inventory_2_outlined),
-                ('packages', 'Spin', Icons.redeem),
-                ('collection', 'Collection', Icons.collections_bookmark_outlined),
-                ('earn', 'Earn WishCoins', Icons.savings_outlined),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(avatar: Icon(i, size: 16), label: Text(l), selected: tab == k, onSelected: (_) => setState(() => tab = k)),
-                ),
-            ]),
-          ),
+          // 19.0: the shop's tabs as icon tiles, each in its own colour.
+          _ShopTabs(value: tab, onChanged: (k) => setState(() => tab = k)),
           Expanded(
             child: switch (tab) {
               'night' => _NightTab(book: book),
@@ -2195,4 +2174,76 @@ class _PlayStreakPanel extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _ShopTabs extends StatelessWidget {
+  const _ShopTabs({required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  static const tabs = [
+    ('store', 'Store', Icons.storefront_outlined, VColors.red, false),
+    ('night', 'Night Market', Icons.nightlight_outlined, VColors.violet, false),
+    ('rip', 'Packs', Icons.inventory_2, VColors.red, true),
+    ('singles', 'Singles', Icons.style, VColors.gold, true),
+    ('market', 'Player Market', Icons.groups_outlined, Color(0xFF4FB8E8), false),
+    ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold, false),
+    ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
+    ('packages', 'Spin', Icons.redeem, VColors.violet, false),
+    ('collection', 'Collection', Icons.collections_bookmark_outlined, VColors.green, false),
+    ('earn', 'Earn WishCoins', Icons.savings_outlined, VColors.amber, false),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final wide = w >= 1000;
+    Widget tile((String, String, IconData, Color, bool) t) {
+      final on = value == t.$1;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8, bottom: 8),
+        child: Material(
+          color: on ? t.$4 : VColors.panel,
+          shape: cutShape(cut: 8, side: BorderSide(color: on ? t.$4 : t.$4.withValues(alpha: 0.35))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onChanged(t.$1),
+            child: Container(
+              width: wide ? null : 92,
+              padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 6, vertical: wide ? 10 : 8),
+              decoration: on ? null : BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [t.$4.withValues(alpha: 0.14), Colors.transparent])),
+              child: wide
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(t.$3, size: 18, color: on ? Colors.white : t.$4),
+                      const SizedBox(width: 8),
+                      Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w900, color: on ? Colors.white : VColors.text)),
+                      if (t.$5) ...[const SizedBox(width: 6), _newTag(on)],
+                    ])
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      Stack(clipBehavior: Clip.none, children: [
+                        Icon(t.$3, size: 22, color: on ? Colors.white : t.$4),
+                        if (t.$5) Positioned(right: -26, top: -4, child: _newTag(on)),
+                      ]),
+                      const SizedBox(height: 4),
+                      Text(t.$2.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(11, weight: FontWeight.w900, color: on ? Colors.white : VColors.text)),
+                    ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 2),
+      child: wide
+          ? Wrap(children: [for (final t in tabs) tile(t)])
+          : SizedBox(height: 74, child: ListView(scrollDirection: Axis.horizontal, children: [for (final t in tabs) tile(t)])),
+    );
+  }
+
+  Widget _newTag(bool on) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(color: on ? Colors.white : VColors.green, borderRadius: BorderRadius.circular(3)),
+        child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: on ? VColors.red : Colors.black)),
+      );
 }
