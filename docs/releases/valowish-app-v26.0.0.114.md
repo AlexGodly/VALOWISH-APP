@@ -12,7 +12,7 @@
 - Card pages show today's value with the change since yesterday and a 14-day line. Store prices, selling and vault prices follow today's value. Pack rarities don't change.
 
 ## Last card reveal
-- The last card of a pack now charges up while it waits: purple energy running over the card, sparks around it, and a rising sound. When it turns over, there's a vortex burst, a full-screen lightning flash and a hit sound, then the win sound.
+- The last card of a pack now charges up while it waits: purple energy running over the card, sparks around it, a rising sound and crackling lightning. When it turns over, there's a vortex burst, a full-screen lightning flash and a hit sound, then the win sound.
 - The last pull of a single gets the same burst.
 
 ## Earn WishCoins

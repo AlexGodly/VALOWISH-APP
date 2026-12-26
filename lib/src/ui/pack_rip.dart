@@ -1031,6 +1031,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
       if (!flipped) {
         _sfx.loop('card-anticipate', 0.38);
         _sfx.play('god-pack-rise', 0.7);
+        // The crackling lightning while the card charges.
+        _sfx.loop('god-mode-on', 0.8);
         PackFx.restart(PackFx.charge);
         PackFx.restart(PackFx.sparks);
         setState(() {
@@ -1049,6 +1051,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     if (flipped || (flip.isAnimating && flip.status == AnimationStatus.forward)) return;
     if (_isLast) {
       _sfx.stopLoop('card-anticipate');
+      _sfx.stopLoop('god-mode-on');
     } else {
       _sfx.slide();
     }
