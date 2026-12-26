@@ -17,34 +17,57 @@ const kMiniHubKeys = [
   'gamble:tables', 'gamble:risk',
 ];
 
-List<String>? _keys;
+Map<String, List<String>>? _groups;
 final Map<String, Color> _memo = {};
 
-List<String> _all() => _keys ??= [
-      ...kMiniHubKeys,
-      for (final g in kMiniGames) 'game:${g.id}',
-      for (final t in kShopTabIds) 'shop:$t',
-      for (final g in kGambleGames) 'gamble:${g.id}',
-    ];
+/// Keys by what's shown together: the hub, the games, the shop tabs and the
+/// gambling games. Colours are spread evenly around the wheel within each, so
+/// things on one screen are never alike, and no colour repeats anywhere.
+Map<String, List<String>> _all() => _groups ??= {
+      'hub': [...kMiniHubKeys],
+      'game': [for (final g in kMiniGames) 'game:${g.id}'],
+      'shop': [for (final t in kShopTabIds) 'shop:$t'],
+      'gamble': [for (final g in kGambleGames) 'gamble:${g.id}'],
+    };
 
-Color _colorAt(int i) {
-  final hue = (i * 137.50776) % 360;
-  // Three tones so close hues still read apart.
-  const light = [0.6, 0.7, 0.52];
-  const sat = [0.82, 0.7, 0.9];
-  return HSLColor.fromAHSL(1, hue, sat[i % 3], light[(i ~/ 3) % 3]).toColor();
+const _offset = {'hub': 0.0, 'game': 4.0, 'shop': 8.0, 'gamble': 12.0};
+
+int _gcd(int a, int b) => b == 0 ? a : _gcd(b, a % b);
+
+Color _colorAt(String group, int i, int n) {
+  // Neighbours jump far around the wheel instead of stepping to the next hue.
+  var step = n ~/ 2 + 1;
+  while (n > 1 && _gcd(step, n) != 1) {
+    step++;
+  }
+  final pos = n <= 1 ? 0 : (i * step) % n;
+  final hue = ((_offset[group] ?? 16.0) + pos * 360 / n) % 360;
+  // Each group has its own lightness too, so no colour can repeat across groups.
+  final base = const {'hub': 0.58, 'game': 0.6, 'shop': 0.62, 'gamble': 0.56}[group] ?? 0.64;
+  final light = i.isEven ? base : base + 0.08;
+  final sat = i.isEven ? 0.85 : 0.72;
+  return HSLColor.fromAHSL(1, hue, sat, light).toColor();
 }
 
 /// The colour of a Minigames section, card, game, shop tab or gambling game.
-Color uniqueColor(String key) => _memo.putIfAbsent(key, () {
-      final keys = _all();
-      var i = keys.indexOf(key);
-      if (i < 0) {
-        keys.add(key);
-        i = keys.length - 1;
-      }
-      return _colorAt(i);
-    });
+Color uniqueColor(String key) {
+  final hit = _memo[key];
+  if (hit != null) return hit;
+  final groups = _all();
+  var group = '';
+  for (final e in groups.entries) {
+    if (e.value.contains(key)) group = e.key;
+  }
+  if (group.isEmpty) {
+    // Something new: it joins its group (by its prefix) with a colour of its own.
+    final prefix = key.split(':').first;
+    group = switch (prefix) { 'game' => 'game', 'shop' => 'shop', 'gamble' => 'gamble', _ => 'hub' };
+    groups[group]!.add(key);
+    _memo.clear();
+  }
+  final l = groups[group]!;
+  return _memo[key] = _colorAt(group, l.indexOf(key), l.length);
+}
 
 /// Every key's colour, for the check that none repeat.
-Map<String, Color> allUniqueColors() => {for (final k in _all()) k: uniqueColor(k)};
+Map<String, Color> allUniqueColors() => {for (final l in _all().values) for (final k in l) k: uniqueColor(k)};

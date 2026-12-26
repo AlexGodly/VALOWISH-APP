@@ -154,7 +154,10 @@ class Mp extends ChangeNotifier {
           final j = p.payload;
           final n = '${j['u'] ?? ''}';
           if (n.isEmpty) continue;
-          next[n] = MpPlayer(n, ready: j['ready'] == true, host: j['host'] == true, joined: (j['t'] as num?)?.toInt() ?? 0);
+          // One account on two devices counts once: host or ready on either.
+          final prev = next[n];
+          final t = (j['t'] as num?)?.toInt() ?? 0;
+          next[n] = MpPlayer(n, ready: j['ready'] == true || (prev?.ready ?? false), host: j['host'] == true || (prev?.host ?? false), joined: prev == null ? t : (t < prev.joined ? t : prev.joined));
         }
       }
     } catch (_) {}
