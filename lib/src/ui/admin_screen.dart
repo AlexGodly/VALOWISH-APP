@@ -2,6 +2,9 @@
 // badges. Users are read straight from the VALOWISH accounts: nothing is
 // copied. Passwords can't be read by anyone (they're one-way hashes); an admin
 // can set a new one.
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -643,25 +646,134 @@ class _CodesTabState extends State<_CodesTab> {
   }
 
   Future<void> _redeemers(String k) async {
-    List l;
+    final changed = await showDialog<bool>(context: context, builder: (_) => _Redeemers(code: k));
+    if (changed == true) _load();
+  }
+}
+
+/// 25.0: who redeemed a code, searchable by username. Admins can take a
+/// redemption back so that account can redeem the code again.
+class _Redeemers extends StatefulWidget {
+  const _Redeemers({required this.code});
+  final String code;
+  @override
+  State<_Redeemers> createState() => _RedeemersState();
+}
+
+class _RedeemersState extends State<_Redeemers> {
+  final q = TextEditingController();
+  List<Map<String, dynamic>>? users;
+  int total = 0;
+  bool changed = false;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
     try {
-      final r = await _db.rpc('vw_admin_code_uses', params: {'k': k});
-      l = r is List ? r : const [];
+      final r = await _db.rpc('vw_admin_code_users', params: {'k': widget.code, 'q': q.text.trim()});
+      final l = [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
+      if (!mounted) return;
+      setState(() {
+        users = l;
+        if (q.text.trim().isEmpty) total = l.length;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => users = const []);
+      toast(context, _err(e));
+    }
+  }
+
+  void _search(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), _load);
+  }
+
+  Future<void> _remove(String u) async {
+    if (!await confirm(context, title: 'TAKE BACK @$u?', message: '@$u will be able to redeem ${widget.code} again, and the code gets one use back. What they already got stays theirs.', ok: 'TAKE BACK', danger: true)) return;
+    try {
+      await _db.rpc('vw_admin_remove_code_use', params: {'k': widget.code, 'uname': u});
+      changed = true;
+      if (q.text.trim().isNotEmpty) total = math.max(0, total - 1);
+      await _load();
+      if (mounted) toast(context, '@$u can redeem ${widget.code} again');
     } catch (e) {
       if (mounted) toast(context, _err(e));
-      return;
     }
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text('$k · ${l.length} REDEEMED'),
-        content: SizedBox(
-          width: 360,
-          child: l.isEmpty ? const Muted('Nobody has redeemed it yet.') : ListView(shrinkWrap: true, children: [for (final u in l) ListTile(dense: true, leading: const Icon(Icons.person_outline, size: 18), title: Text('@$u'))]),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('CLOSE'))],
+  }
+
+  String _when(String? iso) {
+    final t = DateTime.tryParse(iso ?? '')?.toLocal();
+    if (t == null) return '';
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inHours < 1) return '${d.inMinutes} min ago';
+    if (d.inDays < 1) return '${d.inHours} h ago';
+    if (d.inDays < 30) return '${d.inDays} d ago';
+    return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = users;
+    return AlertDialog(
+      title: Text('${widget.code} · $total REDEEMED'),
+      content: SizedBox(
+        width: 420,
+        height: 420,
+        child: Column(children: [
+          TextField(
+            controller: q,
+            onChanged: _search,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Search a username',
+              suffixIcon: q.text.isEmpty ? null : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() {
+                    q.clear();
+                    _load();
+                  })),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: l == null
+                ? const Center(child: CircularProgressIndicator())
+                : l.isEmpty
+                    ? Center(child: Muted(q.text.trim().isEmpty ? 'Nobody has redeemed it yet.' : 'Nobody matching "${q.text.trim()}" redeemed it.'))
+                    : ListView.builder(
+                        itemCount: l.length,
+                        itemBuilder: (_, i) {
+                          final u = '${l[i]['u']}';
+                          return ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.person_outline, size: 18),
+                            title: Text('@$u'),
+                            subtitle: Text('Redeemed ${_when(l[i]['at'] as String?)}'),
+                            trailing: TextButton.icon(
+                              onPressed: () => _remove(u),
+                              icon: const Icon(Icons.undo, size: 16),
+                              label: const Text('TAKE BACK'),
+                              style: TextButton.styleFrom(foregroundColor: VColors.red),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ]),
       ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, changed), child: const Text('CLOSE'))],
     );
   }
 }
