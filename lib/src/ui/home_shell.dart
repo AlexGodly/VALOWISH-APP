@@ -29,7 +29,6 @@ import '../platform/updater.dart';
 
 import 'battlepass_screen.dart';
 import 'refresh.dart';
-import 'wordmark.dart';
 import 'collection_screen.dart';
 import 'discover_screen.dart';
 import 'icons.dart';
@@ -295,20 +294,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     message: admin ? 'Admin' : 'VALOWISH',
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Image.asset('assets/branding/valowish-mark-256.png', height: 24, filterQuality: FilterQuality.medium),
-                        const SizedBox(width: 8),
-                        const ValowishWordmark(height: 16),
-                        if (admin) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.admin_panel_settings, size: 14, color: VColors.red)),
-                      ]),
+                      // 27.1.1: just the logo (no wordmark); admins tap it.
+                      child: Image.asset('assets/branding/valowish-mark-256.png', height: 26, filterQuality: FilterQuality.medium),
                     ),
                   ),
                 );
               },
             );
           }),
-          const Spacer(),
-          const ProfileChip(),
+          const SizedBox(width: 10),
+          // The switcher takes the room that's left and shrinks long names.
+          const Expanded(child: Align(alignment: Alignment.centerRight, child: ProfileChip())),
           const SizedBox(width: 6),
           // Wide screens: the wallet sits in the top bar. Phones: its own row below.
           if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
