@@ -575,17 +575,13 @@ class _StoreTab extends StatelessWidget {
         }
 
         return ListView(padding: pagePad(context), children: [
-          Panel(
-            accent: VColors.red,
-            child: Row(children: [
-              const Icon(Icons.storefront, color: VColors.red, size: 30),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('TODAY\'S WISHCOIN STORE', style: VText.d(20, weight: FontWeight.w900)),
-                Text('Yours alone and completely random: cards you have can show up, and some from your last store can come back. New store at 00:00 UTC.', style: VText.b(12, color: VColors.muted)),
-              ])),
-              ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red),
-            ]),
+          PremiumHero(
+            icon: Icons.storefront,
+            title: 'TODAY\'S STORE',
+            subtitle: 'Yours alone and completely random: cards you have can show up, and some from your last store can come back. New store at 00:00 UTC.',
+            color: VColors.red,
+            trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red),
+            stats: [('YOUR WISHCOINS', fmt(book.coins)), ('SKINS', '${st.skins.length}'), ('ACCESSORIES', '${st.accessories.length}')],
           ),
           const SizedBox(height: 16),
           const LimitedDrop(),
@@ -941,10 +937,12 @@ class _NightTab extends StatelessWidget {
           pay += (p * (100 - nm.off[i]) / 100).round();
         }
         return ListView(padding: pagePad(context), children: [
-          nightBanner(
+          PremiumHero(
+            icon: Icons.nightlight_round,
             title: 'NIGHT MARKET',
-            sub: 'Six weapon skin cards with up to 49% off, all week',
-            stats: [('ALL SIX', coins(pay)), ('YOU SAVE', coins(full - pay)), ('REVEALED', '$shown / 6')],
+            subtitle: 'Six weapon skin cards with up to 49% off, all week.',
+            color: VColors.violet,
+            stats: [('ALL SIX', fmt(pay)), ('YOU SAVE', fmt(full - pay)), ('REVEALED', '$shown / 6')],
             trailing: ShopClock(seconds: CardBook.secondsToNextWeek, color: VColors.violet),
           ),
           const SizedBox(height: 12),
@@ -979,9 +977,15 @@ class _PacksTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
+    final left = untilNextMonth();
     return ListView(padding: pagePad(context), children: [
-      Text('LIMITED PACKS', style: VText.d(24, weight: FontWeight.w900)),
-      Muted('Each Limited pack opens $kLimitedOpensPerMonth times a month. Packs can hold cards you already have: sell the duplicates for WishCoins in Collection.', size: 12),
+      PremiumHero(
+        icon: Icons.inventory_2_outlined,
+        title: 'LIMITED PACKS',
+        subtitle: 'Each Limited pack opens $kLimitedOpensPerMonth times a month. Packs can hold cards you already have: sell the duplicates in Collection.',
+        color: VColors.amber,
+        stats: [('YOUR WISHCOINS', fmt(book.coins)), ('OPENINGS RESET IN', '${left.inDays}D ${left.inHours % 24}H')],
+      ),
       const SizedBox(height: 10),
       GridView.count(
         crossAxisCount: evenCols(context, 230, kPacks.where((p) => p.tcg == 0 || book.tcgOn).length),

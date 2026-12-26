@@ -1348,22 +1348,15 @@ class VaultTab extends StatelessWidget {
         return ListenableBuilder(
           listenable: TcgBook.instance,
           builder: (context, _) => ListView(padding: pagePad(context), children: [
-            Panel(
-              accent: VColors.gold,
-              child: Row(children: [
-                const Icon(Icons.diamond_outlined, color: VColors.gold, size: 30),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.open ? 'THE VAULT IS OPEN' : 'THE VAULT IS CLOSED', style: VText.d(20, weight: FontWeight.w900)),
-                  Text(
-                    p.open
-                        ? 'Every 2 months: 10 rare cards and new bundles, on sale until ${_date(p.closes)}. Very expensive, one of each.'
-                        : 'It opens again on ${_date(p.opens)} with 10 new rare cards and new bundles. Have a look at what was in it.',
-                    style: VText.b(12, color: VColors.muted),
-                  ),
-                ])),
-                ShopClock(seconds: p.open ? secs : opensIn, color: VColors.gold),
-              ]),
+            PremiumHero(
+              icon: Icons.diamond,
+              title: p.open ? 'THE VAULT IS OPEN' : 'THE VAULT IS CLOSED',
+              subtitle: p.open
+                  ? 'Every 2 months: 10 rare cards and new bundles, on sale until ${_date(p.closes)}. Very expensive, one of each.'
+                  : 'It opens again on ${_date(p.opens)} with 10 new rare cards and new bundles. Have a look at what was in it.',
+              color: VColors.gold,
+              trailing: ShopClock(seconds: p.open ? secs : opensIn, color: VColors.gold),
+              stats: [('YOUR WISHCOINS', fmt(book.coins)), ('RARE CARDS', '${vault.length}'), ('BUNDLES', '${vb.length + cb.length}')],
             ),
             const SizedBox(height: 16),
             _sectionTitle('THE VAULT', '10 rare cards · ${kVaultMultiplier}× their store price'),

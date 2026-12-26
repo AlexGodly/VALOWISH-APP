@@ -12,3 +12,6 @@
 
 ## Faster shop
 - Packs, Singles, Spin, Cases, Crates and Jackpot no longer lag: their contents are worked out once and kept, instead of on every redraw.
+
+## Premium look
+- Store, Night Market, Vault & Bundles and Limited packs have the new premium headers too, with a glowing badge, their timers and quick stats.
