@@ -49,8 +49,8 @@ class FxImage extends StatelessWidget {
 
 /// Black → transparent, bright → solid, colours kept and lifted a little.
 const kGlowToAlpha = ColorFilter.matrix(<double>[
-  1.25, 0, 0, 0, 0,
-  0, 1.25, 0, 0, 0,
-  0, 0, 1.25, 0, 0,
-  1.1, 1.1, 1.1, 0, -15,
+  1.8, 0, 0, 0, 0,
+  0, 1.8, 0, 0, 0,
+  0, 0, 1.8, 0, 0,
+  0.75, 0.75, 0.75, 0, 0,
 ]);
