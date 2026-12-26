@@ -1,9 +1,12 @@
+import 'dart:convert';
 // Profile (4.0): Statistics from your recent matches, and the profile tools —
 // Ranked Rewind, Rank-up Calculator, Leaderboard, Premier, Rank History, VCT.
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../data/store_prefs.dart';
 
 import '../data/discover_data.dart';
 import '../data/match_stats.dart';
@@ -1048,12 +1051,13 @@ class _RankHistoryScreenState extends State<RankHistoryScreen> {
 class RankCache {
   static final Map<String, (DateTime, Future<RankProfile?>)> _m = {};
   static final Map<String, RankProfile> _good = {};
+  static final Map<String, ValueNotifier<RankProfile?>> _watch = {};
   static int _running = 0;
   static final List<Completer<void>> _wait = [];
 
-  /// Riot rate-limits rank lookups, so at most 3 run at once (a full lobby is 10).
+  /// Riot rate-limits rank lookups, so at most 4 run at once (a full lobby is 10).
   static Future<T> _slot<T>(Future<T> Function() run) async {
-    while (_running >= 3) {
+    while (_running >= 4) {
       final c = Completer<void>();
       _wait.add(c);
       await c.future;
@@ -1067,26 +1071,72 @@ class RankCache {
     }
   }
 
-  static Future<RankProfile?> of(AppScope s, String puuid) {
+  // 17.0: ranks are remembered on this device (tier, RR, peak), so they show
+  // at once on the next launch while a fresh lookup runs.
+  static Map<String, dynamic>? _disk;
+  static Map<String, dynamic> get _stored {
+    if (_disk != null) return _disk!;
+    try {
+      final raw = StorePrefs.instance.get<String>('rank.cache');
+      _disk = raw.isEmpty ? {} : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      _disk = {};
+    }
+    return _disk!;
+  }
+
+  static RankProfile? _fromDisk(String puuid) {
+    final v = _stored[puuid];
+    if (v is! List || v.length < 3) return null;
+    return RankProfile(tier: (v[0] as num).toInt(), rr: (v[1] as num).toInt(), peakTier: (v[2] as num).toInt(), peakSeason: '', acts: const []);
+  }
+
+  static Timer? _save;
+  static void _remember(String puuid, RankProfile r) {
+    _stored[puuid] = [r.tier, r.rr, r.peakTier];
+    // Keep the newest 400.
+    if (_stored.length > 400) _stored.remove(_stored.keys.first);
+    _save?.cancel();
+    _save = Timer(const Duration(seconds: 3), () => StorePrefs.instance.put('rank.cache', jsonEncode(_stored)));
+  }
+
+  /// The last known rank right away (memory, then this device), or null.
+  static RankProfile? known(String puuid) => _good[puuid] ?? _fromDisk(puuid);
+
+  /// Updates when a fresh rank comes in; failed lookups retry by themselves
+  /// (after 4, 12 and 30 seconds), so a rank never stays on "?".
+  static ValueNotifier<RankProfile?> watch(AppScope s, String puuid) {
+    final n = _watch.putIfAbsent(puuid, () => ValueNotifier(known(puuid)));
+    of(s, puuid).then((r) {
+      if (r != null) n.value = r;
+    });
+    return n;
+  }
+
+  static Future<RankProfile?> of(AppScope s, String puuid, {int attempt = 0}) {
     final hit = _m[puuid];
     if (hit != null && DateTime.now().difference(hit.$1) < const Duration(minutes: 10)) return hit.$2;
     final a = s.riot.active;
-    if (a == null || puuid.isEmpty) return Future.value(null);
+    if (a == null || puuid.isEmpty) return Future.value(known(puuid));
     Future<RankProfile?> load() async {
-      // Tries twice: a rate-limited or failed lookup is retried, never shown as Unranked.
       for (var i = 0; i < 2; i++) {
         try {
           final act = await s.riot.currentActId(a);
           final r = await _slot(() => ProfileApi(s.riot.client).rankProfile(a, puuid: puuid, currentAct: act));
           _good[puuid] = r;
+          _remember(puuid, r);
+          _watch[puuid]?.value = r;
           return r;
         } catch (_) {
-          await Future.delayed(Duration(milliseconds: 1500 * (i + 1)));
+          await Future.delayed(Duration(milliseconds: 1200 * (i + 1)));
         }
       }
-      // Failed: keep the last good answer, and try again in 30 seconds instead of 10 minutes.
-      _m[puuid] = (DateTime.now().subtract(const Duration(minutes: 9, seconds: 30)), Future.value(_good[puuid]));
-      return _good[puuid];
+      // Failed: show the last known rank and try again soon, by itself.
+      _m.remove(puuid);
+      if (attempt < 3) {
+        Future.delayed(Duration(seconds: const [4, 12, 30][attempt]), () => of(s, puuid, attempt: attempt + 1));
+      }
+      return known(puuid);
     }
 
     final f = load();
@@ -1106,10 +1156,10 @@ class RankPair extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     s.content.ensureRanks();
-    return FutureBuilder<RankProfile?>(
-      future: RankCache.of(s, puuid),
-      builder: (context, snap) {
-        final r = snap.data;
+    return ValueListenableBuilder<RankProfile?>(
+      valueListenable: RankCache.watch(s, puuid),
+      builder: (context, r, _) {
+        final loading = r == null && puuid.isNotEmpty;
         // The game's own number (party, presence, match) wins when Riot's rank lookup came back empty.
         final cur = (r == null || r.tier < 3) && fallbackTier >= 3 ? fallbackTier : (r?.tier ?? fallbackTier);
         final peak = math.max(r?.peakTier ?? 0, cur);
@@ -1120,7 +1170,7 @@ class RankPair extends StatelessWidget {
             SizedBox(
               width: size,
               height: size,
-              child: snap.connectionState == ConnectionState.waiting && r == null
+              child: loading && fallbackTier < 3
                   ? const Padding(padding: EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 1.5))
                   : t == null || t.icon.isEmpty || tier < 3
                       ? Icon(Icons.help_outline, size: size * 0.8, color: VColors.muted)

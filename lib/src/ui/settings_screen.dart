@@ -535,10 +535,10 @@ class SettingsScreen extends StatelessWidget {
                     Text('PERFORMANCE MODE', style: VText.m(10, color: VColors.text)),
                     const Muted('How much of your device VALOWISH may use.', size: 11),
                     const SizedBox(height: 4),
-                    for (final o in const [
+                    for (final o in [
                       ('auto', 'Auto', 'Balanced and optimized for this device. Recommended.'),
-                      ('potato', 'Potato PC', 'For old laptops, PCs and phones: the least memory and CPU, lighter pictures, no decorative animations or page transitions. Smooth on anything.'),
-                      ('nasa', 'NASA PC', 'For powerful devices: keeps many more pictures in memory and loads sharper art, so scrolling back is instant. Uses much more memory.'),
+                      ('potato', 'Potato ${deviceWord(context)}', 'For older devices: the least memory and CPU, lighter pictures, no decorative animations or page transitions. Smooth on anything.'),
+                      ('nasa', 'NASA ${deviceWord(context)}', 'For powerful devices: keeps many more pictures in memory and loads sharper art, so scrolling back is instant. Uses much more memory.'),
                     ])
                       RadioListTile<String>(
                         contentPadding: EdgeInsets.zero,
@@ -987,4 +987,12 @@ class _ScaleSliderState extends State<_ScaleSlider> {
       TextButton(onPressed: () => StorePrefs.instance.put('ui.scale', '1.0'), child: const Text('RESET')),
     ]);
   }
+}
+
+/// 17.0: what to call this device in the performance modes.
+String deviceWord(BuildContext context) {
+  final p = Theme.of(context).platform;
+  final mobile = !kIsWeb && (p == TargetPlatform.android || p == TargetPlatform.iOS);
+  if (!mobile) return 'PC';
+  return MediaQuery.sizeOf(context).shortestSide >= 600 ? 'Tablet' : 'Mobile';
 }

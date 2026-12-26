@@ -15,7 +15,7 @@ import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
-import 'player_profile.dart' show openPlayerProfile;
+import 'player_profile.dart' show openPlayerProfile, PlayerProfileScreen;
 import 'share_profile_screen.dart';
 import '../data/identity.dart';
 import 'profile_tools.dart' show RankPair;
@@ -44,6 +44,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final riot = riotLive(s) ? s.riot.active : null;
       final tabs = [
         ('myinfo', 'MY INFO', Icons.person_outline),
+        // 17.0: your own Riot profile, the way others see it.
+        if (riot != null) ('riot', 'RIOT PROFILE', Icons.badge_outlined),
         ('stats', 'STATISTICS', Icons.bar_chart),
         // 11.0.1: the tracker.gg-style stats, next to Statistics.
         ('advanced', 'ADVANCED STATS', Icons.insights),
@@ -61,11 +63,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'stats' => const StatisticsView(),
         'advanced' => StatsScreen(visible: widget.visible),
         'tools' => const ProfileToolsView(),
+        'riot' when riot != null => PlayerProfileScreen(
+            key: ValueKey(riot.puuid),
+            puuid: riot.puuid,
+            name: riot.gameName,
+            tag: riot.tagLine,
+          ),
         _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
       };
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'riot' ? 'Riot' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;

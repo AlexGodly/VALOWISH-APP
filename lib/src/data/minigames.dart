@@ -138,6 +138,39 @@ class MiniStats {
 
   /// Adds WishCoins, and [xp] XP: every way to earn WishCoins also gives XP
   /// of its own (14.1.2). Reaching a new level adds its WishCoin bonus.
+  /// 17.0: WishCoins moving between players (trades, gifts): no XP, no
+  /// streak multiplier, just the coins. False when there aren't enough.
+  bool transfer(int delta, String why) {
+    if (delta == 0) return true;
+    if (delta < 0 && coins < -delta) return false;
+    final m = raw;
+    m['coins'] = coins + delta;
+    _log(m, delta, why);
+    _put(m);
+    return true;
+  }
+
+  /// 17.0 perks bought with WishCoins for 7 days: 'quicksell' (7,000, sell
+  /// cards instantly instead of on the market) and 'bountyquick' (1,000, quick
+  /// price buttons in Bounty Hunter).
+  static const kPerks = {'quicksell': ('Quick sell', 7000), 'bountyquick': ('Bounty Hunter quick prices', 1000)};
+  DateTime? perkUntil(String k) => DateTime.tryParse('${asMap(raw['perks'])[k] ?? ''}');
+  bool perkOn(String k) => perkUntil(k)?.isAfter(DateTime.now().toUtc()) ?? false;
+
+  /// Buys (or extends by) 7 days of a perk; false when you can't afford it.
+  bool buyPerk(String k) {
+    final p = kPerks[k];
+    if (p == null || !spend(p.$2, '${p.$1} for 7 days')) return false;
+    final m = raw;
+    final ps = Map<String, dynamic>.from(asMap(m['perks']));
+    final now = DateTime.now().toUtc();
+    final from = perkOn(k) ? perkUntil(k)! : now;
+    ps[k] = from.add(const Duration(days: 7)).toIso8601String();
+    m['perks'] = ps;
+    _put(m);
+    return true;
+  }
+
   /// 16.2: your daily check-in streak multiplies everything you earn: ×1.1 on
   /// day 2, +0.1 every day in a row after that, up to ×5. Missing a day starts
   /// it over.
@@ -210,7 +243,8 @@ class MiniStats {
 
   /// App use: 2 coins every 5 minutes, up to 24 a day.
   static int _minutes = 0;
-  static const kUsageCoins = 2, kUsageCap = 24, kUsageXp = 500;
+  // 17.0: using VALOWISH pays much more.
+  static const kUsageCoins = 25, kUsageCap = 600, kUsageXp = 1500;
   int usageToday() {
     final u = asMap(raw['usage']);
     return u['day'] == today() ? (u['n'] as num?)?.toInt() ?? 0 : 0;

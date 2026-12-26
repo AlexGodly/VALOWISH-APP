@@ -17,6 +17,7 @@ import '../data/bridge.dart';
 import '../data/ratings.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
+import 'net_image.dart' show PicturesLoading;
 import 'cosmetics.dart';
 import 'profiles.dart';
 import 'theme.dart';
@@ -72,6 +73,7 @@ class _StoreImageScreenState extends State<StoreImageScreen> {
   Future<Uint8List?> _png() async {
     final b = _key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (b == null) return null;
+    await PicturesLoading.settle();
     final img = await b.toImage(pixelRatio: 2);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     return data?.buffer.asUint8List();
@@ -449,6 +451,7 @@ Future<void> sharePicture(GlobalKey key, {required String name, required String 
   try {
     final b = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (b == null) throw StateError('nothing to share');
+    await PicturesLoading.settle();
     final img = await b.toImage(pixelRatio: 2);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     final png = data!.buffer.asUint8List();
@@ -484,6 +487,7 @@ Future<void> pictureAction(GlobalKey key, {required String name, required String
   try {
     final b = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (b == null) throw StateError('nothing to capture');
+    await PicturesLoading.settle();
     final img = await b.toImage(pixelRatio: 2);
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     final png = data!.buffer.asUint8List();

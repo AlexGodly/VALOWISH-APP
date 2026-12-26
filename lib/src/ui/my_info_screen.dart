@@ -15,6 +15,7 @@ import '../data/game_content.dart' show RankTier;
 import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
+import 'profile_picture.dart' show myPicture;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -228,13 +229,20 @@ class _ProfileCard extends StatelessWidget {
     final peak = rank == null ? null : s.content.rank(rank!.peakTier);
     final color = tier == null ? VColors.red : Color(tier.color);
     final title = c.title.isEmpty ? '' : s.catalog.item('playertitles:${c.title}').name;
+    // 17.0: the first section is your VALOWISH one: your VALOWISH name and
+    // picture when you're signed in, your Riot account's otherwise. Current and
+    // peak rank sit in their own section right under it.
+    final vw = s.cloud.user != null && s.cloud.username.isNotEmpty;
+    final pic = vw ? myPicture(s) : '';
+    final picUrl = pic.isEmpty ? c.smallArt : 'https://media.valorant-api.com/playercards/$pic/smallart.png';
+    final banner = pic.isEmpty ? c.wideArt : 'https://media.valorant-api.com/playercards/$pic/wideart.png';
     return ClipPath(
       clipper: ShapeBorderClipper(shape: cutShape(cut: 16)),
       child: Container(
         constraints: const BoxConstraints(minHeight: 170),
         decoration: BoxDecoration(border: Border.all(color: color.withValues(alpha: 0.5))),
         child: Stack(children: [
-          if (c.wideArt.isNotEmpty) Positioned.fill(child: webImage(c.wideArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.panel2))),
+          if (banner.isNotEmpty) Positioned.fill(child: webImage(banner, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.panel2))),
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -249,19 +257,16 @@ class _ProfileCard extends StatelessWidget {
                 width: 74,
                 height: 74,
                 decoration: BoxDecoration(border: Border.all(color: color, width: 2), color: VColors.panel),
-                child: c.smallArt.isEmpty ? const Icon(Icons.person, size: 40, color: VColors.muted) : webImage(c.smallArt, fit: BoxFit.cover),
+                child: picUrl.isEmpty ? const Icon(Icons.person, size: 40, color: VColors.muted) : webImage(picUrl, fit: BoxFit.cover),
               ),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(account.gameName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
-                Text('#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}', style: VText.m(11, color: VColors.text)),
+                if (vw) Text('VALOWISH', style: VText.m(9, color: VColors.red)),
+                Text(vw ? '@${s.cloud.username}'.toUpperCase() : account.gameName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
+                Text(vw ? '${account.gameName}#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}' : '#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}', style: VText.m(11, color: VColors.text)),
                 const SizedBox(height: 8),
                 Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   _kv('LEVEL', c.level == null ? (AccountCards.instance.busy(account.puuid) ? '…' : '—') : '${c.level}'),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (tier != null && tier.icon.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: webImage(tier.icon, width: 30, height: 30)),
-                    _kv('RANK', tier == null ? (rank == null ? '…' : 'UNRANKED') : '${tier.name.toUpperCase()}${rank!.tier > 2 ? ' · ${rank!.rr} RR' : ''}', color: tier == null ? null : color),
-                  ]),
                   _kv('SERVER', account.region.toUpperCase()),
                 ]),
                 if (c.xp != null && c.xp!.level > 0) ...[

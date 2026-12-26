@@ -115,6 +115,9 @@ class StorePrefs extends ChangeNotifier {
     // 16.0: Minigames are off until turned on (Settings › Minigames), and the
     // performance mode: 'auto', 'potato' or 'nasa'.
     'minigames.enabled': false,
+    'minigames.reveal': false,
+    'prio.daily': false,
+    'rank.cache': '',
     'perf.mode': 'auto',
   };
 

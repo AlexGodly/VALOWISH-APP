@@ -14,6 +14,7 @@ import '../data/discover_data.dart';
 import '../data/json_util.dart';
 import '../data/minigames.dart';
 import '../engine/engine.dart' show fmt, uid;
+import 'card_shop.dart' show pagePad;
 import 'collection_actions.dart' show pickItems, addToTierList;
 import 'cosmetics.dart';
 import 'minigames_screen.dart';
@@ -80,7 +81,7 @@ Future<void> showLeaderboards(BuildContext context, {String? game}) async {
                 if (!snap.hasData) return const Center(child: CircularProgressIndicator());
                 final l = snap.data!;
                 if (l.isEmpty) return const Center(child: Muted('No scores yet. Be the first.'));
-                return ListView(padding: const EdgeInsets.all(16), children: [
+                return ListView(padding: pagePad(context, top: 16, bottom: 40), children: [
                   for (final (i, x) in l.indexed)
                     _LeaderRow(rank: i + 1, row: x, kind: g),
                 ]);
@@ -144,7 +145,7 @@ Future<void> showCoinLog(BuildContext context, MiniStats st) => showModalBottomS
       backgroundColor: VColors.bg,
       builder: (c) => FractionallySizedBox(
         heightFactor: 0.8,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
+        child: ListView(padding: pagePad(context, top: 16, bottom: 40), children: [
           Row(children: [
             const WishCoin(size: 30),
             const SizedBox(width: 10),
@@ -239,7 +240,7 @@ class _DailyFiveState extends State<DailyFive> {
       body: l == null
           ? const Center(child: CircularProgressIndicator())
           : i >= 5
-              ? ListView(padding: const EdgeInsets.all(16), children: [
+              ? ListView(padding: gamePad(context), children: [
                   Text('${[for (var k = 0; k < 5; k++) picks[k] == l[k].answer].where((x) => x).length} / 5', textAlign: TextAlign.center, style: VText.d(48, weight: FontWeight.w900, color: VColors.gold)),
                   const Center(child: Muted('Come back tomorrow for five new questions.')),
                   const SizedBox(height: 16),
@@ -261,7 +262,7 @@ class _DailyFiveState extends State<DailyFive> {
                       ),
                     ),
                 ])
-              : ListView(padding: const EdgeInsets.all(16), children: [
+              : ListView(padding: gamePad(context), children: [
                   Row(children: [for (var k = 0; k < 5; k++) Expanded(child: Container(height: 6, margin: const EdgeInsets.symmetric(horizontal: 2), color: k < picks.length ? (picks[k] == l[k].answer ? VColors.green : VColors.red) : k == i ? VColors.red.withValues(alpha: 0.4) : VColors.line))]),
                   const SizedBox(height: 14),
                   Text('${i + 1}. ${l[i].title}', textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),
@@ -413,7 +414,7 @@ class _QuizShowState extends State<QuizShow> {
             ],
           ),
         ]),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
+        body: ListView(padding: gamePad(context), children: [
           Panel(
             child: Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -549,7 +550,7 @@ class _SkinPickerState extends State<SkinPicker> {
       return Scaffold(
         backgroundColor: widget.embedded ? Colors.transparent : null,
         appBar: widget.embedded ? null : AppBar(title: const Text('RANDOM SKIN PICKER')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
+        body: ListView(padding: gamePad(context), children: [
           SizedBox(
             height: 170,
             child: Stack(children: [
@@ -664,7 +665,7 @@ class TasteSync extends StatelessWidget {
       return Scaffold(
         backgroundColor: embedded ? Colors.transparent : null,
         appBar: embedded ? null : AppBar(title: const Text('TASTE SYNC')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
+        body: ListView(padding: gamePad(context), children: [
           const Muted('Pick between two options a few times, then send the link. Your friend picks the same pairs and you both see how much your tastes match. The link holds everything: no account, never expires.', size: 12),
           const SizedBox(height: 12),
           for (final (k, label, icon) in const [('skins', 'Skins', Icons.style_outlined), ('sprays', 'Sprays', Icons.format_paint_outlined), ('playercards', 'Player cards', Icons.badge_outlined), ('custom', 'Make your own', Icons.edit_note)])
@@ -757,7 +758,7 @@ class _TasteCreateState extends State<TasteCreate> {
     s.catalog.ensure(widget.kind == 'custom' ? 'skins' : widget.kind);
     return Scaffold(
       appBar: AppBar(title: Text(widget.kind == 'custom' ? 'MAKE YOUR OWN' : 'NEW COMPARISON')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: gamePad(context), children: [
         TextField(controller: title, maxLength: 50, decoration: const InputDecoration(labelText: 'Title', hintText: 'e.g. Which Vandal would you pick?')),
         TextField(controller: name, maxLength: 24, decoration: const InputDecoration(labelText: 'Your name')),
         if (widget.kind != 'custom') ...[
@@ -840,7 +841,7 @@ class _TastePlayState extends State<TastePlay> {
       appBar: AppBar(title: Text('${widget.taste['t']}')),
       body: done
           ? _result(s, theirs)
-          : ListView(padding: const EdgeInsets.all(16), children: [
+          : ListView(padding: gamePad(context), children: [
               if (widget.friend) Muted('${widget.taste['n']} made this. Pick yours, then see how much you match.', size: 12),
               const SizedBox(height: 8),
               Text('${picks.length + 1} / ${qs.length}', textAlign: TextAlign.center, style: VText.m(11)),
@@ -870,7 +871,7 @@ class _TastePlayState extends State<TastePlay> {
     if (!widget.friend) {
       final code = {...widget.taste, 'p': picks};
       final link = '$kTasteLinkBase${tasteCode(code)}';
-      return ListView(padding: const EdgeInsets.all(16), children: [
+      return ListView(padding: pagePad(context, top: 16, bottom: 40), children: [
         const Icon(Icons.check_circle, color: VColors.green, size: 56),
         Text('Your picks are in the link', textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
         const SizedBox(height: 8),
@@ -898,7 +899,7 @@ class _TastePlayState extends State<TastePlay> {
         _save(s, null, match);
       }
     });
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: pagePad(context, top: 16, bottom: 40), children: [
       Text('$match%', textAlign: TextAlign.center, style: VText.d(56, weight: FontWeight.w900, color: match >= 70 ? VColors.green : match >= 40 ? VColors.amber : VColors.red)),
       Text('match with ${widget.taste['n']}', textAlign: TextAlign.center, style: VText.b(15, color: VColors.muted)),
       const SizedBox(height: 14),

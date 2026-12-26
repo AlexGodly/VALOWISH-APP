@@ -6,6 +6,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
 import '../riot/riot_client.dart' show RiotGameData;
 import '../data/card_book.dart';
@@ -99,32 +101,62 @@ Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.s
 /// Desktop layout (15.0): pages stay at most 1280 wide, centered, and cards
 /// keep a sensible size instead of stretching to fill a big window.
 const double kPageMax = 1280;
+
+/// 17.0: how wide a page may be. Small windows and phones use all of it; big
+/// desktop windows (up to 4K) keep growing instead of a narrow column.
+double pageMax(BuildContext context) {
+  final w = MediaQuery.sizeOf(context).width;
+  if (w <= kPageMax + 32) return w - 32;
+  return (w * 0.92).clamp(kPageMax, 3000.0);
+}
+
+/// Cards get a little bigger on big screens, so they're not tiny on 4K.
+double cardScale(BuildContext context) => (MediaQuery.sizeOf(context).width / 1920).clamp(1.0, 1.6);
+
 EdgeInsets pagePad(BuildContext context, {double top = 4, double bottom = 120}) {
   final w = MediaQuery.sizeOf(context).width;
-  final side = w > kPageMax + 32 ? (w - kPageMax) / 2 : 16.0;
+  final m = pageMax(context);
+  final side = w > m + 32 ? (w - m) / 2 : 16.0;
   return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
 /// How many cards fit in a row when each should be about [card] wide.
 int gridCols(BuildContext context, double card, {int min = 2}) {
-  final w = MediaQuery.sizeOf(context).width;
-  final inner = (w > kPageMax + 32 ? kPageMax : w - 32) + 10;
-  final n = (inner / (card + 10)).floor();
+  final inner = pageMax(context) + 10;
+  final n = (inner / (card * cardScale(context) + 10)).floor();
   return n < min ? min : n;
 }
 
 /// Like [gridCols], but for a fixed number of cards: the most columns that
-/// fit and leave no row half empty (6 cards → 6, 3 or 2 per row).
+/// fit (cards may shrink a little) with no row half empty, so 6 cards make
+/// one row of 6 on desktop, or 3 rows of 2 on a phone.
 int evenCols(BuildContext context, double card, int count, {int min = 2}) {
-  final fit = gridCols(context, card, min: min);
+  final fit = gridCols(context, card * 0.75, min: min);
   if (count <= fit) return count < min ? min : count;
   for (var c = fit; c >= min; c--) {
     if (count % c == 0) return c;
   }
-  return fit;
+  return gridCols(context, card, min: min);
 }
 
 String coins(int n) => wishCoins(n);
+
+/// 17.0: buys 7 days of a perk (Quick sell, Bounty Hunter quick prices).
+Future<void> buyPerkDialog(BuildContext context, CardBook book, String k) async {
+  final p = MiniStats.kPerks[k]!;
+  final on = book.stats.perkOn(k);
+  final ok = await confirm(
+    context,
+    title: '${p.$1.toUpperCase()} FOR 7 DAYS?',
+    message: '${switch (k) {
+      'quicksell' => 'Sell cards instantly for WishCoins, without waiting for a player on the market.',
+      _ => 'Quick price buttons: every edition and melee price, one tap.',
+    }} ${on ? 'Adds 7 days to what you have left.' : ''} Costs ${coins(p.$2)}; you have ${coins(book.coins)}.',
+    ok: 'BUY',
+  );
+  if (!ok || !context.mounted) return;
+  toast(context, book.stats.buyPerk(k) ? '${p.$1} is on for 7 days' : 'You need ${coins(p.$2 - book.coins)} more.');
+}
 
 class CoinAmount extends StatelessWidget {
   const CoinAmount(this.n, {super.key, this.size = 15, this.color = VColors.gold, this.strike = false});
@@ -443,7 +475,7 @@ Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {Stri
   }
 }
 
-Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false}) {
+Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false, List<String>? all}) {
   final it = cardItem(s.catalog, id);
   final full = cardPrice(s.data, it);
   final price = off > 0 ? (full * (100 - off) / 100).round() : full;
@@ -453,7 +485,8 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
     item: it,
     big: big || it.kind.startsWith('tcg:'),
     count: book.count(id),
-    onTap: () => openCardViewer(context, [it], 0),
+    // 17.0: swipe through the whole section from any of its cards.
+    onTap: () => all == null ? openCardViewer(context, [it], 0) : openCardViewer(context, [for (final x in all) cardItem(s.catalog, x)], i),
     tag: Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         margin: const EdgeInsets.only(left: 4),
@@ -481,7 +514,7 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
       ]),
     ),
   );
-  return RevealCard(scope: scope, cardKey: '$i', item: it, night: night, minHeight: 0, queue: queue, child: face);
+  return RevealCard(scope: scope, cardKey: '$i', item: it, night: night, minHeight: 0, queue: queue, enabled: mgRevealOn(), child: face);
 }
 
 class _StoreTab extends StatelessWidget {
@@ -503,10 +536,10 @@ class _StoreTab extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: VText.d(22, weight: FontWeight.w900)), Text(sub, style: VText.b(12, color: VColors.muted))])),
-              if (shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
+              if (mgRevealOn() && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
             ]),
             const SizedBox(height: 8),
-            RevealProgress(scope: scope, keys: keys, color: color),
+            if (mgRevealOn()) RevealProgress(scope: scope, keys: keys, color: color),
             const SizedBox(height: 10),
             GridView.count(
               crossAxisCount: evenCols(context, 210, ids.length),
@@ -516,7 +549,7 @@ class _StoreTab extends StatelessWidget {
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
               childAspectRatio: 0.66,
-              children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i])],
+              children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i], all: ids)],
             ),
           ]);
         }
@@ -568,7 +601,7 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
         Text('ANY CARD', style: VText.d(22, weight: FontWeight.w900)),
         Text('4 big slots: VALORANT or your card games', style: VText.b(12, color: VColors.muted)),
       ])),
-      if (ids.isNotEmpty && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
+      if (mgRevealOn() && ids.isNotEmpty && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
     ]),
     const SizedBox(height: 8),
     if (ids.length < 4)
@@ -581,7 +614,7 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
         ]),
       )
     else ...[
-      RevealProgress(scope: scope, keys: keys, color: VColors.violet),
+      if (mgRevealOn()) RevealProgress(scope: scope, keys: keys, color: VColors.violet),
       const SizedBox(height: 10),
       GridView.count(
         crossAxisCount: evenCols(context, 240, ids.length),
@@ -591,7 +624,7 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
         childAspectRatio: 0.6,
-        children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i], big: true)],
+        children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i], big: true, all: ids)],
       ),
     ],
   ]);
@@ -637,7 +670,19 @@ class _CardViewerState extends State<CardViewer> {
           backgroundColor: Colors.transparent,
           title: Text(n > 1 ? '${page + 1} / $n' : (widget.owner != null ? '@${widget.owner}' : 'CARD')),
         ),
-        body: PageView.builder(
+        // 17.0: arrow keys and mouse dragging page through the cards on desktop,
+        // with buttons on the sides.
+        body: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () => pc.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () => pc.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
+          },
+          child: Focus(
+            autofocus: true,
+            child: Stack(children: [
+              Positioned.fill(child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(dragDevices: {...PointerDeviceKind.values}),
+                child: PageView.builder(
           controller: pc,
           itemCount: n,
           onPageChanged: (i) => setState(() => page = i),
@@ -664,6 +709,16 @@ class _CardViewerState extends State<CardViewer> {
                   Text(info.where((x) => x.isNotEmpty).join(' · '), textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted)),
                   const SizedBox(height: 10),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Store price ', style: VText.b(13, color: VColors.muted)), CoinAmount(price, size: 15)]),
+                  // 17.0: what players paid for it lately.
+                  FutureBuilder<Map<String, int>>(
+                    future: marketValues([it.id]),
+                    builder: (context, snap) {
+                      final v = snap.data?[it.id];
+                      return v == null
+                          ? Text('Never sold on the market yet', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted))
+                          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Market value ', style: VText.b(13, color: const Color(0xFF4FB8E8))), CoinAmount(v, size: 15)]);
+                    },
+                  ),
                   const SizedBox(height: 6),
                   Text(
                     mine
@@ -682,17 +737,19 @@ class _CardViewerState extends State<CardViewer> {
                   ],
                   const SizedBox(height: 14),
                   Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                    if (mine && count > 0)
-                      FilledButton.icon(
+                    // 17.0: cards sell on the player market; Quick sell is a 7-day perk.
+                    if (mine && count > 0) FilledButton.icon(onPressed: () => listCard(context, s, it), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('SELL ON THE MARKET')),
+                    if (mine && count > 0 && !book.stats.perkOn('quicksell')) OutlinedButton.icon(onPressed: () => buyPerkDialog(context, book, 'quicksell'), icon: const Icon(Icons.bolt, size: 18), label: const Text('UNLOCK QUICK SELL')),
+                    if (mine && count > 0 && book.stats.perkOn('quicksell'))
+                      OutlinedButton.icon(
                         onPressed: () async {
                           if (count == 1 && !await confirm(context, title: 'SELL YOUR ONLY COPY?', message: '${it.name} leaves your collection for ${coins(book.sellValue(it, 1))}.', ok: 'SELL', danger: true)) return;
                           if (context.mounted) toast(context, '+${coins(book.sell(it, 1))}');
                         },
                         icon: const Icon(Icons.sell_outlined, size: 18),
-                        label: Text('SELL 1 FOR ${fmt(book.sellValue(it, 1))}'),
+                        label: Text('QUICK SELL 1 FOR ${fmt(book.sellValue(it, 1))}'),
                       ),
-                    if (mine && count > 2) OutlinedButton(onPressed: () => toast(context, '+${coins(book.sell(it, count - 1))}'), child: Text('SELL ${count - 1} DUPLICATES FOR ${fmt(book.sellValue(it, count - 1))}')),
-                    if (mine && count > 0) OutlinedButton.icon(onPressed: () => listCard(context, s, it), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('SELL TO PLAYERS')),
+                    if (mine && count > 2 && book.stats.perkOn('quicksell')) OutlinedButton(onPressed: () => toast(context, '+${coins(book.sell(it, count - 1))}'), child: Text('SELL ${count - 1} DUPLICATES FOR ${fmt(book.sellValue(it, count - 1))}')),
                     if (it.kind == 'skins') OutlinedButton.icon(onPressed: () => openSkin(context, it.id), icon: const Icon(Icons.info_outline, size: 18), label: const Text('SKIN DETAILS')),
                   ]),
                   if (n > 1) ...[
@@ -703,6 +760,14 @@ class _CardViewerState extends State<CardViewer> {
               }),
             );
           },
+        ),
+              )),
+              if (n > 1 && page > 0)
+                Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(tooltip: 'Previous (←)', onPressed: () => pc.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_left)))),
+              if (n > 1 && page < n - 1)
+                Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(tooltip: 'Next (→)', onPressed: () => pc.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_right)))),
+            ]),
+          ),
         ),
       );
     });
@@ -732,6 +797,13 @@ class MinigameSettings extends StatelessWidget {
         return Column(children: [
           master,
           const Divider(height: 18),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: mgRevealOn(),
+            onChanged: (v) => StorePrefs.instance.put('minigames.reveal', v),
+            title: const Text('Tap to reveal cards', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Cards in the WishCoin shop and packs start face down until you tap them. Off: they show straight away.', style: TextStyle(fontSize: 11, color: VColors.muted)),
+          ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: book.tcgOn,
@@ -857,10 +929,10 @@ class _NightTab extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(children: [
-            if (shown < 6) revealAllButton(() => revealAll(scope, keys)),
+            if (mgRevealOn() && shown < 6) revealAllButton(() => revealAll(scope, keys)),
           ]),
           const SizedBox(height: 8),
-          RevealProgress(scope: scope, keys: keys, color: VColors.violet),
+          if (mgRevealOn()) RevealProgress(scope: scope, keys: keys, color: VColors.violet),
           const SizedBox(height: 10),
           GridView.count(
             crossAxisCount: evenCols(context, 210, 6),
@@ -870,7 +942,7 @@ class _NightTab extends StatelessWidget {
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
             childAspectRatio: 0.62,
-            children: [for (var i = 0; i < 6; i++) _offer(context, s, book, scope, keys, i, nm.items[i], off: nm.off[i], night: true)],
+            children: [for (var i = 0; i < 6; i++) _offer(context, s, book, scope, keys, i, nm.items[i], off: nm.off[i], night: true, all: nm.items)],
           ),
         ]);
       },
@@ -880,6 +952,71 @@ class _NightTab extends StatelessWidget {
 
 // ---------------------------------------------------------------- packs
 
+/// 17.0: gambling with WishCoins. A coin flip (45% to double it) and a dice
+/// roll (pick a number: 1 in 6 to win 5×). The house keeps a small edge.
+class _GambleBox extends StatefulWidget {
+  const _GambleBox();
+  @override
+  State<_GambleBox> createState() => _GambleBoxState();
+}
+
+class _GambleBoxState extends State<_GambleBox> {
+  final ctl = TextEditingController(text: '500');
+  final r = math.Random();
+  int pick = 6;
+  String last = '';
+
+  int get bet => int.tryParse(ctl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+  void _play(String game) {
+    final s = AppScope.of(context);
+    final st = MiniStats(s.data);
+    final b = bet;
+    if (b < 50) {
+      toast(context, 'Bet at least 50 WishCoins.');
+      return;
+    }
+    if (!st.transfer(-b, game == 'flip' ? 'Coin flip bet' : 'Dice roll bet')) {
+      toast(context, 'You have ${coins(st.coins)}.');
+      return;
+    }
+    if (game == 'flip') {
+      final won = r.nextDouble() < 0.45;
+      if (won) st.transfer(b * 2, 'Coin flip win');
+      RevealSfx.instance.play(won ? 'reveal_burst_3' : 'reveal_tap');
+      setState(() => last = won ? 'Heads! You won ${coins(b * 2)}' : 'Tails. You lost ${coins(b)}');
+    } else {
+      final roll = r.nextInt(6) + 1;
+      final won = roll == pick;
+      if (won) st.transfer(b * 5, 'Dice roll win');
+      RevealSfx.instance.play(won ? 'reveal_burst_5' : 'reveal_tap');
+      setState(() => last = won ? 'Rolled $roll! You won ${coins(b * 5)}' : 'Rolled $roll. You lost ${coins(b)}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        accent: VColors.amber,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.casino_outlined, color: VColors.amber),
+            const SizedBox(width: 8),
+            Expanded(child: Text('GAMBLE', style: VText.d(20, weight: FontWeight.w900))),
+            SizedBox(width: 140, child: TextField(controller: ctl, keyboardType: TextInputType.number, decoration: const InputDecoration(isDense: true, labelText: 'Bet', prefixIcon: Icon(Icons.toll, size: 18)))),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            FilledButton.icon(onPressed: () => _play('flip'), icon: const Icon(Icons.monetization_on_outlined, size: 18), label: const Text('COIN FLIP · 45% TO DOUBLE')),
+            DropdownButton<int>(value: pick, onChanged: (v) => setState(() => pick = v!), items: [for (var i = 1; i <= 6; i++) DropdownMenuItem(value: i, child: Text('Number $i'))]),
+            FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.violet), onPressed: () => _play('dice'), icon: const Icon(Icons.casino, size: 18), label: const Text('ROLL · 1 IN 6 FOR 5×')),
+          ]),
+          if (last.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(last, style: VText.b(13, weight: FontWeight.w800, color: last.contains('won') ? VColors.green : VColors.red))),
+          const SizedBox(height: 4),
+          const Muted('Just for fun: WishCoins have no real value.', size: 10),
+        ]),
+      );
+}
+
 class _PacksTab extends StatelessWidget {
   const _PacksTab({required this.book});
   final CardBook book;
@@ -888,6 +1025,8 @@ class _PacksTab extends StatelessWidget {
     final s = AppScope.of(context);
     final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
     return ListView(padding: pagePad(context), children: [
+      const _GambleBox(),
+      const SizedBox(height: 16),
       Text('CARD PACKS', style: VText.d(24, weight: FontWeight.w900)),
       const Muted('Packs can hold cards you already have: sell the duplicates for WishCoins in Collection.', size: 12),
       const SizedBox(height: 10),
@@ -1170,6 +1309,8 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
         if (next == cur) next = (next + 1) % n;
         if (!mounted) return;
         setState(() => cur = next);
+        // 17.0: a tick for every jump while the package spins.
+        RevealSfx.instance.play('reveal_tap', volume: 0.35);
         final t = i / steps;
         await Future<void>.delayed(Duration(milliseconds: (45 + 380 * t * t * t).round()));
       }
@@ -1179,6 +1320,10 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
         landed.add(target);
         flash = true;
       });
+      // A burst that's bigger for rarer items.
+      final won = cardItem(AppScope.of(context).catalog, widget.won[round]);
+      final rank = won.kind.startsWith('tcg:') ? (TcgBook.instance.tier(won.id) - 1).clamp(0, 5) : (won.editionInfo?.rank ?? 0).clamp(0, 5);
+      RevealSfx.instance.play('reveal_burst_$rank');
       if (!skip) await Future<void>.delayed(const Duration(milliseconds: 900));
       if (mounted) setState(() => flash = false);
     }
@@ -1354,10 +1499,10 @@ class _PackBodyState extends State<_PackBody> {
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
               Expanded(child: Text(shown < widget.keys.length ? 'TAP THE CARDS TO OPEN' : 'YOUR CARDS', style: VText.d(22, weight: FontWeight.w900))),
-              if (shown < widget.keys.length) revealAllButton(() => revealAll(widget.scope, widget.keys)),
+              if (mgRevealOn() && shown < widget.keys.length) revealAllButton(() => revealAll(widget.scope, widget.keys)),
             ]),
             const SizedBox(height: 8),
-            RevealProgress(scope: widget.scope, keys: widget.keys, color: VColors.gold),
+            if (mgRevealOn()) RevealProgress(scope: widget.scope, keys: widget.keys, color: VColors.gold),
             const SizedBox(height: 12),
             Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
               for (var i = 0; i < widget.ids.length; i++)
@@ -1365,6 +1510,7 @@ class _PackBodyState extends State<_PackBody> {
                   width: math.min(200, (widget.w - 52) / 2),
                   height: math.min(300, (widget.w - 52) / 2 / 0.66),
                   child: RevealCard(
+                    enabled: mgRevealOn(),
                     scope: widget.scope,
                     cardKey: '$i',
                     item: cardItem(s.catalog, widget.ids[i]),
@@ -1460,8 +1606,13 @@ class _CardCollectionState extends State<CardCollection> {
         return [for (final x in kindItems(s, k)) CardRef.item(x)];
       }
 
-      final all = kind == 'all' ? (_allRefs ??= [for (final k in kinds) ...refsOf(k.$1)]) : refsOf(kind);
-      final weapons = kind == 'skins' ? ({for (final x in all) x.it!.weapon}.toList()..sort()) : <String>[];
+      // 17.0: 'val' = every VALORANT kind together (skins, buddies, cards…).
+      final all = kind == 'all'
+          ? (_allRefs ??= [for (final k in kinds) ...refsOf(k.$1)])
+          : kind == 'val'
+              ? [for (final k in kinds.where((k) => !k.$1.startsWith('tcg:'))) ...refsOf(k.$1)]
+              : refsOf(kind);
+      final weapons = kind == 'skins' || kind == 'val' ? ({for (final x in all) if (x.it != null && x.it!.kind == 'skins') x.it!.weapon}.toList()..sort()) : <String>[];
       final memoKey = '$kind|$show|$q|$weapon|$edition|$setF|$rarityF|$sort|${have.length}|${book.duplicates}|${all.length}';
       if (memoKey != _memoKey) {
         final ql = q.toLowerCase();
@@ -1504,7 +1655,7 @@ class _CardCollectionState extends State<CardCollection> {
         _memoRefs = [for (final e in keyed) e.$1];
       }
       final l = _memoRefs;
-      final got = kind == 'all' ? 0 : (_perKind[kind]?.$2 ?? 0);
+      final got = kind == 'all' ? 0 : kind == 'val' ? kinds.where((k) => !k.$1.startsWith('tcg:')).fold<int>(0, (a, k) => a + (_perKind[k.$1]?.$2 ?? 0)) : (_perKind[kind]?.$2 ?? 0);
       var totalAll = 0, gotAll = 0;
       for (final v in _perKind.values) {
         totalAll += v.$1;
@@ -1521,7 +1672,7 @@ class _CardCollectionState extends State<CardCollection> {
                 Text('MY CARD COLLECTION', style: VText.d(20, weight: FontWeight.w900)),
                 Text('$gotAll of $totalAll cards · ${totalAll == 0 ? 0 : (gotAll * 1000 / totalAll).round() / 10}%', style: VText.b(12, color: VColors.muted)),
               ])),
-              if (book.duplicates > 0)
+              if (book.duplicates > 0 && book.stats.perkOn('quicksell'))
                 OutlinedButton.icon(
                   onPressed: () async {
                     final ok = await confirm(context, title: 'SELL ALL DUPLICATES?', message: 'Sell ${book.duplicates} duplicate card${book.duplicates == 1 ? '' : 's'} for ${coins(dupValue)}. You keep one of each.', ok: 'SELL');
@@ -1551,10 +1702,11 @@ class _CardCollectionState extends State<CardCollection> {
         SizedBox(
           height: 66,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final k in [('all', 'All cards'), ...kinds])
+            for (final k in [('all', 'All cards'), if (kinds.any((k) => k.$1.startsWith('tcg:'))) ('val', 'All VALORANT'), ...kinds])
               Builder(builder: (context) {
-                final total = k.$1 == 'all' ? totalAll : (_perKind[k.$1]?.$1 ?? 0);
-                final n = k.$1 == 'all' ? gotAll : (_perKind[k.$1]?.$2 ?? 0);
+                final valKinds = kinds.where((k) => !k.$1.startsWith('tcg:'));
+                final total = k.$1 == 'all' ? totalAll : k.$1 == 'val' ? valKinds.fold<int>(0, (a, x) => a + (_perKind[x.$1]?.$1 ?? 0)) : (_perKind[k.$1]?.$1 ?? 0);
+                final n = k.$1 == 'all' ? gotAll : k.$1 == 'val' ? valKinds.fold<int>(0, (a, x) => a + (_perKind[x.$1]?.$2 ?? 0)) : (_perKind[k.$1]?.$2 ?? 0);
                 final on = kind == k.$1;
                 final gc = k.$1.startsWith('tcg:') ? Color(tcgGame(k.$1.substring(4))?.color ?? 0xFF888888) : VColors.red;
                 return Padding(
@@ -1608,7 +1760,7 @@ class _CardCollectionState extends State<CardCollection> {
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final (k, lbl) in const [('all', 'All'), ('collected', 'Collected'), ('missing', 'Missing'), ('duplicates', 'Duplicates')])
             ChoiceChip(label: Text(lbl), selected: show == k, onSelected: (_) => setState(() => show = k)),
-          if (kind == 'skins')
+          if (kind == 'skins' || kind == 'val')
             PopupMenuButton<String>(
               onSelected: (v) => setState(() => weapon = v),
               itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All weapons')), for (final x in weapons) PopupMenuItem(value: x, child: Text(x))],
@@ -1626,7 +1778,7 @@ class _CardCollectionState extends State<CardCollection> {
               itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All rarities')), for (final x in game.rarityNames.where((x) => x.isNotEmpty)) PopupMenuItem(value: x, child: Text(x))],
               child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(rarityF.isEmpty ? 'Rarity' : rarityF)),
             ),
-          if (kind == 'skins')
+          if (kind == 'skins' || kind == 'val')
             PopupMenuButton<String>(
               onSelected: (v) => setState(() => edition = v),
               itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All editions')), for (final x in kPackOdds.keys) PopupMenuItem(value: x, child: Text(x))],
@@ -1634,7 +1786,7 @@ class _CardCollectionState extends State<CardCollection> {
             ),
         ]),
         const SizedBox(height: 6),
-        Text('${kind == 'all' ? 'All cards' : kinds.firstWhere((k) => k.$1 == kind).$2}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
+        Text('${kind == 'all' ? 'All cards' : kind == 'val' ? 'All VALORANT' : kinds.firstWhere((k) => k.$1 == kind).$2}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
         const SizedBox(height: 8),
       ]);
       final grid = CustomScrollView(slivers: [
@@ -1892,6 +2044,25 @@ class _EarnCoinsState extends State<EarnCoins> {
 
 /// Checks every signed-in Riot account for new matches and pays for them.
 /// Returns (coins, message).
+/// 17.0: claims played matches by itself (Minigames on, a connected Riot
+/// account), at most every 10 minutes; shows a toast when something came in.
+DateTime? _lastAuto;
+Future<void>? _autoRun;
+Future<void> autoClaimMatches(BuildContext context, AppScope s) {
+  if (!minigamesOn() || s.riot.accounts.every((a) => a.needsSignIn)) return Future.value();
+  if (_lastAuto != null && DateTime.now().difference(_lastAuto!) < const Duration(minutes: 10)) return Future.value();
+  _lastAuto = DateTime.now();
+  return _autoRun ??= () async {
+    try {
+      final r = await claimMatchCoins(s);
+      if (r.$1 > 0 && context.mounted) toast(context, r.$2);
+    } catch (_) {
+    } finally {
+      _autoRun = null;
+    }
+  }();
+}
+
 Future<(int, String)> claimMatchCoins(AppScope s) async {
   final book = CardBook(s.data);
   final accounts = [for (final a in s.riot.accounts) if (!a.needsSignIn) a];
@@ -1906,9 +2077,11 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
       final f = await s.riot.client.fresh(a);
       // The real account XP each match gave, from Riot's XP history.
       final xpBy = <String, int>{};
+      var level = 0;
       try {
         final ax = await s.riot.client.accountXp(f);
         levelsNow[a.puuid] = ax.level;
+        level = ax.level;
         for (final g in ax.history) {
           xpBy[g.id] = g.delta;
         }
@@ -1949,7 +2122,7 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
             if (pid != null && '$pid'.isNotEmpty) party = asList(j['players']).whereType<Map>().where((p) => p['partyId'] == pid).length.clamp(1, 5);
           }
         } catch (_) {}
-        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000), queue: queue, assists: assists, rounds: rounds, plants: plants, party: party, tier: tier, rr: rr, peak: peak, rrGain: rrBy[m.id] ?? 0));
+        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000), queue: queue, assists: assists, rounds: rounds, plants: plants, party: party, tier: tier, rr: rr, peak: peak, rrGain: rrBy[m.id] ?? 0, level: level));
       }
     } catch (_) {
       failed++;

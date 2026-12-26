@@ -50,7 +50,12 @@ class RevealCard extends StatefulWidget {
     this.label = 'TAP TO REVEAL',
     this.minHeight = 170,
     this.queue,
+    this.enabled = true,
   });
+
+  /// 17.0: false shows the card face straight away (Minigames' tap to reveal
+  /// is off by default, Settings › Minigames).
+  final bool enabled;
 
   /// The store's cards in order, for one-by-one reveal: only the first card
   /// still face down can be opened.
@@ -145,6 +150,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
     return ListenableBuilder(
       listenable: StorePrefs.instance,
       builder: (context, _) {

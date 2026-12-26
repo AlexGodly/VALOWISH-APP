@@ -49,7 +49,8 @@ String tcgGameOf(String id) => id.startsWith('tcg:') ? id.split(':')[1] : '';
 
 /// WishCoin price per rarity tier (1 common … 6 the rarest prints). Cheaper than
 /// most weapon skins, like accessories, and the rarest close to an Ultra skin.
-const kTcgTierCoins = {1: 150, 2: 250, 3: 450, 4: 800, 5: 1400, 6: 2200};
+/// 17.0: card-game cards are priced by rarity, and rare ones are expensive.
+const kTcgTierCoins = {1: 500, 2: 1000, 3: 2000, 4: 4000, 5: 8000, 6: 15000};
 
 class TcgGame {
   TcgGame(this.info, Map j)

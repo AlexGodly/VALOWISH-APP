@@ -10,6 +10,9 @@ import 'store_prefs.dart';
 bool minigamesOn() => StorePrefs.instance.on('minigames.enabled');
 Future<void> setMinigames(bool on) => StorePrefs.instance.put('minigames.enabled', on);
 
+/// 17.0: tap to reveal in the WishCoin shop and packs. Off by default.
+bool mgRevealOn() => StorePrefs.instance.on('minigames.reveal');
+
 /// 'auto' (balanced), 'potato' (lightest: for old laptops, PCs and phones) or
 /// 'nasa' (uses as much as it wants for the best quality).
 String perfMode() {

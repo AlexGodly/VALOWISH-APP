@@ -71,12 +71,13 @@ Widget webImage(
         cacheWidth: cacheWidth,
         cacheHeight: cacheHeight,
         loadingBuilder: loadingBuilder,
-        frameBuilder: _saveWhenShown(urls[i], frameBuilder),
+        frameBuilder: _track(urls.first, _saveWhenShown(urls[i], frameBuilder)),
         gaplessPlayback: gaplessPlayback,
         errorBuilder: (c, e, s) => attempt(i + 1, c, e, s),
       );
     }
     // Offline: the copy kept on this device.
+    PicturesLoading.done(urls.first);
     return _OfflineCopy(
       urls: urls,
       width: width,
@@ -148,3 +149,29 @@ String? hdCopy(String url) {
   };
   return folder == null ? null : 'https://alexgodly.github.io/VALOWISH/data/hd/$folder/$id.webp';
 }
+
+/// 17.0: pictures still loading, so a picture made of the screen (store
+/// share images) waits for every one of them instead of catching a spinner.
+class PicturesLoading {
+  static final Set<String> _loading = {};
+  static void done(String url) => _loading.remove(url);
+
+  /// Waits until no picture is loading (up to [max]), then a frame more.
+  static Future<void> settle({Duration max = const Duration(seconds: 12)}) async {
+    final end = DateTime.now().add(max);
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    while (_loading.isNotEmpty && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+  }
+}
+
+ImageFrameBuilder _track(String key, ImageFrameBuilder? inner) => (c, child, frame, sync) {
+      if (frame == null && !sync) {
+        PicturesLoading._loading.add(key);
+      } else {
+        PicturesLoading._loading.remove(key);
+      }
+      return inner == null ? child : inner(c, child, frame, sync);
+    };

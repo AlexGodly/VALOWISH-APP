@@ -97,6 +97,8 @@ class _StoreScreenState extends State<StoreScreen> {
                 sp.set(badges: !sp.badges);
               } else if (v == 12) {
                 StorePrefs.instance.put('rate.daily', !StorePrefs.instance.on('rate.daily'));
+              } else if (v == 14) {
+                StorePrefs.instance.put('prio.daily', !StorePrefs.instance.on('prio.daily'));
               } else if (v == 13) {
                 StorePrefs.instance.put('wish.daily', !StorePrefs.instance.on('wish.daily'));
               } else if (v == 3) {
@@ -111,6 +113,7 @@ class _StoreScreenState extends State<StoreScreen> {
               CheckedPopupMenuItem(value: 11, checked: sp.badges, enabled: sp.strategy, child: const Text('Badges on offers')),
               CheckedPopupMenuItem(value: 12, checked: StorePrefs.instance.on('rate.daily'), enabled: StorePrefs.instance.on('rate.show') && StorePrefs.instance.on('rate.cards'), child: const Text('Ratings on offers')),
               CheckedPopupMenuItem(value: 13, checked: StorePrefs.instance.on('wish.daily'), child: const Text('Wished items')),
+              CheckedPopupMenuItem(value: 14, checked: StorePrefs.instance.on('prio.daily'), child: const Text('Priority rank on offers')),
               const PopupMenuDivider(),
               if (sp.strategy)
                 PopupMenuItem(value: 0, child: ListTile(dense: true, leading: const Icon(Icons.tune), title: const Text('Purchase rules'),
@@ -240,10 +243,13 @@ Widget _revealable(AppScope s, int index, String id, List<String> all, Widget ca
   final swatches = it.chromas.where((c) => c.swatch.isNotEmpty).toList();
   final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
     card,
-    if (StorePrefs.instance.on('own.chromas') && swatches.length > 1)
-      Padding(
+    // 17.0: the variants row keeps its space even with no variants, so cards
+    // side by side stay the same height.
+    if (StorePrefs.instance.on('own.chromas'))
+      Container(
+        height: 24,
         padding: const EdgeInsets.only(top: 4),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        child: swatches.length < 2 ? null : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (final c in swatches.take(6))
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -371,9 +377,10 @@ class _Slot extends StatelessWidget {
           icon: Icon(icon, size: 19, color: color ?? VColors.muted),
         );
     if (compact) {
+      // 17.0: a bigger picture, with room for the badge above it.
       return SkinCard(
         item: it,
-        height: 74,
+        height: 104,
         price: priceLabel(d, it),
         badge: rec == null || !StorePrefs.instance.showBadges ? null : Badge2(rec!.label, Color(rec!.color), small: true),
         wanted: highlight,
@@ -382,6 +389,8 @@ class _Slot extends StatelessWidget {
         footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
          // The rating on its own line, so it never sits on top of the edition name.
          Align(alignment: Alignment.centerLeft, child: RatingBadge(id, scope: 'daily')),
+         if (sp.on('prio.daily') && d.priority.contains(id))
+           Text('PRIORITY #${d.priority.indexOf(id) + 1}', style: VText.b(10, weight: FontWeight.w900, color: VColors.gold)),
          Row(children: [
           Expanded(child: EditionChip(it, size: 10)),
           SizedBox(
@@ -433,7 +442,7 @@ class _Slot extends StatelessWidget {
        Row(children: [
         EditionChip(it, size: 11),
         const SizedBox(width: 8),
-        Flexible(child: Text([it.weapon, if (rec?.rank != null) 'RANK #${rec!.rank}'].join(' · ').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10))),
+        Flexible(child: Text([it.weapon, if (rec?.rank != null) 'RANK #${rec!.rank}', if (sp.on('prio.daily') && d.priority.contains(id)) 'PRIORITY #${d.priority.indexOf(id) + 1}'].join(' · ').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10))),
        ]),
        // Fixed height so every card keeps the same size, with or without buttons.
        SizedBox(height: 40, child: Row(children: [
