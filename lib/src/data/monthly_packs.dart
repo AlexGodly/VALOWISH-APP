@@ -1,0 +1,241 @@
+// 19.0: monthly Packs and Singles. Every month brings 10 new packs (100 cards
+// each, 10 cards per opening) and 10 new singles (40 cards each, 1 card per
+// pull). What's in them is worked out from the month alone, so every player
+// sees the same packs without anything stored online. Each pack has 1 top
+// card, then 2 cards a tier lower, then 3, then 4 and so on; the rest are
+// random cards. The rare tiers are very hard to hit.
+import 'dart:math' as math;
+
+import 'app_data.dart';
+import 'card_book.dart';
+import 'catalog.dart';
+import 'tcg_book.dart';
+
+/// A stable hash (String.hashCode can differ between platforms and runs).
+int stableHash(String s) {
+  var h = 0x811c9dc5;
+  for (final c in s.codeUnits) {
+    h ^= c;
+    h = (h * 0x01000193) & 0xFFFFFFFF;
+  }
+  return h & 0x7FFFFFFF;
+}
+
+String monthKey([DateTime? at]) {
+  final t = (at ?? DateTime.now()).toUtc();
+  return '${t.year}-${t.month.toString().padLeft(2, '0')}';
+}
+
+/// Time left until the next month's packs.
+Duration untilNextMonth([DateTime? at]) {
+  final t = (at ?? DateTime.now()).toUtc();
+  final next = t.month == 12 ? DateTime.utc(t.year + 1) : DateTime.utc(t.year, t.month + 1);
+  return next.difference(t);
+}
+
+const _first = ['Neon', 'Radiant', 'Shadow', 'Crimson', 'Frost', 'Solar', 'Void', 'Golden', 'Midnight', 'Arcane', 'Storm', 'Ember', 'Crystal', 'Phantom', 'Prime', 'Glitch', 'Spectral', 'Royal', 'Toxic', 'Celestial', 'Ruin', 'Nova', 'Onyx', 'Sakura', 'Tidal', 'Venom', 'Lunar', 'Iron', 'Astral', 'Inferno'];
+const _second = ['Rush', 'Reign', 'Origins', 'Protocol', 'Fracture', 'Legacy', 'Eclipse', 'Uprising', 'Ascent', 'Overdrive', 'Dynasty', 'Vortex', 'Requiem', 'Mirage', 'Pulse', 'Horizon', 'Paradox', 'Covenant', 'Rift', 'Siege', 'Odyssey', 'Spark', 'Haven', 'Reckoning', 'Bloom', 'Breach', 'Echo', 'Frontier', 'Genesis', 'Zenith'];
+
+/// Wrapper colours: two-colour gradients with an accent.
+const _palettes = [
+  (0xFF1B1446, 0xFF6C3BFF, 0xFFFFD23F),
+  (0xFF0D2B45, 0xFF1FB6FF, 0xFFE8FBFF),
+  (0xFF3A0A12, 0xFFFF4655, 0xFFFFC2C8),
+  (0xFF0B3325, 0xFF1ED98B, 0xFFE6FFE9),
+  (0xFF3A2405, 0xFFFFA21F, 0xFFFFF1C9),
+  (0xFF2A0B3A, 0xFFE040FB, 0xFFFFD1FF),
+  (0xFF071B2E, 0xFF00E5FF, 0xFFFF4DD2),
+  (0xFF2B2B2B, 0xFFC0C6CC, 0xFFFFFFFF),
+  (0xFF33100A, 0xFFFF6A00, 0xFFFFE066),
+  (0xFF0C1A3A, 0xFF4C6FFF, 0xFFFFD86B),
+  (0xFF1F0F2E, 0xFFFF3C7E, 0xFF7CF7FF),
+  (0xFF102A12, 0xFF9BE15D, 0xFF00E3AE),
+];
+
+/// Rarity of a tier, shown on the card and the hit banner.
+class PackRarity {
+  const PackRarity(this.name, this.color, this.level);
+  final String name;
+  final int color;
+
+  /// 0 common … 4 mythic: decides the glow, the banner and the sound.
+  final int level;
+}
+
+PackRarity rarityForTier(int tier) => switch (tier) {
+      1 => const PackRarity('Mythic', 0xFFFF3D6E, 4),
+      2 => const PackRarity('Secret Rare', 0xFFFFC23D, 4),
+      3 => const PackRarity('Legendary', 0xFFFF8A1F, 3),
+      4 || 5 => const PackRarity('Ultra Rare', 0xFFB36BFF, 3),
+      6 || 7 || 8 => const PackRarity('Rare', 0xFF3FA9FF, 2),
+      9 || 10 || 11 => const PackRarity('Uncommon', 0xFF2FD18B, 1),
+      _ => const PackRarity('Common', 0xFF9AA4AE, 0),
+    };
+
+class MonthlyPack {
+  MonthlyPack({required this.id, required this.month, required this.index, required this.single, required this.name, required this.cards, required this.tiers, required this.weights, required this.price, required this.palette, required this.game});
+  final String id, month, name;
+  final int index;
+  final bool single;
+
+  /// Rarest first.
+  final List<String> cards;
+
+  /// The tier of each card (1 = the top card).
+  final List<int> tiers;
+
+  /// Weight of each card for a full-odds pull (the last card of a pack, or a single).
+  final List<double> weights;
+  final int price;
+  final (int, int, int) palette;
+
+  /// '' for VALORANT, otherwise the card game's id.
+  final String game;
+
+  int get cardsPerOpen => single ? 1 : 10;
+  String get best => cards.first;
+  double get _sum => weights.fold(0.0, (a, b) => a + b);
+  double chance(int i) => weights[i] / _sum;
+  PackRarity rarityOf(String id) {
+    final i = cards.indexOf(id);
+    return rarityForTier(i < 0 ? 99 : tiers[i]);
+  }
+
+  int _weighted(math.Random r, int from, int to) {
+    var total = 0.0;
+    for (var i = from; i < to; i++) {
+      total += weights[i];
+    }
+    var x = r.nextDouble() * total;
+    for (var i = from; i < to; i++) {
+      x -= weights[i];
+      if (x <= 0) return i;
+    }
+    return to - 1;
+  }
+
+  /// One opening: 10 cards for a pack (slots 1-6 from the commons, 7-9 from
+  /// the lower half, 10 at full odds), 1 card for a single.
+  List<String> roll(math.Random r) {
+    if (single) return [cards[_weighted(r, 0, cards.length)]];
+    final n = cards.length;
+    final out = <String>[];
+    for (var s = 0; s < 6; s++) {
+      out.add(cards[n - 1 - r.nextInt(math.min(40, n))]);
+    }
+    for (var s = 0; s < 3; s++) {
+      out.add(cards[_weighted(r, n ~/ 2, n)]);
+    }
+    out.add(cards[_weighted(r, 0, n)]);
+    return out;
+  }
+}
+
+/// Builds this month's 10 packs or 10 singles. Card-game packs are left out
+/// until that game's cards are downloaded.
+List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) {
+  final m = month ?? monthKey();
+  final val = <Item>[
+    for (final k in ['skins', ...kAccessoryKinds])
+      for (final it in c.kind(k))
+        if (collectible(it)) it,
+  ]..sort((a, b) => a.id.compareTo(b.id));
+  if (val.length < 200) return const [];
+  final out = <MonthlyPack>[];
+  for (var i = 0; i < 10; i++) {
+    final seed = stableHash('$m:${singles ? 's' : 'p'}:$i');
+    final r = math.Random(seed);
+    // Packs 9 and 10 (and singles 9 and 10) come from a card game.
+    var game = '';
+    var pool = val;
+    if (i >= 8) {
+      game = kTcgGames[stableHash('$m:game:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
+      final g = TcgBook.instance.games[game];
+      if (g == null) {
+        TcgBook.instance.ensure(game);
+        continue;
+      }
+      pool = g.all.where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
+      if (pool.length < 120) continue;
+    }
+    final size = singles ? 40 : 100;
+    final idx = List<int>.generate(pool.length, (k) => k);
+    for (var k = 0; k < size; k++) {
+      final j = k + r.nextInt(idx.length - k);
+      final t = idx[k];
+      idx[k] = idx[j];
+      idx[j] = t;
+    }
+    final picked = [for (var k = 0; k < size; k++) pool[idx[k]]];
+    int value(Item it) => cardPrice(d, it);
+    picked.sort((a, b) {
+      final v = value(b).compareTo(value(a));
+      return v != 0 ? v : a.id.compareTo(b.id);
+    });
+    // Tiers: 1 card, then 2, 3, 4… until the last few, which are random cards.
+    final tiers = <int>[];
+    var tier = 1, left = 1;
+    final structured = singles ? 36 : 91;
+    for (var k = 0; k < size; k++) {
+      if (k >= structured) {
+        tiers.add(singles ? 9 : 14);
+        continue;
+      }
+      tiers.add(tier);
+      left--;
+      if (left == 0) {
+        tier++;
+        left = tier;
+      }
+    }
+    // Rare tiers are very hard to hit: each tier down is far more likely.
+    final growth = singles ? 1.95 : 1.75;
+    final weights = [for (final t in tiers) math.pow(growth, t - 1).toDouble()];
+    final avg = picked.fold<int>(0, (a, it) => a + value(it)) / picked.length;
+    final best = value(picked.first);
+    final price = singles
+        ? ((best * 0.5 + avg * 0.9) / 100).round().clamp(15, 250) * 100
+        : ((best * 1.5 + avg * 6) / 500).round().clamp(10, 100) * 500;
+    out.add(MonthlyPack(
+      id: '$m-${singles ? 's' : 'p'}$i',
+      month: m,
+      index: i,
+      single: singles,
+      name: '${_first[stableHash('$m:n1:${singles ? 's' : 'p'}:$i') % _first.length]} ${_second[stableHash('$m:n2:${singles ? 's' : 'p'}:$i') % _second.length]}',
+      cards: [for (final it in picked) it.id],
+      tiers: tiers,
+      weights: weights,
+      price: price,
+      palette: _palettes[stableHash('$m:col:${singles ? 's' : 'p'}:$i') % _palettes.length],
+      game: game,
+    ));
+  }
+  return out;
+}
+
+/// 19.0: the old packs are Limited packs, with 10 openings a month each.
+const kLimitedOpensPerMonth = 10;
+
+extension MonthlyBook on CardBook {
+  int limitedOpened(String packId) => ((rawMap('limitedOpens')[monthKey()] as Map?)?[packId] as num?)?.toInt() ?? 0;
+  int limitedLeft(String packId) => math.max(0, kLimitedOpensPerMonth - limitedOpened(packId));
+
+  void countLimited(String packId) {
+    final all = Map<String, dynamic>.from(rawMap('limitedOpens'));
+    final m = monthKey();
+    final cur = Map<String, dynamic>.from((all[m] as Map?) ?? const {});
+    cur[packId] = ((cur[packId] as num?) ?? 0) + 1;
+    putRaw('limitedOpens', {m: cur});
+  }
+
+  /// Opens [n] monthly packs or singles. Returns one list of cards per
+  /// opening, or null when there aren't enough WishCoins.
+  List<List<String>>? openMonthly(MonthlyPack p, int n) {
+    if (!stats.spend(p.price * n, '${p.single ? 'Single' : 'Pack'}: ${p.name}${n > 1 ? ' ×$n' : ''}')) return null;
+    final r = math.Random();
+    final pulls = [for (var k = 0; k < n; k++) p.roll(r)];
+    addCards([for (final l in pulls) ...l]);
+    bumpRaw(p.single ? 'singles' : 'packs', n);
+    return pulls;
+  }
+}

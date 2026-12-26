@@ -395,8 +395,11 @@ class MinigamesScreen extends StatelessWidget {
       final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', const Color(0xFF4FB8E8), () => _push(context, const CollectorsScreen()));
       final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', VColors.green, () => showLeaderboards(context));
       final pk = activePackages();
-      final packages = bigCard(Icons.redeem, pk.isEmpty ? 'NEXT IN ${daysToNextPackage()} DAYS' : 'ON NOW · ${pk.length} PACKAGE${pk.length == 1 ? '' : 'S'}', 'PACKAGES', pk.isEmpty ? '2 packages of 20 items every week' : 'Open 1, or 5 for the price of 3', VColors.violet,
+      final packages = bigCard(Icons.redeem, pk.isEmpty ? 'NEXT IN ${daysToNextPackage()} DAYS' : 'ON NOW · ${pk.length} SPIN${pk.length == 1 ? '' : 'S'}', 'SPIN', pk.isEmpty ? '2 spins of 20 items every week' : 'Spin 1, or 5 for the price of 3', VColors.violet,
           () => _push(context, const CardShopScreen(tab: 'packages')));
+      // 19.0: monthly Packs and Singles.
+      final rip = bigCard(Icons.inventory_2, 'NEW EVERY MONTH', 'PACKS', '10 packs of 100 cards: tear one open for 10 cards', VColors.red, () => _push(context, const CardShopScreen(tab: 'rip')));
+      final singles = bigCard(Icons.style, 'NEW EVERY MONTH', 'SINGLES', '10 singles: spin for 1 card, the top ones are very rare', VColors.gold, () => _push(context, const CardShopScreen(tab: 'singles')));
       final market = bigCard(Icons.groups_outlined, 'BUY, SELL, TRADE', 'PLAYER MARKET', 'Players sell any card at their own price', const Color(0xFF4FB8E8), () => _push(context, const CardShopScreen(tab: 'market')));
       final vp = vaultPeriod();
       final vault = bigCard(Icons.diamond_outlined, vp.open ? 'OPEN NOW' : 'CLOSED · OPENS ${vp.opens.day}/${vp.opens.month}', 'VAULT & BUNDLES', '10 rare cards and bundles every 2 months', VColors.gold, () => _push(context, const CardShopScreen(tab: 'vault')));
@@ -451,21 +454,25 @@ class MinigamesScreen extends StatelessWidget {
         const SizedBox(height: 12),
         // 17.0: big desktop windows put more cards on a row.
         if (pageMax(context) >= 1500) ...[
-          rows([shop, coll, earn, collectors], 4),
+          rows([shop, rip, singles, coll], 4),
           const SizedBox(height: 10),
-          rows([boards, packages, market, vault], 4),
+          rows([earn, collectors, boards, packages], 4),
+          const SizedBox(height: 10),
+          rows([market, vault], 2),
           const SizedBox(height: 10),
           dailyFive,
         ] else if (wide) ...[
-          rows([shop, coll, earn], 3),
+          rows([shop, rip, singles], 3),
           const SizedBox(height: 10),
-          rows([collectors, boards, packages], 3),
+          rows([coll, earn, collectors], 3),
+          const SizedBox(height: 10),
+          rows([boards, packages], 2),
           const SizedBox(height: 10),
           rows([market, vault], 2),
           const SizedBox(height: 10),
           dailyFive,
         ] else ...[
-          rows([shop, coll, earn, collectors, boards, packages, market, vault], 2),
+          rows([shop, rip, singles, coll, earn, collectors, boards, packages, market, vault], 2),
           const SizedBox(height: 10),
           dailyFive,
         ],
