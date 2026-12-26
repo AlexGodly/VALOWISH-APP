@@ -764,7 +764,16 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                         AnimatedBuilder(
                           animation: bob,
                           builder: (context, child) => Transform.translate(offset: Offset(0, -6 + 12 * Curves.easeInOut.transform(bob.value)), child: child),
-                          child: PackWrapper(pack: p, width: pw),
+                          // Several packs: they stack up behind.
+                          child: SizedBox(
+                            width: pw + (qty - 1) * 14,
+                            height: pw * (p.single ? 1.5 : 1.62) + (qty - 1) * 6,
+                            child: Stack(children: [
+                              for (var k = qty - 1; k >= 1; k--)
+                                Positioned(left: k * 14.0, top: k * 6.0, child: Opacity(opacity: 1 - k * 0.12, child: Transform.rotate(angle: k * 0.03, child: PackWrapper(pack: p, width: pw, shine: false)))),
+                              Positioned(left: 0, top: 0, child: PackWrapper(pack: p, width: pw)),
+                            ]),
+                          ),
                         ),
                         const SizedBox(height: 16),
                         Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -773,7 +782,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               IconButton(onPressed: qty > 1 ? () => setState(() => qty--) : null, icon: const Icon(Icons.remove, color: Colors.white)),
                               Text('$qty', style: VText.d(18, color: Colors.white, weight: FontWeight.w900)),
-                              IconButton(onPressed: qty < 5 ? () => setState(() => qty++) : null, icon: const Icon(Icons.add, color: Colors.white)),
+                              IconButton(onPressed: qty < (p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty++) : null, icon: const Icon(Icons.add, color: Colors.white)),
                             ]),
                           ),
                           FilledButton(
@@ -1414,7 +1423,7 @@ class SingleSpinScreen extends StatefulWidget {
 class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProviderStateMixin {
   static const _land = 46;
   int spin = 0;
-  bool landed = false, spinning = false;
+  bool landed = false, spinning = false, fast = false, finished = false;
   late List<String> reel;
   int _lastTick = -1;
   DateTime _lastTickAt = DateTime(2000);
@@ -1456,13 +1465,13 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
       landed = false;
     });
     pop.value = 0;
-    ctl.animateTo(1, curve: const Cubic(0.12, 0.72, 0.1, 1)).then((_) => _finish());
+    ctl.animateTo(1, duration: Duration(milliseconds: fast ? 1700 : 5600), curve: const Cubic(0.12, 0.72, 0.1, 1)).then((_) => _finish());
   }
 
   /// Speeds the spin up to land sooner.
   void _faster() {
-    if (!spinning) return;
-    ctl.animateTo(1, duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic).then((_) => _finish());
+    setState(() => fast = !fast);
+    if (fast && spinning) ctl.animateTo(1, duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic).then((_) => _finish());
   }
 
   void _finish() {
@@ -1477,6 +1486,16 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
       results.add(reel[_land]);
     });
     pop.forward(from: 0);
+    // Several pulls: the next one spins by itself.
+    if (spin < widget.pulls.length - 1) {
+      Future.delayed(Duration(milliseconds: fast ? 700 : 1400), () {
+        if (mounted) _again();
+      });
+    } else if (widget.pulls.length > 1) {
+      Future.delayed(Duration(milliseconds: fast ? 600 : 1200), () {
+        if (mounted) setState(() => finished = true);
+      });
+    }
   }
 
   void _again() {
@@ -1595,14 +1614,8 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                 right: 0,
                 bottom: 80,
                 child: Center(
-                  child: landed
+                  child: landed && !more
                       ? Wrap(spacing: 10, alignment: WrapAlignment.center, children: [
-                          if (more)
-                            FilledButton(
-                              style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
-                              onPressed: _again,
-                              child: Text('NEXT SPIN (${spin + 2}/${widget.pulls.length})'),
-                            ),
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: VColors.green, padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
                             onPressed: () => Navigator.pop(context),
@@ -1612,19 +1625,75 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                       : const SizedBox(height: 48),
                 ),
               ),
-              if (results.length > 1 || (results.isNotEmpty && widget.pulls.length > 1))
+              // Total pulled so far, and the spin count.
+              if (results.isNotEmpty)
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 8,
-                  height: 64,
-                  child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-                    for (final id in results)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: GestureDetector(onTap: () => showTiltCard(context, cardItem(s.catalog, id), p.rarityOf(id)), child: PackCardFace(item: cardItem(s.catalog, id), rarity: p.rarityOf(id), width: 44)),
+                  bottom: 140,
+                  child: Center(
+                    child: _Pill(child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (widget.pulls.length > 1) Text('${results.length}/${widget.pulls.length} · '),
+                      const Text('Total pulled '),
+                      CoinAmount(results.fold(0, (a, id) => a + cardPrice(s.data, cardItem(s.catalog, id))), size: 11, color: Colors.white),
+                    ])),
+                  ),
+                ),
+              // Landed cards pile up on both sides while the rest spin.
+              if (widget.pulls.length > 1 && !finished)
+                for (var k = 0; k < results.length - (landed ? 1 : 0); k++)
+                  Positioned(
+                    left: k.isEven ? 12.0 + (k ~/ 2) * 10 : null,
+                    right: k.isOdd ? 12.0 + (k ~/ 2) * 10 : null,
+                    bottom: 190 + (k ~/ 2) * 6.0,
+                    child: Transform.rotate(
+                      angle: (k.isEven ? -1 : 1) * (0.12 + (k ~/ 2) * 0.05),
+                      child: GestureDetector(
+                        onTap: () => showTiltCard(context, cardItem(s.catalog, results[k]), p.rarityOf(results[k])),
+                        child: PackCardFace(item: cardItem(s.catalog, results[k]), rarity: p.rarityOf(results[k]), width: math.min(90, size.width * 0.16)),
                       ),
-                  ]),
+                    ),
+                  ),
+              // All done: every pulled card fanned out.
+              if (finished)
+                Positioned.fill(
+                  top: 90,
+                  bottom: 160,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 650),
+                    curve: Curves.easeOutBack,
+                    builder: (context, v, _) {
+                      final n = results.length;
+                      final fw = math.min(cw * 0.9, (size.width - 40) / (n * 0.55 + 0.6));
+                      return Container(
+                        color: const Color(0xCC07090D),
+                        child: Center(
+                          child: SizedBox(
+                            width: fw * (n * 0.55 + 0.5),
+                            height: fw * 1.6,
+                            child: Stack(clipBehavior: Clip.none, children: [
+                              for (var k = 0; k < n; k++)
+                                Positioned(
+                                  left: fw * 0.55 * k * v,
+                                  top: (k - (n - 1) / 2).abs() * fw * 0.05 * v,
+                                  child: Transform.rotate(
+                                    angle: (k - (n - 1) / 2) * 0.07 * v,
+                                    child: TiltCard(
+                                      glow: p.rarityOf(results[k]).level >= 2 ? _c(p.rarityOf(results[k]).color) : null,
+                                      child: GestureDetector(
+                                        onTap: () => showTiltCard(context, cardItem(s.catalog, results[k]), p.rarityOf(results[k])),
+                                        child: PackCardFace(item: cardItem(s.catalog, results[k]), rarity: p.rarityOf(results[k]), width: fw),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ]),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               Positioned(
                 left: 10,
@@ -1643,11 +1712,16 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                 ),
               ),
               if (widget.demo) const Positioned(right: 64, top: 18, child: Badge2('DEMO', VColors.amber, small: true)),
-              if (spinning)
+              if (!finished)
                 Positioned(
                   right: 10,
                   bottom: 80,
-                  child: IconButton.filledTonal(tooltip: 'Faster', onPressed: _faster, icon: const Icon(Icons.bolt)),
+                  child: IconButton.filled(
+                    tooltip: fast ? 'Fast spins on' : 'Fast spins',
+                    style: IconButton.styleFrom(backgroundColor: fast ? VColors.gold : Colors.white24, foregroundColor: fast ? Colors.black : Colors.white),
+                    onPressed: _faster,
+                    icon: const Icon(Icons.bolt),
+                  ),
                 ),
             ]),
           ),
