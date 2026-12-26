@@ -16,6 +16,8 @@ import '../engine/engine.dart' show fmt;
 import 'gambling.dart' show GamblingHub;
 import 'wheel_reel.dart' show WheelReelScreen;
 import 'minigames_extra.dart';
+import 'minigames_guess.dart';
+import 'unique_colors.dart';
 import '../data/card_book.dart';
 import '../data/perf.dart';
 import 'admin_screen.dart' show redeemCode;
@@ -55,6 +57,8 @@ class MiniGameDef {
   final String mode;
   final MiniQ? Function(AppScope s, math.Random r)? make;
   final void Function(BuildContext context)? open;
+  /// 22.0: the game's own colour (no two games share one).
+  Color get tint => uniqueColor('game:$id');
 }
 
 Widget _pic(String url, {double h = 120, bool round = false}) => SizedBox(
@@ -215,12 +219,21 @@ final kMiniGames = <MiniGameDef>[
   const MiniGameDef('tier', 'Tier Guess', 'Which edition is it?', Icons.diamond_outlined, VColors.red, 'Skins', make: qTierGuess),
   const MiniGameDef('fireRate', 'Fire Rate', 'Which fires faster? Keep the streak', Icons.speed, VColors.amber, 'Weapons', mode: 'streak', make: qFireRate),
   MiniGameDef('buddy', 'Buddy Match', 'Find the gun buddy pairs', Icons.style_outlined, VColors.green, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const BuddyMatch()))),
+  // 22.0: new guessing games.
+  MiniGameDef('wordle', 'Agent Wordle', 'Guess the agent from role, gender, origin and year clues', Icons.grid_view, VColors.green, 'Agents', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AgentWordle()))),
+  const MiniGameDef('emoji', 'Emoji Agent', 'Which agent do the emojis describe?', Icons.emoji_emotions_outlined, VColors.amber, 'Agents', make: qEmojiAgent),
+  const MiniGameDef('silhouette', 'Silhouette', 'Name the agent from their shadow', Icons.person_outline, VColors.violet, 'Agents', make: qSilhouette),
+  MiniGameDef('abilityTiles', 'Ability Tiles', 'Tiles lift off an ability: whose is it?', Icons.apps, VColors.red, 'Agents', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AbilityTiles()))),
+  const MiniGameDef('skinZoom', 'Skin Zoom', 'A close-up of a skin: which one?', Icons.center_focus_strong, VColors.gold, 'Skins', make: qSkinZoom),
+  const MiniGameDef('buddyName', 'Buddy Name', 'Name the gun buddy from 6 choices', Icons.label_outline, VColors.green, 'Skins', make: qBuddyName),
+  MiniGameDef('spike', 'Spike Timer', 'Defuse on the exact millisecond', Icons.flare, VColors.red, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const SpikeTimer()))),
+  MiniGameDef('range', 'Shooting Range', '30 seconds: hit every target', Icons.gps_fixed, VColors.amber, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const ShootingRange()))),
 ];
 
 MiniGameDef miniDef(String id) => kMiniGames.firstWhere((g) => g.id == id);
 
 /// Every question kind, for the Daily five (custom games left out).
-final kQuestionMakers = <MiniQ? Function(AppScope, math.Random)>[qAbilityMaster, qKitCheck, qRecon, qTierGuess, qBundleGuess, qHigherLower, qFireRate, qKitMaster];
+final kQuestionMakers = <MiniQ? Function(AppScope, math.Random)>[qAbilityMaster, qKitCheck, qRecon, qTierGuess, qBundleGuess, qHigherLower, qFireRate, qKitMaster, qSilhouette, qEmojiAgent, qSkinZoom, qBuddyName];
 
 void ensureMiniData(AppScope s) {
   DiscoverData.instance.ensureAgents();
@@ -389,31 +402,31 @@ class MinigamesScreen extends StatelessWidget {
             ),
           );
 
-      final shop = bigCard(Icons.storefront, 'NEW CARDS DAILY', 'WISHCOIN SHOP', '4 skins + 4 accessories today, a Night Market every week, packs', VColors.red, () => _push(context, const CardShopScreen()),
-          trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red));
+      final shop = bigCard(Icons.storefront, 'NEW CARDS DAILY', 'WISHCOIN SHOP', '4 skins + 4 accessories today, a Night Market every week, packs', uniqueColor('hub:shop'), () => _push(context, const CardShopScreen()),
+          trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: uniqueColor('hub:shop')));
       // 16.0: just the cards you have; the totals are inside the collection.
-      final coll = bigCard(Icons.collections_bookmark, '${fmt(book.unique)} CARD${book.unique == 1 ? '' : 'S'} COLLECTED', 'MY COLLECTION', book.duplicates > 0 ? '${book.duplicates} duplicates to sell' : 'Track every card you collect', VColors.gold,
+      final coll = bigCard(Icons.collections_bookmark, '${fmt(book.unique)} CARD${book.unique == 1 ? '' : 'S'} COLLECTED', 'MY COLLECTION', book.duplicates > 0 ? '${book.duplicates} duplicates to sell' : 'Track every card you collect', uniqueColor('hub:coll'),
           () => _push(context, const CardShopScreen(tab: 'collection')));
-      final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', const Color(0xFF4FB8E8), () => _push(context, const CollectorsScreen()));
-      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', VColors.green, () => showLeaderboards(context));
+      final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', uniqueColor('hub:collectors'), () => _push(context, const CollectorsScreen()));
+      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', uniqueColor('hub:boards'), () => showLeaderboards(context));
       // 19.0.2: Spin: 6 collections of 50 cards every week.
-      final packages = bigCard(Icons.redeem, 'NEW EVERY MONDAY', 'SPIN', '6 collections of 50 cards: spin 1, or 5 for the price of 3', VColors.violet,
+      final packages = bigCard(Icons.redeem, 'NEW EVERY MONDAY', 'SPIN', '6 collections of 50 cards: spin 1, or 5 for the price of 3', uniqueColor('hub:packages'),
           () => _push(context, const CardShopScreen(tab: 'packages')));
       // 20.0: Gambling, for WishCoins.
-      final gamble = bigCard(Icons.casino, '15 GAMES', 'GAMBLING', 'Coin flip, roulette, blackjack, crash, mines and more', VColors.gold, () => _push(context, const GamblingHub()));
+      final gamble = bigCard(Icons.casino, '15 GAMES', 'GAMBLING', 'Coin flip, roulette, blackjack, crash, mines and more', uniqueColor('hub:gamble'), () => _push(context, const GamblingHub()));
       // 21.0: Wheel and Reel.
-      final wheelReel = bigCard(Icons.album, 'DAILY FREE SPIN', 'WHEEL & REEL', 'Free spin every day: WishCoins, free spins, Luck and Pirate tokens', VColors.gold, () => _push(context, const WheelReelScreen()));
+      final wheelReel = bigCard(Icons.album, 'DAILY FREE SPIN', 'WHEEL & REEL', 'Free spin every day: WishCoins, free spins, Luck and Pirate tokens', uniqueColor('hub:wheelReel'), () => _push(context, const WheelReelScreen()));
       // 19.0: monthly Packs and Singles.
-      final rip = bigCard(Icons.inventory_2, 'NEW EVERY MONTH', 'PACKS', '10 packs of 100 cards: tear one open for 10 cards', VColors.red, () => _push(context, const CardShopScreen(tab: 'rip')));
-      final singles = bigCard(Icons.style, 'NEW EVERY MONTH', 'SINGLES', '10 singles: spin for 1 card, the top ones are very rare', VColors.gold, () => _push(context, const CardShopScreen(tab: 'singles')));
-      final market = bigCard(Icons.groups_outlined, 'BUY, SELL, TRADE', 'PLAYER MARKET', 'Players sell any card at their own price', const Color(0xFF4FB8E8), () => _push(context, const CardShopScreen(tab: 'market')));
+      final rip = bigCard(Icons.inventory_2, 'NEW EVERY MONTH', 'PACKS', '10 packs of 100 cards: tear one open for 10 cards', uniqueColor('hub:rip'), () => _push(context, const CardShopScreen(tab: 'rip')));
+      final singles = bigCard(Icons.style, 'NEW EVERY MONTH', 'SINGLES', '10 singles: spin for 1 card, the top ones are very rare', uniqueColor('hub:singles'), () => _push(context, const CardShopScreen(tab: 'singles')));
+      final market = bigCard(Icons.groups_outlined, 'BUY, SELL, TRADE', 'PLAYER MARKET', 'Players sell any card at their own price', uniqueColor('hub:market'), () => _push(context, const CardShopScreen(tab: 'market')));
       final vp = vaultPeriod();
-      final vault = bigCard(Icons.diamond_outlined, vp.open ? 'OPEN NOW' : 'CLOSED · OPENS ${vp.opens.day}/${vp.opens.month}', 'VAULT & BUNDLES', '10 rare cards and bundles every 2 months', VColors.gold, () => _push(context, const CardShopScreen(tab: 'vault')));
-      final earn = bigCard(Icons.savings_outlined, 'MATCHES, CHECK-INS, LEVELS', 'EARN WISHCOINS', 'Every way to earn, in one place', VColors.amber, () => _push(context, const CardShopScreen(tab: 'earn')));
+      final vault = bigCard(Icons.diamond_outlined, vp.open ? 'OPEN NOW' : 'CLOSED · OPENS ${vp.opens.day}/${vp.opens.month}', 'VAULT & BUNDLES', '10 rare cards and bundles every 2 months', uniqueColor('hub:vault'), () => _push(context, const CardShopScreen(tab: 'vault')));
+      final earn = bigCard(Icons.savings_outlined, 'MATCHES, CHECK-INS, LEVELS', 'EARN WISHCOINS', 'Every way to earn, in one place', uniqueColor('hub:earn'), () => _push(context, const CardShopScreen(tab: 'earn')));
 
       final dailyFive = Material(
         color: VColors.panel,
-        shape: cutShape(cut: 12, side: BorderSide(color: doneToday ? VColors.green : VColors.red, width: 1.4)),
+        shape: cutShape(cut: 12, side: BorderSide(color: doneToday ? VColors.green : uniqueColor('hub:daily'), width: 1.4)),
         child: InkWell(
           onTap: () => _push(context, const DailyFive()),
           child: Padding(
@@ -423,8 +436,8 @@ class MinigamesScreen extends StatelessWidget {
                 width: 54,
                 height: 54,
                 alignment: Alignment.center,
-                decoration: ShapeDecoration(color: (doneToday ? VColors.green : VColors.red).withValues(alpha: 0.15), shape: cutShape(cut: 8, side: BorderSide(color: doneToday ? VColors.green : VColors.red))),
-                child: doneToday ? Text('${daily['score']}/5', style: VText.d(18, weight: FontWeight.w900, color: VColors.green)) : const Icon(Icons.today, color: VColors.red, size: 28),
+                decoration: ShapeDecoration(color: (doneToday ? VColors.green : uniqueColor('hub:daily')).withValues(alpha: 0.15), shape: cutShape(cut: 8, side: BorderSide(color: doneToday ? VColors.green : uniqueColor('hub:daily')))),
+                child: doneToday ? Text('${daily['score']}/5', style: VText.d(18, weight: FontWeight.w900, color: VColors.green)) : Icon(Icons.today, color: uniqueColor('hub:daily'), size: 28),
               ),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -487,10 +500,10 @@ class MinigamesScreen extends StatelessWidget {
         OutlinedButton.icon(onPressed: () => redeemCode(context), icon: const Icon(Icons.redeem), label: const Text('REDEEM A GIFT CODE')),
         Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('PLAY THIS WEEK', style: VText.d(22, weight: FontWeight.w900))),
         WeeklyCards(stats: st),
-        section('Agents', 'Abilities, kits and faces', VColors.red),
-        section('Maps', 'Callouts and spots', VColors.violet),
-        section('Skins', 'Prices, editions and collections', VColors.gold),
-        section('Weapons', 'Stats and gun buddies', VColors.green),
+        section('Agents', 'Abilities, kits and faces', uniqueColor('section:Agents')),
+        section('Maps', 'Callouts and spots', uniqueColor('section:Maps')),
+        section('Skins', 'Prices, editions and collections', uniqueColor('section:Skins')),
+        section('Weapons', 'Stats and gun buddies', uniqueColor('section:Weapons')),
         Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('MORE TO PLAY', style: VText.d(22, weight: FontWeight.w900))),
         rows([
           _ExtraTile(Icons.quiz_outlined, 'Quiz Show', 'Type the answer from clues', VColors.violet, () => _push(context, const QuizShow())),
@@ -600,7 +613,7 @@ class _GameTile extends StatelessWidget {
     final mode = switch (def.mode) { 'streak' => 'STREAK', 'lives' => '2 LIVES', 'timed' => '60 SECONDS', _ => def.open != null ? 'CHALLENGE' : '10 QUESTIONS' };
     return Material(
       color: VColors.panel,
-      shape: cutShape(cut: 12, side: BorderSide(color: def.color.withValues(alpha: 0.6), width: 1.4)),
+      shape: cutShape(cut: 12, side: BorderSide(color: def.tint.withValues(alpha: 0.6), width: 1.4)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def))),
@@ -621,14 +634,14 @@ class _GameTile extends StatelessWidget {
               Row(children: [
                 Container(
                   padding: const EdgeInsets.all(6),
-                  decoration: ShapeDecoration(color: def.color.withValues(alpha: 0.85), shape: cutShape(cut: 5)),
+                  decoration: ShapeDecoration(color: def.tint.withValues(alpha: 0.85), shape: cutShape(cut: 5)),
                   child: Icon(def.icon, size: 18, color: Colors.white),
                 ),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   color: VColors.bg.withValues(alpha: 0.7),
-                  child: Text(mode, style: VText.m(8, color: def.color)),
+                  child: Text(mode, style: VText.m(8, color: def.tint)),
                 ),
               ]),
               const Spacer(),
@@ -639,7 +652,7 @@ class _GameTile extends StatelessWidget {
                 if (plays == 0)
                   const Badge2('NEW', VColors.green, small: true)
                 else ...[
-                  Text('BEST $best', style: VText.b(11, weight: FontWeight.w900, color: def.color)),
+                  Text('BEST $best', style: VText.b(11, weight: FontWeight.w900, color: def.tint)),
                   if (total > 0) Text('  ·  ${(right * 100 / total).round()}%', style: VText.b(11, color: VColors.muted)),
                 ],
                 const Spacer(),
@@ -846,13 +859,13 @@ class _QuestionGameState extends State<QuestionGame> {
                     'lives' => '${'♥' * lives}${'♡' * (2 - lives)}  ·  $right RIGHT',
                     'timed' => '0:${timeLeft.toString().padLeft(2, '0')}  ·  $right RIGHT',
                     _ => 'QUESTION ${math.min(round + 1, rounds)} / $rounds',
-                  }, def.color),
+                  }, def.tint),
                   const Spacer(),
                   Text('$right right', style: VText.b(13, color: VColors.muted, weight: FontWeight.w700)),
                 ]),
                 if (def.mode == 'rounds') ...[
                   const SizedBox(height: 6),
-                  ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: round / rounds, minHeight: 5, backgroundColor: VColors.line, color: def.color)),
+                  ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: round / rounds, minHeight: 5, backgroundColor: VColors.line, color: def.tint)),
                 ],
                 const SizedBox(height: 14),
                 Text(cur.title, textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),

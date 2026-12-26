@@ -13,6 +13,7 @@ import 'card_shop.dart' show CoinAmount, pagePad, gridCols;
 import 'gambling_more.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'theme.dart';
+import 'unique_colors.dart';
 import 'widgets.dart';
 import 'wishcoin.dart';
 
@@ -51,6 +52,8 @@ class GameDef {
   final Color color;
   final bool risk;
   final Widget Function() builder;
+  /// 22.0: the game's own colour (no two games share one).
+  Color get tint => uniqueColor('gamble:$id');
 }
 
 final kGambleGames = <GameDef>[
@@ -100,11 +103,11 @@ class GamblingHub extends StatelessWidget {
               stats: [('YOUR WISHCOINS', fmt(book.coins))],
             ),
             const SizedBox(height: 16),
-            Text('TABLE GAMES', style: VText.d(20, weight: FontWeight.w900)),
+            Row(children: [Container(width: 4, height: 22, color: uniqueColor('gamble:tables')), const SizedBox(width: 8), Text('TABLE GAMES', style: VText.d(20, weight: FontWeight.w900))]),
             const SizedBox(height: 8),
             grid(kGambleGames.where((g) => !g.risk)),
             const SizedBox(height: 18),
-            Text('RISK GAMES', style: VText.d(20, weight: FontWeight.w900)),
+            Row(children: [Container(width: 4, height: 22, color: uniqueColor('gamble:risk')), const SizedBox(width: 8), Text('RISK GAMES', style: VText.d(20, weight: FontWeight.w900))]),
             const SizedBox(height: 8),
             grid(kGambleGames.where((g) => g.risk)),
           ]),
@@ -118,18 +121,18 @@ class _GameTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: VColors.panel,
-        shape: cutShape(cut: 12, side: BorderSide(color: g.color.withValues(alpha: 0.5))),
+        shape: cutShape(cut: 12, side: BorderSide(color: g.tint.withValues(alpha: 0.5))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.builder())),
           child: Container(
-            decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.4), radius: 1, colors: [g.color.withValues(alpha: 0.32), Colors.transparent])),
+            decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.4), radius: 1, colors: [g.tint.withValues(alpha: 0.32), Colors.transparent])),
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
                 width: 52,
                 height: 52,
-                decoration: ShapeDecoration(shape: cutShape(cut: 9), gradient: LinearGradient(colors: [g.color, Color.lerp(g.color, Colors.black, 0.5)!]), shadows: [BoxShadow(color: g.color.withValues(alpha: 0.5), blurRadius: 16)]),
+                decoration: ShapeDecoration(shape: cutShape(cut: 9), gradient: LinearGradient(colors: [g.tint, Color.lerp(g.tint, Colors.black, 0.5)!]), shadows: [BoxShadow(color: g.tint.withValues(alpha: 0.5), blurRadius: 16)]),
                 child: Icon(g.icon, color: Colors.white, size: 28),
               ),
               const Spacer(),

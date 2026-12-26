@@ -22,6 +22,7 @@ import '../data/monthly_packs.dart';
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
 import 'cases_crates.dart' show BoxesTab, JackpotTab;
 import 'wheel_reel.dart' show TokenBar, WheelReelTab;
+import 'unique_colors.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../data/perf.dart';
 import 'card_market.dart';
@@ -2060,6 +2061,9 @@ class _PlayStreakPanel extends StatelessWidget {
   }
 }
 
+/// The shop's tab ids, in order (22.0: each has its own colour).
+final kShopTabIds = [for (final t in _ShopTabs.tabs) t.$1];
+
 class _ShopTabs extends StatelessWidget {
   const _ShopTabs({required this.value, required this.onChanged});
   final String value;
@@ -2090,28 +2094,29 @@ class _ShopTabs extends StatelessWidget {
     final wide = w >= 1000;
     Widget tile((String, String, IconData, Color, bool) t) {
       final on = value == t.$1;
+      final c = uniqueColor('shop:${t.$1}');
       return Padding(
         padding: const EdgeInsets.only(right: 8, bottom: 8),
         child: Material(
-          color: on ? t.$4 : VColors.panel,
-          shape: cutShape(cut: 8, side: BorderSide(color: on ? t.$4 : t.$4.withValues(alpha: 0.35))),
+          color: on ? c : VColors.panel,
+          shape: cutShape(cut: 8, side: BorderSide(color: on ? c : c.withValues(alpha: 0.35))),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => onChanged(t.$1),
             child: Container(
               width: wide ? null : 92,
               padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 6, vertical: wide ? 10 : 8),
-              decoration: on ? null : BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [t.$4.withValues(alpha: 0.14), Colors.transparent])),
+              decoration: on ? null : BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.14), Colors.transparent])),
               child: wide
                   ? Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(t.$3, size: 18, color: on ? Colors.white : t.$4),
+                      Icon(t.$3, size: 18, color: on ? Colors.white : c),
                       const SizedBox(width: 8),
                       Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w900, color: on ? Colors.white : VColors.text)),
                       if (t.$5) ...[const SizedBox(width: 6), _newTag(on)],
                     ])
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       Stack(clipBehavior: Clip.none, children: [
-                        Icon(t.$3, size: 22, color: on ? Colors.white : t.$4),
+                        Icon(t.$3, size: 22, color: on ? Colors.white : c),
                         if (t.$5) Positioned(right: -26, top: -4, child: _newTag(on)),
                       ]),
                       const SizedBox(height: 4),
