@@ -315,8 +315,6 @@ class _CollectorProfileState extends State<CollectorProfile> {
           });
     }
     final weapons = kind == 'skins' || kind == 'val' ? ({for (final it in _items(s, kind)) if (it.kind == 'skins' && it.weapon.isNotEmpty) it.weapon}.toList()..sort()) : const <String>[];
-    final games = asMap(d['games']);
-    final best = [for (final e in games.entries) (e.key, (asMap(e.value)['best'] as num?)?.toInt() ?? 0)]..sort((a, b) => b.$2.compareTo(a.$2));
     final recent = [for (final x in asList(d['recent'])) '$x'].where(cards.containsKey).take(8).toList();
     final uname = '${d['username'] ?? widget.username}';
     final isMe = s.cloud.user != null && s.cloud.username == uname;
@@ -478,11 +476,5 @@ class _CollectorProfileState extends State<CollectorProfile> {
 
   Widget _stat(String k, String v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(k, style: VText.m(8)), Text(v, style: VText.d(18, weight: FontWeight.w900))]);
 
-  static String _gameName(String id) => const {
-        'ability': 'Ability Master', 'agentGuess': 'Agent Guess', 'kitMaster': 'Kit Master', 'kitCheck': 'Kit Check', 'callout': 'Callout Rush', 'recon': 'Recon',
-        'bounty': 'Bounty Hunter', 'ladder': 'Price Ladder', 'higher': 'Higher or Lower', 'bundle': 'Bundle Guess', 'tier': 'Tier Guess', 'fireRate': 'Fire Rate',
-        'buddy': 'Buddy Match', 'daily': 'Daily five', 'quiz': 'Quiz Show',
-      }[id] ??
-      id;
 }
 
