@@ -19,7 +19,7 @@ import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../data/monthly_packs.dart';
-import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
+import 'pack_rip.dart' show MonthlyPacksTab, SpinTab, showCard3D;
 import 'cases_crates.dart' show BoxesTab, JackpotTab;
 import 'wheel_reel.dart' show TokenBar, WheelReelTab;
 import 'unique_colors.dart';
@@ -35,6 +35,7 @@ import 'store_tabs.dart' show revealAllButton, RevealProgress;
 import 'theme.dart';
 import 'wishcoin.dart';
 import 'widgets.dart';
+import 'streak_alert_switches.dart';
 
 void ensureCardData(AppScope s) {
   for (final g in CardBook(s.data).activeGames) {
@@ -773,6 +774,12 @@ class _CardViewerState extends State<CardViewer> {
                         label: Text('QUICK SELL 1 FOR ${fmt(book.sellValue(it, 1))}'),
                       ),
                     if (mine && count > 2 && book.stats.perkOn('quicksell')) OutlinedButton(onPressed: () => toast(context, '+${coins(book.sell(it, count - 1))}'), child: Text('SELL ${count - 1} DUPLICATES FOR ${fmt(book.sellValue(it, count - 1))}')),
+                    // 25.0: the card as a real card, to turn and flip in 3D.
+                    OutlinedButton.icon(
+                      onPressed: () => showCard3D(context, it, PackRarity(cardRarity(it), cardColor(it).toARGB32(), cardRarity(it).toLowerCase().contains('common') ? 0 : 2)),
+                      icon: const Icon(Icons.view_in_ar, size: 18),
+                      label: const Text('VIEW IN 3D'),
+                    ),
                     if (it.kind == 'skins') OutlinedButton.icon(onPressed: () => openSkin(context, it.id), icon: const Icon(Icons.info_outline, size: 18), label: const Text('SKIN DETAILS')),
                   ]),
                   if (n > 1) ...[
@@ -786,9 +793,9 @@ class _CardViewerState extends State<CardViewer> {
         ),
               )),
               if (n > 1 && page > 0)
-                Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(tooltip: 'Previous (←)', onPressed: () => pc.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_left)))),
+                Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: VColors.red, foregroundColor: Colors.white), tooltip: 'Previous (←)', onPressed: () => pc.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_left)))),
               if (n > 1 && page < n - 1)
-                Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(tooltip: 'Next (→)', onPressed: () => pc.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_right)))),
+                Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: VColors.red, foregroundColor: Colors.white), tooltip: 'Next (→)', onPressed: () => pc.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_right)))),
             ]),
           ),
         ),
@@ -1722,6 +1729,8 @@ class _EarnCoinsState extends State<EarnCoins> {
           ('MULTIPLIER', '×${st.streakMultiplier.toStringAsFixed(1)}'),
         ],
       ),
+      const SizedBox(height: 12),
+      const StreakAlertSwitches(),
       const SizedBox(height: 12),
       Panel(
         accent: VColors.gold,

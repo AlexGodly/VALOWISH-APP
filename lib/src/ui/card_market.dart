@@ -609,6 +609,22 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
 /// Pick cards from a set of counts (yours or another collector's).
 Future<List<String>?> pickCards(BuildContext context, AppScope s, Map<String, int> counts, {required String title, int max = 10, List<String> start = const []}) {
   _ensureGames(counts.keys);
+  // 25.0: on wide screens it opens as a big centred window instead of a
+  // narrow sheet, with full-size cards.
+  final size = MediaQuery.sizeOf(context);
+  if (size.width >= 900) {
+    return showDialog<List<String>>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.75),
+      builder: (c) => Dialog(
+        backgroundColor: VColors.bg,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: VColors.line)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(width: math.min(1280.0, size.width - 64), height: size.height - 56, child: _CardPicker(counts: counts, title: title, max: max, start: start)),
+      ),
+    );
+  }
   return showModalBottomSheet<List<String>>(
     context: context,
     isScrollControlled: true,
@@ -692,7 +708,7 @@ class _CardPickerState extends State<_CardPicker> {
                 ? const Center(child: Muted('No cards here.'))
                 : GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: gridCols(context, 150, min: 3), mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.7),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.7),
                     itemCount: items.length,
                     itemBuilder: (c, i) {
                       final it = items[i];

@@ -30,6 +30,55 @@ List<_Choice> _choices() => [
       for (final g in kGambleGames) _Choice('gamble:${g.id}', g.name, g.icon, g.tint, 'Gambling tournament'),
     ];
 
+class _GameTile extends StatelessWidget {
+  const _GameTile({required this.choice, required this.width, required this.selected, required this.onTap});
+  final _Choice choice;
+  final double width;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = choice.color;
+    return SizedBox(
+      width: width,
+      height: 104,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: selected ? 0.42 : 0.18), VColors.panel2]),
+              border: Border.all(color: selected ? c : c.withValues(alpha: 0.28), width: selected ? 2 : 1),
+              boxShadow: selected ? [BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 16)] : null,
+            ),
+            child: Stack(children: [
+              Positioned(right: -10, bottom: -14, child: Icon(choice.icon, size: 70, color: c.withValues(alpha: 0.12))),
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(color: c.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
+                    child: Icon(choice.icon, size: 20, color: c),
+                  ),
+                  const Spacer(),
+                  Text(choice.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(15, color: Colors.white, weight: FontWeight.w800)),
+                ]),
+              ),
+              if (selected) Positioned(top: 8, right: 8, child: Icon(Icons.check_circle, size: 18, color: c)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class MultiplayerScreen extends StatefulWidget {
   const MultiplayerScreen({super.key});
   @override
@@ -38,7 +87,7 @@ class MultiplayerScreen extends StatefulWidget {
 
 class _MultiplayerScreenState extends State<MultiplayerScreen> {
   final codeC = TextEditingController();
-  String pick = 'mini:wordle';
+  String pick = 'mini:wordle', q = '';
   int fee = 1000, size = 4;
 
   @override
@@ -134,21 +183,39 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                   for (var n = 2; n <= 8; n++) ChoiceChip(label: Text('$n'), selected: size == n, onSelected: (_) => setState(() => size = n)),
                 ]),
                 const SizedBox(height: 12),
-                Text('GAME', style: VText.m(10)),
-                for (final g in groups.entries) ...[
-                  Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text(g.key.toUpperCase(), style: VText.b(11, color: VColors.muted, weight: FontWeight.w800))),
-                  Wrap(spacing: 6, runSpacing: 6, children: [
-                    for (final c in g.value)
-                      ChoiceChip(
-                        avatar: Icon(c.icon, size: 16, color: pick == c.key ? Colors.white : c.color),
-                        label: Text(c.name),
-                        selected: pick == c.key,
-                        selectedColor: c.color.withValues(alpha: 0.45),
-                        side: BorderSide(color: c.color.withValues(alpha: 0.6)),
-                        onSelected: (_) => setState(() => pick = c.key),
-                      ),
-                  ]),
-                ],
+                Row(children: [
+                  Text('GAME', style: VText.m(10)),
+                  const Spacer(),
+                  SizedBox(
+                    width: 200,
+                    child: TextField(
+                      decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Find a game'),
+                      onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
+                    ),
+                  ),
+                ]),
+                // 25.0: every game as a tile with its icon and colour, grouped.
+                LayoutBuilder(builder: (context, box) {
+                  final cols = (box.maxWidth / 150).floor().clamp(2, 8);
+                  final w = (box.maxWidth - (cols - 1) * 8) / cols;
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final g in groups.entries)
+                      if (g.value.any((c) => q.isEmpty || c.name.toLowerCase().contains(q))) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14, bottom: 8),
+                          child: Row(children: [
+                            Text(g.key.toUpperCase(), style: VText.b(11, color: VColors.muted, weight: FontWeight.w800)),
+                            const SizedBox(width: 8),
+                            Expanded(child: Container(height: 1, color: VColors.line)),
+                          ]),
+                        ),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          for (final c in g.value)
+                            if (q.isEmpty || c.name.toLowerCase().contains(q)) _GameTile(choice: c, width: w, selected: pick == c.key, onTap: () => setState(() => pick = c.key)),
+                        ]),
+                      ],
+                  ]);
+                }),
                 const SizedBox(height: 14),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),

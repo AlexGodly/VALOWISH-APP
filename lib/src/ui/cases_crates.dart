@@ -13,7 +13,8 @@ import '../data/monthly_packs.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart' show CoinAmount, pagePad, gridCols, coins;
 import 'net_image.dart';
-import 'pack_rip.dart' show PackDetailScreen, PackCardFace, TiltCard, showTiltCard, sfxPlay, PackMusic;
+import 'pack_sfx.dart';
+import 'pack_rip.dart' show PackDetailScreen, PackCardFace, TiltCard, showTiltCard;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -322,7 +323,6 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
   @override
   void initState() {
     super.initState();
-    PackMusic.start();
     _go();
   }
 
@@ -335,8 +335,17 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
     stops = [for (final _ in pulls) (r.nextDouble() - 0.5) * 0.7];
     setState(() => done = false);
     _last = -1;
-    sfxPlay('case_open', volume: 0.6);
-    ctl.duration = Duration(milliseconds: fast ? 1600 : 6200);
+    // 25.0: the case sounds: the unlock, then the reel (timed to it), then a
+    // reveal for the rarity.
+    final sfx = PackSfx.instance;
+    if (fast) {
+      sfx.play('case-unlock-quick', 0.07);
+    } else {
+      sfx.play('case-unlock', 0.07);
+      final mobile = MediaQuery.sizeOf(context).width < 640;
+      sfx.play(mobile ? 'case-spin-mobile' : 'case-spin', 1, from: mobile ? null : const Duration(milliseconds: 480));
+    }
+    ctl.duration = Duration(milliseconds: fast ? 1600 : 5600);
     ctl.forward(from: 0).then((_) => _finish());
   }
 
@@ -347,7 +356,6 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
       final now = DateTime.now();
       if (now.difference(_lastAt).inMilliseconds > 40) {
         _lastAt = now;
-        sfxPlay('spin_tick', volume: 0.35);
       }
     }
   }
@@ -355,8 +363,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
   void _finish() {
     if (!mounted) return;
     final best = pulls.map((x) => p.rarityOf(x.first)).reduce((a, b) => a.level >= b.level ? a : b);
-    sfxPlay('spin_land');
-    if (best.level >= 1) sfxPlay('hit_${best.level}');
+    PackSfx.instance.caseReveal(best.level);
     HapticFeedback.heavyImpact();
     setState(() => done = true);
   }
@@ -383,7 +390,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
 
   @override
   void dispose() {
-    PackMusic.stop();
+    PackSfx.instance.stopAll();
     ctl.dispose();
     super.dispose();
   }
@@ -589,7 +596,6 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
   @override
   void initState() {
     super.initState();
-    PackMusic.start();
     _scene();
   }
 
@@ -606,29 +612,33 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
     if (!mounted || stage != 'scene') return;
     shake.stop();
     shake.value = 0.5;
-    sfxPlay('crate_open');
+    // 25.0: the crate sounds; an epic opening when something big is inside,
+    // and it takes as long as the sound (about 4 s, 6 s for epic).
+    PackSfx.instance.play(best >= 3 ? 'crate-open-epic' : 'crate-open', 0.5);
     HapticFeedback.heavyImpact();
     smoke.forward(from: 0);
     await lid.forward(from: 0);
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(Duration(milliseconds: best >= 3 ? 3700 : 1700));
     if (mounted && stage == 'scene') setState(() => stage = 'items');
   }
 
   void _skip() {
     shake.stop();
     lid.value = 1;
+    PackSfx.instance.stop('crate-open');
+    PackSfx.instance.stop('crate-open-epic');
     setState(() => stage = 'items');
   }
 
   void _flip(int i) {
     if (flipped.contains(i)) return;
-    sfxPlay('card_flip');
-    final r = p.rarityOf(items[i]);
-    if (r.level >= 1) sfxPlay('hit_${r.level}');
+    PackSfx.instance.crateCard(p.rarityOf(items[i]).level);
     setState(() => flipped.add(i));
   }
 
   Future<void> _all() async {
+    PackSfx.instance.play('click-confirm', 0.5);
+    PackSfx.instance.play('crate-results', 0.5);
     for (var i = 0; i < items.length; i++) {
       if (!mounted) return;
       if (!flipped.contains(i)) {
@@ -639,6 +649,7 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
   }
 
   Future<void> _again(int n) async {
+    PackSfx.instance.play('click-confirm', 0.5);
     final s = AppScope.of(context);
     final book = CardBook(s.data);
     if (widget.demo) {
@@ -658,7 +669,7 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
 
   @override
   void dispose() {
-    PackMusic.stop();
+    PackSfx.instance.stopAll();
     shake.dispose();
     lid.dispose();
     smoke.dispose();
@@ -997,14 +1008,13 @@ class _JackpotScreenState extends State<JackpotScreen> {
   @override
   void initState() {
     super.initState();
-    PackMusic.start();
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
   @override
   void dispose() {
     skip = true;
-    PackMusic.stop();
+    PackSfx.instance.stopAll();
     super.dispose();
   }
 
@@ -1013,12 +1023,13 @@ class _JackpotScreenState extends State<JackpotScreen> {
       final target = p.cards.indexOf(pull.first);
       if (!skip) {
         final steps = 24 + r.nextInt(10);
+        // 25.0: the moving sound runs for the whole spin, stretched to fit it.
+        PackSfx.instance.spin(Duration(milliseconds: steps * 125));
         for (var i = 0; i < steps && !skip; i++) {
           var next = r.nextInt(p.cards.length);
           if (next == cur) next = (next + 1) % p.cards.length;
           if (!mounted) return;
           setState(() => cur = next);
-          sfxPlay('spin_tick', volume: 0.35);
           final t = i / steps;
           await Future.delayed(Duration(milliseconds: (45 + 320 * t * t * t).round()));
         }
@@ -1029,8 +1040,8 @@ class _JackpotScreenState extends State<JackpotScreen> {
         landed.add(target);
       });
       final lv = p.rarityOf(pull.first).level;
-      sfxPlay('spin_land');
-      if (lv >= 1) sfxPlay('hit_$lv');
+      PackSfx.instance.stopSpin();
+      lv >= 3 ? PackSfx.instance.play('card-spin-win-grand', 0.22) : PackSfx.instance.play('card-spin-win-normal', 0.18);
       HapticFeedback.mediumImpact();
       if (!skip) await Future.delayed(const Duration(milliseconds: 900));
     }

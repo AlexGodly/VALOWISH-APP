@@ -8,7 +8,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart' show HapticFeedback, KeyDownEvent, LogicalKeyboardKey;
 
 import '../data/card_book.dart';
 import '../data/catalog.dart' show Item;
@@ -17,6 +17,7 @@ import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols;
 import 'net_image.dart';
+import 'pack_sfx.dart';
 import 'reveal_card.dart' show RevealSfx;
 import 'theme.dart';
 import 'wheel_reel.dart' show LuckToggle;
@@ -787,6 +788,22 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                         ),
                         const SizedBox(height: 16),
                         Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          // 25.0: crates open 1 or 10 at a time, like PUBG.
+                          if (p.kind == 'crate')
+                            for (final n in const [1, 10])
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: n == 10 ? VColors.red : const Color(0xFF2A2F37), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)),
+                                onPressed: () {
+                                  PackSfx.instance.play('click-confirm', 0.5);
+                                  setState(() => qty = n);
+                                  _open();
+                                },
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Text('OPEN ×$n  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
+                                  CoinAmount(p.price * n, size: 14, color: Colors.white),
+                                ]),
+                              ),
+                          if (p.kind != 'crate')
                           Container(
                             decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(24)),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -795,6 +812,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                               IconButton(onPressed: qty < (p.kind == 'crate' ? 10 : p.kind == 'case' || p.kind == 'jackpot' ? 5 : p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty = p.kind == 'crate' ? 10 : qty + 1) : null, icon: const Icon(Icons.add, color: Colors.white)),
                             ]),
                           ),
+                          if (p.kind != 'crate')
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16)),
                             onPressed: () => _open(),
@@ -919,7 +937,16 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   late final AnimationController slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
   late final AnimationController sweep = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
   late final AnimationController deal = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+  // 25.0: the top card follows your finger or mouse; let go far enough and it
+  // flies off, otherwise it springs back. The last card flips as you drag it.
+  late final AnimationController back = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))
+    ..addListener(() => setState(() => drag = Offset.lerp(_backFrom, Offset.zero, Curves.easeOutBack.transform(back.value))!));
+  Offset drag = Offset.zero, _backFrom = Offset.zero, _flyFrom = Offset.zero, _flyDir = const Offset(-1, 0.55);
+  double _flipDrag = 0, flipDir = 1;
+  bool _peelSound = false;
+  final _focus = FocusNode();
   Timer? _shakeTimer;
+  PackSfx get _sfx => PackSfx.instance;
 
   List<String> get cards => widget.pulls[packIndex];
   MonthlyPack get p => widget.pack;
@@ -927,7 +954,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   @override
   void initState() {
     super.initState();
-    PackMusic.start();
     _startPack();
   }
 
@@ -942,9 +968,12 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     slide.value = 0;
     rip.value = 0;
     deal.value = 0;
+    drag = Offset.zero;
+    _flipDrag = 0;
+    _peelSound = false;
     intro.forward(from: 0).then((_) {
       if (!mounted) return;
-      sfxPlay('pack_shake', volume: 0.6);
+      _sfx.loop('pack-pre-opening', 0.4);
       HapticFeedback.mediumImpact();
       shake.repeat(reverse: true);
       _shakeTimer = Timer(const Duration(milliseconds: 700), () {
@@ -959,8 +988,9 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   @override
   void dispose() {
     _shakeTimer?.cancel();
-    PackMusic.stop();
-    for (final c in [intro, shake, rip, flip, slide, sweep, deal]) {
+    _sfx.stopAll();
+    _focus.dispose();
+    for (final c in [intro, shake, rip, flip, slide, sweep, deal, back]) {
       c.dispose();
     }
     super.dispose();
@@ -969,12 +999,14 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   void _doRip() {
     if (stage != _Stage.peel) return;
     setState(() => stage = _Stage.ripping);
-    sfxPlay('pack_rip');
+    _sfx.stopLoop('pack-pre-opening');
+    _sfx.stopLoop('pack-opening');
+    _sfx.play('pack-opened', 0.7);
     HapticFeedback.heavyImpact();
     rip.forward(from: 0).then((_) {
       if (!mounted) return;
       setState(() => stage = _Stage.cards);
-      sfxPlay('card_drop');
+      _sfx.play('pack-shuffle', 0.6);
       deal.forward(from: 0).then((_) => _autoFlip());
     });
   }
@@ -982,26 +1014,36 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   bool get _isLast => card == cards.length - 1;
 
   void _autoFlip() {
-    if (!mounted || stage != _Stage.cards || _isLast) return;
+    if (!mounted || stage != _Stage.cards) return;
+    if (_isLast) {
+      // The last card waits face down, with the anticipation loop.
+      if (!flipped) _sfx.loop('card-anticipate', 0.38);
+      return;
+    }
     Future.delayed(const Duration(milliseconds: 180), () {
       if (mounted && !flipped) _flip();
     });
   }
 
   void _flip() {
-    if (flipped || flip.isAnimating) return;
-    sfxPlay('card_flip');
+    if (flipped || (flip.isAnimating && flip.status == AnimationStatus.forward)) return;
+    if (_isLast) {
+      _sfx.stopLoop('card-anticipate');
+    } else {
+      _sfx.slide();
+    }
     HapticFeedback.selectionClick();
-    flip.forward(from: 0).then((_) {
-      if (!mounted) return;
+    flip.forward().then((_) {
+      if (!mounted || flipped) return;
       final r = p.rarityOf(cards[card]);
       setState(() {
         flipped = true;
+        _flipDrag = 0;
         if (!revealed.contains('$card')) revealed.add('$card');
       });
-      if (r.level >= 1) sfxPlay('hit_${r.level}');
-      if (_isLast && r.level >= 2) {
-        HapticFeedback.heavyImpact();
+      if (_isLast) {
+        _sfx.win(r.level);
+        if (r.level >= 2) HapticFeedback.heavyImpact();
         setState(() => banner = true);
         sweep.forward(from: 0).then((_) {
           if (mounted) setState(() => banner = false);
@@ -1011,14 +1053,20 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     });
   }
 
-  void _next() {
-    if (!flipped || _isLast) return;
-    sfxPlay('card_whoosh', volume: 0.5);
+  /// Throws the top card off in [dir] (the button throws it down-left).
+  void _next([Offset dir = const Offset(-1, 0.55)]) {
+    if (!flipped || _isLast || slide.isAnimating) return;
+    back.stop();
+    _flyFrom = drag;
+    _flyDir = dir.distance == 0 ? const Offset(-1, 0.55) : dir / dir.distance;
+    _sfx.play('card-whoosh', 0.6);
+    HapticFeedback.lightImpact();
     slide.forward(from: 0).then((_) {
       if (!mounted) return;
       setState(() {
         card++;
         flipped = false;
+        drag = Offset.zero;
       });
       flip.value = 0;
       slide.value = 0;
@@ -1026,7 +1074,67 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     });
   }
 
+  // Dragging the top card.
+  void _panUpdate(DragUpdateDetails d, double cw) {
+    if (stage != _Stage.cards || slide.isAnimating) return;
+    if (!flipped && _isLast) {
+      // Turn the last card over as you drag it sideways.
+      if (flip.isAnimating) return;
+      _flipDrag += d.delta.dx;
+      if (_flipDrag != 0) flipDir = _flipDrag.sign;
+      flip.value = (_flipDrag.abs() / (cw * 1.1)).clamp(0.0, 1.0);
+      // Pushing it up lifts it: let go high enough and it reveals.
+      setState(() => drag = Offset(_flipDrag * 0.12, math.min(0.0, drag.dy + d.delta.dy)));
+      return;
+    }
+    if (!flipped) return;
+    back.stop();
+    setState(() => drag += d.delta);
+  }
+
+  void _panEnd(DragEndDetails d, double cw) {
+    if (stage != _Stage.cards || slide.isAnimating) return;
+    final v = d.velocity.pixelsPerSecond;
+    if (!flipped && _isLast) {
+      final up = drag.dy < -cw * 0.25 || v.dy < -700;
+      if (flip.value > 0.45 || v.dx.abs() > 700 || up) {
+        if (v.dx.abs() > 700 && flip.value < 0.1) flipDir = v.dx.sign;
+        _flip();
+      } else {
+        flip.animateBack(0, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+        _flipDrag = 0;
+      }
+      _springBack();
+      return;
+    }
+    if (!flipped || _isLast) return;
+    if (drag.distance > cw * 0.42 || v.distance > 900) {
+      _next(v.distance > 900 ? v : drag);
+    } else {
+      _springBack();
+    }
+  }
+
+  void _springBack() {
+    _backFrom = drag;
+    back.forward(from: 0);
+  }
+
+  void _key(LogicalKeyboardKey k) {
+    if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.enter) {
+      if (stage == _Stage.peel) {
+        _doRip();
+      } else if (stage == _Stage.cards) {
+        flipped ? _next() : _flip();
+      }
+    } else if (stage == _Stage.cards && flipped && !_isLast) {
+      if (k == LogicalKeyboardKey.arrowLeft) _next(const Offset(-1, 0.2));
+      if (k == LogicalKeyboardKey.arrowRight) _next(const Offset(1, 0.2));
+    }
+  }
+
   void _skip() {
+    drag = Offset.zero;
     if (stage == _Stage.intro || stage == _Stage.peel) {
       _shakeTimer?.cancel();
       shake.stop();
@@ -1045,6 +1153,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     });
     flip.value = 0;
     slide.value = 0;
+    _autoFlip();
   }
 
   int _value(AppScope s, Iterable<int> idx) => idx.fold(0, (a, i) => a + cardPrice(s.data, cardItem(s.catalog, cards[i])));
@@ -1065,7 +1174,15 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
       onPopInvokedWithResult: (did, _) {
         if (!did) toast(context, 'Finish opening first: tap the skip button to go straight to the last card.');
       },
-      child: Scaffold(
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: (_, e) {
+          if (e is! KeyDownEvent) return KeyEventResult.ignored;
+          _key(e.logicalKey);
+          return KeyEventResult.handled;
+        },
+        child: Scaffold(
         backgroundColor: const Color(0xFF07090D),
         body: Column(children: [
           // The stage.
@@ -1127,12 +1244,19 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                   left: 10,
                   bottom: 14,
                   child: IconButton.filledTonal(
-                    tooltip: PackMusic.muted ? 'Sound on' : 'Sound off',
+                    tooltip: PackSfx.muted ? 'Sound on' : 'Sound off',
                     onPressed: () => setState(() {
-                      PackMusic.muted = !PackMusic.muted;
-                      PackMusic.muted ? PackMusic.stop() : PackMusic.start();
+                      PackSfx.muted = !PackSfx.muted;
+                      PackMusic.muted = PackSfx.muted;
+                      if (PackSfx.muted) {
+                        _sfx.stopAll();
+                      } else if (stage == _Stage.peel) {
+                        _sfx.loop('pack-pre-opening', 0.4);
+                      } else if (stage == _Stage.cards && _isLast && !flipped) {
+                        _sfx.loop('card-anticipate', 0.38);
+                      }
                     }),
-                    icon: Icon(PackMusic.muted ? Icons.volume_off : Icons.volume_up),
+                    icon: Icon(PackSfx.muted ? Icons.volume_off : Icons.volume_up),
                   ),
                 ),
                 if (stage != _Stage.done)
@@ -1183,6 +1307,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
           ),
         ]),
       ),
+      ),
     );
   }
 
@@ -1230,11 +1355,26 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                   onHorizontalDragUpdate: stage == _Stage.peel
                       ? (d) {
                           setState(() => peel = (peel + d.delta.dx.abs() / pw).clamp(0.0, 1.0));
+                          if (!_peelSound) {
+                            _peelSound = true;
+                            _sfx.loop('pack-opening', 0, repeat: false);
+                          }
+                          // The waiting loop fades out as the peel sound grows.
+                          _sfx.fade('pack-pre-opening', 0.4 * (1 - peel));
+                          _sfx.fade('pack-opening', 0.5 * peel);
                           if (peel > 0.12 && peel < 0.16) HapticFeedback.selectionClick();
                           if (peel >= 0.92) _doRip();
                         }
                       : null,
-                  onHorizontalDragEnd: stage == _Stage.peel ? (_) => setState(() => peel = peel > 0.5 ? peel : 0) : null,
+                  onHorizontalDragEnd: stage == _Stage.peel
+                      ? (_) => setState(() {
+                            peel = peel > 0.5 ? peel : 0;
+                            if (peel == 0) {
+                              _sfx.fade('pack-pre-opening', 0.4);
+                              _sfx.fade('pack-opening', 0);
+                            }
+                          })
+                      : null,
                   child: SizedBox(
                     width: pw,
                     height: ph,
@@ -1274,7 +1414,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         },
       );
     }
-    // Cards: a stack of backs; the top card flips, then slides off.
+    // Cards: a stack of backs. The top card follows your finger or mouse:
+    // throw it to see the next one; drag the last one sideways to flip it.
     final remaining = cards.length - card - 1;
     return AnimatedBuilder(
       animation: Listenable.merge([flip, slide, deal]),
@@ -1285,7 +1426,13 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         final sv = Curves.easeInCubic.transform(slide.value);
         final glow = flipped && r.level >= 2 ? _c(r.color) : null;
         Widget top = showFront ? PackCardFace(item: it, rarity: r, width: cw) : PackCardBack(width: cw);
-        if (flipped) top = TiltCard(glow: glow, child: top);
+        if (flipped && _isLast) top = TiltCard(glow: glow, child: top);
+        // Where the card is: your drag, then the throw.
+        final pos = Offset.lerp(drag, _flyFrom + _flyDir * cw * 2.6, sv)!;
+        final lean = (pos.dx / cw) * 0.32;
+        final lift = 1.0 + math.sin(flip.value * math.pi) * 0.08 + (drag.distance > 0 && flipped ? 0.03 : 0);
+        // The next card rises as the top one leaves.
+        final rise = flipped && !_isLast ? (drag.distance / (cw * 0.6)).clamp(0.0, 1.0) * 0.6 + sv * 0.4 : 0.0;
         return Transform.translate(
           offset: Offset(0, (1 - dealt) * 200),
           child: Opacity(
@@ -1295,35 +1442,49 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
               height: cw * 1.4 + 20,
               child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                 for (var k = math.min(remaining, 3); k >= 1; k--)
-                  Transform.translate(offset: Offset(k * 7.0, -k * 5.0), child: Transform.rotate(angle: k * 0.025, child: PackCardBack(width: cw))),
+                  Transform.translate(
+                    offset: Offset((k - (k == 1 ? rise : 0)) * 7.0, -(k - (k == 1 ? rise : 0)) * 5.0),
+                    child: Transform.rotate(angle: (k - (k == 1 ? rise : 0)) * 0.025, child: PackCardBack(width: cw)),
+                  ),
                 Transform.translate(
-                  offset: Offset(-sv * cw * 1.6, sv * cw * 0.9),
+                  offset: pos,
                   child: Transform.rotate(
-                    angle: -sv * 0.5,
+                    angle: lean + sv * 0.35 * (_flyDir.dx >= 0 ? 1 : -1),
                     child: Opacity(
-                      opacity: 1 - sv,
-                      child: GestureDetector(
-                        onTap: !flipped ? _flip : null,
-                        child: Transform(
-                          alignment: Alignment.center,
-                          transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.0015)
-                            ..rotateY(flipped ? 0 : (showFront ? a - math.pi : a))
-                            ..scale(1.0 + math.sin(flip.value * math.pi) * 0.08),
-                          child: top,
+                      opacity: (1 - sv * 1.2).clamp(0.0, 1.0),
+                      child: MouseRegion(
+                        cursor: flipped && _isLast ? MouseCursor.defer : SystemMouseCursors.grab,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: !flipped ? _flip : null,
+                          onPanUpdate: flipped && _isLast ? null : (d) => _panUpdate(d, cw),
+                          onPanEnd: flipped && _isLast ? null : (d) => _panEnd(d, cw),
+                          child: Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.identity()
+                              ..setEntry(3, 2, 0.0015)
+                              ..rotateY(flipped ? 0 : (showFront ? (a - math.pi) * flipDir : a * flipDir))
+                              ..scale(lift),
+                            child: top,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                if (_isLast && !flipped && !flip.isAnimating)
+                if (_isLast && !flipped && flip.value == 0)
                   Positioned(
                     top: -34,
                     child: Row(children: [
-                      const Icon(Icons.touch_app, color: Colors.white, size: 18),
-                      const SizedBox(width: 4),
-                      Text('Tap the card to reveal!', style: VText.b(14, color: Colors.white, weight: FontWeight.w800)),
+                      const Icon(Icons.swipe, color: Colors.white, size: 18),
+                      const SizedBox(width: 6),
+                      Text('Swipe up, drag or tap the card to reveal it!', style: VText.b(14, color: Colors.white, weight: FontWeight.w800)),
                     ]),
+                  ),
+                if (!_isLast && flipped && drag == Offset.zero && slide.value == 0 && card == 0)
+                  Positioned(
+                    bottom: -6,
+                    child: Text('Swipe the card away for the next one', style: VText.b(12, color: Colors.white70)),
                   ),
               ]),
             ),
@@ -1395,21 +1556,31 @@ class _HitBanner extends StatelessWidget {
           final w = MediaQuery.sizeOf(context).width;
           return Stack(children: [
             Positioned.fill(child: ColoredBox(color: _c(rarity.color).withValues(alpha: 0.18 * (1 - (v - 0.5).abs() * 2).clamp(0.0, 1.0)))),
-            Center(
+            Align(
+              alignment: const Alignment(0, 0.3),
               child: Transform.translate(
                 offset: Offset(x * w, 0),
                 child: Transform.rotate(
                   angle: -0.14,
-                  child: Container(
+                  // A rarity band with the card's name on a dark band under it.
+                  child: SizedBox(
                     width: w * 1.6,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [_c(rarity.color).withValues(alpha: 0.85), _c(rarity.color), _c(rarity.color).withValues(alpha: 0.85)]),
-                      boxShadow: [BoxShadow(color: _c(rarity.color).withValues(alpha: 0.6), blurRadius: 30)],
-                    ),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(rarity.name.toUpperCase(), style: VText.d(w < 500 ? 40 : 56, color: Colors.white, weight: FontWeight.w900, spacing: 2).copyWith(shadows: const [Shadow(color: Colors.black54, blurRadius: 10)])),
-                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, color: Colors.white, weight: FontWeight.w700).copyWith(fontStyle: FontStyle.italic)),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [Color.lerp(_c(rarity.color), Colors.black, 0.25)!, _c(rarity.color), Color.lerp(_c(rarity.color), Colors.white, 0.15)!, _c(rarity.color), Color.lerp(_c(rarity.color), Colors.black, 0.25)!]),
+                          boxShadow: [BoxShadow(color: _c(rarity.color).withValues(alpha: 0.55), blurRadius: 30)],
+                        ),
+                        child: Text(rarity.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(w < 500 ? 38 : 54, color: Colors.white, weight: FontWeight.w900, spacing: 2).copyWith(shadows: const [Shadow(color: Colors.black45, blurRadius: 10, offset: Offset(0, 2))])),
+                      ),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        color: const Color(0xE61A1626),
+                        child: Text('$name - ${rarity.name}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(18, color: Colors.white, weight: FontWeight.w700).copyWith(fontStyle: FontStyle.italic)),
+                      ),
                     ]),
                   ),
                 ),
@@ -1447,7 +1618,6 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   @override
   void initState() {
     super.initState();
-    PackMusic.start();
     _build();
     WidgetsBinding.instance.addPostFrameCallback((_) => _go());
   }
@@ -1463,9 +1633,9 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
     if (i != _lastTick) {
       _lastTick = i;
       final now = DateTime.now();
-      if (now.difference(_lastTickAt).inMilliseconds > 45) {
+      // The spin sound carries its own ticks (25.0); this only paces haptics.
+      if (now.difference(_lastTickAt).inMilliseconds > 90) {
         _lastTickAt = now;
-        sfxPlay('spin_tick', volume: 0.35);
       }
     }
   }
@@ -1476,20 +1646,31 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
       landed = false;
     });
     pop.value = 0;
-    ctl.animateTo(1, duration: Duration(milliseconds: fast ? 1700 : 5600), curve: const Cubic(0.12, 0.72, 0.1, 1)).then((_) => _finish());
+    final len = Duration(milliseconds: fast ? 1700 : 5600);
+    PackSfx.instance.spin(len);
+    ctl.animateTo(1, duration: len, curve: const Cubic(0.12, 0.72, 0.1, 1)).then((_) => _finish());
   }
 
   /// Speeds the spin up to land sooner.
   void _faster() {
     setState(() => fast = !fast);
-    if (fast && spinning) ctl.animateTo(1, duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic).then((_) => _finish());
+    if (fast && spinning) {
+      PackSfx.instance.spin(const Duration(milliseconds: 900));
+      ctl.animateTo(1, duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic).then((_) => _finish());
+    }
   }
 
   void _finish() {
     if (!mounted || landed || !spinning) return;
     final r = p.rarityOf(reel[_land]);
-    sfxPlay('spin_land');
-    if (r.level >= 1) sfxPlay('hit_${r.level}');
+    final sfx = PackSfx.instance;
+    sfx.stopSpin();
+    if (spin >= widget.pulls.length - 1) {
+      // The last pull gets the win stinger; a big one for the top rarities.
+      r.level >= 3 ? sfx.play('card-spin-win-grand', 0.22) : sfx.play('card-spin-win-normal', 0.18);
+    } else {
+      sfx.play('chime${math.min(spin, 5) + 1}', 0.05);
+    }
     HapticFeedback.heavyImpact();
     setState(() {
       spinning = false;
@@ -1522,7 +1703,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
 
   @override
   void dispose() {
-    PackMusic.stop();
+    PackSfx.instance.stopAll();
     ctl.dispose();
     pop.dispose();
     super.dispose();
@@ -1716,10 +1897,11 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                 top: 10,
                 child: IconButton.filledTonal(
                   onPressed: () => setState(() {
-                    PackMusic.muted = !PackMusic.muted;
-                    PackMusic.muted ? PackMusic.stop() : PackMusic.start();
+                    PackSfx.muted = !PackSfx.muted;
+                    PackMusic.muted = PackSfx.muted;
+                    if (PackSfx.muted) PackSfx.instance.stopAll();
                   }),
-                  icon: Icon(PackMusic.muted ? Icons.volume_off : Icons.volume_up),
+                  icon: Icon(PackSfx.muted ? Icons.volume_off : Icons.volume_up),
                 ),
               ),
               if (widget.demo) const Positioned(right: 64, top: 18, child: Badge2('DEMO', VColors.amber, small: true)),
@@ -1818,4 +2000,136 @@ class SpinTab extends StatelessWidget {
             ),
         ]);
       });
+}
+
+// ---------------------------------------------------------------- 3D viewer
+
+/// 25.0: any card as a real card, like a pulled one: drag to turn it all the
+/// way round in 3D (the back shows when it faces away), tap to flip it over.
+/// Used from the card page (Store, Night Market, Vault, Bundles, Collection).
+Future<void> showCard3D(BuildContext context, Item it, PackRarity r) => showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.88),
+      builder: (c) => _Card3D(item: it, rarity: r),
+    );
+
+class _Card3D extends StatefulWidget {
+  const _Card3D({required this.item, required this.rarity});
+  final Item item;
+  final PackRarity rarity;
+  @override
+  State<_Card3D> createState() => _Card3DState();
+}
+
+class _Card3DState extends State<_Card3D> with SingleTickerProviderStateMixin {
+  double ry = 0, rx = 0, _fromY = 0, _toY = 0, _fromX = 0;
+  late final AnimationController settle = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+    ..addListener(() {
+      final t = Curves.easeOutBack.transform(settle.value);
+      setState(() {
+        ry = _fromY + (_toY - _fromY) * t;
+        rx = _fromX * (1 - t);
+      });
+    });
+
+  @override
+  void dispose() {
+    settle.dispose();
+    super.dispose();
+  }
+
+  void _snap([double extra = 0]) {
+    _fromY = ry;
+    _fromX = rx;
+    _toY = ((ry + extra) / math.pi).roundToDouble() * math.pi;
+    settle.forward(from: 0);
+  }
+
+  void _flip() {
+    sfxPlay('card_flip', volume: 0.6);
+    HapticFeedback.selectionClick();
+    _fromY = ry;
+    _fromX = rx;
+    _toY = (ry / math.pi).roundToDouble() * math.pi + math.pi;
+    settle.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final w = math.min(340.0, math.min(size.width * 0.7, (size.height - 220) / 1.4));
+    final r = widget.rarity;
+    final facing = math.cos(ry) * math.cos(rx) >= 0;
+    final glow = r.level >= 2 ? _c(r.color) : null;
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Material(
+        color: Colors.transparent,
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(widget.item.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(24, color: Colors.white, weight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            _RarityChip(r),
+            const SizedBox(height: 18),
+            GestureDetector(
+              onTap: _flip,
+              onPanStart: (_) => settle.stop(),
+              onPanUpdate: (d) => setState(() {
+                ry += d.delta.dx / w * math.pi;
+                rx = (rx - d.delta.dy / w * 1.2).clamp(-0.6, 0.6);
+              }),
+              onPanEnd: (d) => _snap(d.velocity.pixelsPerSecond.dx / 2400),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateX(rx)
+                    ..rotateY(ry),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    if (glow != null && facing)
+                      Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.7), blurRadius: 40, spreadRadius: 6)]))),
+                    facing
+                        ? PackCardFace(item: widget.item, rarity: r, width: w)
+                        : Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: PackCardBack(width: w)),
+                    // A holo sheen that moves as the card turns.
+                    if (facing)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Opacity(
+                            opacity: (math.sin(ry).abs() * 0.6 + rx.abs() * 0.5).clamp(0.0, 0.55),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(w * 0.06),
+                                gradient: LinearGradient(
+                                  begin: Alignment(-1 - math.sin(ry), -1 - rx),
+                                  end: Alignment(1 - math.sin(ry), 1 - rx),
+                                  colors: const [Color(0x00FFFFFF), Color(0x66FF6EC7), Color(0x6677E3FF), Color(0x66FFF27A), Color(0x00FFFFFF)],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Wrap(spacing: 10, children: [
+              FilledButton.icon(onPressed: _flip, icon: const Icon(Icons.flip, size: 18), label: const Text('FLIP')),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('CLOSE'),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            const Text('Drag to turn the card in 3D · tap it to flip', style: TextStyle(color: Colors.white54, fontSize: 12)),
+          ]),
+        ),
+      ),
+    );
+  }
 }

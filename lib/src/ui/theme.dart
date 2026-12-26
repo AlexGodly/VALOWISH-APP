@@ -55,6 +55,10 @@ ThemeData buildTheme() {
     primary: VColors.red,
     onPrimary: Colors.white,
     secondary: VColors.gold,
+    // 25.0: tonal buttons (sound, skip, fast) and selected chips were plain
+    // gold; they use VALORANT's deep red now.
+    secondaryContainer: Color(0xFF3A1A22),
+    onSecondaryContainer: Color(0xFFFFE3E5),
     surface: VColors.panel,
     onSurface: VColors.text,
     error: Color(0xFFFF7B84),
