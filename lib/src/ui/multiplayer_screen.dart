@@ -89,7 +89,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
           appBar: AppBar(title: const Text('MULTIPLAYER'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17)))]),
           body: ListView(padding: pagePad(context), children: [
             PremiumHero(
-              icon: Icons.groups,
+              icon: Icons.people_alt,
               title: 'MULTIPLAYER',
               subtitle: 'Play any minigame or a gambling tournament with friends. Everyone pays the entry fee and the best score takes the whole pot.',
               color: accent,

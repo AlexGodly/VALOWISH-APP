@@ -230,7 +230,7 @@ final kMiniGames = <MiniGameDef>[
   const MiniGameDef('buddyName', 'Buddy Name', 'Name the gun buddy from 6 choices', Icons.label_outline, VColors.green, 'Skins', make: qBuddyName),
   MiniGameDef('spike', 'Spike Timer', 'Defuse on the exact millisecond', Icons.flare, VColors.red, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const SpikeTimer()))),
   // 23.0: in place of voice lines and rank clips.
-  const MiniGameDef('agentBio', 'Agent Bio', 'Read the bio: which agent is it?', Icons.format_quote, VColors.violet, 'Agents', make: qAgentBio),
+  const MiniGameDef('agentBio', 'Agent Bio', 'Read the bio: which agent is it?', Icons.chat_bubble_outline, VColors.violet, 'Agents', make: qAgentBio),
   const MiniGameDef('abilityQuote', 'Ability Quote', 'Read the description: which ability?', Icons.notes, VColors.amber, 'Agents', make: qAbilityQuote),
   const MiniGameDef('rankBadge', 'Rank Badge', 'Name the rank from its badge', Icons.military_tech, VColors.gold, 'Ranks', make: qRankBadge),
   const MiniGameDef('higherRank', 'Higher Rank', 'Which badge is higher? Keep the streak', Icons.trending_up, VColors.green, 'Ranks', mode: 'streak', make: qHigherRank),
@@ -425,7 +425,7 @@ class MinigamesScreen extends StatelessWidget {
       // 21.0: Wheel and Reel.
       final wheelReel = bigCard(Icons.album, 'DAILY FREE SPIN', 'WHEEL & REEL', 'Free spin every day: WishCoins, free spins, Luck and Pirate tokens', uniqueColor('hub:wheelReel'), () => _push(context, const WheelReelScreen()));
       // 23.0: Multiplayer rooms.
-      final multi = bigCard(Icons.groups, 'PLAY WITH FRIENDS', 'MULTIPLAYER', 'Any minigame or a gambling tournament: the winner takes the pot', uniqueColor('hub:multi'), () => _push(context, const MultiplayerScreen()));
+      final multi = bigCard(Icons.people_alt, 'PLAY WITH FRIENDS', 'MULTIPLAYER', 'Any minigame or a gambling tournament: the winner takes the pot', uniqueColor('hub:multi'), () => _push(context, const MultiplayerScreen()));
       // 19.0: monthly Packs and Singles.
       final rip = bigCard(Icons.inventory_2, 'NEW EVERY MONTH', 'PACKS', '10 packs of 100 cards: tear one open for 10 cards', uniqueColor('hub:rip'), () => _push(context, const CardShopScreen(tab: 'rip')));
       final singles = bigCard(Icons.style, 'NEW EVERY MONTH', 'SINGLES', '10 singles: spin for 1 card, the top ones are very rare', uniqueColor('hub:singles'), () => _push(context, const CardShopScreen(tab: 'singles')));
