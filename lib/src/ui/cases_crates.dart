@@ -218,7 +218,7 @@ class BoxesTab extends StatelessWidget {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 childAspectRatio: 0.9,
-                children: [for (final p in l) _BoxTile(pack: p, affordable: book.coins >= p.price)],
+                children: [for (final p in l) RepaintBoundary(child: _BoxTile(pack: p, affordable: book.coins >= p.price))],
               );
           return ListView(padding: pagePad(context), children: [
             Container(
@@ -263,7 +263,7 @@ class BoxesTab extends StatelessWidget {
       );
 }
 
-Widget boxArt(MonthlyPack p, double w) => p.kind == 'case' ? CaseArt(pack: p, width: w) : CrateArt(pack: p, width: w);
+Widget boxArt(MonthlyPack p, double w) => p.kind == 'case' ? CaseArt(pack: p, width: w) : p.kind == 'jackpot' ? JackpotArt(pack: p, width: w * 0.75) : CrateArt(pack: p, width: w);
 
 class _BoxTile extends StatelessWidget {
   const _BoxTile({required this.pack, required this.affordable});
@@ -846,4 +846,274 @@ class _SmokePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SmokePainter o) => o.t != t;
+}
+
+// ---------------------------------------------------------------- jackpot
+
+/// The Jackpot's look: a gold-framed machine showing a 3×3 peek of its items.
+class JackpotArt extends StatelessWidget {
+  const JackpotArt({super.key, required this.pack, required this.width});
+  final MonthlyPack pack;
+  final double width;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final w = width, h = w * 1.05;
+    final (dark, main, _) = pack.palette;
+    return Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(w * 0.08),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE08A), Color(0xFFB8860B), Color(0xFF6B4A06)]),
+        boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.4), blurRadius: 26), BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 14, offset: const Offset(0, 8))],
+      ),
+      padding: EdgeInsets.all(w * 0.05),
+      child: Container(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(w * 0.05), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_c(main), _c(dark)])),
+        padding: EdgeInsets.all(w * 0.04),
+        child: Column(children: [
+          Text('JACKPOT', style: VText.d(w * 0.11, color: VColors.gold, weight: FontWeight.w900, spacing: 2).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
+          SizedBox(height: w * 0.02),
+          Expanded(
+            child: GridView.count(
+              crossAxisCount: 3,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: w * 0.02,
+              crossAxisSpacing: w * 0.02,
+              children: [
+                for (final id in pack.cards.take(9))
+                  Container(
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(w * 0.02), border: Border.all(color: _c(pack.rarityOf(id).color).withValues(alpha: 0.7))),
+                    padding: EdgeInsets.all(w * 0.012),
+                    child: Builder(builder: (context) {
+                      final a = _art(cardItem(s.catalog, id));
+                      return a.isEmpty ? const SizedBox.shrink() : webImage(a, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink());
+                    }),
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(height: w * 0.02),
+          FittedBox(child: Text(pack.name.toUpperCase(), style: VText.d(w * 0.08, color: Colors.white, weight: FontWeight.w900))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Store › Jackpot: 3 grids of 20 items every week.
+class JackpotTab extends StatelessWidget {
+  const JackpotTab({super.key});
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        for (final k in ['skins', ...kAccessoryKinds]) {
+          s.catalog.ensure(k);
+        }
+        final list = jackpots(s.data, s.catalog);
+        final book = CardBook(s.data);
+        final wk = untilNextWeek();
+        return ListView(padding: pagePad(context), children: [
+          PremiumHero(
+            icon: Icons.casino,
+            title: 'JACKPOT',
+            subtitle: '3 grids of 20 items, new every Monday. A highlight jumps around the grid and lands on your item. Spin 1, or 5 for the price of 3.',
+            color: VColors.gold,
+            stats: [('NEW IN', '${wk.inDays}D ${wk.inHours % 24}H'), ('YOUR WISHCOINS', '${book.coins}')],
+          ),
+          const SizedBox(height: 14),
+          if (list.isEmpty)
+            const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
+          else
+            GridView.count(
+              crossAxisCount: gridCols(context, 260, min: 1),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 0.82,
+              children: [
+                for (final p in list)
+                  RepaintBoundary(
+                    child: Material(
+                      color: VColors.panel,
+                      shape: cutShape(cut: 12, side: BorderSide(color: VColors.gold.withValues(alpha: 0.4))),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: p))),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(children: [
+                            Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: JackpotArt(pack: p, width: math.min(b.maxWidth * 0.9, b.maxHeight / 1.05))))),
+                            const SizedBox(height: 8),
+                            Row(children: [
+                              CoinAmount(p.price, size: 15, color: book.coins >= p.price ? VColors.gold : VColors.muted),
+                              const Spacer(),
+                              Text('${p.cards.where(book.has).length}/20', style: VText.b(12, color: VColors.muted)),
+                              const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
+                            ]),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ]);
+      });
+}
+
+/// The Jackpot opening: all 20 items in a grid; a gold highlight jumps
+/// around, slows down and lands. Several spins run one after another.
+class JackpotScreen extends StatefulWidget {
+  const JackpotScreen({super.key, required this.pack, required this.pulls, this.demo = false});
+  final MonthlyPack pack;
+  final List<List<String>> pulls;
+  final bool demo;
+  @override
+  State<JackpotScreen> createState() => _JackpotScreenState();
+}
+
+class _JackpotScreenState extends State<JackpotScreen> {
+  final r = math.Random();
+  int cur = -1;
+  final List<int> landed = [];
+  bool running = true, skip = false;
+
+  MonthlyPack get p => widget.pack;
+
+  @override
+  void initState() {
+    super.initState();
+    PackMusic.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  @override
+  void dispose() {
+    skip = true;
+    PackMusic.stop();
+    super.dispose();
+  }
+
+  Future<void> _run() async {
+    for (final pull in widget.pulls) {
+      final target = p.cards.indexOf(pull.first);
+      if (!skip) {
+        final steps = 24 + r.nextInt(10);
+        for (var i = 0; i < steps && !skip; i++) {
+          var next = r.nextInt(p.cards.length);
+          if (next == cur) next = (next + 1) % p.cards.length;
+          if (!mounted) return;
+          setState(() => cur = next);
+          sfxPlay('spin_tick', volume: 0.35);
+          final t = i / steps;
+          await Future.delayed(Duration(milliseconds: (45 + 320 * t * t * t).round()));
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        cur = target;
+        landed.add(target);
+      });
+      final lv = p.rarityOf(pull.first).level;
+      sfxPlay('spin_land');
+      if (lv >= 1) sfxPlay('hit_$lv');
+      HapticFeedback.mediumImpact();
+      if (!skip) await Future.delayed(const Duration(milliseconds: 900));
+    }
+    if (mounted) setState(() => running = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final cols = size.width >= 900 ? 5 : 4;
+    final total = landed.fold<int>(0, (a, i) => a + cardPrice(s.data, cardItem(s.catalog, p.cards[i])));
+    return PopScope(
+      canPop: !running,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF07090D),
+        body: Container(
+          decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.4), radius: 1.2, colors: [Color.alphaBlend(VColors.gold.withValues(alpha: 0.18), _c(p.palette.$1)), const Color(0xFF07090D)])),
+          child: SafeArea(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: Row(children: [
+                  IconButton.filledTonal(onPressed: running ? null : () => Navigator.pop(context), icon: const Icon(Icons.arrow_back)),
+                  Expanded(child: Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, color: VColors.gold, weight: FontWeight.w900, spacing: 1))),
+                  if (widget.demo) const Badge2('DEMO', VColors.amber, small: true),
+                  if (running) TextButton(onPressed: () => setState(() => skip = true), child: const Text('SKIP')),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('${landed.length}/${widget.pulls.length} · Total ', style: VText.b(13, color: Colors.white70)),
+                  CoinAmount(total, size: 14),
+                ]),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: math.min(size.width, (size.height - 220) * cols / (20 / cols) * 0.72)),
+                    child: GridView.count(
+                      padding: const EdgeInsets.all(12),
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 0.72,
+                      children: [
+                        for (var i = 0; i < p.cards.length; i++)
+                          Builder(builder: (context) {
+                            final it = cardItem(s.catalog, p.cards[i]);
+                            final rr = p.rarityOf(it.id);
+                            final on = i == cur;
+                            final won = landed.contains(i);
+                            final rc = _c(rr.color);
+                            return GestureDetector(
+                              onTap: () => showTiltCard(context, it, rr),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 90),
+                                transform: Matrix4.diagonal3Values(on ? 1.08 : 1, on ? 1.08 : 1, 1),
+                                transformAlignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const Color(0xFF1B2230), Color.alphaBlend(rc.withValues(alpha: on || won ? 0.45 : 0.18), const Color(0xFF141A24))]),
+                                  border: Border.all(color: on ? VColors.gold : won ? rc : rc.withValues(alpha: 0.35), width: on ? 3 : won ? 2 : 1),
+                                  boxShadow: on ? [BoxShadow(color: VColors.gold.withValues(alpha: 0.8), blurRadius: 22)] : won ? [BoxShadow(color: rc.withValues(alpha: 0.5), blurRadius: 14)] : null,
+                                ),
+                                padding: const EdgeInsets.all(6),
+                                child: Column(children: [
+                                  Expanded(child: _art(it).isEmpty ? const SizedBox.shrink() : webImage(_art(it), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                                  Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, color: Colors.white70)),
+                                  Text('${(p.chance(i) * 100).toStringAsFixed(p.chance(i) < 0.01 ? 3 : 1)}%', style: VText.m(8, color: rc)),
+                                  if (won) Text('×${landed.where((x) => x == i).length}', style: VText.b(10, color: VColors.gold, weight: FontWeight.w900)),
+                                ]),
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: running
+                    ? const SizedBox(height: 48)
+                    : FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)),
+                        onPressed: () => Navigator.pop(context),
+                        child: Text(widget.demo ? 'DEMO DONE · GO BACK' : 'DONE'),
+                      ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

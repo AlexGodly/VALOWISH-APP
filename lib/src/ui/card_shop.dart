@@ -20,7 +20,7 @@ import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../data/monthly_packs.dart';
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
-import 'cases_crates.dart' show BoxesTab;
+import 'cases_crates.dart' show BoxesTab, JackpotTab;
 import '../engine/engine.dart' show fmt, uid;
 import '../data/perf.dart';
 import 'card_market.dart';
@@ -469,6 +469,7 @@ class _CardShopScreenState extends State<CardShopScreen> {
               'packages' => const SpinTab(),
               'cases' => const BoxesTab(kind: 'case'),
               'crates' => const BoxesTab(kind: 'crate'),
+              'jackpot' => const JackpotTab(),
               'collection' => const CardCollection(embedded: true),
               'earn' => EarnCoins(book: book),
               _ => _StoreTab(book: book),
@@ -2062,6 +2063,7 @@ class _ShopTabs extends StatelessWidget {
     ('cases', 'Cases', Icons.work, VColors.amber, true),
     ('crates', 'Crates', Icons.inventory, Color(0xFF9BA57A), true),
     ('packages', 'Spin', Icons.redeem, VColors.violet, false),
+    ('jackpot', 'Jackpot', Icons.casino, VColors.gold, true),
     ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
     ('market', 'Player Market', Icons.groups_outlined, Color(0xFF4FB8E8), false),
     ('collection', 'Collection', Icons.collections_bookmark_outlined, VColors.green, false),
