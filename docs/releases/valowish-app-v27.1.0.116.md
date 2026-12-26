@@ -18,3 +18,8 @@
 - The reel spins a little longer (about 7.6 seconds).
 - The sound now matches the movement: a reel tick plays as each item passes the line, slowing down with the reel.
 - The centre line is a clean VALOWISH red line with crisp pointer triangles at the top and bottom.
+
+## Timing and sounds
+- Sounds no longer start late: each opening loads its sounds ahead, and click sounds are ready from the start.
+- **Crates**: the crate shakes while its sound builds and the lid bursts open right on the hit (a long build-up for epic crates). Each item lifts, shakes and glows in its rarity colour while its reveal sound builds, then flips exactly on the hit with a flash.
+- **Singles**: spins last a little longer, a tick plays as each card passes the line, and the pointer sits exactly on the line.

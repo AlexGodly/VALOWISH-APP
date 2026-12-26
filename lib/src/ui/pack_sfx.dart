@@ -16,6 +16,7 @@ class PackSfx {
   static bool muted = false;
 
   final Map<String, AudioPlayer> _one = {};
+  final Map<String, Future<void>> _loaded = {};
   final Map<String, AudioPlayer> _loops = {};
   final Map<String, double> _loopVol = {};
   final _r = math.Random();
@@ -24,10 +25,30 @@ class PackSfx {
 
   AudioPlayer _player(Map<String, AudioPlayer> m, String name, {bool loop = false}) => m.putIfAbsent(name, () {
         final p = AudioPlayer();
-        if (!loop) p.setPlayerMode(PlayerMode.lowLatency);
+        // Short sounds use the low-latency player; long ones the normal one
+        // (the low-latency player cuts long sounds short on Android).
+        if (!loop && (name.startsWith('click') || name.startsWith('card-slide') || name == 'hover')) p.setPlayerMode(PlayerMode.lowLatency);
         p.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
         return p;
       });
+
+  static const kPack = ['pack-opened', 'pack-shuffle', 'card-whoosh', 'card-slide-4', 'card-slide-5', 'card-slide-6', 'win-fail', 'win-small', 'win-big', 'win-huge', 'god-pack-rise', 'god-pack-hit'];
+  static const kSingle = ['card-spin-v1', 'card-spin-v2', 'card-spin-v3', 'card-spin-win-normal', 'card-spin-win-grand', 'chime1', 'chime2', 'chime3', 'god-pack-hit'];
+  static const kCase = ['case-unlock', 'case-unlock-quick', 'case-reveal-rare', 'case-reveal-mythical', 'case-reveal-legendary', 'case-reveal-ancient'];
+  static const kCrate = ['crate-open', 'crate-open-epic', 'crate-card', 'crate-card-gold', 'crate-card-prism', 'crate-results', 'click-confirm'];
+  static const kSpin = ['case-unlock', 'click-confirm', 'win-fail', 'card-spin-win-normal', 'card-spin-win-grand', 'case-reveal-rare', 'case-reveal-mythical', 'case-reveal-legendary', 'case-reveal-ancient'];
+
+  /// 27.1: loads sounds ahead, so the first play starts at once instead of
+  /// waiting for the file (the delay you could hear on crates and others).
+  void preload(Iterable<String> names) {
+    for (final n in names) {
+      _loaded.putIfAbsent(n, () async {
+        try {
+          await _player(_one, n).setSource(AssetSource('sounds/packs/$n.mp3'));
+        } catch (_) {}
+      });
+    }
+  }
 
   /// Plays a sound once. [rate] speeds it up (the single spin stretches its
   /// sound to the spin's length).
@@ -35,6 +56,16 @@ class PackSfx {
     if (!_on) return;
     try {
       final p = _player(_one, name);
+      final ready = _loaded[name];
+      if (ready != null && from == null) {
+        // Already loaded: rewind and go.
+        await ready;
+        await p.stop();
+        await p.setVolume(volume.clamp(0.0, 1.0));
+        if (rate != 1) await p.setPlaybackRate(rate);
+        await p.resume();
+        return;
+      }
       await p.stop();
       await p.setVolume(volume.clamp(0.0, 1.0));
       await p.play(AssetSource('sounds/packs/$name.mp3'), position: from);
@@ -90,19 +121,24 @@ class PackSfx {
   final List<AudioPlayer> _ticks = [];
   int _tickN = 0;
   DateTime _tickAt = DateTime(2000);
+  void preloadTicks() {
+    if (_ticks.isNotEmpty) return;
+    for (var i = 0; i < 3; i++) {
+      final p = AudioPlayer()..setPlayerMode(PlayerMode.lowLatency)..setReleaseMode(ReleaseMode.stop);
+      p.setSource(AssetSource('sounds/packs/reel-tick.mp3'));
+      _ticks.add(p);
+    }
+  }
+
   void tick({double volume = 0.45}) {
     if (!_on) return;
     final now = DateTime.now();
     if (now.difference(_tickAt).inMilliseconds < 28) return;
     _tickAt = now;
     try {
-      if (_ticks.isEmpty) {
-        for (var i = 0; i < 3; i++) {
-          _ticks.add(AudioPlayer()..setPlayerMode(PlayerMode.lowLatency)..setReleaseMode(ReleaseMode.stop));
-        }
-      }
+      if (_ticks.isEmpty) preloadTicks();
       final p = _ticks[_tickN++ % _ticks.length];
-      p.stop().then((_) => p.setVolume(volume)).then((_) => p.play(AssetSource('sounds/packs/reel-tick.mp3')));
+      p.stop().then((_) => p.setVolume(volume)).then((_) => p.resume());
     } catch (_) {}
   }
 

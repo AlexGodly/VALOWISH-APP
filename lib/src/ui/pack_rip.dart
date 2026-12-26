@@ -959,6 +959,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   @override
   void initState() {
     super.initState();
+    PackSfx.instance.preload(PackSfx.kPack);
+    PackSfx.instance.preloadTicks();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) PackFx.precache(context);
     });
@@ -1687,6 +1689,8 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   @override
   void initState() {
     super.initState();
+    PackSfx.instance.preload(PackSfx.kSingle);
+    PackSfx.instance.preloadTicks();
     _build();
     WidgetsBinding.instance.addPostFrameCallback((_) => _go());
   }
@@ -1702,9 +1706,11 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
     if (i != _lastTick) {
       _lastTick = i;
       final now = DateTime.now();
-      // The spin sound carries its own ticks (25.0); this only paces haptics.
-      if (now.difference(_lastTickAt).inMilliseconds > 90) {
+      // 27.1: a tick for every card that passes the line, so the sound
+      // always matches the movement.
+      if (spinning && now.difference(_lastTickAt).inMilliseconds > 28) {
         _lastTickAt = now;
+        PackSfx.instance.tick(volume: 0.5);
       }
     }
   }
@@ -1715,8 +1721,8 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
       landed = false;
     });
     pop.value = 0;
-    final len = Duration(milliseconds: fast ? 1700 : 5600);
-    PackSfx.instance.spin(len);
+    final len = Duration(milliseconds: fast ? 1700 : 7200);
+    PackSfx.instance.play('click-confirm', 1);
     ctl.animateTo(1, duration: len, curve: const Cubic(0.12, 0.72, 0.1, 1)).then((_) => _finish());
   }
 
@@ -1724,7 +1730,6 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   void _faster() {
     setState(() => fast = !fast);
     if (fast && spinning) {
-      PackSfx.instance.spin(const Duration(milliseconds: 900));
       ctl.animateTo(1, duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic).then((_) => _finish());
     }
   }
@@ -1877,10 +1882,11 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                           );
                         }),
                       // The pointer.
+                      // 27.1: a crisp triangle, exactly on the line.
                       Positioned(
-                        left: center - 12,
+                        left: center - 10,
                         top: 0,
-                        child: const Icon(Icons.arrow_drop_down, size: 34, color: Colors.white),
+                        child: const CustomPaint(size: Size(20, 13), painter: _DownPointer()),
                       ),
                     ]);
                   },
@@ -2217,4 +2223,18 @@ class _Card3DState extends State<_Card3D> with SingleTickerProviderStateMixin {
       ),
     );
   }
+}
+
+
+class _DownPointer extends CustomPainter {
+  const _DownPointer();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Path()..moveTo(0, 0)..lineTo(size.width, 0)..lineTo(size.width / 2, size.height)..close();
+    canvas.drawShadow(p, VColors.gold, 4, false);
+    canvas.drawPath(p, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -259,6 +259,8 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
     super.initState();
     strip = [for (var k = 0; k < 70; k++) pickPrize(_r)];
     ctl.addListener(_tick);
+    PackSfx.instance.preload(PackSfx.kSpin);
+    PackSfx.instance.preloadTicks();
   }
 
   @override
