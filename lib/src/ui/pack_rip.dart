@@ -1,0 +1,1619 @@
+// 19.0: Packs and Singles. Monthly packs you tear open by dragging across the
+// top, cards that flip one by one with a big reveal on the last one, and
+// singles that spin on a 3D carousel. Pulled cards tilt and shine as you
+// drag them.
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
+
+import '../data/card_book.dart';
+import '../data/catalog.dart' show Item;
+import '../data/monthly_packs.dart';
+import '../data/store_prefs.dart';
+import '../data/tcg_book.dart';
+import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols;
+import 'net_image.dart';
+import 'reveal_card.dart' show RevealSfx;
+import 'theme.dart';
+import 'widgets.dart';
+
+// ---------------------------------------------------------------- sound
+
+class _Music {
+  static AudioPlayer? _p;
+  static bool muted = false;
+  static Future<void> start() async {
+    if (muted || !StorePrefs.instance.on('reveal.sound')) return;
+    try {
+      _p ??= AudioPlayer();
+      await _p!.setReleaseMode(ReleaseMode.loop);
+      await _p!.setVolume(0.35);
+      await _p!.play(AssetSource('sounds/pack_music.wav'));
+    } catch (_) {}
+  }
+
+  static Future<void> stop() async {
+    try {
+      await _p?.stop();
+    } catch (_) {}
+  }
+}
+
+void _sfx(String name, {double volume = 0.8}) {
+  if (_Music.muted) return;
+  RevealSfx.instance.play(name, volume: volume);
+}
+
+// ---------------------------------------------------------------- art
+
+Color _c(int v) => Color(v);
+
+/// The art for a card face: player cards and card games use their tall art.
+String _faceArt(Item it) => it.icon.isNotEmpty ? it.icon : (it.hero.isNotEmpty ? it.hero : it.small);
+bool _tallArt(Item it) => it.kind == 'playercards' || it.kind.startsWith('tcg:');
+
+/// A pack or single wrapper: crimped foil, the month's colours, the top card's
+/// art, its name and the card count. Every pack looks different.
+class PackWrapper extends StatefulWidget {
+  const PackWrapper({super.key, required this.pack, required this.width, this.shine = true});
+  final MonthlyPack pack;
+  final double width;
+  final bool shine;
+  @override
+  State<PackWrapper> createState() => _PackWrapperState();
+}
+
+class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStateMixin {
+  late final AnimationController shine = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.shine) shine.repeat();
+  }
+
+  @override
+  void dispose() {
+    shine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.pack;
+    final w = widget.width, h = w * (p.single ? 1.5 : 1.62);
+    final (dark, main, accent) = p.palette;
+    final s = AppScope.of(context);
+    final best = cardItem(s.catalog, p.best);
+    final art = _faceArt(best);
+    final words = p.name.toUpperCase().split(' ');
+    return SizedBox(
+      width: w,
+      height: h,
+      child: ClipPath(
+        clipper: _CrimpClipper(),
+        child: Stack(fit: StackFit.expand, children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_c(main), _c(dark), _c(main).withValues(alpha: 0.85)], stops: const [0, 0.55, 1]),
+            ),
+          ),
+          // Rays behind the art.
+          CustomPaint(painter: _RaysPainter(_c(accent).withValues(alpha: 0.16), stableHash(p.id) % 7 + 9)),
+          if (art.isNotEmpty)
+            Positioned(
+              left: -w * 0.12,
+              right: -w * 0.12,
+              top: h * 0.10,
+              height: h * 0.62,
+              child: _tallArt(best)
+                  ? Center(child: Transform.rotate(angle: -0.06, child: Container(
+                      decoration: BoxDecoration(boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 18)]),
+                      child: webImage(art, height: h * 0.58, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    )))
+                  : Transform.rotate(angle: -0.32, child: webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            ),
+          // Bottom band with the name.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: h * 0.34,
+            child: DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, _c(dark).withValues(alpha: 0.92), _c(dark)])),
+            ),
+          ),
+          Positioned(
+            left: w * 0.08,
+            right: w * 0.08,
+            bottom: h * 0.075,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Image.asset('assets/branding/valowish-mark-256.png', width: w * 0.09, height: w * 0.09),
+                SizedBox(width: w * 0.02),
+                Text(p.single ? 'SINGLES' : 'PACKS', style: VText.d(w * 0.07, color: Colors.white, weight: FontWeight.w900, spacing: 1.5)),
+              ]),
+              SizedBox(height: h * 0.01),
+              for (final word in words)
+                FittedBox(
+                  child: Text(word, style: VText.d(w * 0.16, color: Colors.white, weight: FontWeight.w900, height: 0.92).copyWith(shadows: [Shadow(color: _c(main), blurRadius: 0, offset: Offset(w * 0.012, w * 0.012)), const Shadow(color: Colors.black, blurRadius: 8)])),
+                ),
+              SizedBox(height: h * 0.008),
+              Text(p.game.isEmpty ? 'VALORANT COLLECTION' : (tcgGame(p.game)?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(w * 0.04, color: _c(accent))),
+            ]),
+          ),
+          // Card count badge.
+          Positioned(
+            right: w * 0.07,
+            top: h * 0.075,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: w * 0.035, vertical: w * 0.015),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(w * 0.02)),
+              child: Column(children: [
+                Text(p.single ? '01' : '10', style: VText.d(w * 0.09, color: Colors.white, weight: FontWeight.w900, height: 1)),
+                Text(p.single ? 'CARD' : 'CARDS', style: VText.m(w * 0.035, color: Colors.white, spacing: 1)),
+              ]),
+            ),
+          ),
+          // Foil crimps.
+          Positioned(left: 0, right: 0, top: 0, height: h * 0.05, child: CustomPaint(painter: _CrimpPainter(Colors.white.withValues(alpha: 0.22)))),
+          Positioned(left: 0, right: 0, bottom: 0, height: h * 0.05, child: CustomPaint(painter: _CrimpPainter(Colors.white.withValues(alpha: 0.22)))),
+          // Moving foil shine.
+          if (widget.shine)
+            AnimatedBuilder(
+              animation: shine,
+              builder: (context, _) => IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment(-1.6 + shine.value * 3.2, -1),
+                      end: Alignment(-0.9 + shine.value * 3.2, 1),
+                      colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.28), Colors.white.withValues(alpha: 0)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Zig-zag top and bottom edges like a sealed foil pack.
+class _CrimpClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size s) {
+    const teeth = 22;
+    final tw = s.width / teeth, d = math.min(5.0, s.height * 0.012);
+    final p = Path()..moveTo(0, d);
+    for (var i = 0; i < teeth; i++) {
+      p.lineTo(tw * i + tw / 2, 0);
+      p.lineTo(tw * (i + 1), d);
+    }
+    p.lineTo(s.width, s.height - d);
+    for (var i = teeth; i > 0; i--) {
+      p.lineTo(tw * i - tw / 2, s.height);
+      p.lineTo(tw * (i - 1), s.height - d);
+    }
+    return p..close();
+  }
+
+  @override
+  bool shouldReclip(_) => false;
+}
+
+class _CrimpPainter extends CustomPainter {
+  _CrimpPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    for (var x = 0.0; x < size.width; x += 4) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CrimpPainter o) => o.color != color;
+}
+
+class _RaysPainter extends CustomPainter {
+  _RaysPainter(this.color, this.n);
+  final Color color;
+  final int n;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height * 0.4);
+    final r = size.longestSide;
+    final paint = Paint()..color = color;
+    for (var i = 0; i < n; i++) {
+      final a = i * 2 * math.pi / n;
+      final path = Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(c.dx + r * math.cos(a), c.dy + r * math.sin(a))
+        ..lineTo(c.dx + r * math.cos(a + math.pi / n / 1.6), c.dy + r * math.sin(a + math.pi / n / 1.6))
+        ..close();
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RaysPainter o) => false;
+}
+
+/// The VALOWISH card back.
+class PackCardBack extends StatelessWidget {
+  const PackCardBack({super.key, required this.width});
+  final double width;
+  @override
+  Widget build(BuildContext context) {
+    final h = width * 1.4;
+    return Container(
+      width: width,
+      height: h,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(width * 0.06),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A0E16), Color(0xFF12161D), Color(0xFF3A0F1A)]),
+        border: Border.all(color: VColors.red, width: width * 0.025),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 6))],
+      ),
+      child: Stack(fit: StackFit.expand, children: [
+        CustomPaint(painter: _RaysPainter(VColors.red.withValues(alpha: 0.12), 14)),
+        Center(child: Image.asset('assets/branding/valowish-mark-256.png', width: width * 0.45)),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: h * 0.08,
+          child: Text('VALOWISH', textAlign: TextAlign.center, style: VText.d(width * 0.11, color: Colors.white.withValues(alpha: 0.8), weight: FontWeight.w900, spacing: 3)),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A pulled card's face, framed in its rarity colour.
+class PackCardFace extends StatelessWidget {
+  const PackCardFace({super.key, required this.item, required this.rarity, required this.width});
+  final Item item;
+  final PackRarity rarity;
+  final double width;
+  @override
+  Widget build(BuildContext context) {
+    final h = width * 1.4;
+    final col = _c(rarity.color);
+    final art = _faceArt(item);
+    final tall = _tallArt(item);
+    return Container(
+      width: width,
+      height: h,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(width * 0.06),
+        border: Border.all(color: col, width: width * 0.025),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.alphaBlend(col.withValues(alpha: 0.35), VColors.panel), VColors.panel2]),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 6))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: tall && art.isNotEmpty
+          ? Stack(fit: StackFit.expand, children: [
+              webImage(art, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              if (item.kind == 'playercards') Positioned(left: 0, right: 0, bottom: 0, child: _nameBar(col)),
+            ])
+          : Column(children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(width * 0.06, width * 0.05, width * 0.06, 0),
+                child: Row(children: [
+                  Expanded(child: Text(item.kind == 'skins' ? item.weapon.toUpperCase() : (kKindLabel[item.kind] ?? '').toUpperCase(), style: VText.m(width * 0.05, color: col))),
+                  Icon(Icons.auto_awesome, size: width * 0.07, color: col),
+                ]),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.all(width * 0.07),
+                  child: item.kind == 'playertitles' || art.isEmpty
+                      ? Center(child: Text('"${item.name}"', textAlign: TextAlign.center, style: VText.d(width * 0.11, weight: FontWeight.w900)))
+                      : Center(child: webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                ),
+              ),
+              _nameBar(col),
+            ]),
+    );
+  }
+
+  Widget _nameBar(Color col) => Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(horizontal: width * 0.06, vertical: width * 0.04),
+        color: Colors.black.withValues(alpha: 0.6),
+        child: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(width * 0.075, color: Colors.white, weight: FontWeight.w800, height: 1.05)),
+      );
+}
+
+const kKindLabel = {'buddies': 'Gun buddy', 'playercards': 'Player card', 'sprays': 'Spray', 'playertitles': 'Title', 'flex': 'Flex', 'skins': 'Weapon skin'};
+
+/// Drag a card to tilt it in 3D; a holo shine follows your finger, and it
+/// springs back when you let go.
+class TiltCard extends StatefulWidget {
+  const TiltCard({super.key, required this.child, this.glow, this.holo = true});
+  final Widget child;
+  final Color? glow;
+  final bool holo;
+  @override
+  State<TiltCard> createState() => _TiltCardState();
+}
+
+class _TiltCardState extends State<TiltCard> with SingleTickerProviderStateMixin {
+  Offset tilt = Offset.zero, from = Offset.zero;
+  late final AnimationController back = AnimationController(vsync: this, duration: const Duration(milliseconds: 450))
+    ..addListener(() => setState(() => tilt = Offset.lerp(from, Offset.zero, Curves.elasticOut.transform(back.value))!));
+
+  @override
+  void dispose() {
+    back.dispose();
+    super.dispose();
+  }
+
+  void _move(Offset local, Size size) {
+    back.stop();
+    setState(() => tilt = Offset((local.dx / size.width - 0.5) * 2, (local.dy / size.height - 0.5) * 2).clamp());
+  }
+
+  void _release() {
+    from = tilt;
+    back.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        return MouseRegion(
+          onHover: (e) => _move(e.localPosition, box.biggest),
+          onExit: (_) => _release(),
+          child: GestureDetector(
+            onPanStart: (d) => _move(d.localPosition, box.biggest),
+            onPanUpdate: (d) => _move(d.localPosition, box.biggest),
+            onPanEnd: (_) => _release(),
+            onPanCancel: _release,
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.0012)
+                ..rotateX(-tilt.dy * 0.32)
+                ..rotateY(tilt.dx * 0.38),
+              child: Stack(clipBehavior: Clip.none, children: [
+                if (widget.glow != null)
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(boxShadow: [BoxShadow(color: widget.glow!.withValues(alpha: 0.75), blurRadius: 40, spreadRadius: 6)]),
+                    ),
+                  ),
+                widget.child,
+                if (widget.holo)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Opacity(
+                        opacity: (tilt.distance * 0.55).clamp(0.0, 0.55),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment(-1 - tilt.dx, -1 - tilt.dy),
+                              end: Alignment(1 - tilt.dx, 1 - tilt.dy),
+                              colors: const [Color(0x00FFFFFF), Color(0x66FF6EC7), Color(0x6677E3FF), Color(0x66FFF27A), Color(0x00FFFFFF)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        );
+      });
+}
+
+extension on Offset {
+  Offset clamp() => Offset(dx.clamp(-1.0, 1.0), dy.clamp(-1.0, 1.0));
+}
+
+/// Opens a card big, to tilt and look at.
+Future<void> showTiltCard(BuildContext context, Item it, PackRarity r) => showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.85),
+      builder: (c) => GestureDetector(
+        onTap: () => Navigator.pop(c),
+        child: Material(
+          color: Colors.transparent,
+          child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(it.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(24, color: Colors.white, weight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              _RarityChip(r),
+              const SizedBox(height: 16),
+              GestureDetector(onTap: () {}, child: TiltCard(glow: r.level >= 2 ? _c(r.color) : null, child: PackCardFace(item: it, rarity: r, width: math.min(300, MediaQuery.sizeOf(c).width * 0.7)))),
+              const SizedBox(height: 16),
+              const Text('Drag the card to tilt it · tap outside to close', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            ]),
+          ),
+        ),
+      ),
+    );
+
+class _RarityChip extends StatelessWidget {
+  const _RarityChip(this.r);
+  final PackRarity r;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(color: _c(r.color).withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20), border: Border.all(color: _c(r.color).withValues(alpha: 0.7))),
+        child: Text(r.name, style: VText.b(12, color: _c(r.color), weight: FontWeight.w800)),
+      );
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+        child: DefaultTextStyle(style: VText.b(12, color: Colors.white, weight: FontWeight.w700), child: child),
+      );
+}
+
+/// Twinkling sparkles behind the stage.
+class _Sparkles extends StatefulWidget {
+  const _Sparkles({required this.color});
+  final Color color;
+  @override
+  State<_Sparkles> createState() => _SparklesState();
+}
+
+class _SparklesState extends State<_Sparkles> with SingleTickerProviderStateMixin {
+  late final AnimationController t = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  final pts = List.generate(22, (i) {
+    final r = math.Random(i * 31 + 7);
+    return (r.nextDouble(), r.nextDouble(), r.nextDouble(), 4 + r.nextDouble() * 10);
+  });
+
+  @override
+  void dispose() {
+    t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: AnimatedBuilder(
+          animation: t,
+          builder: (context, _) => CustomPaint(painter: _SparklePainter(pts, t.value, widget.color), size: Size.infinite),
+        ),
+      );
+}
+
+class _SparklePainter extends CustomPainter {
+  _SparklePainter(this.pts, this.t, this.color);
+  final List<(double, double, double, double)> pts;
+  final double t;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final p in pts) {
+      final a = (math.sin((t + p.$3) * 2 * math.pi) + 1) / 2;
+      final c = Offset(p.$1 * size.width, p.$2 * size.height);
+      final r = p.$4 * (0.5 + a * 0.5);
+      final paint = Paint()..color = Color.lerp(color, Colors.white, 0.6)!.withValues(alpha: 0.25 + a * 0.6);
+      final path = Path()
+        ..moveTo(c.dx, c.dy - r)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r);
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SparklePainter o) => o.t != t;
+}
+
+BoxDecoration _stageDeco(MonthlyPack p) {
+  final (dark, main, _) = p.palette;
+  return BoxDecoration(
+    gradient: RadialGradient(center: const Alignment(0, -0.2), radius: 1.2, colors: [Color.alphaBlend(_c(main).withValues(alpha: 0.55), const Color(0xFF1A1030)), _c(dark), const Color(0xFF07090D)], stops: const [0, 0.6, 1]),
+  );
+}
+
+// ---------------------------------------------------------------- shop tab
+
+/// Store › Packs or Singles: this month's 10.
+class MonthlyPacksTab extends StatelessWidget {
+  const MonthlyPacksTab({super.key, required this.singles});
+  final bool singles;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: TcgBook.instance,
+        builder: (context, _) => Live(builder: (context, s) {
+          for (final k in ['skins', ...kAccessoryKinds]) {
+            s.catalog.ensure(k);
+          }
+          final packs = monthlyPacks(s.data, s.catalog, singles: singles);
+          final left = untilNextMonth();
+          final book = CardBook(s.data);
+          final w = MediaQuery.sizeOf(context).width;
+          final cols = gridCols(context, singles ? 210 : 230, min: 2);
+          const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+          final now = DateTime.now().toUtc();
+          return ListView(padding: pagePad(context), children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: ShapeDecoration(
+                shape: cutShape(cut: 14, side: BorderSide(color: (singles ? VColors.gold : VColors.red).withValues(alpha: 0.6))),
+                gradient: LinearGradient(colors: [(singles ? VColors.gold : VColors.red).withValues(alpha: 0.25), VColors.panel]),
+              ),
+              child: Row(children: [
+                Icon(singles ? Icons.style : Icons.inventory_2, size: 34, color: singles ? VColors.gold : VColors.red),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${singles ? 'SINGLES' : 'PACKS'} · ${months[now.month - 1].toUpperCase()} ${now.year}', style: VText.d(w < 500 ? 20 : 26, weight: FontWeight.w900)),
+                  Text(
+                    singles
+                        ? '10 singles this month. Each pull lands 1 card from its 40, and the top cards are very rare.'
+                        : '10 packs this month, 100 cards in each. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
+                    style: VText.b(12, color: VColors.muted),
+                  ),
+                ])),
+                const SizedBox(width: 8),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('NEW ${singles ? 'SINGLES' : 'PACKS'} IN', style: VText.m(8)),
+                  Text('${left.inDays}D ${left.inHours % 24}H', style: VText.d(20, weight: FontWeight.w900, color: singles ? VColors.gold : VColors.red)),
+                ]),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            if (packs.isEmpty)
+              const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
+            else
+              GridView.count(
+                crossAxisCount: cols,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: singles ? 0.6 : 0.56,
+                children: [for (final p in packs) _PackTile(pack: p, affordable: book.coins >= p.price)],
+              ),
+            if (packs.isNotEmpty && packs.length < 10)
+              Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${10 - packs.length} card-game ${singles ? 'singles' : 'packs'} are still downloading their cards.', size: 11)),
+          ]);
+        }),
+      );
+}
+
+class _PackTile extends StatelessWidget {
+  const _PackTile({required this.pack, required this.affordable});
+  final MonthlyPack pack;
+  final bool affordable;
+  @override
+  Widget build(BuildContext context) => Material(
+        color: VColors.panel,
+        shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: pack))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            child: Column(children: [
+              Text(pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8)),
+              Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Expanded(
+                child: LayoutBuilder(builder: (context, b) {
+                  final pw = math.min(b.maxWidth * 0.62, b.maxHeight / 1.66);
+                  return Stack(alignment: Alignment.center, children: [
+                    // Fanned cards behind the pack.
+                    for (var i = 2; i >= 1; i--)
+                      Transform.translate(
+                        offset: Offset(pw * 0.16 * i, 0),
+                        child: Transform.rotate(angle: 0.07 * i, child: Opacity(opacity: 0.55, child: PackCardBack(width: pw * 0.82))),
+                      ),
+                    PackWrapper(pack: pack, width: pw, shine: false),
+                  ]);
+                }),
+              ),
+              const SizedBox(height: 6),
+              Row(children: [
+                CoinAmount(pack.price, size: 15, color: affordable ? VColors.gold : VColors.muted),
+                const Spacer(),
+                Text('View', style: VText.b(12, color: VColors.muted)),
+                const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
+              ]),
+            ]),
+          ),
+        ),
+      );
+}
+
+// ---------------------------------------------------------------- detail
+
+class PackDetailScreen extends StatefulWidget {
+  const PackDetailScreen({super.key, required this.pack});
+  final MonthlyPack pack;
+  @override
+  State<PackDetailScreen> createState() => _PackDetailScreenState();
+}
+
+class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerProviderStateMixin {
+  int qty = 1;
+  String q = '', sort = 'rarity';
+  Set<int> levels = {};
+  late final AnimationController bob = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    bob.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open({bool demo = false}) async {
+    final s = AppScope.of(context);
+    final p = widget.pack;
+    final book = CardBook(s.data);
+    List<List<String>>? pulls;
+    if (demo) {
+      final r = math.Random();
+      pulls = [for (var k = 0; k < qty; k++) p.roll(r)];
+    } else {
+      final cost = p.price * qty;
+      if (book.coins < cost) {
+        toast(context, 'You need ${coins(cost - book.coins)} more. Play minigames or check Earn WishCoins.');
+        return;
+      }
+      pulls = book.openMonthly(p, qty);
+      if (pulls == null) return;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(PageRouteBuilder(
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 350),
+      pageBuilder: (_, __, ___) => p.single ? SingleSpinScreen(pack: p, pulls: pulls!, demo: demo) : PackRipScreen(pack: p, pulls: pulls!, demo: demo),
+      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+    ));
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final p = widget.pack;
+        final book = CardBook(s.data);
+        final w = MediaQuery.sizeOf(context).width;
+        final pw = math.min(260.0, w * 0.5);
+        final topChance = p.chance(0);
+        final idx = <int>[];
+        final words = q.toLowerCase().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+        for (var i = 0; i < p.cards.length; i++) {
+          final it = cardItem(s.catalog, p.cards[i]);
+          if (!words.every('${it.name} ${it.weapon}'.toLowerCase().contains)) continue;
+          if (levels.isNotEmpty && !levels.contains(rarityForTier(p.tiers[i]).level)) continue;
+          idx.add(i);
+        }
+        if (sort == 'name') idx.sort((a, b) => cardItem(s.catalog, p.cards[a]).name.compareTo(cardItem(s.catalog, p.cards[b]).name));
+        if (sort == 'common') idx.sort((a, b) => b.compareTo(a));
+        final cols = gridCols(context, 150, min: 3);
+        return Scaffold(
+          backgroundColor: VColors.bg,
+          body: CustomScrollView(slivers: [
+            SliverToBoxAdapter(
+              child: Container(
+                decoration: _stageDeco(p),
+                child: SafeArea(
+                  bottom: false,
+                  child: Stack(children: [
+                    Positioned.fill(child: _Sparkles(color: _c(p.palette.$2))),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 18),
+                      child: Column(children: [
+                        Row(children: [
+                          IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back)),
+                          const Spacer(),
+                          CoinAmount(book.coins, size: 16),
+                        ]),
+                        Text(p.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(10, color: Colors.white70)),
+                        Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(w < 500 ? 26 : 34, color: Colors.white, weight: FontWeight.w900)),
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
+                          _Pill(child: CoinAmount(p.price, size: 12, color: Colors.white)),
+                          _Pill(child: Text(p.single ? '1 card per pull' : '10 cards')),
+                          _Pill(child: Text('${p.cards.length} card set')),
+                          _Pill(child: Text('Top card ${(topChance * 100).toStringAsFixed(topChance < 0.0001 ? 4 : 3)}%')),
+                        ]),
+                        const SizedBox(height: 16),
+                        AnimatedBuilder(
+                          animation: bob,
+                          builder: (context, child) => Transform.translate(offset: Offset(0, -6 + 12 * Curves.easeInOut.transform(bob.value)), child: child),
+                          child: PackWrapper(pack: p, width: pw),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          Container(
+                            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(24)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              IconButton(onPressed: qty > 1 ? () => setState(() => qty--) : null, icon: const Icon(Icons.remove, color: Colors.white)),
+                              Text('$qty', style: VText.d(18, color: Colors.white, weight: FontWeight.w900)),
+                              IconButton(onPressed: qty < 5 ? () => setState(() => qty++) : null, icon: const Icon(Icons.add, color: Colors.white)),
+                            ]),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16)),
+                            onPressed: () => _open(),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text(p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
+                              CoinAmount(p.price * qty, size: 14, color: Colors.white),
+                            ]),
+                          ),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16)),
+                            onPressed: () => _open(demo: true),
+                            icon: const Icon(Icons.replay, size: 18),
+                            label: Text(p.single ? 'DEMO SPIN' : 'DEMO OPEN'),
+                          ),
+                        ]),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: pagePad(context, top: 16, bottom: 10),
+              sliver: SliverList.list(children: [
+                Row(children: [
+                  Expanded(child: Text(p.single ? 'SINGLE PULL CONTENTS' : 'PACK CONTENTS', style: VText.d(20, weight: FontWeight.w900))),
+                  Text('${p.cards.length} cards${p.single ? '' : ' · 10 per pack'}', style: VText.m(10)),
+                ]),
+                const SizedBox(height: 4),
+                Muted(p.single ? 'The chance shown is for each pull.' : 'Slots 1 to 6 are common cards, 7 to 9 come from the lower half, and slot 10 can be anything: its chance is shown on each card.', size: 11),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards', isDense: true), onChanged: (v) => setState(() => q = v))),
+                  PopupMenuButton<String>(
+                    tooltip: 'Sort',
+                    icon: const Icon(Icons.sort),
+                    initialValue: sort,
+                    onSelected: (v) => setState(() => sort = v),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'rarity', child: Text('Rarest first')),
+                      PopupMenuItem(value: 'common', child: Text('Most common first')),
+                      PopupMenuItem(value: 'name', child: Text('A to Z')),
+                    ],
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    for (final r in const [PackRarity('Mythic & Secret', 0xFFFF3D6E, 4), PackRarity('Legendary & Ultra', 0xFFB36BFF, 3), PackRarity('Rare', 0xFF3FA9FF, 2), PackRarity('Uncommon', 0xFF2FD18B, 1), PackRarity('Common', 0xFF9AA4AE, 0)])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterChip(
+                          visualDensity: VisualDensity.compact,
+                          avatar: CircleAvatar(radius: 5, backgroundColor: _c(r.color)),
+                          label: Text(r.name),
+                          selected: levels.contains(r.level),
+                          onSelected: (v) => setState(() => v ? levels.add(r.level) : levels.remove(r.level)),
+                        ),
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+              ]),
+            ),
+            SliverPadding(
+              padding: pagePad(context, top: 0, bottom: 40),
+              sliver: SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.62),
+                itemCount: idx.length,
+                itemBuilder: (context, k) {
+                  final i = idx[k];
+                  final it = cardItem(s.catalog, p.cards[i]);
+                  final r = rarityForTier(p.tiers[i]);
+                  final ch = p.chance(i) * 100;
+                  return GestureDetector(
+                    onTap: () => showTiltCard(context, it, r),
+                    child: Column(children: [
+                      Row(children: [
+                        Text(ch >= 1 ? '${ch.toStringAsFixed(1)}%' : ch >= 0.01 ? '${ch.toStringAsFixed(2)}%' : '${ch.toStringAsFixed(4)}%', style: VText.b(11, weight: FontWeight.w800, color: _c(r.color))),
+                        const Spacer(),
+                        if (book.has(it.id)) const Icon(Icons.check_circle, size: 14, color: VColors.green),
+                      ]),
+                      const SizedBox(height: 3),
+                      Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: PackCardFace(item: it, rarity: r, width: math.min(b.maxWidth, b.maxHeight / 1.4))))),
+                      const SizedBox(height: 3),
+                      Text(r.name.toUpperCase(), style: VText.m(8, color: _c(r.color))),
+                    ]),
+                  );
+                },
+              ),
+            ),
+          ]),
+        );
+      });
+}
+
+// ---------------------------------------------------------------- rip a pack
+
+class PackRipScreen extends StatefulWidget {
+  const PackRipScreen({super.key, required this.pack, required this.pulls, this.demo = false});
+  final MonthlyPack pack;
+  final List<List<String>> pulls;
+  final bool demo;
+  @override
+  State<PackRipScreen> createState() => _PackRipScreenState();
+}
+
+enum _Stage { intro, peel, ripping, cards, done }
+
+class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateMixin {
+  _Stage stage = _Stage.intro;
+  int packIndex = 0, card = 0;
+  double peel = 0;
+  bool flipped = false, banner = false;
+  final List<String> revealed = [];
+  late final AnimationController intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final AnimationController shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 120));
+  late final AnimationController rip = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
+  late final AnimationController flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  late final AnimationController slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+  late final AnimationController sweep = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  late final AnimationController deal = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+  Timer? _shakeTimer;
+
+  List<String> get cards => widget.pulls[packIndex];
+  MonthlyPack get p => widget.pack;
+
+  @override
+  void initState() {
+    super.initState();
+    _Music.start();
+    _startPack();
+  }
+
+  void _startPack() {
+    stage = _Stage.intro;
+    peel = 0;
+    card = 0;
+    flipped = false;
+    banner = false;
+    revealed.clear();
+    intro.forward(from: 0).then((_) {
+      if (!mounted) return;
+      _sfx('pack_shake', volume: 0.6);
+      HapticFeedback.mediumImpact();
+      shake.repeat(reverse: true);
+      _shakeTimer = Timer(const Duration(milliseconds: 700), () {
+        if (!mounted) return;
+        shake.stop();
+        shake.value = 0.5;
+        setState(() => stage = _Stage.peel);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _shakeTimer?.cancel();
+    _Music.stop();
+    for (final c in [intro, shake, rip, flip, slide, sweep, deal]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _doRip() {
+    if (stage != _Stage.peel) return;
+    setState(() => stage = _Stage.ripping);
+    _sfx('pack_rip');
+    HapticFeedback.heavyImpact();
+    rip.forward(from: 0).then((_) {
+      if (!mounted) return;
+      setState(() => stage = _Stage.cards);
+      _sfx('card_drop');
+      deal.forward(from: 0).then((_) => _autoFlip());
+    });
+  }
+
+  bool get _isLast => card == cards.length - 1;
+
+  void _autoFlip() {
+    if (!mounted || stage != _Stage.cards || _isLast) return;
+    Future.delayed(const Duration(milliseconds: 180), () {
+      if (mounted && !flipped) _flip();
+    });
+  }
+
+  void _flip() {
+    if (flipped || flip.isAnimating) return;
+    _sfx('card_flip');
+    HapticFeedback.selectionClick();
+    flip.forward(from: 0).then((_) {
+      if (!mounted) return;
+      final r = p.rarityOf(cards[card]);
+      setState(() {
+        flipped = true;
+        if (!revealed.contains('$card')) revealed.add('$card');
+      });
+      if (r.level >= 1) _sfx('hit_${r.level}');
+      if (_isLast && r.level >= 2) {
+        HapticFeedback.heavyImpact();
+        setState(() => banner = true);
+        sweep.forward(from: 0).then((_) {
+          if (mounted) setState(() => banner = false);
+        });
+      }
+      if (_isLast) setState(() => stage = _Stage.done);
+    });
+  }
+
+  void _next() {
+    if (!flipped || _isLast) return;
+    _sfx('card_whoosh', volume: 0.5);
+    slide.forward(from: 0).then((_) {
+      if (!mounted) return;
+      setState(() {
+        card++;
+        flipped = false;
+      });
+      flip.value = 0;
+      slide.value = 0;
+      _autoFlip();
+    });
+  }
+
+  void _skip() {
+    if (stage == _Stage.intro || stage == _Stage.peel) {
+      _shakeTimer?.cancel();
+      shake.stop();
+      intro.value = 1;
+      setState(() => stage = _Stage.peel);
+      _doRip();
+      return;
+    }
+    if (stage != _Stage.cards) return;
+    setState(() {
+      for (var i = 0; i < cards.length - 1; i++) {
+        if (!revealed.contains('$i')) revealed.add('$i');
+      }
+      card = cards.length - 1;
+      flipped = false;
+    });
+    flip.value = 0;
+    slide.value = 0;
+  }
+
+  int _value(AppScope s, Iterable<int> idx) => idx.fold(0, (a, i) => a + cardPrice(s.data, cardItem(s.catalog, cards[i])));
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final stageH = math.min(size.height * 0.68, 720.0);
+    final pw = math.min(size.width * 0.52, stageH * 0.5);
+    final cw = math.min(size.width * 0.56, stageH * 0.52);
+    final cur = cards[card];
+    final it = cardItem(s.catalog, cur);
+    final r = p.rarityOf(cur);
+    final revIdx = [for (final x in revealed) int.parse(x)];
+    return PopScope(
+      canPop: stage == _Stage.done || widget.demo,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) toast(context, 'Finish opening first: tap the skip button to go straight to the last card.');
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFF07090D),
+        body: Column(children: [
+          // The stage.
+          Container(
+            height: stageH + MediaQuery.paddingOf(context).top,
+            decoration: _stageDeco(p),
+            child: SafeArea(
+              bottom: false,
+              child: Stack(children: [
+                Positioned.fill(child: _Sparkles(color: _c(p.palette.$2))),
+                // Title and chips.
+                Positioned(
+                  left: 60,
+                  right: 60,
+                  top: 10,
+                  child: Column(children: [
+                    if (stage == _Stage.cards || stage == _Stage.done) ...[
+                      ImageFiltered(
+                        imageFilter: ImageFilter.blur(sigmaX: flipped ? 0 : 7, sigmaY: flipped ? 0 : 7),
+                        child: Text(flipped ? it.name.toUpperCase() : '????????', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(22, color: Colors.white, weight: FontWeight.w900)),
+                      ),
+                      const SizedBox(height: 6),
+                      AnimatedOpacity(
+                        opacity: flipped ? 1 : 0,
+                        duration: const Duration(milliseconds: 250),
+                        child: Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
+                          _RarityChip(r),
+                          _Pill(child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Worth '), CoinAmount(cardPrice(s.data, it), size: 11, color: Colors.white)])),
+                        ]),
+                      ),
+                    ] else ...[
+                      Text('CARDS FROM', style: VText.m(9, color: Colors.white70)),
+                      Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, color: Colors.white, weight: FontWeight.w900)),
+                      if (stage == _Stage.peel)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.swipe_right_alt, color: Colors.white, size: 20),
+                            const SizedBox(width: 6),
+                            Text('Peel back to unlock cards', style: VText.b(15, color: Colors.white, weight: FontWeight.w800)),
+                          ]),
+                        ),
+                    ],
+                  ]),
+                ),
+                Positioned.fill(top: 90, bottom: 70, child: Center(child: _stageBody(s, pw, cw, it, r))),
+                // Bottom controls.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 14,
+                  child: Center(child: _mainButton(s)),
+                ),
+                if (widget.pulls.length > 1)
+                  Positioned(top: 12, right: 12, child: _Pill(child: Text('Pack ${packIndex + 1} / ${widget.pulls.length}'))),
+                if (stage == _Stage.cards || stage == _Stage.done)
+                  Positioned(bottom: 66, left: 0, right: 0, child: Center(child: _Pill(child: Text('${card + 1} / ${cards.length}')))),
+                Positioned(
+                  left: 10,
+                  bottom: 14,
+                  child: IconButton.filledTonal(
+                    tooltip: _Music.muted ? 'Sound on' : 'Sound off',
+                    onPressed: () => setState(() {
+                      _Music.muted = !_Music.muted;
+                      _Music.muted ? _Music.stop() : _Music.start();
+                    }),
+                    icon: Icon(_Music.muted ? Icons.volume_off : Icons.volume_up),
+                  ),
+                ),
+                if (stage != _Stage.done)
+                  Positioned(right: 10, bottom: 14, child: IconButton.filledTonal(tooltip: 'Skip to the last card', onPressed: _skip, icon: const Icon(Icons.skip_next))),
+                if (stage == _Stage.done || widget.demo)
+                  Positioned(left: 10, top: 10, child: IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))),
+                if (banner) Positioned.fill(child: IgnorePointer(child: _HitBanner(anim: sweep, rarity: r, name: it.name))),
+              ]),
+            ),
+          ),
+          // Revealed cards.
+          Expanded(
+            child: Container(
+              color: VColors.bg,
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                  child: Row(children: [
+                    Text('Revealed ${revealed.length}/${cards.length}', style: VText.b(12, color: VColors.muted, weight: FontWeight.w700)),
+                    const Spacer(),
+                    if (widget.demo) const Badge2('DEMO', VColors.amber, small: true),
+                    const SizedBox(width: 8),
+                    Text('Total pulled ', style: VText.b(12, color: VColors.muted)),
+                    CoinAmount(_value(s, revIdx), size: 13),
+                  ]),
+                ),
+                Expanded(
+                  child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
+                    for (var i = 0; i < cards.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: LayoutBuilder(builder: (context, b) {
+                          final ww = math.max(40.0, b.maxHeight / 1.4);
+                          final shown = revealed.contains('$i');
+                          final itx = cardItem(s.catalog, cards[i]);
+                          return GestureDetector(
+                            onTap: shown ? () => showTiltCard(context, itx, p.rarityOf(cards[i])) : null,
+                            child: shown ? PackCardFace(item: itx, rarity: p.rarityOf(cards[i]), width: ww) : Opacity(opacity: 0.35, child: PackCardBack(width: ww)),
+                          );
+                        }),
+                      ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _mainButton(AppScope s) {
+    ButtonStyle st(Color c) => FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14));
+    switch (stage) {
+      case _Stage.intro:
+      case _Stage.ripping:
+        return const SizedBox(height: 48);
+      case _Stage.peel:
+        return FilledButton.icon(style: st(VColors.red), onPressed: _doRip, icon: const Icon(Icons.content_cut, size: 18), label: const Text('TEAR IT OPEN'));
+      case _Stage.cards:
+        if (_isLast) return FilledButton.icon(style: st(VColors.red), onPressed: _flip, icon: const Icon(Icons.flip, size: 18), label: const Text('FLIP IT!'));
+        return FilledButton(style: st(VColors.green), onPressed: flipped ? _next : null, child: const Text('VIEW NEXT CARD'));
+      case _Stage.done:
+        if (packIndex < widget.pulls.length - 1) {
+          return FilledButton(style: st(VColors.red), onPressed: () => setState(() {
+                packIndex++;
+                _startPack();
+              }), child: Text('OPEN NEXT PACK (${packIndex + 2}/${widget.pulls.length})'));
+        }
+        return FilledButton(style: st(VColors.green), onPressed: () => Navigator.pop(context), child: Text(widget.demo ? 'DEMO DONE · GO BACK' : 'FINISHED · GO BACK'));
+    }
+  }
+
+  Widget _stageBody(AppScope s, double pw, double cw, Item it, PackRarity r) {
+    if (stage == _Stage.intro || stage == _Stage.peel || stage == _Stage.ripping) {
+      return AnimatedBuilder(
+        animation: Listenable.merge([intro, shake, rip]),
+        builder: (context, _) {
+          final drop = Curves.elasticOut.transform(intro.value.clamp(0.0, 1.0));
+          final sh = (shake.value - 0.5) * 0.08;
+          final rv = Curves.easeIn.transform(rip.value);
+          final ph = pw * 1.62;
+          final cut = ph * 0.15;
+          // The pack body (below the tear line) and the strip being peeled off.
+          final pack = PackWrapper(pack: p, width: pw);
+          return Opacity(
+            opacity: (intro.value * 3).clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0, (1 - drop) * -300 + rv * 420),
+              child: Transform.rotate(
+                angle: sh,
+                child: GestureDetector(
+                  onHorizontalDragUpdate: stage == _Stage.peel
+                      ? (d) {
+                          setState(() => peel = (peel + d.delta.dx.abs() / pw).clamp(0.0, 1.0));
+                          if (peel > 0.12 && peel < 0.16) HapticFeedback.selectionClick();
+                          if (peel >= 0.92) _doRip();
+                        }
+                      : null,
+                  onHorizontalDragEnd: stage == _Stage.peel ? (_) => setState(() => peel = peel > 0.5 ? peel : 0) : null,
+                  child: SizedBox(
+                    width: pw,
+                    height: ph,
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      // Body.
+                      Positioned.fill(child: ClipRect(clipper: _BelowClip(stage == _Stage.ripping ? cut : (peel > 0 ? cut : 0)), child: Opacity(opacity: 1 - rv * 0.8, child: pack))),
+                      // Top strip, still attached to the right of the tear.
+                      if (stage != _Stage.ripping && peel > 0)
+                        Positioned.fill(child: ClipRect(clipper: _StripClip(cut, peel, pw, attached: true), child: pack)),
+                      // The peeled part, bending up and away.
+                      if (stage == _Stage.ripping || peel > 0)
+                        Positioned.fill(
+                          child: Transform(
+                            alignment: Alignment.topRight,
+                            transform: Matrix4.identity()
+                              ..translate(stage == _Stage.ripping ? rv * 260 : 0.0, stage == _Stage.ripping ? -rv * 240 : -peel * 16)
+                              ..rotateZ(stage == _Stage.ripping ? rv * 0.9 : -peel * 0.18),
+                            child: Opacity(opacity: 1 - rv, child: ClipRect(clipper: _StripClip(cut, stage == _Stage.ripping ? 1 : peel, pw, attached: false), child: pack)),
+                          ),
+                        ),
+                      // The glow along the tear.
+                      if (stage == _Stage.peel && peel > 0)
+                        Positioned(left: 0, width: pw * peel, top: cut - 2, height: 4, child: DecoratedBox(decoration: BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: _c(p.palette.$3), blurRadius: 12, spreadRadius: 2)]))),
+                      if (stage == _Stage.peel && peel == 0)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: cut - 1,
+                          child: _DashedLine(color: Colors.white.withValues(alpha: 0.8)),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+    // Cards: a stack of backs; the top card flips, then slides off.
+    final remaining = cards.length - card - 1;
+    return AnimatedBuilder(
+      animation: Listenable.merge([flip, slide, deal]),
+      builder: (context, _) {
+        final dealt = Curves.easeOutBack.transform(deal.value.clamp(0.0, 1.0));
+        final a = flip.value * math.pi;
+        final showFront = flip.value >= 0.5 || flipped;
+        final sv = Curves.easeInCubic.transform(slide.value);
+        final glow = flipped && r.level >= 2 ? _c(r.color) : null;
+        Widget top = showFront ? PackCardFace(item: it, rarity: r, width: cw) : PackCardBack(width: cw);
+        if (flipped) top = TiltCard(glow: glow, child: top);
+        return Transform.translate(
+          offset: Offset(0, (1 - dealt) * 200),
+          child: Opacity(
+            opacity: deal.value.clamp(0.0, 1.0),
+            child: SizedBox(
+              width: cw * 1.3,
+              height: cw * 1.4 + 20,
+              child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                for (var k = math.min(remaining, 3); k >= 1; k--)
+                  Transform.translate(offset: Offset(k * 7.0, -k * 5.0), child: Transform.rotate(angle: k * 0.025, child: PackCardBack(width: cw))),
+                Transform.translate(
+                  offset: Offset(-sv * cw * 1.6, sv * cw * 0.9),
+                  child: Transform.rotate(
+                    angle: -sv * 0.5,
+                    child: Opacity(
+                      opacity: 1 - sv,
+                      child: GestureDetector(
+                        onTap: !flipped ? _flip : null,
+                        child: Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0015)
+                            ..rotateY(flipped ? 0 : (showFront ? a - math.pi : a))
+                            ..scale(1.0 + math.sin(flip.value * math.pi) * 0.08),
+                          child: top,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (_isLast && !flipped && !flip.isAnimating)
+                  Positioned(
+                    top: -34,
+                    child: Row(children: [
+                      const Icon(Icons.touch_app, color: Colors.white, size: 18),
+                      const SizedBox(width: 4),
+                      Text('Tap the card to reveal!', style: VText.b(14, color: Colors.white, weight: FontWeight.w800)),
+                    ]),
+                  ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BelowClip extends CustomClipper<Rect> {
+  _BelowClip(this.top);
+  final double top;
+  @override
+  Rect getClip(Size s) => Rect.fromLTRB(-50, top, s.width + 50, s.height + 50);
+  @override
+  bool shouldReclip(_BelowClip o) => o.top != top;
+}
+
+/// The strip above the tear: the peeled part (left of the tear point) or the
+/// part still attached (right of it).
+class _StripClip extends CustomClipper<Rect> {
+  _StripClip(this.cut, this.peel, this.w, {required this.attached});
+  final double cut, peel, w;
+  final bool attached;
+  @override
+  Rect getClip(Size s) => attached ? Rect.fromLTRB(w * peel, -20, s.width + 20, cut) : Rect.fromLTRB(-20, -20, w * peel, cut);
+  @override
+  bool shouldReclip(_StripClip o) => o.peel != peel || o.cut != cut;
+}
+
+class _DashedLine extends StatelessWidget {
+  const _DashedLine({required this.color});
+  final Color color;
+  @override
+  Widget build(BuildContext context) => SizedBox(height: 2, child: CustomPaint(painter: _DashPainter(color)));
+}
+
+class _DashPainter extends CustomPainter {
+  _DashPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 2;
+    for (var x = 4.0; x < size.width - 4; x += 10) {
+      canvas.drawLine(Offset(x, 1), Offset(x + 5, 1), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter o) => false;
+}
+
+/// The diagonal banner that sweeps across on a big hit.
+class _HitBanner extends StatelessWidget {
+  const _HitBanner({required this.anim, required this.rarity, required this.name});
+  final Animation<double> anim;
+  final PackRarity rarity;
+  final String name;
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: anim,
+        builder: (context, _) {
+          final v = anim.value;
+          // In fast, hold, out fast.
+          final x = v < 0.25 ? (1 - Curves.easeOutCubic.transform(v / 0.25)) * 1.4 : v > 0.8 ? -Curves.easeInCubic.transform((v - 0.8) / 0.2) * 1.4 : 0.0;
+          final w = MediaQuery.sizeOf(context).width;
+          return Stack(children: [
+            Positioned.fill(child: ColoredBox(color: _c(rarity.color).withValues(alpha: 0.18 * (1 - (v - 0.5).abs() * 2).clamp(0.0, 1.0)))),
+            Center(
+              child: Transform.translate(
+                offset: Offset(x * w, 0),
+                child: Transform.rotate(
+                  angle: -0.14,
+                  child: Container(
+                    width: w * 1.6,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [_c(rarity.color).withValues(alpha: 0.85), _c(rarity.color), _c(rarity.color).withValues(alpha: 0.85)]),
+                      boxShadow: [BoxShadow(color: _c(rarity.color).withValues(alpha: 0.6), blurRadius: 30)],
+                    ),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(rarity.name.toUpperCase(), style: VText.d(w < 500 ? 40 : 56, color: Colors.white, weight: FontWeight.w900, spacing: 2).copyWith(shadows: const [Shadow(color: Colors.black54, blurRadius: 10)])),
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, color: Colors.white, weight: FontWeight.w700).copyWith(fontStyle: FontStyle.italic)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ]);
+        },
+      );
+}
+
+// ---------------------------------------------------------------- singles
+
+class SingleSpinScreen extends StatefulWidget {
+  const SingleSpinScreen({super.key, required this.pack, required this.pulls, this.demo = false});
+  final MonthlyPack pack;
+  final List<List<String>> pulls;
+  final bool demo;
+  @override
+  State<SingleSpinScreen> createState() => _SingleSpinScreenState();
+}
+
+class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProviderStateMixin {
+  static const _land = 46;
+  int spin = 0;
+  bool landed = false, spinning = false;
+  late List<String> reel;
+  int _lastTick = -1;
+  DateTime _lastTickAt = DateTime(2000);
+  late final AnimationController ctl = AnimationController(vsync: this, duration: const Duration(milliseconds: 5600))..addListener(_tick);
+  late final AnimationController pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  final List<String> results = [];
+
+  MonthlyPack get p => widget.pack;
+
+  @override
+  void initState() {
+    super.initState();
+    _Music.start();
+    _build();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _go());
+  }
+
+  void _build() {
+    final r = math.Random();
+    reel = [for (var k = 0; k < _land + 6; k++) p.roll(r).first];
+    reel[_land] = widget.pulls[spin].first;
+  }
+
+  void _tick() {
+    final i = (ctl.value * _land).floor();
+    if (i != _lastTick) {
+      _lastTick = i;
+      final now = DateTime.now();
+      if (now.difference(_lastTickAt).inMilliseconds > 45) {
+        _lastTickAt = now;
+        _sfx('spin_tick', volume: 0.35);
+      }
+    }
+  }
+
+  void _go() {
+    setState(() {
+      spinning = true;
+      landed = false;
+    });
+    pop.value = 0;
+    ctl.animateTo(1, curve: const Cubic(0.12, 0.72, 0.1, 1)).then((_) => _finish());
+  }
+
+  /// Speeds the spin up to land sooner.
+  void _faster() {
+    if (!spinning) return;
+    ctl.animateTo(1, duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic).then((_) => _finish());
+  }
+
+  void _finish() {
+    if (!mounted || landed || !spinning) return;
+    final r = p.rarityOf(reel[_land]);
+    _sfx('spin_land');
+    if (r.level >= 1) _sfx('hit_${r.level}');
+    HapticFeedback.heavyImpact();
+    setState(() {
+      spinning = false;
+      landed = true;
+      results.add(reel[_land]);
+    });
+    pop.forward(from: 0);
+  }
+
+  void _again() {
+    if (spin >= widget.pulls.length - 1) return;
+    setState(() {
+      spin++;
+      _build();
+      _lastTick = -1;
+    });
+    ctl.value = 0;
+    _go();
+  }
+
+  @override
+  void dispose() {
+    _Music.stop();
+    ctl.dispose();
+    pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final cw = math.min(220.0, size.width * 0.34);
+    final win = cardItem(s.catalog, reel[_land]);
+    final wr = p.rarityOf(reel[_land]);
+    final more = spin < widget.pulls.length - 1;
+    return PopScope(
+      canPop: !spinning,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF07090D),
+        body: Container(
+          decoration: _stageDeco(p),
+          child: SafeArea(
+            child: Stack(children: [
+              Positioned.fill(child: _Sparkles(color: _c(p.palette.$2))),
+              Positioned(
+                left: 60,
+                right: 60,
+                top: 12,
+                child: Column(children: [
+                  Text(landed ? win.name.toUpperCase() : p.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(24, color: Colors.white, weight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  AnimatedOpacity(
+                    opacity: landed ? 1 : 0,
+                    duration: const Duration(milliseconds: 300),
+                    child: Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
+                      _RarityChip(wr),
+                      _Pill(child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Worth '), CoinAmount(cardPrice(s.data, win), size: 11, color: Colors.white)])),
+                    ]),
+                  ),
+                ]),
+              ),
+              // The carousel.
+              Positioned.fill(
+                top: 90,
+                bottom: 150,
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([ctl, pop]),
+                  builder: (context, _) {
+                    final pos = ctl.value * _land;
+                    final center = size.width / 2;
+                    final visible = <int>[for (var k = pos.floor() - 4; k <= pos.floor() + 5; k++) if (k >= 0 && k < reel.length) k];
+                    visible.sort((a, b) => (b - pos).abs().compareTo((a - pos).abs()));
+                    return Stack(clipBehavior: Clip.none, children: [
+                      for (final k in visible)
+                        Builder(builder: (context) {
+                          final d = k - pos;
+                          final isWin = landed && k == _land;
+                          final ad = d.abs();
+                          final scale = (1 - math.min(ad, 3) * 0.13) * (isWin ? 1 + 0.16 * Curves.easeOutBack.transform(pop.value) : 1);
+                          final it = cardItem(s.catalog, reel[k]);
+                          final r = p.rarityOf(reel[k]);
+                          Widget face = PackCardFace(item: it, rarity: r, width: cw);
+                          if (isWin) face = TiltCard(glow: wr.level >= 1 ? _c(wr.color) : null, child: face);
+                          return Positioned(
+                            left: center + d * cw * 0.82 - cw / 2,
+                            top: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: Opacity(
+                                opacity: landed && !isWin ? (1 - pop.value * 0.8) : (1 - math.max(0, ad - 2.5) * 0.4).clamp(0.0, 1.0),
+                                child: ImageFiltered(
+                                  imageFilter: ImageFilter.blur(sigmaX: landed && !isWin ? pop.value * 5 : 0, sigmaY: landed && !isWin ? pop.value * 5 : 0),
+                                  child: Transform(
+                                    alignment: Alignment.center,
+                                    transform: Matrix4.identity()
+                                      ..setEntry(3, 2, 0.0012)
+                                      ..rotateY((-d * 0.42).clamp(-1.0, 1.0))
+                                      ..scale(scale),
+                                    child: face,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      // The pointer.
+                      Positioned(
+                        left: center - 12,
+                        top: 0,
+                        child: const Icon(Icons.arrow_drop_down, size: 34, color: Colors.white),
+                      ),
+                    ]);
+                  },
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 80,
+                child: Center(
+                  child: landed
+                      ? Wrap(spacing: 10, alignment: WrapAlignment.center, children: [
+                          if (more)
+                            FilledButton(
+                              style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
+                              onPressed: _again,
+                              child: Text('NEXT SPIN (${spin + 2}/${widget.pulls.length})'),
+                            ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(backgroundColor: VColors.green, padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
+                            onPressed: () => Navigator.pop(context),
+                            child: Text(widget.demo ? 'DEMO DONE · GO BACK' : 'DONE'),
+                          ),
+                        ])
+                      : const SizedBox(height: 48),
+                ),
+              ),
+              if (results.length > 1 || (results.isNotEmpty && widget.pulls.length > 1))
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 8,
+                  height: 64,
+                  child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+                    for (final id in results)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: GestureDetector(onTap: () => showTiltCard(context, cardItem(s.catalog, id), p.rarityOf(id)), child: PackCardFace(item: cardItem(s.catalog, id), rarity: p.rarityOf(id), width: 44)),
+                      ),
+                  ]),
+                ),
+              Positioned(
+                left: 10,
+                top: 10,
+                child: IconButton.filledTonal(onPressed: spinning ? null : () => Navigator.pop(context), icon: const Icon(Icons.arrow_back)),
+              ),
+              Positioned(
+                right: 10,
+                top: 10,
+                child: IconButton.filledTonal(
+                  onPressed: () => setState(() {
+                    _Music.muted = !_Music.muted;
+                    _Music.muted ? _Music.stop() : _Music.start();
+                  }),
+                  icon: Icon(_Music.muted ? Icons.volume_off : Icons.volume_up),
+                ),
+              ),
+              if (widget.demo) const Positioned(right: 64, top: 18, child: Badge2('DEMO', VColors.amber, small: true)),
+              if (spinning)
+                Positioned(
+                  right: 10,
+                  bottom: 80,
+                  child: IconButton.filledTonal(tooltip: 'Faster', onPressed: _faster, icon: const Icon(Icons.bolt)),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

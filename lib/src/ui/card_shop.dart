@@ -18,6 +18,8 @@ import '../data/minigames.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import '../data/monthly_packs.dart';
+import 'pack_rip.dart' show MonthlyPacksTab;
 import '../engine/engine.dart' show fmt, uid;
 import '../data/perf.dart';
 import 'card_market.dart';
@@ -461,8 +463,12 @@ class _CardShopScreenState extends State<CardShopScreen> {
                 ('night', 'Night Market', Icons.nightlight_outlined),
                 ('market', 'Player Market', Icons.groups_outlined),
                 ('vault', 'Vault & Bundles', Icons.diamond_outlined),
-                ('packages', 'Packages', Icons.redeem),
-                ('packs', 'Packs', Icons.inventory_2_outlined),
+                // 19.0: monthly Packs and Singles; the old packs are Limited
+                // packs and packages are Spin.
+                ('rip', 'Packs', Icons.inventory_2),
+                ('singles', 'Singles', Icons.style),
+                ('packs', 'Limited packs', Icons.inventory_2_outlined),
+                ('packages', 'Spin', Icons.redeem),
                 ('collection', 'Collection', Icons.collections_bookmark_outlined),
                 ('earn', 'Earn WishCoins', Icons.savings_outlined),
               ])
@@ -477,6 +483,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
               'night' => _NightTab(book: book),
               'market' => const MarketTab(),
               'vault' => const VaultTab(),
+              'rip' => const MonthlyPacksTab(singles: false),
+              'singles' => const MonthlyPacksTab(singles: true),
               'packs' => _PacksTab(book: book),
               'packages' => _PackagesTab(book: book),
               'collection' => const CardCollection(embedded: true),
@@ -1056,8 +1064,8 @@ class _PacksTab extends StatelessWidget {
     return ListView(padding: pagePad(context), children: [
       const _GambleBox(),
       const SizedBox(height: 16),
-      Text('CARD PACKS', style: VText.d(24, weight: FontWeight.w900)),
-      const Muted('Packs can hold cards you already have: sell the duplicates for WishCoins in Collection.', size: 12),
+      Text('LIMITED PACKS', style: VText.d(24, weight: FontWeight.w900)),
+      Muted('Each Limited pack opens $kLimitedOpensPerMonth times a month. Packs can hold cards you already have: sell the duplicates for WishCoins in Collection.', size: 12),
       const SizedBox(height: 10),
       GridView.count(
         crossAxisCount: evenCols(context, 230, kPacks.where((p) => p.tcg == 0 || book.tcgOn).length),
@@ -1095,6 +1103,7 @@ class _PacksTab extends StatelessWidget {
                       Text(p.sub, style: VText.b(11, color: VColors.muted)),
                       const SizedBox(height: 8),
                       CoinAmount(p.price, size: 16, color: book.coins >= p.price ? VColors.gold : VColors.muted),
+                      Text('${book.limitedLeft(p.id)} of $kLimitedOpensPerMonth left this month', style: VText.m(9, color: book.limitedLeft(p.id) == 0 ? VColors.red : VColors.muted)),
                     ]),
                   ),
                 ),
@@ -1123,11 +1132,16 @@ class _PacksTab extends StatelessWidget {
 
   Future<void> _open(BuildContext context, AppScope s, CardPack p) async {
     final book = CardBook(s.data);
+    if (book.limitedLeft(p.id) <= 0) {
+      final d = untilNextMonth();
+      return toast(context, 'You opened the ${p.title} $kLimitedOpensPerMonth times this month. More in ${d.inDays}d ${d.inHours % 24}h.');
+    }
     if (book.coins < p.price) return toast(context, 'You need ${coins(p.price - book.coins)} more for the ${p.title}.');
     final ok = await confirm(context, title: 'OPEN ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'OPEN');
     if (!ok || !context.mounted) return;
     final before = book.cards;
     final got = book.openPack(s.catalog, p);
+    if (got != null) book.countLimited(p.id);
     if (got == null) return toast(context, p.tcg > 0 && book.readyGames.isEmpty ? 'Your card games are still loading, try again in a moment' : 'Still loading the cards, try again in a moment');
     final fresh = <String>{};
     final seen = <String>{};
@@ -1166,8 +1180,8 @@ class _PackagesTabState extends State<_PackagesTab> {
     final live = activePackages();
     if (live.isEmpty) {
       return ListView(padding: pagePad(context), children: [
-        Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
-        Panel(child: Text('No package right now. The next one opens in ${daysToNextPackage()} day${daysToNextPackage() == 1 ? '' : 's'}.', style: VText.b(13))),
+        Text('SPIN', style: VText.d(24, weight: FontWeight.w900)),
+        Panel(child: Text('No spin right now. The next one opens in ${daysToNextPackage()} day${daysToNextPackage() == 1 ? '' : 's'}.', style: VText.b(13))),
       ]);
     }
     if (sel >= live.length) sel = 0;
@@ -1252,7 +1266,7 @@ class _PackagesTabState extends State<_PackagesTab> {
 
     return ListView(padding: pagePad(context), children: [
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text('PACKAGES', style: VText.d(24, weight: FontWeight.w900)),
+        Text('SPIN', style: VText.d(24, weight: FontWeight.w900)),
         const SizedBox(width: 10),
         const Expanded(child: Muted('Two every week, Monday to Sunday, 20 random items each. Open 1, or 5 for the price of 3.', size: 12)),
       ]),

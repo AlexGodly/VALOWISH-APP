@@ -864,6 +864,20 @@ class CardBook {
     return total;
   }
 
+  /// 19.0: small helpers for the monthly packs (monthly_packs.dart).
+  Map<String, dynamic> rawMap(String key) => Map<String, dynamic>.from(asMap(raw[key]));
+  void putRaw(String key, Object value) {
+    final m = raw;
+    m[key] = value;
+    _put(m);
+  }
+
+  void bumpRaw(String key, int n) {
+    final m = raw;
+    m[key] = ((m[key] as num?) ?? 0) + n;
+    _put(m);
+  }
+
   List<int> get claimedMilestones => [for (final x in asList(raw['milestones'])) (x as num).toInt()];
   int? get nextMilestone => kMilestones.where((n) => !claimedMilestones.contains(n)).firstOrNull;
 
