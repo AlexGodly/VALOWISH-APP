@@ -52,7 +52,8 @@ class Callout {
   final String region, area;
   /// Position on the minimap, 0–1 from the top-left corner.
   final double x, y;
-  String get label => area.isEmpty || area == 'Mid' && region.startsWith('Mid') ? region : '$areaLabel $region';
+  // "A Site", "B Main", "Mid Courtyard", "Defender Side Spawn".
+  String get label => area.isEmpty || region.startsWith(area) ? region : region == 'Site' ? areaLabel : '$area $region';
   String get areaLabel => switch (area) {
         'A' => 'A Site',
         'B' => 'B Site',
