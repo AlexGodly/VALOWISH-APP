@@ -1472,14 +1472,20 @@ class _CardCollectionState extends State<CardCollection> {
       final dupValue = _dupValue;
       final cols = gridCols(context, 165, min: 3);
       final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Panel(
-          accent: VColors.gold,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        PremiumHero(
+          icon: Icons.collections_bookmark,
+          title: 'MY COLLECTION',
+          subtitle: '$gotAll of $totalAll cards · ${totalAll == 0 ? 0 : (gotAll * 1000 / totalAll).round() / 10}% complete',
+          color: VColors.gold,
+          stats: [
+            ('CARDS', fmt(book.unique)),
+            ('DUPLICATES', fmt(book.duplicates)),
+            ('DUPLICATES WORTH', fmt(dupValue)),
+            if (book.nextMilestone != null) ('NEXT MILESTONE', '${book.nextMilestone}'),
+          ],
+          bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('MY CARD COLLECTION', style: VText.d(20, weight: FontWeight.w900)),
-                Text('$gotAll of $totalAll cards · ${totalAll == 0 ? 0 : (gotAll * 1000 / totalAll).round() / 10}%', style: VText.b(12, color: VColors.muted)),
-              ])),
+              const Spacer(),
               if (book.duplicates > 0 && book.stats.perkOn('quicksell'))
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -1681,6 +1687,19 @@ class _EarnCoinsState extends State<EarnCoins> {
     final ci = book.checkIn;
     final first = math.max(1, ci.day - 3);
     return ListView(padding: pagePad(context), children: [
+      PremiumHero(
+        icon: Icons.savings,
+        title: 'EARN WISHCOINS',
+        subtitle: 'Every way to earn, in one place. Both streaks multiply everything you earn.',
+        color: VColors.amber,
+        stats: [
+          ('WISHCOINS', fmt(book.coins)),
+          ('CHECK-IN STREAK', '${ci.claimed ? ci.day : ci.day - 1} days'),
+          ('PLAY STREAK', '${st.playDays} days'),
+          ('MULTIPLIER', '×${st.streakMultiplier.toStringAsFixed(1)}'),
+        ],
+      ),
+      const SizedBox(height: 12),
       Panel(
         accent: VColors.gold,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

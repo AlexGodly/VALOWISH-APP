@@ -1169,16 +1169,16 @@ class _MarketTabState extends State<MarketTab> {
               _changed();
             },
             child: ListView(padding: pagePad(context), children: [
-              Panel(
-                accent: const Color(0xFF4FB8E8),
-                child: Row(children: [
-                  const Icon(Icons.storefront, color: Color(0xFF4FB8E8), size: 30),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('PLAYER MARKET', style: VText.d(20, weight: FontWeight.w900)),
-                    Text('Players sell any card at their own price. When yours sells, the WishCoins come to you.', style: VText.b(12, color: VColors.muted)),
-                  ])),
-                ]),
+              PremiumHero(
+                icon: Icons.storefront,
+                title: 'PLAYER MARKET',
+                subtitle: 'Players sell any card at their own price. When yours sells, the WishCoins come to you.',
+                color: const Color(0xFF4FB8E8),
+                stats: [
+                  ('YOUR WISHCOINS', fmt(book.coins)),
+                  if (mine != null) ('YOUR LISTINGS', '${mine!.length} / 100'),
+                  if (r != null && view == 'market') ('ON THIS PAGE', '${r.length}'),
+                ],
               ),
               const SizedBox(height: 12),
               if (!ready)
