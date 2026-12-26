@@ -11,6 +11,10 @@ import 'profile_tools.dart' show RankPair;
 import 'net_image.dart';
 import '../data/store_prefs.dart';
 import 'theme.dart';
+import 'ui_sfx.dart';
+import 'profile_picture.dart' show myPicture, pictureArt;
+import 'collectors.dart' show parseBg, bgArt;
+import '../data/tcg_book.dart' show cardItem;
 import 'widgets.dart';
 
 /// Switches profile: '' is the VALOWISH profile, otherwise a Riot account's puuid.
@@ -75,6 +79,27 @@ bool valowishOnly(AppScope s) => s.riot.accounts.isEmpty;
 /// Whether the active profile is a Riot profile signed in on this device.
 bool riotLive(AppScope s) => s.data.isRiotProfile && s.riot.active?.puuid == s.data.profileId;
 
+/// 27.0: the VALOWISH profile's look: your VALOWISH picture (the one you pick
+/// in the VALOWISH tab) and a background: that picture's banner for a player
+/// card, otherwise your collector background, otherwise the picture itself.
+({String thumb, String banner}) valowishLook(AppScope s) {
+  final pfp = myPicture(s);
+  final thumb = pictureArt(s, pfp);
+  var banner = '';
+  if (pfp.isNotEmpty && !pfp.contains(':')) {
+    final it = s.catalog.item('playercards:$pfp');
+    if (it.known && it.hero.isNotEmpty) banner = it.hero;
+  }
+  if (banner.isEmpty) {
+    final bg = parseBg('${s.data.root['collectorBg'] ?? ''}');
+    if (bg.id.isNotEmpty) {
+      final it = cardItem(s.catalog, bg.id);
+      if (it.known) banner = bgArt(it);
+    }
+  }
+  return (thumb: thumb, banner: banner.isEmpty ? thumb : banner);
+}
+
 /// The header chip that shows and switches the active profile.
 /// 10.0: the full Riot ID (name and tag), and a swipe left or right on it goes
 /// to the next or previous account, in the switcher's order.
@@ -98,6 +123,7 @@ class _ProfileChipState extends State<ProfileChip> {
     final next = l[((i < 0 ? 0 : i) + by) % l.length];
     setState(() => _dir = by);
     HapticFeedback.selectionClick();
+    UiSfx.instance.play('swipe');
     final acc = s.riot.accounts.any((a) => a.puuid == next);
     if (next.isNotEmpty && !acc && !kIsWeb) {
       // A Riot profile not signed in on this device: still switch its lists.
@@ -116,8 +142,10 @@ class _ProfileChipState extends State<ProfileChip> {
       final name = i < 0 ? full : full.substring(0, i);
       final tag = i < 0 ? '' : full.substring(i + 1);
       final count = _order(s).length;
-      final maxW = MediaQuery.sizeOf(context).width < 420 ? 150.0 : 260.0;
-      return GestureDetector(
+      final narrow = MediaQuery.sizeOf(context).width < 420;
+      final maxW = narrow ? 160.0 : 300.0;
+      final h = narrow ? 44.0 : 50.0;
+      return SfxTag('switch', child: GestureDetector(
         onHorizontalDragStart: (_) => _drag = 0,
         onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
         onHorizontalDragEnd: (d) {
@@ -136,39 +164,44 @@ class _ProfileChipState extends State<ProfileChip> {
               final ident = riot ? Identities.of(s, s.data.profileId) : const Identity('', '', 0);
               final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
               final hasCard = card != null && card.known;
-              final banner = hasCard && card.hero.isNotEmpty ? card.hero : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/wideart.png');
-              final thumb = hasCard && card.small.isNotEmpty ? card.small : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/smallart.png');
+              final vw = riot ? null : valowishLook(s);
+              final banner = vw != null ? vw.banner : hasCard && card.hero.isNotEmpty ? card.hero : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/wideart.png');
+              final thumb = vw != null ? vw.thumb : hasCard && card.small.isNotEmpty ? card.small : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/smallart.png');
+              final accent = riot ? VColors.red : VColors.gold;
               return Container(
-                height: 38,
+                height: h,
                 decoration: ShapeDecoration(
-                  shape: cutShape(cut: 8, side: BorderSide(color: riot ? VColors.red.withValues(alpha: 0.75) : VColors.gold.withValues(alpha: 0.55), width: 1.2)),
+                  shape: cutShape(cut: 10, side: BorderSide(color: accent.withValues(alpha: 0.85), width: 1.4)),
                   gradient: LinearGradient(colors: riot ? [const Color(0xFF2A0F14), VColors.panel] : [const Color(0xFF231C0E), VColors.panel]),
-                  shadows: [BoxShadow(color: (riot ? VColors.red : VColors.gold).withValues(alpha: 0.18), blurRadius: 12)],
+                  shadows: [BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 18, spreadRadius: 1)],
                 ),
                 child: ClipPath(
                   clipper: ShapeBorderClipper(shape: cutShape(cut: 8)),
                   child: Stack(children: [
                     if (banner.isNotEmpty)
-                      Positioned.fill(child: Opacity(opacity: 0.55, child: webImage(banner, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
+                      Positioned.fill(child: Opacity(opacity: 0.6, child: webImage(banner, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
+                    // A soft shine across the top edge.
+                    Positioned(left: 0, right: 0, top: 0, height: h * 0.45, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0)])))),
                     Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.black.withValues(alpha: 0.15), Colors.black.withValues(alpha: 0.55), Colors.black.withValues(alpha: 0.75)], stops: const [0, 0.5, 1])),
                       ),
                     ),
-                    Positioned(left: 0, right: 0, bottom: 0, height: 2, child: ColoredBox(color: riot ? VColors.red : VColors.gold)),
+                    Positioned(left: 0, right: 0, bottom: 0, height: 2.5, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [accent, accent.withValues(alpha: 0.2)])))),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(3, 3, 8, 3),
+                      padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: riot && thumb.isNotEmpty
-                              ? CutClip(cut: 5, child: webImage(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: VIcon(VGlyph.riot, size: 15, color: VColors.red))))
+                        Container(
+                          width: h - 8,
+                          height: h - 8,
+                          decoration: ShapeDecoration(shape: cutShape(cut: 6, side: BorderSide(color: accent.withValues(alpha: 0.9), width: 1.2))),
+                          child: thumb.isNotEmpty
+                              ? CutClip(cut: 6, child: webImage(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: riot ? const VIcon(VGlyph.riot, size: 17, color: VColors.red) : Image.asset('assets/branding/valowish-mark-256.png'))))
                               : riot
-                                  ? const Center(child: VIcon(VGlyph.riot, size: 15, color: VColors.red, active: true))
-                                  : Padding(padding: const EdgeInsets.all(3), child: Image.asset('assets/branding/valowish-mark-256.png', filterQuality: FilterQuality.medium)),
+                                  ? const Center(child: VIcon(VGlyph.riot, size: 17, color: VColors.red, active: true))
+                                  : Padding(padding: const EdgeInsets.all(4), child: Image.asset('assets/branding/valowish-mark-256.png', filterQuality: FilterQuality.medium)),
                         ),
-                        const SizedBox(width: 7),
+                        const SizedBox(width: 9),
                         ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: maxW),
                           child: ClipRect(
@@ -184,8 +217,8 @@ class _ProfileChipState extends State<ProfileChip> {
                                 alignment: Alignment.centerLeft,
                                 child: Text.rich(
                                   TextSpan(children: [
-                                    TextSpan(text: name.toUpperCase(), style: VText.d(16, color: Colors.white, weight: FontWeight.w900).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
-                                    if (tag.isNotEmpty) TextSpan(text: ' #$tag', style: VText.b(11, color: Colors.white70, weight: FontWeight.w700).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
+                                    TextSpan(text: name.toUpperCase(), style: VText.d(narrow ? 17 : 20, color: Colors.white, weight: FontWeight.w900, spacing: 0.5).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
+                                    if (tag.isNotEmpty) TextSpan(text: ' #$tag', style: VText.b(12, color: Colors.white70, weight: FontWeight.w700).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
                                   ]),
                                   maxLines: 1,
                                 ),
@@ -193,8 +226,12 @@ class _ProfileChipState extends State<ProfileChip> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        Icon(count > 1 ? Icons.swap_horiz : Icons.unfold_more, size: 16, color: Colors.white70),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(color: accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(4)),
+                          child: Icon(count > 1 ? Icons.swap_horiz : Icons.unfold_more, size: 16, color: Colors.white),
+                        ),
                       ]),
                     ),
                   ]),
@@ -203,7 +240,7 @@ class _ProfileChipState extends State<ProfileChip> {
             }),
           ),
         ),
-      );
+      ));
     });
   }
 }
@@ -226,10 +263,11 @@ Future<void> showProfileSwitcher(BuildContext context) {
           final signedIn = !riot || acc != null;
           final ident = riot ? Identities.of(s, id) : const Identity('', '', 0);
           final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
+          final vw = riot ? null : valowishLook(s);
           final level = ident.level;
           final region = (acc?.region ?? '${asMap(d.riotProfiles[id])['region'] ?? ''}').toUpperCase();
           final i = title.lastIndexOf('#');
-          return Padding(
+          return SfxTag('switch', child: Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Material(
               color: VColors.panel,
@@ -248,7 +286,9 @@ Future<void> showProfileSwitcher(BuildContext context) {
                 child: SizedBox(
                   height: 58,
                   child: Stack(children: [
-                    if (card != null && card.known && card.hero.isNotEmpty)
+                    if (vw != null && vw.banner.isNotEmpty)
+                      Positioned.fill(child: Opacity(opacity: 0.4, child: webImage(vw.banner, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())))
+                    else if (card != null && card.known && card.hero.isNotEmpty)
                       Positioned.fill(child: Opacity(opacity: 0.35, child: webImage(card.hero, fit: BoxFit.cover))),
                     Positioned.fill(
                       child: DecoratedBox(
@@ -262,7 +302,9 @@ Future<void> showProfileSwitcher(BuildContext context) {
                           width: 44,
                           height: 44,
                           child: !riot
-                              ? Padding(padding: const EdgeInsets.all(6), child: Image.asset('assets/branding/valowish-mark-256.png', filterQuality: FilterQuality.medium))
+                              ? (vw != null && vw.thumb.isNotEmpty
+                                  ? CutClip(cut: 6, child: webImage(vw.thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset('assets/branding/valowish-mark-256.png')))
+                                  : Padding(padding: const EdgeInsets.all(6), child: Image.asset('assets/branding/valowish-mark-256.png', filterQuality: FilterQuality.medium)))
                               : card != null && card.known && card.small.isNotEmpty
                                   ? CutClip(cut: 6, child: webImage(card.small, fit: BoxFit.cover))
                                   : Center(child: VIcon(VGlyph.riot, size: 22, color: VColors.muted)),
@@ -294,7 +336,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                 ),
               ),
             ),
-          );
+          ));
         }
 
         return Padding(

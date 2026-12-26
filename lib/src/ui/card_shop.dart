@@ -36,6 +36,7 @@ import 'theme.dart';
 import 'wishcoin.dart';
 import 'widgets.dart';
 import 'streak_alert_switches.dart';
+import 'ui_sfx.dart';
 import 'market_more.dart' show CardValueLine;
 
 void ensureCardData(AppScope s) {
@@ -2134,7 +2135,9 @@ class _ShopTabs extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SfxTag('tab', child: _build(context));
+
+  Widget _build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     final wide = w >= 1000;
     Widget tile((String, String, IconData, Color, bool) t) {

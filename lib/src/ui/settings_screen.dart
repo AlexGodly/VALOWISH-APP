@@ -39,6 +39,7 @@ import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
 import 'streak_alert_switches.dart';
+import 'ui_sfx.dart';
 
 /// 18.0.1: Settings search jumps to a section: opens it and scrolls to it.
 class SettingsJump {
@@ -417,6 +418,29 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         ]),
                     ]));
                   }),
+              ]),
+              // 27.0: every sound, each with its own switch.
+              SettingsSection(id: 'sounds', title: 'SOUNDS', icon: Icons.volume_up_outlined, initiallyOpen: false, children: [
+                ListenableBuilder(
+                  listenable: StorePrefs.instance,
+                  builder: (context, _) => Panel(
+                    child: Column(children: [
+                      for (final k in UiSfx.kinds)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: StorePrefs.instance.on(k.$1),
+                          onChanged: (v) => StorePrefs.instance.put(k.$1, v),
+                          title: Text(k.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(k.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, true); } }, icon: const Icon(Icons.volume_up, size: 18), label: const Text('ALL ON')),
+                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, false); } }, icon: const Icon(Icons.volume_off, size: 18), label: const Text('ALL OFF')),
+                      ]),
+                    ]),
+                  ),
+                ),
               ]),
               SettingsSection(id: 'notifications', title: 'NOTIFICATIONS AND STORE ALERTS', icon: Icons.notifications_outlined, initiallyOpen: false, children: [
                   const SocialNotifySettings(),

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'src/ui/ui_sfx.dart';
 import 'src/platform/background_service.dart';
 import 'src/platform/discord_rpc.dart';
 import 'src/platform/discord_handoff.dart';
@@ -107,6 +108,7 @@ Future<void> main() async {
   final launch = StorePrefs.instance.get<String>('launch.loading');
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
   if (launch == 'instant') _bootMs = 0;
+  if (launch != 'instant') unawaited(SplashMusic.start());
   runApp(launch == 'instant' ? const _Blank() : const SplashApp());
   void step(double v, String what) => _boot.value = (v, what);
   CrashLog.instance.install();
@@ -200,6 +202,7 @@ Future<void> main() async {
   }
   // 24.0: the list of card games (saved copy first, then the website's).
   TcgBook.instance.loadIndexOnce();
+  unawaited(SplashMusic.stop());
   runApp(ValowishApp(data: data, catalog: catalog, cloud: cloud, cloudAvailable: cloudAvailable, riot: riot, updater: updater, content: content));
   updater.startup();
   MediaCache.instance.refreshStats();
@@ -624,7 +627,7 @@ class ValowishApp extends StatelessWidget {
         scrollBehavior: const MaterialScrollBehavior().copyWith(dragDevices: PointerDeviceKind.values.toSet()),
         // Settings → Interface → GUI scale, like Minecraft's.
         builder: (context, child) {
-          final c = UiScale(child: child ?? const SizedBox());
+          final c = ClickSounds(child: UiScale(child: child ?? const SizedBox()));
           // 16.0 potato mode: no decorative animations.
           return mode == 'potato' ? MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: c) : c;
         },

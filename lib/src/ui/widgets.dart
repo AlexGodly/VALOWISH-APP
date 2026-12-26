@@ -15,6 +15,7 @@ import '../platform/updater.dart';
 import '../riot/riot_accounts.dart';
 import '../engine/engine.dart' show fmt;
 import 'theme.dart';
+import 'ui_sfx.dart';
 import 'net_image.dart';
 
 /// Gives every screen the app's data, catalog and cloud sync. Any widget that
@@ -568,7 +569,7 @@ class CutTabs extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => SfxTag('tab', child: Container(
         padding: const EdgeInsets.all(3),
         decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line))),
         child: Row(children: [
@@ -604,7 +605,7 @@ class CutTabs extends StatelessWidget {
               ),
             ),
         ]),
-      );
+      ));
 }
 
 /// VALORANT-style filter chip with cut corners.
