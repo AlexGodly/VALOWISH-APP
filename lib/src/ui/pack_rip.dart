@@ -1318,7 +1318,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                         child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
                           // Sparks around the card, then the energy on it (the
                           // effect's card is cut to match ours, glow included).
-                          SizedBox(width: cw * 2, height: cw * 2, child: OverflowBox(maxWidth: cw * 2, maxHeight: cw * 2, child: FxImage(PackFx.sparks, key: ValueKey('sp$_fxKey'), fit: BoxFit.contain))),
+                          // 27.2.2: the sparks move with the card too.
+                          Transform.translate(offset: drag, child: SizedBox(width: cw * 2, height: cw * 2, child: OverflowBox(maxWidth: cw * 2, maxHeight: cw * 2, child: FxImage(PackFx.sparks, key: ValueKey('sp$_fxKey'), fit: BoxFit.contain)))),
                           Transform.translate(
                             offset: drag,
                             child: Transform(
