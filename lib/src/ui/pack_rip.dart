@@ -2001,3 +2001,135 @@ class SpinTab extends StatelessWidget {
         ]);
       });
 }
+
+// ---------------------------------------------------------------- 3D viewer
+
+/// 25.0: any card as a real card, like a pulled one: drag to turn it all the
+/// way round in 3D (the back shows when it faces away), tap to flip it over.
+/// Used from the card page (Store, Night Market, Vault, Bundles, Collection).
+Future<void> showCard3D(BuildContext context, Item it, PackRarity r) => showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.88),
+      builder: (c) => _Card3D(item: it, rarity: r),
+    );
+
+class _Card3D extends StatefulWidget {
+  const _Card3D({required this.item, required this.rarity});
+  final Item item;
+  final PackRarity rarity;
+  @override
+  State<_Card3D> createState() => _Card3DState();
+}
+
+class _Card3DState extends State<_Card3D> with SingleTickerProviderStateMixin {
+  double ry = 0, rx = 0, _fromY = 0, _toY = 0, _fromX = 0;
+  late final AnimationController settle = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))
+    ..addListener(() {
+      final t = Curves.easeOutBack.transform(settle.value);
+      setState(() {
+        ry = _fromY + (_toY - _fromY) * t;
+        rx = _fromX * (1 - t);
+      });
+    });
+
+  @override
+  void dispose() {
+    settle.dispose();
+    super.dispose();
+  }
+
+  void _snap([double extra = 0]) {
+    _fromY = ry;
+    _fromX = rx;
+    _toY = ((ry + extra) / math.pi).roundToDouble() * math.pi;
+    settle.forward(from: 0);
+  }
+
+  void _flip() {
+    sfxPlay('card_flip', volume: 0.6);
+    HapticFeedback.selectionClick();
+    _fromY = ry;
+    _fromX = rx;
+    _toY = (ry / math.pi).roundToDouble() * math.pi + math.pi;
+    settle.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final w = math.min(340.0, math.min(size.width * 0.7, (size.height - 220) / 1.4));
+    final r = widget.rarity;
+    final facing = math.cos(ry) * math.cos(rx) >= 0;
+    final glow = r.level >= 2 ? _c(r.color) : null;
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      child: Material(
+        color: Colors.transparent,
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(widget.item.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(24, color: Colors.white, weight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            _RarityChip(r),
+            const SizedBox(height: 18),
+            GestureDetector(
+              onTap: _flip,
+              onPanStart: (_) => settle.stop(),
+              onPanUpdate: (d) => setState(() {
+                ry += d.delta.dx / w * math.pi;
+                rx = (rx - d.delta.dy / w * 1.2).clamp(-0.6, 0.6);
+              }),
+              onPanEnd: (d) => _snap(d.velocity.pixelsPerSecond.dx / 2400),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateX(rx)
+                    ..rotateY(ry),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    if (glow != null && facing)
+                      Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.7), blurRadius: 40, spreadRadius: 6)]))),
+                    facing
+                        ? PackCardFace(item: widget.item, rarity: r, width: w)
+                        : Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: PackCardBack(width: w)),
+                    // A holo sheen that moves as the card turns.
+                    if (facing)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Opacity(
+                            opacity: (math.sin(ry).abs() * 0.6 + rx.abs() * 0.5).clamp(0.0, 0.55),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(w * 0.06),
+                                gradient: LinearGradient(
+                                  begin: Alignment(-1 - math.sin(ry), -1 - rx),
+                                  end: Alignment(1 - math.sin(ry), 1 - rx),
+                                  colors: const [Color(0x00FFFFFF), Color(0x66FF6EC7), Color(0x6677E3FF), Color(0x66FFF27A), Color(0x00FFFFFF)],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Wrap(spacing: 10, children: [
+              FilledButton.icon(onPressed: _flip, icon: const Icon(Icons.flip, size: 18), label: const Text('FLIP')),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('CLOSE'),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            const Text('Drag to turn the card in 3D · tap it to flip', style: TextStyle(color: Colors.white54, fontSize: 12)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
