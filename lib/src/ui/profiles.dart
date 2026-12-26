@@ -336,7 +336,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                 ),
               ),
             ),
-          );
+          ));
         }
 
         return Padding(
