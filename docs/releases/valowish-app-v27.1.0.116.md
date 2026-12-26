@@ -23,3 +23,4 @@
 - Sounds no longer start late: each opening loads its sounds ahead, and click sounds are ready from the start.
 - **Crates**: the crate shakes while its sound builds and the lid bursts open right on the hit (a long build-up for epic crates). Each item lifts, shakes and glows in its rarity colour while its reveal sound builds, then flips exactly on the hit with a flash.
 - **Singles**: spins last a little longer, a tick plays as each card passes the line, and the pointer sits exactly on the line.
+- **Jackpot**: a tick plays on every hop of the highlight, so the sound matches the movement with no delay.

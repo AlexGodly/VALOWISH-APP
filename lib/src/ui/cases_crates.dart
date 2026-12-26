@@ -1078,6 +1078,7 @@ class _JackpotScreenState extends State<JackpotScreen> {
   void initState() {
     super.initState();
     PackSfx.instance.preload(PackSfx.kSingle);
+    PackSfx.instance.preloadTicks();
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
@@ -1093,13 +1094,13 @@ class _JackpotScreenState extends State<JackpotScreen> {
       final target = p.cards.indexOf(pull.first);
       if (!skip) {
         final steps = 24 + r.nextInt(10);
-        // 25.0: the moving sound runs for the whole spin, stretched to fit it.
-        PackSfx.instance.spin(Duration(milliseconds: steps * 125));
         for (var i = 0; i < steps && !skip; i++) {
           var next = r.nextInt(p.cards.length);
           if (next == cur) next = (next + 1) % p.cards.length;
           if (!mounted) return;
           setState(() => cur = next);
+          // 27.1: a tick on every hop, so the sound always matches.
+          PackSfx.instance.tick(volume: 0.5);
           final t = i / steps;
           await Future.delayed(Duration(milliseconds: (45 + 320 * t * t * t).round()));
         }
