@@ -143,7 +143,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
                   child: Text(word, style: VText.d(w * 0.16, color: Colors.white, weight: FontWeight.w900, height: 0.92).copyWith(shadows: [Shadow(color: _c(main), blurRadius: 0, offset: Offset(w * 0.012, w * 0.012)), const Shadow(color: Colors.black, blurRadius: 8)])),
                 ),
               SizedBox(height: h * 0.008),
-              Text(p.game.isEmpty ? 'VALORANT COLLECTION' : p.game == 'all' ? 'ALL CARDS · VALORANT + CARD GAMES' : (tcgGame(p.game)?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(w * 0.04, color: _c(accent))),
+              Text(p.game.isEmpty ? 'VALORANT COLLECTION' : p.game == 'all' ? 'ALL CARDS · VALORANT + CARD GAMES' : p.game == 'games' ? 'CARD GAMES · NO VALORANT' : (tcgGame(p.game)?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(w * 0.04, color: _c(accent))),
             ]),
           ),
           // Card count badge.
@@ -563,8 +563,8 @@ class MonthlyPacksTab extends StatelessWidget {
                   Text('${singles ? 'SINGLES' : 'PACKS'} · ${months[now.month - 1].toUpperCase()} ${now.year}', style: VText.d(w < 500 ? 20 : 26, weight: FontWeight.w900)),
                   Text(
                     singles
-                        ? '14 singles this month, 4 of them All cards. Each pull lands 1 card from its 40, and the top cards are very rare.'
-                        : '14 packs this month, 4 of them All cards, 100 cards in each. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
+                        ? '18 singles this month: 10 regular, 4 All cards and 4 Card games. Each pull lands 1 card from its 40, and the top cards are very rare.'
+                        : '18 packs this month: 10 regular, 4 All cards and 4 Card games, 100 cards in each. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
                     style: VText.b(12, color: VColors.muted),
                   ),
                 ])),
@@ -588,8 +588,8 @@ class MonthlyPacksTab extends StatelessWidget {
                 childAspectRatio: singles ? 0.6 : 0.56,
                 children: [for (final p in packs) _PackTile(pack: p, affordable: book.coins >= p.price)],
               ),
-            if (packs.isNotEmpty && packs.length < 14)
-              Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${14 - packs.length} ${singles ? 'singles' : 'packs'} with card-game cards are still downloading them.', size: 11)),
+            if (packs.isNotEmpty && packs.length < 18)
+              Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${18 - packs.length} ${singles ? 'singles' : 'packs'} with card-game cards are still downloading them.', size: 11)),
           ]);
         }),
       );
@@ -609,7 +609,7 @@ class _PackTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Column(children: [
-              Text(pack.game == 'all' ? 'ALL CARDS' : pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8, color: pack.game == 'all' ? VColors.gold : VColors.muted)),
+              Text(pack.game == 'all' ? 'ALL CARDS' : pack.game == 'games' ? 'CARD GAMES' : pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8, color: pack.game == 'all' ? VColors.gold : pack.game == 'games' ? const Color(0xFF4FB8E8) : VColors.muted)),
               Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
               const SizedBox(height: 6),
               Expanded(
