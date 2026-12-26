@@ -79,6 +79,10 @@ bool valowishOnly(AppScope s) => s.riot.accounts.isEmpty;
 /// Whether the active profile is a Riot profile signed in on this device.
 bool riotLive(AppScope s) => s.data.isRiotProfile && s.riot.active?.puuid == s.data.profileId;
 
+/// 27.1.1: the name the VALOWISH profile shows: your display name, else
+/// @username, else VALOWISH when you're not logged in.
+String valowishName(AppScope s) => s.cloud.displayName.isNotEmpty ? s.cloud.displayName : (s.cloud.username.isNotEmpty ? '@${s.cloud.username}' : 'VALOWISH');
+
 /// 27.0: the VALOWISH profile's look: your VALOWISH picture (the one you pick
 /// in the VALOWISH tab) and a background: that picture's banner for a player
 /// card, otherwise your collector background, otherwise the picture itself.
@@ -137,7 +141,8 @@ class _ProfileChipState extends State<ProfileChip> {
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final riot = s.data.isRiotProfile;
-      final full = s.data.profileName;
+      // 27.1.1: the VALOWISH profile shows your name, not "VALOWISH".
+      final full = riot ? s.data.profileName : valowishName(s);
       final i = full.lastIndexOf('#');
       final name = i < 0 ? full : full.substring(0, i);
       final tag = i < 0 ? '' : full.substring(i + 1);
@@ -202,7 +207,8 @@ class _ProfileChipState extends State<ProfileChip> {
                                   : Padding(padding: const EdgeInsets.all(4), child: Image.asset('assets/branding/valowish-mark-256.png', filterQuality: FilterQuality.medium)),
                         ),
                         const SizedBox(width: 9),
-                        ConstrainedBox(
+                        Flexible(
+                          child: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: maxW),
                           child: ClipRect(
                             child: AnimatedSwitcher(
@@ -225,6 +231,7 @@ class _ProfileChipState extends State<ProfileChip> {
                               ),
                             ),
                           ),
+                        ),
                         ),
                         const SizedBox(width: 6),
                         Container(
@@ -347,7 +354,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
             Flexible(
               child: ListView(shrinkWrap: true, children: [
                 // 9.0: only when switched on in Settings, when you're on it, or with no Riot profile.
-                if (showValowishProfile(s)) row('', 'VALOWISH', 'YOUR OWN LISTS', riot: false),
+                if (showValowishProfile(s)) row('', valowishName(s), 'VALOWISH · YOUR OWN LISTS', riot: false),
                 for (final e in profiles)
                   row(e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}',
                       s.riot.accounts.any((a) => a.puuid == e.key) ? 'RIOT · LOCKER FOLLOWS YOUR ACCOUNT' : 'RIOT · NOT SIGNED IN ON THIS DEVICE',
