@@ -8,3 +8,8 @@
 ## Wheel and Reel
 - Spins last a little longer: the wheel 7 seconds, the reel about 8.
 - The spinning sound now matches the movement exactly: a reel tick (from the case reel sound) plays as each tile or wheel segment passes the pointer, so it slows down with the spin.
+
+## Last card effects
+- The reveal effects are sharper: full-quality effects blended onto the screen like light, instead of a blurry layer on top.
+- The charging energy now sits exactly on the card and turns with it as you flip it.
+- The burst and the lightning flash play behind the card (and behind the cards in singles), so the card you pulled stays clear.
