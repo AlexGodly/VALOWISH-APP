@@ -358,8 +358,9 @@ List<MonthlyPack> spinCollections(AppData d, Catalog c, {String? week}) {
       name: kSpinNames[names[i]],
       cards: [for (final it in picked) it.id],
       tiers: tiers,
-      weights: [for (final t in tiers) math.pow(1.9, t - 1).toDouble()],
-      price: ((best * 0.35 + avg * 0.8) / 100).round().clamp(10, 200) * 100,
+      // Spins are cheap, so rare cards only show up once in a while.
+      weights: [for (final t in tiers) math.pow(2.4, t - 1).toDouble()],
+      price: ((best * 0.2 + avg * 0.6) / 100).round().clamp(8, 150) * 100,
       palette: _palettes[cols[i % cols.length]],
       game: '',
     ));

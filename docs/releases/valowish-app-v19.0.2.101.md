@@ -2,7 +2,7 @@
 
 ## Spin
 - Spin is all new: 6 collections of 50 cards, new every Monday, each with its own wrapper, name and colours.
-- Each collection has 1 top card, then 2 a tier lower, then 3 and so on, and the rest are random. The top cards are very hard to hit, and every card shows its exact chance.
+- Each collection has 1 top card, then 2 a tier lower, then 3 and so on, and the rest are random. Spins are cheaper than Packs and Singles, so rare cards only turn up once in a while. Every card shows its exact chance.
 - Spinning is a premium reel: the cards race past a gold line with a tick for every card, slow down and land, and your card pops out glowing in its rarity colour while the rest fade. Spin 1, or 5 for the price of 3, try a free Demo spin, or tap the bolt to land sooner.
 - Pulled cards tilt and shine when you drag them, like Packs and Singles.
 
