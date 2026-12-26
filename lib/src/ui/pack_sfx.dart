@@ -84,6 +84,28 @@ class PackSfx {
         _ => play('win-huge', 0.58),
       };
 
+  /// 27.1: one reel tick (cut from the case reel sound), played as each tile
+  /// or wheel segment passes the pointer, so the sound always matches the
+  /// movement. Three players, so fast ticks overlap.
+  final List<AudioPlayer> _ticks = [];
+  int _tickN = 0;
+  DateTime _tickAt = DateTime(2000);
+  void tick({double volume = 0.45}) {
+    if (!_on) return;
+    final now = DateTime.now();
+    if (now.difference(_tickAt).inMilliseconds < 28) return;
+    _tickAt = now;
+    try {
+      if (_ticks.isEmpty) {
+        for (var i = 0; i < 3; i++) {
+          _ticks.add(AudioPlayer()..setPlayerMode(PlayerMode.lowLatency)..setReleaseMode(ReleaseMode.stop));
+        }
+      }
+      final p = _ticks[_tickN++ % _ticks.length];
+      p.stop().then((_) => p.setVolume(volume)).then((_) => p.play(AssetSource('sounds/packs/reel-tick.mp3')));
+    } catch (_) {}
+  }
+
   // ---------------------------------------------------------------- cases and crates
 
   /// A case reveal by rarity: rare, mythical, legendary, then the knife-and-
