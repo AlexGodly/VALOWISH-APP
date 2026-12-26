@@ -18,7 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../platform/background_service.dart';
 import '../platform/chat_watch.dart';
 import '../platform/discord_rpc.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../data/store_prefs.dart';
 import '../platform/notifications.dart';
@@ -45,6 +44,7 @@ import 'shell_tabs.dart';
 import 'minigames_screen.dart' show MinigamesScreen;
 import 'store_tabs.dart';
 import 'theme.dart';
+import 'update_dialog.dart' show showUpdateWindow;
 import 'welcome_screen.dart';
 import 'widgets.dart';
 
@@ -582,53 +582,4 @@ Future<void> showUpdatePopup(BuildContext context) async {
   }
 }
 
-Future<void> _updateDialog(BuildContext context, Updater u, bool android) {
-  return showDialog<void>(
-    context: context,
-    builder: (c) => ListenableBuilder(
-      listenable: u,
-      builder: (c, _) => AlertDialog(
-        title: Text('UPDATE AVAILABLE', style: VText.d(24, weight: FontWeight.w900)),
-        content: SizedBox(
-          width: 460,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(u.latestName.toUpperCase(), style: VText.d(18, color: VColors.red, weight: FontWeight.w800)),
-            Text('You have $kAppVersionLabel', style: VText.m(10)),
-            const SizedBox(height: 10),
-            if (u.notes.trim().isNotEmpty)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 260),
-                child: SingleChildScrollView(child: Text(u.notes.replaceAll(RegExp(r'[#*`]'), '').trim(), style: VText.b(12, color: VColors.muted))),
-              ),
-            if (u.progress != null) ...[
-              const SizedBox(height: 12),
-              LinearProgressIndicator(value: u.progress! / 100, minHeight: 6, color: VColors.red),
-              const SizedBox(height: 4),
-              Text('Downloading… ${u.progress}%', style: VText.m(10)),
-            ],
-            if (u.installError.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(u.installError, style: VText.b(12, color: VColors.red)),
-            ],
-            const SizedBox(height: 10),
-            Text('This shows again until you update. Turn it off or change how often VALOWISH checks in Settings → Updates.', style: VText.b(11, color: VColors.dim)),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('LATER')),
-          FilledButton(
-            onPressed: u.progress != null ? null : () {
-              if (android && u.asset.isNotEmpty) {
-                u.installAndroid();
-              } else {
-                launchUrl(Uri.parse(u.asset.isNotEmpty ? u.asset : u.url), mode: LaunchMode.externalApplication);
-                Navigator.pop(c);
-              }
-            },
-            child: Text(android && u.asset.isNotEmpty ? 'UPDATE NOW' : 'DOWNLOAD'),
-          ),
-        ],
-      ),
-    ),
-  );
-}
+Future<void> _updateDialog(BuildContext context, Updater u, bool android) => showUpdateWindow(context, u, android);
