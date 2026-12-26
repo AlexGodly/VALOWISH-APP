@@ -455,29 +455,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
           ],
         ),
         body: Column(children: [
-          SizedBox(
-            height: 48,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), children: [
-              for (final (k, l, i) in const [
-                ('store', 'Store', Icons.storefront_outlined),
-                ('night', 'Night Market', Icons.nightlight_outlined),
-                ('market', 'Player Market', Icons.groups_outlined),
-                ('vault', 'Vault & Bundles', Icons.diamond_outlined),
-                // 19.0: monthly Packs and Singles; the old packs are Limited
-                // packs and packages are Spin.
-                ('rip', 'Packs', Icons.inventory_2),
-                ('singles', 'Singles', Icons.style),
-                ('packs', 'Limited packs', Icons.inventory_2_outlined),
-                ('packages', 'Spin', Icons.redeem),
-                ('collection', 'Collection', Icons.collections_bookmark_outlined),
-                ('earn', 'Earn WishCoins', Icons.savings_outlined),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(avatar: Icon(i, size: 16), label: Text(l), selected: tab == k, onSelected: (_) => setState(() => tab = k)),
-                ),
-            ]),
-          ),
+          // 19.0: the shop's tabs as icon tiles, each in its own colour.
+          _ShopTabs(value: tab, onChanged: (k) => setState(() => tab = k)),
           Expanded(
             child: switch (tab) {
               'night' => _NightTab(book: book),
@@ -989,71 +968,6 @@ class _NightTab extends StatelessWidget {
 
 // ---------------------------------------------------------------- packs
 
-/// 17.0: gambling with WishCoins. A coin flip (45% to double it) and a dice
-/// roll (pick a number: 1 in 6 to win 5×). The house keeps a small edge.
-class _GambleBox extends StatefulWidget {
-  const _GambleBox();
-  @override
-  State<_GambleBox> createState() => _GambleBoxState();
-}
-
-class _GambleBoxState extends State<_GambleBox> {
-  final ctl = TextEditingController(text: '500');
-  final r = math.Random();
-  int pick = 6;
-  String last = '';
-
-  int get bet => int.tryParse(ctl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-
-  void _play(String game) {
-    final s = AppScope.of(context);
-    final st = MiniStats(s.data);
-    final b = bet;
-    if (b < 50) {
-      toast(context, 'Bet at least 50 WishCoins.');
-      return;
-    }
-    if (!st.transfer(-b, game == 'flip' ? 'Coin flip bet' : 'Dice roll bet')) {
-      toast(context, 'You have ${coins(st.coins)}.');
-      return;
-    }
-    if (game == 'flip') {
-      final won = r.nextDouble() < 0.45;
-      if (won) st.transfer(b * 2, 'Coin flip win');
-      RevealSfx.instance.play(won ? 'reveal_burst_3' : 'reveal_tap');
-      setState(() => last = won ? 'Heads! You won ${coins(b * 2)}' : 'Tails. You lost ${coins(b)}');
-    } else {
-      final roll = r.nextInt(6) + 1;
-      final won = roll == pick;
-      if (won) st.transfer(b * 5, 'Dice roll win');
-      RevealSfx.instance.play(won ? 'reveal_burst_5' : 'reveal_tap');
-      setState(() => last = won ? 'Rolled $roll! You won ${coins(b * 5)}' : 'Rolled $roll. You lost ${coins(b)}');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Panel(
-        accent: VColors.amber,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const Icon(Icons.casino_outlined, color: VColors.amber),
-            const SizedBox(width: 8),
-            Expanded(child: Text('GAMBLE', style: VText.d(20, weight: FontWeight.w900))),
-            SizedBox(width: 140, child: TextField(controller: ctl, keyboardType: TextInputType.number, decoration: const InputDecoration(isDense: true, labelText: 'Bet', prefixIcon: Icon(Icons.toll, size: 18)))),
-          ]),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            FilledButton.icon(onPressed: () => _play('flip'), icon: const Icon(Icons.monetization_on_outlined, size: 18), label: const Text('COIN FLIP · 45% TO DOUBLE')),
-            DropdownButton<int>(value: pick, onChanged: (v) => setState(() => pick = v!), items: [for (var i = 1; i <= 6; i++) DropdownMenuItem(value: i, child: Text('Number $i'))]),
-            FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.violet), onPressed: () => _play('dice'), icon: const Icon(Icons.casino, size: 18), label: const Text('ROLL · 1 IN 6 FOR 5×')),
-          ]),
-          if (last.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(last, style: VText.b(13, weight: FontWeight.w800, color: last.contains('won') ? VColors.green : VColors.red))),
-          const SizedBox(height: 4),
-          const Muted('Just for fun: WishCoins have no real value.', size: 10),
-        ]),
-      );
-}
-
 class _PacksTab extends StatelessWidget {
   const _PacksTab({required this.book});
   final CardBook book;
@@ -1062,8 +976,6 @@ class _PacksTab extends StatelessWidget {
     final s = AppScope.of(context);
     final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
     return ListView(padding: pagePad(context), children: [
-      const _GambleBox(),
-      const SizedBox(height: 16),
       Text('LIMITED PACKS', style: VText.d(24, weight: FontWeight.w900)),
       Muted('Each Limited pack opens $kLimitedOpensPerMonth times a month. Packs can hold cards you already have: sell the duplicates for WishCoins in Collection.', size: 12),
       const SizedBox(height: 10),
@@ -2262,4 +2174,76 @@ class _PlayStreakPanel extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _ShopTabs extends StatelessWidget {
+  const _ShopTabs({required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  static const tabs = [
+    ('store', 'Store', Icons.storefront_outlined, VColors.red, false),
+    ('night', 'Night Market', Icons.nightlight_outlined, VColors.violet, false),
+    ('rip', 'Packs', Icons.inventory_2, VColors.red, true),
+    ('singles', 'Singles', Icons.style, VColors.gold, true),
+    ('market', 'Player Market', Icons.groups_outlined, Color(0xFF4FB8E8), false),
+    ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold, false),
+    ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
+    ('packages', 'Spin', Icons.redeem, VColors.violet, false),
+    ('collection', 'Collection', Icons.collections_bookmark_outlined, VColors.green, false),
+    ('earn', 'Earn WishCoins', Icons.savings_outlined, VColors.amber, false),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final wide = w >= 1000;
+    Widget tile((String, String, IconData, Color, bool) t) {
+      final on = value == t.$1;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8, bottom: 8),
+        child: Material(
+          color: on ? t.$4 : VColors.panel,
+          shape: cutShape(cut: 8, side: BorderSide(color: on ? t.$4 : t.$4.withValues(alpha: 0.35))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onChanged(t.$1),
+            child: Container(
+              width: wide ? null : 92,
+              padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 6, vertical: wide ? 10 : 8),
+              decoration: on ? null : BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [t.$4.withValues(alpha: 0.14), Colors.transparent])),
+              child: wide
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(t.$3, size: 18, color: on ? Colors.white : t.$4),
+                      const SizedBox(width: 8),
+                      Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w900, color: on ? Colors.white : VColors.text)),
+                      if (t.$5) ...[const SizedBox(width: 6), _newTag(on)],
+                    ])
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      Stack(clipBehavior: Clip.none, children: [
+                        Icon(t.$3, size: 22, color: on ? Colors.white : t.$4),
+                        if (t.$5) Positioned(right: -26, top: -4, child: _newTag(on)),
+                      ]),
+                      const SizedBox(height: 4),
+                      Text(t.$2.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(11, weight: FontWeight.w900, color: on ? Colors.white : VColors.text)),
+                    ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 2),
+      child: wide
+          ? Wrap(children: [for (final t in tabs) tile(t)])
+          : SizedBox(height: 74, child: ListView(scrollDirection: Axis.horizontal, children: [for (final t in tabs) tile(t)])),
+    );
+  }
+
+  Widget _newTag(bool on) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(color: on ? Colors.white : VColors.green, borderRadius: BorderRadius.circular(3)),
+        child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: on ? VColors.red : Colors.black)),
+      );
 }

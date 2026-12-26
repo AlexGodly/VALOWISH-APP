@@ -89,7 +89,8 @@ class MonthlyPack {
   final int price;
   final (int, int, int) palette;
 
-  /// '' for VALORANT, otherwise the card game's id.
+  /// '' for VALORANT, 'all' for All cards, 'games' for card games only,
+  /// otherwise the card game's id.
   final String game;
 
   int get cardsPerOpen => single ? 1 : 10;
@@ -136,19 +137,66 @@ class MonthlyPack {
 List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) {
   final m = month ?? monthKey();
   final val = <Item>[
-    for (final k in ['skins', ...kAccessoryKinds])
+    // Player titles aren't in Packs or Singles.
+    for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
       for (final it in c.kind(k))
         if (collectible(it)) it,
   ]..sort((a, b) => a.id.compareTo(b.id));
   if (val.length < 200) return const [];
   final out = <MonthlyPack>[];
-  for (var i = 0; i < 10; i++) {
+  // Names and colours are dealt from shuffled lists, so no two of the month's
+  // packs share a word or a colour.
+  List<int> deal(int n, String salt) {
+    final l = List<int>.generate(n, (k) => k);
+    final r = math.Random(stableHash('$m:$salt:${singles ? 's' : 'p'}'));
+    for (var k = n - 1; k > 0; k--) {
+      final j = r.nextInt(k + 1);
+      final t = l[k];
+      l[k] = l[j];
+      l[j] = t;
+    }
+    return l;
+  }
+
+  final n1 = deal(_first.length, 'n1'), n2 = deal(_second.length, 'n2'), cols = deal(_palettes.length, 'col');
+  // 10 regular, 4 All cards (VALORANT mixed with card games) and 4 Card
+  // games (card games only, no VALORANT).
+  for (var i = 0; i < 18; i++) {
     final seed = stableHash('$m:${singles ? 's' : 'p'}:$i');
     final r = math.Random(seed);
     // Packs 9 and 10 (and singles 9 and 10) come from a card game.
     var game = '';
     var pool = val;
-    if (i >= 8) {
+    if (i >= 14) {
+      // Card games only: three card games picked for the month.
+      final ids = <String>[];
+      for (var k = 0; ids.length < 3 && k < 40; k++) {
+        final g = kTcgGames[stableHash('$m:only$k:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
+        if (!ids.contains(g)) ids.add(g);
+      }
+      final games = [for (final g in ids) TcgBook.instance.games[g]];
+      if (games.any((g) => g == null)) {
+        for (final g in ids) {
+          TcgBook.instance.ensure(g);
+        }
+        continue;
+      }
+      game = 'games';
+      pool = [for (final g in games) ...g!.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+    } else if (i >= 10) {
+      // All cards: VALORANT plus two card games picked for the month.
+      final g1 = kTcgGames[stableHash('$m:mix1:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
+      var g2 = kTcgGames[stableHash('$m:mix2:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
+      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
+      if (a == null || b == null) {
+        TcgBook.instance.ensure(g1);
+        TcgBook.instance.ensure(g2);
+        continue;
+      }
+      game = 'all';
+      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+    } else if (i >= 8) {
       game = kTcgGames[stableHash('$m:game:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
       final g = TcgBook.instance.games[game];
       if (g == null) {
@@ -201,12 +249,12 @@ List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, Str
       month: m,
       index: i,
       single: singles,
-      name: '${_first[stableHash('$m:n1:${singles ? 's' : 'p'}:$i') % _first.length]} ${_second[stableHash('$m:n2:${singles ? 's' : 'p'}:$i') % _second.length]}',
+      name: '${_first[n1[i]]} ${_second[n2[i]]}',
       cards: [for (final it in picked) it.id],
       tiers: tiers,
       weights: weights,
       price: price,
-      palette: _palettes[stableHash('$m:col:${singles ? 's' : 'p'}:$i') % _palettes.length],
+      palette: _palettes[cols[i % cols.length]],
       game: game,
     ));
   }

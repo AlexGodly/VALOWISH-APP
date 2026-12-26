@@ -189,12 +189,13 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                         // 18.0.2: the owner's collector profile.
                         if ('${_vwBadges?['collector'] ?? ''}'.isNotEmpty)
                           Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: VColors.gold, side: const BorderSide(color: VColors.gold)),
+                            padding: const EdgeInsets.only(top: 4),
+                            child: IconButton.outlined(
+                              tooltip: 'Collector profile',
+                              visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(foregroundColor: VColors.gold, side: const BorderSide(color: VColors.gold)),
                               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${_vwBadges!['collector']}'))),
-                              icon: const Icon(Icons.style_outlined, size: 16),
-                              label: const Text('COLLECTOR PROFILE'),
+                              icon: const Icon(Icons.style_outlined, size: 18),
                             ),
                           ),
                       ]),

@@ -143,7 +143,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
                   child: Text(word, style: VText.d(w * 0.16, color: Colors.white, weight: FontWeight.w900, height: 0.92).copyWith(shadows: [Shadow(color: _c(main), blurRadius: 0, offset: Offset(w * 0.012, w * 0.012)), const Shadow(color: Colors.black, blurRadius: 8)])),
                 ),
               SizedBox(height: h * 0.008),
-              Text(p.game.isEmpty ? 'VALORANT COLLECTION' : (tcgGame(p.game)?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(w * 0.04, color: _c(accent))),
+              Text(p.game.isEmpty ? 'VALORANT COLLECTION' : p.game == 'all' ? 'ALL CARDS · VALORANT + CARD GAMES' : p.game == 'games' ? 'CARD GAMES · NO VALORANT' : (tcgGame(p.game)?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(w * 0.04, color: _c(accent))),
             ]),
           ),
           // Card count badge.
@@ -264,6 +264,7 @@ class PackCardBack extends StatelessWidget {
         border: Border.all(color: VColors.red, width: width * 0.025),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 6))],
       ),
+      clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
         CustomPaint(painter: _RaysPainter(VColors.red.withValues(alpha: 0.12), 14)),
         Center(child: Image.asset('assets/branding/valowish-mark-256.png', width: width * 0.45)),
@@ -562,8 +563,8 @@ class MonthlyPacksTab extends StatelessWidget {
                   Text('${singles ? 'SINGLES' : 'PACKS'} · ${months[now.month - 1].toUpperCase()} ${now.year}', style: VText.d(w < 500 ? 20 : 26, weight: FontWeight.w900)),
                   Text(
                     singles
-                        ? '10 singles this month. Each pull lands 1 card from its 40, and the top cards are very rare.'
-                        : '10 packs this month, 100 cards in each. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
+                        ? '18 singles this month: 10 regular, 4 All cards and 4 Card games. Each pull lands 1 card from its 40, and the top cards are very rare.'
+                        : '18 packs this month: 10 regular, 4 All cards and 4 Card games, 100 cards in each. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
                     style: VText.b(12, color: VColors.muted),
                   ),
                 ])),
@@ -587,8 +588,8 @@ class MonthlyPacksTab extends StatelessWidget {
                 childAspectRatio: singles ? 0.6 : 0.56,
                 children: [for (final p in packs) _PackTile(pack: p, affordable: book.coins >= p.price)],
               ),
-            if (packs.isNotEmpty && packs.length < 10)
-              Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${10 - packs.length} card-game ${singles ? 'singles' : 'packs'} are still downloading their cards.', size: 11)),
+            if (packs.isNotEmpty && packs.length < 18)
+              Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${18 - packs.length} ${singles ? 'singles' : 'packs'} with card-game cards are still downloading them.', size: 11)),
           ]);
         }),
       );
@@ -608,7 +609,7 @@ class _PackTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Column(children: [
-              Text(pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8)),
+              Text(pack.game == 'all' ? 'ALL CARDS' : pack.game == 'games' ? 'CARD GAMES' : pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8, color: pack.game == 'all' ? VColors.gold : pack.game == 'games' ? const Color(0xFF4FB8E8) : VColors.muted)),
               Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
               const SizedBox(height: 6),
               Expanded(
@@ -616,10 +617,10 @@ class _PackTile extends StatelessWidget {
                   final pw = math.min(b.maxWidth * 0.62, b.maxHeight / 1.66);
                   return Stack(alignment: Alignment.center, children: [
                     // Fanned cards behind the pack.
-                    for (var i = 2; i >= 1; i--)
+                    for (final k in const [-1, 1])
                       Transform.translate(
-                        offset: Offset(pw * 0.16 * i, 0),
-                        child: Transform.rotate(angle: 0.07 * i, child: Opacity(opacity: 0.55, child: PackCardBack(width: pw * 0.82))),
+                        offset: Offset(pw * 0.24 * k, pw * 0.06),
+                        child: Transform.rotate(angle: 0.16 * k, child: Opacity(opacity: 0.7, child: PackCardBack(width: pw * 0.78))),
                       ),
                     PackWrapper(pack: pack, width: pw, shine: false),
                   ]);
@@ -1004,9 +1005,9 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final size = MediaQuery.sizeOf(context);
-    final stageH = math.min(size.height * 0.68, 720.0);
-    final pw = math.min(size.width * 0.52, stageH * 0.5);
-    final cw = math.min(size.width * 0.56, stageH * 0.52);
+    final stageH = size.height - (size.height < 700 ? 130 : 170) - 160;
+    final pw = math.min(size.width * 0.52, stageH / 1.62 * 0.95);
+    final cw = math.min(size.width * 0.56, stageH / 1.4 * 0.95);
     final cur = cards[card];
     final it = cardItem(s.catalog, cur);
     final r = p.rarityOf(cur);
@@ -1020,8 +1021,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         backgroundColor: const Color(0xFF07090D),
         body: Column(children: [
           // The stage.
-          Container(
-            height: stageH + MediaQuery.paddingOf(context).top,
+          Expanded(
+            child: Container(
             decoration: _stageDeco(p),
             child: SafeArea(
               bottom: false,
@@ -1062,7 +1063,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                     ],
                   ]),
                 ),
-                Positioned.fill(top: 90, bottom: 70, child: Center(child: _stageBody(s, pw, cw, it, r))),
+                Positioned.fill(top: 84, bottom: 100, child: Center(child: _stageBody(s, pw, cw, it, r))),
                 // Bottom controls.
                 Positioned(
                   left: 0,
@@ -1073,7 +1074,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                 if (widget.pulls.length > 1)
                   Positioned(top: 12, right: 12, child: _Pill(child: Text('Pack ${packIndex + 1} / ${widget.pulls.length}'))),
                 if (stage == _Stage.cards || stage == _Stage.done)
-                  Positioned(bottom: 66, left: 0, right: 0, child: Center(child: _Pill(child: Text('${card + 1} / ${cards.length}')))),
+                  Positioned(bottom: 72, left: 0, right: 0, child: Center(child: _Pill(child: Text('${card + 1} / ${cards.length}')))),
                 Positioned(
                   left: 10,
                   bottom: 14,
@@ -1094,8 +1095,10 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
               ]),
             ),
           ),
+          ),
           // Revealed cards.
-          Expanded(
+          SizedBox(
+            height: size.height < 700 ? 130 : 170,
             child: Container(
               color: VColors.bg,
               child: Column(children: [
