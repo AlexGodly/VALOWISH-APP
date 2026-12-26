@@ -12,7 +12,7 @@ import 'net_image.dart';
 import '../data/store_prefs.dart';
 import 'theme.dart';
 import 'ui_sfx.dart';
-import 'profile_picture.dart' show myPicture, pictureArt;
+import 'profile_picture.dart' show myPicture, pictureArt, PicArt;
 import 'collectors.dart' show parseBg, bgArt;
 import '../data/tcg_book.dart' show cardItem;
 import 'widgets.dart';
@@ -200,7 +200,9 @@ class _ProfileChipState extends State<ProfileChip> {
                           width: h - 8,
                           height: h - 8,
                           decoration: ShapeDecoration(shape: cutShape(cut: 6, side: BorderSide(color: accent.withValues(alpha: 0.9), width: 1.2))),
-                          child: thumb.isNotEmpty
+                          child: !riot && thumb.isNotEmpty
+                              ? CutClip(cut: 6, child: PicArt(pfp: myPicture(s), fallback: Image.asset('assets/branding/valowish-mark-256.png')))
+                              : thumb.isNotEmpty
                               ? CutClip(cut: 6, child: webImage(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: riot ? const VIcon(VGlyph.riot, size: 17, color: VColors.red) : Image.asset('assets/branding/valowish-mark-256.png'))))
                               : riot
                                   ? const Center(child: VIcon(VGlyph.riot, size: 17, color: VColors.red, active: true))
@@ -310,7 +312,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                           height: 44,
                           child: !riot
                               ? (vw != null && vw.thumb.isNotEmpty
-                                  ? CutClip(cut: 6, child: webImage(vw.thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset('assets/branding/valowish-mark-256.png')))
+                                  ? CutClip(cut: 6, child: PicArt(pfp: myPicture(s), fallback: Image.asset('assets/branding/valowish-mark-256.png')))
                                   : Padding(padding: const EdgeInsets.all(6), child: Image.asset('assets/branding/valowish-mark-256.png', filterQuality: FilterQuality.medium)))
                               : card != null && card.known && card.small.isNotEmpty
                                   ? CutClip(cut: 6, child: webImage(card.small, fit: BoxFit.cover))

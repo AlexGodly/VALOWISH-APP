@@ -18,7 +18,9 @@ import 'card_shop.dart';
 import 'shared_profile_view.dart' show openProfileLink;
 import '../data/tcg_book.dart';
 import 'net_image.dart';
-import 'profile_picture.dart' show pictureArt;
+import 'profile_picture.dart' show PicArt, collectorPicture, setCollectorPicture, myPicture, PicturePicker, PictureAdjust;
+import 'profiles.dart' show orderedRiotProfiles;
+import '../data/identity.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
@@ -43,12 +45,12 @@ Future<Map?> loadCollector(String username) async {
 
 /// A user's picture: a player card id → its small art.
 Widget collectorPic(AppScope s, String pfp, {double size = 44, Color? border}) {
-  final img = pictureArt(s, pfp);
   return Container(
     width: size,
     height: size,
     decoration: BoxDecoration(color: VColors.bg, border: Border.all(color: border ?? VColors.lineHi, width: 1.5)),
-    child: img.isEmpty ? Icon(Icons.person, color: VColors.muted, size: size * 0.6) : webImage(img, fit: BoxFit.cover),
+    // 27.2: with its crop.
+    child: PicArt(pfp: pfp, fallback: Icon(Icons.person, color: VColors.muted, size: size * 0.6)),
   );
 }
 
@@ -319,7 +321,24 @@ class _CollectorProfileState extends State<CollectorProfile> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Container(
               decoration: BoxDecoration(boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.45), blurRadius: 18)]),
-              child: collectorPic(s, '${d['pfp'] ?? ''}', size: narrow ? 72 : 88, border: VColors.gold),
+              // 27.2: the collector picture (yours can be changed from here).
+              child: Stack(clipBehavior: Clip.none, children: [
+                collectorPic(s, isMe ? collectorPicture(s) : '${d['cpfp'] ?? d['pfp'] ?? ''}', size: narrow ? 72 : 88, border: VColors.gold),
+                if (isMe)
+                  Positioned(
+                    right: -8,
+                    bottom: -8,
+                    child: Material(
+                      color: VColors.red,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => showCollectorPictureChoice(context),
+                        child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.edit, size: 15, color: Colors.white)),
+                      ),
+                    ),
+                  ),
+              ]),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -883,3 +902,82 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
   }
 }
 
+
+
+/// 27.2: choose the collector profile's picture: your VALOWISH picture, one of
+/// your Riot accounts' cards, or any card you collected (with filters), then
+/// crop and move it.
+Future<void> showCollectorPictureChoice(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: VColors.bg,
+      isScrollControlled: true,
+      builder: (c) => Live(builder: (c, s) {
+        final cur = '${s.data.root['collectorPfp'] ?? ''}';
+        final riot = <(String, String)>[];
+        for (final e in orderedRiotProfiles(s)) {
+          final card = Identities.of(s, e.key).card;
+          if (card.isNotEmpty && !riot.any((x) => x.$1 == card)) riot.add((card, '${(e.value as Map?)?['riotId'] ?? 'Riot account'}'));
+        }
+        Widget opt({required Widget pic, required String title, required String sub, required bool on, required VoidCallback tap}) => ListTile(
+              onTap: tap,
+              leading: SizedBox(width: 48, height: 48, child: pic),
+              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(sub, style: const TextStyle(fontSize: 11, color: VColors.muted)),
+              trailing: on ? const Icon(Icons.check_circle, color: VColors.red) : null,
+            );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('COLLECTOR PICTURE', style: VText.d(22, weight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Flexible(
+                child: ListView(shrinkWrap: true, children: [
+                  opt(
+                    pic: PicArt(pfp: myPicture(s), fallback: Image.asset('assets/branding/valowish-mark-256.png')),
+                    title: 'My VALOWISH picture',
+                    sub: 'Follows the picture in your VALOWISH tab',
+                    on: cur.isEmpty,
+                    tap: () {
+                      setCollectorPicture(s, '');
+                      Navigator.pop(c);
+                    },
+                  ),
+                  if (riot.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text('RIOT ACCOUNTS', style: VText.m(10))),
+                  for (final r in riot)
+                    opt(
+                      pic: PicArt(pfp: r.$1),
+                      title: r.$2.split('#').first,
+                      sub: 'The card this Riot account has on',
+                      on: cur.split('@').first == r.$1,
+                      tap: () {
+                        setCollectorPicture(s, r.$1);
+                        Navigator.pop(c);
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: r.$1, onSave: (v) => setCollectorPicture(s, v))));
+                      },
+                    ),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(c);
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PicturePicker(collector: true)));
+                    },
+                    icon: const Icon(Icons.collections_bookmark_outlined, size: 18),
+                    label: const Text('A CARD FROM MY COLLECTION'),
+                  ),
+                  if (cur.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(c);
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: cur, onSave: (v) => setCollectorPicture(s, v))));
+                      },
+                      icon: const Icon(Icons.crop, size: 18),
+                      label: const Text('CROP & MOVE'),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
