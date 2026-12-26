@@ -33,44 +33,58 @@ class UiSfx {
   static const _vol = {'click': 1.0, 'tab': 0.55, 'dock': 0.55, 'switch': 1.0, 'swipe': 0.6};
   static const _pref = {'click': 'sound.click', 'tab': 'sound.tab', 'dock': 'sound.dock', 'switch': 'sound.switch', 'swipe': 'sound.switch'};
 
-  final Map<String, List<AudioPlayer>> _pool = {};
+  final Map<String, Future<List<AudioPlayer>>> _pool = {};
   final Map<String, int> _next = {};
   DateTime _last = DateTime(2000);
+
+  /// 27.2.3: four ready players per sound, each set up in order (mode, then
+  /// release mode, then the file) so a fast second tap always has one free.
+  Future<List<AudioPlayer>> _players(String kind) => _pool.putIfAbsent(kind, () async {
+        final out = <AudioPlayer>[];
+        for (var i = 0; i < 4; i++) {
+          final p = AudioPlayer();
+          try {
+            if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) await p.setPlayerMode(PlayerMode.lowLatency);
+            await p.setReleaseMode(ReleaseMode.stop);
+            await p.setSource(AssetSource('sounds/packs/${_file[kind]}.mp3'));
+          } catch (_) {}
+          out.add(p);
+        }
+        return out;
+      });
 
   /// Loads the click sounds ahead so the very first tap isn't late.
   void warmUp() {
     for (final k in const ['click', 'tab', 'dock']) {
-      if (on(k)) _pool.putIfAbsent(k, () => [
-            for (var i = 0; i < 2; i++)
-              AudioPlayer()
-                ..setPlayerMode(PlayerMode.lowLatency)
-                ..setReleaseMode(ReleaseMode.stop)
-                ..setSource(AssetSource('sounds/packs/${_file[k]}.mp3'))
-          ]);
+      if (on(k)) _players(k);
     }
   }
 
   bool on(String kind) => StorePrefs.instance.on(_pref[kind] ?? 'sound.click');
 
-  /// Plays a UI sound (two players each, so quick taps don't cut each other).
+  /// Plays a UI sound. Every tap gets its own player (a free one first), so
+  /// quick taps never cut or swallow each other.
   Future<void> play(String kind) async {
     if (!on(kind)) return;
     final now = DateTime.now();
-    if (now.difference(_last).inMilliseconds < 35) return;
+    if (now.difference(_last).inMilliseconds < 25) return;
     _last = now;
     try {
-      final list = _pool.putIfAbsent(kind, () => [
-            for (var i = 0; i < 2; i++)
-              AudioPlayer()
-                ..setPlayerMode(PlayerMode.lowLatency)
-                ..setReleaseMode(ReleaseMode.stop)
-                ..setSource(AssetSource('sounds/packs/${_file[kind]}.mp3'))
-          ]);
+      final list = await _players(kind);
+      AudioPlayer? p;
+      for (var k = 0; k < list.length; k++) {
+        final c = list[((_next[kind] ?? 0) + k) % list.length];
+        if (c.state != PlayerState.playing) {
+          p = c;
+          break;
+        }
+      }
       final i = (_next[kind] ?? 0) % list.length;
       _next[kind] = i + 1;
-      final p = list[i];
-      await p.stop();
+      p ??= list[i];
       await p.setVolume(_vol[kind] ?? 1);
+      if (p.state == PlayerState.playing) await p.stop();
+      await p.seek(Duration.zero);
       await p.resume();
     } catch (_) {}
   }
