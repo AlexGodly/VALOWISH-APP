@@ -16,6 +16,3 @@
 
 ## Everywhere
 - Your crop shows in the account switcher, the VALOWISH tab and collector pages.
-
-## Sounds
-- The main tabs (dock and side rail) have a new VALORANT-style menu sound: a crisp digital thock with a glassy ping.
