@@ -139,6 +139,23 @@ int evenCols(BuildContext context, double card, int count, {int min = 2}) {
 
 String coins(int n) => wishCoins(n);
 
+/// 17.0: buys 7 days of a perk (Quick sell, Bounty Hunter quick prices).
+Future<void> buyPerkDialog(BuildContext context, CardBook book, String k) async {
+  final p = MiniStats.kPerks[k]!;
+  final on = book.stats.perkOn(k);
+  final ok = await confirm(
+    context,
+    title: '${p.$1.toUpperCase()} FOR 7 DAYS?',
+    message: '${switch (k) {
+      'quicksell' => 'Sell cards instantly for WishCoins, without waiting for a player on the market.',
+      _ => 'Quick price buttons: every edition and melee price, one tap.',
+    }} ${on ? 'Adds 7 days to what you have left.' : ''} Costs ${coins(p.$2)}; you have ${coins(book.coins)}.',
+    ok: 'BUY',
+  );
+  if (!ok || !context.mounted) return;
+  toast(context, book.stats.buyPerk(k) ? '${p.$1} is on for 7 days' : 'You need ${coins(p.$2 - book.coins)} more.');
+}
+
 class CoinAmount extends StatelessWidget {
   const CoinAmount(this.n, {super.key, this.size = 15, this.color = VColors.gold, this.strike = false});
   final int n;
@@ -695,17 +712,19 @@ class _CardViewerState extends State<CardViewer> {
                   ],
                   const SizedBox(height: 14),
                   Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                    if (mine && count > 0)
-                      FilledButton.icon(
+                    // 17.0: cards sell on the player market; Quick sell is a 7-day perk.
+                    if (mine && count > 0) FilledButton.icon(onPressed: () => listCard(context, s, it), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('SELL ON THE MARKET')),
+                    if (mine && count > 0 && !book.stats.perkOn('quicksell')) OutlinedButton.icon(onPressed: () => buyPerkDialog(context, book, 'quicksell'), icon: const Icon(Icons.bolt, size: 18), label: const Text('UNLOCK QUICK SELL')),
+                    if (mine && count > 0 && book.stats.perkOn('quicksell'))
+                      OutlinedButton.icon(
                         onPressed: () async {
                           if (count == 1 && !await confirm(context, title: 'SELL YOUR ONLY COPY?', message: '${it.name} leaves your collection for ${coins(book.sellValue(it, 1))}.', ok: 'SELL', danger: true)) return;
                           if (context.mounted) toast(context, '+${coins(book.sell(it, 1))}');
                         },
                         icon: const Icon(Icons.sell_outlined, size: 18),
-                        label: Text('SELL 1 FOR ${fmt(book.sellValue(it, 1))}'),
+                        label: Text('QUICK SELL 1 FOR ${fmt(book.sellValue(it, 1))}'),
                       ),
-                    if (mine && count > 2) OutlinedButton(onPressed: () => toast(context, '+${coins(book.sell(it, count - 1))}'), child: Text('SELL ${count - 1} DUPLICATES FOR ${fmt(book.sellValue(it, count - 1))}')),
-                    if (mine && count > 0) OutlinedButton.icon(onPressed: () => listCard(context, s, it), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('SELL TO PLAYERS')),
+                    if (mine && count > 2 && book.stats.perkOn('quicksell')) OutlinedButton(onPressed: () => toast(context, '+${coins(book.sell(it, count - 1))}'), child: Text('SELL ${count - 1} DUPLICATES FOR ${fmt(book.sellValue(it, count - 1))}')),
                     if (it.kind == 'skins') OutlinedButton.icon(onPressed: () => openSkin(context, it.id), icon: const Icon(Icons.info_outline, size: 18), label: const Text('SKIN DETAILS')),
                   ]),
                   if (n > 1) ...[
@@ -1534,7 +1553,7 @@ class _CardCollectionState extends State<CardCollection> {
                 Text('MY CARD COLLECTION', style: VText.d(20, weight: FontWeight.w900)),
                 Text('$gotAll of $totalAll cards · ${totalAll == 0 ? 0 : (gotAll * 1000 / totalAll).round() / 10}%', style: VText.b(12, color: VColors.muted)),
               ])),
-              if (book.duplicates > 0)
+              if (book.duplicates > 0 && book.stats.perkOn('quicksell'))
                 OutlinedButton.icon(
                   onPressed: () async {
                     final ok = await confirm(context, title: 'SELL ALL DUPLICATES?', message: 'Sell ${book.duplicates} duplicate card${book.duplicates == 1 ? '' : 's'} for ${coins(dupValue)}. You keep one of each.', ok: 'SELL');
@@ -1919,9 +1938,11 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
       final f = await s.riot.client.fresh(a);
       // The real account XP each match gave, from Riot's XP history.
       final xpBy = <String, int>{};
+      var level = 0;
       try {
         final ax = await s.riot.client.accountXp(f);
         levelsNow[a.puuid] = ax.level;
+        level = ax.level;
         for (final g in ax.history) {
           xpBy[g.id] = g.delta;
         }
@@ -1962,7 +1983,7 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
             if (pid != null && '$pid'.isNotEmpty) party = asList(j['players']).whereType<Map>().where((p) => p['partyId'] == pid).length.clamp(1, 5);
           }
         } catch (_) {}
-        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000), queue: queue, assists: assists, rounds: rounds, plants: plants, party: party, tier: tier, rr: rr, peak: peak, rrGain: rrBy[m.id] ?? 0));
+        found.add((id: m.id, won: won, kills: kills, start: m.start, account: a.puuid, xp: xpBy[m.id] ?? (won ? 5000 : 3000), queue: queue, assists: assists, rounds: rounds, plants: plants, party: party, tier: tier, rr: rr, peak: peak, rrGain: rrBy[m.id] ?? 0, level: level));
       }
     } catch (_) {
       failed++;

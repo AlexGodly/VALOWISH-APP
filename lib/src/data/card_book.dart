@@ -116,15 +116,29 @@ Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChan
   if (g == null || g.length == 0) return null;
   final owned = [for (final id in have.keys) if (id.startsWith('tcg:$game:') && !not.contains(id)) id];
   if (owned.isNotEmpty && r.nextDouble() >= newChance) return TcgBook.instance.item(owned[r.nextInt(owned.length)]);
-  for (var t = 0; t < 12; t++) {
-    final it = g.itemAt(r.nextInt(g.length));
+  // Roll a rarity first (rare tiers are a low chance), then a card of it.
+  var roll = r.nextInt(kTcgTierOdds.values.fold(0, (a, b) => a + b));
+  var tier = 1;
+  for (final e in kTcgTierOdds.entries) {
+    if (roll < e.value) {
+      tier = e.key;
+      break;
+    }
+    roll -= e.value;
+  }
+  Item? any;
+  for (var t = 0; t < 60; t++) {
+    final i = r.nextInt(g.length);
+    if (g.tierOf(g.rows[i]) > tier) continue;
+    final it = g.itemAt(i);
+    any ??= it;
     if (!have.containsKey(it.id) && !not.contains(it.id)) return it;
   }
-  return g.itemAt(r.nextInt(g.length));
+  return any ?? g.itemAt(r.nextInt(g.length));
 }
 
 /// One VALORANT match for WishCoins (16.2).
-typedef VMatch = ({String id, bool won, int kills, int start, String account, int xp, String queue, int assists, int rounds, int plants, int party, int tier, int rr, int peak, int rrGain});
+typedef VMatch = ({String id, bool won, int kills, int start, String account, int xp, String queue, int assists, int rounds, int plants, int party, int tier, int rr, int peak, int rrGain, int level});
 
 /// Packages: two every week (15.0), both on from Monday to Sunday (UTC), each
 /// with 20 random items. Open one item, or 5 for the price of 3.
@@ -142,7 +156,8 @@ List<Package> activePackages([DateTime? at]) {
   final monday = DateTime.utc(n.year, n.month, n.day).subtract(Duration(days: n.weekday - 1));
   final wk = CardBook.dayKey(monday);
   final names = [..._kPackageNames]..shuffle(seededFor('pkgname-$wk'));
-  return [for (var slot = 0; slot < 2; slot++) Package('w$wk-$slot', names[slot], monday, monday.add(const Duration(days: 7)))];
+  // 17.0: three packages a week.
+  return [for (var slot = 0; slot < 3; slot++) Package('w$wk-$slot', names[slot], monday, monday.add(const Duration(days: 7)))];
 }
 
 int daysToNextPackage([DateTime? at]) => CardBook.secondsToNextWeek() ~/ 86400 + 1;
@@ -307,7 +322,11 @@ const kPacks = [
 ];
 
 /// How likely each edition is in a pack (higher editions are rarer).
-const kPackOdds = {'Select': 34, 'Deluxe': 30, 'Premium': 20, 'Exclusive': 10, 'Ultra': 6};
+/// 17.0: good cards are a low chance.
+const kPackOdds = {'Select': 45, 'Deluxe': 30, 'Premium': 16, 'Exclusive': 6, 'Ultra': 3};
+
+/// Card-game rarity odds in packs and packages (tier 1 common … 6 rarest).
+const kTcgTierOdds = {1: 45, 2: 28, 3: 15, 4: 8, 5: 3, 6: 1};
 
 class CardBook {
   CardBook(this.d);
@@ -583,8 +602,10 @@ class CardBook {
     return (sellPrice(d, it) * heldBonus(dupeSince(it.id)) * dupes).round() + sellPrice(d, it) * last;
   }
 
-  /// Sells [n] copies of a card (15.0: even the last one).
+  /// Sells [n] copies of a card (15.0: even the last one). 17.0: only with the
+  /// Quick sell perk (7 days for 7,000); otherwise cards sell on the market.
   int sell(Item it, int n) {
+    if (!stats.perkOn('quicksell')) return 0;
     final have = count(it.id);
     final k = math.min(n, have);
     if (k <= 0) return 0;
@@ -742,6 +763,7 @@ class CardBook {
 
   /// Sells every duplicate in the collection at once.
   int sellAllDuplicates(Catalog c) {
+    if (!stats.perkOn('quicksell')) return 0;
     var total = 0, n = 0;
     final m = raw;
     final cs = Map<String, dynamic>.from(asMap(m['cards']));
@@ -897,8 +919,8 @@ class CardBook {
   /// (+500); every other mode (and any new one) 1000 to 1500, mostly 1000
   /// (+500). Then the extras, the match's after-game XP as WishCoins, the
   /// first win of the day, then the rank and party multipliers.
-  static const kModeCoins = {'competitive': 3000, 'premier': 3000, 'unrated': 2000, 'swiftplay': 1500};
-  static const kModeWin = {'competitive': 1000, 'premier': 1000, 'unrated': 1000, 'swiftplay': 500};
+  static const kModeCoins = {'premier': 6000, 'competitive': 3000, 'unrated': 2000, 'swiftplay': 1500};
+  static const kModeWin = {'premier': 2500, 'competitive': 1000, 'unrated': 1000, 'swiftplay': 500};
   static const kOtherWin = 500, kStreakCoins = 300, kStreakMax = 10, kKillCoins = 30, kAssistCoins = 20, kRoundCoins = 40, kPlantCoins = 100;
   static const kFirstWinCoins = 1000, kRrCoins = 50;
 
@@ -925,6 +947,9 @@ class CardBook {
     return 1 + t + p;
   }
 
+  /// 17.0: your Riot account level: +0.25% per level, up to ×2 (level 400).
+  static double levelMultiplier(int level) => 1 + (level.clamp(0, 400) / 400);
+
   /// Party multiplier: solo ×1, duo ×1.5, trio ×2, four ×2.5, five-stack ×3.
   static double partyMultiplier(int size) => 1 + 0.5 * (size.clamp(1, 5) - 1);
 
@@ -950,8 +975,9 @@ class CardBook {
     for (final f in [...found]..sort((a, b) => a.start.compareTo(b.start))) {
       if (have.contains(f.id)) continue;
       streak = f.won ? streak + 1 : 0;
-      final rank = rankMultiplier(f.tier, f.rr, f.peak), party = partyMultiplier(f.party);
-      final mx = (f.xp * rank).round();
+      final rank = rankMultiplier(f.tier, f.rr, f.peak), party = partyMultiplier(f.party), lvl = levelMultiplier(f.level);
+      // 17.0: the party and your account level count for XP too.
+      final mx = (f.xp * rank * party * lvl).round();
       xp += mx;
       final b = f.won && streak >= 2 ? math.min(kStreakMax, streak - 1) * kStreakCoins : 0;
       bonus += b;
@@ -963,7 +989,7 @@ class CardBook {
         c += kFirstWinCoins;
         firsts++;
       }
-      var got = c * rank * party;
+      var got = c * rank * party * lvl;
       if (f.rrGain > 0) got += f.rrGain * rank * kRrCoins;
       total += got.round();
       ids.add(f.id);

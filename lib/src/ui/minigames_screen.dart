@@ -1039,10 +1039,38 @@ class _CalloutRushState extends State<CalloutRush> {
   final r = math.Random();
   MapInfo? map;
   Callout? target;
-  Offset? tap;
+  Offset? tap, hover;
   int round = 0, score = 0;
   bool over = false;
   static const rounds = 8;
+
+  /// 17.0 radar: how close the pointer (or your finger while dragging) is to
+  /// the callout, 0 (far) to 1 (on it).
+  double get closeness {
+    final h = hover, t = target;
+    if (h == null || t == null) return 0;
+    final d = math.sqrt(math.pow(h.dx - t.x, 2) + math.pow(h.dy - t.y, 2));
+    return (1 - d / 0.45).clamp(0.0, 1.0);
+  }
+
+  Widget _radar() {
+    final c = closeness;
+    final color = Color.lerp(const Color(0xFF4FB8E8), VColors.red, c)!;
+    final label = hover == null ? 'MOVE OVER THE MAP' : c > 0.9 ? 'ON IT' : c > 0.75 ? 'HOT' : c > 0.5 ? 'WARM' : c > 0.25 ? 'COOL' : 'COLD';
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(Icons.radar, color: color, size: 26),
+      const SizedBox(width: 8),
+      for (var i = 0; i < 10; i++)
+        Container(
+          width: 10,
+          height: 8 + i * 1.6,
+          margin: const EdgeInsets.only(right: 3),
+          color: c * 10 > i ? color : VColors.line,
+        ),
+      const SizedBox(width: 10),
+      SizedBox(width: 130, child: Text(label, style: VText.b(13, weight: FontWeight.w900, color: color))),
+    ]);
+  }
 
   @override
   void initState() {
@@ -1072,6 +1100,7 @@ class _CalloutRushState extends State<CalloutRush> {
     final pts = d < 0.04 ? 100 : d < 0.08 ? 70 : d < 0.14 ? 40 : d < 0.22 ? 15 : 0;
     setState(() {
       tap = p;
+      hover = null;
       score += pts;
       round++;
     });
@@ -1113,13 +1142,25 @@ class _CalloutRushState extends State<CalloutRush> {
                 Row(children: [Badge2('${m.name.toUpperCase()} · ${math.min(round + 1, rounds)} / $rounds', VColors.red), const Spacer(), Text('${(score / 10).round()} pts', style: VText.b(14, weight: FontWeight.w800))]),
                 const SizedBox(height: 10),
                 Text('Tap: ${t.area.isEmpty ? '' : '${t.area} '}${t.region}', textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
-                const SizedBox(height: 10),
-                AspectRatio(
+                const SizedBox(height: 6),
+                _radar(),
+                const SizedBox(height: 8),
+                // The map fits the window's height on desktop.
+                Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: math.max(280, MediaQuery.sizeOf(context).height - 300)), child: AspectRatio(
                   aspectRatio: 1,
                   child: LayoutBuilder(builder: (context, box) {
                     final size = box.biggest;
-                    return GestureDetector(
-                      onTapDown: (e) => _tapAt(Offset(e.localPosition.dx / size.width, e.localPosition.dy / size.height)),
+                    Offset rel(Offset p) => Offset((p.dx / size.width).clamp(0, 1), (p.dy / size.height).clamp(0, 1));
+                    return MouseRegion(
+                      onHover: tap != null ? null : (e) => setState(() => hover = rel(e.localPosition)),
+                      onExit: (_) => setState(() => hover = null),
+                      child: GestureDetector(
+                      onTapDown: (e) => _tapAt(rel(e.localPosition)),
+                      // Phones: drag to scan with the radar, let go to lock in.
+                      onPanUpdate: tap != null ? null : (e) => setState(() => hover = rel(e.localPosition)),
+                      onPanEnd: tap != null ? null : (_) {
+                        if (hover != null) _tapAt(hover!);
+                      },
                       child: Stack(children: [
                         Positioned.fill(child: ColoredBox(color: const Color(0xFF0F1923), child: webImage(m.minimap, fit: BoxFit.fill))),
                         if (tap != null) ...[
@@ -1127,12 +1168,18 @@ class _CalloutRushState extends State<CalloutRush> {
                           Positioned(left: tap!.dx * size.width - 9, top: tap!.dy * size.height - 9, child: const Icon(Icons.close, color: VColors.red, size: 18)),
                           Positioned(left: t.x * size.width + 12, top: t.y * size.height - 8, child: Container(color: Colors.black54, padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(t.region, style: VText.b(11, color: Colors.white)))),
                         ],
+                        if (tap == null && hover != null)
+                          Positioned(
+                            left: hover!.dx * size.width - 14,
+                            top: hover!.dy * size.height - 14,
+                            child: IgnorePointer(child: Icon(Icons.gps_fixed, size: 28, color: Color.lerp(const Color(0xFF4FB8E8), VColors.red, closeness))),
+                          ),
                       ]),
-                    );
+                    ));
                   }),
-                ),
+                ))),
                 const SizedBox(height: 8),
-                const Muted('Closer taps score more. The green tick shows the right spot.', size: 11),
+                const Muted('The radar heats up as you get closer, and closer taps score more. On a phone, drag to scan and let go to lock in. The green tick shows the right spot.', size: 11),
               ]),
       ),
     );
@@ -1204,6 +1251,23 @@ class _BountyHunterState extends State<BountyHunter> {
                 const SizedBox(height: 18),
                 Text('${fmt(guess.round())} VP', textAlign: TextAlign.center, style: VText.d(36, weight: FontWeight.w900, color: VColors.gold)),
                 Slider(min: 500, max: 7000, divisions: 260, value: guess, onChanged: shown ? null : (v) => setState(() => guess = v)),
+                // 17.0: quick prices (a 7-day perk): every edition and melee price.
+                Builder(builder: (context) {
+                  final book = CardBook(s.data);
+                  if (!book.stats.perkOn('bountyquick')) {
+                    return Center(child: TextButton.icon(onPressed: () => buyPerkDialog(context, book, 'bountyquick'), icon: const Icon(Icons.bolt, size: 16), label: const Text('Unlock quick prices for 7 days')));
+                  }
+                  final prices = {for (final x in _pricedSkins(s)) priceOf(s.data, x) ?? 0}.where((p) => p > 0).toList()..sort();
+                  final melee = {for (final x in _pricedSkins(s).where((x) => x.weapon.toLowerCase().contains('melee'))) priceOf(s.data, x) ?? 0};
+                  return Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+                    for (final p in prices)
+                      ChoiceChip(
+                        label: Text('${fmt(p)}${melee.contains(p) && !const [875, 1275, 1775, 2175, 2475].contains(p) ? ' · melee' : ''}'),
+                        selected: guess.round() == p,
+                        onSelected: shown ? null : (_) => setState(() => guess = p.toDouble().clamp(500, 7000)),
+                      ),
+                  ]);
+                }),
                 const SizedBox(height: 8),
                 if (shown)
                   Column(children: [
