@@ -514,7 +514,7 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
       ]),
     ),
   );
-  return RevealCard(scope: scope, cardKey: '$i', item: it, night: night, minHeight: 0, queue: queue, child: face);
+  return RevealCard(scope: scope, cardKey: '$i', item: it, night: night, minHeight: 0, queue: queue, enabled: mgRevealOn(), child: face);
 }
 
 class _StoreTab extends StatelessWidget {
@@ -536,10 +536,10 @@ class _StoreTab extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: VText.d(22, weight: FontWeight.w900)), Text(sub, style: VText.b(12, color: VColors.muted))])),
-              if (shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
+              if (mgRevealOn() && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
             ]),
             const SizedBox(height: 8),
-            RevealProgress(scope: scope, keys: keys, color: color),
+            if (mgRevealOn()) RevealProgress(scope: scope, keys: keys, color: color),
             const SizedBox(height: 10),
             GridView.count(
               crossAxisCount: evenCols(context, 210, ids.length),
@@ -601,7 +601,7 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
         Text('ANY CARD', style: VText.d(22, weight: FontWeight.w900)),
         Text('4 big slots: VALORANT or your card games', style: VText.b(12, color: VColors.muted)),
       ])),
-      if (ids.isNotEmpty && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
+      if (mgRevealOn() && ids.isNotEmpty && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
     ]),
     const SizedBox(height: 8),
     if (ids.length < 4)
@@ -614,7 +614,7 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
         ]),
       )
     else ...[
-      RevealProgress(scope: scope, keys: keys, color: VColors.violet),
+      if (mgRevealOn()) RevealProgress(scope: scope, keys: keys, color: VColors.violet),
       const SizedBox(height: 10),
       GridView.count(
         crossAxisCount: evenCols(context, 240, ids.length),
@@ -789,6 +789,13 @@ class MinigameSettings extends StatelessWidget {
           const Divider(height: 18),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
+            value: mgRevealOn(),
+            onChanged: (v) => StorePrefs.instance.put('minigames.reveal', v),
+            title: const Text('Tap to reveal cards', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Cards in the WishCoin shop and packs start face down until you tap them. Off: they show straight away.', style: TextStyle(fontSize: 11, color: VColors.muted)),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             value: book.tcgOn,
             onChanged: (v) {
               book.setTcg(on: v);
@@ -912,10 +919,10 @@ class _NightTab extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(children: [
-            if (shown < 6) revealAllButton(() => revealAll(scope, keys)),
+            if (mgRevealOn() && shown < 6) revealAllButton(() => revealAll(scope, keys)),
           ]),
           const SizedBox(height: 8),
-          RevealProgress(scope: scope, keys: keys, color: VColors.violet),
+          if (mgRevealOn()) RevealProgress(scope: scope, keys: keys, color: VColors.violet),
           const SizedBox(height: 10),
           GridView.count(
             crossAxisCount: evenCols(context, 210, 6),
@@ -1409,10 +1416,10 @@ class _PackBodyState extends State<_PackBody> {
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
               Expanded(child: Text(shown < widget.keys.length ? 'TAP THE CARDS TO OPEN' : 'YOUR CARDS', style: VText.d(22, weight: FontWeight.w900))),
-              if (shown < widget.keys.length) revealAllButton(() => revealAll(widget.scope, widget.keys)),
+              if (mgRevealOn() && shown < widget.keys.length) revealAllButton(() => revealAll(widget.scope, widget.keys)),
             ]),
             const SizedBox(height: 8),
-            RevealProgress(scope: widget.scope, keys: widget.keys, color: VColors.gold),
+            if (mgRevealOn()) RevealProgress(scope: widget.scope, keys: widget.keys, color: VColors.gold),
             const SizedBox(height: 12),
             Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 10, children: [
               for (var i = 0; i < widget.ids.length; i++)
@@ -1420,6 +1427,7 @@ class _PackBodyState extends State<_PackBody> {
                   width: math.min(200, (widget.w - 52) / 2),
                   height: math.min(300, (widget.w - 52) / 2 / 0.66),
                   child: RevealCard(
+                    enabled: mgRevealOn(),
                     scope: widget.scope,
                     cardKey: '$i',
                     item: cardItem(s.catalog, widget.ids[i]),

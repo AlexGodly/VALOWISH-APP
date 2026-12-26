@@ -822,7 +822,7 @@ class _LimitedDropState extends State<LimitedDrop> {
               final p = price(s, it);
               final idx = items.indexOf(x);
               // 17.0: tap to reveal, like the rest of the store.
-              return RevealCard(scope: '${_key}:$day', cardKey: '$idx', item: it, minHeight: 0, child: CollectCard(
+              return RevealCard(enabled: mgRevealOn(), scope: '${_key}:$day', cardKey: '$idx', item: it, minHeight: 0, child: CollectCard(
                 item: it,
                 count: book.count(it.id),
                 onTap: () => openCardViewer(context, [for (final y in items) cardItem(s.catalog, y.id)], idx),
@@ -922,7 +922,7 @@ class VaultTab extends StatelessWidget {
           final it = cardItem(s.catalog, id);
           final price = vaultPrice(s.data, it);
           final got = book.boughtFor(key, id, p.id);
-          return RevealCard(scope: '$key:${p.id}', cardKey: '${vault.indexOf(id)}', item: it, minHeight: 0, child: CollectCard(
+          return RevealCard(enabled: mgRevealOn(), scope: '$key:${p.id}', cardKey: '${vault.indexOf(id)}', item: it, minHeight: 0, child: CollectCard(
             item: it,
             count: book.count(id),
             onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id)),
