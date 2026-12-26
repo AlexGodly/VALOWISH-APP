@@ -12,3 +12,8 @@
 ## Vault & Bundles
 - On big screens, bundles sit 2 or 3 to a row instead of taking the whole width, and their banners stay a sensible size.
 - Bundle cards fill the bundle's width (all 8 in a row on wide screens, 4 a row on phones), so they're no longer tiny.
+
+## Opening several at once
+- Packs: open up to 4 at once. They stack up behind each other on the pack page and open one after another.
+- Singles: spin up to 7 at once (Spin: 1, or 5 for the price of 3). The spins run one after another by themselves, each card you land joins a fanned pile at the sides, and the total pulled adds up as you go. At the end, every card you pulled fans out together, ready to tilt and tap.
+- The bolt switches fast spins on or off for the whole run.
