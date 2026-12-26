@@ -30,3 +30,8 @@
 
 ## Look
 - Round tonal buttons (sound, skip, fast) and selected chips are VALORANT red instead of yellow.
+
+## Wheel and Reel
+- Both now play a moving sound for the whole spin (the reel uses the case reel sound), and a win sound that matches the prize.
+- New odds: 45% of spins win nothing and 1% take 1,500 WishCoins away. The other prizes keep their old odds between them.
+- Prizes are listed from rarest to most common.

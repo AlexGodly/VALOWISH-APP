@@ -10,6 +10,7 @@ import '../data/card_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart' show CoinAmount, pagePad, coins;
 import 'pack_rip.dart' show sfxPlay;
+import 'pack_sfx.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -35,17 +36,21 @@ class SpinPrize {
                   : 'Extremely rare';
 }
 
+/// 25.0: 45% of spins win nothing and 1% take 1,500 WishCoins away; the rest
+/// keep their old odds between them. Listed rarest first.
 const kSpinPrizes = [
-  SpinPrize('c1', '300', 'A few WishCoins', 0xFF5E8FC7, 40, Icons.toll, coins: 300),
-  SpinPrize('s5', '+5', '5 free spins', 0xFF8A63F0, 4, Icons.autorenew, spins: 5),
-  SpinPrize('c2', '1,500', 'WishCoins', 0xFF3FA9E0, 25, Icons.toll, coins: 1500),
-  SpinPrize('l1', '1', '1 Luck token', 0xFF2FD18B, 6, Icons.eco, luck: 1),
-  SpinPrize('s10', '+10', '10 free spins', 0xFF7041E6, 1.5, Icons.autorenew, spins: 10),
-  SpinPrize('c3', '10K', 'A lot of WishCoins', 0xFFFFB020, 4, Icons.toll, coins: 10000),
-  SpinPrize('l10', '10', '10 Luck tokens', 0xFF15A86A, 1.5, Icons.eco, luck: 10),
-  SpinPrize('s20', '+20', '20 free spins', 0xFFB04CFF, 0.5, Icons.autorenew, spins: 20),
-  SpinPrize('l20', '20', '20 Luck tokens', 0xFF0B7F4F, 0.3, Icons.eco, luck: 20),
-  SpinPrize('p', 'PIRATE', 'Pirate token', 0xFFFF4655, 0.15, Icons.sailing, pirate: 1),
+  SpinPrize('p', 'PIRATE', 'Pirate token', 0xFFFF4655, 0.0976, Icons.sailing, pirate: 1),
+  SpinPrize('l20', '20', '20 Luck tokens', 0xFF0B7F4F, 0.1953, Icons.eco, luck: 20),
+  SpinPrize('s20', '+20', '20 free spins', 0xFFB04CFF, 0.3255, Icons.autorenew, spins: 20),
+  SpinPrize('s10', '+10', '10 free spins', 0xFF7041E6, 0.9765, Icons.autorenew, spins: 10),
+  SpinPrize('l10', '10', '10 Luck tokens', 0xFF15A86A, 0.9765, Icons.eco, luck: 10),
+  SpinPrize('minus', '-1,500', 'You lose 1,500 WishCoins', 0xFF8B1E2B, 1, Icons.trending_down, coins: -1500),
+  SpinPrize('s5', '+5', '5 free spins', 0xFF8A63F0, 2.604, Icons.autorenew, spins: 5),
+  SpinPrize('c3', '10K', 'A lot of WishCoins', 0xFFFFB020, 2.604, Icons.toll, coins: 10000),
+  SpinPrize('l1', '1', '1 Luck token', 0xFF2FD18B, 3.906, Icons.eco, luck: 1),
+  SpinPrize('c2', '1,500', 'WishCoins', 0xFF3FA9E0, 16.2749, Icons.toll, coins: 1500),
+  SpinPrize('c1', '300', 'A few WishCoins', 0xFF5E8FC7, 26.0398, Icons.toll, coins: 300),
+  SpinPrize('none', 'NOTHING', 'Nothing this time', 0xFF4A525C, 45, Icons.block),
 ];
 
 final double _kPrizeTotal = kSpinPrizes.fold(0.0, (a, p) => a + p.weight);
@@ -92,6 +97,10 @@ extension WheelBook on CardBook {
   void givePrize(SpinPrize p, String kind) {
     final why = kind == 'wheel' ? 'Wheel' : 'Reel';
     if (p.coins > 0) stats.transfer(p.coins, '$why: ${p.sub}');
+    if (p.coins < 0) {
+      final take = math.min(-p.coins, stats.coins);
+      if (take > 0) stats.spend(take, '$why: lost ${-p.coins} WishCoins');
+    }
     if (p.spins > 0) putRaw('wheel', _w..['extra'] = extraSpins + p.spins);
     addTokens(luck: p.luck, pirate: p.pirate);
   }
@@ -254,6 +263,8 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
 
   @override
   void dispose() {
+    PackSfx.instance.stopSpin();
+    PackSfx.instance.stop('case-spin');
     ctl.dispose();
     lights.dispose();
     super.dispose();
@@ -265,7 +276,6 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
     final n = wheel ? (pos * kSpinPrizes.length).floor() : pos.floor();
     if (n != lastTick) {
       lastTick = n;
-      sfxPlay('spin_tick', volume: 0.35);
     }
     setState(() {});
   }
@@ -302,10 +312,27 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
       to = 60 + (_r.nextDouble() - 0.5) * 0.7;
     }
     lastTick = wheel ? (from * n).floor() : from.floor();
+    // 25.0: a moving sound for the whole spin: the wheel's own spin sound
+    // stretched to it, and the case reel's sound for the reel.
+    if (wheel) {
+      PackSfx.instance.spin(ctl.duration!);
+    } else {
+      PackSfx.instance.play('case-unlock', 0.07);
+      PackSfx.instance.play('case-spin', 1, from: const Duration(milliseconds: 480));
+    }
     await ctl.forward(from: 0);
     if (!mounted) return;
     final p = kSpinPrizes[i];
-    sfxPlay(p.chance < 0.02 ? 'hit_4' : p.chance < 0.06 ? 'hit_2' : 'spin_land');
+    final sfx = PackSfx.instance;
+    sfx.stopSpin();
+    sfx.stop('case-spin');
+    if (p.id == 'none' || p.id == 'minus') {
+      sfx.play('win-fail', 0.52);
+    } else if (wheel) {
+      p.chance < 0.06 ? sfx.play('card-spin-win-grand', 0.22) : sfx.play('card-spin-win-normal', 0.18);
+    } else {
+      sfx.caseReveal(p.chance < 0.005 ? 4 : p.chance < 0.02 ? 3 : p.chance < 0.06 ? 2 : 1);
+    }
     HapticFeedback.mediumImpact();
     setState(() {
       busy = false;
@@ -324,7 +351,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
           PremiumHero(
             icon: wheel ? Icons.album : Icons.view_carousel,
             title: wheel ? 'WHEEL' : 'REEL',
-            subtitle: 'One free spin every day. Win WishCoins, free spins, Luck tokens or the very rare Pirate token.',
+            subtitle: 'One free spin every day. Win WishCoins, free spins, Luck tokens or the very rare Pirate token. Almost half the spins win nothing, and 1 in 100 costs you 1,500.',
             color: accent,
             stats: [
               ('FREE SPIN', free ? 'READY' : 'IN ${secs ~/ 3600}H ${(secs % 3600) ~/ 60}M'),
