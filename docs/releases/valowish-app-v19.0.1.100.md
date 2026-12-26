@@ -5,3 +5,4 @@
 - Every pack and single in a month has its own name and its own colours, with no repeats.
 - Card backs are drawn cleanly, with no rays spilling out around them.
 - On the Packs and Singles pages, the cards behind each pack fan out on both sides.
+- Player titles aren't in Packs or Singles any more.

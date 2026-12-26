@@ -136,7 +136,8 @@ class MonthlyPack {
 List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) {
   final m = month ?? monthKey();
   final val = <Item>[
-    for (final k in ['skins', ...kAccessoryKinds])
+    // Player titles aren't in Packs or Singles.
+    for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
       for (final it in c.kind(k))
         if (collectible(it)) it,
   ]..sort((a, b) => a.id.compareTo(b.id));
