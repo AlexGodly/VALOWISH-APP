@@ -64,7 +64,10 @@ Future<bool> listCard(BuildContext context, AppScope s, Item it) async {
   }
   final book = CardBook(s.data);
   if (book.count(it.id) == 0) return false;
-  final v = await askText(context, title: 'SELL ${it.name.toUpperCase()}', initial: '${cardPrice(s.data, it)}', hint: 'Your price in WishCoins', number: true);
+  // 17.0: the market decides what cards are worth: start from what it sold for.
+  final mv = (await marketValues([it.id]))[it.id];
+  if (!context.mounted) return false;
+  final v = await askText(context, title: 'SELL ${it.name.toUpperCase()}', initial: '${mv ?? cardPrice(s.data, it)}', hint: mv == null ? 'Your price in WishCoins (never sold on the market yet)' : 'Your price · market value ${fmt(mv)}', number: true);
   final price = int.tryParse((v ?? '').replaceAll(RegExp(r'[^0-9]'), ''));
   if (price == null || !context.mounted) return false;
   if (price < 1 || price > 1000000) {

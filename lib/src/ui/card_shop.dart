@@ -709,6 +709,16 @@ class _CardViewerState extends State<CardViewer> {
                   Text(info.where((x) => x.isNotEmpty).join(' · '), textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted)),
                   const SizedBox(height: 10),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Store price ', style: VText.b(13, color: VColors.muted)), CoinAmount(price, size: 15)]),
+                  // 17.0: what players paid for it lately.
+                  FutureBuilder<Map<String, int>>(
+                    future: marketValues([it.id]),
+                    builder: (context, snap) {
+                      final v = snap.data?[it.id];
+                      return v == null
+                          ? Text('Never sold on the market yet', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted))
+                          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Market value ', style: VText.b(13, color: const Color(0xFF4FB8E8))), CoinAmount(v, size: 15)]);
+                    },
+                  ),
                   const SizedBox(height: 6),
                   Text(
                     mine
