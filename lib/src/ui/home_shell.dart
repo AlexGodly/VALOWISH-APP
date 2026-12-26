@@ -6,7 +6,6 @@ import 'card_market.dart' show openCollectorFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
 import 'admin_screen.dart' show AdminState, openAdmin;
 import 'card_shop.dart' show autoClaimMatches;
-import '../config.dart';
 import 'dart:async' show Timer;
 import '../data/minigames.dart' show MiniStats;
 import 'package:flutter/foundation.dart';
