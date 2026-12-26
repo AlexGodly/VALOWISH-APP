@@ -31,13 +31,13 @@ class PackSfx {
 
   /// Plays a sound once. [rate] speeds it up (the single spin stretches its
   /// sound to the spin's length).
-  Future<void> play(String name, double volume, {double rate = 1}) async {
+  Future<void> play(String name, double volume, {double rate = 1, Duration? from}) async {
     if (!_on) return;
     try {
       final p = _player(_one, name);
       await p.stop();
       await p.setVolume(volume.clamp(0.0, 1.0));
-      await p.play(AssetSource('sounds/packs/$name.mp3'));
+      await p.play(AssetSource('sounds/packs/$name.mp3'), position: from);
       if (rate != 1) await p.setPlaybackRate(rate);
     } catch (_) {
       // No audio device: the opening still works.
@@ -83,6 +83,20 @@ class PackSfx {
         2 || 3 => play('win-big', 0.54),
         _ => play('win-huge', 0.58),
       };
+
+  // ---------------------------------------------------------------- cases and crates
+
+  /// A case reveal by rarity: rare, mythical, legendary, then the knife-and-
+  /// gloves one for the very top.
+  void caseReveal(int level) => play(switch (level) {
+        <= 1 => 'case-reveal-rare',
+        2 => 'case-reveal-mythical',
+        3 => 'case-reveal-legendary',
+        _ => 'case-reveal-ancient',
+      }, 0.07);
+
+  /// A crate card turning over: basic, gold or prism.
+  void crateCard(int level) => play(level >= 4 ? 'crate-card-prism' : (level >= 3 ? 'crate-card-gold' : 'crate-card'), 0.5);
 
   // ---------------------------------------------------------------- loops
 
