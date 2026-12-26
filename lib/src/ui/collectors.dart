@@ -234,7 +234,8 @@ class _CollectorProfileState extends State<CollectorProfile> {
         t++;
       }
       final tcg = e.key.startsWith('tcg:');
-      final k = tcg ? 'tcg:${tcgGameOf(e.key)}' : e.key.split(':').first;
+      // Skins are saved by their bare uuid (no "skins:" in front).
+      final k = tcg ? 'tcg:${tcgGameOf(e.key)}' : (e.key.contains(':') ? e.key.split(':').first : 'skins');
       _kindCount[k] = (_kindCount[k] ?? 0) + 1;
       // Card games not downloaded on this device are left out of the worth.
       if (tcg && !TcgBook.instance.loaded(tcgGameOf(e.key))) continue;
@@ -253,7 +254,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
             if (tcg && !TcgBook.instance.loaded(tcgGameOf(id))) continue;
           } else if (k == 'val') {
             if (tcg) continue;
-          } else if (k.startsWith('tcg:') ? !id.startsWith('$k:') : (tcg || id.split(':').first != k)) {
+          } else if (k.startsWith('tcg:') ? !id.startsWith('$k:') : (tcg || (id.contains(':') ? id.split(':').first : 'skins') != k)) {
             continue;
           }
           final it = cardItem(s.catalog, id);
