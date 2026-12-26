@@ -1173,10 +1173,10 @@ class _MarketTabState extends State<MarketTab> {
       ]),
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed)),
-        // 26.0: 100 more listing slots for 10,000.
+        // 27.1: 10 more listing slots for 10,000.
         OutlinedButton.icon(
           icon: const Icon(Icons.add_box_outlined, size: 18),
-          label: Row(mainAxisSize: MainAxisSize.min, children: [const Text('+100 SLOTS  '), CoinAmount(kSlotPrice, size: 12)]),
+          label: Row(mainAxisSize: MainAxisSize.min, children: [const Text('+$kSlotPack SLOTS  '), CoinAmount(kSlotPrice, size: 12)]),
           onPressed: () async {
             final n = await buyListingSlots(context, s, cap);
             if (n != null && mounted) setState(() => cap = n);

@@ -30,3 +30,13 @@
 - Every card game you have on now has its own Limited pack (12,000, 3 cards of that game only).
 - Good cards are extremely rare in Limited packs: Exclusive skins 1.2%, Ultra 0.3%, and the best card-game tier 0.1%.
 - The odds list now shows everything: weapon skin editions, the accessory pick, and each card-game rarity tier.
+
+## Collection filters
+- New filter bar: All, Owned, Missing or Dupes, and a **Filters** button that opens the full panel.
+- In the panel you can pick several at once: skin editions (with their colours), weapons, card-game sets and rarities, and value bands. There's also rising or falling value today, and the sort.
+- The filters in use show as chips under the bar: remove one with its ×, or clear them all.
+
+## Market and look
+- Listing slots now come 10 at a time, for 10,000 WishCoins.
+- The Economy totals are an even grid.
+- Tabs with icons stay icons only, even when selected (the name shows when you hover or long-press).
