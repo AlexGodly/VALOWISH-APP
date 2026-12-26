@@ -475,7 +475,7 @@ Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {Stri
   }
 }
 
-Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false}) {
+Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false, List<String>? all}) {
   final it = cardItem(s.catalog, id);
   final full = cardPrice(s.data, it);
   final price = off > 0 ? (full * (100 - off) / 100).round() : full;
@@ -485,7 +485,8 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
     item: it,
     big: big || it.kind.startsWith('tcg:'),
     count: book.count(id),
-    onTap: () => openCardViewer(context, [it], 0),
+    // 17.0: swipe through the whole section from any of its cards.
+    onTap: () => all == null ? openCardViewer(context, [it], 0) : openCardViewer(context, [for (final x in all) cardItem(s.catalog, x)], i),
     tag: Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         margin: const EdgeInsets.only(left: 4),
@@ -548,7 +549,7 @@ class _StoreTab extends StatelessWidget {
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
               childAspectRatio: 0.66,
-              children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i])],
+              children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i], all: ids)],
             ),
           ]);
         }
@@ -623,7 +624,7 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
         childAspectRatio: 0.6,
-        children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i], big: true)],
+        children: [for (var i = 0; i < ids.length; i++) _offer(context, s, book, scope, keys, i, ids[i], big: true, all: ids)],
       ),
     ],
   ]);
@@ -924,7 +925,7 @@ class _NightTab extends StatelessWidget {
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
             childAspectRatio: 0.62,
-            children: [for (var i = 0; i < 6; i++) _offer(context, s, book, scope, keys, i, nm.items[i], off: nm.off[i], night: true)],
+            children: [for (var i = 0; i < 6; i++) _offer(context, s, book, scope, keys, i, nm.items[i], off: nm.off[i], night: true, all: nm.items)],
           ),
         ]);
       },

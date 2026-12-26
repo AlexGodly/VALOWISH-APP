@@ -17,6 +17,7 @@ import '../data/tcg_book.dart';
 import 'card_shop.dart';
 import 'collectors.dart' show CollectorProfile;
 import 'minigames_screen.dart' show MinigamesOff;
+import 'reveal_card.dart' show RevealCard;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -819,10 +820,12 @@ class _LimitedDropState extends State<LimitedDrop> {
               final left = x.stock - ((info['n'] as num?)?.toInt() ?? 0);
               final got = info['me'] == true || book.boughtFor(_key, x.id, day);
               final p = price(s, it);
-              return CollectCard(
+              final idx = items.indexOf(x);
+              // 17.0: tap to reveal, like the rest of the store.
+              return RevealCard(scope: '${_key}:$day', cardKey: '$idx', item: it, minHeight: 0, child: CollectCard(
                 item: it,
                 count: book.count(it.id),
-                onTap: () => openCardViewer(context, [it], 0),
+                onTap: () => openCardViewer(context, [for (final y in items) cardItem(s.catalog, y.id)], idx),
                 tag: Container(
                   margin: const EdgeInsets.only(left: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -844,7 +847,7 @@ class _LimitedDropState extends State<LimitedDrop> {
                               ),
                   ),
                 ),
-              );
+              ));
             }(),
         ]),
     ]);
@@ -919,7 +922,7 @@ class VaultTab extends StatelessWidget {
           final it = cardItem(s.catalog, id);
           final price = vaultPrice(s.data, it);
           final got = book.boughtFor(key, id, p.id);
-          return CollectCard(
+          return RevealCard(scope: '$key:${p.id}', cardKey: '${vault.indexOf(id)}', item: it, minHeight: 0, child: CollectCard(
             item: it,
             count: book.count(id),
             onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id)),
@@ -949,7 +952,7 @@ class VaultTab extends StatelessWidget {
                       ),
               ),
             ),
-          );
+          ));
         }(),
     ]);
   }
