@@ -170,6 +170,7 @@ class ValowishFriendsView extends StatefulWidget {
 }
 
 class _ValowishFriendsViewState extends State<ValowishFriendsView> {
+  Future<List<Map>>? _myBadges;
   String q = '';
   String tab = 'friends';
   List<Map>? results;
@@ -349,6 +350,16 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
       Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('YOUR PAGE', style: VText.d(20, weight: FontWeight.w900)),
+          // 17.0: your own VALOWISH badges.
+          if (vf.signedIn)
+            FutureBuilder<List<Map>>(
+              future: _myBadges ??= searchValowishUsers(s.cloud.username).catchError((_) => <Map>[]),
+              builder: (context, snap) {
+                final me = (snap.data ?? const <Map>[]).where((x) => '${x['username']}'.toLowerCase() == s.cloud.username.toLowerCase()).firstOrNull;
+                if (me == null || asList(me['badges']).isEmpty) return const SizedBox.shrink();
+                return Padding(padding: const EdgeInsets.only(top: 6), child: VwBadgeRow(data: {'badges': me['badges']}));
+              },
+            ),
           const SizedBox(height: 4),
           Muted(
               sh['on'] == true
