@@ -17,3 +17,6 @@
 - Packs: open up to 4 at once. They stack up behind each other on the pack page and open one after another.
 - Singles: spin up to 7 at once (Spin: 1, or 5 for the price of 3). The spins run one after another by themselves, each card you land joins a fanned pile at the sides, and the total pulled adds up as you go. At the end, every card you pulled fans out together, ready to tilt and tap.
 - The bolt switches fast spins on or off for the whole run.
+
+## WishCoin shop
+- The tabs are in a clearer order: Store, Night Market, Vault & Bundles, then Packs, Singles, Spin and Limited packs, then Player Market, Collection and Earn WishCoins.

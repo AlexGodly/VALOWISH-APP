@@ -2030,15 +2030,16 @@ class _ShopTabs extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
 
+  // Shops, then openings, then trading, your cards and earning.
   static const tabs = [
     ('store', 'Store', Icons.storefront_outlined, VColors.red, false),
     ('night', 'Night Market', Icons.nightlight_outlined, VColors.violet, false),
+    ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold, false),
     ('rip', 'Packs', Icons.inventory_2, VColors.red, true),
     ('singles', 'Singles', Icons.style, VColors.gold, true),
-    ('market', 'Player Market', Icons.groups_outlined, Color(0xFF4FB8E8), false),
-    ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold, false),
-    ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
     ('packages', 'Spin', Icons.redeem, VColors.violet, false),
+    ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
+    ('market', 'Player Market', Icons.groups_outlined, Color(0xFF4FB8E8), false),
     ('collection', 'Collection', Icons.collections_bookmark_outlined, VColors.green, false),
     ('earn', 'Earn WishCoins', Icons.savings_outlined, VColors.amber, false),
   ];
