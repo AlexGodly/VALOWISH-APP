@@ -29,7 +29,7 @@ import 'net_image.dart';
 import 'minigames_extra.dart' show kWeeklyReward;
 import 'reveal_card.dart';
 import 'skin_page.dart' show openSkin;
-import 'store_tabs.dart' show revealAllButton, RevealProgress, nightBanner;
+import 'store_tabs.dart' show revealAllButton, RevealProgress;
 import 'theme.dart';
 import 'wishcoin.dart';
 import 'widgets.dart';
