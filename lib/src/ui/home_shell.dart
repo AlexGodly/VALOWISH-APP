@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
@@ -41,6 +42,7 @@ import 'social_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
+import 'minigames_screen.dart' show MinigamesScreen;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'welcome_screen.dart';
@@ -101,7 +103,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _shellGo() {
     final i = shellGo.value;
-    if (i == null || i < 0 || i >= _tabs.length) return;
+    if (i == null || i < 0 || i >= _shown.length) return;
     shellGo.value = null;
     _go(i);
   }
@@ -164,15 +166,24 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     (VGlyph.profile, 'Profile'),
     (VGlyph.social, 'Social'),
   ];
+  /// 19.1: Minigames has its own tab at the end while Minigames are on.
+  List<(VGlyph, String)> get _shown => [..._tabs, if (minigamesOn()) (VGlyph.minigames, 'Minigames')];
   List<Widget> get _pages => [
         const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(),
-        const PlanScreen(), ProfileScreen(visible: index == 6), SocialScreen(visible: index == 7),
+        const PlanScreen(), ProfileScreen(visible: index == 6), SocialScreen(visible: index == 7), const MinigamesScreen(embedded: true),
       ];
 
+  void _prefsChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (index >= _shown.length) index = 0;
+    });
+  }
+
   void _go(int i) {
-    CrashLog.instance.setScreen(_tabs[i].$2);
+    CrashLog.instance.setScreen(_shown[i].$2);
     // 10.0: "Playing VALOWISH · In Store" on Discord.
-    DiscordRpc.instance.screen = _tabs[i].$2;
+    DiscordRpc.instance.screen = _shown[i].$2;
     setState(() {
       index = i;
       dockHidden = false;
@@ -191,6 +202,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _watch?.stop();
     shellGo.removeListener(_shellGo);
     AppNotifications.tapped.removeListener(_tapped);
+    StorePrefs.instance.removeListener(_prefsChanged);
     super.dispose();
   }
 
@@ -210,6 +222,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       } catch (_) {}
     });
     AppNotifications.tapped.addListener(_tapped);
+    StorePrefs.instance.addListener(_prefsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     // 13.0: a World Cup link (…/app/?cup=…) opens it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -238,8 +251,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && shouldWelcome(AppScope.of(context))) showWelcome(context);
     });
-    CrashLog.instance.setScreen(_tabs[index].$2);
-    DiscordRpc.instance.screen = _tabs[index].$2;
+    CrashLog.instance.setScreen(_shown[index.clamp(0, _shown.length - 1)].$2);
+    DiscordRpc.instance.screen = _shown[index.clamp(0, _shown.length - 1)].$2;
     ChatWatch.instance.appVisible = true;
     final crash = CrashLog.instance.lastSessionCrash;
     if (crash != null) {
@@ -393,7 +406,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         backgroundColor: Colors.transparent,
         body: VBackground(
           child: Row(children: [
-            _Rail(index: index, onTap: _go, tabs: _tabs),
+            _Rail(index: index, onTap: _go, tabs: _shown),
             Expanded(child: Column(children: [
               header,
               Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
@@ -412,8 +425,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         offset: dockHidden ? const Offset(0, 1.4) : Offset.zero,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // The page's own tabs (and sub-tabs) as icon rows above the dock.
-          ShellTabRows(page: _tabs[index].$2),
-          _Dock(index: index, onTap: _go, tabs: _tabs),
+          ShellTabRows(page: _shown[index.clamp(0, _shown.length - 1)].$2),
+          _Dock(index: index, onTap: _go, tabs: _shown),
         ]),
       ),
     );
@@ -443,10 +456,12 @@ class _Dock extends StatelessWidget {
             // 11.0: ten tabs: on narrow phones the dock scrolls sideways and keeps
             // the open tab in view.
             child: LayoutBuilder(builder: (context, box) {
-              if (box.maxWidth / tabs.length >= 52) {
+              // 19.1: every tab fits on one line; icons shrink a little on narrow phones.
+              if (box.maxWidth / tabs.length >= 34) {
+                final per = box.maxWidth / tabs.length;
                 return Row(children: [
                   for (var i = 0; i < tabs.length; i++)
-                    Expanded(child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i))),
+                    Expanded(child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i), room: per)),
                 ]);
               }
               final key = GlobalKey();
@@ -475,7 +490,8 @@ class _Dock extends StatelessWidget {
 }
 
 class _DockItem extends StatelessWidget {
-  const _DockItem({required this.glyph, required this.label, required this.active, required this.onTap});
+  const _DockItem({required this.glyph, required this.label, required this.active, required this.onTap, this.room = 60});
+  final double room;
   final VGlyph glyph;
   final String label;
   final bool active;
@@ -494,14 +510,14 @@ class _DockItem extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
-              width: active ? 54 : 44,
+              width: math.min(active ? 54 : 44, room - 4),
               height: 42,
               decoration: ShapeDecoration(
                 shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomLeft: Radius.circular(10))),
                 color: active ? VColors.red : Colors.transparent,
                 shadows: active ? [BoxShadow(color: VColors.red.withValues(alpha: 0.45), blurRadius: 16)] : const [],
               ),
-              child: Center(child: VIcon(glyph, size: 24, active: active, color: active ? Colors.white : VColors.muted)),
+              child: Center(child: VIcon(glyph, size: math.min(24, room * 0.52), active: active, color: active ? Colors.white : VColors.muted)),
             ),
           ),
         ),
