@@ -33,6 +33,7 @@ import 'error_codes_screen.dart';
 import 'game_commands_screen.dart';
 import 'skin_cup.dart' show SkinCupScreen, openSkinCups;
 import 'store_draws.dart' show StoreDrawsScreen;
+import 'unique_colors.dart' show reshuffleColors;
 import 'minigames_screen.dart' show MinigamesScreen;
 import 'minigames_extra.dart' show SkinPicker, TasteSync;
 import 'glossary_screen.dart';
@@ -652,7 +653,10 @@ class _ExtrasRow extends StatelessWidget {
     final errors = card(Icons.report_problem_outlined, 'ERROR CODES', 'VAL and VAN fixes', VColors.amber, () => openErrorCodes(context));
     final glossary = card(Icons.menu_book_outlined, 'GLOSSARY', 'VALORANT words explained', VColors.violet, () => openGlossary(context));
     final cups = card(Icons.emoji_events, 'SKIN WORLD CUP', 'pick your favorite skin', VColors.gold, () => openSkinCups(context));
-    final games = card(Icons.sports_esports_outlined, 'MINIGAMES', 'quizzes, guesses, daily five', VColors.red, () => _push(context, const MinigamesScreen()));
+    final games = card(Icons.sports_esports_outlined, 'MINIGAMES', 'quizzes, guesses, daily five', VColors.red, () {
+      reshuffleColors();
+      _push(context, const MinigamesScreen());
+    });
     final draws = card(Icons.casino_outlined, 'STORE DRAWS', 'roll a daily store or night market', VColors.violet, () => _push(context, const StoreDrawsScreen()));
     // 17.0: full rows only: the last row's cards share its width, so none
     // sits alone next to an empty gap (and Minigames hide when they're off).
