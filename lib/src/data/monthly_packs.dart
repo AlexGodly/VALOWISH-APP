@@ -609,59 +609,93 @@ List<MonthlyPack> personalBoxes(AppData d, Catalog c, String kind, {required Str
 
 const _jackpotNames = ['Golden Hour', 'Neon Jackpot', 'High Roller', 'Lucky Strike', 'Big Win', 'Ace High', 'Royal Flush', 'Wildcard', 'Double Down'];
 
-/// Jackpot (the old weekly spin): 3 grids of 20 items every week. 1 top
-/// item, then 2, 3, 4 and 5 a tier lower each, then 5 random ones; a
-/// highlight jumps around the grid and lands on your item.
+/// Jackpot (the old weekly spin): 6 grids of 20 items every week, plus 2
+/// just for you (one VALORANT, one mixed with two card games). 1 top item,
+/// then 2, 3, 4 and 5 a tier lower each, then 5 random ones; a highlight
+/// jumps around the grid and lands on your item.
+List<Item> _jackpotPool(Catalog c) => <Item>[
+      for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
+        for (final it in c.kind(k))
+          if (collectible(it)) it,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+
+MonthlyPack _jackpot(AppData d, List<Item> pool, String tag, String id, String wk, int index, String name, (int, int, int) palette, String game) {
+  final r = math.Random(stableHash(tag));
+  final idx = List<int>.generate(pool.length, (k) => k);
+  for (var k = 0; k < 20; k++) {
+    final j = k + r.nextInt(idx.length - k);
+    final t = idx[k];
+    idx[k] = idx[j];
+    idx[j] = t;
+  }
+  final picked = [for (var k = 0; k < 20; k++) pool[idx[k]]]
+    ..sort((a, b) {
+      final v = cardPrice(d, b).compareTo(cardPrice(d, a));
+      return v != 0 ? v : a.id.compareTo(b.id);
+    });
+  final tiers = <int>[];
+  var tier = 1, left = 1;
+  for (var k = 0; k < 20; k++) {
+    if (k >= 15) {
+      tiers.add(14);
+      continue;
+    }
+    tiers.add(tier);
+    if (--left == 0) left = ++tier;
+  }
+  final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
+  return MonthlyPack(
+    id: id,
+    month: wk,
+    index: index,
+    single: true,
+    kind: 'jackpot',
+    name: name,
+    cards: [for (final it in picked) it.id],
+    tiers: tiers,
+    weights: [for (final t in tiers) math.pow(2.6, t - 1).toDouble()],
+    price: ((cardPrice(d, picked.first) * 0.25 + avg * 0.7) / 100).round().clamp(8, 150) * 100,
+    palette: palette,
+    game: game,
+  );
+}
+
 List<MonthlyPack> _jackpots(AppData d, Catalog c, {String? week}) {
   final wk = week ?? weekKey();
-  final pool = <Item>[
-    for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
-      for (final it in c.kind(k))
-        if (collectible(it)) it,
-  ]..sort((a, b) => a.id.compareTo(b.id));
+  final pool = _jackpotPool(c);
   if (pool.length < 200) return const [];
+  return [
+    for (var i = 0; i < 6; i++)
+      _jackpot(d, pool, '$wk:jackpot:$i', '$wk-jackpot$i', wk, i, _jackpotNames[(stableHash('$wk:jn') + i) % _jackpotNames.length], _palettes[(stableHash('$wk:jc') + i * 5) % _palettes.length], ''),
+  ];
+}
+
+List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, String? week}) {
+  final wk = week ?? weekKey();
+  final val = _jackpotPool(c);
+  if (val.length < 200) return const [];
   final out = <MonthlyPack>[];
-  for (var i = 0; i < 3; i++) {
-    final r = math.Random(stableHash('$wk:jackpot:$i'));
-    final idx = List<int>.generate(pool.length, (k) => k);
-    for (var k = 0; k < 20; k++) {
-      final j = k + r.nextInt(idx.length - k);
-      final t = idx[k];
-      idx[k] = idx[j];
-      idx[j] = t;
-    }
-    final picked = [for (var k = 0; k < 20; k++) pool[idx[k]]]
-      ..sort((a, b) {
-        final v = cardPrice(d, b).compareTo(cardPrice(d, a));
-        return v != 0 ? v : a.id.compareTo(b.id);
-      });
-    final tiers = <int>[];
-    var tier = 1, left = 1;
-    for (var k = 0; k < 20; k++) {
-      if (k >= 15) {
-        tiers.add(14);
+  for (var i = 0; i < 2; i++) {
+    final tag = '$wk:jackpot:me:$who:$i';
+    var pool = val, game = '';
+    if (i == 1) {
+      final g1 = kTcgGames[stableHash('$tag:g1') % kTcgGames.length].id;
+      var g2 = kTcgGames[stableHash('$tag:g2') % kTcgGames.length].id;
+      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
+      if (a == null || b == null) {
+        TcgBook.instance.ensure(g1);
+        TcgBook.instance.ensure(g2);
         continue;
       }
-      tiers.add(tier);
-      if (--left == 0) left = ++tier;
+      game = 'all';
+      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
     }
-    final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
-    out.add(MonthlyPack(
-      id: '$wk-jackpot$i',
-      month: wk,
-      index: i,
-      single: true,
-      kind: 'jackpot',
-      name: _jackpotNames[(stableHash('$wk:jn') + i) % _jackpotNames.length],
-      cards: [for (final it in picked) it.id],
-      tiers: tiers,
-      weights: [for (final t in tiers) math.pow(2.6, t - 1).toDouble()],
-      price: ((cardPrice(d, picked.first) * 0.25 + avg * 0.7) / 100).round().clamp(8, 150) * 100,
-      palette: _palettes[(stableHash('$wk:jc') + i * 5) % _palettes.length],
-      game: '',
-    ));
+    out.add(_jackpot(d, pool, tag, '$wk-myjackpot$i', wk, 100 + i, 'Your ${_jackpotNames[stableHash('$tag:n') % _jackpotNames.length]}', _palettes[stableHash('$tag:c') % _palettes.length], game));
   }
   return out;
 }
 
-List<MonthlyPack> jackpots(AppData d, Catalog c, {String? week}) => _cached('jp|${week ?? weekKey()}', c, () => _jackpots(d, c, week: week));
+List<MonthlyPack> jackpots(AppData d, Catalog c, {String? week}) => _cached('jp6|${week ?? weekKey()}', c, () => _jackpots(d, c, week: week));
+List<MonthlyPack> personalJackpots(AppData d, Catalog c, {required String who, String? week}) =>
+    _cached('pjp|$who|${week ?? weekKey()}', c, () => _personalJackpots(d, c, who: who, week: week));
