@@ -2018,7 +2018,8 @@ class _EarnCoinsState extends State<EarnCoins> {
       Text('XP: VALORANT matches and weekly missions give the same XP as in the game, daily checkpoints 2,000, check-ins 2,000+, store checks 1,000, the weekly theme 10,000, app use 500, and minigames as before. XP has no limits: matches past the daily cap, app use keep giving XP.', style: VText.b(12, color: VColors.gold)),
       const SizedBox(height: 6),
       for (final (i, t, sub) in [
-        (Icons.videogame_asset_outlined, 'Minigames', '25 WishCoins a run plus 12 per point, +75 for a new best. No cap: every run pays (the Daily five pays once a day).'),
+        (Icons.videogame_asset_outlined, 'Minigames', '25 WishCoins a run plus 12 per point, +75 for a new best. Every run pays (the Daily five pays once a day).'),
+        (Icons.shopping_bag_outlined, 'Buying in VALORANT', '20,000 WishCoins for every purchase you make in the game that VALOWISH records on your Riot account (skins, bundles, the battle pass, accessories). Purchases you log by hand don\'t count.'),
         (Icons.today, 'Daily five', 'Five questions a day: WishCoins for every right answer'),
         (Icons.emoji_events_outlined, 'Play this week', 'Finish the weekly theme World Cup for ${wishCoins(kWeeklyReward)}'),
         (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}'),

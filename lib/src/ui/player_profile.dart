@@ -20,6 +20,7 @@ import 'match_screen.dart' show queueName;
 import 'net_image.dart';
 import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScreen, RankCache;
 import 'vw_badges.dart';
+import 'collectors.dart' show CollectorProfile;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -185,6 +186,17 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                         if (level > 0) Text('Level $level', style: VText.b(13, color: VColors.text)),
                         // 13.1: the VALOWISH account behind this Riot account.
                         if ((_vw ?? _vwBadges) != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: {...?_vwBadges, ...?_vw}, compact: true, onDark: true)),
+                        // 18.0.2: the owner's collector profile.
+                        if ('${_vwBadges?['collector'] ?? ''}'.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: VColors.gold, side: const BorderSide(color: VColors.gold)),
+                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${_vwBadges!['collector']}'))),
+                              icon: const Icon(Icons.style_outlined, size: 16),
+                              label: const Text('COLLECTOR PROFILE'),
+                            ),
+                          ),
                       ]),
                     ),
                   ]),
@@ -225,6 +237,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           const SizedBox(height: 14),
           CutTabs(
             tabs: [if (_vw != null) ('valowish', 'VALOWISH'), if ((_vw ?? _vwBadges) != null) ('badges', 'Badges'), ('matches', 'Matches'), ('mastery', 'Mastery'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
+            assets: const {'valowish': 'assets/branding/valowish-mark-256.png'},
             icons: const {'valowish': Icons.public, 'badges': Icons.military_tech_outlined, 'matches': Icons.sports_esports_outlined, 'mastery': Icons.person_pin_outlined, 'loadout': Icons.inventory_2_outlined, 'tracker': Icons.query_stats},
             value: tab,
             onChanged: (v) => setState(() => tab = v),

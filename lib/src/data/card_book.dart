@@ -834,6 +834,36 @@ class CardBook {
     return p.reward;
   }
 
+  /// 18.0.2: every purchase made in the VALORANT game that VALOWISH records
+  /// itself (seen on your Riot account, not logged by hand) pays 20,000
+  /// WishCoins, once each. Only purchases made after this started count.
+  static const kGamePurchaseCoins = 20000;
+  int payGamePurchases(List<Map<String, dynamic>> detected) {
+    final m = raw;
+    final since = DateTime.tryParse('${m['buySince'] ?? ''}');
+    if (since == null) {
+      m['buySince'] = DateTime.now().toUtc().toIso8601String();
+      _put(m);
+      return 0;
+    }
+    final paid = [for (final x in asList(m['buyPaid'])) '$x'];
+    final now = <String>[];
+    for (final x in detected) {
+      final id = '${x['itemId'] ?? ''}';
+      final at = DateTime.tryParse('${x['date'] ?? ''}');
+      if (id.isEmpty || at == null || at.isBefore(since)) continue;
+      final key = '${id.hashCode.toUnsigned(32).toRadixString(36)}-${at.toUtc().toIso8601String().substring(0, 16)}';
+      if (paid.contains(key) || now.contains(key)) continue;
+      now.add(key);
+    }
+    if (now.isEmpty) return 0;
+    m['buyPaid'] = [...now, ...paid].take(300).toList();
+    _put(m);
+    final total = kGamePurchaseCoins * now.length;
+    stats.earn(total, now.length == 1 ? 'Bought in VALORANT' : '${now.length} purchases in VALORANT', boost: false);
+    return total;
+  }
+
   List<int> get claimedMilestones => [for (final x in asList(raw['milestones'])) (x as num).toInt()];
   int? get nextMilestone => kMilestones.where((n) => !claimedMilestones.contains(n)).firstOrNull;
 

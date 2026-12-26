@@ -119,6 +119,8 @@ class StorePrefs extends ChangeNotifier {
     'prio.daily': false,
     'rank.cache': '',
     'admin.on': true,
+    // 18.0.2: player market card size: 's', 'm' or 'l'.
+    'market.size': 'm',
     'perf.mode': 'auto',
   };
 
