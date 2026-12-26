@@ -240,6 +240,9 @@ class MinigamesScreen extends StatelessWidget {
     return Live(builder: (context, s) {
       // 16.0: off by default; nothing below runs until it's turned on.
       if (!minigamesOn()) return MinigamesOff(embedded: embedded);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) autoClaimMatches(context, s);
+      });
       ensureMiniData(s);
       ensureCardData(s);
       final st = MiniStats(s.data);

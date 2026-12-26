@@ -2,6 +2,7 @@ import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import 'card_market.dart' show openCollectorFromStartLink;
+import 'card_shop.dart' show autoClaimMatches;
 import '../config.dart';
 import 'dart:async' show Timer;
 import '../data/minigames.dart' show MiniStats;
@@ -200,6 +201,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     shellGo.addListener(_shellGo);
     _usage = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!mounted || !_fg || !minigamesOn()) return;
+      // 17.0: played matches are claimed by themselves.
+      autoClaimMatches(context, AppScope.of(context));
       try {
         MiniStats(AppScope.of(context).data).usageMinute();
       } catch (_) {}

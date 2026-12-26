@@ -6,6 +6,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
 import '../riot/riot_client.dart' show RiotGameData;
 import '../data/card_book.dart';
@@ -667,7 +669,19 @@ class _CardViewerState extends State<CardViewer> {
           backgroundColor: Colors.transparent,
           title: Text(n > 1 ? '${page + 1} / $n' : (widget.owner != null ? '@${widget.owner}' : 'CARD')),
         ),
-        body: PageView.builder(
+        // 17.0: arrow keys and mouse dragging page through the cards on desktop,
+        // with buttons on the sides.
+        body: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () => pc.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () => pc.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
+          },
+          child: Focus(
+            autofocus: true,
+            child: Stack(children: [
+              Positioned.fill(child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(dragDevices: {...PointerDeviceKind.values}),
+                child: PageView.builder(
           controller: pc,
           itemCount: n,
           onPageChanged: (i) => setState(() => page = i),
@@ -735,6 +749,14 @@ class _CardViewerState extends State<CardViewer> {
               }),
             );
           },
+        ),
+              )),
+              if (n > 1 && page > 0)
+                Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(tooltip: 'Previous (←)', onPressed: () => pc.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_left)))),
+              if (n > 1 && page < n - 1)
+                Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(tooltip: 'Next (→)', onPressed: () => pc.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_right)))),
+            ]),
+          ),
         ),
       );
     });
@@ -1924,6 +1946,25 @@ class _EarnCoinsState extends State<EarnCoins> {
 
 /// Checks every signed-in Riot account for new matches and pays for them.
 /// Returns (coins, message).
+/// 17.0: claims played matches by itself (Minigames on, a connected Riot
+/// account), at most every 10 minutes; shows a toast when something came in.
+DateTime? _lastAuto;
+Future<void>? _autoRun;
+Future<void> autoClaimMatches(BuildContext context, AppScope s) {
+  if (!minigamesOn() || s.riot.accounts.every((a) => a.needsSignIn)) return Future.value();
+  if (_lastAuto != null && DateTime.now().difference(_lastAuto!) < const Duration(minutes: 10)) return Future.value();
+  _lastAuto = DateTime.now();
+  return _autoRun ??= () async {
+    try {
+      final r = await claimMatchCoins(s);
+      if (r.$1 > 0 && context.mounted) toast(context, r.$2);
+    } catch (_) {
+    } finally {
+      _autoRun = null;
+    }
+  }();
+}
+
 Future<(int, String)> claimMatchCoins(AppScope s) async {
   final book = CardBook(s.data);
   final accounts = [for (final a in s.riot.accounts) if (!a.needsSignIn) a];
