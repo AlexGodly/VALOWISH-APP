@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import '../data/monthly_packs.dart';
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
 import 'cases_crates.dart' show BoxesTab, JackpotTab;
+import 'wheel_reel.dart' show TokenBar, WheelReelTab;
 import '../engine/engine.dart' show fmt, uid;
 import '../data/perf.dart';
 import 'card_market.dart';
@@ -458,6 +459,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
         body: Column(children: [
           // 19.0: the shop's tabs as icon tiles, each in its own colour.
           _ShopTabs(value: tab, onChanged: (k) => setState(() => tab = k)),
+          // 21.0: Luck and Pirate tokens, switched on here.
+          const TokenBar(),
           Expanded(
             child: switch (tab) {
               'night' => _NightTab(book: book),
@@ -470,6 +473,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
               'cases' => const BoxesTab(kind: 'case'),
               'crates' => const BoxesTab(kind: 'crate'),
               'jackpot' => const JackpotTab(),
+              'wheel' => const WheelReelTab(key: ValueKey('wheel'), kind: 'wheel'),
+              'reel' => const WheelReelTab(key: ValueKey('reel'), kind: 'reel'),
               'collection' => const CardCollection(embedded: true),
               'earn' => EarnCoins(book: book),
               _ => _StoreTab(book: book),
@@ -482,12 +487,13 @@ class _CardShopScreenState extends State<CardShopScreen> {
 }
 
 Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {String from = 'store'}) async {
-  if (book.coins < price) {
+  final pirate = book.pirateArmed;
+  if (book.coins < price && !pirate) {
     toast(context, 'You need ${coins(price - book.coins)} more. Play minigames or check Earn WishCoins.');
     return;
   }
   final dupe = book.has(it.id);
-  final ok = await confirm(context, title: 'BUY THIS CARD?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.${dupe ? ' You already have it, so this one is a duplicate you can sell later.' : ''}', ok: 'BUY');
+  final ok = await confirm(context, title: pirate ? 'TAKE IT WITH A PIRATE TOKEN?' : 'BUY THIS CARD?', message: pirate ? '${it.name} for free: your Pirate token pays for it.${dupe ? ' You already have it, so this one is a duplicate.' : ''}' : '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.${dupe ? ' You already have it, so this one is a duplicate you can sell later.' : ''}', ok: pirate ? 'USE PIRATE TOKEN' : 'BUY');
   if (!ok || !context.mounted) return;
   if (book.buy(it.id, price, it.name, from: from)) {
     final m = book.claimMilestones();
@@ -1060,8 +1066,10 @@ class _PacksTab extends StatelessWidget {
     final ok = await confirm(context, title: 'OPEN ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'OPEN');
     if (!ok || !context.mounted) return;
     final before = book.cards;
-    final got = book.openPack(s.catalog, p);
+    final luck = book.luckArmed;
+    final got = book.openPack(s.catalog, p, luck: luck);
     if (got != null) book.countLimited(p.id);
+    if (got != null && luck) book.takeLuck();
     if (got == null) return toast(context, p.tcg > 0 && book.readyGames.isEmpty ? 'Your card games are still loading, try again in a moment' : 'Still loading the cards, try again in a moment');
     final fresh = <String>{};
     final seen = <String>{};
@@ -2062,12 +2070,14 @@ class _ShopTabs extends StatelessWidget {
     ('store', 'Store', Icons.storefront_outlined, VColors.red, false),
     ('night', 'Night Market', Icons.nightlight_outlined, VColors.violet, false),
     ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold, false),
-    ('rip', 'Packs', Icons.inventory_2, VColors.red, true),
-    ('singles', 'Singles', Icons.style, VColors.gold, true),
-    ('cases', 'Cases', Icons.work, VColors.amber, true),
-    ('crates', 'Crates', Icons.inventory, Color(0xFF9BA57A), true),
+    ('rip', 'Packs', Icons.inventory_2, VColors.red, false),
+    ('singles', 'Singles', Icons.style, VColors.gold, false),
+    ('cases', 'Cases', Icons.work, VColors.amber, false),
+    ('crates', 'Crates', Icons.inventory, Color(0xFF9BA57A), false),
     ('packages', 'Spin', Icons.redeem, VColors.violet, false),
-    ('jackpot', 'Jackpot', Icons.casino, VColors.gold, true),
+    ('jackpot', 'Jackpot', Icons.casino, VColors.gold, false),
+    ('wheel', 'Wheel', Icons.album, VColors.gold, true),
+    ('reel', 'Reel', Icons.view_carousel, Color(0xFF4FB8E8), true),
     ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
     ('market', 'Player Market', Icons.groups_outlined, Color(0xFF4FB8E8), false),
     ('collection', 'Collection', Icons.collections_bookmark_outlined, VColors.green, false),

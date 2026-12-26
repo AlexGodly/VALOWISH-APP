@@ -1,0 +1,595 @@
+// 21.0: Wheel and Reel. One free spin a day on each, extra free spins from
+// prizes, then WishCoins. Prizes: WishCoins, free spins, Luck tokens and the
+// very rare Pirate token.
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
+
+import '../data/card_book.dart';
+import '../engine/engine.dart' show fmt;
+import 'card_shop.dart' show CoinAmount, pagePad, coins;
+import 'pack_rip.dart' show sfxPlay;
+import 'theme.dart';
+import 'widgets.dart';
+
+/// What a paid spin costs once the free ones are used.
+const kWheelSpinCost = 2500;
+
+class SpinPrize {
+  const SpinPrize(this.id, this.label, this.sub, this.color, this.weight, this.icon, {this.coins = 0, this.spins = 0, this.luck = 0, this.pirate = 0});
+  final String id, label, sub;
+  final int color;
+  final double weight;
+  final IconData icon;
+  final int coins, spins, luck, pirate;
+  double get chance => weight / _kPrizeTotal;
+  String get rarity => chance >= 0.2
+      ? 'Common'
+      : chance >= 0.04
+          ? 'Uncommon'
+          : chance >= 0.015
+              ? 'A bit rare'
+              : chance >= 0.005
+                  ? 'Rare'
+                  : 'Extremely rare';
+}
+
+const kSpinPrizes = [
+  SpinPrize('c1', '300', 'A few WishCoins', 0xFF5E8FC7, 40, Icons.toll, coins: 300),
+  SpinPrize('s5', '+5', '5 free spins', 0xFF8A63F0, 4, Icons.autorenew, spins: 5),
+  SpinPrize('c2', '1,500', 'WishCoins', 0xFF3FA9E0, 25, Icons.toll, coins: 1500),
+  SpinPrize('l1', '1', '1 Luck token', 0xFF2FD18B, 6, Icons.eco, luck: 1),
+  SpinPrize('s10', '+10', '10 free spins', 0xFF7041E6, 1.5, Icons.autorenew, spins: 10),
+  SpinPrize('c3', '10K', 'A lot of WishCoins', 0xFFFFB020, 4, Icons.toll, coins: 10000),
+  SpinPrize('l10', '10', '10 Luck tokens', 0xFF15A86A, 1.5, Icons.eco, luck: 10),
+  SpinPrize('s20', '+20', '20 free spins', 0xFFB04CFF, 0.5, Icons.autorenew, spins: 20),
+  SpinPrize('l20', '20', '20 Luck tokens', 0xFF0B7F4F, 0.3, Icons.eco, luck: 20),
+  SpinPrize('p', 'PIRATE', 'Pirate token', 0xFFFF4655, 0.15, Icons.sailing, pirate: 1),
+];
+
+final double _kPrizeTotal = kSpinPrizes.fold(0.0, (a, p) => a + p.weight);
+
+int pickPrize(math.Random r) {
+  var x = r.nextDouble() * _kPrizeTotal;
+  for (var i = 0; i < kSpinPrizes.length; i++) {
+    x -= kSpinPrizes[i].weight;
+    if (x <= 0) return i;
+  }
+  return 0;
+}
+
+extension WheelBook on CardBook {
+  Map<String, dynamic> get _w {
+    final m = rawMap('wheel');
+    if (m['day'] != CardBook.dayKey()) {
+      m['day'] = CardBook.dayKey();
+      m['free'] = <String>[];
+    }
+    return m;
+  }
+
+  bool freeLeft(String kind) => !(_w['free'] as List? ?? const []).contains(kind);
+  int get extraSpins => (_w['extra'] as num?)?.toInt() ?? 0;
+  int get wheelSpins => (_w['spun'] as num?)?.toInt() ?? 0;
+
+  /// Pays for one spin: the daily free one, then an extra free spin, then
+  /// WishCoins. Returns how it was paid, or null when you can't afford it.
+  String? paySpin(String kind) {
+    final m = _w;
+    if (freeLeft(kind)) {
+      m['free'] = [...(m['free'] as List? ?? const []), kind];
+    } else if (extraSpins > 0) {
+      m['extra'] = extraSpins - 1;
+    } else if (!stats.spend(kWheelSpinCost, kind == 'wheel' ? 'Wheel spin' : 'Reel spin')) {
+      return null;
+    }
+    m['spun'] = wheelSpins + 1;
+    putRaw('wheel', m);
+    return 'ok';
+  }
+
+  void givePrize(SpinPrize p, String kind) {
+    final why = kind == 'wheel' ? 'Wheel' : 'Reel';
+    if (p.coins > 0) stats.transfer(p.coins, '$why: ${p.sub}');
+    if (p.spins > 0) putRaw('wheel', _w..['extra'] = extraSpins + p.spins);
+    addTokens(luck: p.luck, pirate: p.pirate);
+  }
+}
+
+// ---------------------------------------------------------------- tokens
+
+class TokenIcon extends StatelessWidget {
+  const TokenIcon.luck({super.key, this.size = 22}) : pirate = false;
+  const TokenIcon.pirate({super.key, this.size = 22}) : pirate = true;
+  final bool pirate;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: pirate ? const [Color(0xFF3A0B12), Color(0xFF14060A)] : const [Color(0xFF5BF0AE), Color(0xFF0B7F4F)]),
+          border: Border.all(color: pirate ? VColors.gold : const Color(0xFFB8FFD9), width: size * 0.07),
+          boxShadow: [BoxShadow(color: (pirate ? VColors.gold : VColors.green).withValues(alpha: 0.45), blurRadius: size * 0.4)],
+        ),
+        child: Icon(pirate ? Icons.sailing : Icons.eco, size: size * 0.58, color: pirate ? VColors.gold : Colors.white),
+      );
+}
+
+/// Your tokens, each with a switch to use it on the next opening (Luck) or
+/// purchase (Pirate). Shown in the shop when you have any.
+class TokenBar extends StatelessWidget {
+  const TokenBar({super.key});
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        if (book.luckTokens <= 0 && book.pirateTokens <= 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+          child: Wrap(spacing: 8, runSpacing: 6, children: [
+            if (book.luckTokens > 0) _TokenChip(pirate: false, n: book.luckTokens, on: book.luckArmed, onTap: () => book.armLuck(!book.luckArmed)),
+            if (book.pirateTokens > 0) _TokenChip(pirate: true, n: book.pirateTokens, on: book.pirateArmed, onTap: () => book.armPirate(!book.pirateArmed)),
+          ]),
+        );
+      });
+}
+
+/// Just the Luck switch, for opening screens.
+class LuckToggle extends StatelessWidget {
+  const LuckToggle({super.key});
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        if (book.luckTokens <= 0) return const SizedBox.shrink();
+        return _TokenChip(pirate: false, n: book.luckTokens, on: book.luckArmed, onTap: () => book.armLuck(!book.luckArmed));
+      });
+}
+
+class _TokenChip extends StatelessWidget {
+  const _TokenChip({required this.pirate, required this.n, required this.on, required this.onTap});
+  final bool pirate, on;
+  final int n;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = pirate ? VColors.gold : VColors.green;
+    return Tooltip(
+      message: pirate ? 'Pirate token: when on, your next purchase in the Store, Night Market, Vault, bundles or the limited drop is free.' : 'Luck token: when on, your next opening (packs, singles, spin, cases, crates, jackpot or limited packs) rolls every card twice and keeps the rarer one.',
+      child: Material(
+        color: on ? c.withValues(alpha: 0.22) : VColors.panel,
+        shape: StadiumBorder(side: BorderSide(color: on ? c : c.withValues(alpha: 0.35), width: on ? 1.6 : 1)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            sfxPlay('chip', volume: 0.5);
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              pirate ? const TokenIcon.pirate(size: 24) : const TokenIcon.luck(size: 24),
+              const SizedBox(width: 7),
+              Text('${pirate ? 'PIRATE' : 'LUCK'} ×$n', style: VText.d(14, weight: FontWeight.w900)),
+              const SizedBox(width: 8),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(color: on ? c : VColors.line, borderRadius: BorderRadius.circular(10)),
+                child: Text(on ? (pirate ? 'NEXT BUY FREE' : 'ON NEXT OPEN') : 'USE', style: VText.b(9, weight: FontWeight.w900, color: on ? Colors.black : VColors.muted)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- screens
+
+class WheelReelScreen extends StatefulWidget {
+  const WheelReelScreen({super.key, this.start = 'wheel'});
+  final String start;
+  @override
+  State<WheelReelScreen> createState() => _WheelReelScreenState();
+}
+
+class _WheelReelScreenState extends State<WheelReelScreen> {
+  late String kind = widget.start;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('WHEEL & REEL'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(48),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'wheel', label: Text('WHEEL'), icon: Icon(Icons.album_outlined)),
+                  ButtonSegment(value: 'reel', label: Text('REEL'), icon: Icon(Icons.view_carousel_outlined)),
+                ],
+                selected: {kind},
+                onSelectionChanged: (v) => setState(() => kind = v.first),
+              ),
+            ),
+          ),
+        ),
+        body: WheelReelTab(key: ValueKey(kind), kind: kind),
+      );
+}
+
+class WheelReelTab extends StatefulWidget {
+  const WheelReelTab({super.key, required this.kind});
+  final String kind; // 'wheel' or 'reel'
+  @override
+  State<WheelReelTab> createState() => _WheelReelTabState();
+}
+
+class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMixin {
+  static const _tile = 112.0;
+  final _r = math.Random();
+  late final AnimationController ctl = AnimationController(vsync: this, duration: Duration(milliseconds: widget.kind == 'wheel' ? 5200 : 6000));
+  late final AnimationController lights = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+  bool busy = false;
+  int? won;
+
+  // Wheel: angle in turns. Reel: offset in tiles.
+  double from = 0, to = 0;
+  List<int> strip = [];
+  int lastTick = 0;
+
+  bool get wheel => widget.kind == 'wheel';
+  Color get accent => wheel ? VColors.gold : const Color(0xFF4FB8E8);
+
+  @override
+  void initState() {
+    super.initState();
+    strip = [for (var k = 0; k < 70; k++) pickPrize(_r)];
+    ctl.addListener(_tick);
+  }
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    lights.dispose();
+    super.dispose();
+  }
+
+  double get pos => from + (to - from) * Curves.easeOutQuart.transform(ctl.value);
+
+  void _tick() {
+    final n = wheel ? (pos * kSpinPrizes.length).floor() : pos.floor();
+    if (n != lastTick) {
+      lastTick = n;
+      sfxPlay('spin_tick', volume: 0.35);
+    }
+    setState(() {});
+  }
+
+  Future<void> _spin() async {
+    if (busy) return;
+    final s = AppScope.of(context);
+    final book = CardBook(s.data);
+    if (book.paySpin(widget.kind) == null) {
+      toast(context, 'A spin costs ${coins(kWheelSpinCost)}. You need ${coins(kWheelSpinCost - book.coins)} more.');
+      return;
+    }
+    final i = pickPrize(_r);
+    // The prize is yours as soon as the spin starts, even if you leave.
+    book.givePrize(kSpinPrizes[i], widget.kind);
+    setState(() {
+      busy = true;
+      won = null;
+    });
+    final n = kSpinPrizes.length;
+    if (wheel) {
+      final cur = pos % 1;
+      // Segment i sits at angle i/n (its middle) clockwise from the top; turn so it ends under the pointer.
+      final jitter = (_r.nextDouble() - 0.5) * 0.7 / n;
+      var target = (1 - (i + 0.5) / n + jitter) % 1;
+      if (target < cur) target += 1;
+      from = pos;
+      to = from - cur + target + 5;
+    } else {
+      final start = (pos.round() % 20) + 5.0;
+      strip = [for (var k = 0; k < 70; k++) pickPrize(_r)];
+      strip[60] = i;
+      from = start;
+      to = 60 + (_r.nextDouble() - 0.5) * 0.7;
+    }
+    lastTick = wheel ? (from * n).floor() : from.floor();
+    await ctl.forward(from: 0);
+    if (!mounted) return;
+    final p = kSpinPrizes[i];
+    sfxPlay(p.chance < 0.02 ? 'hit_4' : p.chance < 0.06 ? 'hit_2' : 'spin_land');
+    HapticFeedback.mediumImpact();
+    setState(() {
+      busy = false;
+      won = i;
+    });
+    await showDialog<void>(context: context, barrierColor: Colors.black.withValues(alpha: 0.8), builder: (_) => _PrizeReveal(prize: p));
+  }
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        final free = book.freeLeft(widget.kind);
+        final secs = CardBook.secondsToNextDay();
+        final width = MediaQuery.sizeOf(context).width;
+        return ListView(padding: pagePad(context), children: [
+          PremiumHero(
+            icon: wheel ? Icons.album : Icons.view_carousel,
+            title: wheel ? 'WHEEL' : 'REEL',
+            subtitle: 'One free spin every day. Win WishCoins, free spins, Luck tokens or the very rare Pirate token.',
+            color: accent,
+            stats: [
+              ('FREE SPIN', free ? 'READY' : 'IN ${secs ~/ 3600}H ${(secs % 3600) ~/ 60}M'),
+              ('EXTRA SPINS', '${book.extraSpins}'),
+              ('LUCK', '${book.luckTokens}'),
+              ('PIRATE', '${book.pirateTokens}'),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Center(
+            child: wheel
+                ? SizedBox(
+                    width: math.min(440.0, width - 40),
+                    height: math.min(440.0, width - 40) + 26,
+                    child: AnimatedBuilder(
+                      animation: lights,
+                      builder: (context, _) => CustomPaint(painter: _WheelPainter(angle: pos, lights: lights.value, winner: busy ? null : won)),
+                    ),
+                  )
+                : _reel(width),
+          ),
+          const SizedBox(height: 18),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: free || book.extraSpins > 0 ? VColors.green : accent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 18), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10)))),
+                  onPressed: busy ? null : _spin,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(free ? 'FREE DAILY SPIN' : book.extraSpins > 0 ? 'USE A FREE SPIN (${book.extraSpins} LEFT)' : 'SPIN  ', style: VText.d(18, weight: FontWeight.w900, color: Colors.black)),
+                    if (!free && book.extraSpins == 0) const CoinAmount(kWheelSpinCost, size: 16, color: Colors.black),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text('PRIZES', style: VText.m(11)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final p in kSpinPrizes) _PrizeRow(prize: p, width: width >= 700 ? 320 : width - 32)]),
+          const SizedBox(height: 10),
+          Muted('Each prize\'s chance is shown. Extra free spins are used before WishCoins. ${book.wheelSpins} spins so far.', size: 11),
+        ]);
+      });
+
+  Widget _reel(double width) {
+    final w = math.min(900.0, width - 24);
+    return SizedBox(
+      width: w,
+      height: 170,
+      child: Stack(children: [
+        Positioned.fill(
+          child: Container(
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 12, side: BorderSide(color: accent.withValues(alpha: 0.6), width: 1.4)),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF10161F), Color(0xFF070A0F)]),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: ClipRect(
+            child: Stack(children: [
+              for (var k = 0; k < strip.length; k++)
+                if (((k - pos) * _tile).abs() < w / 2 + _tile)
+                  Positioned(
+                    left: w / 2 + (k - pos) * _tile - _tile / 2 + 4,
+                    top: 18,
+                    width: _tile - 8,
+                    height: 134,
+                    child: _PrizeTile(prize: kSpinPrizes[strip[k]], glow: !busy && won != null && k == 60),
+                  ),
+            ]),
+          ),
+        ),
+        // Fades and the gold marker.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.black.withValues(alpha: 0.85), Colors.transparent, Colors.transparent, Colors.black.withValues(alpha: 0.85)], stops: const [0, 0.22, 0.78, 1])),
+            ),
+          ),
+        ),
+        Positioned(
+          left: w / 2 - 1.5,
+          top: 6,
+          bottom: 6,
+          child: Container(width: 3, decoration: BoxDecoration(color: VColors.gold, boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.8), blurRadius: 12)])),
+        ),
+      ]),
+    );
+  }
+}
+
+Widget _prizeIcon(SpinPrize p, double size) => p.pirate > 0
+    ? TokenIcon.pirate(size: size)
+    : p.luck > 0
+        ? TokenIcon.luck(size: size)
+        : Icon(p.icon, size: size, color: Color(p.color));
+
+class _PrizeTile extends StatelessWidget {
+  const _PrizeTile({required this.prize, this.glow = false});
+  final SpinPrize prize;
+  final bool glow;
+  @override
+  Widget build(BuildContext context) {
+    final c = Color(prize.color);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.35), const Color(0xFF0D1218)]),
+        border: Border(bottom: BorderSide(color: c, width: 4), top: BorderSide(color: glow ? VColors.gold : Colors.white10, width: glow ? 2 : 1)),
+        boxShadow: glow ? [BoxShadow(color: c.withValues(alpha: 0.8), blurRadius: 22)] : null,
+      ),
+      padding: const EdgeInsets.all(8),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        _prizeIcon(prize, 40),
+        const SizedBox(height: 8),
+        Text(prize.label, style: VText.d(20, weight: FontWeight.w900)),
+        Text(prize.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, color: Colors.white70)),
+      ]),
+    );
+  }
+}
+
+class _PrizeRow extends StatelessWidget {
+  const _PrizeRow({required this.prize, required this.width});
+  final SpinPrize prize;
+  final double width;
+  @override
+  Widget build(BuildContext context) {
+    final c = Color(prize.color);
+    final pct = prize.chance * 100;
+    return Container(
+      width: width,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: ShapeDecoration(shape: cutShape(cut: 6, side: BorderSide(color: c.withValues(alpha: 0.4))), color: Color.alphaBlend(c.withValues(alpha: 0.08), VColors.panel)),
+      child: Row(children: [
+        _prizeIcon(prize, 26),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(prize.sub, style: VText.b(13, weight: FontWeight.w800)),
+          Text(prize.rarity, style: VText.b(10, color: c, weight: FontWeight.w700)),
+        ])),
+        Text('${pct >= 1 ? pct.toStringAsFixed(1) : pct.toStringAsFixed(2)}%', style: VText.d(15, weight: FontWeight.w900, color: Colors.white70)),
+      ]),
+    );
+  }
+}
+
+class _PrizeReveal extends StatelessWidget {
+  const _PrizeReveal({required this.prize});
+  final SpinPrize prize;
+  @override
+  Widget build(BuildContext context) {
+    final c = Color(prize.color);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.5, end: 1),
+        duration: const Duration(milliseconds: 520),
+        curve: Curves.easeOutBack,
+        builder: (context, v, child) => Transform.scale(scale: v, child: child),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 18, side: BorderSide(color: c, width: 1.6)),
+              gradient: RadialGradient(center: const Alignment(0, -0.5), radius: 1.2, colors: [Color.alphaBlend(c.withValues(alpha: 0.35), VColors.panel), VColors.panel]),
+              shadows: [BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: 50)],
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(prize.rarity.toUpperCase(), style: VText.m(11).copyWith(color: c)),
+              const SizedBox(height: 14),
+              _prizeIcon(prize, 86),
+              const SizedBox(height: 14),
+              Text(prize.coins > 0 ? '+${fmt(prize.coins)}' : prize.label, style: VText.d(40, weight: FontWeight.w900)),
+              Text(prize.sub, style: VText.b(14, color: Colors.white70)),
+              if (prize.pirate > 0) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Turn it on in the shop and your next Store, Night Market, Vault, bundle or limited drop purchase is free.', size: 11)),
+              if (prize.luck > 0) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Turn one on before an opening and every card is rolled twice, keeping the rarer one.', size: 11)),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('COLLECT'),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WheelPainter extends CustomPainter {
+  _WheelPainter({required this.angle, required this.lights, required this.winner});
+  final double angle, lights;
+  final int? winner;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = kSpinPrizes.length;
+    final r = math.min(size.width, size.height - 26) / 2;
+    final c = Offset(size.width / 2, 26 + r);
+    // Outer glow and rim.
+    canvas.drawCircle(c, r, Paint()..color = VColors.gold.withValues(alpha: 0.25)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24));
+    canvas.drawCircle(c, r, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE08A), Color(0xFF9C6B12), Color(0xFFFFD45A)]).createShader(Rect.fromCircle(center: c, radius: r)));
+    final inner = r * 0.9;
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(angle * 2 * math.pi);
+    final seg = 2 * math.pi / n;
+    for (var i = 0; i < n; i++) {
+      final p = kSpinPrizes[i];
+      final col = Color(p.color);
+      final start = -math.pi / 2 + i * seg;
+      final rect = Rect.fromCircle(center: Offset.zero, radius: inner);
+      canvas.drawArc(rect, start, seg, true, Paint()..shader = RadialGradient(colors: [Color.lerp(col, Colors.black, 0.45)!, col, Color.lerp(col, Colors.white, 0.15)!], stops: const [0.2, 0.75, 1]).createShader(rect));
+      if (winner == i) canvas.drawArc(rect, start, seg, true, Paint()..color = Colors.white.withValues(alpha: 0.25));
+      canvas.drawLine(Offset.zero, Offset(math.cos(start) * inner, math.sin(start) * inner), Paint()..color = const Color(0xFFFFE08A)..strokeWidth = 2);
+      // Label along the middle of the segment.
+      canvas.save();
+      canvas.rotate(start + seg / 2);
+      final icon = TextPainter(text: TextSpan(text: String.fromCharCode(p.icon.codePoint), style: TextStyle(fontFamily: p.icon.fontFamily, package: p.icon.fontPackage, fontSize: inner * 0.12, color: Colors.white)), textDirection: TextDirection.ltr)..layout();
+      final label = TextPainter(text: TextSpan(text: p.label, style: TextStyle(fontSize: inner * (p.label.length > 4 ? 0.075 : 0.1), fontWeight: FontWeight.w900, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 4)])), textDirection: TextDirection.ltr)..layout();
+      canvas.translate(inner * 0.62, 0);
+      canvas.rotate(math.pi / 2);
+      label.paint(canvas, Offset(-label.width / 2, -label.height / 2 - inner * 0.02));
+      icon.paint(canvas, Offset(-icon.width / 2, label.height / 2 + inner * 0.01 - inner * 0.02));
+      canvas.restore();
+    }
+    canvas.restore();
+    // Bulbs on the rim.
+    const bulbs = 24;
+    for (var k = 0; k < bulbs; k++) {
+      final a = k / bulbs * 2 * math.pi;
+      final on = ((k + (lights * 2).floor()) % 2) == 0;
+      final p = c + Offset(math.cos(a), math.sin(a)) * (r * 0.95);
+      canvas.drawCircle(p, r * 0.022, Paint()..color = on ? Colors.white : const Color(0xFF8A5A10));
+      if (on) canvas.drawCircle(p, r * 0.045, Paint()..color = Colors.white.withValues(alpha: 0.25));
+    }
+    // Hub.
+    canvas.drawCircle(c, r * 0.16, Paint()..shader = const RadialGradient(colors: [Color(0xFFFFE9A8), Color(0xFFB07A18)]).createShader(Rect.fromCircle(center: c, radius: r * 0.16)));
+    canvas.drawCircle(c, r * 0.11, Paint()..color = const Color(0xFF15110A));
+    final v = TextPainter(text: TextSpan(text: 'V', style: TextStyle(fontSize: r * 0.13, fontWeight: FontWeight.w900, color: VColors.gold)), textDirection: TextDirection.ltr)..layout();
+    v.paint(canvas, c - Offset(v.width / 2, v.height / 2));
+    // Pointer at the top.
+    final tip = Path()
+      ..moveTo(c.dx, 26 + r * 0.14)
+      ..lineTo(c.dx - r * 0.08, 6)
+      ..lineTo(c.dx + r * 0.08, 6)
+      ..close();
+    canvas.drawPath(tip, Paint()..color = Colors.black.withValues(alpha: 0.4)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawPath(tip, Paint()..color = VColors.red);
+    canvas.drawPath(tip, Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(_WheelPainter o) => o.angle != angle || o.lights != lights || o.winner != winner;
+}

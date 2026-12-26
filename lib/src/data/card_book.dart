@@ -487,7 +487,7 @@ class CardBook {
 
   /// Buys one card from a store. Returns false when there aren't enough coins.
   bool buy(String id, int price, String name, {String from = 'store'}) {
-    if (!stats.spend(price, 'Bought $name')) return false;
+    if (!payStore(price, 'Bought $name')) return false;
     final m = raw;
     _add(m, id);
     final key = from == 'night' ? 'night' : 'store';
@@ -548,12 +548,14 @@ class CardBook {
   }
 
   /// Opens a pack: picks its cards (duplicates possible), pays and adds them.
-  List<String>? openPack(Catalog c, CardPack p) {
+  List<String>? openPack(Catalog c, CardPack p, {bool luck = false}) {
     final r = math.Random();
     final out = <String>[];
     final skins = c.kind('skins').where(collectible).toList();
+    final total = kPackOdds.values.fold(0, (a, b) => a + b);
     for (var i = 0; i < p.skins; i++) {
-      var roll = r.nextInt(kPackOdds.values.fold(0, (a, b) => a + b));
+      // Lucky: two rolls, the rarer edition (rarer editions come later) wins.
+      var roll = luck ? math.max(r.nextInt(total), r.nextInt(total)) : r.nextInt(total);
       var ed = 'Select';
       for (final e in kPackOdds.entries) {
         if (roll < e.value) {
@@ -646,8 +648,8 @@ class CardBook {
   }
 
   /// Buys a card outside the stores (market, limited drop, vault).
-  bool buyOther(String id, int price, String why) {
-    if (!stats.spend(price, why)) return false;
+  bool buyOther(String id, int price, String why, {bool pirate = false}) {
+    if (!(pirate ? payStore(price, why) : stats.spend(price, why))) return false;
     addCards([id]);
     return true;
   }
@@ -753,7 +755,7 @@ class CardBook {
   /// Buys a whole bundle; false when you can't afford it.
   bool buyBundle(Catalog c, CardBundle b) {
     if (boughtFor('bundlesBought', b.id, vaultPeriod().id) || b.items.isEmpty) return false;
-    if (!stats.spend(bundlePrice(c, b), 'Bought the ${b.name} bundle')) return false;
+    if (!payStore(bundlePrice(c, b), 'Bought the ${b.name} bundle')) return false;
     addCards(b.items);
     markBought('bundlesBought', b.id, vaultPeriod().id);
     return true;
@@ -876,6 +878,56 @@ class CardBook {
     final m = raw;
     m[key] = ((m[key] as num?) ?? 0) + n;
     _put(m);
+  }
+
+  // ------------------------------------------------------------ 21.0 tokens
+
+  /// Luck tokens (best of two rolls on every card of one opening) and Pirate
+  /// tokens (one free purchase in the store, Night Market, Vault, bundles or
+  /// the limited drop). Armed tokens are used by the next opening or purchase.
+  Map<String, dynamic> get _tok => rawMap('tokens');
+  int get luckTokens => (_tok['luck'] as num?)?.toInt() ?? 0;
+  int get pirateTokens => (_tok['pirate'] as num?)?.toInt() ?? 0;
+  bool get luckArmed => _tok['luckOn'] == true && luckTokens > 0;
+  bool get pirateArmed => _tok['pirateOn'] == true && pirateTokens > 0;
+
+  void addTokens({int luck = 0, int pirate = 0}) {
+    if (luck <= 0 && pirate <= 0) return;
+    final t = _tok;
+    t['luck'] = luckTokens + luck;
+    t['pirate'] = pirateTokens + pirate;
+    putRaw('tokens', t);
+  }
+
+  void armLuck(bool on) => putRaw('tokens', _tok..['luckOn'] = on);
+  void armPirate(bool on) => putRaw('tokens', _tok..['pirateOn'] = on);
+
+  /// Uses an armed Luck token; true when this opening is lucky.
+  bool takeLuck() {
+    if (!luckArmed) return false;
+    final t = _tok;
+    t['luck'] = luckTokens - 1;
+    if (luckTokens - 1 <= 0) t['luckOn'] = false;
+    putRaw('tokens', t);
+    return true;
+  }
+
+  bool takePirate() {
+    if (!pirateArmed) return false;
+    final t = _tok;
+    t['pirate'] = pirateTokens - 1;
+    t['pirateOn'] = false;
+    putRaw('tokens', t);
+    return true;
+  }
+
+  /// Pays for a store purchase, with an armed Pirate token when there is one.
+  bool payStore(int price, String why) {
+    if (takePirate()) {
+      stats.earn(0, '$why (Pirate token)', boost: false);
+      return true;
+    }
+    return stats.spend(price, why);
   }
 
   List<int> get claimedMilestones => [for (final x in asList(raw['milestones'])) (x as num).toInt()];
