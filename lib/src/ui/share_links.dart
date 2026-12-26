@@ -178,7 +178,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
       return SizedBox(
         width: tile,
         child: Panel(
-          accent: ed?.color,
+          accent: ed == null ? null : Color(ed.color),
           padding: const EdgeInsets.all(6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             AspectRatio(
@@ -195,7 +195,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
             ),
             const SizedBox(height: 4),
             Text(it.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, weight: FontWeight.w700)),
-            if (it.edition.isNotEmpty) Text(it.edition.toUpperCase(), style: VText.m(9, color: ed?.color ?? VColors.muted)),
+            if (it.edition.isNotEmpty) Text(it.edition.toUpperCase(), style: VText.m(9, color: ed == null ? VColors.muted : Color(ed.color))),
           ]),
         ),
       );
