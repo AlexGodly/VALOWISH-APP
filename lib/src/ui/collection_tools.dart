@@ -1,6 +1,7 @@
 // Collection tools the website has, in the app: tier lists, loadouts, savings
 // goals and Bundle Reserve. Same data as the website (they sync both ways).
 import 'package:flutter/material.dart';
+import 'share_links.dart' show shareListLink;
 
 import '../data/app_data.dart';
 import '../data/bridge.dart';
@@ -244,6 +245,7 @@ class TierListEditor extends StatelessWidget {
     final picName = 'VALOWISH-tier-list-${'${t['name']}'.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')}';
     return Scaffold(
       appBar: AppBar(title: Text('${t['name']}'.toUpperCase()), actions: [
+        IconButton(tooltip: 'Share a link to this tier list', icon: const Icon(Icons.link), onPressed: () => shareListLink(context, kind: 'tierlist', ref: '$id', name: '${t['name']}')),
         IconButton(tooltip: 'Download the picture', icon: const Icon(Icons.download_outlined), onPressed: () => _tierPicture(shot, name: picName, action: 'save')),
         IconButton(tooltip: 'Copy the picture', icon: const Icon(Icons.copy_outlined), onPressed: () => _tierPicture(shot, name: picName, action: 'copy')),
         IconButton(tooltip: 'Share the picture', icon: const Icon(Icons.share_outlined), onPressed: () => _tierPicture(shot, name: picName, action: 'share', text: 'My VALORANT tier list: ${t['name']}')),

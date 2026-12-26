@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'share_links.dart' show shareListLink;
 
 import '../data/bridge.dart';
 import '../data/catalog.dart';
@@ -435,7 +436,10 @@ class _PriorityListState extends State<_PriorityList> {
     final bar = picked.isEmpty
         ? Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-            child: Muted('Drag to reorder · tap a rank to type a position · long-press to pick several', size: 11),
+            child: Row(children: [
+              Expanded(child: Muted('Drag to reorder · tap a rank to type a position · long-press to pick several', size: 11)),
+              IconButton(tooltip: 'Share a link to this Priority list', icon: const Icon(Icons.link, size: 20), onPressed: () => shareListLink(context, kind: 'priority')),
+            ]),
           )
         : Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
