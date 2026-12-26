@@ -114,7 +114,7 @@ Widget _header(String title, String sub, IconData icon, Color c, {Widget? traili
 
 Widget _row(List<Widget> cards, {double w = 150, double h = 250}) => SizedBox(
       height: h,
-      child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: cards.length, separatorBuilder: (_, _) => const SizedBox(width: 10), itemBuilder: (_, i) => SizedBox(width: w, child: cards[i])),
+      child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: cards.length, separatorBuilder: (_, i) => const SizedBox(width: 10), itemBuilder: (_, j) => SizedBox(width: w, child: cards[j])),
     );
 
 // ---------------------------------------------------------------- discover
