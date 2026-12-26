@@ -20,10 +20,11 @@ import 'net_image.dart';
 import 'reveal_card.dart' show RevealSfx;
 import 'theme.dart';
 import 'widgets.dart';
+import 'cases_crates.dart' show boxArt, CaseOpenScreen, CrateOpenScreen;
 
 // ---------------------------------------------------------------- sound
 
-class _Music {
+class PackMusic {
   static AudioPlayer? _p;
   static bool muted = false;
   static Future<void> start() async {
@@ -43,8 +44,8 @@ class _Music {
   }
 }
 
-void _sfx(String name, {double volume = 0.8}) {
-  if (_Music.muted) return;
+void sfxPlay(String name, {double volume = 0.8}) {
+  if (PackMusic.muted) return;
   RevealSfx.instance.play(name, volume: volume);
 }
 
@@ -709,7 +710,13 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
     await Navigator.of(context).push(PageRouteBuilder(
       opaque: true,
       transitionDuration: const Duration(milliseconds: 350),
-      pageBuilder: (_, __, ___) => p.single ? SingleSpinScreen(pack: p, pulls: pulls!, demo: demo) : PackRipScreen(pack: p, pulls: pulls!, demo: demo),
+      pageBuilder: (_, __, ___) => p.kind == 'case'
+          ? CaseOpenScreen(pack: p, pulls: pulls!, demo: demo)
+          : p.kind == 'crate'
+              ? CrateOpenScreen(pack: p, pulls: pulls!, demo: demo)
+              : p.single
+                  ? SingleSpinScreen(pack: p, pulls: pulls!, demo: demo)
+                  : PackRipScreen(pack: p, pulls: pulls!, demo: demo),
       transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
     ));
     if (mounted) setState(() {});
@@ -751,12 +758,12 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                           const Spacer(),
                           CoinAmount(book.coins, size: 16),
                         ]),
-                        Text(p.spin ? 'SPIN COLLECTION' : p.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(10, color: Colors.white70)),
+                        Text(p.kind == 'case' ? 'WEAPON CASE' : p.kind == 'crate' ? 'SUPPLY CRATE' : p.spin ? 'SPIN COLLECTION' : p.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(10, color: Colors.white70)),
                         Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(w < 500 ? 26 : 34, color: Colors.white, weight: FontWeight.w900)),
                         const SizedBox(height: 8),
                         Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
                           _Pill(child: CoinAmount(p.price, size: 12, color: Colors.white)),
-                          _Pill(child: Text(p.single ? '1 card per pull' : '10 cards')),
+                          _Pill(child: Text(p.kind == 'case' ? '1 skin per case' : p.kind == 'crate' ? '1 item per crate' : p.single ? '1 card per pull' : '10 cards')),
                           _Pill(child: Text('${p.cards.length} card set')),
                           _Pill(child: Text('Top card ${(topChance * 100).toStringAsFixed(topChance < 0.0001 ? 4 : 3)}%')),
                         ]),
@@ -765,7 +772,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                           animation: bob,
                           builder: (context, child) => Transform.translate(offset: Offset(0, -6 + 12 * Curves.easeInOut.transform(bob.value)), child: child),
                           // Several packs: they stack up behind.
-                          child: SizedBox(
+                          child: p.kind.isNotEmpty ? boxArt(p, math.min(340.0, w * 0.6)) : SizedBox(
                             width: pw + (qty - 1) * 14,
                             height: pw * (p.single ? 1.5 : 1.62) + (qty - 1) * 6,
                             child: Stack(children: [
@@ -780,16 +787,16 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                           Container(
                             decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(24)),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              IconButton(onPressed: qty > 1 ? () => setState(() => qty--) : null, icon: const Icon(Icons.remove, color: Colors.white)),
+                              IconButton(onPressed: qty > 1 ? () => setState(() => qty = p.kind == 'crate' ? 1 : qty - 1) : null, icon: const Icon(Icons.remove, color: Colors.white)),
                               Text('$qty', style: VText.d(18, color: Colors.white, weight: FontWeight.w900)),
-                              IconButton(onPressed: qty < (p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty++) : null, icon: const Icon(Icons.add, color: Colors.white)),
+                              IconButton(onPressed: qty < (p.kind == 'crate' ? 10 : p.kind == 'case' ? 5 : p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty = p.kind == 'crate' ? 10 : qty + 1) : null, icon: const Icon(Icons.add, color: Colors.white)),
                             ]),
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16)),
                             onPressed: () => _open(),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text(p.spin ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
+                              Text(p.kind == 'case' ? 'OPEN $qty CASE${qty == 1 ? '' : 'S'}  ' : p.kind == 'crate' ? 'OPEN $qty CRATE${qty == 1 ? '' : 'S'}  ' : p.spin ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
                               CoinAmount(p.spin && qty == 5 ? p.price * 3 : p.price * qty, size: 14, color: Colors.white),
                             ]),
                           ),
@@ -797,7 +804,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                             style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16)),
                             onPressed: () => _open(demo: true),
                             icon: const Icon(Icons.replay, size: 18),
-                            label: Text(p.single ? 'DEMO SPIN' : 'DEMO OPEN'),
+                            label: Text(p.single && p.kind.isEmpty ? 'DEMO SPIN' : 'DEMO OPEN'),
                           ),
                         ]),
                       ]),
@@ -810,7 +817,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
               padding: pagePad(context, top: 16, bottom: 10),
               sliver: SliverList.list(children: [
                 Row(children: [
-                  Expanded(child: Text(p.spin ? 'SPIN CONTENTS' : p.single ? 'SINGLE PULL CONTENTS' : 'PACK CONTENTS', style: VText.d(20, weight: FontWeight.w900))),
+                  Expanded(child: Text(p.kind == 'case' ? 'CASE CONTENTS' : p.kind == 'crate' ? 'CRATE CONTENTS' : p.spin ? 'SPIN CONTENTS' : p.single ? 'SINGLE PULL CONTENTS' : 'PACK CONTENTS', style: VText.d(20, weight: FontWeight.w900))),
                   Text('${p.cards.length} cards${p.single ? '' : ' · 10 per pack'}', style: VText.m(10)),
                 ]),
                 const SizedBox(height: 4),
@@ -916,7 +923,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   @override
   void initState() {
     super.initState();
-    _Music.start();
+    PackMusic.start();
     _startPack();
   }
 
@@ -933,7 +940,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     deal.value = 0;
     intro.forward(from: 0).then((_) {
       if (!mounted) return;
-      _sfx('pack_shake', volume: 0.6);
+      sfxPlay('pack_shake', volume: 0.6);
       HapticFeedback.mediumImpact();
       shake.repeat(reverse: true);
       _shakeTimer = Timer(const Duration(milliseconds: 700), () {
@@ -948,7 +955,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   @override
   void dispose() {
     _shakeTimer?.cancel();
-    _Music.stop();
+    PackMusic.stop();
     for (final c in [intro, shake, rip, flip, slide, sweep, deal]) {
       c.dispose();
     }
@@ -958,12 +965,12 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   void _doRip() {
     if (stage != _Stage.peel) return;
     setState(() => stage = _Stage.ripping);
-    _sfx('pack_rip');
+    sfxPlay('pack_rip');
     HapticFeedback.heavyImpact();
     rip.forward(from: 0).then((_) {
       if (!mounted) return;
       setState(() => stage = _Stage.cards);
-      _sfx('card_drop');
+      sfxPlay('card_drop');
       deal.forward(from: 0).then((_) => _autoFlip());
     });
   }
@@ -979,7 +986,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
 
   void _flip() {
     if (flipped || flip.isAnimating) return;
-    _sfx('card_flip');
+    sfxPlay('card_flip');
     HapticFeedback.selectionClick();
     flip.forward(from: 0).then((_) {
       if (!mounted) return;
@@ -988,7 +995,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         flipped = true;
         if (!revealed.contains('$card')) revealed.add('$card');
       });
-      if (r.level >= 1) _sfx('hit_${r.level}');
+      if (r.level >= 1) sfxPlay('hit_${r.level}');
       if (_isLast && r.level >= 2) {
         HapticFeedback.heavyImpact();
         setState(() => banner = true);
@@ -1002,7 +1009,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
 
   void _next() {
     if (!flipped || _isLast) return;
-    _sfx('card_whoosh', volume: 0.5);
+    sfxPlay('card_whoosh', volume: 0.5);
     slide.forward(from: 0).then((_) {
       if (!mounted) return;
       setState(() {
@@ -1116,12 +1123,12 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                   left: 10,
                   bottom: 14,
                   child: IconButton.filledTonal(
-                    tooltip: _Music.muted ? 'Sound on' : 'Sound off',
+                    tooltip: PackMusic.muted ? 'Sound on' : 'Sound off',
                     onPressed: () => setState(() {
-                      _Music.muted = !_Music.muted;
-                      _Music.muted ? _Music.stop() : _Music.start();
+                      PackMusic.muted = !PackMusic.muted;
+                      PackMusic.muted ? PackMusic.stop() : PackMusic.start();
                     }),
-                    icon: Icon(_Music.muted ? Icons.volume_off : Icons.volume_up),
+                    icon: Icon(PackMusic.muted ? Icons.volume_off : Icons.volume_up),
                   ),
                 ),
                 if (stage != _Stage.done)
@@ -1436,7 +1443,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   @override
   void initState() {
     super.initState();
-    _Music.start();
+    PackMusic.start();
     _build();
     WidgetsBinding.instance.addPostFrameCallback((_) => _go());
   }
@@ -1454,7 +1461,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
       final now = DateTime.now();
       if (now.difference(_lastTickAt).inMilliseconds > 45) {
         _lastTickAt = now;
-        _sfx('spin_tick', volume: 0.35);
+        sfxPlay('spin_tick', volume: 0.35);
       }
     }
   }
@@ -1477,8 +1484,8 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   void _finish() {
     if (!mounted || landed || !spinning) return;
     final r = p.rarityOf(reel[_land]);
-    _sfx('spin_land');
-    if (r.level >= 1) _sfx('hit_${r.level}');
+    sfxPlay('spin_land');
+    if (r.level >= 1) sfxPlay('hit_${r.level}');
     HapticFeedback.heavyImpact();
     setState(() {
       spinning = false;
@@ -1511,7 +1518,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
 
   @override
   void dispose() {
-    _Music.stop();
+    PackMusic.stop();
     ctl.dispose();
     pop.dispose();
     super.dispose();
@@ -1705,10 +1712,10 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                 top: 10,
                 child: IconButton.filledTonal(
                   onPressed: () => setState(() {
-                    _Music.muted = !_Music.muted;
-                    _Music.muted ? _Music.stop() : _Music.start();
+                    PackMusic.muted = !PackMusic.muted;
+                    PackMusic.muted ? PackMusic.stop() : PackMusic.start();
                   }),
-                  icon: Icon(_Music.muted ? Icons.volume_off : Icons.volume_up),
+                  icon: Icon(PackMusic.muted ? Icons.volume_off : Icons.volume_up),
                 ),
               ),
               if (widget.demo) const Positioned(right: 64, top: 18, child: Badge2('DEMO', VColors.amber, small: true)),

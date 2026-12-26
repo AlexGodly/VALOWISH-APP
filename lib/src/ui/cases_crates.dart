@@ -1,0 +1,849 @@
+// 19.1: Cases and Crates. Cases open on a CS-style reel that races past a
+// centre line and lands on your item; crates burst open in a dark hideout
+// with light and smoke, then you flip the items. 10 of each every month,
+// the same for everyone, plus 6 of each just for you every week.
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
+
+import '../data/card_book.dart';
+import '../data/catalog.dart' show Item;
+import '../data/monthly_packs.dart';
+import '../data/tcg_book.dart';
+import 'card_shop.dart' show CoinAmount, pagePad, gridCols, coins;
+import 'net_image.dart';
+import 'pack_rip.dart' show PackDetailScreen, PackCardFace, TiltCard, showTiltCard, sfxPlay, PackMusic;
+import 'theme.dart';
+import 'widgets.dart';
+
+Color _c(int v) => Color(v);
+String _art(Item it) => it.icon.isNotEmpty ? it.icon : (it.hero.isNotEmpty ? it.hero : it.small);
+
+// ---------------------------------------------------------------- art
+
+/// A CS-style weapon case: a ribbed metal shell in the case's colours, two
+/// latches, and its top item in the window.
+class CaseArt extends StatelessWidget {
+  const CaseArt({super.key, required this.pack, required this.width});
+  final MonthlyPack pack;
+  final double width;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final (dark, main, accent) = pack.palette;
+    final w = width, h = w * 0.72;
+    final best = cardItem(s.catalog, pack.best);
+    return SizedBox(
+      width: w,
+      height: h,
+      child: Stack(clipBehavior: Clip.none, children: [
+        // Handle.
+        Positioned(
+          left: w * 0.36,
+          right: w * 0.36,
+          top: -h * 0.07,
+          height: h * 0.14,
+          child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Color.lerp(_c(main), Colors.black, 0.4)!, width: w * 0.025), borderRadius: BorderRadius.circular(w * 0.04))),
+        ),
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(w * 0.07),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(_c(main), Colors.white, 0.25)!, _c(main), _c(dark)]),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 18, offset: const Offset(0, 10)), BoxShadow(color: _c(main).withValues(alpha: 0.35), blurRadius: 30)],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(children: [
+              // Ribs.
+              for (var k = 0; k < 5; k++)
+                Positioned(left: 0, right: 0, top: h * (0.12 + k * 0.17), height: h * 0.025, child: ColoredBox(color: Colors.black.withValues(alpha: 0.18))),
+              // Shine.
+              Positioned(left: 0, right: 0, top: 0, height: h * 0.35, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: 0.28), Colors.white.withValues(alpha: 0)])))),
+              // Window with the top item.
+              Positioned(
+                left: w * 0.14,
+                right: w * 0.14,
+                top: h * 0.18,
+                height: h * 0.48,
+                child: Container(
+                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(w * 0.03), border: Border.all(color: _c(accent).withValues(alpha: 0.6), width: 1.5)),
+                  padding: EdgeInsets.all(w * 0.02),
+                  child: _art(best).isEmpty ? const SizedBox.shrink() : webImage(_art(best), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                ),
+              ),
+              // Name plate.
+              Positioned(
+                left: w * 0.08,
+                right: w * 0.08,
+                bottom: h * 0.07,
+                child: FittedBox(child: Text(pack.name.toUpperCase(), style: VText.d(w * 0.1, color: Colors.white, weight: FontWeight.w900).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)]))),
+              ),
+              // Latches.
+              for (final x in [0.08, 0.84])
+                Positioned(left: w * x, top: h * 0.34, width: w * 0.08, height: h * 0.2, child: DecoratedBox(decoration: BoxDecoration(color: Color.lerp(_c(dark), Colors.black, 0.3), borderRadius: BorderRadius.circular(w * 0.015), border: Border.all(color: Colors.white24)))),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A military supply crate: a dark frame with metal corners, straps and the
+/// crate's name stencilled on, its colour on the trim.
+class CrateArt extends StatelessWidget {
+  const CrateArt({super.key, required this.pack, required this.width, this.lid = 0, this.glow});
+  final MonthlyPack pack;
+  final double width;
+
+  /// 0 closed … 1 fully open.
+  final double lid;
+  final Color? glow;
+  @override
+  Widget build(BuildContext context) {
+    final (dark, main, accent) = pack.palette;
+    final w = width, h = w * 0.68;
+    final lidH = h * 0.26;
+    final body = Color.lerp(const Color(0xFF2B3036), _c(dark), 0.35)!;
+    Widget corners() => Stack(children: [
+          for (final a in [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight])
+            Align(alignment: a, child: Container(width: w * 0.09, height: w * 0.09, decoration: BoxDecoration(color: const Color(0xFF8C9096), border: Border.all(color: Colors.black54, width: 1)))),
+        ]);
+    return SizedBox(
+      width: w,
+      height: h + lidH * 0.9,
+      child: Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+        // Light from inside.
+        if (lid > 0 && glow != null)
+          Positioned(
+            bottom: h - h * 0.05,
+            child: Opacity(
+              opacity: lid.clamp(0.0, 1.0),
+              child: Container(
+                width: w * 0.9,
+                height: h * 1.4,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(center: Alignment.bottomCenter, radius: 1.0, colors: [glow!.withValues(alpha: 0.9), glow!.withValues(alpha: 0.25), glow!.withValues(alpha: 0)]),
+                ),
+              ),
+            ),
+          ),
+        // Body.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: h,
+          child: Container(
+            decoration: BoxDecoration(
+              color: body,
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(body, Colors.white, 0.08)!, body, Color.lerp(body, Colors.black, 0.35)!]),
+              border: Border.all(color: Colors.black, width: 2),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.6), blurRadius: 20, offset: const Offset(0, 10))],
+            ),
+            child: Stack(children: [
+              for (var k = 1; k < 4; k++) Positioned(left: 0, right: 0, top: h * k / 4, height: 1.5, child: const ColoredBox(color: Colors.black38)),
+              Positioned(left: w * 0.2, width: w * 0.06, top: 0, bottom: 0, child: ColoredBox(color: Colors.black.withValues(alpha: 0.35))),
+              Positioned(right: w * 0.2, width: w * 0.06, top: 0, bottom: 0, child: ColoredBox(color: Colors.black.withValues(alpha: 0.35))),
+              Positioned(left: 0, right: 0, bottom: h * 0.1, height: h * 0.07, child: ColoredBox(color: _c(main))),
+              Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: w * 0.3),
+                  child: FittedBox(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Image.asset('assets/branding/valowish-mark-256.png', width: w * 0.12, color: Colors.white70, colorBlendMode: BlendMode.srcIn),
+                      Text(pack.name.toUpperCase(), style: VText.d(w * 0.08, color: Colors.white.withValues(alpha: 0.85), weight: FontWeight.w900, spacing: 2)),
+                    ]),
+                  ),
+                ),
+              ),
+              corners(),
+            ]),
+          ),
+        ),
+        // Lid: hinged at the back, lifts and tilts open.
+        Positioned(
+          left: -w * 0.02,
+          right: -w * 0.02,
+          bottom: h - 2,
+          height: lidH,
+          child: Transform(
+            alignment: Alignment.topCenter,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.002)
+              ..translate(0.0, -lid * h * 0.5)
+              ..rotateX(lid * 1.2),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(body, Colors.white, 0.15)!, Color.lerp(body, Colors.black, 0.1)!]),
+                border: Border.all(color: Colors.black, width: 2),
+              ),
+              child: Stack(children: [
+                Positioned(left: 0, right: 0, bottom: lidH * 0.18, height: lidH * 0.16, child: ColoredBox(color: _c(accent).withValues(alpha: 0.85))),
+                corners(),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- tab
+
+/// Store › Cases or Crates.
+class BoxesTab extends StatelessWidget {
+  const BoxesTab({super.key, required this.kind});
+  final String kind;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: TcgBook.instance,
+        builder: (context, _) => Live(builder: (context, s) {
+          for (final k in ['skins', ...kAccessoryKinds]) {
+            s.catalog.ensure(k);
+          }
+          final isCase = kind == 'case';
+          final color = isCase ? VColors.amber : const Color(0xFF9BA57A);
+          final month = monthlyBoxes(s.data, s.catalog, kind);
+          final mine = personalBoxes(s.data, s.catalog, kind, who: s.cloud.user?.id ?? 'this-device');
+          final book = CardBook(s.data);
+          final cols = gridCols(context, 240, min: 2);
+          final wk = untilNextWeek(), mo = untilNextMonth();
+          Widget grid(List<MonthlyPack> l) => GridView.count(
+                crossAxisCount: cols,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.9,
+                children: [for (final p in l) _BoxTile(pack: p, affordable: book.coins >= p.price)],
+              );
+          return ListView(padding: pagePad(context), children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: ShapeDecoration(
+                shape: cutShape(cut: 14, side: BorderSide(color: color.withValues(alpha: 0.7))),
+                gradient: LinearGradient(colors: [color.withValues(alpha: 0.25), VColors.panel]),
+              ),
+              child: Row(children: [
+                Icon(isCase ? Icons.work : Icons.inventory, size: 34, color: color),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(isCase ? 'CASES' : 'CRATES', style: VText.d(26, weight: FontWeight.w900)),
+                  Text(
+                    isCase
+                        ? '10 weapon-skin cases this month and 6 just for you every week, 50 skins in each. Open one and watch the reel land: the top skins are very rare.'
+                        : '10 supply crates this month and 6 just for you every week, 50 items in each. Open 1 or 10 and flip what\\'s inside: the top items are very rare.',
+                    style: VText.b(12, color: VColors.muted),
+                  ),
+                ])),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            Row(children: [
+              const Icon(Icons.person, size: 18, color: VColors.gold),
+              const SizedBox(width: 6),
+              Expanded(child: Text('YOUR WEEKLY ${isCase ? 'CASES' : 'CRATES'}', style: VText.d(18, weight: FontWeight.w900))),
+              Text('NEW IN ${wk.inDays}D ${wk.inHours % 24}H', style: VText.m(9, color: VColors.gold)),
+            ]),
+            const Muted('Only for you: 4 VALORANT and 2 mixed with card games.', size: 11),
+            const SizedBox(height: 8),
+            if (mine.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())) else grid(mine),
+            const SizedBox(height: 20),
+            Row(children: [
+              Expanded(child: Text('THIS MONTH\\'S ${isCase ? 'CASES' : 'CRATES'}', style: VText.d(18, weight: FontWeight.w900))),
+              Text('NEW IN ${mo.inDays}D ${mo.inHours % 24}H', style: VText.m(9, color: color)),
+            ]),
+            const SizedBox(height: 8),
+            if (month.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())) else grid(month),
+          ]);
+        }),
+      );
+}
+
+Widget boxArt(MonthlyPack p, double w) => p.kind == 'case' ? CaseArt(pack: p, width: w) : CrateArt(pack: p, width: w);
+
+class _BoxTile extends StatelessWidget {
+  const _BoxTile({required this.pack, required this.affordable});
+  final MonthlyPack pack;
+  final bool affordable;
+  @override
+  Widget build(BuildContext context) => Material(
+        color: VColors.panel,
+        shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: pack))),
+          child: Container(
+            decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.1), radius: 0.9, colors: [_c(pack.palette.$2).withValues(alpha: 0.28), Colors.transparent])),
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            child: Column(children: [
+              Text(pack.index >= 100 ? 'JUST FOR YOU' : pack.game == 'all' ? 'MIXED' : pack.kind == 'case' ? 'WEAPON CASE' : 'SUPPLY CRATE', style: VText.m(8, color: pack.index >= 100 ? VColors.gold : VColors.muted)),
+              Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
+              Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: boxArt(pack, math.min(b.maxWidth * 0.86, b.maxHeight * 1.2))))),
+              Row(children: [
+                CoinAmount(pack.price, size: 15, color: affordable ? VColors.gold : VColors.muted),
+                const Spacer(),
+                Text('View', style: VText.b(12, color: VColors.muted)),
+                const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
+              ]),
+            ]),
+          ),
+        ),
+      );
+}
+
+// ---------------------------------------------------------------- case opening
+
+class CaseOpenScreen extends StatefulWidget {
+  const CaseOpenScreen({super.key, required this.pack, required this.pulls, this.demo = false});
+  final MonthlyPack pack;
+  final List<List<String>> pulls;
+  final bool demo;
+  @override
+  State<CaseOpenScreen> createState() => _CaseOpenScreenState();
+}
+
+class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStateMixin {
+  static const _land = 52;
+  late List<List<String>> pulls = widget.pulls;
+  late List<List<String>> reels;
+  late List<double> stops;
+  late final AnimationController ctl = AnimationController(vsync: this)..addListener(_tick);
+  bool done = false, fast = false;
+  int _last = -1;
+  DateTime _lastAt = DateTime(2000);
+  int round = 0;
+
+  MonthlyPack get p => widget.pack;
+
+  @override
+  void initState() {
+    super.initState();
+    PackMusic.start();
+    _go();
+  }
+
+  void _go() {
+    final r = math.Random();
+    reels = [
+      for (final pull in pulls) [for (var k = 0; k < _land + 6; k++) k == _land ? pull.first : p.roll(r).first],
+    ];
+    // Each reel stops a little off-centre on the winning tile, like a real reel.
+    stops = [for (final _ in pulls) (r.nextDouble() - 0.5) * 0.7];
+    setState(() => done = false);
+    _last = -1;
+    sfxPlay('case_open', volume: 0.6);
+    ctl.duration = Duration(milliseconds: fast ? 1600 : 6200);
+    ctl.forward(from: 0).then((_) => _finish());
+  }
+
+  void _tick() {
+    final i = (ctl.value * (_land + 0.5)).floor();
+    if (i != _last) {
+      _last = i;
+      final now = DateTime.now();
+      if (now.difference(_lastAt).inMilliseconds > 40) {
+        _lastAt = now;
+        sfxPlay('spin_tick', volume: 0.35);
+      }
+    }
+  }
+
+  void _finish() {
+    if (!mounted) return;
+    final best = pulls.map((x) => p.rarityOf(x.first)).reduce((a, b) => a.level >= b.level ? a : b);
+    sfxPlay('spin_land');
+    if (best.level >= 1) sfxPlay('hit_${best.level}');
+    HapticFeedback.heavyImpact();
+    setState(() => done = true);
+  }
+
+  Future<void> _again() async {
+    final s = AppScope.of(context);
+    final book = CardBook(s.data);
+    final n = pulls.length;
+    if (widget.demo) {
+      final r = math.Random();
+      pulls = [for (var k = 0; k < n; k++) p.roll(r)];
+    } else {
+      if (book.coins < p.price * n) {
+        toast(context, 'You need ${coins(p.price * n - book.coins)} more.');
+        return;
+      }
+      final got = book.openMonthly(p, n);
+      if (got == null) return;
+      pulls = got;
+    }
+    round++;
+    _go();
+  }
+
+  @override
+  void dispose() {
+    PackMusic.stop();
+    ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final n = pulls.length;
+    final tile = math.min(170.0, size.width / 4.6);
+    final reelH = math.min(tile * 0.95, (size.height - 300) / n - 10);
+    final tw = reelH / 0.95;
+    final total = pulls.fold<int>(0, (a, x) => a + cardPrice(s.data, cardItem(s.catalog, x.first)));
+    return PopScope(
+      canPop: done,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF07090D),
+        body: Container(
+          decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.3), radius: 1.2, colors: [Color.alphaBlend(_c(p.palette.$2).withValues(alpha: 0.35), const Color(0xFF101626)), const Color(0xFF07090D)])),
+          child: SafeArea(
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: Row(children: [
+                  IconButton.filledTonal(onPressed: done ? () => Navigator.pop(context) : null, icon: const Icon(Icons.arrow_back)),
+                  Expanded(child: Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, color: Colors.white, weight: FontWeight.w900))),
+                  if (widget.demo) const Badge2('DEMO', VColors.amber, small: true),
+                  const SizedBox(width: 6),
+                  IconButton.filled(
+                    tooltip: 'Quick open',
+                    style: IconButton.styleFrom(backgroundColor: fast ? VColors.gold : Colors.white24, foregroundColor: fast ? Colors.black : Colors.white),
+                    onPressed: () => setState(() => fast = !fast),
+                    icon: const Icon(Icons.bolt),
+                  ),
+                ]),
+              ),
+              Expanded(
+                child: Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (var k = 0; k < n; k++) Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: _reel(s, k, tw, reelH, size.width)),
+                  ]),
+                ),
+              ),
+              // Result.
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: !done
+                    ? const SizedBox(height: 150)
+                    : Padding(
+                        key: ValueKey('r$round'),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: Column(children: [
+                          if (n == 1) ...[
+                            Builder(builder: (context) {
+                              final it = cardItem(s.catalog, pulls.first.first);
+                              final r = p.rarityOf(it.id);
+                              return Column(children: [
+                                Text(it.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(24, color: Colors.white, weight: FontWeight.w900)),
+                                const SizedBox(height: 4),
+                                Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
+                                  _chip(r.name, _c(r.color)),
+                                  _chip('Worth ${cardPrice(s.data, it)}', Colors.white70),
+                                ]),
+                              ]);
+                            }),
+                          ] else
+                            Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
+                              Text('Total pulled ', style: VText.b(13, color: Colors.white70)),
+                              CoinAmount(total, size: 14),
+                            ]),
+                          const SizedBox(height: 12),
+                          Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+                            FilledButton(
+                              style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
+                              onPressed: _again,
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Text(widget.demo ? 'DEMO AGAIN' : 'OPEN AGAIN  ', style: VText.d(15, color: Colors.black, weight: FontWeight.w900)),
+                                if (!widget.demo) CoinAmount(p.price * n, size: 13, color: Colors.black),
+                              ]),
+                            ),
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text('DONE'),
+                            ),
+                          ]),
+                        ]),
+                      ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(String t, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: c.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(20), border: Border.all(color: c.withValues(alpha: 0.6))),
+        child: Text(t, style: VText.b(12, color: c, weight: FontWeight.w800)),
+      );
+
+  Widget _reel(AppScope s, int k, double tw, double th, double width) => SizedBox(
+        width: width,
+        height: th,
+        child: AnimatedBuilder(
+          animation: ctl,
+          builder: (context, _) {
+            final v = const Cubic(0.08, 0.6, 0.1, 1).transform(ctl.value);
+            final pos = v * (_land + stops[k]);
+            final center = width / 2;
+            final first = math.max(0, (pos - center / tw - 1).floor());
+            final last = math.min(reels[k].length - 1, (pos + center / tw + 1).ceil());
+            return Stack(clipBehavior: Clip.hardEdge, children: [
+              Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: 0.35))),
+              for (var i = first; i <= last; i++)
+                Positioned(
+                  left: center + (i - pos) * tw - tw / 2,
+                  top: 0,
+                  bottom: 0,
+                  width: tw - 6,
+                  child: _tile(s, reels[k][i], won: done && i == _land),
+                ),
+              // Fades at the edges.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [const Color(0xFF07090D), const Color(0x0007090D), const Color(0x0007090D), const Color(0xFF07090D)], stops: const [0, 0.18, 0.82, 1]),
+                    ),
+                  ),
+                ),
+              ),
+              // Centre line.
+              Positioned(
+                left: center - 1.5,
+                top: 0,
+                bottom: 0,
+                width: 3,
+                child: DecoratedBox(decoration: BoxDecoration(color: VColors.amber, boxShadow: [BoxShadow(color: VColors.amber.withValues(alpha: 0.8), blurRadius: 10)])),
+              ),
+              Positioned(left: center - 8, top: -2, child: const Icon(Icons.arrow_drop_down, size: 18, color: VColors.amber)),
+              Positioned(left: center - 8, bottom: -2, child: const Icon(Icons.arrow_drop_up, size: 18, color: VColors.amber)),
+            ]);
+          },
+        ),
+      );
+
+  Widget _tile(AppScope s, String id, {bool won = false}) {
+    final it = cardItem(s.catalog, id);
+    final r = p.rarityOf(id);
+    final c = _c(r.color);
+    final art = _art(it);
+    return GestureDetector(
+      onTap: won ? () => showTiltCard(context, it, r) : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        margin: EdgeInsets.all(won ? 0 : 3),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const Color(0xFF1B2230), Color.alphaBlend(c.withValues(alpha: 0.35), const Color(0xFF141A24))]),
+          border: Border(bottom: BorderSide(color: c, width: 4)),
+          boxShadow: won ? [BoxShadow(color: c.withValues(alpha: 0.8), blurRadius: 22, spreadRadius: 2)] : null,
+        ),
+        child: Column(children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: art.isEmpty ? Center(child: Text(it.name, textAlign: TextAlign.center, style: VText.b(10))) : webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+            child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, color: Colors.white70)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- crate opening
+
+class CrateOpenScreen extends StatefulWidget {
+  const CrateOpenScreen({super.key, required this.pack, required this.pulls, this.demo = false});
+  final MonthlyPack pack;
+  final List<List<String>> pulls;
+  final bool demo;
+  @override
+  State<CrateOpenScreen> createState() => _CrateOpenScreenState();
+}
+
+class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderStateMixin {
+  late List<String> items = [for (final x in widget.pulls) x.first];
+  String stage = 'scene';
+  final Set<int> flipped = {};
+  late final AnimationController shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 90));
+  late final AnimationController lid = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  late final AnimationController smoke = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+
+  MonthlyPack get p => widget.pack;
+  int get best => items.map((x) => p.rarityOf(x).level).reduce(math.max);
+
+  @override
+  void initState() {
+    super.initState();
+    PackMusic.start();
+    _scene();
+  }
+
+  Future<void> _scene() async {
+    setState(() {
+      stage = 'scene';
+      flipped.clear();
+    });
+    lid.value = 0;
+    smoke.value = 0;
+    shake.repeat(reverse: true);
+    HapticFeedback.mediumImpact();
+    await Future.delayed(const Duration(milliseconds: 750));
+    if (!mounted || stage != 'scene') return;
+    shake.stop();
+    shake.value = 0.5;
+    sfxPlay('crate_open');
+    HapticFeedback.heavyImpact();
+    smoke.forward(from: 0);
+    await lid.forward(from: 0);
+    await Future.delayed(const Duration(milliseconds: 500));
+    if (mounted && stage == 'scene') setState(() => stage = 'items');
+  }
+
+  void _skip() {
+    shake.stop();
+    lid.value = 1;
+    setState(() => stage = 'items');
+  }
+
+  void _flip(int i) {
+    if (flipped.contains(i)) return;
+    sfxPlay('card_flip');
+    final r = p.rarityOf(items[i]);
+    if (r.level >= 1) sfxPlay('hit_${r.level}');
+    setState(() => flipped.add(i));
+  }
+
+  Future<void> _all() async {
+    for (var i = 0; i < items.length; i++) {
+      if (!mounted) return;
+      if (!flipped.contains(i)) {
+        _flip(i);
+        await Future.delayed(const Duration(milliseconds: 160));
+      }
+    }
+  }
+
+  Future<void> _again(int n) async {
+    final s = AppScope.of(context);
+    final book = CardBook(s.data);
+    if (widget.demo) {
+      final r = math.Random();
+      items = [for (var k = 0; k < n; k++) p.roll(r).first];
+    } else {
+      if (book.coins < p.price * n) {
+        toast(context, 'You need ${coins(p.price * n - book.coins)} more.');
+        return;
+      }
+      final got = book.openMonthly(p, n);
+      if (got == null) return;
+      items = [for (final x in got) x.first];
+    }
+    _scene();
+  }
+
+  @override
+  void dispose() {
+    PackMusic.stop();
+    shake.dispose();
+    lid.dispose();
+    smoke.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final glow = _c(rarityColorForLevel(best));
+    final allOpen = flipped.length == items.length;
+    final total = items.fold<int>(0, (a, id) => a + cardPrice(s.data, cardItem(s.catalog, id)));
+    return PopScope(
+      canPop: stage == 'items',
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Container(
+          decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, 0.25), radius: 1.1, colors: [Color(0xFF2A2E33), Color(0xFF0E1013), Colors.black])),
+          child: SafeArea(
+            child: Stack(children: [
+              // Warehouse floor and shelves.
+              Positioned(left: 0, right: 0, bottom: 0, height: size.height * 0.32, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0), const Color(0xFF1A1C1F)])))),
+              for (final x in [0.04, 0.82])
+                Positioned(left: size.width * x, bottom: size.height * 0.22, child: Opacity(opacity: 0.25, child: CrateArt(pack: p, width: size.width * 0.14))),
+              if (stage == 'scene')
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([shake, lid, smoke]),
+                    builder: (context, _) {
+                      final cw = math.min(size.width * 0.6, 420.0);
+                      return Stack(alignment: Alignment.center, children: [
+                        Center(
+                          child: Transform.translate(
+                            offset: Offset((shake.value - 0.5) * 8, 40),
+                            child: CrateArt(pack: p, width: cw, lid: Curves.easeOutBack.transform(lid.value.clamp(0.0, 1.0)), glow: glow),
+                          ),
+                        ),
+                        // Smoke drifting out.
+                        IgnorePointer(child: CustomPaint(size: Size(size.width, size.height), painter: _SmokePainter(smoke.value, Offset(size.width / 2, size.height / 2 + 60), cw))),
+                        // A flash on opening.
+                        if (lid.value > 0 && lid.value < 0.5)
+                          Positioned.fill(child: IgnorePointer(child: ColoredBox(color: glow.withValues(alpha: 0.25 * (1 - lid.value * 2))))),
+                      ]);
+                    },
+                  ),
+                ),
+              if (stage == 'items')
+                Positioned.fill(
+                  top: 60,
+                  child: Column(children: [
+                    Text(allOpen ? 'RESULT' : 'OPEN ${items.length == 1 ? 'CRATE' : 'CRATES'}', style: VText.d(30, color: Colors.white, weight: FontWeight.w900, spacing: 2)),
+                    Container(width: 220, height: 1, margin: const EdgeInsets.symmetric(vertical: 6), color: VColors.amber.withValues(alpha: 0.6)),
+                    Text(p.name, style: VText.b(12, color: Colors.white60)),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              for (var i = 0; i < items.length; i++)
+                                _CrateItem(
+                                  key: ValueKey('${items[i]}-$i-${items.length}'),
+                                  item: cardItem(s.catalog, items[i]),
+                                  rarity: p.rarityOf(items[i]),
+                                  open: flipped.contains(i),
+                                  width: items.length == 1 ? math.min(220.0, size.width * 0.5) : math.min(130.0, (size.width - 80) / 5),
+                                  onTap: () => flipped.contains(i) ? showTiltCard(context, cardItem(s.catalog, items[i]), p.rarityOf(items[i])) : _flip(i),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (allOpen)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Total ', style: VText.b(13, color: Colors.white70)), CoinAmount(total, size: 14)]),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+                      child: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: !allOpen
+                          ? [
+                              FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)), onPressed: _all, child: const Text('OPEN ALL')),
+                            ]
+                          : [
+                              OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)), onPressed: () => Navigator.pop(context), child: const Text('BACK')),
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF3A3F45), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
+                                onPressed: () => _again(1),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 1  '), if (!widget.demo) CoinAmount(p.price, size: 12, color: Colors.white)]),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
+                                onPressed: () => _again(10),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 10  '), if (!widget.demo) CoinAmount(p.price * 10, size: 12, color: Colors.black)]),
+                              ),
+                            ]),
+                    ),
+                  ]),
+                ),
+              Positioned(
+                left: 8,
+                top: 8,
+                child: IconButton.filledTonal(onPressed: stage == 'items' ? () => Navigator.pop(context) : null, icon: const Icon(Icons.arrow_back)),
+              ),
+              if (widget.demo) const Positioned(right: 70, top: 18, child: Badge2('DEMO', VColors.amber, small: true)),
+              if (stage == 'scene')
+                Positioned(left: 0, right: 0, bottom: 30, child: Center(child: TextButton(onPressed: _skip, style: TextButton.styleFrom(foregroundColor: Colors.white70, backgroundColor: Colors.black45), child: const Text('SKIP')))),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+int rarityColorForLevel(int level) => switch (level) { 4 => 0xFFFFC23D, 3 => 0xFFB36BFF, 2 => 0xFF3FA9FF, 1 => 0xFF2FD18B, _ => 0xFFE8ECEF };
+
+class _CrateItem extends StatelessWidget {
+  const _CrateItem({super.key, required this.item, required this.rarity, required this.open, required this.width, required this.onTap});
+  final Item item;
+  final PackRarity rarity;
+  final bool open;
+  final double width;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: open ? 1 : 0),
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeInOut,
+          builder: (context, v, _) {
+            final front = v >= 0.5;
+            final face = front
+                ? (open ? TiltCard(glow: rarity.level >= 2 ? _c(rarity.color) : null, child: PackCardFace(item: item, rarity: rarity, width: width)) : PackCardFace(item: item, rarity: rarity, width: width))
+                : Container(
+                    width: width,
+                    height: width * 1.4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2B2620),
+                      border: Border.all(color: const Color(0xFF8A7350), width: 2),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10)],
+                    ),
+                    child: Center(child: Icon(Icons.help_outline, color: const Color(0xFF8A7350), size: width * 0.35)),
+                  );
+            return Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.0015)
+                ..rotateY(front ? (v - 1) * math.pi : v * math.pi),
+              child: face,
+            );
+          },
+        ),
+      );
+}
+
+class _SmokePainter extends CustomPainter {
+  _SmokePainter(this.t, this.origin, this.w);
+  final double t, w;
+  final Offset origin;
+  static final _puffs = List.generate(26, (i) {
+    final r = math.Random(i * 13 + 3);
+    return (r.nextDouble() * 2 - 1, r.nextDouble(), 0.4 + r.nextDouble() * 0.8);
+  });
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t <= 0 || t >= 1) return;
+    for (final p in _puffs) {
+      final life = ((t - p.$2 * 0.3) / 0.8).clamp(0.0, 1.0);
+      if (life <= 0) continue;
+      final c = origin + Offset(p.$1 * w * 0.7 * life, -w * 0.15 * life + w * 0.05);
+      final rad = w * 0.12 * p.$3 * (0.5 + life);
+      final paint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.16 * (1 - life))
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
+      canvas.drawCircle(c, rad, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SmokePainter o) => o.t != t;
+}

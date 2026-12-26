@@ -73,7 +73,10 @@ PackRarity rarityForTier(int tier) => switch (tier) {
     };
 
 class MonthlyPack {
-  MonthlyPack({required this.id, required this.month, required this.index, required this.single, required this.name, required this.cards, required this.tiers, required this.weights, required this.price, required this.palette, required this.game, this.spin = false});
+  MonthlyPack({required this.id, required this.month, required this.index, required this.single, required this.name, required this.cards, required this.tiers, required this.weights, required this.price, required this.palette, required this.game, this.spin = false, this.kind = ''});
+
+  /// 19.1: 'case' or 'crate' ('' for packs, singles and spin).
+  final String kind;
 
   /// 19.0.2: a Spin collection (50 cards, a new set of 6 every week).
   final bool spin;
@@ -450,6 +453,108 @@ List<MonthlyPack> personalPacks(AppData d, Catalog c, {required bool singles, re
       palette: _palettes[stableHash('$tag:c$i') % _palettes.length],
       game: game,
     ));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- 19.1: cases and crates
+
+const _caseNames = ['Recon', 'Vanguard', 'Phantom', 'Operator', 'Breach', 'Spectre', 'Bulldog', 'Guardian', 'Outlaw', 'Judge', 'Ares', 'Odin', 'Marshal', 'Stinger', 'Bucky', 'Sheriff', 'Ghost', 'Frenzy', 'Shorty', 'Classic'];
+const _crateNames = ['Supply Drop', 'Cargo', 'Armory', 'Stockpile', 'Bunker', 'Depot', 'Field Kit', 'Arsenal', 'Payload', 'Outpost', 'Vault Box', 'Lockbox', 'Footlocker', 'Air Drop', 'Strongbox', 'War Chest', 'Munitions', 'Ammo Crate', 'Safehouse', 'Hideout'];
+
+/// Cases are weapon skins (like CS cases); crates hold any VALORANT cosmetic.
+List<Item> _boxPool(Catalog c, String kind) => <Item>[
+      for (final k in kind == 'case' ? const ['skins'] : ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
+        for (final it in c.kind(k))
+          if (collectible(it)) it,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+
+MonthlyPack? _box(AppData d, List<Item> pool, String tag, String kind, int index, String name, (int, int, int) palette, String game) {
+  if (pool.length < 60) return null;
+  final r = math.Random(stableHash(tag));
+  final idx = List<int>.generate(pool.length, (k) => k);
+  for (var k = 0; k < 50; k++) {
+    final j = k + r.nextInt(idx.length - k);
+    final t = idx[k];
+    idx[k] = idx[j];
+    idx[j] = t;
+  }
+  final picked = [for (var k = 0; k < 50; k++) pool[idx[k]]]
+    ..sort((a, b) {
+      final v = cardPrice(d, b).compareTo(cardPrice(d, a));
+      return v != 0 ? v : a.id.compareTo(b.id);
+    });
+  // 1 rare item, then 2 a tier lower, then 3… (45 items), then 5 random ones.
+  final tiers = <int>[];
+  var tier = 1, left = 1;
+  for (var k = 0; k < 50; k++) {
+    if (k >= 45) {
+      tiers.add(14);
+      continue;
+    }
+    tiers.add(tier);
+    if (--left == 0) left = ++tier;
+  }
+  final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
+  final best = cardPrice(d, picked.first);
+  return MonthlyPack(
+    id: tag.replaceAll(':', '-'),
+    month: tag.split(':').first,
+    index: index,
+    single: true,
+    kind: kind,
+    name: name,
+    cards: [for (final it in picked) it.id],
+    tiers: tiers,
+    weights: [for (final t in tiers) math.pow(kind == 'case' ? 2.0 : 1.9, t - 1).toDouble()],
+    price: ((best * 0.5 + avg * 0.9) / 100).round().clamp(12, 250) * 100,
+    palette: palette,
+    game: game,
+  );
+}
+
+/// 10 cases or crates for the month, the same for everyone.
+List<MonthlyPack> monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) {
+  final m = month ?? monthKey();
+  final pool = _boxPool(c, kind);
+  if (pool.length < 200) return const [];
+  final names = kind == 'case' ? _caseNames : _crateNames;
+  final ni = List<int>.generate(names.length, (k) => k), ci = List<int>.generate(_palettes.length, (k) => k);
+  final rr = math.Random(stableHash('$m:$kind:deal'));
+  ni.shuffle(rr);
+  ci.shuffle(rr);
+  return [
+    for (var i = 0; i < 10; i++)
+      if (_box(d, pool, '$m:$kind:$i', kind, i, '${names[ni[i]]} ${kind == 'case' ? 'Case' : ''}'.trim(), _palettes[ci[i % ci.length]], '') case final b?) b,
+  ];
+}
+
+/// 6 cases or crates made just for you each week: 4 VALORANT, 2 mixed with
+/// two card games.
+List<MonthlyPack> personalBoxes(AppData d, Catalog c, String kind, {required String who, String? week}) {
+  final wk = week ?? weekKey();
+  final val = _boxPool(c, kind);
+  if (val.length < 200) return const [];
+  final names = kind == 'case' ? _caseNames : _crateNames;
+  final out = <MonthlyPack>[];
+  for (var i = 0; i < 6; i++) {
+    final tag = '$wk:$kind:me:$who:$i';
+    var pool = val, game = '';
+    if (i >= 4) {
+      final g1 = kTcgGames[stableHash('$tag:g1') % kTcgGames.length].id;
+      var g2 = kTcgGames[stableHash('$tag:g2') % kTcgGames.length].id;
+      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
+      if (a == null || b == null) {
+        TcgBook.instance.ensure(g1);
+        TcgBook.instance.ensure(g2);
+        continue;
+      }
+      game = 'all';
+      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+    }
+    final b = _box(d, pool, tag, kind, 100 + i, 'Your ${names[stableHash('$tag:n') % names.length]}${kind == 'case' ? ' Case' : ''}', _palettes[stableHash('$tag:c') % _palettes.length], game);
+    if (b != null) out.add(b);
   }
   return out;
 }
