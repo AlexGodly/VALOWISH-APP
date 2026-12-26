@@ -142,6 +142,21 @@ List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, Str
   ]..sort((a, b) => a.id.compareTo(b.id));
   if (val.length < 200) return const [];
   final out = <MonthlyPack>[];
+  // Names and colours are dealt from shuffled lists, so no two of the month's
+  // packs share a word or a colour.
+  List<int> deal(int n, String salt) {
+    final l = List<int>.generate(n, (k) => k);
+    final r = math.Random(stableHash('$m:$salt:${singles ? 's' : 'p'}'));
+    for (var k = n - 1; k > 0; k--) {
+      final j = r.nextInt(k + 1);
+      final t = l[k];
+      l[k] = l[j];
+      l[j] = t;
+    }
+    return l;
+  }
+
+  final n1 = deal(_first.length, 'n1'), n2 = deal(_second.length, 'n2'), cols = deal(_palettes.length, 'col');
   for (var i = 0; i < 10; i++) {
     final seed = stableHash('$m:${singles ? 's' : 'p'}:$i');
     final r = math.Random(seed);
@@ -201,12 +216,12 @@ List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, Str
       month: m,
       index: i,
       single: singles,
-      name: '${_first[stableHash('$m:n1:${singles ? 's' : 'p'}:$i') % _first.length]} ${_second[stableHash('$m:n2:${singles ? 's' : 'p'}:$i') % _second.length]}',
+      name: '${_first[n1[i]]} ${_second[n2[i]]}',
       cards: [for (final it in picked) it.id],
       tiers: tiers,
       weights: weights,
       price: price,
-      palette: _palettes[stableHash('$m:col:${singles ? 's' : 'p'}:$i') % _palettes.length],
+      palette: _palettes[cols[i % cols.length]],
       game: game,
     ));
   }

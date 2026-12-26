@@ -1,0 +1,7 @@
+# VALOWISH 19.0.1.100
+
+## Packs and Singles
+- The opening screen gives the pack and cards more room. The revealed cards sit in a slimmer row at the bottom, and the card counter no longer covers the card.
+- Every pack and single in a month has its own name and its own colours, with no repeats.
+- Card backs are drawn cleanly, with no rays spilling out around them.
+- On the Packs and Singles pages, the cards behind each pack fan out on both sides.
