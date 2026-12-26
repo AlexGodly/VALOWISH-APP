@@ -10,7 +10,7 @@ import '../data/card_book.dart';
 import '../data/json_util.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
-import 'card_shop.dart' show coins, CollectCard;
+import 'card_shop.dart' show CollectCard;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
