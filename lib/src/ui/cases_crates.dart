@@ -337,25 +337,23 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
     _last = -1;
     // 25.0: the case sounds: the unlock, then the reel (timed to it), then a
     // reveal for the rarity.
+    // 27.1: then a reel tick as every tile passes the line, so the sound
+    // always matches the movement; the spin lasts a little longer.
     final sfx = PackSfx.instance;
-    if (fast) {
-      sfx.play('case-unlock-quick', 0.07);
-    } else {
-      sfx.play('case-unlock', 0.07);
-      final mobile = MediaQuery.sizeOf(context).width < 640;
-      sfx.play(mobile ? 'case-spin-mobile' : 'case-spin', 1, from: mobile ? null : const Duration(milliseconds: 480));
-    }
-    ctl.duration = Duration(milliseconds: fast ? 1600 : 5600);
+    sfx.play(fast ? 'case-unlock-quick' : 'case-unlock', 0.07);
+    ctl.duration = Duration(milliseconds: fast ? 1600 : 7600);
     ctl.forward(from: 0).then((_) => _finish());
   }
 
   void _tick() {
-    final i = (ctl.value * (_land + 0.5)).floor();
+    // The same curve the reel moves with, so each tick is a tile passing the line.
+    final i = (const Cubic(0.08, 0.6, 0.1, 1).transform(ctl.value) * (_land + (stops.isEmpty ? 0 : stops.first)) + 0.5).floor();
     if (i != _last) {
       _last = i;
       final now = DateTime.now();
-      if (now.difference(_lastAt).inMilliseconds > 40) {
+      if (now.difference(_lastAt).inMilliseconds > 28) {
         _lastAt = now;
+        if (ctl.isAnimating) PackSfx.instance.tick(volume: 0.5);
       }
     }
   }
@@ -526,14 +524,15 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
               ),
               // Centre line.
               Positioned(
-                left: center - 1.5,
+                left: center - 1,
                 top: 0,
                 bottom: 0,
-                width: 3,
-                child: DecoratedBox(decoration: BoxDecoration(color: VColors.amber, boxShadow: [BoxShadow(color: VColors.amber.withValues(alpha: 0.8), blurRadius: 10)])),
+                width: 2,
+                child: DecoratedBox(decoration: BoxDecoration(color: VColors.red, boxShadow: [BoxShadow(color: VColors.red.withValues(alpha: 0.8), blurRadius: 10)])),
               ),
-              Positioned(left: center - 8, top: -2, child: const Icon(Icons.arrow_drop_down, size: 18, color: VColors.amber)),
-              Positioned(left: center - 8, bottom: -2, child: const Icon(Icons.arrow_drop_up, size: 18, color: VColors.amber)),
+              // 27.1: crisp pointer triangles, exactly on the line.
+              Positioned(left: center - 9, top: 0, child: const CustomPaint(size: Size(18, 11), painter: _Pointer(down: true))),
+              Positioned(left: center - 9, bottom: 0, child: const CustomPaint(size: Size(18, 11), painter: _Pointer(down: false))),
             ]);
           },
         ),
@@ -1139,4 +1138,25 @@ class _JackpotScreenState extends State<JackpotScreen> {
       ),
     );
   }
+}
+
+
+/// The reel's pointer: a small triangle on the centre line.
+class _Pointer extends CustomPainter {
+  const _Pointer({required this.down});
+  final bool down;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Path();
+    if (down) {
+      p..moveTo(0, 0)..lineTo(size.width, 0)..lineTo(size.width / 2, size.height)..close();
+    } else {
+      p..moveTo(0, size.height)..lineTo(size.width, size.height)..lineTo(size.width / 2, 0)..close();
+    }
+    canvas.drawShadow(p, VColors.red, 4, false);
+    canvas.drawPath(p, Paint()..color = VColors.red);
+  }
+
+  @override
+  bool shouldRepaint(covariant _Pointer old) => old.down != down;
 }

@@ -13,3 +13,8 @@
 - The reveal effects are sharper: full-quality effects blended onto the screen like light, instead of a blurry layer on top.
 - The charging energy now sits exactly on the card and turns with it as you flip it.
 - The burst and the lightning flash play behind the card (and behind the cards in singles), so the card you pulled stays clear.
+
+## Cases
+- The reel spins a little longer (about 7.6 seconds).
+- The sound now matches the movement: a reel tick plays as each item passes the line, slowing down with the reel.
+- The centre line is a clean VALOWISH red line with crisp pointer triangles at the top and bottom.
