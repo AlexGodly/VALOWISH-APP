@@ -1232,6 +1232,8 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
         if (next == cur) next = (next + 1) % n;
         if (!mounted) return;
         setState(() => cur = next);
+        // 17.0: a tick for every jump while the package spins.
+        RevealSfx.instance.play('reveal_tap', volume: 0.35);
         final t = i / steps;
         await Future<void>.delayed(Duration(milliseconds: (45 + 380 * t * t * t).round()));
       }
@@ -1241,6 +1243,10 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
         landed.add(target);
         flash = true;
       });
+      // A burst that's bigger for rarer items.
+      final won = cardItem(AppScope.of(context).catalog, widget.won[round]);
+      final rank = won.kind.startsWith('tcg:') ? (TcgBook.instance.tier(won.id) - 1).clamp(0, 5) : (won.editionInfo?.rank ?? 0).clamp(0, 5);
+      RevealSfx.instance.play('reveal_burst_$rank');
       if (!skip) await Future<void>.delayed(const Duration(milliseconds: 900));
       if (mounted) setState(() => flash = false);
     }

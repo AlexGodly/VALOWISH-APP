@@ -345,7 +345,7 @@ class _CardPicker extends StatefulWidget {
 
 class _CardPickerState extends State<_CardPicker> {
   late final picked = [...widget.start];
-  String q = '';
+  String q = '', kind = '', sort = 'rarity';
 
   @override
   Widget build(BuildContext context) {
@@ -353,9 +353,19 @@ class _CardPickerState extends State<_CardPicker> {
     return ListenableBuilder(
       listenable: Listenable.merge([s.catalog, TcgBook.instance]),
       builder: (context, _) {
-        final all = [for (final id in widget.counts.keys) cardItem(s.catalog, id)].where((x) => x.known).toList()..sort((a, b) => a.name.compareTo(b.name));
+        final all = [for (final id in widget.counts.keys) cardItem(s.catalog, id)].where((x) => x.known).toList();
+        final kinds = <String>{for (final x in all) x.kind}.toList()..sort();
         final ql = q.trim().toLowerCase();
-        final items = ql.isEmpty ? all : all.where((x) => x.name.toLowerCase().contains(ql)).toList();
+        // 17.0: filter by kind, search and sort.
+        final items = all.where((x) => (kind.isEmpty || x.kind == kind) && (ql.isEmpty || x.name.toLowerCase().contains(ql))).toList();
+        int rank(Item x) => x.kind.startsWith('tcg:') ? TcgBook.instance.tier(x.id) : (x.editionInfo?.rank ?? 0);
+        items.sort((a, b) => switch (sort) {
+              'name' => a.name.compareTo(b.name),
+              'price' => cardPrice(s.data, b).compareTo(cardPrice(s.data, a)),
+              'count' => (widget.counts[b.id] ?? 0).compareTo(widget.counts[a.id] ?? 0),
+              _ => rank(b) != rank(a) ? rank(b).compareTo(rank(a)) : a.name.compareTo(b.name),
+            });
+        String kindName(String k) => k.startsWith('tcg:') ? (tcgGame(k.substring(4))?.name ?? k) : (kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k);
         return Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
@@ -368,7 +378,30 @@ class _CardPickerState extends State<_CardPicker> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards'), onChanged: (v) => setState(() => q = v)),
+            child: Row(children: [
+              Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards'), onChanged: (v) => setState(() => q = v))),
+              const SizedBox(width: 8),
+              DropdownButton<String>(
+                value: sort,
+                onChanged: (v) => setState(() => sort = v!),
+                items: const [
+                  DropdownMenuItem(value: 'rarity', child: Text('Rarest first')),
+                  DropdownMenuItem(value: 'price', child: Text('Price')),
+                  DropdownMenuItem(value: 'count', child: Text('Most copies')),
+                  DropdownMenuItem(value: 'name', child: Text('Name')),
+                ],
+              ),
+            ]),
+          ),
+          SizedBox(
+            height: 40,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+              for (final k in ['', ...kinds])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(label: Text(k.isEmpty ? 'All ${all.length}' : '${kindName(k)} ${all.where((x) => x.kind == k).length}'), selected: kind == k, onSelected: (_) => setState(() => kind = k)),
+                ),
+            ]),
           ),
           Expanded(
             child: items.isEmpty
