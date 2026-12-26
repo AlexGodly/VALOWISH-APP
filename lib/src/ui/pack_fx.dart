@@ -3,7 +3,6 @@
 // vortex burst and a full-screen lightning flash when it turns over.
 // Animated WebPs with transparency in assets/fx, played once from the start.
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 
 class PackFx {
   static const charge = 'assets/fx/border-fx.webp';
@@ -35,7 +34,11 @@ class FxImage extends StatelessWidget {
   final double opacity;
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: _PlusBlend(
+        // 27.2.1: the effect videos have a black background; turn their
+        // brightness into transparency so no black box shows on any platform
+        // (the old plus-blend layer didn't reach the image's own layer on web).
+        child: ColorFiltered(
+          colorFilter: kGlowToAlpha,
           child: Opacity(
             opacity: opacity.clamp(0.0, 1.0),
             child: Image.asset(asset, fit: fit, gaplessPlayback: true, filterQuality: FilterQuality.high, errorBuilder: (a, b, c) => const SizedBox()),
@@ -44,21 +47,10 @@ class FxImage extends StatelessWidget {
       );
 }
 
-class _PlusBlend extends SingleChildRenderObjectWidget {
-  const _PlusBlend({super.child});
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderPlusBlend();
-}
-
-class _RenderPlusBlend extends RenderProxyBox {
-  @override
-  bool get alwaysNeedsCompositing => child != null;
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    if (child == null) return;
-    context.canvas.saveLayer(offset & size, Paint()..blendMode = BlendMode.plus);
-    super.paint(context, offset);
-    context.canvas.restore();
-  }
-}
+/// Black → transparent, bright → solid, colours kept and lifted a little.
+const kGlowToAlpha = ColorFilter.matrix(<double>[
+  1.8, 0, 0, 0, 0,
+  0, 1.8, 0, 0, 0,
+  0, 0, 1.8, 0, 0,
+  0.75, 0.75, 0.75, 0, 0,
+]);
