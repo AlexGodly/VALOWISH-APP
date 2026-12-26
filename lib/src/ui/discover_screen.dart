@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 // Discover: weapons and their skins, agents, maps with callouts, bundles and
 // accessories, plus Spotlight, Strat Roulette and VALORANT's patch notes.
 // Two looks: Default (VALOWISH: rich rows and carousels) and Simple (ValoVault:
@@ -653,27 +654,21 @@ class _ExtrasRow extends StatelessWidget {
     final cups = card(Icons.emoji_events, 'SKIN WORLD CUP', 'pick your favorite skin', VColors.gold, () => openSkinCups(context));
     final games = card(Icons.sports_esports_outlined, 'MINIGAMES', 'quizzes, guesses, daily five', VColors.red, () => _push(context, const MinigamesScreen()));
     final draws = card(Icons.casino_outlined, 'STORE DRAWS', 'roll a daily store or night market', VColors.violet, () => _push(context, const StoreDrawsScreen()));
-    if (MediaQuery.sizeOf(context).width < 600) {
-      return Column(children: [
-        Row(children: [cups, const SizedBox(width: 10), playbook]),
-        const SizedBox(height: 10),
-        Row(children: [roulette, const SizedBox(width: 10), patch]),
-        const SizedBox(height: 10),
-        Row(children: [esports, const SizedBox(width: 10), crosshairs]),
-        const SizedBox(height: 10),
-        Row(children: [glossary, const SizedBox(width: 10), errors]),
-        const SizedBox(height: 10),
-        Row(children: [if (minigamesOn()) ...[games, const SizedBox(width: 10)], draws]),
-        const SizedBox(height: 10),
-        Row(children: [commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
-      ]);
-    }
+    // 17.0: full rows only: the last row's cards share its width, so none
+    // sits alone next to an empty gap (and Minigames hide when they're off).
+    final tiles = [cups, playbook, roulette, patch, esports, crosshairs, glossary, errors, if (minigamesOn()) games, draws, commands];
+    final w = MediaQuery.sizeOf(context).width;
+    final cols = w < 600 ? 2 : w < 1400 ? 4 : 6;
     return Column(children: [
-      Row(children: [cups, const SizedBox(width: 10), playbook, const SizedBox(width: 10), roulette, const SizedBox(width: 10), glossary]),
-      const SizedBox(height: 10),
-      Row(children: [patch, const SizedBox(width: 10), esports, const SizedBox(width: 10), crosshairs, const SizedBox(width: 10), errors]),
-      const SizedBox(height: 10),
-      Row(children: [games, const SizedBox(width: 10), draws, const SizedBox(width: 10), commands, const SizedBox(width: 10), const Expanded(child: SizedBox())]),
+      for (var i = 0; i < tiles.length; i += cols) ...[
+        if (i > 0) const SizedBox(height: 10),
+        Row(children: [
+          for (var j = i; j < math.min(i + cols, tiles.length); j++) ...[
+            if (j > i) const SizedBox(width: 10),
+            tiles[j],
+          ],
+        ]),
+      ],
     ]);
   }
 }
