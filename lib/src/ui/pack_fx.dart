@@ -3,6 +3,7 @@
 // vortex burst and a full-screen lightning flash when it turns over.
 // Animated WebPs with transparency in assets/fx, played once from the start.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 class PackFx {
   static const charge = 'assets/fx/border-fx.webp';
@@ -24,7 +25,9 @@ class PackFx {
   }
 }
 
-/// One effect, drawn without catching taps.
+/// One effect, drawn without catching taps. The effects are light on black,
+/// so they're added onto what's behind them (like a screen blend): black
+/// disappears and the light glows, at full quality.
 class FxImage extends StatelessWidget {
   const FxImage(this.asset, {super.key, this.fit = BoxFit.contain, this.opacity = 1});
   final String asset;
@@ -32,9 +35,30 @@ class FxImage extends StatelessWidget {
   final double opacity;
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: Opacity(
-          opacity: opacity.clamp(0.0, 1.0),
-          child: Image.asset(asset, fit: fit, gaplessPlayback: true, filterQuality: FilterQuality.medium, errorBuilder: (a, b, c) => const SizedBox()),
+        child: _PlusBlend(
+          child: Opacity(
+            opacity: opacity.clamp(0.0, 1.0),
+            child: Image.asset(asset, fit: fit, gaplessPlayback: true, filterQuality: FilterQuality.high, errorBuilder: (a, b, c) => const SizedBox()),
+          ),
         ),
       );
+}
+
+class _PlusBlend extends SingleChildRenderObjectWidget {
+  const _PlusBlend({super.child});
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderPlusBlend();
+}
+
+class _RenderPlusBlend extends RenderProxyBox {
+  @override
+  bool get alwaysNeedsCompositing => child != null;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    context.canvas.saveLayer(offset & size, Paint()..blendMode = BlendMode.plus);
+    super.paint(context, offset);
+    context.canvas.restore();
+  }
 }

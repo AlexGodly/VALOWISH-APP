@@ -21,7 +21,7 @@ import 'widgets.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-const kSlotPack = 100, kSlotPrice = 10000;
+const kSlotPack = 10, kSlotPrice = 10000;
 const _blue = Color(0xFF4FB8E8);
 
 /// Your listing cap (100 plus the slots you bought).
@@ -37,13 +37,13 @@ Future<int> marketCap() async {
 Future<int?> buyListingSlots(BuildContext context, AppScope s, int cap) async {
   final book = CardBook(s.data);
   if (book.coins < kSlotPrice) {
-    toast(context, 'You need ${coins(kSlotPrice - book.coins)} more for 100 more slots.');
+    toast(context, 'You need ${coins(kSlotPrice - book.coins)} more for $kSlotPack more slots.');
     return null;
   }
-  if (!await confirm(context, title: '+100 LISTING SLOTS', message: 'Pay ${fmt(kSlotPrice)} WishCoins to have ${fmt(cap + kSlotPack)} cards on the market at once instead of ${fmt(cap)}. The slots are yours for good.', ok: 'BUY FOR ${fmt(kSlotPrice)}')) return null;
+  if (!await confirm(context, title: '+$kSlotPack LISTING SLOTS', message: 'Pay ${fmt(kSlotPrice)} WishCoins to have ${fmt(cap + kSlotPack)} cards on the market at once instead of ${fmt(cap)}. The slots are yours for good.', ok: 'BUY FOR ${fmt(kSlotPrice)}')) return null;
   try {
     final n = ((await _db.rpc('vw_market_add_slots')) as num).toInt();
-    book.stats.spend(kSlotPrice, '100 more market listing slots');
+    book.stats.spend(kSlotPrice, '$kSlotPack more market listing slots');
     if (context.mounted) toast(context, 'You can list ${fmt(n)} cards now');
     return n;
   } catch (e) {
@@ -406,13 +406,13 @@ class _MarketEconomyState extends State<MarketEconomy> {
         final risers = moves.take(10).where((x) => x.$2 > 0).toList();
         final fallers = moves.reversed.take(10).where((x) => x.$2 < 0).toList();
         Widget stat(String label, String value, IconData icon, Color c) => Container(
-              width: 170,
+              height: 78,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: LinearGradient(colors: [c.withValues(alpha: 0.16), VColors.panel]), border: Border.all(color: c.withValues(alpha: 0.35))),
               child: Row(children: [
                 Icon(icon, color: c),
                 const SizedBox(width: 10),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: VText.d(20, weight: FontWeight.w900)), Text(label, style: VText.b(10, color: VColors.muted))])),
+                Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: VText.d(20, weight: FontWeight.w900)), Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(10, color: VColors.muted, weight: FontWeight.w700))])),
               ]),
             );
         Widget card(String id, {required String line}) {
@@ -435,13 +435,18 @@ class _MarketEconomyState extends State<MarketEconomy> {
         }
 
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Wrap(spacing: 8, runSpacing: 8, children: [
+          // 27.1: an even grid (2 across on phones, 5 on wide screens).
+          LayoutBuilder(builder: (context, box) {
+            final cols = box.maxWidth >= 900 ? 5 : box.maxWidth >= 600 ? 3 : 2;
+            final w = (box.maxWidth - (cols - 1) * 8) / cols;
+            return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in [
             stat('COLLECTORS', fmt((e['collectors'] as num?)?.toInt() ?? 0), Icons.groups_2_outlined, _blue),
-            stat('DIFFERENT CARDS OWNED', fmt((e['distinct'] as num?)?.toInt() ?? 0), Icons.style, VColors.violet),
-            stat('CARDS IN COLLECTIONS', fmt((e['copies'] as num?)?.toInt() ?? 0), Icons.inventory_2_outlined, VColors.gold),
+            stat('DIFFERENT CARDS', fmt((e['distinct'] as num?)?.toInt() ?? 0), Icons.style, VColors.violet),
+            stat('CARDS OWNED', fmt((e['copies'] as num?)?.toInt() ?? 0), Icons.inventory_2_outlined, VColors.gold),
             stat('ON THE MARKET', fmt((e['listed'] as num?)?.toInt() ?? 0), Icons.storefront, VColors.green),
             stat('SOLD THIS WEEK', fmt((e['sales7'] as num?)?.toInt() ?? 0), Icons.trending_up, VColors.red),
-          ]),
+          ]) SizedBox(width: w, child: t)]);
+          }),
           const SizedBox(height: 8),
           const Muted('Card values move every day: a slow drift for every card, pushed up by sales this week and down by lots of copies listed. Store prices, selling and vault prices all follow them.', size: 11),
           _header('RAREST IN THE COMMUNITY', 'Owned by the fewest collectors', Icons.diamond, VColors.gold),

@@ -11,6 +11,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
 import '../riot/riot_client.dart' show RiotGameData;
 import '../data/card_book.dart';
+import '../data/card_economy.dart';
 import '../data/catalog.dart';
 import '../data/game_content.dart' show ContractDef;
 import '../data/json_util.dart';
@@ -507,7 +508,9 @@ Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {Stri
 
 Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false, List<String>? all}) {
   final it = cardItem(s.catalog, id);
-  final full = cardPrice(s.data, it);
+  // 27.1: the Daily Store costs ×3 a card's value; the Night Market ×1.6
+  // before its discount.
+  final full = (cardPrice(s.data, it) * (night ? kNightMarkup : kStoreMarkup)).round();
   final price = off > 0 ? (full * (100 - off) / 100).round() : full;
   final bought = (night ? book.boughtNight : book.boughtToday).contains(id);
   final have = book.count(id);
@@ -600,7 +603,7 @@ class _StoreTab extends StatelessWidget {
             const LimitedDrop(tcg: true),
           ],
           const SizedBox(height: 22),
-          group('WEAPON SKINS', 'Priced like their VP price', st.skins, 'coin:$day:skins', VColors.red),
+          group('WEAPON SKINS', 'Three times what they\'re worth today', st.skins, 'coin:$day:skins', VColors.red),
           const SizedBox(height: 22),
           group('ACCESSORIES', 'Cheaper than any weapon skin', st.accessories, 'coin:$day:acc', VColors.gold),
           if (book.tcgOn) ...[
@@ -941,6 +944,9 @@ Future<void> showCardGames(BuildContext context) {
     );
 }
 
+/// 27.1: store price multipliers on a card's value.
+const kStoreMarkup = 3.0, kNightMarkup = 1.6;
+
 class _NightTab extends StatelessWidget {
   const _NightTab({required this.book});
   final CardBook book;
@@ -948,8 +954,19 @@ class _NightTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final nm = book.nightMarket(s.catalog);
+    if (CardBook.nightKey().isEmpty) {
+      return ListView(padding: pagePad(context), children: const [
+        PremiumHero(
+          icon: Icons.nightlight_outlined,
+          title: 'NIGHT MARKET',
+          subtitle: 'Closed right now. The Night Market comes at random: some months it opens on a random day and stays for 30 days, some months it never comes. Check back.',
+          color: VColors.violet,
+          stats: [('STATUS', 'CLOSED'), ('WHEN IT OPENS', '30 DAYS')],
+        ),
+      ]);
+    }
     if (nm.items.length < 6) return const Center(child: CircularProgressIndicator());
-    final scope = 'coinnight:${CardBook.weekKey()}';
+    final scope = 'coinnight:${CardBook.nightKey()}';
     final keys = [for (var i = 0; i < 6; i++) '$i'];
     return ListenableBuilder(
       listenable: StorePrefs.instance,
@@ -958,7 +975,7 @@ class _NightTab extends StatelessWidget {
         final shown = keys.where((k) => sp.isRevealed(scope, k)).length;
         var full = 0, pay = 0;
         for (var i = 0; i < 6; i++) {
-          final p = cardPrice(s.data, cardItem(s.catalog, nm.items[i]));
+          final p = (cardPrice(s.data, cardItem(s.catalog, nm.items[i])) * kNightMarkup).round();
           full += p;
           pay += (p * (100 - nm.off[i]) / 100).round();
         }
@@ -966,10 +983,10 @@ class _NightTab extends StatelessWidget {
           PremiumHero(
             icon: Icons.nightlight_round,
             title: 'NIGHT MARKET',
-            subtitle: 'Six weapon skin cards with up to 49% off, all week.',
+            subtitle: 'Six cards with up to 54% off, open for 30 days. It comes at random, so some months there\'s none.',
             color: VColors.violet,
             stats: [('ALL SIX', fmt(pay)), ('YOU SAVE', fmt(full - pay)), ('REVEALED', '$shown / 6')],
-            trailing: ShopClock(seconds: CardBook.secondsToNextWeek, color: VColors.violet),
+            trailing: ShopClock(seconds: CardBook.secondsToNightEnd, color: VColors.violet),
           ),
           const SizedBox(height: 12),
           Row(children: [
@@ -1004,26 +1021,34 @@ class _PacksTab extends StatelessWidget {
     final s = AppScope.of(context);
     final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
     final left = untilNextMonth();
+    // 27.1: the mixed packs, then one for every card game you have on.
+    final packs = [...kPacks.where((p) => p.tcg == 0 || book.tcgOn), if (book.tcgOn) for (final g in book.readyGames) tcgLimitedPack(g)];
+    final skinTotal = kLimitedSkinOdds.values.fold(0, (a, b) => a + b);
+    final tcgTotal = kLimitedTcgOdds.values.fold(0, (a, b) => a + b);
+    String pct(int v, int t) {
+      final x = v * 100 / t;
+      return x >= 1 ? '${x.toStringAsFixed(x >= 10 ? 0 : 1)}%' : '${x.toStringAsFixed(2)}%';
+    }
     return ListView(padding: pagePad(context), children: [
       PremiumHero(
         icon: Icons.inventory_2_outlined,
         title: 'LIMITED PACKS',
-        subtitle: 'Each Limited pack opens $kLimitedOpensPerMonth times a month. Packs can hold cards you already have: sell the duplicates in Collection.',
+        subtitle: 'Each Limited pack opens $kLimitedOpensPerMonth times a month, and good cards are extremely rare. Every card game has its own pack too. Packs can hold cards you already have: sell the duplicates in Collection.',
         color: VColors.amber,
         stats: [('YOUR WISHCOINS', fmt(book.coins)), ('OPENINGS RESET IN', '${left.inDays}D ${left.inHours % 24}H')],
       ),
       const SizedBox(height: 10),
       GridView.count(
-        crossAxisCount: evenCols(context, 230, kPacks.where((p) => p.tcg == 0 || book.tcgOn).length),
+        crossAxisCount: evenCols(context, 230, packs.length),
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
         childAspectRatio: 0.72,
         children: [
-          for (final p in kPacks.where((p) => p.tcg == 0 || book.tcgOn))
+          for (final p in packs)
             Builder(builder: (context) {
-              final c = colors[p.id] ?? VColors.red;
+              final c = p.game.isNotEmpty ? (tcgGame(p.game) == null ? VColors.violet : Color(tcgGame(p.game)!.color)) : (colors[p.id] ?? VColors.red);
               return Material(
                 shape: cutShape(cut: 12, side: BorderSide(color: c, width: 1.6)),
                 clipBehavior: Clip.antiAlias,
@@ -1035,13 +1060,13 @@ class _PacksTab extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        for (var i = 0; i < p.skins + p.accessories; i++)
+                        for (var i = 0; i < p.skins + p.accessories + p.tcg; i++)
                           Container(
                             width: 22,
                             height: 30,
                             margin: const EdgeInsets.only(right: 3),
                             decoration: ShapeDecoration(color: c.withValues(alpha: 0.25), shape: cutShape(cut: 4, side: BorderSide(color: c))),
-                            child: Icon(i < p.skins ? Icons.local_fire_department : Icons.style, size: 13, color: c),
+                            child: Icon(i < p.skins ? Icons.local_fire_department : i < p.skins + p.accessories ? Icons.style : Icons.style_outlined, size: 13, color: c),
                           ),
                       ]),
                       const Spacer(),
@@ -1060,16 +1085,33 @@ class _PacksTab extends StatelessWidget {
       const SizedBox(height: 16),
       Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('SKIN ODDS', style: VText.m(10)),
+          Text('WEAPON SKIN ODDS', style: VText.m(10)),
           const SizedBox(height: 6),
-          for (final e in kPackOdds.entries)
+          for (final e in kLimitedSkinOdds.entries)
             Row(children: [
               SizedBox(width: 90, child: Text(e.key, style: VText.b(13, weight: FontWeight.w700))),
-              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: e.value / 34, minHeight: 6, backgroundColor: VColors.line, color: editionColor(e.key)))),
-              SizedBox(width: 44, child: Text('${e.value}%', textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
+              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: e.value / skinTotal, minHeight: 6, backgroundColor: VColors.line, color: editionColor(e.key)))),
+              SizedBox(width: 56, child: Text(pct(e.value, skinTotal), textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
             ]),
           const SizedBox(height: 6),
           const Muted('The Vault pack\'s first skin is always Premium or better.', size: 11),
+          const SizedBox(height: 14),
+          Text('ACCESSORY ODDS', style: VText.m(10)),
+          const SizedBox(height: 4),
+          Muted('Each accessory is a ${kAccessoryKinds.length}-way pick: ${kAccessoryKinds.map((k) => kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k).join(', ')}, ${pct(1000 ~/ kAccessoryKinds.length, 1000)} each.', size: 11),
+          if (book.tcgOn) ...[
+            const SizedBox(height: 14),
+            Text('CARD GAME ODDS', style: VText.m(10)),
+            const SizedBox(height: 6),
+            for (final e in kLimitedTcgOdds.entries)
+              Row(children: [
+                SizedBox(width: 90, child: Text(const {1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Very rare', 5: 'Ultra rare', 6: 'Secret'}[e.key]!, style: VText.b(13, weight: FontWeight.w700))),
+                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: e.value / tcgTotal, minHeight: 6, backgroundColor: VColors.line, color: Color(rarityColorForTcg(e.key))))),
+                SizedBox(width: 56, child: Text(pct(e.value, tcgTotal), textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
+              ]),
+            const SizedBox(height: 6),
+            const Muted('The rarest tier is the best card of the game. Each card game\'s own pack only holds that game\'s cards.', size: 11),
+          ],
         ]),
       ),
       if (book.packsOpened > 0) Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${book.packsOpened} pack${book.packsOpened == 1 ? '' : 's'} opened', size: 11)),
@@ -1394,8 +1436,21 @@ class CardCollection extends StatefulWidget {
 }
 
 class _CardCollectionState extends State<CardCollection> {
-  String kind = 'all', show = 'all', q = '', weapon = '', edition = '', setF = '', rarityF = '';
+  String kind = 'all', show = 'all', q = '', trend = '';
+  // 27.1: every filter takes several values at once.
+  Set<String> weaponF = {}, editionF = {}, setF = {}, rarityF = {}, valueF = {};
   String sort = 'rarity';
+
+  static const _valueBands = [('low', 'Under 1,000', 0, 1000), ('mid', '1,000 to 5,000', 1000, 5000), ('high', '5,000 to 15,000', 5000, 15000), ('top', '15,000 and up', 15000, 1 << 30)];
+  int get _filterCount => weaponF.length + editionF.length + setF.length + rarityF.length + valueF.length + (trend.isEmpty ? 0 : 1);
+  void _clearFilters() {
+    weaponF = {};
+    editionF = {};
+    setF = {};
+    rarityF = {};
+    valueF = {};
+    trend = '';
+  }
   // The filtered, sorted list, kept until a filter or the collection changes
   // (big card games have tens of thousands of cards).
   String _memoKey = '';
@@ -1453,7 +1508,7 @@ class _CardCollectionState extends State<CardCollection> {
               ? [for (final k in kinds.where((k) => !k.$1.startsWith('tcg:'))) ...refsOf(k.$1)]
               : refsOf(kind);
       final weapons = kind == 'skins' || kind == 'val' ? ({for (final x in all) if (x.it != null && x.it!.kind == 'skins') x.it!.weapon}.toList()..sort()) : <String>[];
-      final memoKey = '$kind|$show|$q|$weapon|$edition|$setF|$rarityF|$sort|${have.length}|${book.duplicates}|${all.length}';
+      final memoKey = '$kind|$show|$q|${weaponF.join(',')}|${editionF.join(',')}|${setF.join(',')}|${rarityF.join(',')}|${valueF.join(',')}|$trend|$sort|${have.length}|${book.duplicates}|${all.length}|${CardBook.dayKey()}';
       if (memoKey != _memoKey) {
         final ql = q.toLowerCase();
         final picked = <(CardRef, String, int)>[];
@@ -1465,13 +1520,21 @@ class _CardCollectionState extends State<CardCollection> {
           if (show == 'duplicates' && n < 2) continue;
           final it = x.it;
           if (it != null) {
-            if (weapon.isNotEmpty && it.weapon != weapon) continue;
-            if (edition.isNotEmpty && it.edition != edition) continue;
+            if (weaponF.isNotEmpty && !weaponF.contains(it.weapon)) continue;
+            if (editionF.isNotEmpty && !editionF.contains(it.edition)) continue;
           } else {
-            if (setF.isNotEmpty && x.g!.setAt(x.i) != setF) continue;
-            if (rarityF.isNotEmpty && x.g!.rarityAt(x.i) != rarityF) continue;
+            if (setF.isNotEmpty && !setF.contains(x.g!.setAt(x.i))) continue;
+            if (rarityF.isNotEmpty && !rarityF.contains(x.g!.rarityAt(x.i))) continue;
           }
           if (ql.isNotEmpty && !x.name.toLowerCase().contains(ql)) continue;
+          if (valueF.isNotEmpty) {
+            final v = it == null ? (kTcgTierCoins[x.rank] ?? 450) : cardPrice(s.data, it);
+            if (!_valueBands.any((b) => valueF.contains(b.$1) && v >= b.$3 && v < b.$4)) continue;
+          }
+          if (trend.isNotEmpty) {
+            final ch = CardEconomy.instance.change(id);
+            if (trend == 'up' ? ch <= 0 : ch >= 0) continue;
+          }
           picked.add((x, id, n));
         }
         // Sort keys worked out once per card, not on every comparison.
@@ -1564,10 +1627,7 @@ class _CardCollectionState extends State<CardCollection> {
                     child: InkWell(
                       onTap: () => setState(() {
                         kind = k.$1;
-                        weapon = '';
-                        edition = '';
-                        setF = '';
-                        rarityF = '';
+                        _clearFilters();
                       }),
                       child: Container(
                         width: 118,
@@ -1607,34 +1667,43 @@ class _CardCollectionState extends State<CardCollection> {
           ),
         ]),
         const SizedBox(height: 6),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final (k, lbl) in const [('all', 'All'), ('collected', 'Collected'), ('missing', 'Missing'), ('duplicates', 'Duplicates')])
-            ChoiceChip(label: Text(lbl), selected: show == k, onSelected: (_) => setState(() => show = k)),
-          if (kind == 'skins' || kind == 'val')
-            PopupMenuButton<String>(
-              onSelected: (v) => setState(() => weapon = v),
-              itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All weapons')), for (final x in weapons) PopupMenuItem(value: x, child: Text(x))],
-              child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(weapon.isEmpty ? 'Weapon' : weapon)),
+        // 27.1: what to show, a Filters button with the full panel, and the
+        // filters in use as chips you can remove one by one.
+        Row(children: [
+          Expanded(
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact),
+              segments: const [
+                ButtonSegment(value: 'all', label: Text('ALL')),
+                ButtonSegment(value: 'collected', label: Text('OWNED')),
+                ButtonSegment(value: 'missing', label: Text('MISSING')),
+                ButtonSegment(value: 'duplicates', label: Text('DUPES')),
+              ],
+              selected: {show},
+              onSelectionChanged: (v) => setState(() => show = v.first),
             ),
-          if (tcg && game != null)
-            PopupMenuButton<String>(
-              onSelected: (v) => setState(() => setF = v),
-              itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All sets')), for (final x in game.setNames.reversed) PopupMenuItem(value: x, child: Text(x))],
-              child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(setF.isEmpty ? 'Set' : setF, overflow: TextOverflow.ellipsis)),
-            ),
-          if (tcg && game != null)
-            PopupMenuButton<String>(
-              onSelected: (v) => setState(() => rarityF = v),
-              itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All rarities')), for (final x in game.rarityNames.where((x) => x.isNotEmpty)) PopupMenuItem(value: x, child: Text(x))],
-              child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(rarityF.isEmpty ? 'Rarity' : rarityF)),
-            ),
-          if (kind == 'skins' || kind == 'val')
-            PopupMenuButton<String>(
-              onSelected: (v) => setState(() => edition = v),
-              itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All editions')), for (final x in kPackOdds.keys) PopupMenuItem(value: x, child: Text(x))],
-              child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(edition.isEmpty ? 'Edition' : edition)),
-            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: _filterCount > 0 ? VColors.red : VColors.raised, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
+            onPressed: () => _openFilters(context, weapons, game),
+            icon: const Icon(Icons.tune, size: 18),
+            label: Text(_filterCount > 0 ? 'FILTERS · $_filterCount' : 'FILTERS'),
+          ),
         ]),
+        if (_filterCount > 0) ...[
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final x in editionF) InputChip(avatar: CircleAvatar(radius: 5, backgroundColor: editionColor(x)), label: Text(x), onDeleted: () => setState(() => editionF = {...editionF}..remove(x))),
+            for (final x in weaponF) InputChip(avatar: const Icon(Icons.gps_fixed, size: 14), label: Text(x), onDeleted: () => setState(() => weaponF = {...weaponF}..remove(x))),
+            for (final x in setF) InputChip(avatar: const Icon(Icons.layers_outlined, size: 14), label: Text(x, overflow: TextOverflow.ellipsis), onDeleted: () => setState(() => setF = {...setF}..remove(x))),
+            for (final x in rarityF) InputChip(avatar: const Icon(Icons.diamond_outlined, size: 14), label: Text(x), onDeleted: () => setState(() => rarityF = {...rarityF}..remove(x))),
+            for (final b in _valueBands.where((b) => valueF.contains(b.$1))) InputChip(avatar: const Icon(Icons.toll, size: 14), label: Text(b.$2), onDeleted: () => setState(() => valueF = {...valueF}..remove(b.$1))),
+            if (trend.isNotEmpty) InputChip(avatar: Icon(trend == 'up' ? Icons.trending_up : Icons.trending_down, size: 14, color: trend == 'up' ? VColors.green : VColors.red), label: Text(trend == 'up' ? 'Rising today' : 'Falling today'), onDeleted: () => setState(() => trend = '')),
+            ActionChip(avatar: const Icon(Icons.clear_all, size: 16), label: const Text('CLEAR ALL'), onPressed: () => setState(_clearFilters)),
+          ]),
+        ],
         const SizedBox(height: 6),
         Text('${kind == 'all' ? 'All cards' : kind == 'val' ? 'All VALORANT' : kinds.firstWhere((k) => k.$1 == kind).$2}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
         const SizedBox(height: 8),
@@ -1681,6 +1750,86 @@ class _CardCollectionState extends State<CardCollection> {
       return Scaffold(appBar: AppBar(title: const Text('CARD COLLECTION')), body: grid);
     });
   }
+
+  /// 27.1: the full filter panel: editions, weapons, sets and rarities (pick
+  /// several), value bands, today's trend and the sort, all applied live.
+  Future<void> _openFilters(BuildContext context, List<String> weapons, TcgGame? game) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: VColors.bg,
+        builder: (c) => StatefulBuilder(builder: (c, set) {
+          void upd(VoidCallback f) {
+            setState(f);
+            set(() {});
+          }
+
+          Widget title(String t, IconData i) => Padding(
+                padding: const EdgeInsets.only(top: 16, bottom: 8),
+                child: Row(children: [Icon(i, size: 18, color: VColors.red), const SizedBox(width: 8), Text(t, style: VText.d(17, weight: FontWeight.w900))]),
+              );
+          Widget multi(Set<String> on, Iterable<String> all, void Function(Set<String>) put, {Color Function(String)? color}) => Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final x in all)
+                  FilterChip(
+                    label: Text(x),
+                    selected: on.contains(x),
+                    avatar: color == null ? null : CircleAvatar(radius: 5, backgroundColor: color(x)),
+                    showCheckmark: color == null,
+                    selectedColor: (color?.call(x) ?? VColors.red).withValues(alpha: 0.3),
+                    side: BorderSide(color: on.contains(x) ? (color?.call(x) ?? VColors.red) : VColors.line),
+                    onSelected: (v) => upd(() => put(v ? ({...on, x}) : ({...on}..remove(x)))),
+                  ),
+              ]);
+          final val = kind == 'skins' || kind == 'val' || kind == 'all';
+          return FractionallySizedBox(
+            heightFactor: 0.88,
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
+                child: Row(children: [
+                  Expanded(child: Text('FILTERS', style: VText.d(24, weight: FontWeight.w900))),
+                  TextButton(onPressed: () => upd(_clearFilters), child: const Text('CLEAR ALL')),
+                  FilledButton(onPressed: () => Navigator.pop(c), child: const Text('DONE')),
+                ]),
+              ),
+              Expanded(
+                child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 30), children: [
+                  title('SORT', Icons.sort),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final (k, l) in const [('rarity', 'Owned, rarest first'), ('newest', 'Newest collected'), ('price', 'Most valuable'), ('cheap', 'Least valuable'), ('copies', 'Most copies'), ('common', 'Most common'), ('name', 'Name')])
+                      ChoiceChip(label: Text(l), selected: sort == k, onSelected: (_) => upd(() => sort = k)),
+                  ]),
+                  title("TODAY'S VALUE", Icons.query_stats),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    ChoiceChip(avatar: const Icon(Icons.trending_up, size: 16, color: VColors.green), label: const Text('Rising today'), selected: trend == 'up', onSelected: (v) => upd(() => trend = v ? 'up' : '')),
+                    ChoiceChip(avatar: const Icon(Icons.trending_down, size: 16, color: VColors.red), label: const Text('Falling today'), selected: trend == 'down', onSelected: (v) => upd(() => trend = v ? 'down' : '')),
+                  ]),
+                  title('VALUE', Icons.toll),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final b in _valueBands)
+                      FilterChip(label: Text(b.$2), selected: valueF.contains(b.$1), onSelected: (v) => upd(() => valueF = v ? {...valueF, b.$1} : ({...valueF}..remove(b.$1)))),
+                  ]),
+                  if (val) ...[
+                    title('SKIN EDITION', Icons.diamond_outlined),
+                    multi(editionF, kPackOdds.keys, (x) => editionF = x, color: editionColor),
+                  ],
+                  if (weapons.isNotEmpty) ...[
+                    title('WEAPON', Icons.gps_fixed),
+                    multi(weaponF, weapons, (x) => weaponF = x),
+                  ],
+                  if (game != null) ...[
+                    title('SET', Icons.layers_outlined),
+                    multi(setF, game.setNames.reversed, (x) => setF = x),
+                    title('RARITY', Icons.auto_awesome),
+                    multi(rarityF, game.rarityNames.where((x) => x.isNotEmpty), (x) => rarityF = x),
+                  ],
+                  if (!val && weapons.isEmpty && game == null)
+                    const Padding(padding: EdgeInsets.only(top: 14), child: Muted('Pick a tab (Skins, a card game…) for more filters.', size: 11)),
+                ]),
+              ),
+            ]),
+          );
+        }),
+      );
 
 }
 
@@ -2233,3 +2382,7 @@ class _RestoreStreak extends StatelessWidget {
     );
   }
 }
+
+
+/// 27.1: a colour for each card game rarity tier in the odds list.
+int rarityColorForTcg(int tier) => switch (tier) { 6 => 0xFFFF3D6E, 5 => 0xFFFFC23D, 4 => 0xFFB36BFF, 3 => 0xFF3FA9FF, 2 => 0xFF2FD18B, _ => 0xFF9AA4AE };

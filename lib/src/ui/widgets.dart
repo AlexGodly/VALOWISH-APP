@@ -596,7 +596,7 @@ class CutTabs extends StatelessWidget {
                                   Image.asset(assets![t.$1]!, width: 20, height: 20, filterQuality: FilterQuality.medium, color: value == t.$1 ? Colors.white : VColors.muted, colorBlendMode: BlendMode.srcIn)
                                 else
                                   Icon(icons![t.$1], size: 20, color: value == t.$1 ? Colors.white : VColors.muted),
-                                if (value == t.$1) ...[const SizedBox(width: 6), Text(t.$2.toUpperCase(), style: VText.d(14, weight: FontWeight.w800, spacing: 1))],
+                                // 27.1: icons only, the name is in the tooltip.
                               ]),
                             ),
                           ),

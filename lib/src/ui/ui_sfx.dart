@@ -37,6 +37,19 @@ class UiSfx {
   final Map<String, int> _next = {};
   DateTime _last = DateTime(2000);
 
+  /// Loads the click sounds ahead so the very first tap isn't late.
+  void warmUp() {
+    for (final k in const ['click', 'tab', 'dock']) {
+      if (on(k)) _pool.putIfAbsent(k, () => [
+            for (var i = 0; i < 2; i++)
+              AudioPlayer()
+                ..setPlayerMode(PlayerMode.lowLatency)
+                ..setReleaseMode(ReleaseMode.stop)
+                ..setSource(AssetSource('sounds/packs/${_file[k]}.mp3'))
+          ]);
+    }
+  }
+
   bool on(String kind) => StorePrefs.instance.on(_pref[kind] ?? 'sound.click');
 
   /// Plays a UI sound (two players each, so quick taps don't cut each other).
@@ -46,13 +59,19 @@ class UiSfx {
     if (now.difference(_last).inMilliseconds < 35) return;
     _last = now;
     try {
-      final list = _pool.putIfAbsent(kind, () => [for (var i = 0; i < 2; i++) AudioPlayer()..setPlayerMode(PlayerMode.lowLatency)..setReleaseMode(ReleaseMode.stop)]);
+      final list = _pool.putIfAbsent(kind, () => [
+            for (var i = 0; i < 2; i++)
+              AudioPlayer()
+                ..setPlayerMode(PlayerMode.lowLatency)
+                ..setReleaseMode(ReleaseMode.stop)
+                ..setSource(AssetSource('sounds/packs/${_file[kind]}.mp3'))
+          ]);
       final i = (_next[kind] ?? 0) % list.length;
       _next[kind] = i + 1;
       final p = list[i];
       await p.stop();
       await p.setVolume(_vol[kind] ?? 1);
-      await p.play(AssetSource('sounds/packs/${_file[kind]}.mp3'));
+      await p.resume();
     } catch (_) {}
   }
 }
@@ -83,6 +102,12 @@ class ClickSounds extends StatefulWidget {
 
 class _ClickSoundsState extends State<ClickSounds> {
   final Map<int, (Offset, DateTime)> _down = {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => UiSfx.instance.warmUp());
+  }
 
   void _up(PointerUpEvent e) {
     final d = _down.remove(e.pointer);

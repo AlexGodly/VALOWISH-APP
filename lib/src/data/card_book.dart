@@ -117,15 +117,15 @@ Item? lowNewPick(List<Item> pool, Map<String, int> have, math.Random r, {double 
 /// A random card of another card game (14.2), with the same low chance of
 /// something new: cards you have are picked from your collection, new ones at
 /// random from the game's whole list (without building every card).
-Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChance = 0.2, Set<String> not = const {}}) {
+Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChance = 0.2, Set<String> not = const {}, Map<int, int> odds = kTcgTierOdds}) {
   final g = TcgBook.instance.games[game];
   if (g == null || g.length == 0) return null;
   final owned = [for (final id in have.keys) if (id.startsWith('tcg:$game:') && !not.contains(id)) id];
   if (owned.isNotEmpty && r.nextDouble() >= newChance) return TcgBook.instance.item(owned[r.nextInt(owned.length)]);
   // Roll a rarity first (rare tiers are a low chance), then a card of it.
-  var roll = r.nextInt(kTcgTierOdds.values.fold(0, (a, b) => a + b));
+  var roll = r.nextInt(odds.values.fold(0, (a, b) => a + b));
   var tier = 1;
-  for (final e in kTcgTierOdds.entries) {
+  for (final e in odds.entries) {
     if (roll < e.value) {
       tier = e.key;
       break;
@@ -312,25 +312,39 @@ int milestoneReward(int n) => n * 50;
 
 /// Packs: what's inside and how much they cost.
 class CardPack {
-  const CardPack(this.id, this.title, this.sub, this.price, this.skins, this.accessories, {this.tcg = 0});
+  const CardPack(this.id, this.title, this.sub, this.price, this.skins, this.accessories, {this.tcg = 0, this.game = ''});
   final String id, title, sub;
+
+  /// 27.1: a card game's own Limited pack ('' for the mixed ones).
+  final String game;
   final int price, skins, accessories;
   /// Cards from your other card games (14.2).
   final int tcg;
 }
 
 const kPacks = [
-  CardPack('skin', 'Weapon pack', '1 random weapon skin, any edition', 1200, 1, 0),
-  CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 1500, 1, 1),
-  CardPack('accessory', 'Accessory pack', '3 random accessories', 1100, 0, 3),
-  CardPack('vault', 'Vault pack', '3 weapon skins, one Premium or better', 3600, 3, 0),
-  CardPack('cards', 'Card game pack', '3 cards from your card games', 1000, 0, 0, tcg: 3),
-  CardPack('allin', 'Everything pack', '1 weapon skin, 1 accessory and 2 cards from your card games', 2400, 1, 1, tcg: 2),
+  // 27.1: three times the price, and card games cost more still.
+  CardPack('skin', 'Weapon pack', '1 random weapon skin, any edition', 3600, 1, 0),
+  CardPack('mixed', 'Combo pack', '1 weapon skin and 1 accessory', 4500, 1, 1),
+  CardPack('accessory', 'Accessory pack', '3 random accessories', 3300, 0, 3),
+  CardPack('vault', 'Vault pack', '3 weapon skins, one Premium or better', 10800, 3, 0),
+  CardPack('cards', 'Card game pack', '3 cards from your card games', 6000, 0, 0, tcg: 3),
+  CardPack('allin', 'Everything pack', '1 weapon skin, 1 accessory and 2 cards from your card games', 9000, 1, 1, tcg: 2),
 ];
 
 /// How likely each edition is in a pack (higher editions are rarer).
 /// 17.0: good cards are a low chance.
 const kPackOdds = {'Select': 45, 'Deluxe': 30, 'Premium': 16, 'Exclusive': 6, 'Ultra': 3};
+
+/// 27.1: Limited packs make good cards extremely rare (per 1,000).
+const kLimitedSkinOdds = {'Select': 640, 'Deluxe': 270, 'Premium': 75, 'Exclusive': 12, 'Ultra': 3};
+const kLimitedTcgOdds = {1: 640, 2: 250, 3: 85, 4: 20, 5: 4, 6: 1};
+
+/// 27.1: every card game has its own Limited pack too, the priciest ones.
+CardPack tcgLimitedPack(String game) {
+  final name = tcgGame(game)?.name ?? 'Card game';
+  return CardPack('tcg:$game', '$name pack', '3 $name cards', 12000, 0, 0, tcg: 3, game: game);
+}
 
 /// Card-game rarity odds in packs and packages (tier 1 common … 6 rarest).
 const kTcgTierOdds = {1: 45, 2: 28, 3: 15, 4: 8, 5: 3, 6: 1};
@@ -437,9 +451,36 @@ class CardBook {
     return s['day'] == dayKey() ? [for (final x in asList(s['bought'])) '$x'] : const [];
   }
 
-  /// This week's Night Market: 6 skins with 10–49% off.
+  /// 27.1: the Night Market comes at random. Each month it has an even chance
+  /// of opening (the same for everyone), on a random day, and then stays open
+  /// for 30 days with the same six cards. Some months it never comes.
+  static const kNightChance = 0.5, kNightDays = 30;
+  static ({DateTime start, DateTime end})? nightWindow([DateTime? at]) {
+    final now = (at ?? DateTime.now()).toUtc();
+    for (final back in const [0, 1]) {
+      final m = DateTime.utc(now.year, now.month - back, 1);
+      final r = math.Random(m.year * 100 + m.month + 7919);
+      if (r.nextDouble() >= kNightChance) continue;
+      final start = DateTime.utc(m.year, m.month, 1 + r.nextInt(28));
+      final end = start.add(const Duration(days: kNightDays));
+      if (!now.isBefore(start) && now.isBefore(end)) return (start: start, end: end);
+    }
+    return null;
+  }
+
+  /// The open Night Market's key ('' when it's closed).
+  static String nightKey() {
+    final w = nightWindow();
+    return w == null ? '' : 'nm-${dayKey(w.start)}';
+  }
+
+  static int secondsToNightEnd() => nightWindow()?.end.difference(DateTime.now().toUtc()).inSeconds ?? 0;
+
+  /// The open Night Market: 6 cards with 15–54% off, for its 30 days
+  /// (empty while it's closed).
   ({List<String> items, List<int> off}) nightMarket(Catalog c) {
-    final wk = weekKey();
+    final wk = nightKey();
+    if (wk.isEmpty) return (items: const [], off: const []);
     final saved = asMap(raw['night']);
     final key = readyGames.join(',');
     // A market made before other card games were turned on is remade if nothing was bought from it.
@@ -461,7 +502,7 @@ class CardBook {
       if (x != null && !items.contains(x.id)) items.add(x.id);
     }
     if (items.length < 6) return (items: const [], off: const []);
-    final off = [for (var i = 0; i < 6; i++) 10 + r.nextInt(40)];
+    final off = [for (var i = 0; i < 6; i++) 15 + r.nextInt(40)];
     final m = raw;
     m['night'] = {'week': wk, 'items': items, 'off': off, 'bought': <String>[], 'seen': <String>[], 'for': key};
     _put(m);
@@ -470,7 +511,8 @@ class CardBook {
 
   List<String> get boughtNight {
     final s = asMap(raw['night']);
-    return s['week'] == weekKey() ? [for (final x in asList(s['bought'])) '$x'] : const [];
+    final k = nightKey();
+    return k.isNotEmpty && s['week'] == k ? [for (final x in asList(s['bought'])) '$x'] : const [];
   }
 
   // ------------------------------------------------------------ buying
@@ -558,12 +600,12 @@ class CardBook {
     final r = math.Random();
     final out = <String>[];
     final skins = c.kind('skins').where(collectible).toList();
-    final total = kPackOdds.values.fold(0, (a, b) => a + b);
+    final total = kLimitedSkinOdds.values.fold(0, (a, b) => a + b);
     for (var i = 0; i < p.skins; i++) {
       // Lucky: two rolls, the rarer edition (rarer editions come later) wins.
       var roll = luck ? math.max(r.nextInt(total), r.nextInt(total)) : r.nextInt(total);
       var ed = 'Select';
-      for (final e in kPackOdds.entries) {
+      for (final e in kLimitedSkinOdds.entries) {
         if (roll < e.value) {
           ed = e.key;
           break;
@@ -583,8 +625,8 @@ class CardBook {
       out.add(pick.id);
     }
     for (var i = 0; i < p.tcg; i++) {
-      if (readyGames.isEmpty) return null;
-      final pick = tcgPick(readyGames[r.nextInt(readyGames.length)], cards, r, not: out.toSet());
+      if (p.game.isEmpty && readyGames.isEmpty) return null;
+      final pick = tcgPick(p.game.isNotEmpty ? p.game : readyGames[r.nextInt(readyGames.length)], cards, r, not: out.toSet(), odds: kLimitedTcgOdds, newChance: 0.15);
       if (pick == null) return null;
       out.add(pick.id);
     }

@@ -959,6 +959,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   @override
   void initState() {
     super.initState();
+    PackSfx.instance.preload(PackSfx.kPack);
+    PackSfx.instance.preloadTicks();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) PackFx.precache(context);
     });
@@ -1265,6 +1267,11 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                     ],
                   ]),
                 ),
+                // The burst sits behind the card, so the card stays sharp on top.
+                if (burst) ...[
+                  Positioned.fill(child: FxImage(PackFx.flash, key: ValueKey('fl$_fxKey'), fit: BoxFit.cover, opacity: 0.7)),
+                  Positioned.fill(top: 84, bottom: 100, child: Center(child: SizedBox(width: cw * 2.4, height: cw * 2.4, child: FxImage(PackFx.vortex, key: ValueKey('vx$_fxKey'))))),
+                ],
                 Positioned.fill(top: 84, bottom: 100, child: Center(child: _stageBody(s, pw, cw, it, r))),
                 // Bottom controls.
                 Positioned(
@@ -1306,19 +1313,26 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                     bottom: 100,
                     child: Center(
                       child: SizedBox(
-                        width: cw * 1.9,
-                        height: cw * 1.4 * 1.5,
-                        child: Stack(alignment: Alignment.center, children: [
-                          FxImage(PackFx.sparks, key: ValueKey('sp$_fxKey'), fit: BoxFit.cover, opacity: 0.9),
-                          Transform.translate(offset: drag, child: SizedBox(width: cw * 1.28, height: cw * 1.4 * 1.18, child: FxImage(PackFx.charge, key: ValueKey('ch$_fxKey'), fit: BoxFit.fill, opacity: (0.55 + flip.value).clamp(0.0, 1.0)))),
+                        width: cw * 1.3,
+                        height: cw * 1.4 + 20,
+                        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+                          // Sparks around the card, then the energy on it (the
+                          // effect's card is cut to match ours, glow included).
+                          SizedBox(width: cw * 2, height: cw * 2, child: OverflowBox(maxWidth: cw * 2, maxHeight: cw * 2, child: FxImage(PackFx.sparks, key: ValueKey('sp$_fxKey'), fit: BoxFit.contain))),
+                          Transform.translate(
+                            offset: drag,
+                            child: Transform(
+                              alignment: Alignment.center,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.0015)
+                                ..rotateY(flip.value * math.pi * flipDir),
+                              child: SizedBox(width: cw * 330 / 304, height: cw * 1.4 * 450 / 419, child: FxImage(PackFx.charge, key: ValueKey('ch$_fxKey'), fit: BoxFit.fill, opacity: 1 - flip.value * 1.6)),
+                            ),
+                          ),
                         ]),
                       ),
                     ),
                   ),
-                if (burst) ...[
-                  Positioned.fill(child: FxImage(PackFx.flash, key: ValueKey('fl$_fxKey'), fit: BoxFit.cover)),
-                  Positioned.fill(top: 84, bottom: 100, child: Center(child: SizedBox(width: cw * 2.6, height: cw * 2.6, child: FxImage(PackFx.vortex, key: ValueKey('vx$_fxKey'), fit: BoxFit.contain)))),
-                ],
                 if (banner) Positioned.fill(child: IgnorePointer(child: _HitBanner(anim: sweep, rarity: r, name: it.name))),
               ]),
             ),
@@ -1675,6 +1689,8 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   @override
   void initState() {
     super.initState();
+    PackSfx.instance.preload(PackSfx.kSingle);
+    PackSfx.instance.preloadTicks();
     _build();
     WidgetsBinding.instance.addPostFrameCallback((_) => _go());
   }
@@ -1690,9 +1706,11 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
     if (i != _lastTick) {
       _lastTick = i;
       final now = DateTime.now();
-      // The spin sound carries its own ticks (25.0); this only paces haptics.
-      if (now.difference(_lastTickAt).inMilliseconds > 90) {
+      // 27.1: a tick for every card that passes the line, so the sound
+      // always matches the movement.
+      if (spinning && now.difference(_lastTickAt).inMilliseconds > 28) {
         _lastTickAt = now;
+        PackSfx.instance.tick(volume: 0.5);
       }
     }
   }
@@ -1703,8 +1721,8 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
       landed = false;
     });
     pop.value = 0;
-    final len = Duration(milliseconds: fast ? 1700 : 5600);
-    PackSfx.instance.spin(len);
+    final len = Duration(milliseconds: fast ? 1700 : 7200);
+    PackSfx.instance.play('click-confirm', 1);
     ctl.animateTo(1, duration: len, curve: const Cubic(0.12, 0.72, 0.1, 1)).then((_) => _finish());
   }
 
@@ -1712,7 +1730,6 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   void _faster() {
     setState(() => fast = !fast);
     if (fast && spinning) {
-      PackSfx.instance.spin(const Duration(milliseconds: 900));
       ctl.animateTo(1, duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic).then((_) => _finish());
     }
   }
@@ -1794,6 +1811,11 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
           child: SafeArea(
             child: Stack(children: [
               Positioned.fill(child: _Sparkles(color: _c(p.palette.$2))),
+              // 26.0: the burst, behind the cards so they stay sharp.
+              if (burst) ...[
+                Positioned.fill(child: FxImage(PackFx.flash, key: ValueKey('fl$_fxKey'), fit: BoxFit.cover, opacity: 0.7)),
+                Positioned.fill(child: Center(child: SizedBox(width: cw * 3, height: cw * 3, child: FxImage(PackFx.vortex, key: ValueKey('vx$_fxKey'))))),
+              ],
               Positioned(
                 left: 60,
                 right: 60,
@@ -1860,10 +1882,11 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                           );
                         }),
                       // The pointer.
+                      // 27.1: a crisp triangle, exactly on the line.
                       Positioned(
-                        left: center - 12,
+                        left: center - 10,
                         top: 0,
-                        child: const Icon(Icons.arrow_drop_down, size: 34, color: Colors.white),
+                        child: const CustomPaint(size: Size(20, 13), painter: _DownPointer()),
                       ),
                     ]);
                   },
@@ -1984,10 +2007,6 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                     icon: const Icon(Icons.bolt),
                   ),
                 ),
-              if (burst) ...[
-                Positioned.fill(child: FxImage(PackFx.flash, key: ValueKey('fl$_fxKey'), fit: BoxFit.cover)),
-                Positioned.fill(child: Center(child: SizedBox(width: cw * 3, height: cw * 3, child: FxImage(PackFx.vortex, key: ValueKey('vx$_fxKey'))))),
-              ],
             ]),
           ),
         ),
@@ -2204,4 +2223,18 @@ class _Card3DState extends State<_Card3D> with SingleTickerProviderStateMixin {
       ),
     );
   }
+}
+
+
+class _DownPointer extends CustomPainter {
+  const _DownPointer();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Path()..moveTo(0, 0)..lineTo(size.width, 0)..lineTo(size.width / 2, size.height)..close();
+    canvas.drawShadow(p, VColors.gold, 4, false);
+    canvas.drawPath(p, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

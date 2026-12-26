@@ -323,6 +323,8 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
   @override
   void initState() {
     super.initState();
+    PackSfx.instance.preload(PackSfx.kCase);
+    PackSfx.instance.preloadTicks();
     _go();
   }
 
@@ -337,25 +339,23 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
     _last = -1;
     // 25.0: the case sounds: the unlock, then the reel (timed to it), then a
     // reveal for the rarity.
+    // 27.1: then a reel tick as every tile passes the line, so the sound
+    // always matches the movement; the spin lasts a little longer.
     final sfx = PackSfx.instance;
-    if (fast) {
-      sfx.play('case-unlock-quick', 0.07);
-    } else {
-      sfx.play('case-unlock', 0.07);
-      final mobile = MediaQuery.sizeOf(context).width < 640;
-      sfx.play(mobile ? 'case-spin-mobile' : 'case-spin', 1, from: mobile ? null : const Duration(milliseconds: 480));
-    }
-    ctl.duration = Duration(milliseconds: fast ? 1600 : 5600);
+    sfx.play(fast ? 'case-unlock-quick' : 'case-unlock', 0.07);
+    ctl.duration = Duration(milliseconds: fast ? 1600 : 7600);
     ctl.forward(from: 0).then((_) => _finish());
   }
 
   void _tick() {
-    final i = (ctl.value * (_land + 0.5)).floor();
+    // The same curve the reel moves with, so each tick is a tile passing the line.
+    final i = (const Cubic(0.08, 0.6, 0.1, 1).transform(ctl.value) * (_land + (stops.isEmpty ? 0 : stops.first)) + 0.5).floor();
     if (i != _last) {
       _last = i;
       final now = DateTime.now();
-      if (now.difference(_lastAt).inMilliseconds > 40) {
+      if (now.difference(_lastAt).inMilliseconds > 28) {
         _lastAt = now;
+        if (ctl.isAnimating) PackSfx.instance.tick(volume: 0.5);
       }
     }
   }
@@ -526,14 +526,15 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
               ),
               // Centre line.
               Positioned(
-                left: center - 1.5,
+                left: center - 1,
                 top: 0,
                 bottom: 0,
-                width: 3,
-                child: DecoratedBox(decoration: BoxDecoration(color: VColors.amber, boxShadow: [BoxShadow(color: VColors.amber.withValues(alpha: 0.8), blurRadius: 10)])),
+                width: 2,
+                child: DecoratedBox(decoration: BoxDecoration(color: VColors.red, boxShadow: [BoxShadow(color: VColors.red.withValues(alpha: 0.8), blurRadius: 10)])),
               ),
-              Positioned(left: center - 8, top: -2, child: const Icon(Icons.arrow_drop_down, size: 18, color: VColors.amber)),
-              Positioned(left: center - 8, bottom: -2, child: const Icon(Icons.arrow_drop_up, size: 18, color: VColors.amber)),
+              // 27.1: crisp pointer triangles, exactly on the line.
+              Positioned(left: center - 9, top: 0, child: const CustomPaint(size: Size(18, 11), painter: _Pointer(down: true))),
+              Positioned(left: center - 9, bottom: 0, child: const CustomPaint(size: Size(18, 11), painter: _Pointer(down: false))),
             ]);
           },
         ),
@@ -596,6 +597,7 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
   @override
   void initState() {
     super.initState();
+    PackSfx.instance.preload(PackSfx.kCrate);
     _scene();
   }
 
@@ -606,19 +608,20 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
     });
     lid.value = 0;
     smoke.value = 0;
+    // 27.1: the sound starts with the scene; the crate shakes while it builds
+    // and the lid bursts open right on its hit (0.46 s, 3.9 s for epic).
+    final epic = best >= 3;
+    PackSfx.instance.play(epic ? 'crate-open-epic' : 'crate-open', 0.5);
     shake.repeat(reverse: true);
     HapticFeedback.mediumImpact();
-    await Future.delayed(const Duration(milliseconds: 750));
+    await Future.delayed(Duration(milliseconds: epic ? 3880 : 450));
     if (!mounted || stage != 'scene') return;
     shake.stop();
     shake.value = 0.5;
-    // 25.0: the crate sounds; an epic opening when something big is inside,
-    // and it takes as long as the sound (about 4 s, 6 s for epic).
-    PackSfx.instance.play(best >= 3 ? 'crate-open-epic' : 'crate-open', 0.5);
     HapticFeedback.heavyImpact();
     smoke.forward(from: 0);
     await lid.forward(from: 0);
-    await Future.delayed(Duration(milliseconds: best >= 3 ? 3700 : 1700));
+    await Future.delayed(Duration(milliseconds: epic ? 1400 : 1500));
     if (mounted && stage == 'scene') setState(() => stage = 'items');
   }
 
@@ -792,7 +795,10 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
 
 int rarityColorForLevel(int level) => switch (level) { 4 => 0xFFFFC23D, 3 => 0xFFB36BFF, 2 => 0xFF3FA9FF, 1 => 0xFF2FD18B, _ => 0xFFE8ECEF };
 
-class _CrateItem extends StatelessWidget {
+/// 27.1: a crate item turns over in time with its sound: it lifts and shakes
+/// with a growing glow while the sound builds, then flips right on the hit
+/// (basic 0.76 s, gold 1.62 s, prism 2.22 s, like the sounds) with a flash.
+class _CrateItem extends StatefulWidget {
   const _CrateItem({super.key, required this.item, required this.rarity, required this.open, required this.width, required this.onTap});
   final Item item;
   final PackRarity rarity;
@@ -800,36 +806,99 @@ class _CrateItem extends StatelessWidget {
   final double width;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: open ? 1 : 0),
-          duration: const Duration(milliseconds: 450),
-          curve: Curves.easeInOut,
-          builder: (context, v, _) {
-            final front = v >= 0.5;
-            final face = front
-                ? (open ? TiltCard(glow: rarity.level >= 2 ? _c(rarity.color) : null, child: PackCardFace(item: item, rarity: rarity, width: width)) : PackCardFace(item: item, rarity: rarity, width: width))
-                : Container(
-                    width: width,
-                    height: width * 1.4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2B2620),
-                      border: Border.all(color: const Color(0xFF8A7350), width: 2),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10)],
+  State<_CrateItem> createState() => _CrateItemState();
+}
+
+class _CrateItemState extends State<_CrateItem> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, value: widget.open ? 1 : 0);
+
+  /// When the sound hits, in ms.
+  int get _hit => widget.rarity.level >= 4 ? 2220 : widget.rarity.level >= 3 ? 1620 : 760;
+  static const _after = 450, _flipMs = 260;
+
+  @override
+  void didUpdateWidget(covariant _CrateItem old) {
+    super.didUpdateWidget(old);
+    if (widget.open && !old.open) {
+      c.duration = Duration(milliseconds: _hit + _after);
+      c.forward(from: 0);
+    } else if (!widget.open && old.open) {
+      c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.rarity, w = widget.width;
+    final col = _c(r.color);
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedBuilder(
+        animation: c,
+        builder: (context, _) {
+          final total = (_hit + _after).toDouble();
+          final ms = c.value * total;
+          // Build-up: 0 → just before the hit; flip: the last 260 ms before it.
+          final build = (ms / (_hit - _flipMs)).clamp(0.0, 1.0);
+          final flip = ((ms - (_hit - _flipMs)) / _flipMs).clamp(0.0, 1.0);
+          final after = ((ms - _hit) / _after).clamp(0.0, 1.0);
+          final opened = widget.open && c.value >= 1;
+          final front = flip >= 0.5;
+          final shake = flip == 0 && widget.open && c.isAnimating ? math.sin(ms / 22) * 3 * build : 0.0;
+          final lift = widget.open && !opened ? -10 * Curves.easeOut.transform(build) * (1 - after) : 0.0;
+          final pop = after > 0 && after < 1 ? 1 + 0.1 * math.sin(after * math.pi) : 1.0;
+          final face = front
+              ? (opened ? TiltCard(glow: r.level >= 2 ? col : null, child: PackCardFace(item: widget.item, rarity: r, width: w)) : PackCardFace(item: widget.item, rarity: r, width: w))
+              : Container(
+                  width: w,
+                  height: w * 1.4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2B2620),
+                    border: Border.all(color: Color.lerp(const Color(0xFF8A7350), col, build)!, width: 2),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10),
+                      if (widget.open) BoxShadow(color: col.withValues(alpha: 0.7 * build), blurRadius: 8 + 22 * build, spreadRadius: 2 * build),
+                    ],
+                  ),
+                  child: Center(child: Icon(Icons.help_outline, color: Color.lerp(const Color(0xFF8A7350), col, build), size: w * 0.35)),
+                );
+          return Transform.translate(
+            offset: Offset(shake, lift),
+            child: Transform.scale(
+              scale: pop,
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0015)
+                    ..rotateY(widget.open && c.value < 1 ? (front ? (flip - 1) * math.pi : flip * math.pi) : (widget.open ? 0 : 0)),
+                  child: face,
+                ),
+                // The flash on the hit.
+                if (after > 0 && after < 1)
+                  IgnorePointer(
+                    child: Container(
+                      width: w * (1 + after * 0.6),
+                      height: w * 1.4 * (1 + after * 0.6),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: col.withValues(alpha: 1 - after), width: 3),
+                        boxShadow: [BoxShadow(color: col.withValues(alpha: 0.6 * (1 - after)), blurRadius: 30)],
+                      ),
                     ),
-                    child: Center(child: Icon(Icons.help_outline, color: const Color(0xFF8A7350), size: width * 0.35)),
-                  );
-            return Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0015)
-                ..rotateY(front ? (v - 1) * math.pi : v * math.pi),
-              child: face,
-            );
-          },
-        ),
-      );
+                  ),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _SmokePainter extends CustomPainter {
@@ -1008,6 +1077,8 @@ class _JackpotScreenState extends State<JackpotScreen> {
   @override
   void initState() {
     super.initState();
+    PackSfx.instance.preload(PackSfx.kSingle);
+    PackSfx.instance.preloadTicks();
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
@@ -1023,13 +1094,13 @@ class _JackpotScreenState extends State<JackpotScreen> {
       final target = p.cards.indexOf(pull.first);
       if (!skip) {
         final steps = 24 + r.nextInt(10);
-        // 25.0: the moving sound runs for the whole spin, stretched to fit it.
-        PackSfx.instance.spin(Duration(milliseconds: steps * 125));
         for (var i = 0; i < steps && !skip; i++) {
           var next = r.nextInt(p.cards.length);
           if (next == cur) next = (next + 1) % p.cards.length;
           if (!mounted) return;
           setState(() => cur = next);
+          // 27.1: a tick on every hop, so the sound always matches.
+          PackSfx.instance.tick(volume: 0.5);
           final t = i / steps;
           await Future.delayed(Duration(milliseconds: (45 + 320 * t * t * t).round()));
         }
@@ -1139,4 +1210,25 @@ class _JackpotScreenState extends State<JackpotScreen> {
       ),
     );
   }
+}
+
+
+/// The reel's pointer: a small triangle on the centre line.
+class _Pointer extends CustomPainter {
+  const _Pointer({required this.down});
+  final bool down;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Path();
+    if (down) {
+      p..moveTo(0, 0)..lineTo(size.width, 0)..lineTo(size.width / 2, size.height)..close();
+    } else {
+      p..moveTo(0, size.height)..lineTo(size.width, size.height)..lineTo(size.width / 2, 0)..close();
+    }
+    canvas.drawShadow(p, VColors.red, 4, false);
+    canvas.drawPath(p, Paint()..color = VColors.red);
+  }
+
+  @override
+  bool shouldRepaint(covariant _Pointer old) => old.down != down;
 }

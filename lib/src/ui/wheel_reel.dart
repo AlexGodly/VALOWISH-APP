@@ -241,7 +241,7 @@ class WheelReelTab extends StatefulWidget {
 class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMixin {
   static const _tile = 112.0;
   final _r = math.Random();
-  late final AnimationController ctl = AnimationController(vsync: this, duration: Duration(milliseconds: widget.kind == 'wheel' ? 5200 : 6000));
+  late final AnimationController ctl = AnimationController(vsync: this, duration: Duration(milliseconds: widget.kind == 'wheel' ? 7000 : 7800));
   late final AnimationController lights = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
   bool busy = false;
   int? won;
@@ -259,6 +259,8 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
     super.initState();
     strip = [for (var k = 0; k < 70; k++) pickPrize(_r)];
     ctl.addListener(_tick);
+    PackSfx.instance.preload(PackSfx.kSpin);
+    PackSfx.instance.preloadTicks();
   }
 
   @override
@@ -276,6 +278,8 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
     final n = wheel ? (pos * kSpinPrizes.length).floor() : pos.floor();
     if (n != lastTick) {
       lastTick = n;
+      // 27.1: a tick for every tile or segment that passes the pointer.
+      if (ctl.isAnimating) PackSfx.instance.tick(volume: wheel ? 0.4 : 0.5);
     }
     setState(() {});
   }
@@ -312,14 +316,8 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
       to = 60 + (_r.nextDouble() - 0.5) * 0.7;
     }
     lastTick = wheel ? (from * n).floor() : from.floor();
-    // 25.0: a moving sound for the whole spin: the wheel's own spin sound
-    // stretched to it, and the case reel's sound for the reel.
-    if (wheel) {
-      PackSfx.instance.spin(ctl.duration!);
-    } else {
-      PackSfx.instance.play('case-unlock', 0.07);
-      PackSfx.instance.play('case-spin', 1, from: const Duration(milliseconds: 480));
-    }
+    // 27.1: the start sound; then every tile or segment ticks as it passes.
+    PackSfx.instance.play(wheel ? 'click-confirm' : 'case-unlock', wheel ? 1 : 0.07);
     await ctl.forward(from: 0);
     if (!mounted) return;
     final p = kSpinPrizes[i];
