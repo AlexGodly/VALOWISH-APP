@@ -17,6 +17,7 @@ import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols;
 import 'net_image.dart';
+import 'pack_fx.dart';
 import 'pack_sfx.dart';
 import 'reveal_card.dart' show RevealSfx;
 import 'theme.dart';
@@ -944,6 +945,10 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   Offset drag = Offset.zero, _backFrom = Offset.zero, _flyFrom = Offset.zero, _flyDir = const Offset(-1, 0.55);
   double _flipDrag = 0, flipDir = 1;
   bool _peelSound = false;
+  // 26.0: the last card's effects: charging while it waits, then the burst.
+  bool charging = false, burst = false;
+  int _fxKey = 0;
+  Timer? _burstTimer;
   final _focus = FocusNode();
   Timer? _shakeTimer;
   PackSfx get _sfx => PackSfx.instance;
@@ -954,6 +959,9 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) PackFx.precache(context);
+    });
     _startPack();
   }
 
@@ -971,6 +979,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     drag = Offset.zero;
     _flipDrag = 0;
     _peelSound = false;
+    charging = false;
+    burst = false;
     intro.forward(from: 0).then((_) {
       if (!mounted) return;
       _sfx.loop('pack-pre-opening', 0.4);
@@ -988,6 +998,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   @override
   void dispose() {
     _shakeTimer?.cancel();
+    _burstTimer?.cancel();
     _sfx.stopAll();
     _focus.dispose();
     for (final c in [intro, shake, rip, flip, slide, sweep, deal, back]) {
@@ -1016,8 +1027,17 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   void _autoFlip() {
     if (!mounted || stage != _Stage.cards) return;
     if (_isLast) {
-      // The last card waits face down, with the anticipation loop.
-      if (!flipped) _sfx.loop('card-anticipate', 0.38);
+      // The last card waits face down, charging, with the anticipation loop.
+      if (!flipped) {
+        _sfx.loop('card-anticipate', 0.38);
+        _sfx.play('god-pack-rise', 0.7);
+        PackFx.restart(PackFx.charge);
+        PackFx.restart(PackFx.sparks);
+        setState(() {
+          charging = true;
+          _fxKey++;
+        });
+      }
       return;
     }
     Future.delayed(const Duration(milliseconds: 180), () {
@@ -1042,6 +1062,19 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         if (!revealed.contains('$card')) revealed.add('$card');
       });
       if (_isLast) {
+        // The burst: vortex and lightning flash, the hit, then the win sound.
+        PackFx.restart(PackFx.vortex);
+        PackFx.restart(PackFx.flash);
+        setState(() {
+          charging = false;
+          burst = true;
+          _fxKey++;
+        });
+        _sfx.play('god-pack-hit', 0.9);
+        _burstTimer?.cancel();
+        _burstTimer = Timer(const Duration(milliseconds: 3200), () {
+          if (mounted) setState(() => burst = false);
+        });
         _sfx.win(r.level);
         if (r.level >= 2) HapticFeedback.heavyImpact();
         setState(() => banner = true);
@@ -1135,6 +1168,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
 
   void _skip() {
     drag = Offset.zero;
+    burst = false;
     if (stage == _Stage.intro || stage == _Stage.peel) {
       _shakeTimer?.cancel();
       shake.stop();
@@ -1263,6 +1297,25 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                   Positioned(right: 10, bottom: 14, child: IconButton.filledTonal(tooltip: 'Skip to the last card', onPressed: _skip, icon: const Icon(Icons.skip_next))),
                 if (stage == _Stage.done || widget.demo)
                   Positioned(left: 10, top: 10, child: IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))),
+                if (charging && stage == _Stage.cards && _isLast && !flipped)
+                  Positioned.fill(
+                    top: 84,
+                    bottom: 100,
+                    child: Center(
+                      child: SizedBox(
+                        width: cw * 1.9,
+                        height: cw * 1.4 * 1.5,
+                        child: Stack(alignment: Alignment.center, children: [
+                          FxImage(PackFx.sparks, key: ValueKey('sp$_fxKey'), fit: BoxFit.cover, opacity: 0.9),
+                          Transform.translate(offset: drag, child: SizedBox(width: cw * 1.28, height: cw * 1.4 * 1.18, child: FxImage(PackFx.charge, key: ValueKey('ch$_fxKey'), fit: BoxFit.fill, opacity: (0.55 + flip.value).clamp(0.0, 1.0)))),
+                        ]),
+                      ),
+                    ),
+                  ),
+                if (burst) ...[
+                  Positioned.fill(child: FxImage(PackFx.flash, key: ValueKey('fl$_fxKey'), fit: BoxFit.cover)),
+                  Positioned.fill(top: 84, bottom: 100, child: Center(child: SizedBox(width: cw * 2.6, height: cw * 2.6, child: FxImage(PackFx.vortex, key: ValueKey('vx$_fxKey'), fit: BoxFit.contain)))),
+                ],
                 if (banner) Positioned.fill(child: IgnorePointer(child: _HitBanner(anim: sweep, rarity: r, name: it.name))),
               ]),
             ),
@@ -1605,7 +1658,8 @@ class SingleSpinScreen extends StatefulWidget {
 class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProviderStateMixin {
   static const _land = 46;
   int spin = 0;
-  bool landed = false, spinning = false, fast = false, finished = false;
+  bool landed = false, spinning = false, fast = false, finished = false, burst = false;
+  int _fxKey = 0;
   late List<String> reel;
   int _lastTick = -1;
   DateTime _lastTickAt = DateTime(2000);
@@ -1666,6 +1720,17 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
     final sfx = PackSfx.instance;
     sfx.stopSpin();
     if (spin >= widget.pulls.length - 1) {
+      // 26.0: the last pull bursts: vortex, lightning flash and the hit.
+      PackFx.restart(PackFx.vortex);
+      PackFx.restart(PackFx.flash);
+      setState(() {
+        burst = true;
+        _fxKey++;
+      });
+      sfx.play('god-pack-hit', 0.9);
+      Future.delayed(const Duration(milliseconds: 3200), () {
+        if (mounted) setState(() => burst = false);
+      });
       // The last pull gets the win stinger; a big one for the top rarities.
       r.level >= 3 ? sfx.play('card-spin-win-grand', 0.22) : sfx.play('card-spin-win-normal', 0.18);
     } else {
@@ -1916,6 +1981,10 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                     icon: const Icon(Icons.bolt),
                   ),
                 ),
+              if (burst) ...[
+                Positioned.fill(child: FxImage(PackFx.flash, key: ValueKey('fl$_fxKey'), fit: BoxFit.cover)),
+                Positioned.fill(child: Center(child: SizedBox(width: cw * 3, height: cw * 3, child: FxImage(PackFx.vortex, key: ValueKey('vx$_fxKey'))))),
+              ],
             ]),
           ),
         ),
