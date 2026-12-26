@@ -1375,14 +1375,14 @@ class VaultTab extends StatelessWidget {
             ],
             const SizedBox(height: 22),
             _sectionTitle('VALORANT BUNDLES', 'Whole bundles at once, picked for you · ${kBundleMultiplier}× what is inside'),
-            if (vb.isEmpty) const Muted('Loading bundles…') else for (final b in vb) _bundle(context, s, book, b, p.open),
+            if (vb.isEmpty) const Muted('Loading bundles…') else _bundles(context, [for (final b in vb) _bundle(context, s, book, b, p.open)]),
             const SizedBox(height: 22),
             _sectionTitle('CARD BUNDLES', book.readyGames.isEmpty ? '8 VALORANT cards each · turn on other card games in Settings to mix them in' : '8 cards each from VALORANT and your card games'),
-            for (final b in cb) _bundle(context, s, book, b, p.open),
+            _bundles(context, [for (final b in cb) _bundle(context, s, book, b, p.open)]),
             if (book.tcgOn) ...[
               const SizedBox(height: 22),
               _sectionTitle('CARD GAME BUNDLES', 'One bundle of 8 cards for each of your card games'),
-              for (final b in book.gameBundles()) _bundle(context, s, book, b, p.open),
+              _bundles(context, [for (final b in book.gameBundles()) _bundle(context, s, book, b, p.open)]),
             ],
           ]),
         );
@@ -1431,6 +1431,14 @@ class VaultTab extends StatelessWidget {
     ]);
   }
 
+  /// 19.0.2: bundles side by side on big screens (2 or 3 a row), one per row on phones.
+  Widget _bundles(BuildContext context, List<Widget> list) => LayoutBuilder(builder: (context, box) {
+        final cols = box.maxWidth >= 1500 ? 3 : box.maxWidth >= 900 ? 2 : 1;
+        if (cols == 1) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: list);
+        final w = (box.maxWidth - 12 * (cols - 1)) / cols;
+        return Wrap(spacing: 12, children: [for (final x in list) SizedBox(width: w, child: x)]);
+      });
+
   Widget _bundle(BuildContext context, AppScope s, CardBook book, CardBundle b, bool open) {
     final items = [for (final id in b.items) cardItem(s.catalog, id)];
     final price = book.bundlePrice(s.catalog, b);
@@ -1442,7 +1450,7 @@ class VaultTab extends StatelessWidget {
         accent: VColors.violet,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (b.cover != null && b.cover!.isNotEmpty)
-            ClipRRect(borderRadius: BorderRadius.circular(4), child: AspectRatio(aspectRatio: 3.2, child: cardPic(b.cover!, fit: BoxFit.cover))),
+            ClipRRect(borderRadius: BorderRadius.circular(4), child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 200), child: AspectRatio(aspectRatio: 3.2, child: cardPic(b.cover!, fit: BoxFit.cover)))),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1468,16 +1476,19 @@ class VaultTab extends StatelessWidget {
                   ),
           ]),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 120,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final (i, it) in items.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: SizedBox(width: 86, child: CollectCard(item: it, count: book.count(it.id), onTap: () => openCardViewer(context, items, i))),
-                ),
-            ]),
-          ),
+          // The cards fill the bundle's width: 4 a row on phones, all 8 on wider bundles.
+          LayoutBuilder(builder: (context, box) {
+            final per = box.maxWidth >= 640 ? items.length.clamp(1, 8) : 4;
+            return GridView.count(
+              crossAxisCount: per,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 6,
+              mainAxisSpacing: 6,
+              childAspectRatio: 0.7,
+              children: [for (final (i, it) in items.indexed) CollectCard(item: it, count: book.count(it.id), onTap: () => openCardViewer(context, items, i))],
+            );
+          }),
         ]),
       ),
     );

@@ -73,7 +73,10 @@ PackRarity rarityForTier(int tier) => switch (tier) {
     };
 
 class MonthlyPack {
-  MonthlyPack({required this.id, required this.month, required this.index, required this.single, required this.name, required this.cards, required this.tiers, required this.weights, required this.price, required this.palette, required this.game});
+  MonthlyPack({required this.id, required this.month, required this.index, required this.single, required this.name, required this.cards, required this.tiers, required this.weights, required this.price, required this.palette, required this.game, this.spin = false});
+
+  /// 19.0.2: a Spin collection (50 cards, a new set of 6 every week).
+  final bool spin;
   final String id, month, name;
   final int index;
   final bool single;
@@ -286,4 +289,166 @@ extension MonthlyBook on CardBook {
     bumpRaw(p.single ? 'singles' : 'packs', n);
     return pulls;
   }
+}
+
+/// Monday (UTC) of this week, as the Spin collections' key.
+String weekKey([DateTime? at]) {
+  final t = (at ?? DateTime.now()).toUtc();
+  final d = DateTime.utc(t.year, t.month, t.day).subtract(Duration(days: t.weekday - 1));
+  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
+Duration untilNextWeek([DateTime? at]) {
+  final t = (at ?? DateTime.now()).toUtc();
+  final monday = DateTime.parse('${weekKey(t)}T00:00:00Z');
+  return monday.add(const Duration(days: 7)).difference(t);
+}
+
+const kSpinNames = ['Blackout', 'Gilded', 'Overclock', 'Wildfire', 'Afterglow', 'Static', 'Hyperion', 'Riptide', 'Monolith', 'Prism', 'Undertow', 'Firestorm', 'Halcyon', 'Ironclad', 'Kingpin', 'Lotus', 'Outlaw', 'Specter'];
+
+/// 19.0.2: Spin: 6 collections of 50 cards every week (VALORANT, without
+/// titles). 1 top card, then 2, 3… a tier lower, the rest random; each spin
+/// lands 1 card, with the rare ones very hard to hit.
+List<MonthlyPack> spinCollections(AppData d, Catalog c, {String? week}) {
+  final wk = week ?? weekKey();
+  final pool = <Item>[
+    for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
+      for (final it in c.kind(k))
+        if (collectible(it)) it,
+  ]..sort((a, b) => a.id.compareTo(b.id));
+  if (pool.length < 200) return const [];
+  final names = List<int>.generate(kSpinNames.length, (k) => k);
+  final cols = List<int>.generate(_palettes.length, (k) => k);
+  final rr = math.Random(stableHash('$wk:spin:deal'));
+  names.shuffle(rr);
+  cols.shuffle(rr);
+  final out = <MonthlyPack>[];
+  for (var i = 0; i < 6; i++) {
+    final r = math.Random(stableHash('$wk:spin:$i'));
+    final idx = List<int>.generate(pool.length, (k) => k);
+    for (var k = 0; k < 50; k++) {
+      final j = k + r.nextInt(idx.length - k);
+      final t = idx[k];
+      idx[k] = idx[j];
+      idx[j] = t;
+    }
+    final picked = [for (var k = 0; k < 50; k++) pool[idx[k]]]
+      ..sort((a, b) {
+        final v = cardPrice(d, b).compareTo(cardPrice(d, a));
+        return v != 0 ? v : a.id.compareTo(b.id);
+      });
+    final tiers = <int>[];
+    var tier = 1, left = 1;
+    for (var k = 0; k < 50; k++) {
+      if (k >= 45) {
+        tiers.add(14);
+        continue;
+      }
+      tiers.add(tier);
+      if (--left == 0) left = ++tier;
+    }
+    final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
+    final best = cardPrice(d, picked.first);
+    out.add(MonthlyPack(
+      id: '$wk-spin$i',
+      month: wk,
+      index: i,
+      single: true,
+      spin: true,
+      name: kSpinNames[names[i]],
+      cards: [for (final it in picked) it.id],
+      tiers: tiers,
+      weights: [for (final t in tiers) math.pow(1.9, t - 1).toDouble()],
+      price: ((best * 0.35 + avg * 0.8) / 100).round().clamp(10, 200) * 100,
+      palette: _palettes[cols[i % cols.length]],
+      game: '',
+    ));
+  }
+  return out;
+}
+
+extension SpinBook on CardBook {
+  /// Spins [n] times (5 for the price of 3).
+  List<List<String>>? openSpin(MonthlyPack p, int n) {
+    final cost = n == 5 ? p.price * 3 : p.price * n;
+    if (!stats.spend(cost, 'Spin: ${p.name}${n > 1 ? ' ×$n' : ''}')) return null;
+    final r = math.Random();
+    final pulls = [for (var k = 0; k < n; k++) p.roll(r)];
+    addCards([for (final l in pulls) ...l]);
+    bumpRaw('spins', n);
+    return pulls;
+  }
+}
+
+/// 19.0.2: your own weekly packs or singles: 2 of each, made just for you
+/// ([who] is your account), new every Monday. One is VALORANT, the other
+/// mixes VALORANT with two card games.
+List<MonthlyPack> personalPacks(AppData d, Catalog c, {required bool singles, required String who, String? week}) {
+  final wk = week ?? weekKey();
+  final val = <Item>[
+    for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
+      for (final it in c.kind(k))
+        if (collectible(it)) it,
+  ]..sort((a, b) => a.id.compareTo(b.id));
+  if (val.length < 200) return const [];
+  final out = <MonthlyPack>[];
+  final tag = '$wk:me:$who:${singles ? 's' : 'p'}';
+  for (var i = 0; i < 2; i++) {
+    var pool = val;
+    var game = '';
+    if (i == 1) {
+      final g1 = kTcgGames[stableHash('$tag:g1') % kTcgGames.length].id;
+      var g2 = kTcgGames[stableHash('$tag:g2') % kTcgGames.length].id;
+      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
+      if (a == null || b == null) {
+        TcgBook.instance.ensure(g1);
+        TcgBook.instance.ensure(g2);
+        continue;
+      }
+      game = 'all';
+      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+    }
+    final r = math.Random(stableHash('$tag:$i'));
+    final size = singles ? 40 : 100;
+    final idx = List<int>.generate(pool.length, (k) => k);
+    for (var k = 0; k < size; k++) {
+      final j = k + r.nextInt(idx.length - k);
+      final t = idx[k];
+      idx[k] = idx[j];
+      idx[j] = t;
+    }
+    final picked = [for (var k = 0; k < size; k++) pool[idx[k]]]
+      ..sort((a, b) {
+        final v = cardPrice(d, b).compareTo(cardPrice(d, a));
+        return v != 0 ? v : a.id.compareTo(b.id);
+      });
+    final tiers = <int>[];
+    var tier = 1, left = 1;
+    final structured = singles ? 36 : 91;
+    for (var k = 0; k < size; k++) {
+      if (k >= structured) {
+        tiers.add(singles ? 9 : 14);
+        continue;
+      }
+      tiers.add(tier);
+      if (--left == 0) left = ++tier;
+    }
+    final avg = picked.fold<int>(0, (a, it) => a + cardPrice(d, it)) / picked.length;
+    final best = cardPrice(d, picked.first);
+    out.add(MonthlyPack(
+      id: '$wk-me-${singles ? 's' : 'p'}$i',
+      month: wk,
+      index: 100 + i,
+      single: singles,
+      name: '${i == 0 ? 'Your' : 'Your Mixed'} ${_second[stableHash('$tag:n$i') % _second.length]}',
+      cards: [for (final it in picked) it.id],
+      tiers: tiers,
+      weights: [for (final t in tiers) math.pow(singles ? 1.95 : 1.75, t - 1).toDouble()],
+      price: singles ? ((best * 0.5 + avg * 0.9) / 100).round().clamp(15, 250) * 100 : ((best * 1.5 + avg * 6) / 500).round().clamp(10, 100) * 500,
+      palette: _palettes[stableHash('$tag:c$i') % _palettes.length],
+      game: game,
+    ));
+  }
+  return out;
 }

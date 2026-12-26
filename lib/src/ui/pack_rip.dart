@@ -135,7 +135,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Image.asset('assets/branding/valowish-mark-256.png', width: w * 0.09, height: w * 0.09),
                 SizedBox(width: w * 0.02),
-                Text(p.single ? 'SINGLES' : 'PACKS', style: VText.d(w * 0.07, color: Colors.white, weight: FontWeight.w900, spacing: 1.5)),
+                Text(p.spin ? 'SPIN' : p.single ? 'SINGLES' : 'PACKS', style: VText.d(w * 0.07, color: Colors.white, weight: FontWeight.w900, spacing: 1.5)),
               ]),
               SizedBox(height: h * 0.01),
               for (final word in words)
@@ -143,7 +143,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
                   child: Text(word, style: VText.d(w * 0.16, color: Colors.white, weight: FontWeight.w900, height: 0.92).copyWith(shadows: [Shadow(color: _c(main), blurRadius: 0, offset: Offset(w * 0.012, w * 0.012)), const Shadow(color: Colors.black, blurRadius: 8)])),
                 ),
               SizedBox(height: h * 0.008),
-              Text(p.game.isEmpty ? 'VALORANT COLLECTION' : p.game == 'all' ? 'ALL CARDS · VALORANT + CARD GAMES' : p.game == 'games' ? 'CARD GAMES · NO VALORANT' : (tcgGame(p.game)?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(w * 0.04, color: _c(accent))),
+              Text(p.spin ? 'SPIN COLLECTION' : p.game.isEmpty ? 'VALORANT COLLECTION' : p.game == 'all' ? 'ALL CARDS · VALORANT + CARD GAMES' : p.game == 'games' ? 'CARD GAMES · NO VALORANT' : (tcgGame(p.game)?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(w * 0.04, color: _c(accent))),
             ]),
           ),
           // Card count badge.
@@ -154,7 +154,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
               padding: EdgeInsets.symmetric(horizontal: w * 0.035, vertical: w * 0.015),
               decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(w * 0.02)),
               child: Column(children: [
-                Text(p.single ? '01' : '10', style: VText.d(w * 0.09, color: Colors.white, weight: FontWeight.w900, height: 1)),
+                Text(p.spin ? '50' : p.single ? '01' : '10', style: VText.d(w * 0.09, color: Colors.white, weight: FontWeight.w900, height: 1)),
                 Text(p.single ? 'CARD' : 'CARDS', style: VText.m(w * 0.035, color: Colors.white, spacing: 1)),
               ]),
             ),
@@ -576,6 +576,34 @@ class MonthlyPacksTab extends StatelessWidget {
               ]),
             ),
             const SizedBox(height: 14),
+            // 19.0.2: made just for you, new every Monday.
+            Builder(builder: (context) {
+              final mine = personalPacks(s.data, s.catalog, singles: singles, who: s.cloud.user?.id ?? 'this-device');
+              if (mine.isEmpty) return const SizedBox.shrink();
+              final wk = untilNextWeek();
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  const Icon(Icons.person, size: 18, color: VColors.gold),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text('YOUR WEEKLY ${singles ? 'SINGLES' : 'PACKS'}', style: VText.d(18, weight: FontWeight.w900))),
+                  Text('NEW IN ${wk.inDays}D ${wk.inHours % 24}H', style: VText.m(9, color: VColors.gold)),
+                ]),
+                const Muted('Only for you: one VALORANT, one mixed with card games.', size: 11),
+                const SizedBox(height: 8),
+                GridView.count(
+                  crossAxisCount: cols,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: singles ? 0.6 : 0.56,
+                  children: [for (final p in mine) _PackTile(pack: p, affordable: book.coins >= p.price)],
+                ),
+                const SizedBox(height: 18),
+                Text('THIS MONTH\'S ${singles ? 'SINGLES' : 'PACKS'}', style: VText.d(18, weight: FontWeight.w900)),
+                const SizedBox(height: 8),
+              ]);
+            }),
             if (packs.isEmpty)
               const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
             else
@@ -609,7 +637,7 @@ class _PackTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Column(children: [
-              Text(pack.game == 'all' ? 'ALL CARDS' : pack.game == 'games' ? 'CARD GAMES' : pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8, color: pack.game == 'all' ? VColors.gold : pack.game == 'games' ? const Color(0xFF4FB8E8) : VColors.muted)),
+              Text(pack.index >= 100 ? 'JUST FOR YOU' : pack.game == 'all' ? 'ALL CARDS' : pack.game == 'games' ? 'CARD GAMES' : pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8, color: pack.game == 'all' ? VColors.gold : pack.game == 'games' ? const Color(0xFF4FB8E8) : VColors.muted)),
               Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
               const SizedBox(height: 6),
               Expanded(
@@ -669,12 +697,12 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
       final r = math.Random();
       pulls = [for (var k = 0; k < qty; k++) p.roll(r)];
     } else {
-      final cost = p.price * qty;
+      final cost = p.spin && qty == 5 ? p.price * 3 : p.price * qty;
       if (book.coins < cost) {
         toast(context, 'You need ${coins(cost - book.coins)} more. Play minigames or check Earn WishCoins.');
         return;
       }
-      pulls = book.openMonthly(p, qty);
+      pulls = p.spin ? book.openSpin(p, qty) : book.openMonthly(p, qty);
       if (pulls == null) return;
     }
     if (!mounted) return;
@@ -723,7 +751,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                           const Spacer(),
                           CoinAmount(book.coins, size: 16),
                         ]),
-                        Text(p.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(10, color: Colors.white70)),
+                        Text(p.spin ? 'SPIN COLLECTION' : p.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(10, color: Colors.white70)),
                         Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(w < 500 ? 26 : 34, color: Colors.white, weight: FontWeight.w900)),
                         const SizedBox(height: 8),
                         Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
@@ -752,8 +780,8 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                             style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16)),
                             onPressed: () => _open(),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text(p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
-                              CoinAmount(p.price * qty, size: 14, color: Colors.white),
+                              Text(p.spin ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
+                              CoinAmount(p.spin && qty == 5 ? p.price * 3 : p.price * qty, size: 14, color: Colors.white),
                             ]),
                           ),
                           OutlinedButton.icon(
@@ -773,7 +801,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
               padding: pagePad(context, top: 16, bottom: 10),
               sliver: SliverList.list(children: [
                 Row(children: [
-                  Expanded(child: Text(p.single ? 'SINGLE PULL CONTENTS' : 'PACK CONTENTS', style: VText.d(20, weight: FontWeight.w900))),
+                  Expanded(child: Text(p.spin ? 'SPIN CONTENTS' : p.single ? 'SINGLE PULL CONTENTS' : 'PACK CONTENTS', style: VText.d(20, weight: FontWeight.w900))),
                   Text('${p.cards.length} cards${p.single ? '' : ' · 10 per pack'}', style: VText.m(10)),
                 ]),
                 const SizedBox(height: 4),
@@ -1474,7 +1502,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final size = MediaQuery.sizeOf(context);
-    final cw = math.min(220.0, size.width * 0.34);
+    final cw = p.spin ? math.min(170.0, size.width * 0.26) : math.min(220.0, size.width * 0.34);
     final win = cardItem(s.catalog, reel[_land]);
     final wr = p.rarityOf(reel[_land]);
     final more = spin < widget.pulls.length - 1;
@@ -1505,6 +1533,8 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                 ]),
               ),
               // The carousel.
+              if (p.spin)
+                Positioned(left: 0, right: 0, top: 90, bottom: 150, child: IgnorePointer(child: Center(child: Container(width: 3, decoration: BoxDecoration(color: VColors.gold, boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.8), blurRadius: 12)]))))),
               Positioned.fill(
                 top: 90,
                 bottom: 150,
@@ -1513,7 +1543,8 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                   builder: (context, _) {
                     final pos = ctl.value * _land;
                     final center = size.width / 2;
-                    final visible = <int>[for (var k = pos.floor() - 4; k <= pos.floor() + 5; k++) if (k >= 0 && k < reel.length) k];
+                    final reach = p.spin ? 7 : 4;
+                    final visible = <int>[for (var k = pos.floor() - reach; k <= pos.floor() + reach + 1; k++) if (k >= 0 && k < reel.length) k];
                     visible.sort((a, b) => (b - pos).abs().compareTo((a - pos).abs()));
                     return Stack(clipBehavior: Clip.none, children: [
                       for (final k in visible)
@@ -1521,25 +1552,26 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                           final d = k - pos;
                           final isWin = landed && k == _land;
                           final ad = d.abs();
-                          final scale = (1 - math.min(ad, 3) * 0.13) * (isWin ? 1 + 0.16 * Curves.easeOutBack.transform(pop.value) : 1);
+                          // Spin: a flat reel; Singles: a curved 3D carousel.
+                          final scale = (p.spin ? 1 - math.min(ad, 3) * 0.04 : 1 - math.min(ad, 3) * 0.13) * (isWin ? 1 + 0.16 * Curves.easeOutBack.transform(pop.value) : 1);
                           final it = cardItem(s.catalog, reel[k]);
                           final r = p.rarityOf(reel[k]);
                           Widget face = PackCardFace(item: it, rarity: r, width: cw);
                           if (isWin) face = TiltCard(glow: wr.level >= 1 ? _c(wr.color) : null, child: face);
                           return Positioned(
-                            left: center + d * cw * 0.82 - cw / 2,
+                            left: center + d * cw * (p.spin ? 1.06 : 0.82) - cw / 2,
                             top: 0,
                             bottom: 0,
                             child: Center(
                               child: Opacity(
-                                opacity: landed && !isWin ? (1 - pop.value * 0.8) : (1 - math.max(0, ad - 2.5) * 0.4).clamp(0.0, 1.0),
+                                opacity: landed && !isWin ? (1 - pop.value * 0.8) : (1 - math.max(0, ad - (p.spin ? 4.5 : 2.5)) * 0.4).clamp(0.0, 1.0),
                                 child: ImageFiltered(
                                   imageFilter: ImageFilter.blur(sigmaX: landed && !isWin ? pop.value * 5 : 0, sigmaY: landed && !isWin ? pop.value * 5 : 0),
                                   child: Transform(
                                     alignment: Alignment.center,
                                     transform: Matrix4.identity()
                                       ..setEntry(3, 2, 0.0012)
-                                      ..rotateY((-d * 0.42).clamp(-1.0, 1.0))
+                                      ..rotateY(p.spin ? 0 : (-d * 0.42).clamp(-1.0, 1.0))
                                       ..scale(scale),
                                     child: face,
                                   ),
@@ -1623,4 +1655,82 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------- spin
+
+/// Store › Spin: 6 collections of 50 cards, new every week.
+class SpinTab extends StatelessWidget {
+  const SpinTab({super.key});
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        for (final k in ['skins', ...kAccessoryKinds]) {
+          s.catalog.ensure(k);
+        }
+        final list = spinCollections(s.data, s.catalog);
+        final book = CardBook(s.data);
+        final left = untilNextWeek();
+        final w = MediaQuery.sizeOf(context).width;
+        return ListView(padding: pagePad(context), children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 14, side: BorderSide(color: VColors.violet.withValues(alpha: 0.7))),
+              gradient: LinearGradient(colors: [VColors.violet.withValues(alpha: 0.3), VColors.panel]),
+            ),
+            child: Row(children: [
+              const Icon(Icons.redeem, size: 34, color: VColors.violet),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('SPIN', style: VText.d(w < 500 ? 22 : 28, weight: FontWeight.w900)),
+                Text('6 collections of 50 cards, new every Monday. Each spin lands 1 card, and the top ones are very rare. Spin 1, or 5 for the price of 3.', style: VText.b(12, color: VColors.muted)),
+              ])),
+              const SizedBox(width: 8),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('NEW SPINS IN', style: VText.m(8)),
+                Text('${left.inDays}D ${left.inHours % 24}H', style: VText.d(20, weight: FontWeight.w900, color: VColors.violet)),
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          if (list.isEmpty)
+            const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
+          else
+            GridView.count(
+              crossAxisCount: gridCols(context, 210, min: 2),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 0.6,
+              children: [
+                for (final p in list)
+                  Material(
+                    color: VColors.panel,
+                    shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line)),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: p))),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+                        child: Column(children: [
+                          Text('SPIN COLLECTION', style: VText.m(8, color: VColors.violet)),
+                          Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
+                          const SizedBox(height: 6),
+                          Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: PackWrapper(pack: p, width: math.min(b.maxWidth * 0.7, b.maxHeight / 1.52), shine: false)))),
+                          const SizedBox(height: 6),
+                          Row(children: [
+                            CoinAmount(p.price, size: 15, color: book.coins >= p.price ? VColors.gold : VColors.muted),
+                            const Spacer(),
+                            Text('${p.cards.where(book.has).length}/50', style: VText.b(12, color: VColors.muted)),
+                            const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
+                          ]),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ]);
+      });
 }
