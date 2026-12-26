@@ -210,7 +210,13 @@ Future<bool> sendTrade(BuildContext context, AppScope s, String to, List<String>
   }
   if (giveCoins > 0) book.stats.transfer(-giveCoins, 'Trade offer to @$to (held)');
   try {
-    await _db.rpc('vw_trade_offer2', params: {'to_name': to, 'give': give, 'want': want, 'give_coins': giveCoins, 'want_coins': wantCoins});
+    try {
+      await _db.rpc('vw_trade_offer2', params: {'to_name': to, 'give': give, 'want': want, 'give_coins': giveCoins, 'want_coins': wantCoins});
+    } on PostgrestException catch (e) {
+      // Older server (before 17.0): card-only trades still work.
+      if (e.code != 'PGRST202' || giveCoins + wantCoins > 0) rethrow;
+      await _db.rpc('vw_trade_offer', params: {'to_name': to, 'give': give, 'want': want});
+    }
     if (context.mounted) toast(context, 'Trade offer sent to @$to');
     return true;
   } catch (e) {
@@ -247,7 +253,9 @@ Future<bool> acceptTrade(BuildContext context, AppScope s, Map t) async {
   }
   if (wantCoins > 0) book.stats.transfer(-wantCoins, 'Trade with @${t['from']}');
   try {
-    final r = asMap(await _db.rpc('vw_trade_accept', params: {'trade': '${t['id']}'}));
+    final raw = await _db.rpc('vw_trade_accept', params: {'trade': '${t['id']}'});
+    // Older servers return just the cards.
+    final r = raw is List ? {'cards': raw} : asMap(raw);
     final got = [for (final x in asList(r['cards'])) '$x'];
     book.addCards(got);
     final gc = (r['coins'] as num?)?.toInt() ?? 0;
