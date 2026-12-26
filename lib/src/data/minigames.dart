@@ -91,7 +91,8 @@ class MiniStats {
     // XP has no limit; only WishCoins stop at the game's daily cap.
     final gainXp = (10 + score * 4) * 100;
     // 14.1: coins buy collectible cards, so runs pay more.
-    var gainCoins = cd ? 0 : (5 + score * 3 + (isBest ? 15 : 0)).clamp(0, 60).toInt();
+    // 18.0: minigames pay more.
+    var gainCoins = cd ? 0 : (25 + score * 12 + (isBest ? 75 : 0)).clamp(0, 300).toInt();
     final oldLevel = level;
     final newLevel = levelFor(xp + gainXp);
     final levelBonus = newLevel > oldLevel ? levelReward(newLevel) : 0;
@@ -184,7 +185,24 @@ class MiniStats {
     return (c['n'] as num?)?.toInt() ?? 0;
   }
 
-  double get streakMultiplier => streakDays <= 1 ? 1 : math.min(kStreakMaxMult, 1 + kStreakStep * (streakDays - 1));
+  double get checkInMultiplier => streakDays <= 1 ? 1 : math.min(kStreakMaxMult, 1 + kStreakStep * (streakDays - 1));
+
+  /// 18.0: a second streak for days in a row with at least one VALORANT match
+  /// (any mode): +0.1 a day up to ×3. Missing a day starts it over.
+  static const kPlayStreakMax = 3.0;
+  int get playDays {
+    final c = asMap(asMap(d.root['cardBook'])['playStreak']);
+    final last = '${c['day'] ?? ''}';
+    final now = DateTime.now().toUtc();
+    String k(DateTime t) => t.toIso8601String().substring(0, 10);
+    if (last != k(now) && last != k(now.subtract(const Duration(days: 1)))) return 0;
+    return (c['n'] as num?)?.toInt() ?? 0;
+  }
+
+  double get playMultiplier => playDays <= 1 ? 1 : math.min(kPlayStreakMax, 1 + kStreakStep * (playDays - 1));
+
+  /// Both streaks together.
+  double get streakMultiplier => checkInMultiplier * playMultiplier;
 
   void earn(int n, String why, {int xp = 0, bool boost = true}) {
     if (n <= 0 && xp <= 0) return;

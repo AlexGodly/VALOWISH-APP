@@ -141,6 +141,35 @@ int evenCols(BuildContext context, double card, int count, {int min = 2}) {
 
 String coins(int n) => wishCoins(n);
 
+/// 18.0: how VALORANT pays, in detail (Earn WishCoins › info button).
+Future<void> showValorantEarnings(BuildContext context) => showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('HOW VALORANT PAYS'),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('EVERY MATCH', style: VText.m(10)),
+              for (final m in const [('Premier', 'premier'), ('Competitive', 'competitive'), ('Unrated', 'unrated'), ('Swiftplay', 'swiftplay')])
+                Text('${m.$1}: ${fmt(CardBook.modeCoins(m.$2))}, +${fmt(CardBook.winCoins(m.$2))} for a win'),
+              Text('Every other mode (and new ones): 1,000 to 1,500, +${CardBook.kOtherWin} for a win'),
+              const SizedBox(height: 10),
+              Text('ON TOP', style: VText.m(10)),
+              Text('• The match\'s after-game XP, as WishCoins too\n• +${fmt(CardBook.kFirstWinCoins)} for the first win of the day (each account)\n• +${CardBook.kStreakCoins} per win in a row after the first (up to +${fmt(CardBook.kStreakCoins * CardBook.kStreakMax)})\n• ${CardBook.kKillCoins} per kill, ${CardBook.kAssistCoins} per assist, ${CardBook.kRoundCoins} per round won, ${CardBook.kPlantCoins} per spike plant\n• RR won in Competitive: ${CardBook.kRrCoins} × your rank multiplier per RR'),
+              const SizedBox(height: 10),
+              Text('MULTIPLIERS (WishCoins and XP)', style: VText.m(10)),
+              const Text('• Rank: every division pays more, Iron 1 ×1.15 up to Radiant ×4.75, plus your RR and peak rank\n• Party: duo ×1.5, trio ×2, four ×2.5, five-stack ×3\n• Account level: up to ×2 at level 400\n• Check-in streak: +0.1 a day, up to ×5\n• Play streak (a match every day): +0.1 a day, up to ×3'),
+              const SizedBox(height: 10),
+              Text('ALSO', style: VText.m(10)),
+              Text('• Weekly missions: ${fmt(CardBook.kMissionCoins)} each\n• Daily checkpoints: ${CardBook.kCheckpointCoins} each, plus ${CardBook.kCheckpointPartCoins} per part\n• Battle pass: each tier 100 more than the one before on its page, pages step by 100 more, epilogue tiers ${fmt(CardBook.kEpilogueTierCoins)}, +${CardBook.kPageDoneCoins} per page finished, 10,000 to 50,000 for finishing the pass\n• Riot account levels: ${CardBook.kRiotLevelCoins} each\n• Checking your store, Night Market and accessories\n• Things you finished before you had VALOWISH (battle pass tiers, levels) pay too, once.'),
+            ]),
+          ),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('GOT IT'))],
+      ),
+    );
+
 /// 17.0: buys 7 days of a perk (Quick sell, Bounty Hunter quick prices).
 Future<void> buyPerkDialog(BuildContext context, CardBook book, String k) async {
   final p = MiniStats.kPerks[k]!;
@@ -1940,28 +1969,18 @@ class _EarnCoinsState extends State<EarnCoins> {
             const Icon(Icons.sports_esports, color: VColors.red, size: 28),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('PLAY VALORANT', style: VText.d(20, weight: FontWeight.w900)),
-              Text('Every match on your connected Riot accounts pays the most WishCoins in VALOWISH, with no caps. Every account earns on its own.', style: VText.b(12, color: VColors.muted)),
+              // 18.0: the details are behind the info button.
+              Row(children: [
+                Text('PLAY VALORANT', style: VText.d(20, weight: FontWeight.w900)),
+                IconButton(tooltip: 'How matches pay', visualDensity: VisualDensity.compact, icon: const Icon(Icons.info_outline, size: 20, color: VColors.muted), onPressed: () => showValorantEarnings(context)),
+              ]),
+              Text('Matches pay the most, with no caps. Collected by themselves too.', style: VText.b(12, color: VColors.muted)),
             ])),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final m in const [('Competitive', 'competitive'), ('Unrated', 'unrated'), ('Swiftplay', 'swiftplay')])
-              Chip(avatar: const WishCoin(size: 16), label: Text('${m.$1} ${fmt(CardBook.modeCoins(m.$2))} · win +${fmt(CardBook.winCoins(m.$2))}')),
-            Chip(label: Text('Other modes 1,000 to 1,500 · win +${CardBook.kOtherWin}')),
+            Chip(avatar: const Icon(Icons.local_fire_department, size: 16, color: VColors.red), label: Text('Play streak ${book.stats.playDays} day${book.stats.playDays == 1 ? '' : 's'} · ×${book.stats.playMultiplier.toStringAsFixed(1)}')),
           ]),
-          const SizedBox(height: 6),
-          Text(
-            'Plus: the after-game XP as WishCoins, +${fmt(CardBook.kFirstWinCoins)} for the first win of the day, +${CardBook.kStreakCoins} for every win in a row after the first (up to +${fmt(CardBook.kStreakCoins * CardBook.kStreakMax)}), ${CardBook.kKillCoins} per kill, ${CardBook.kAssistCoins} per assist, ${CardBook.kRoundCoins} per round won and ${CardBook.kPlantCoins} per spike plant. '
-            'Then it\'s all multiplied by your rank (every rank pays more, from Iron 1 ×1.15 to Radiant ×4.75, plus your RR and your peak rank) and your party (duo ×1.5, trio ×2, four ×2.5, five-stack ×3). '
-            'RR you win in Competitive pays ${CardBook.kRrCoins} × your rank multiplier per RR. Match XP is multiplied by your rank too.',
-            style: VText.b(12, color: VColors.gold),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Also: ${fmt(CardBook.kMissionCoins)} per weekly mission, ${CardBook.kCheckpointCoins} per daily checkpoint and ${CardBook.kCheckpointPartCoins} per part of one, and the battle pass: each tier pays 100 more than the one before on its page, each page steps by 100 more, epilogue tiers ${fmt(CardBook.kEpilogueTierCoins)}, +${CardBook.kPageDoneCoins} for every page finished and 10,000 to 50,000 for finishing the pass. ${CardBook.kRiotLevelCoins} per Riot account level, and ${CardBook.kStoreCheckCoins} / ${CardBook.kNightCheckCoins} / ${CardBook.kAccessoryCheckCoins} for checking your store, Night Market and accessories.',
-            style: VText.b(11, color: VColors.muted),
-          ),
           if (book.winStreak >= 2) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${book.winStreak} wins in a row', style: VText.m(9, color: VColors.gold))),
           const SizedBox(height: 8),
           FilledButton.icon(
