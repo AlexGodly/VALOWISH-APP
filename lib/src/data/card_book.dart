@@ -809,6 +809,31 @@ class CardBook {
     return c.reward;
   }
 
+  /// 18.0.1: the daily play streak works like the check-in: play at least one
+  /// VALORANT game a day, then claim that day's reward. Day 1 gives 100
+  /// WishCoins and every day in a row adds 50, up to 750 at day 14.
+  ({int day, int reward, bool played, bool claimed}) get playStreak {
+    final c = asMap(raw['playStreak']);
+    final today = dayKey(), yesterday = dayKey(DateTime.now().toUtc().subtract(const Duration(days: 1)));
+    final last = '${c['day'] ?? ''}';
+    final n = (c['n'] as num?)?.toInt() ?? 0;
+    if (last == today) return (day: n, reward: playReward(n), played: true, claimed: c['claimed'] == today);
+    final next = last == yesterday ? n + 1 : 1;
+    return (day: next, reward: playReward(next), played: false, claimed: false);
+  }
+
+  static int playReward(int day) => 100 + 50 * (math.min(day, 14) - 1);
+
+  int claimPlayStreak() {
+    final p = playStreak;
+    if (!p.played || p.claimed) return 0;
+    final m = raw;
+    m['playStreak'] = {...asMap(m['playStreak']), 'claimed': dayKey()};
+    _put(m);
+    stats.earn(p.reward, 'Play streak, day ${p.day}', xp: 3000 + 750 * (math.min(p.day, 14) - 1));
+    return p.reward;
+  }
+
   List<int> get claimedMilestones => [for (final x in asList(raw['milestones'])) (x as num).toInt()];
   int? get nextMilestone => kMilestones.where((n) => !claimedMilestones.contains(n)).firstOrNull;
 
