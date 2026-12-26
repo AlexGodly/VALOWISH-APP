@@ -1640,14 +1640,15 @@ class _CardCollectionState extends State<CardCollection> {
           for (final e in picked)
             (
               e.$1,
-              sort == 'price' ? price(e) : sort == 'newest' ? 0 : e.$1.rank,
+              sort == 'price' || sort == 'cheap' ? price(e) : sort == 'copies' ? e.$3 : sort == 'newest' ? 0 : e.$1.rank,
               sort == 'name' || sort == 'rarity' ? e.$1.name : (sort == 'newest' ? book.firstGot(e.$2) : ''),
               e.$3 > 0 ? 1 : 0,
             ),
         ];
         keyed.sort((a, b) => switch (sort) {
               'name' => a.$3.compareTo(b.$3),
-              'price' => b.$2.compareTo(a.$2),
+              'price' || 'copies' => b.$2.compareTo(a.$2),
+              'cheap' || 'common' => a.$2.compareTo(b.$2),
               'newest' => b.$3.compareTo(a.$3),
               _ => b.$4 != a.$4 ? b.$4.compareTo(a.$4) : (b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$3.compareTo(b.$3)),
             });
@@ -1752,6 +1753,9 @@ class _CardCollectionState extends State<CardCollection> {
               PopupMenuItem(value: 'rarity', child: Text('Collected first, rarest first')),
               PopupMenuItem(value: 'newest', child: Text('Newest collected')),
               PopupMenuItem(value: 'price', child: Text('Most WishCoins')),
+              PopupMenuItem(value: 'cheap', child: Text('Fewest WishCoins')),
+              PopupMenuItem(value: 'copies', child: Text('Most copies')),
+              PopupMenuItem(value: 'common', child: Text('Most common first')),
               PopupMenuItem(value: 'name', child: Text('Name')),
             ],
           ),

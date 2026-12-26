@@ -188,7 +188,7 @@ class CollectorProfile extends StatefulWidget {
 class _CollectorProfileState extends State<CollectorProfile> {
   Map? data;
   bool loaded = false;
-  String kind = 'all', show = 'all', weapon = '', edition = '';
+  String kind = 'all', show = 'all', weapon = '', edition = '', sort = 'rarity';
   List<Map<String, dynamic>>? listings;
 
   // Worked out once per load (and again only when a card game finishes
@@ -304,6 +304,16 @@ class _CollectorProfileState extends State<CollectorProfile> {
       if (edition.isNotEmpty && it.edition != edition) return false;
       return true;
     }).toList();
+    // 18.0: sorting.
+    if (sort != 'rarity') {
+      ofKind.sort((a, b) => switch (sort) {
+            'name' => a.name.compareTo(b.name),
+            'price' => cardPrice(s.data, b).compareTo(cardPrice(s.data, a)),
+            'cheap' => cardPrice(s.data, a).compareTo(cardPrice(s.data, b)),
+            'copies' => (cards[b.id] ?? 0).compareTo(cards[a.id] ?? 0),
+            _ => 0,
+          });
+    }
     final weapons = kind == 'skins' || kind == 'val' ? ({for (final it in _items(s, kind)) if (it.kind == 'skins' && it.weapon.isNotEmpty) it.weapon}.toList()..sort()) : const <String>[];
     final games = asMap(d['games']);
     final best = [for (final e in games.entries) (e.key, (asMap(e.value)['best'] as num?)?.toInt() ?? 0)]..sort((a, b) => b.$2.compareTo(a.$2));
@@ -373,14 +383,6 @@ class _CollectorProfileState extends State<CollectorProfile> {
                     ),
                 ]),
               ),
-            if (best.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text('BEST SCORES', style: VText.m(10)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final b in best.take(8)) Chip(label: Text('${_gameName(b.$1)} · ${b.$2}')),
-              ]),
-            ],
             if (recent.isNotEmpty) ...[
               const SizedBox(height: 14),
               Text('LATEST CARDS', style: VText.m(10)),
@@ -428,6 +430,18 @@ class _CollectorProfileState extends State<CollectorProfile> {
                   itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All weapons')), for (final x in weapons) PopupMenuItem(value: x, child: Text(x))],
                   child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(weapon.isEmpty ? 'Weapon' : weapon)),
                 ),
+              DropdownButton<String>(
+                value: sort,
+                isDense: true,
+                onChanged: (v) => setState(() => sort = v!),
+                items: const [
+                  DropdownMenuItem(value: 'rarity', child: Text('Rarest first')),
+                  DropdownMenuItem(value: 'price', child: Text('Most WishCoins')),
+                  DropdownMenuItem(value: 'cheap', child: Text('Fewest WishCoins')),
+                  DropdownMenuItem(value: 'copies', child: Text('Most copies')),
+                  DropdownMenuItem(value: 'name', child: Text('Name')),
+                ],
+              ),
               if (kind == 'skins' || kind == 'val')
                 PopupMenuButton<String>(
                   onSelected: (v) => setState(() => edition = v),
