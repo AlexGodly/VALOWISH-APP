@@ -185,7 +185,9 @@ const _kinds = [
 ];
 
 class _SharedProfileViewState extends State<SharedProfileView> {
-  String acc = '', tab = 'overview', sub = '', q = '', sort = 'edition', edition = '';
+  String acc = '', tab = 'overview', sub = '', q = '', sort = 'edition';
+  // 18.0: pick several editions and weapons at once.
+  final Set<String> editions = {}, weapons = {};
   String? calMonth, calDay;
 
   List<String> get _keys {
@@ -251,7 +253,8 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                           tab = t.$1;
                           sub = '';
                           q = '';
-                          edition = '';
+                          editions.clear();
+                          weapons.clear();
                         })),
               ),
           ]),
@@ -508,42 +511,65 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     });
   }
 
-  /// Search, sort and edition filter for item tabs.
+  /// Search, sort, and edition and weapon filters (pick several) for item tabs.
   Widget _tools(AppScope s, List<String> ids, {bool editions = true}) {
     final eds = <String>{for (final x in ids) s.catalog.item(x).edition}..remove('');
+    final guns = <String>{for (final x in ids) s.catalog.item(x).weapon}..remove('');
+    final gunList = guns.toList()..sort();
+    Widget chip(String label, bool on, VoidCallback tap) => Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: label, selected: on, onTap: tap));
+    void flip(Set<String> set, String v) => setState(() => set.contains(v) ? set.remove(v) : set.add(v));
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', isDense: true)),
+        TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search skins, weapons and editions', isDense: true)),
         const SizedBox(height: 6),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-            for (final o in const [('edition', 'EDITION'), ('price', 'PRICE'), ('name', 'A–Z'), ('weapon', 'WEAPON')])
-              if (o.$1 != 'weapon' || editions)
-                Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: 'SORT ${o.$2}', selected: sort == o.$1, onTap: () => setState(() => sort = o.$1))),
-            if (editions && eds.length > 1) ...[
-              const SizedBox(width: 6),
-              Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: 'ALL', selected: edition.isEmpty, onTap: () => setState(() => edition = ''))),
-              for (final e in const ['Ultra', 'Exclusive', 'Premium', 'Deluxe', 'Select'])
-                if (eds.contains(e)) Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: e.toUpperCase(), selected: edition == e, onTap: () => setState(() => edition = edition == e ? '' : e))),
-            ],
+            for (final o in const [('edition', 'EDITION'), ('price', 'PRICE'), ('cheap', 'CHEAPEST'), ('name', 'A–Z'), ('weapon', 'WEAPON')])
+              if (o.$1 != 'weapon' || editions) chip('SORT ${o.$2}', sort == o.$1, () => setState(() => sort = o.$1)),
           ]),
         ),
+        if (editions && eds.length > 1) ...[
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              chip('ALL TIERS', this.editions.isEmpty, () => setState(this.editions.clear)),
+              for (final e in const ['Ultra', 'Exclusive', 'Premium', 'Deluxe', 'Select'])
+                if (eds.contains(e)) chip(e.toUpperCase(), this.editions.contains(e), () => flip(this.editions, e)),
+            ]),
+          ),
+        ],
+        if (editions && gunList.length > 1) ...[
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              chip('ALL WEAPONS', weapons.isEmpty, () => setState(weapons.clear)),
+              for (final g in gunList) chip(g.toUpperCase(), weapons.contains(g), () => flip(weapons, g)),
+            ]),
+          ),
+        ],
       ]),
     );
   }
 
   List<String> _apply(AppScope s, List<String> ids) {
     const rank = {'Ultra': 0, 'Exclusive': 1, 'Premium': 2, 'Deluxe': 3, 'Select': 4};
+    final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     var l = ids.where((x) {
       final it = s.catalog.item(x);
-      return (q.isEmpty || it.name.toLowerCase().contains(q.toLowerCase()) || it.weapon.toLowerCase().contains(q.toLowerCase())) && (edition.isEmpty || it.edition == edition);
+      final hay = '${it.name} ${it.weapon} ${it.edition}'.toLowerCase();
+      return words.every(hay.contains) && (editions.isEmpty || editions.contains(it.edition)) && (weapons.isEmpty || weapons.contains(it.weapon));
     }).toList();
     int byName(String a, String b) => s.catalog.item(a).name.compareTo(s.catalog.item(b).name);
+    double pr(String x) => PriceBook.instance.price(x)?.toDouble() ?? 0;
     switch (sort) {
       case 'price':
-        l.sort((a, b) => ((PriceBook.instance.price(b) ?? 0) - (PriceBook.instance.price(a) ?? 0)).sign.toInt() == 0 ? byName(a, b) : ((PriceBook.instance.price(b) ?? 0) - (PriceBook.instance.price(a) ?? 0)).sign.toInt());
+        l.sort((a, b) => pr(b).compareTo(pr(a)) != 0 ? pr(b).compareTo(pr(a)) : byName(a, b));
+      case 'cheap':
+        l.sort((a, b) => pr(a).compareTo(pr(b)) != 0 ? pr(a).compareTo(pr(b)) : byName(a, b));
       case 'name':
         l.sort(byName);
       case 'weapon':
