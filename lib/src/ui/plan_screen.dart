@@ -547,14 +547,17 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
         Builder(builder: (context) {
           final weapons = {for (final id in targets) s.catalog.item(id).weapon}.where((w) => w.isNotEmpty).toList()..sort();
           final eds = {for (final id in targets) s.catalog.item(id).edition}.where((e) => e.isNotEmpty).toList();
-          return Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final w in weapons) FilterChip(label: Text(w), selected: wf.contains(w), onSelected: (v) => setState(() => v ? wf.add(w) : wf.remove(w))),
-            for (final e in eds) FilterChip(label: Text(e), selected: ef.contains(e), onSelected: (v) => setState(() => v ? ef.add(e) : ef.remove(e))),
-            if (wf.isNotEmpty || ef.isNotEmpty) TextButton(onPressed: () => setState(() {
-              wf = {};
-              ef = {};
-            }), child: const Text('CLEAR')),
-          ]);
+          return Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              MultiPickButton(label: 'Weapons', icon: Icons.filter_list, options: weapons, selected: wf, onChanged: (v) => setState(() => wf = v)),
+              MultiPickButton(label: 'Editions', icon: Icons.diamond_outlined, options: eds, selected: ef, onChanged: (v) => setState(() => ef = v)),
+              if (wf.isNotEmpty || ef.isNotEmpty) TextButton(onPressed: () => setState(() {
+                wf = {};
+                ef = {};
+              }), child: const Text('CLEAR')),
+            ]),
+          );
         }),
         SwitchListTile(
           dense: true,
@@ -2022,10 +2025,13 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
               ),
           ]),
         const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final p in [('all', 'All time'), ('week', 'This week'), ('month', 'This month'), ('year', 'This year'), for (final y in years) ('y:$y', '$y')])
-            ChoiceChip(label: Text(p.$2), selected: period == p.$1 || (p.$1.startsWith('y:') && period.startsWith('ym:${p.$1.substring(2)}')), onSelected: (_) => setState(() => period = p.$1)),
-        ]),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final p in [('all', 'All time'), ('week', 'This week'), ('month', 'This month'), ('year', 'This year'), for (final y in years) ('y:$y', '$y')])
+              Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(visualDensity: VisualDensity.compact, label: Text(p.$2), selected: period == p.$1 || (p.$1.startsWith('y:') && period.startsWith('ym:${p.$1.substring(2)}')), onSelected: (_) => setState(() => period = p.$1))),
+          ]),
+        ),
         if (period.startsWith('y:') || period.startsWith('ym:'))
           Builder(builder: (context) {
             final y = period.startsWith('y:') ? period.substring(2) : period.substring(3, 7);
@@ -2033,11 +2039,14 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
             const short = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
             return Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Wrap(spacing: 6, runSpacing: 6, children: [
-                ChoiceChip(label: Text('Whole $y'), selected: period == 'y:$y', onSelected: (_) => setState(() => period = 'y:$y')),
-                for (final m in months)
-                  ChoiceChip(label: Text(short[m - 1]), selected: period == 'ym:$y-${m.toString().padLeft(2, '0')}', onSelected: (_) => setState(() => period = 'ym:$y-${m.toString().padLeft(2, '0')}')),
-              ]),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(visualDensity: VisualDensity.compact, label: Text('Whole $y'), selected: period == 'y:$y', onSelected: (_) => setState(() => period = 'y:$y'))),
+                  for (final m in months)
+                    Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(visualDensity: VisualDensity.compact, label: Text(short[m - 1]), selected: period == 'ym:$y-${m.toString().padLeft(2, '0')}', onSelected: (_) => setState(() => period = 'ym:$y-${m.toString().padLeft(2, '0')}'))),
+                ]),
+              ),
             );
           }),
         const SizedBox(height: 8),

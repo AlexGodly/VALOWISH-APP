@@ -1962,6 +1962,8 @@ class _EarnCoinsState extends State<EarnCoins> {
         ]),
       ),
       const SizedBox(height: 12),
+      _PlayStreakPanel(book: book, onClaim: () => setState(() {})),
+      const SizedBox(height: 12),
       Panel(
         accent: VColors.red,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1978,9 +1980,6 @@ class _EarnCoinsState extends State<EarnCoins> {
             ])),
           ]),
           const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            Chip(avatar: const Icon(Icons.local_fire_department, size: 16, color: VColors.red), label: Text('Play streak ${book.stats.playDays} day${book.stats.playDays == 1 ? '' : 's'} · ×${book.stats.playMultiplier.toStringAsFixed(1)}')),
-          ]),
           if (book.winStreak >= 2) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${book.winStreak} wins in a row', style: VText.m(9, color: VColors.gold))),
           const SizedBox(height: 8),
           FilledButton.icon(
@@ -2014,42 +2013,12 @@ class _EarnCoinsState extends State<EarnCoins> {
         ]),
       ),
       const SizedBox(height: 12),
-      Panel(
-        accent: VColors.violet,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const Icon(Icons.videogame_asset, color: VColors.violet, size: 28),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('MINIGAME CAP', style: VText.d(20, weight: FontWeight.w900)),
-              Text('${st.capFor('ability')} paid runs a day per game${st.boosts.isEmpty ? '' : ' (${st.boosts.length} extra cap${st.boosts.length == 1 ? '' : 's'} on)'}. Past that, runs give XP only.', style: VText.b(12, color: VColors.muted)),
-            ])),
-          ]),
-          if (st.boosts.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Extra caps end ${[for (final b in st.boosts) '${b['until']}'.substring(5)].join(', ')}', style: VText.m(9)),
-          ],
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: VColors.violet),
-            onPressed: () {
-              final err = st.buyBoost();
-              toast(context, err ?? '+${MiniStats.kBoostRuns} paid runs on every game for ${MiniStats.kBoostDays} days');
-              setState(() {});
-            },
-            icon: const WishCoin(size: 16),
-            label: Text('+${MiniStats.kBoostRuns} RUNS ON EVERY GAME FOR ${MiniStats.kBoostDays} DAYS · ${MiniStats.kBoostCoins}'),
-          ),
-          const SizedBox(height: 4),
-          Text('Up to ${MiniStats.kBoostsPerDay} a day; they stack.', style: VText.m(9)),
-        ]),
-      ),
       const SizedBox(height: 16),
       Text('MORE WAYS TO EARN', style: VText.d(18, weight: FontWeight.w900)),
-      Text('XP: VALORANT matches and weekly missions give the same XP as in the game, daily checkpoints 2,000, check-ins 2,000+, store checks 1,000, the weekly theme 10,000, app use 500, and minigames as before. XP has no limits: matches past the daily cap, minigames past their daily paid runs and app use keep giving XP.', style: VText.b(12, color: VColors.gold)),
+      Text('XP: VALORANT matches and weekly missions give the same XP as in the game, daily checkpoints 2,000, check-ins 2,000+, store checks 1,000, the weekly theme 10,000, app use 500, and minigames as before. XP has no limits: matches past the daily cap, app use keep giving XP.', style: VText.b(12, color: VColors.gold)),
       const SizedBox(height: 6),
       for (final (i, t, sub) in [
-        (Icons.videogame_asset_outlined, 'Minigames', '5 WishCoins a run plus 3 per point, +15 for a new best, up to 60, for ${MiniStats.kPaidRuns} paid runs a day per game (Quiz Show: ${MiniStats.kQuizPaid} answers). Play on as much as you like for XP.'),
+        (Icons.videogame_asset_outlined, 'Minigames', '25 WishCoins a run plus 12 per point, +75 for a new best. No cap: every run pays (the Daily five pays once a day).'),
         (Icons.today, 'Daily five', 'Five questions a day: WishCoins for every right answer'),
         (Icons.emoji_events_outlined, 'Play this week', 'Finish the weekly theme World Cup for ${wishCoins(kWeeklyReward)}'),
         (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}'),
@@ -2196,4 +2165,86 @@ Future<(int, String)> claimMatchCoins(AppScope s) async {
   if (got > 0) return (got, '${extra.isEmpty ? '' : '$extra · '}+${coins(r.coins)} for ${found.length} new match${found.length == 1 ? '' : 'es'}.${r.streak >= 2 ? ' You\'re on ${r.streak} wins in a row.' : ''}');
   if (failed == accounts.length) return (0, 'Couldn\'t reach Riot right now. Try again in a bit.');
   return (0, 'Nothing new since your last check: no new matches, daily checkpoints, weekly missions or battle pass tiers. (A battle pass starts counting from the tier it was on when first checked.)');
+}
+
+/// 18.0.1: the daily play streak, laid out like the daily check-in.
+class _PlayStreakPanel extends StatelessWidget {
+  const _PlayStreakPanel({required this.book, required this.onClaim});
+  final CardBook book;
+  final VoidCallback onClaim;
+  @override
+  Widget build(BuildContext context) {
+    final p = book.playStreak;
+    final first = math.max(1, p.day - 3);
+    final mult = book.stats.playMultiplier;
+    final next = math.min(MiniStats.kPlayStreakMax, 1 + MiniStats.kStreakStep * p.day);
+    bool done(int d) => d < p.day || (d == p.day && p.claimed);
+    return Panel(
+      accent: VColors.red,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.local_fire_department, color: VColors.red, size: 28),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('DAILY PLAY STREAK', style: VText.d(20, weight: FontWeight.w900)),
+            Text(
+              p.claimed
+                  ? 'Day ${p.day} done. Play a game tomorrow for ${coins(CardBook.playReward(p.day + 1))}.'
+                  : p.played
+                      ? 'You played today: claim day ${p.day}.'
+                      : 'Play at least one VALORANT game today (any mode) to ${p.day == 1 ? 'start' : 'keep'} your streak, then collect it here.',
+              style: VText.b(12, color: VColors.muted),
+            ),
+          ])),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          for (var d = first; d < first + 7; d++)
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: ShapeDecoration(
+                  color: done(d) ? VColors.red.withValues(alpha: 0.2) : VColors.bg,
+                  shape: cutShape(cut: 6, side: BorderSide(color: d == p.day ? VColors.red : VColors.line, width: d == p.day ? 2 : 1)),
+                ),
+                child: Column(children: [
+                  Text('DAY $d', style: VText.m(8)),
+                  const SizedBox(height: 4),
+                  done(d) ? const Icon(Icons.check_circle, size: 18, color: VColors.red) : Icon(Icons.sports_esports, size: 18, color: d > p.day ? VColors.dim : VColors.text),
+                  const SizedBox(height: 2),
+                  Text(fmt(CardBook.playReward(d)), style: VText.b(11, weight: FontWeight.w800)),
+                ]),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: ShapeDecoration(color: VColors.red.withValues(alpha: 0.12), shape: cutShape(cut: 6, side: const BorderSide(color: VColors.red))),
+          child: Row(children: [
+            Text('×${mult.toStringAsFixed(1)}', style: VText.d(26, weight: FontWeight.w900, color: VColors.red)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'PLAY STREAK MULTIPLIER on all XP and WishCoins, on top of the check-in streak. +0.1 every day you play (up to ×${MiniStats.kPlayStreakMax.toStringAsFixed(0)}); a day without a game resets it.${p.played ? '' : ' Play today for ×${next.toStringAsFixed(1)}.'}',
+                style: VText.b(11, color: VColors.text),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: VColors.red),
+          onPressed: !p.played || p.claimed
+              ? null
+              : () {
+                  toast(context, 'Play streak day ${p.day}: +${coins(book.claimPlayStreak())}');
+                  onClaim();
+                },
+          child: Text(p.claimed ? 'COLLECTED TODAY' : p.played ? 'COLLECT ${fmt(p.reward)}' : 'PLAY A GAME TODAY'),
+        ),
+      ]),
+    );
+  }
 }

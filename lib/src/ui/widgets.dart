@@ -674,3 +674,69 @@ class _InfoSwitchState extends State<InfoSwitch> {
         ),
       ]);
 }
+
+/// 18.0.1: a small "Weapons · 2" button that opens a pick-several list, so
+/// filters take one line instead of rows of chips.
+class MultiPickButton extends StatelessWidget {
+  const MultiPickButton({super.key, required this.label, required this.options, required this.selected, required this.onChanged, this.icon = Icons.filter_list});
+  final String label;
+  final List<String> options;
+  final Set<String> selected;
+  final ValueChanged<Set<String>> onChanged;
+  final IconData icon;
+
+  Future<void> _open(BuildContext context) async {
+    final picked = {...selected};
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.7),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                child: Row(children: [
+                  Expanded(child: Text(label.toUpperCase(), style: VText.d(20, weight: FontWeight.w900))),
+                  TextButton(onPressed: () => set(picked.clear), child: const Text('ALL')),
+                  FilledButton(onPressed: () => Navigator.pop(c), child: const Text('DONE')),
+                ]),
+              ),
+              Flexible(
+                child: ListView(shrinkWrap: true, children: [
+                  for (final o in options)
+                    CheckboxListTile(
+                      dense: true,
+                      value: picked.contains(o),
+                      title: Text(o),
+                      onChanged: (v) {
+                        set(() => v == true ? picked.add(o) : picked.remove(o));
+                        onChanged({...picked});
+                      },
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = selected.isNotEmpty;
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        side: BorderSide(color: on ? VColors.red : VColors.line),
+        foregroundColor: on ? VColors.red : VColors.text,
+      ),
+      onPressed: options.isEmpty ? null : () => _open(context),
+      icon: Icon(icon, size: 16),
+      label: Text(on ? (selected.length == 1 ? selected.first : '$label · ${selected.length}') : label, style: const TextStyle(fontSize: 12)),
+    );
+  }
+}

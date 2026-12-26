@@ -3,6 +3,7 @@ import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import 'card_market.dart' show openCollectorFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
+import 'admin_screen.dart' show AdminState, openAdmin;
 import 'card_shop.dart' show autoClaimMatches;
 import '../config.dart';
 import 'dart:async' show Timer;
@@ -258,9 +259,32 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
         child: Row(children: [
-          Image.asset('assets/branding/valowish-mark-256.png', height: 24, filterQuality: FilterQuality.medium),
-          const SizedBox(width: 8),
-          const ValowishWordmark(height: 16),
+          // 18.0.1: admins open the admin section from the logo.
+          Live(builder: (context, s) {
+            AdminState.instance.check(s);
+            return ListenableBuilder(
+              listenable: AdminState.instance,
+              builder: (context, _) {
+                final admin = AdminState.instance.shown;
+                return InkWell(
+                  onTap: admin ? () => openAdmin(context) : null,
+                  customBorder: cutShape(cut: 6),
+                  child: Tooltip(
+                    message: admin ? 'Admin' : 'VALOWISH',
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Image.asset('assets/branding/valowish-mark-256.png', height: 24, filterQuality: FilterQuality.medium),
+                        const SizedBox(width: 8),
+                        const ValowishWordmark(height: 16),
+                        if (admin) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.admin_panel_settings, size: 14, color: VColors.red)),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            );
+          }),
           const Spacer(),
           const ProfileChip(),
           const SizedBox(width: 6),
@@ -501,7 +525,13 @@ class _Rail extends StatelessWidget {
         right: false,
         child: Column(children: [
           const SizedBox(height: 18),
-          Image.asset('assets/branding/valowish-mark-256.png', height: 30),
+          ListenableBuilder(
+            listenable: AdminState.instance,
+            builder: (context, _) => InkWell(
+              onTap: AdminState.instance.shown ? () => openAdmin(context) : null,
+              child: Tooltip(message: AdminState.instance.shown ? 'Admin' : 'VALOWISH', child: Image.asset('assets/branding/valowish-mark-256.png', height: 30)),
+            ),
+          ),
           const SizedBox(height: 22),
           Expanded(
             child: SingleChildScrollView(

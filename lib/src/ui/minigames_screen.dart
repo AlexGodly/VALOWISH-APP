@@ -630,7 +630,7 @@ class _GameTile extends StatelessWidget {
                   if (total > 0) Text('  ·  ${(right * 100 / total).round()}%', style: VText.b(11, color: VColors.muted)),
                 ],
                 const Spacer(),
-                Row(mainAxisSize: MainAxisSize.min, children: [WishCoin(size: 14, dim: left == 0), const SizedBox(width: 3), Text(left == 0 ? 'XP ONLY' : '$left LEFT', style: VText.m(8, color: left == 0 ? VColors.amber : VColors.gold))]),
+                Row(mainAxisSize: MainAxisSize.min, children: [WishCoin(size: 14, dim: left == 0), const SizedBox(width: 3), Text(left == 0 ? 'XP ONLY' : left > 99 ? 'NO CAP' : '$left LEFT', style: VText.m(8, color: left == 0 ? VColors.amber : VColors.gold))]),
               ]),
             ]),
           ),
@@ -692,7 +692,7 @@ Future<void> showRunResult(BuildContext context, {required String game, required
         Text('Best: $best', style: VText.b(14, color: VColors.muted)),
         const SizedBox(height: 10),
         if (r.cooldown)
-          Text('+${fmt(r.xp)} XP · today\'s ${MiniStats(s.data).capFor(game)} paid runs of this game are used, so no WishCoins. XP keeps coming; buy an extra minigame cap in Earn WishCoins.', style: VText.b(12, color: VColors.amber))
+          Text('+${fmt(r.xp)} XP · you already got today\'s WishCoins for this one. Come back tomorrow for a new one.', style: VText.b(12, color: VColors.amber))
         else
           Row(children: [
             Text('+${r.xp} XP  ·  ', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),

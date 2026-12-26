@@ -48,6 +48,8 @@ class AdminState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void ping() => notifyListeners();
+
   /// Admins can switch the admin section off on a device.
   bool get shown => isAdmin && StorePrefs.instance.on('admin.on');
 }
@@ -189,7 +191,7 @@ class AdminScreen extends StatefulWidget {
 }
 
 class _AdminScreenState extends State<AdminScreen> {
-  String tab = 'users';
+  String tab = 'home';
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -197,8 +199,8 @@ class _AdminScreenState extends State<AdminScreen> {
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-            child: Wrap(spacing: 6, children: [
-              for (final t in const [('users', 'Users', Icons.people_outline), ('codes', 'Gift codes', Icons.redeem), ('badges', 'Badges', Icons.military_tech_outlined)])
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final t in const [('home', 'Overview', Icons.dashboard_outlined), ('users', 'Users', Icons.people_outline), ('codes', 'Gift codes', Icons.redeem), ('badges', 'Badges', Icons.military_tech_outlined), ('app', 'App settings', Icons.tune)])
                 ChoiceChip(avatar: Icon(t.$3, size: 16), label: Text(t.$2), selected: tab == t.$1, onSelected: (_) => setState(() => tab = t.$1)),
             ]),
           ),
@@ -206,7 +208,9 @@ class _AdminScreenState extends State<AdminScreen> {
             child: switch (tab) {
               'codes' => const _CodesTab(),
               'badges' => const _BadgesAdminTab(),
-              _ => const _UsersTab(),
+              'users' => const _UsersTab(),
+              'app' => const _AppSettingsTab(),
+              _ => _OverviewTab(go: (t) => setState(() => tab = t)),
             },
           ),
         ]),
@@ -435,11 +439,17 @@ class _CodesTabState extends State<_CodesTab> {
               title: SelectableText('${c['code']}', style: VText.d(18, weight: FontWeight.w900)),
               subtitle: Text([
                 _rewardText(asMap(c['reward'])),
-                '${c['uses']} of ${c['max_uses']} used',
-                if (c['expires'] != null) 'until ${'${c['expires']}'.split('T').first}',
+                (c['max_uses'] as num? ?? 1) == 0 ? '${c['uses']} redeemed · anyone can redeem' : '${c['uses']} of ${c['max_uses']} used',
+                c['expires'] == null ? 'never ends' : (DateTime.tryParse('${c['expires']}')?.isBefore(DateTime.now()) ?? false) ? 'ENDED ${'${c['expires']}'.split('T').first}' : 'until ${'${c['expires']}'.split('T').first}',
                 if ('${c['note'] ?? ''}'.isNotEmpty) '${c['note']}',
               ].join(' · ')),
-              trailing: IconButton(
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Copy code', icon: const Icon(Icons.copy, size: 18), onPressed: () {
+                  Clipboard.setData(ClipboardData(text: '${c['code']}'));
+                  toast(context, 'Code copied');
+                }),
+                IconButton(tooltip: 'Who redeemed it', icon: const Icon(Icons.people_outline), onPressed: () => _redeemers('${c['code']}')),
+                IconButton(
                 tooltip: 'Delete',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
@@ -450,9 +460,33 @@ class _CodesTabState extends State<_CodesTab> {
                   _load();
                 },
               ),
+              ]),
             ),
           ),
     ]);
+  }
+
+  Future<void> _redeemers(String k) async {
+    List l;
+    try {
+      final r = await _db.rpc('vw_admin_code_uses', params: {'k': k});
+      l = r is List ? r : const [];
+    } catch (e) {
+      if (mounted) toast(context, _err(e));
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('$k · ${l.length} REDEEMED'),
+        content: SizedBox(
+          width: 360,
+          child: l.isEmpty ? const Muted('Nobody has redeemed it yet.') : ListView(shrinkWrap: true, children: [for (final u in l) ListTile(dense: true, leading: const Icon(Icons.person_outline, size: 18), title: Text('@$u'))]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('CLOSE'))],
+      ),
+    );
   }
 }
 
@@ -482,6 +516,7 @@ class _CodeEditorState extends State<_CodeEditor> {
   late List<String> pictures = [for (final x in asList(r['pictures'])) '$x'];
   late Set<String> badges = {for (final x in asList(r['badges'])) '$x'};
   DateTime? expires;
+  late bool anyone = (widget.existing?['max_uses'] as num?)?.toInt() == 0;
 
   @override
   void initState() {
@@ -518,7 +553,7 @@ class _CodeEditorState extends State<_CodeEditor> {
             if (pictures.isNotEmpty) 'pictures': pictures,
             if (badges.isNotEmpty) 'badges': badges.toList(),
           },
-          'max_uses': _n(uses).clamp(1, 1000000),
+          'max_uses': anyone ? 0 : _n(uses).clamp(1, 1000000),
           'expires': expires?.toUtc().toIso8601String() ?? '',
           'note': note.text.trim(),
         },
@@ -584,18 +619,33 @@ class _CodeEditorState extends State<_CodeEditor> {
                 ),
             ]),
             const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: TextField(controller: uses, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'How many people can redeem it'))),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.event, size: 18),
-                  label: Text(expires == null ? 'NO END DATE' : 'UNTIL ${expires!.toLocal().toString().split(' ').first}'),
-                  onPressed: () async {
-                    final d = await showDatePicker(context: context, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 3650)), initialDate: expires ?? DateTime.now().add(const Duration(days: 7)));
-                    setState(() => expires = d);
-                  },
-                ),
+            Text('WHO CAN REDEEM IT', style: VText.m(10)),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              ChoiceChip(label: const Text('Anyone (no limit)'), selected: anyone, onSelected: (_) => setState(() => anyone = true)),
+              ChoiceChip(label: const Text('A limited number of people'), selected: !anyone, onSelected: (_) => setState(() => anyone = false)),
+            ]),
+            if (!anyone) ...[
+              const SizedBox(height: 6),
+              TextField(controller: uses, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'How many people can redeem it')),
+            ],
+            const Padding(padding: EdgeInsets.only(top: 4), child: Muted('Each account can redeem a code once.', size: 11)),
+            const SizedBox(height: 12),
+            Text('HOW LONG IT WORKS', style: VText.m(10)),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              ChoiceChip(label: const Text('Forever'), selected: expires == null, onSelected: (_) => setState(() => expires = null)),
+              for (final d in const [1, 7, 30])
+                ChoiceChip(label: Text('$d day${d == 1 ? '' : 's'}'), selected: false, onSelected: (_) => setState(() => expires = DateTime.now().add(Duration(days: d)))),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.event, size: 18),
+                label: Text(expires == null ? 'PICK AN END DATE' : 'UNTIL ${expires!.toLocal().toString().substring(0, 16)}'),
+                onPressed: () async {
+                  final d = await showDatePicker(context: context, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 3650)), initialDate: expires ?? DateTime.now().add(const Duration(days: 7)));
+                  if (d == null || !context.mounted) return;
+                  final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 23, minute: 59));
+                  setState(() => expires = DateTime(d.year, d.month, d.day, t?.hour ?? 23, t?.minute ?? 59));
+                },
               ),
             ]),
             const SizedBox(height: 10),
@@ -751,15 +801,196 @@ class _BadgesAdminTabState extends State<_BadgesAdminTab> {
 class AdminSettings extends StatelessWidget {
   const AdminSettings({super.key});
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: StorePrefs.instance.on('admin.on'),
-          onChanged: (v) => StorePrefs.instance.put('admin.on', v),
-          title: const Text('Admin section', style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: const Text('Users, gift codes and badges. Off: hidden on this device.', style: TextStyle(fontSize: 11, color: VColors.muted)),
-        ),
-        if (StorePrefs.instance.on('admin.on')) FilledButton.icon(onPressed: () => openAdmin(context), icon: const Icon(Icons.admin_panel_settings_outlined), label: const Text('OPEN ADMIN')),
-      ]);
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: StorePrefs.instance,
+        builder: (context, _) {
+          final on = StorePrefs.instance.on('admin.on');
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: on,
+              onChanged: (v) {
+                StorePrefs.instance.put('admin.on', v);
+                AdminState.instance.ping();
+              },
+              title: const Text('Admin section', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Users, gift codes, badges and app settings. Tap the VALOWISH logo at the top to open it. Off: hidden on this device.', style: TextStyle(fontSize: 11, color: VColors.muted)),
+            ),
+            if (on) FilledButton.icon(onPressed: () => openAdmin(context), icon: const Icon(Icons.admin_panel_settings_outlined), label: const Text('OPEN ADMIN')),
+          ]);
+        },
+      );
 }
 
+
+// ---------------------------------------------------------------- overview
+
+class _OverviewTab extends StatefulWidget {
+  const _OverviewTab({required this.go});
+  final void Function(String tab) go;
+  @override
+  State<_OverviewTab> createState() => _OverviewTabState();
+}
+
+class _OverviewTabState extends State<_OverviewTab> {
+  Map? stats;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = asMap(await _db.rpc('vw_admin_stats'));
+      if (mounted) setState(() => stats = r);
+    } catch (e) {
+      if (mounted) setState(() => error = _err(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = stats;
+    final w = MediaQuery.sizeOf(context).width;
+    final cols = w >= 1100 ? 4 : w >= 640 ? 3 : 2;
+    Widget tile(String label, String key, IconData icon, Color c, {String? tab}) => Material(
+          color: VColors.panel,
+          shape: cutShape(cut: 10, side: BorderSide(color: c.withValues(alpha: 0.5))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: tab == null ? null : () => widget.go(tab),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, color: c, size: 22),
+                const SizedBox(height: 6),
+                Text(st == null ? '…' : fmt((st[key] as num?)?.toInt() ?? 0), style: VText.d(28, weight: FontWeight.w900)),
+                Text(label.toUpperCase(), style: VText.m(9)),
+              ]),
+            ),
+          ),
+        );
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 80), children: [
+        if (error != null) Panel(accent: VColors.red, child: Muted(error!)),
+        GridView.count(
+          crossAxisCount: cols,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.6,
+          children: [
+            tile('Users', 'users', Icons.people_outline, VColors.red, tab: 'users'),
+            tile('New this week', 'new7', Icons.person_add_alt, VColors.green, tab: 'users'),
+            tile('Signed in this week', 'active7', Icons.login, const Color(0xFF4FB8E8), tab: 'users'),
+            tile('Linked Riot accounts', 'riot', Icons.sports_esports_outlined, VColors.red),
+            tile('Admins', 'admins', Icons.admin_panel_settings_outlined, VColors.gold, tab: 'users'),
+            tile('Gift codes', 'codes', Icons.redeem, VColors.violet, tab: 'codes'),
+            tile('Codes redeemed', 'redeems', Icons.card_giftcard, VColors.violet, tab: 'codes'),
+            tile('Badges', 'badges', Icons.military_tech_outlined, VColors.gold, tab: 'badges'),
+            tile('Badges given', 'given', Icons.workspace_premium_outlined, VColors.gold, tab: 'badges'),
+            tile('Market listings', 'listings', Icons.storefront, const Color(0xFF4FB8E8)),
+            tile('Trades', 'trades', Icons.swap_horiz, const Color(0xFF4FB8E8)),
+            tile('Share links', 'shares', Icons.link, VColors.green),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilledButton.icon(onPressed: () => widget.go('codes'), icon: const Icon(Icons.add), label: const Text('NEW GIFT CODE')),
+          OutlinedButton.icon(onPressed: () => widget.go('badges'), icon: const Icon(Icons.military_tech_outlined), label: const Text('MAKE A BADGE')),
+          OutlinedButton.icon(onPressed: () => widget.go('app'), icon: const Icon(Icons.tune), label: const Text('APP SETTINGS')),
+        ]),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- app settings
+
+/// Settings everyone's app reads (vw_settings), changed here by admins.
+class AppSettings extends ChangeNotifier {
+  AppSettings._();
+  static final AppSettings instance = AppSettings._();
+  Map<String, String> values = {};
+  bool _loaded = false;
+
+  String get discord => values['discord'] ?? '';
+
+  Future<void> load({bool force = false}) async {
+    if (_loaded && !force) return;
+    _loaded = true;
+    try {
+      final r = asMap(await _db.rpc('vw_settings'));
+      values = {for (final e in r.entries) '${e.key}': '${e.value ?? ''}'};
+      notifyListeners();
+    } catch (_) {
+      _loaded = false;
+    }
+  }
+}
+
+class _AppSettingsTab extends StatefulWidget {
+  const _AppSettingsTab();
+  @override
+  State<_AppSettingsTab> createState() => _AppSettingsTabState();
+}
+
+class _AppSettingsTabState extends State<_AppSettingsTab> {
+  final discord = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    AppSettings.instance.load(force: true).then((_) {
+      if (mounted) setState(() => discord.text = AppSettings.instance.discord);
+    });
+  }
+
+  Future<void> _save(String k, String v) async {
+    try {
+      await _db.rpc('vw_admin_set_setting', params: {'k': k, 'v': v});
+      await AppSettings.instance.load(force: true);
+      if (mounted) toast(context, 'Saved for everyone');
+    } catch (e) {
+      if (mounted) toast(context, _err(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 80), children: [
+        Panel(
+          accent: const Color(0xFF5865F2),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const Icon(Icons.discord, color: Color(0xFF5865F2)),
+              const SizedBox(width: 8),
+              Text('DISCORD SERVER', style: VText.d(18, weight: FontWeight.w900)),
+            ]),
+            const SizedBox(height: 4),
+            const Muted('Shows in Settings › About for everyone. Leave it empty to hide the button.', size: 11),
+            const SizedBox(height: 8),
+            TextField(controller: discord, decoration: const InputDecoration(labelText: 'Invite link', hintText: 'https://discord.gg/…')),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: () {
+                  final v = discord.text.trim();
+                  if (v.isNotEmpty && !RegExp(r'^https://(discord\.gg|discord\.com/invite)/[A-Za-z0-9-]+/?$').hasMatch(v)) {
+                    toast(context, 'Use a Discord invite link, like https://discord.gg/abc123');
+                    return;
+                  }
+                  _save('discord', v);
+                },
+                child: const Text('SAVE'),
+              ),
+            ),
+          ]),
+        ),
+      ]);
+}
