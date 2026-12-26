@@ -198,7 +198,6 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                               icon: const Icon(Icons.style_outlined, size: 18),
                             ),
                           ),
-                          ),
                       ]),
                     ),
                   ]),
