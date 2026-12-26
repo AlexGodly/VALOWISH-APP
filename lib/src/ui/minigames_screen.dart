@@ -1155,7 +1155,7 @@ class _CalloutRushState extends State<CalloutRush> {
             : ListView(padding: gamePad(context), children: [
                 Row(children: [Badge2('${m.name.toUpperCase()} · ${math.min(round + 1, rounds)} / $rounds', VColors.red), const Spacer(), Text('${(score / 10).round()} pts', style: VText.b(14, weight: FontWeight.w800))]),
                 const SizedBox(height: 10),
-                Text('Tap: ${t.area.isEmpty ? '' : '${t.area} '}${t.region}', textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
+                Text('Tap where "${t.label}" is', textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
                 const SizedBox(height: 6),
                 _radar(),
                 const SizedBox(height: 8),
@@ -1176,11 +1176,46 @@ class _CalloutRushState extends State<CalloutRush> {
                         if (hover != null) _tapAt(hover!);
                       },
                       child: Stack(children: [
-                        Positioned.fill(child: ColoredBox(color: const Color(0xFF0F1923), child: webImage(m.minimap, fit: BoxFit.fill))),
+                        Positioned.fill(child: ColoredBox(color: const Color(0xFF16181D), child: webImage(m.minimap, fit: BoxFit.fill))),
+                        // 19.1.1: the right spot as a green dot with its scoring radar
+                        // around it, and your tap as a ring (white: in range, purple: missed).
                         if (tap != null) ...[
-                          Positioned(left: t.x * size.width - 10, top: t.y * size.height - 10, child: const Icon(Icons.check_circle, color: VColors.green, size: 20)),
-                          Positioned(left: tap!.dx * size.width - 9, top: tap!.dy * size.height - 9, child: const Icon(Icons.close, color: VColors.red, size: 18)),
-                          Positioned(left: t.x * size.width + 12, top: t.y * size.height - 8, child: Container(color: Colors.black54, padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(t.region, style: VText.b(11, color: Colors.white)))),
+                          Positioned(
+                            left: (t.x - 0.14) * size.width,
+                            top: (t.y - 0.14) * size.height,
+                            width: 0.28 * size.width,
+                            height: 0.28 * size.height,
+                            child: IgnorePointer(
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: 1),
+                                duration: const Duration(milliseconds: 450),
+                                curve: Curves.easeOutBack,
+                                builder: (context, v, _) => Transform.scale(
+                                  scale: v,
+                                  child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: VColors.green.withValues(alpha: 0.32), border: Border.all(color: VColors.green.withValues(alpha: 0.55), width: 1.5))),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: t.x * size.width - size.width * 0.022,
+                            top: t.y * size.height - size.width * 0.022,
+                            child: IgnorePointer(child: Container(width: size.width * 0.044, height: size.width * 0.044, decoration: BoxDecoration(shape: BoxShape.circle, color: VColors.green, boxShadow: [BoxShadow(color: VColors.green.withValues(alpha: 0.7), blurRadius: 10)]))),
+                          ),
+                          Builder(builder: (context) {
+                            final hit = math.sqrt(math.pow(tap!.dx - t.x, 2) + math.pow(tap!.dy - t.y, 2)) < 0.14;
+                            final ring = size.width * 0.05;
+                            return Positioned(
+                              left: tap!.dx * size.width - ring / 2,
+                              top: tap!.dy * size.height - ring / 2,
+                              child: IgnorePointer(child: Container(width: ring, height: ring, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: hit ? Colors.white : VColors.violet, width: size.width * 0.009)))),
+                            );
+                          }),
+                          Positioned(
+                            left: (t.x * size.width + size.width * 0.03).clamp(0.0, size.width - 120),
+                            top: t.y * size.height - 10,
+                            child: IgnorePointer(child: Container(color: Colors.black87, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(t.label, style: VText.b(11, color: Colors.white, weight: FontWeight.w800)))),
+                          ),
                         ],
                         if (tap == null && hover != null)
                           Positioned(
@@ -1193,7 +1228,7 @@ class _CalloutRushState extends State<CalloutRush> {
                   }),
                 ))),
                 const SizedBox(height: 8),
-                const Muted('The radar heats up as you get closer, and closer taps score more. On a phone, drag to scan and let go to lock in. The green tick shows the right spot.', size: 11),
+                const Muted('The radar heats up as you get closer, and closer taps score more. On a phone, drag to scan and let go to lock in. After each tap, the green dot is the right spot and the green circle is the scoring range.', size: 11),
               ]),
       ),
     );

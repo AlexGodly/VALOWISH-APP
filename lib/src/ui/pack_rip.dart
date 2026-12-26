@@ -20,7 +20,7 @@ import 'net_image.dart';
 import 'reveal_card.dart' show RevealSfx;
 import 'theme.dart';
 import 'widgets.dart';
-import 'cases_crates.dart' show boxArt, CaseOpenScreen, CrateOpenScreen;
+import 'cases_crates.dart' show boxArt, CaseOpenScreen, CrateOpenScreen, JackpotScreen;
 
 // ---------------------------------------------------------------- sound
 
@@ -490,10 +490,10 @@ class _SparklesState extends State<_Sparkles> with SingleTickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: AnimatedBuilder(
+        child: RepaintBoundary(child: AnimatedBuilder(
           animation: t,
           builder: (context, _) => CustomPaint(painter: _SparklePainter(pts, t.value, widget.color), size: Size.infinite),
-        ),
+        )),
       );
 }
 
@@ -598,7 +598,7 @@ class MonthlyPacksTab extends StatelessWidget {
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
                   childAspectRatio: singles ? 0.6 : 0.56,
-                  children: [for (final p in mine) _PackTile(pack: p, affordable: book.coins >= p.price)],
+                  children: [for (final p in mine) RepaintBoundary(child: _PackTile(pack: p, affordable: book.coins >= p.price))],
                 ),
                 const SizedBox(height: 18),
                 Text('THIS MONTH\'S ${singles ? 'SINGLES' : 'PACKS'}', style: VText.d(18, weight: FontWeight.w900)),
@@ -615,7 +615,7 @@ class MonthlyPacksTab extends StatelessWidget {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 childAspectRatio: singles ? 0.6 : 0.56,
-                children: [for (final p in packs) _PackTile(pack: p, affordable: book.coins >= p.price)],
+                children: [for (final p in packs) RepaintBoundary(child: _PackTile(pack: p, affordable: book.coins >= p.price))],
               ),
             if (packs.isNotEmpty && packs.length < 18)
               Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${18 - packs.length} ${singles ? 'singles' : 'packs'} with card-game cards are still downloading them.', size: 11)),
@@ -698,19 +698,21 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
       final r = math.Random();
       pulls = [for (var k = 0; k < qty; k++) p.roll(r)];
     } else {
-      final cost = p.spin && qty == 5 ? p.price * 3 : p.price * qty;
+      final cost = (p.spin || p.kind == 'jackpot') && qty == 5 ? p.price * 3 : p.price * qty;
       if (book.coins < cost) {
         toast(context, 'You need ${coins(cost - book.coins)} more. Play minigames or check Earn WishCoins.');
         return;
       }
-      pulls = p.spin ? book.openSpin(p, qty) : book.openMonthly(p, qty);
+      pulls = p.spin || p.kind == 'jackpot' ? book.openSpin(p, qty) : book.openMonthly(p, qty);
       if (pulls == null) return;
     }
     if (!mounted) return;
     await Navigator.of(context).push(PageRouteBuilder(
       opaque: true,
       transitionDuration: const Duration(milliseconds: 350),
-      pageBuilder: (_, __, ___) => p.kind == 'case'
+      pageBuilder: (_, __, ___) => p.kind == 'jackpot'
+          ? JackpotScreen(pack: p, pulls: pulls!, demo: demo)
+          : p.kind == 'case'
           ? CaseOpenScreen(pack: p, pulls: pulls!, demo: demo)
           : p.kind == 'crate'
               ? CrateOpenScreen(pack: p, pulls: pulls!, demo: demo)
@@ -758,12 +760,12 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                           const Spacer(),
                           CoinAmount(book.coins, size: 16),
                         ]),
-                        Text(p.kind == 'case' ? 'WEAPON CASE' : p.kind == 'crate' ? 'SUPPLY CRATE' : p.spin ? 'SPIN COLLECTION' : p.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(10, color: Colors.white70)),
+                        Text(p.kind == 'jackpot' ? 'JACKPOT' : p.kind == 'case' ? 'WEAPON CASE' : p.kind == 'crate' ? 'SUPPLY CRATE' : p.spin ? 'SPIN COLLECTION' : p.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(10, color: Colors.white70)),
                         Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(w < 500 ? 26 : 34, color: Colors.white, weight: FontWeight.w900)),
                         const SizedBox(height: 8),
                         Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
                           _Pill(child: CoinAmount(p.price, size: 12, color: Colors.white)),
-                          _Pill(child: Text(p.kind == 'case' ? '1 skin per case' : p.kind == 'crate' ? '1 item per crate' : p.single ? '1 card per pull' : '10 cards')),
+                          _Pill(child: Text(p.kind == 'jackpot' ? '1 item per spin' : p.kind == 'case' ? '1 skin per case' : p.kind == 'crate' ? '1 item per crate' : p.single ? '1 card per pull' : '10 cards')),
                           _Pill(child: Text('${p.cards.length} card set')),
                           _Pill(child: Text('Top card ${(topChance * 100).toStringAsFixed(topChance < 0.0001 ? 4 : 3)}%')),
                         ]),
@@ -789,15 +791,15 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               IconButton(onPressed: qty > 1 ? () => setState(() => qty = p.kind == 'crate' ? 1 : qty - 1) : null, icon: const Icon(Icons.remove, color: Colors.white)),
                               Text('$qty', style: VText.d(18, color: Colors.white, weight: FontWeight.w900)),
-                              IconButton(onPressed: qty < (p.kind == 'crate' ? 10 : p.kind == 'case' ? 5 : p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty = p.kind == 'crate' ? 10 : qty + 1) : null, icon: const Icon(Icons.add, color: Colors.white)),
+                              IconButton(onPressed: qty < (p.kind == 'crate' ? 10 : p.kind == 'case' || p.kind == 'jackpot' ? 5 : p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty = p.kind == 'crate' ? 10 : qty + 1) : null, icon: const Icon(Icons.add, color: Colors.white)),
                             ]),
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16)),
                             onPressed: () => _open(),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text(p.kind == 'case' ? 'OPEN $qty CASE${qty == 1 ? '' : 'S'}  ' : p.kind == 'crate' ? 'OPEN $qty CRATE${qty == 1 ? '' : 'S'}  ' : p.spin ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
-                              CoinAmount(p.spin && qty == 5 ? p.price * 3 : p.price * qty, size: 14, color: Colors.white),
+                              Text(p.kind == 'jackpot' ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.kind == 'case' ? 'OPEN $qty CASE${qty == 1 ? '' : 'S'}  ' : p.kind == 'crate' ? 'OPEN $qty CRATE${qty == 1 ? '' : 'S'}  ' : p.spin ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
+                              CoinAmount((p.spin || p.kind == 'jackpot') && qty == 5 ? p.price * 3 : p.price * qty, size: 14, color: Colors.white),
                             ]),
                           ),
                           OutlinedButton.icon(
@@ -817,7 +819,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
               padding: pagePad(context, top: 16, bottom: 10),
               sliver: SliverList.list(children: [
                 Row(children: [
-                  Expanded(child: Text(p.kind == 'case' ? 'CASE CONTENTS' : p.kind == 'crate' ? 'CRATE CONTENTS' : p.spin ? 'SPIN CONTENTS' : p.single ? 'SINGLE PULL CONTENTS' : 'PACK CONTENTS', style: VText.d(20, weight: FontWeight.w900))),
+                  Expanded(child: Text(p.kind == 'jackpot' ? 'JACKPOT CONTENTS' : p.kind == 'case' ? 'CASE CONTENTS' : p.kind == 'crate' ? 'CRATE CONTENTS' : p.spin ? 'SPIN CONTENTS' : p.single ? 'SINGLE PULL CONTENTS' : 'PACK CONTENTS', style: VText.d(20, weight: FontWeight.w900))),
                   Text('${p.cards.length} cards${p.single ? '' : ' · 10 per pack'}', style: VText.m(10)),
                 ]),
                 const SizedBox(height: 4),

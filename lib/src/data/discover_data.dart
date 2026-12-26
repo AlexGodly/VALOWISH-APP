@@ -52,7 +52,8 @@ class Callout {
   final String region, area;
   /// Position on the minimap, 0–1 from the top-left corner.
   final double x, y;
-  String get label => area.isEmpty || area == 'Mid' && region.startsWith('Mid') ? region : '$areaLabel $region';
+  // "A Site", "B Main", "Mid Courtyard", "Defender Side Spawn".
+  String get label => area.isEmpty || region.startsWith(area) ? region : region == 'Site' ? areaLabel : '$area $region';
   String get areaLabel => switch (area) {
         'A' => 'A Site',
         'B' => 'B Site',
@@ -234,7 +235,8 @@ class DiscoverData extends ChangeNotifier {
 
   Future<void> ensureMaps() async {
     if (maps.isNotEmpty || !_loading.add('maps')) return;
-    final data = await _cached('maps_v3', 'maps', (d) => [
+    // 19.1.1: fresh map data, so callouts sit on the right spots.
+    final data = await _cached('maps_v4', 'maps', (d) => [
           for (final x in d.whereType<Map>())
               () {
                 final xm = _d(x['xMultiplier']), ym = _d(x['yMultiplier']), xs = _d(x['xScalarToAdd']), ys = _d(x['yScalarToAdd']);
