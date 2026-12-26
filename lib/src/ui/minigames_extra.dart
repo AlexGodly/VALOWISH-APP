@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/discover_data.dart';
+import '../data/multiplayer.dart' show mpRng;
 import '../data/json_util.dart';
 import '../data/minigames.dart';
 import '../engine/engine.dart' show fmt, uid;
@@ -347,7 +348,7 @@ class _QuizShowState extends State<QuizShow> {
   int hints = 1;
   bool done = false, right = false, typos = true, excludeSeen = true, showImage = false;
   final c = TextEditingController();
-  final r = math.Random();
+  final r = mpRng();
 
   @override
   void dispose() {
@@ -499,7 +500,7 @@ class _SkinPickerState extends State<SkinPicker> {
   List<Item> reel = [];
   Item? result;
   final scroll = ScrollController();
-  final r = math.Random();
+  final r = mpRng();
 
   @override
   void dispose() {

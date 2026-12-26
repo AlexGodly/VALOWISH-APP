@@ -13,6 +13,7 @@ import 'card_shop.dart' show CoinAmount, pagePad, gridCols;
 import 'gambling_more.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'theme.dart';
+import '../data/multiplayer.dart' show Mp;
 import 'unique_colors.dart';
 import 'widgets.dart';
 import 'wishcoin.dart';
@@ -23,6 +24,15 @@ final _rng = math.Random();
 bool takeBet(BuildContext context, int bet, String game) {
   final book = CardBook(AppScope.of(context).data);
   if (bet <= 0) return false;
+  // 23.0: tournament chips in a multiplayer room.
+  if (Mp.instance.tournament) {
+    if (!Mp.instance.takeChips(bet)) {
+      toast(context, 'You need ${fmt(bet - Mp.instance.chips)} more tournament chips for that bet.');
+      return false;
+    }
+    sfxPlay('chip', volume: 0.6);
+    return true;
+  }
   if (book.coins < bet) {
     toast(context, 'You need ${fmt(bet - book.coins)} more WishCoins for that bet.');
     return false;
@@ -34,7 +44,9 @@ bool takeBet(BuildContext context, int bet, String game) {
 
 /// Pays a win (0 does nothing) and plays the win or lose sound.
 void settle(BuildContext context, int bet, int paid, String game) {
-  if (paid > 0) {
+  if (Mp.instance.tournament) {
+    Mp.instance.addChips(paid);
+  } else if (paid > 0) {
     CardBook(AppScope.of(context).data).stats.earn(paid, 'Won at $game', boost: false);
   }
   if (paid > bet) {
@@ -155,14 +167,21 @@ class GambleTable extends StatelessWidget {
   final Widget child;
   final Widget? bottom;
   @override
-  Widget build(BuildContext context) => Live(builder: (context, s) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => Live(builder: (context, s) {
         final book = CardBook(s.data);
         return Scaffold(
           backgroundColor: const Color(0xFF07090D),
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             title: Text(title.toUpperCase()),
-            actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17)))],
+            actions: [
+              if (Mp.instance.tournament) ...[
+                Center(child: Text('${Mp.instance.secondsLeft ~/ 60}:${(Mp.instance.secondsLeft % 60).toString().padLeft(2, '0')}  ', style: VText.d(18, weight: FontWeight.w900, color: Mp.instance.secondsLeft <= 20 ? VColors.red : Colors.white))),
+                Center(child: Text('${fmt(Mp.instance.chips)} chips', style: VText.d(17, weight: FontWeight.w900, color: VColors.gold))),
+                TextButton(onPressed: () => Mp.instance.submit(Mp.instance.chips, final_: true), child: const Text('FINISH')),
+              ] else
+                Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17))),
+            ],
           ),
           extendBodyBehindAppBar: false,
           body: Container(
@@ -176,7 +195,7 @@ class GambleTable extends StatelessWidget {
             ),
           ),
         );
-      });
+      }));
 }
 
 /// Pick a bet: quick chips, half and double, and max.
@@ -188,7 +207,7 @@ class BetPicker extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) {
-    final coins = CardBook(AppScope.of(context).data).coins;
+    final coins = Mp.instance.tournament ? Mp.instance.chips : CardBook(AppScope.of(context).data).coins;
     void set(int v) {
       if (!enabled) return;
       sfxPlay('chip', volume: 0.4);
