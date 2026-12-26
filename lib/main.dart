@@ -20,6 +20,7 @@ import 'src/platform/desktop_tray.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'src/data/app_data.dart';
+import 'src/data/card_book.dart' show CardBook;
 import 'src/data/bundle_book.dart';
 import 'src/data/queues.dart';
 import 'src/data/riot_live.dart';
@@ -155,6 +156,10 @@ Future<void> main() async {
       if (seenCounts[a.puuid] == l.length) continue;
       seenCounts[a.puuid] = l.length;
       data.importRiotPurchases(a.puuid, l, (id) => catalog.item(id).name);
+      // 18.0.2: purchases in the game pay WishCoins.
+      try {
+        CardBook(data).payGamePurchases(l);
+      } catch (_) {}
     }
   }
   riot.addListener(importSeen);

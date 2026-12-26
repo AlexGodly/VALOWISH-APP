@@ -13,6 +13,7 @@ import '../config.dart' show kWebsiteUrl;
 import '../data/card_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
+import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
 import '../data/perf.dart';
 import '../data/tcg_book.dart';
@@ -533,9 +534,9 @@ Future<Map<String, int>> marketValues(Iterable<String> ids) async {
 
 // ---------------------------------------------------------------- widgets
 
-Widget _grid(BuildContext context, List<Widget> children, {double ratio = 0.62, int even = 0}) {
+Widget _grid(BuildContext context, List<Widget> children, {double ratio = 0.62, int even = 0, double card = 190}) {
   return GridView.count(
-    crossAxisCount: even > 0 ? evenCols(context, 190, even) : gridCols(context, 190),
+    crossAxisCount: even > 0 ? evenCols(context, card, even) : gridCols(context, card, min: card < 150 ? 3 : 2),
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
     crossAxisSpacing: 10,
@@ -968,6 +969,21 @@ class _MarketTabState extends State<MarketTab> {
     _loadMine(s);
   }
 
+  /// 18.0.2: how big market cards are (Small, Medium, Large), remembered.
+  double get _card => switch (StorePrefs.instance.get<String>('market.size')) { 's' => 135.0, 'l' => 260.0, _ => 190.0 };
+
+  Widget _sizeMenu() => PopupMenuButton<String>(
+        tooltip: 'Card size',
+        icon: const Icon(Icons.photo_size_select_large),
+        initialValue: StorePrefs.instance.get<String>('market.size'),
+        onSelected: (v) => setState(() => StorePrefs.instance.put('market.size', v)),
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 's', child: Text('Small cards')),
+          PopupMenuItem(value: 'm', child: Text('Medium cards')),
+          PopupMenuItem(value: 'l', child: Text('Large cards')),
+        ],
+      );
+
   int get _filterCount => kinds.length + (price.start > 0 || price.end < 1000000 ? 1 : 0);
 
   Future<void> _filters(CardBook book) async {
@@ -1035,9 +1051,11 @@ class _MarketTabState extends State<MarketTab> {
           ),
           const SizedBox(width: 6),
           Badge(
+            backgroundColor: Colors.white,
+            textColor: VColors.red,
             isLabelVisible: _filterCount > 0,
             label: Text('$_filterCount'),
-            child: IconButton.filledTonal(tooltip: 'Filters', onPressed: () => _filters(book), icon: const Icon(Icons.tune)),
+            child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: VColors.red, foregroundColor: Colors.white), tooltip: 'Filters', onPressed: () => _filters(book), icon: const Icon(Icons.tune)),
           ),
           const SizedBox(width: 2),
           PopupMenuButton<String>(
@@ -1057,6 +1075,7 @@ class _MarketTabState extends State<MarketTab> {
               PopupMenuItem(value: 'name', child: Text('Name')),
             ],
           ),
+          _sizeMenu(),
         ]),
         if (_filterCount > 0 || sort != 'new') ...[
           const SizedBox(height: 6),
@@ -1092,7 +1111,7 @@ class _MarketTabState extends State<MarketTab> {
         else if (r.isEmpty)
           Muted(ctl.text.trim().isEmpty && _filterCount == 0 ? 'Nobody else is selling right now.' : 'No one is selling that right now.')
         else
-          _grid(context, [for (final l in r) listingCard(context, s, l, _changed)]),
+          _grid(context, [for (final l in r) listingCard(context, s, l, _changed)], card: _card),
       ];
 
   List<Widget> _mineView(BuildContext context, AppScope s) {
@@ -1124,6 +1143,7 @@ class _MarketTabState extends State<MarketTab> {
             PopupMenuItem(value: 'name', child: Text('Name')),
           ],
         ),
+        _sizeMenu(),
       ]),
       Align(alignment: Alignment.centerLeft, child: FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed))),
       const SizedBox(height: 10),
@@ -1132,7 +1152,7 @@ class _MarketTabState extends State<MarketTab> {
       else if (l.isEmpty)
         const Muted('You\'re not selling anything. Tap Sell cards to put cards on the market at your own prices.')
       else
-        _grid(context, [for (final x in l) listingCard(context, s, x, _changed, showSeller: false)]),
+        _grid(context, [for (final x in l) listingCard(context, s, x, _changed, showSeller: false)], card: _card),
     ];
   }
 

@@ -28,6 +28,7 @@ import 'skin_page.dart';
 import 'skin_sheets.dart';
 import 'battle_passes_page.dart' show PassInsights;
 import 'skin_lines.dart';
+import 'net_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'profile_screen.dart' show PurchasesView;
@@ -547,16 +548,92 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
         Builder(builder: (context) {
           final weapons = {for (final id in targets) s.catalog.item(id).weapon}.where((w) => w.isNotEmpty).toList()..sort();
           final eds = {for (final id in targets) s.catalog.item(id).edition}.where((e) => e.isNotEmpty).toList();
+          // 18.0.2: the same weapon pictures and edition icons as Collection's filters.
+          final guns = [for (final x in s.catalog.weaponList) if (weapons.contains(x.name)) x];
+          final edInfo = [for (final ed in kEditions.values) if (eds.contains(ed.name)) ed];
+          Future<void> sheet() => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (c) => StatefulBuilder(builder: (c, set) {
+                  void both(VoidCallback f) {
+                    setState(f);
+                    set(() {});
+                  }
+
+                  final groups = <String, List<Weapon>>{};
+                  for (final x in guns) {
+                    groups.putIfAbsent(x.category, () => []).add(x);
+                  }
+                  return SafeArea(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.8),
+                      child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
+                        Row(children: [
+                          Expanded(child: Text('FILTER THE PLAN', style: VText.d(22, weight: FontWeight.w900))),
+                          TextButton(onPressed: () => both(() {
+                                wf = {};
+                                ef = {};
+                              }), child: const Text('RESET')),
+                          FilledButton(onPressed: () => Navigator.pop(c), child: const Text('DONE')),
+                        ]),
+                        if (guns.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          const Eyebrow('weapon'),
+                          for (final g in groups.entries) ...[
+                            Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(kCategoryNames[g.key] ?? g.key, style: VText.b(11, color: VColors.muted))),
+                            Wrap(spacing: 6, runSpacing: 6, children: [
+                              for (final x in g.value) WeaponPick(weapon: x, selected: wf.contains(x.name), onTap: () => both(() => wf.contains(x.name) ? wf.remove(x.name) : wf.add(x.name))),
+                            ]),
+                          ],
+                        ],
+                        if (edInfo.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          const Eyebrow('tier'),
+                          const SizedBox(height: 6),
+                          Wrap(spacing: 6, runSpacing: 6, children: [
+                            for (final ed in edInfo)
+                              FilterChip(
+                                avatar: webImage(ed.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: 14, color: Color(ed.color))),
+                                label: Text(ed.name),
+                                selected: ef.contains(ed.name),
+                                selectedColor: Color(ed.color).withValues(alpha: 0.25),
+                                onSelected: (v) => both(() => v ? ef.add(ed.name) : ef.remove(ed.name)),
+                              ),
+                          ]),
+                        ],
+                      ]),
+                    ),
+                  );
+                }),
+              );
+          final n = wf.length + ef.length;
           return Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              MultiPickButton(label: 'Weapons', icon: Icons.filter_list, options: weapons, selected: wf, onChanged: (v) => setState(() => wf = v)),
-              MultiPickButton(label: 'Editions', icon: Icons.diamond_outlined, options: eds, selected: ef, onChanged: (v) => setState(() => ef = v)),
-              if (wf.isNotEmpty || ef.isNotEmpty) TextButton(onPressed: () => setState(() {
-                wf = {};
-                ef = {};
-              }), child: const Text('CLEAR')),
-            ]),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, side: BorderSide(color: n > 0 ? VColors.red : VColors.line), foregroundColor: n > 0 ? VColors.red : VColors.text),
+                  onPressed: guns.isEmpty && edInfo.isEmpty ? null : sheet,
+                  icon: const Icon(Icons.tune, size: 16),
+                  label: Text(n == 0 ? 'FILTERS' : 'FILTERS · $n'),
+                ),
+                for (final x in guns.where((g) => wf.contains(g.name)))
+                  Padding(padding: const EdgeInsets.only(left: 6), child: InputChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: x.icon.isEmpty ? null : webImage(x.icon, width: 28, height: 14, fit: BoxFit.contain),
+                    label: Text(x.name),
+                    onDeleted: () => setState(() => wf.remove(x.name)),
+                  )),
+                for (final ed in edInfo.where((e) => ef.contains(e.name)))
+                  Padding(padding: const EdgeInsets.only(left: 6), child: InputChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: webImage(ed.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: 14, color: Color(ed.color))),
+                    label: Text(ed.name),
+                    onDeleted: () => setState(() => ef.remove(ed.name)),
+                  )),
+              ]),
+            ),
           );
         }),
         SwitchListTile(

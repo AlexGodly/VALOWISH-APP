@@ -630,7 +630,7 @@ class _GameTile extends StatelessWidget {
                   if (total > 0) Text('  ·  ${(right * 100 / total).round()}%', style: VText.b(11, color: VColors.muted)),
                 ],
                 const Spacer(),
-                Row(mainAxisSize: MainAxisSize.min, children: [WishCoin(size: 14, dim: left == 0), const SizedBox(width: 3), Text(left == 0 ? 'XP ONLY' : left > 99 ? 'NO CAP' : '$left LEFT', style: VText.m(8, color: left == 0 ? VColors.amber : VColors.gold))]),
+                if (left < 99) Row(mainAxisSize: MainAxisSize.min, children: [WishCoin(size: 14, dim: left == 0), const SizedBox(width: 3), Text(left == 0 ? 'XP ONLY' : '$left LEFT', style: VText.m(8, color: left == 0 ? VColors.amber : VColors.gold))]),
               ]),
             ]),
           ),

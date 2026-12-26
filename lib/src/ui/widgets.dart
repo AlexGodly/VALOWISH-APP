@@ -556,7 +556,10 @@ const String kLockerLockedMessage = 'Your Locker follows your Riot account. To c
 
 /// VALORANT-style tab bar: cut corners, red active tab (Live, matches, profiles).
 class CutTabs extends StatelessWidget {
-  const CutTabs({super.key, required this.tabs, required this.value, required this.onChanged, this.icons});
+  const CutTabs({super.key, required this.tabs, required this.value, required this.onChanged, this.icons, this.assets});
+
+  /// 18.0.2: a picture instead of an icon for some tabs (the VALOWISH logo).
+  final Map<String, String>? assets;
   final List<(String, String)> tabs;
 
   /// 18.0: icons instead of words (the name shows as a tooltip, and next to
@@ -582,13 +585,16 @@ class CutTabs extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: ShapeDecoration(color: value == t.$1 ? VColors.red : Colors.transparent, shape: cutShape(cut: 8)),
                     alignment: Alignment.center,
-                    child: icons?[t.$1] == null
+                    child: icons?[t.$1] == null && assets?[t.$1] == null
                         ? FittedBox(child: Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w800, spacing: 1)))
                         : Tooltip(
                             message: t.$2,
                             child: FittedBox(
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Icon(icons![t.$1], size: 20, color: value == t.$1 ? Colors.white : VColors.muted),
+                                if (assets?[t.$1] != null)
+                                  Opacity(opacity: value == t.$1 ? 1 : 0.7, child: Image.asset(assets![t.$1]!, width: 20, height: 20, filterQuality: FilterQuality.medium))
+                                else
+                                  Icon(icons![t.$1], size: 20, color: value == t.$1 ? Colors.white : VColors.muted),
                                 if (value == t.$1) ...[const SizedBox(width: 6), Text(t.$2.toUpperCase(), style: VText.d(14, weight: FontWeight.w800, spacing: 1))],
                               ]),
                             ),
