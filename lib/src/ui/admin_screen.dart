@@ -96,7 +96,7 @@ Future<void> redeemCode(BuildContext context) async {
     await showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.85),
-      builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges, luck: luck, pirate: pirate),
+      builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges, luck: luck, pirate: pirate, message: '${r['message'] ?? ''}'.trim()),
     );
   } catch (e) {
     if (context.mounted) toast(context, _err(e));
@@ -204,15 +204,18 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
 }
 
 class _RewardReveal extends StatelessWidget {
-  const _RewardReveal({required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges, this.luck = 0, this.pirate = 0});
+  const _RewardReveal({required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges, this.luck = 0, this.pirate = 0, this.message = ''});
   final String code;
+
+  /// 27.2.1: the message the admin wrote for whoever claims the code.
+  final String message;
   final int coinsN, xp, luck, pirate;
   final List<String> cards, pics, badges;
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     const gift = PackRarity('Gift', 0xFFFFC23D, 3);
-    final empty = coinsN == 0 && xp == 0 && luck == 0 && pirate == 0 && cards.isEmpty && pics.isEmpty && badges.isEmpty;
+    final empty = message.isEmpty && coinsN == 0 && xp == 0 && luck == 0 && pirate == 0 && cards.isEmpty && pics.isEmpty && badges.isEmpty;
     Widget row(Widget icon, String text) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 8), Text(text, style: VText.d(20, weight: FontWeight.w900))]),
@@ -239,6 +242,22 @@ class _RewardReveal extends StatelessWidget {
               const SizedBox(height: 6),
               Text('CODE REDEEMED', style: VText.d(30, weight: FontWeight.w900, spacing: 2, color: VColors.gold)),
               Text(code, style: VText.m(11)),
+              if (message.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  decoration: ShapeDecoration(
+                    shape: cutShape(cut: 10, side: BorderSide(color: VColors.gold.withValues(alpha: 0.5))),
+                    color: VColors.gold.withValues(alpha: 0.08),
+                  ),
+                  child: Column(children: [
+                    const Icon(Icons.format_quote_rounded, color: VColors.gold, size: 22),
+                    const SizedBox(height: 4),
+                    Text(message, textAlign: TextAlign.center, style: VText.b(15, weight: FontWeight.w600)),
+                  ]),
+                ),
+              ],
               const SizedBox(height: 14),
               if (coinsN > 0) row(const WishCoin(size: 24), '+${fmt(coinsN)}'),
               if (xp > 0) row(const Icon(Icons.trending_up, color: VColors.green), '+${fmt(xp)} XP'),
@@ -786,6 +805,7 @@ String _rewardText(Map r) => [
       if (asList(r['cards']).isNotEmpty) '${asList(r['cards']).length} cards',
       if (asList(r['pictures']).isNotEmpty) '${asList(r['pictures']).length} pictures',
       if (asList(r['badges']).isNotEmpty) '${asList(r['badges']).length} badges',
+      if ('${r['message'] ?? ''}'.isNotEmpty) 'a message',
     ].join(', ');
 
 class _CodeEditor extends StatefulWidget {
@@ -804,6 +824,7 @@ class _CodeEditorState extends State<_CodeEditor> {
   late final pirateC = TextEditingController(text: '${r['pirate'] ?? ''}');
   late final uses = TextEditingController(text: '${widget.existing?['max_uses'] ?? 1}');
   late final note = TextEditingController(text: '${widget.existing?['note'] ?? ''}');
+  late final message = TextEditingController(text: '${r['message'] ?? ''}');
   late List<String> cards = [for (final x in asList(r['cards'])) '$x'];
   late List<String> pictures = [for (final x in asList(r['pictures'])) '$x'];
   late Set<String> badges = {for (final x in asList(r['badges'])) '$x'};
@@ -846,6 +867,7 @@ class _CodeEditorState extends State<_CodeEditor> {
             if (cards.isNotEmpty) 'cards': cards,
             if (pictures.isNotEmpty) 'pictures': pictures,
             if (badges.isNotEmpty) 'badges': badges.toList(),
+            if (message.text.trim().isNotEmpty) 'message': message.text.trim(),
           },
           'max_uses': anyone ? 0 : _n(uses).clamp(1, 1000000),
           'expires': expires?.toUtc().toIso8601String() ?? '',
@@ -948,6 +970,14 @@ class _CodeEditorState extends State<_CodeEditor> {
                 },
               ),
             ]),
+            const SizedBox(height: 10),
+            TextField(
+              controller: message,
+              maxLength: 300,
+              minLines: 2,
+              maxLines: 5,
+              decoration: const InputDecoration(labelText: 'Message for whoever claims it', hintText: 'Shown when the code is redeemed', prefixIcon: Icon(Icons.chat_bubble_outline)),
+            ),
             const SizedBox(height: 10),
             TextField(controller: note, decoration: const InputDecoration(labelText: 'Note (only admins see it)')),
           ]),
