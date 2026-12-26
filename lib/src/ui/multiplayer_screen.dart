@@ -15,6 +15,7 @@ import 'pack_rip.dart' show sfxPlay;
 import 'theme.dart';
 import 'unique_colors.dart';
 import 'widgets.dart';
+import 'wishcoin.dart' show WishCoin;
 
 const kMpFees = [0, 500, 1000, 5000, 25000];
 
@@ -89,6 +90,38 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
   final codeC = TextEditingController();
   String pick = 'mini:wordle', q = '';
   int fee = 1000, size = 4;
+
+  /// 27.2.1: type your own entry fee (up to 10,000,000 WishCoins).
+  Future<void> _customFee() async {
+    final c = TextEditingController(text: kMpFees.contains(fee) ? '' : '$fee');
+    final v = await showDialog<int>(
+      context: context,
+      builder: (d) {
+        void done() => Navigator.pop(d, int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')));
+        return AlertDialog(
+          title: const Text('CUSTOM ENTRY FEE'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(
+              controller: c,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              onSubmitted: (_) => done(),
+              decoration: const InputDecoration(labelText: 'WishCoins per player', prefixIcon: Padding(padding: EdgeInsets.all(12), child: WishCoin(size: 20))),
+            ),
+            const SizedBox(height: 8),
+            const Muted('0 makes it free. Up to 10,000,000. Everyone pays it when the match starts and the winner takes the pot.', size: 11),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('CANCEL')),
+            FilledButton(onPressed: done, child: const Text('SET FEE')),
+          ],
+        );
+      },
+    );
+    c.dispose();
+    if (v == null || !mounted) return;
+    setState(() => fee = v.clamp(0, 10000000));
+  }
 
   @override
   void dispose() {
@@ -175,6 +208,13 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final f in kMpFees) ChoiceChip(label: Text(f == 0 ? 'Free' : fmt(f)), selected: fee == f, onSelected: (_) => setState(() => fee = f)),
+                  // 27.2.1: any entry fee you like.
+                  ChoiceChip(
+                    avatar: const Icon(Icons.edit, size: 16),
+                    label: Text(kMpFees.contains(fee) ? 'Custom' : 'Custom: ${fmt(fee)}'),
+                    selected: !kMpFees.contains(fee),
+                    onSelected: (_) => _customFee(),
+                  ),
                 ]),
                 const SizedBox(height: 12),
                 Text('PLAYERS', style: VText.m(10)),
