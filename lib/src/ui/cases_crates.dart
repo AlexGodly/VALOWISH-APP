@@ -235,7 +235,7 @@ class BoxesTab extends StatelessWidget {
                   Text(
                     isCase
                         ? '10 weapon-skin cases this month and 6 just for you every week, 50 skins in each. Open one and watch the reel land: the top skins are very rare.'
-                        : '10 supply crates this month and 6 just for you every week, 50 items in each. Open 1 or 10 and flip what\\'s inside: the top items are very rare.',
+                        : '10 supply crates this month and 6 just for you every week, 50 items in each. Open 1 or 10 and flip what\'s inside: the top items are very rare.',
                     style: VText.b(12, color: VColors.muted),
                   ),
                 ])),
@@ -253,7 +253,7 @@ class BoxesTab extends StatelessWidget {
             if (mine.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())) else grid(mine),
             const SizedBox(height: 20),
             Row(children: [
-              Expanded(child: Text('THIS MONTH\\'S ${isCase ? 'CASES' : 'CRATES'}', style: VText.d(18, weight: FontWeight.w900))),
+              Expanded(child: Text('THIS MONTH\'S ${isCase ? 'CASES' : 'CRATES'}', style: VText.d(18, weight: FontWeight.w900))),
               Text('NEW IN ${mo.inDays}D ${mo.inHours % 24}H', style: VText.m(9, color: color)),
             ]),
             const SizedBox(height: 8),
