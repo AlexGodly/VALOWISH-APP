@@ -353,7 +353,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: free || book.extraSpins > 0 ? VColors.green : accent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 18), shape: cutShape(cut: 10)),
+                  style: FilledButton.styleFrom(backgroundColor: free || book.extraSpins > 0 ? VColors.green : accent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 18), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10)))),
                   onPressed: busy ? null : _spin,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Text(free ? 'FREE DAILY SPIN' : book.extraSpins > 0 ? 'USE A FREE SPIN (${book.extraSpins} LEFT)' : 'SPIN  ', style: VText.d(18, weight: FontWeight.w900, color: Colors.black)),
