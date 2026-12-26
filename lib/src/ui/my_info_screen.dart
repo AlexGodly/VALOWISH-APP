@@ -15,7 +15,7 @@ import '../data/game_content.dart' show RankTier;
 import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
-import 'profile_picture.dart' show myPicture;
+import 'profile_picture.dart' show myPicture, pictureArt;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -234,8 +234,8 @@ class _ProfileCard extends StatelessWidget {
     // peak rank sit in their own section right under it.
     final vw = s.cloud.user != null && s.cloud.username.isNotEmpty;
     final pic = vw ? myPicture(s) : '';
-    final picUrl = pic.isEmpty ? c.smallArt : 'https://media.valorant-api.com/playercards/$pic/smallart.png';
-    final banner = pic.isEmpty ? c.wideArt : 'https://media.valorant-api.com/playercards/$pic/wideart.png';
+    final picUrl = pic.isEmpty ? c.smallArt : pic.contains(':') ? pictureArt(s, pic) : 'https://media.valorant-api.com/playercards/$pic/smallart.png';
+    final banner = pic.isEmpty ? c.wideArt : pic.contains(':') ? pictureArt(s, pic) : 'https://media.valorant-api.com/playercards/$pic/wideart.png';
     return ClipPath(
       clipper: ShapeBorderClipper(shape: cutShape(cut: 16)),
       child: Container(

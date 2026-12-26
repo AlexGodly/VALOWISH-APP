@@ -19,7 +19,7 @@ import 'net_image.dart';
 import 'share_profile_screen.dart' show openShareProfile;
 import 'profiles.dart' show RiotNeeded;
 import 'find_player.dart' show FindPlayerScreen;
-import 'profile_picture.dart' show MyPictureCard;
+import 'profile_picture.dart' show MyPictureCard, pictureArt;
 import 'cosmetics.dart' show TagChip;
 import 'profile_screen.dart' show kMonthShort;
 import '../data/vw_friends.dart';
@@ -246,7 +246,8 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
   Widget _userRow(AppScope s, Map info, String kind) {
     final u = '${info['username'] ?? ''}';
     final pfp = '${info['pfp'] ?? info['card'] ?? ''}'.toLowerCase();
-    final card = pfp.isEmpty ? null : s.catalog.item('playercards:$pfp');
+    final card = pfp.isEmpty || pfp.contains(':') ? null : s.catalog.item('playercards:$pfp');
+    final art = pictureArt(s, pfp);
     final name = '${info['name'] ?? ''}';
     final since = DateTime.tryParse('${info['since'] ?? ''}');
     final working = busy.contains(u);
@@ -303,8 +304,8 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
                   SizedBox(
                     width: 50,
                     height: 50,
-                    child: card != null && card.known && card.small.isNotEmpty
-                        ? CutClip(cut: 6, child: webImage(card.small, fit: BoxFit.cover))
+                    child: art.isNotEmpty
+                        ? CutClip(cut: 6, child: webImage(art, fit: BoxFit.cover))
                         : Container(color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: Colors.white))),
                   ),
                   const SizedBox(width: 10),

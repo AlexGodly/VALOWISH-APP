@@ -18,6 +18,7 @@ import 'card_shop.dart';
 import 'shared_profile_view.dart' show openProfileLink;
 import '../data/tcg_book.dart';
 import 'net_image.dart';
+import 'profile_picture.dart' show pictureArt;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
@@ -42,9 +43,7 @@ Future<Map?> loadCollector(String username) async {
 
 /// A user's picture: a player card id → its small art.
 Widget collectorPic(AppScope s, String pfp, {double size = 44, Color? border}) {
-  s.catalog.ensure('playercards');
-  final card = pfp.isEmpty ? null : cardItem(s.catalog, 'playercards:${pfp.toLowerCase()}');
-  final img = card == null ? '' : (card.small.isNotEmpty ? card.small : card.icon);
+  final img = pictureArt(s, pfp);
   return Container(
     width: size,
     height: size,
@@ -289,21 +288,102 @@ class _CollectorProfileState extends State<CollectorProfile> {
   }
 
   /// 18.0.1: the collector's chosen card behind their header.
-  Widget _withBackground(AppScope s, String bg, {required Widget child}) {
+
+
+  Widget _hero(BuildContext context, AppScope s, Map d, String bg, {required String uname, required int lvl, required bool isMe}) {
     final b = parseBg(bg);
-    if (b.id.isEmpty) return Panel(accent: VColors.gold, child: child);
-    final it = cardItem(s.catalog, b.id);
-    final url = bgArt(it);
-    return Panel(
-      accent: VColors.gold,
-      padding: EdgeInsets.zero,
+    final it = b.id.isEmpty ? null : cardItem(s.catalog, b.id);
+    final url = it == null ? '' : bgArt(it);
+    final narrow = MediaQuery.sizeOf(context).width < 560;
+    return Container(
+      height: narrow ? 210 : 250,
+      decoration: ShapeDecoration(
+        shape: cutShape(cut: 18, side: BorderSide(color: VColors.gold.withValues(alpha: 0.6), width: 1.4)),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2210), VColors.panel, Color(0xFF15110A)]),
+        shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.15), blurRadius: 30)],
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Stack(children: [
-        if (url.isNotEmpty) Positioned.fill(child: BgImage(item: it, url: url, bg: b)),
-        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [VColors.panel.withValues(alpha: 0.96), VColors.panel.withValues(alpha: 0.75), VColors.panel.withValues(alpha: 0.35)])))),
-        Padding(padding: const EdgeInsets.all(16), child: child),
+        if (url.isNotEmpty) Positioned.fill(child: BgImage(item: it!, url: url, bg: b)),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.05), Colors.black.withValues(alpha: 0.35), VColors.panel.withValues(alpha: 0.97)], stops: const [0, 0.45, 1]),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 18,
+          right: 18,
+          bottom: 16,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Container(
+              decoration: BoxDecoration(boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.45), blurRadius: 18)]),
+              child: collectorPic(s, '${d['pfp'] ?? ''}', size: narrow ? 72 : 88, border: VColors.gold),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Flexible(child: Text('@$uname', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 26 : 32, weight: FontWeight.w900).copyWith(shadows: const [Shadow(color: Colors.black87, blurRadius: 8)]))),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [VColors.gold, Color(0xFF9C6B12)])),
+                    child: Text('LV $lvl', style: VText.b(11, weight: FontWeight.w900, color: Colors.black)),
+                  ),
+                ]),
+                Text(isMe ? 'YOUR COLLECTOR PROFILE' : 'COLLECTOR', style: VText.m(9, color: VColors.gold)),
+                if (asList(d['badges']).isNotEmpty || d['joined'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: d, compact: true)),
+              ]),
+            ),
+          ]),
+        ),
+        if (it != null && it.known)
+          Positioned(
+            right: 12,
+            top: 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(10)),
+              child: Text(it.name, style: VText.b(10, color: Colors.white70)),
+            ),
+          ),
       ]),
     );
   }
+
+  Widget _tile(String label, Widget value, IconData icon, Color c) => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: ShapeDecoration(
+          shape: cutShape(cut: 8, side: BorderSide(color: c.withValues(alpha: 0.35))),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.14), VColors.panel]),
+        ),
+        child: Row(children: [
+          Icon(icon, size: 20, color: c),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: VText.m(8)), FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: value)])),
+        ]),
+      );
+
+  Widget _compare(String label, int n, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: ShapeDecoration(color: c.withValues(alpha: 0.1), shape: cutShape(cut: 6, side: BorderSide(color: c.withValues(alpha: 0.4)))),
+        child: Row(children: [
+          Text(fmt(n), style: VText.d(20, weight: FontWeight.w900, color: c)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: VText.m(9))),
+        ]),
+      );
+
+  Widget _section(String title, Color c) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          Container(width: 4, height: 18, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: 8),
+          Text(title, style: VText.d(18, weight: FontWeight.w900)),
+        ]),
+      );
 
   Widget _profile(BuildContext context, AppScope s, Map d) {
     if (kind.startsWith('tcg:')) TcgBook.instance.ensure(kind.substring(4));
@@ -343,49 +423,52 @@ class _CollectorProfileState extends State<CollectorProfile> {
         padding: pagePad(context, top: 16, bottom: 16),
         sliver: SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _withBackground(s, isMe ? '${s.data.root['collectorBg'] ?? d['bg'] ?? ''}' : '${d['bg'] ?? ''}',
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  collectorPic(s, '${d['pfp'] ?? ''}', size: 64, border: VColors.gold),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('@$uname', style: VText.d(24, weight: FontWeight.w900)),
-                    if (asList(d['badges']).isNotEmpty || d['joined'] != null) VwBadgeRow(data: d, compact: true),
-                  ])),
-                ]),
-                const SizedBox(height: 12),
-                Wrap(spacing: 18, runSpacing: 10, children: [
-                  _stat('LEVEL', '$lvl'),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('WISHCOINS', style: VText.m(8)), CoinAmount((d['coins'] as num?)?.toInt() ?? 0, size: 18)]),
-                  _stat('CARDS', fmt(cards.length)),
-                  _stat('COLLECTION WORTH', fmt(value)),
-                  _stat('PACKS OPENED', '${d['packs'] ?? 0}'),
-                  _stat('CHECK-IN STREAK', '${asMap(d['checkIn'])['n'] ?? 0} days'),
-                ]),
-                const SizedBox(height: 8),
-                if (!isMe) Text('You both have $both card${both == 1 ? '' : 's'} · they have $theyOnly you don\'t', style: VText.b(12, color: VColors.muted)),
-                const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  OutlinedButton.icon(onPressed: () => openProfileLink(context, uname), icon: const Icon(Icons.person_outline, size: 18), label: const Text('VALOWISH PROFILE')),
-                  OutlinedButton.icon(onPressed: () => shareCollector(context, uname), icon: const Icon(Icons.share_outlined, size: 18), label: const Text('SHARE')),
-                  if (isMe)
-                    FilledButton.icon(
-                      onPressed: () async {
-                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundPicker()));
-                        if (mounted) setState(() {});
-                      },
-                      icon: const Icon(Icons.wallpaper, size: 18),
-                      label: const Text('BACKGROUND'),
-                    ),
-                  if (!isMe && marketReady(s))
-                    FilledButton.icon(onPressed: () => openTradeOffer(context, uname, cards), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
-                  if (!isMe && marketReady(s))
-                    OutlinedButton.icon(onPressed: () => openGift(context, uname), icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
-                ]),
+            // 24.0.1: a clean, premium header: the background full-bleed, the
+            // picture and name on it, then stat tiles and the actions.
+            _hero(context, s, d, isMe ? '${s.data.root['collectorBg'] ?? d['bg'] ?? ''}' : '${d['bg'] ?? ''}', uname: uname, lvl: lvl, isMe: isMe),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, c) {
+              final tiles = <Widget>[
+                _tile('LEVEL', Text('$lvl', style: VText.d(22, weight: FontWeight.w900)), Icons.military_tech, VColors.gold),
+                _tile('WISHCOINS', CoinAmount((d['coins'] as num?)?.toInt() ?? 0, size: 18), Icons.toll, VColors.amber),
+                _tile('CARDS', Text(fmt(cards.length), style: VText.d(22, weight: FontWeight.w900)), Icons.style, VColors.red),
+                _tile('WORTH', Text(fmt(value), style: VText.d(22, weight: FontWeight.w900)), Icons.diamond_outlined, const Color(0xFF4FB8E8)),
+                _tile('PACKS', Text('${d['packs'] ?? 0}', style: VText.d(22, weight: FontWeight.w900)), Icons.inventory_2_outlined, VColors.violet),
+                _tile('STREAK', Text('${asMap(d['checkIn'])['n'] ?? 0}d', style: VText.d(22, weight: FontWeight.w900)), Icons.local_fire_department, VColors.green),
+              ];
+              final per = c.maxWidth >= 900 ? 6 : c.maxWidth >= 520 ? 3 : 2;
+              final w = (c.maxWidth - (per - 1) * 8) / per;
+              return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+            }),
+            if (!isMe) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: _compare('YOU BOTH HAVE', both, VColors.green)),
+                const SizedBox(width: 8),
+                Expanded(child: _compare('ONLY THEY HAVE', theyOnly, VColors.red)),
               ]),
-            ),
-            const SizedBox(height: 14),
-            Text(isMe ? 'YOUR CARDS ON THE MARKET' : 'ON THE MARKET', style: VText.m(10)),
+            ],
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (isMe)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black),
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundPicker()));
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.wallpaper, size: 18),
+                  label: const Text('BACKGROUND'),
+                ),
+              if (!isMe && marketReady(s))
+                FilledButton.icon(onPressed: () => openTradeOffer(context, uname, cards), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
+              if (!isMe && marketReady(s))
+                OutlinedButton.icon(onPressed: () => openGift(context, uname), icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
+              OutlinedButton.icon(onPressed: () => openProfileLink(context, uname), icon: const Icon(Icons.person_outline, size: 18), label: const Text('VALOWISH PROFILE')),
+              OutlinedButton.icon(onPressed: () => shareCollector(context, uname), icon: const Icon(Icons.share_outlined, size: 18), label: const Text('SHARE')),
+            ]),
+            const SizedBox(height: 18),
+            _section(isMe ? 'YOUR CARDS ON THE MARKET' : 'ON THE MARKET', VColors.gold),
             const SizedBox(height: 6),
             if (l == null)
               const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator())
@@ -409,7 +492,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
               ),
             if (recent.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Text('LATEST CARDS', style: VText.m(10)),
+              _section('LATEST CARDS', VColors.red),
               const SizedBox(height: 6),
               SizedBox(
                 height: 170,
@@ -425,7 +508,9 @@ class _CollectorProfileState extends State<CollectorProfile> {
                 ]),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
+            _section('COLLECTION', const Color(0xFF4FB8E8)),
+            const SizedBox(height: 6),
             SizedBox(
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -500,7 +585,6 @@ class _CollectorProfileState extends State<CollectorProfile> {
     ]);
   }
 
-  Widget _stat(String k, String v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(k, style: VText.m(8)), Text(v, style: VText.d(18, weight: FontWeight.w900))]);
 
 }
 
@@ -732,7 +816,11 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
     final h = w * 0.42;
     return Scaffold(
       appBar: AppBar(title: const Text('CROP & MOVE'), actions: [
-        TextButton(onPressed: () => setState(() => (x, y, z) = (0, 0, 1)), child: const Text('RESET')),
+        TextButton(onPressed: () => setState(() {
+          x = 0;
+          y = 0;
+          z = 1;
+        }), child: const Text('RESET')),
         TextButton(
           onPressed: () {
             s.data.root['collectorBg'] = encodeBg(id, x, y, z);
