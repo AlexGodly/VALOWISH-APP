@@ -6,3 +6,7 @@
 - Card backs are drawn cleanly, with no rays spilling out around them.
 - On the Packs and Singles pages, the cards behind each pack fan out on both sides.
 - Player titles aren't in Packs or Singles any more.
+
+## Profiles
+- The VALOWISH tab on Riot profiles uses the same VALOWISH logo as the Social tab: white when selected, grey otherwise.
+- Collector profile on Riot profiles is now a small icon button.
