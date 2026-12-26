@@ -1539,8 +1539,13 @@ class _CardCollectionState extends State<CardCollection> {
         return [for (final x in kindItems(s, k)) CardRef.item(x)];
       }
 
-      final all = kind == 'all' ? (_allRefs ??= [for (final k in kinds) ...refsOf(k.$1)]) : refsOf(kind);
-      final weapons = kind == 'skins' ? ({for (final x in all) x.it!.weapon}.toList()..sort()) : <String>[];
+      // 17.0: 'val' = every VALORANT kind together (skins, buddies, cards…).
+      final all = kind == 'all'
+          ? (_allRefs ??= [for (final k in kinds) ...refsOf(k.$1)])
+          : kind == 'val'
+              ? [for (final k in kinds.where((k) => !k.$1.startsWith('tcg:'))) ...refsOf(k.$1)]
+              : refsOf(kind);
+      final weapons = kind == 'skins' || kind == 'val' ? ({for (final x in all) if (x.it != null && x.it!.kind == 'skins') x.it!.weapon}.toList()..sort()) : <String>[];
       final memoKey = '$kind|$show|$q|$weapon|$edition|$setF|$rarityF|$sort|${have.length}|${book.duplicates}|${all.length}';
       if (memoKey != _memoKey) {
         final ql = q.toLowerCase();
@@ -1583,7 +1588,7 @@ class _CardCollectionState extends State<CardCollection> {
         _memoRefs = [for (final e in keyed) e.$1];
       }
       final l = _memoRefs;
-      final got = kind == 'all' ? 0 : (_perKind[kind]?.$2 ?? 0);
+      final got = kind == 'all' ? 0 : kind == 'val' ? kinds.where((k) => !k.$1.startsWith('tcg:')).fold<int>(0, (a, k) => a + (_perKind[k.$1]?.$2 ?? 0)) : (_perKind[kind]?.$2 ?? 0);
       var totalAll = 0, gotAll = 0;
       for (final v in _perKind.values) {
         totalAll += v.$1;
@@ -1630,10 +1635,11 @@ class _CardCollectionState extends State<CardCollection> {
         SizedBox(
           height: 66,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final k in [('all', 'All cards'), ...kinds])
+            for (final k in [('all', 'All cards'), if (kinds.any((k) => k.$1.startsWith('tcg:'))) ('val', 'All VALORANT'), ...kinds])
               Builder(builder: (context) {
-                final total = k.$1 == 'all' ? totalAll : (_perKind[k.$1]?.$1 ?? 0);
-                final n = k.$1 == 'all' ? gotAll : (_perKind[k.$1]?.$2 ?? 0);
+                final valKinds = kinds.where((k) => !k.$1.startsWith('tcg:'));
+                final total = k.$1 == 'all' ? totalAll : k.$1 == 'val' ? valKinds.fold<int>(0, (a, x) => a + (_perKind[x.$1]?.$1 ?? 0)) : (_perKind[k.$1]?.$1 ?? 0);
+                final n = k.$1 == 'all' ? gotAll : k.$1 == 'val' ? valKinds.fold<int>(0, (a, x) => a + (_perKind[x.$1]?.$2 ?? 0)) : (_perKind[k.$1]?.$2 ?? 0);
                 final on = kind == k.$1;
                 final gc = k.$1.startsWith('tcg:') ? Color(tcgGame(k.$1.substring(4))?.color ?? 0xFF888888) : VColors.red;
                 return Padding(
@@ -1687,7 +1693,7 @@ class _CardCollectionState extends State<CardCollection> {
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final (k, lbl) in const [('all', 'All'), ('collected', 'Collected'), ('missing', 'Missing'), ('duplicates', 'Duplicates')])
             ChoiceChip(label: Text(lbl), selected: show == k, onSelected: (_) => setState(() => show = k)),
-          if (kind == 'skins')
+          if (kind == 'skins' || kind == 'val')
             PopupMenuButton<String>(
               onSelected: (v) => setState(() => weapon = v),
               itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All weapons')), for (final x in weapons) PopupMenuItem(value: x, child: Text(x))],
@@ -1705,7 +1711,7 @@ class _CardCollectionState extends State<CardCollection> {
               itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All rarities')), for (final x in game.rarityNames.where((x) => x.isNotEmpty)) PopupMenuItem(value: x, child: Text(x))],
               child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(rarityF.isEmpty ? 'Rarity' : rarityF)),
             ),
-          if (kind == 'skins')
+          if (kind == 'skins' || kind == 'val')
             PopupMenuButton<String>(
               onSelected: (v) => setState(() => edition = v),
               itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All editions')), for (final x in kPackOdds.keys) PopupMenuItem(value: x, child: Text(x))],
@@ -1713,7 +1719,7 @@ class _CardCollectionState extends State<CardCollection> {
             ),
         ]),
         const SizedBox(height: 6),
-        Text('${kind == 'all' ? 'All cards' : kinds.firstWhere((k) => k.$1 == kind).$2}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
+        Text('${kind == 'all' ? 'All cards' : kind == 'val' ? 'All VALORANT' : kinds.firstWhere((k) => k.$1 == kind).$2}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
         const SizedBox(height: 8),
       ]);
       final grid = CustomScrollView(slivers: [

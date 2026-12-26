@@ -188,7 +188,7 @@ class CollectorProfile extends StatefulWidget {
 class _CollectorProfileState extends State<CollectorProfile> {
   Map? data;
   bool loaded = false;
-  String kind = 'all';
+  String kind = 'all', show = 'all', weapon = '', edition = '';
   List<Map<String, dynamic>>? listings;
 
   // Worked out once per load (and again only when a card game finishes
@@ -251,6 +251,8 @@ class _CollectorProfileState extends State<CollectorProfile> {
           final tcg = id.startsWith('tcg:');
           if (k == 'all') {
             if (tcg && !TcgBook.instance.loaded(tcgGameOf(id))) continue;
+          } else if (k == 'val') {
+            if (tcg) continue;
           } else if (k.startsWith('tcg:') ? !id.startsWith('$k:') : (tcg || id.split(':').first != k)) {
             continue;
           }
@@ -290,7 +292,18 @@ class _CollectorProfileState extends State<CollectorProfile> {
     final lvl = MiniStats.levelFor(xp);
     final mine = CardBook(s.data).cards;
     final cols = gridCols(context, 165, min: 3);
-    final ofKind = _items(s, kind);
+    // 17.0: filters on top of the kind: what they have that you don't (or
+    // the other way round), weapon and edition for skins.
+    final mineAll = CardBook(s.data).cards;
+    final ofKind = _items(s, kind).where((it) {
+      if (show == 'theyonly' && mineAll.containsKey(it.id)) return false;
+      if (show == 'both' && !mineAll.containsKey(it.id)) return false;
+      if (show == 'dupes' && (cards[it.id] ?? 0) < 2) return false;
+      if (weapon.isNotEmpty && it.weapon != weapon) return false;
+      if (edition.isNotEmpty && it.edition != edition) return false;
+      return true;
+    }).toList();
+    final weapons = kind == 'skins' || kind == 'val' ? ({for (final it in _items(s, kind)) if (it.kind == 'skins' && it.weapon.isNotEmpty) it.weapon}.toList()..sort()) : const <String>[];
     final games = asMap(d['games']);
     final best = [for (final e in games.entries) (e.key, (asMap(e.value)['best'] as num?)?.toInt() ?? 0)]..sort((a, b) => b.$2.compareTo(a.$2));
     final recent = [for (final x in asList(d['recent'])) '$x'].where(cards.containsKey).take(8).toList();
@@ -389,17 +402,38 @@ class _CollectorProfileState extends State<CollectorProfile> {
             SizedBox(
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final k in [('all', 'All cards'), ...kCardKinds, for (final g in cardGames) ('tcg:$g', tcgGame(g)!.name)])
+                for (final k in [('all', 'All cards'), if (cardGames.isNotEmpty) ('val', 'All VALORANT'), ...kCardKinds, for (final g in cardGames) ('tcg:$g', tcgGame(g)!.name)])
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
-                      label: Text('${k.$2} ${k.$1 == 'all' ? cards.length : _kindCount[k.$1] ?? 0}'),
+                      label: Text('${k.$2} ${k.$1 == 'all' ? cards.length : k.$1 == 'val' ? kCardKinds.fold<int>(0, (a, x) => a + (_kindCount[x.$1] ?? 0)) : _kindCount[k.$1] ?? 0}'),
                       selected: kind == k.$1,
-                      onSelected: (_) => setState(() => kind = k.$1),
+                      onSelected: (_) => setState(() {
+                        kind = k.$1;
+                        weapon = '';
+                        edition = '';
+                      }),
                     ),
                   ),
               ]),
             ),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final (k, lbl) in [('all', 'All'), if (!isMe) ('theyonly', 'You don\'t have'), if (!isMe) ('both', 'You both have'), ('dupes', 'Duplicates')])
+                ChoiceChip(label: Text(lbl), selected: show == k, onSelected: (_) => setState(() => show = k)),
+              if (weapons.isNotEmpty)
+                PopupMenuButton<String>(
+                  onSelected: (v) => setState(() => weapon = v),
+                  itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All weapons')), for (final x in weapons) PopupMenuItem(value: x, child: Text(x))],
+                  child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(weapon.isEmpty ? 'Weapon' : weapon)),
+                ),
+              if (kind == 'skins' || kind == 'val')
+                PopupMenuButton<String>(
+                  onSelected: (v) => setState(() => edition = v),
+                  itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All editions')), for (final x in kPackOdds.keys) PopupMenuItem(value: x, child: Text(x))],
+                  child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(edition.isEmpty ? 'Edition' : edition)),
+                ),
+            ]),
             const SizedBox(height: 8),
             if (kind == 'all' && notLoaded > 0) Muted('Cards from $notLoaded card game${notLoaded == 1 ? '' : 's'} show up once you open ${notLoaded == 1 ? 'its' : 'their'} tab.', size: 12),
             if (ofKind.isEmpty) const Muted('No cards of this kind yet.'),
