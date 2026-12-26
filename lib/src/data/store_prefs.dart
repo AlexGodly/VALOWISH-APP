@@ -7,6 +7,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+
+/// 21.0.2: the Overwolf add-on is paused ("currently in beta"): its settings
+/// are off and locked, and VALOWISH doesn't listen for it.
+bool get kAddonBeta => _addonBeta;
+const _addonBeta = true;
+
 class StorePrefs extends ChangeNotifier {
   StorePrefs._();
   static final StorePrefs instance = StorePrefs._();
@@ -128,7 +134,7 @@ class StorePrefs extends ChangeNotifier {
   final Map<String, Set<String>> _revealed = {};
 
   T get<T>(String key) => (_v[key] ?? defaults[key]) as T;
-  bool on(String key) => get<bool>(key);
+  bool on(String key) => (kAddonBeta && (key == 'addon.use' || key == 'addon.notice')) ? false : get<bool>(key);
 
   /// How cards open in one store ('daily', 'night', 'accessories', 'bundles').
   bool revealFor(String store) => revealMode(store) != 'off';

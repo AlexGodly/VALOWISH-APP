@@ -552,6 +552,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                             value: StorePrefs.instance.on('live.board'),
                             onChanged: (v) => StorePrefs.instance.put('live.board', v),
                           ),
+                          if (kAddonBeta) ...[
+                            const _BetaLocked(icon: Icons.extension_outlined, title: 'Use the Overwolf add-on'),
+                            const _BetaLocked(icon: Icons.campaign_outlined, title: 'Add-on notice on the board'),
+                            const Padding(padding: EdgeInsets.only(top: 6), child: Muted('The Overwolf add-on is currently in beta, so it\'s off for everyone for now. It will come back in a later update.', size: 11)),
+                          ] else ...[
                           InfoSwitch(
                             icon: Icons.extension_outlined,
                             title: 'Use the Overwolf add-on',
@@ -566,7 +571,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                             value: StorePrefs.instance.on('addon.notice'),
                             onChanged: (v) => StorePrefs.instance.put('addon.notice', v),
                           ),
-                          if (use) ...[
+                          ],
+                          if (use && !kAddonBeta) ...[
                             const Divider(height: 24),
                             Row(children: [
                               Icon(LiveBoard.instance.addonConnected ? Icons.check_circle : Icons.radio_button_unchecked,
@@ -1152,4 +1158,32 @@ String deviceWord(BuildContext context) {
   final mobile = !kIsWeb && (p == TargetPlatform.android || p == TargetPlatform.iOS);
   if (!mobile) return 'PC';
   return MediaQuery.sizeOf(context).shortestSide >= 600 ? 'Tablet' : 'Mobile';
+}
+
+/// 21.0.2: a locked setting while the add-on is in beta.
+class _BetaLocked extends StatelessWidget {
+  const _BetaLocked({required this.icon, required this.title});
+  final IconData icon;
+  final String title;
+  @override
+  Widget build(BuildContext context) => Opacity(
+        opacity: 0.6,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
+            Icon(icon, size: 20, color: VColors.muted),
+            const SizedBox(width: 12),
+            Expanded(child: Text(title, style: VText.b(14, weight: FontWeight.w700))),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: VColors.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10), border: Border.all(color: VColors.amber.withValues(alpha: 0.6))),
+              child: Text('CURRENTLY IN BETA', style: VText.b(9, weight: FontWeight.w900, color: VColors.amber)),
+            ),
+            const SizedBox(width: 10),
+            const Icon(Icons.lock, size: 18, color: VColors.muted),
+            const SizedBox(width: 6),
+            const Switch(value: false, onChanged: null),
+          ]),
+        ),
+      );
 }
