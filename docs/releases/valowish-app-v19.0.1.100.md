@@ -10,3 +10,6 @@
 ## Profiles
 - The VALOWISH tab on Riot profiles uses the same VALOWISH logo as the Social tab: white when selected, grey otherwise.
 - Collector profile on Riot profiles is now a small icon button.
+
+## All cards packs and singles
+- 4 extra All cards packs and 4 extra All cards singles every month, so 14 of each. They mix VALORANT cards with cards from two card games picked for the month.

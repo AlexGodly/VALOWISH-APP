@@ -89,7 +89,7 @@ class MonthlyPack {
   final int price;
   final (int, int, int) palette;
 
-  /// '' for VALORANT, otherwise the card game's id.
+  /// '' for VALORANT, 'all' for All cards, otherwise the card game's id.
   final String game;
 
   int get cardsPerOpen => single ? 1 : 10;
@@ -158,13 +158,27 @@ List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, Str
   }
 
   final n1 = deal(_first.length, 'n1'), n2 = deal(_second.length, 'n2'), cols = deal(_palettes.length, 'col');
-  for (var i = 0; i < 10; i++) {
+  // 10 regular plus 4 All cards ones that mix VALORANT with card games.
+  for (var i = 0; i < 14; i++) {
     final seed = stableHash('$m:${singles ? 's' : 'p'}:$i');
     final r = math.Random(seed);
     // Packs 9 and 10 (and singles 9 and 10) come from a card game.
     var game = '';
     var pool = val;
-    if (i >= 8) {
+    if (i >= 10) {
+      // All cards: VALORANT plus two card games picked for the month.
+      final g1 = kTcgGames[stableHash('$m:mix1:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
+      var g2 = kTcgGames[stableHash('$m:mix2:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
+      if (g2 == g1) g2 = kTcgGames[(kTcgGames.indexWhere((x) => x.id == g1) + 1) % kTcgGames.length].id;
+      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
+      if (a == null || b == null) {
+        TcgBook.instance.ensure(g1);
+        TcgBook.instance.ensure(g2);
+        continue;
+      }
+      game = 'all';
+      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+    } else if (i >= 8) {
       game = kTcgGames[stableHash('$m:game:${singles ? 's' : 'p'}:$i') % kTcgGames.length].id;
       final g = TcgBook.instance.games[game];
       if (g == null) {
