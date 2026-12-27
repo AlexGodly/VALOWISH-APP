@@ -1,5 +1,9 @@
 # VALOWISH 30.0.0.139
 
+## WishCoins
+- The WishCoin balance has its own section in the Minigames hub: one big glowing coin and a big, clear number that counts up and shrinks to fit for big balances, what you earned and spent today, what you've earned in all, and Shop and Earn more buttons. Tap it for your history.
+- Fixed the balance showing two WishCoin icons.
+
 ## Agents, Maps, Skins, Weapons and Ranks minigames
 - Every question game has a new look:
   - a header in the section's colour with your question, streak, lives or timer, right answers and combo, and a filling progress bar;

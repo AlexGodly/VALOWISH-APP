@@ -322,6 +322,13 @@ class MinigamesScreen extends StatelessWidget {
 
       // 29.0: the level showcase.
       final hero = MiniHero(st: st, book: book, plays: plays.toInt(), onCoins: () => showCoinLog(context, st));
+      // 30.0: the WishCoin balance in its own section.
+      final wallet = WalletCard(
+        st: st,
+        onHistory: () => showCoinLog(context, st),
+        onShop: () => _push(context, const CardShopScreen()),
+        onEarn: () => _push(context, const CardShopScreen(tab: 'earn')),
+      );
 
       final checkIn = ci.claimed
           ? const SizedBox.shrink()
@@ -425,6 +432,8 @@ class MinigamesScreen extends StatelessWidget {
 
       final body = ListView(padding: pagePad(context, top: 8), children: [
         hero,
+        const SizedBox(height: 12),
+        wallet,
         checkIn,
         const SizedBox(height: 12),
         // 17.0: big desktop windows put more cards on a row.
