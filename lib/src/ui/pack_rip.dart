@@ -17,7 +17,7 @@ import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols;
 import 'net_image.dart';
-import 'pack_fx.dart';
+import 'pack_glow.dart';
 import 'pack_sfx.dart';
 import 'reveal_card.dart' show RevealSfx;
 import 'theme.dart';
@@ -962,7 +962,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
     PackSfx.instance.preload(PackSfx.kPack);
     PackSfx.instance.preloadTicks();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) PackFx.precache(context);
     });
     _startPack();
   }
@@ -1035,8 +1034,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         _sfx.play('god-pack-rise', 0.7);
         // The crackling lightning while the card charges.
         _sfx.loop('god-mode-on', 0.8);
-        PackFx.restart(PackFx.charge);
-        PackFx.restart(PackFx.sparks);
         setState(() {
           charging = true;
           _fxKey++;
@@ -1068,8 +1065,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
       });
       if (_isLast) {
         // The burst: vortex and lightning flash, the hit, then the win sound.
-        PackFx.restart(PackFx.vortex);
-        PackFx.restart(PackFx.flash);
         setState(() {
           charging = false;
           burst = true;
@@ -1269,8 +1264,8 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                 ),
                 // The burst sits behind the card, so the card stays sharp on top.
                 if (burst) ...[
-                  Positioned.fill(child: FxImage(PackFx.flash, key: ValueKey('fl$_fxKey'), fit: BoxFit.cover, opacity: 0.7)),
-                  Positioned.fill(top: 84, bottom: 100, child: Center(child: SizedBox(width: cw * 2.4, height: cw * 2.4, child: FxImage(PackFx.vortex, key: ValueKey('vx$_fxKey'))))),
+                  // 27.3: a live-drawn storm (sharp, round, no box).
+                  Positioned.fill(top: 84, bottom: 100, child: Center(child: StormBurst(key: ValueKey('st$_fxKey'), size: cw * 3.2, color: _c(r.color)))),
                 ],
                 Positioned.fill(top: 84, bottom: 100, child: Center(child: _stageBody(s, pw, cw, it, r))),
                 // Bottom controls.
@@ -1307,33 +1302,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                   Positioned(right: 10, bottom: 14, child: IconButton.filledTonal(tooltip: 'Skip to the last card', onPressed: _skip, icon: const Icon(Icons.skip_next))),
                 if (stage == _Stage.done || widget.demo)
                   Positioned(left: 10, top: 10, child: IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back))),
-                if (charging && stage == _Stage.cards && _isLast && !flipped)
-                  Positioned.fill(
-                    top: 84,
-                    bottom: 100,
-                    child: Center(
-                      child: SizedBox(
-                        width: cw * 1.3,
-                        height: cw * 1.4 + 20,
-                        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-                          // Sparks around the card, then the energy on it (the
-                          // effect's card is cut to match ours, glow included).
-                          // 27.2.2: the sparks move with the card too.
-                          Transform.translate(offset: drag, child: SizedBox(width: cw * 2, height: cw * 2, child: OverflowBox(maxWidth: cw * 2, maxHeight: cw * 2, child: FxImage(PackFx.sparks, key: ValueKey('sp$_fxKey'), fit: BoxFit.contain)))),
-                          Transform.translate(
-                            offset: drag,
-                            child: Transform(
-                              alignment: Alignment.center,
-                              transform: Matrix4.identity()
-                                ..setEntry(3, 2, 0.0015)
-                                ..rotateY(flip.value * math.pi * flipDir),
-                              child: SizedBox(width: cw * 330 / 304, height: cw * 1.4 * 450 / 419, child: FxImage(PackFx.charge, key: ValueKey('ch$_fxKey'), fit: BoxFit.fill, opacity: 1 - flip.value * 1.6)),
-                            ),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  ),
                 if (banner) Positioned.fill(child: IgnorePointer(child: _HitBanner(anim: sweep, rarity: r, name: it.name))),
               ]),
             ),
@@ -1498,6 +1466,10 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         final glow = flipped && r.level >= 2 ? _c(r.color) : null;
         Widget top = showFront ? PackCardFace(item: it, rarity: r, width: cw) : PackCardBack(width: cw);
         if (flipped && _isLast) top = TiltCard(glow: glow, child: top);
+        // 27.3: the charge is drawn on the card, so it moves, tilts and flips with it.
+        if (_isLast && charging && !flipped && !showFront) {
+          top = Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [top, CardCharge(width: cw, strength: 1 - flip.value * 1.9)]);
+        }
         // Where the card is: your drag, then the throw.
         final pos = Offset.lerp(drag, _flyFrom + _flyDir * cw * 2.6, sv)!;
         final lean = (pos.dx / cw) * 0.32;
@@ -1742,8 +1714,6 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
     sfx.stopSpin();
     if (spin >= widget.pulls.length - 1) {
       // 26.0: the last pull bursts: vortex, lightning flash and the hit.
-      PackFx.restart(PackFx.vortex);
-      PackFx.restart(PackFx.flash);
       setState(() {
         burst = true;
         _fxKey++;
@@ -1814,8 +1784,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
               Positioned.fill(child: _Sparkles(color: _c(p.palette.$2))),
               // 26.0: the burst, behind the cards so they stay sharp.
               if (burst) ...[
-                Positioned.fill(child: FxImage(PackFx.flash, key: ValueKey('fl$_fxKey'), fit: BoxFit.cover, opacity: 0.7)),
-                Positioned.fill(child: Center(child: SizedBox(width: cw * 3, height: cw * 3, child: FxImage(PackFx.vortex, key: ValueKey('vx$_fxKey'))))),
+                Positioned.fill(child: Center(child: StormBurst(key: ValueKey('st$_fxKey'), size: cw * 3.6, color: _c(wr.color)))),
               ],
               Positioned(
                 left: 60,
