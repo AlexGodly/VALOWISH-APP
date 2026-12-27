@@ -55,14 +55,14 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
         return Scaffold(
           backgroundColor: VColors.bg,
           appBar: AppBar(title: const Text('MY LISTS')),
-          floatingActionButton: FloatingActionButton.extended(
+          floatingActionButton: aboveDock(context, FloatingActionButton.extended(
             onPressed: () async {
               final id = await _newList(context, d);
               if (id != null) setState(() => active = id);
             },
             icon: const Icon(Icons.add),
             label: const Text('NEW LIST'),
-          ),
+          )),
           body: lists.isEmpty
               ? const Center(child: Padding(padding: EdgeInsets.all(30), child: Muted('Make your own lists of skins and accessories: "Next to buy", "Clean skins", a gift list… Add to them from any skin page with Add to Custom.')))
               : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
@@ -147,7 +147,7 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
               ],
             ),
           ]),
-          floatingActionButton: FloatingActionButton.extended(
+          floatingActionButton: aboveDock(context, FloatingActionButton.extended(
             onPressed: () async {
               final picked = await pickItems(context, title: 'ADD TO ${'${cur['name']}'.toUpperCase()}', kinds: const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex', 'bundles'], already: ids.toSet());
               if (picked == null || picked.isEmpty) return;
@@ -155,7 +155,7 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
             },
             icon: const Icon(Icons.add),
             label: const Text('ADD ITEMS'),
-          ),
+          )),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
             Row(children: [
               Expanded(child: StatTile('${all.length}', 'ITEMS')),

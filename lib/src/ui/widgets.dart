@@ -825,3 +825,10 @@ class PremiumHero extends StatelessWidget {
     );
   }
 }
+
+/// 33.0: a page's round button when the page lives inside the tabs: over the
+/// dock, not behind it.
+Widget? aboveDock(BuildContext context, Widget? button) {
+  final b = MediaQuery.paddingOf(context).bottom;
+  return button == null || b < 80 ? button : Padding(padding: EdgeInsets.only(bottom: b), child: button);
+}

@@ -174,7 +174,7 @@ class TierListsScreen extends StatelessWidget {
     final lists = d.records('tierLists');
     return Scaffold(
       appBar: AppBar(title: const Text('TIER LISTS')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: aboveDock(context, FloatingActionButton.extended(
         icon: const Icon(Icons.add),
         label: const Text('NEW TIER LIST'),
         onPressed: () async {
@@ -184,7 +184,7 @@ class TierListsScreen extends StatelessWidget {
           d.setRecords('tierLists', [...lists, t], 'Tier list created');
           if (context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => TierListEditor(id: '${t['id']}')));
         },
-      ),
+      )),
       body: lists.isEmpty
           ? const Center(child: Muted('No tier lists yet. Make one to rank your skins S to D.'))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
