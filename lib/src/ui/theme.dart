@@ -73,18 +73,29 @@ ShapeBorder cutShape({double cut = 10, BorderSide side = BorderSide.none}) => Be
     );
 
 ThemeData buildTheme() {
-  final scheme = (Look.light ? const ColorScheme.light() : const ColorScheme.dark()).copyWith(
+  // 25.0: tonal buttons (sound, skip, fast) and selected chips were plain gold;
+  // they use VALORANT's deep red now.
+  const dark = ColorScheme.dark(
     primary: VColors.red,
     onPrimary: Colors.white,
     secondary: VColors.gold,
-    // 25.0: tonal buttons (sound, skip, fast) and selected chips were plain
-    // gold; they use VALORANT's deep red now.
     secondaryContainer: VColor(0xFF3A1A22),
     onSecondaryContainer: VColor(0xFFFFE3E5),
     surface: VColors.panel,
     onSurface: VColors.text,
     error: VColor(0xFFFF7B84),
   );
+  const light = ColorScheme.light(
+    primary: VColors.red,
+    onPrimary: Colors.white,
+    secondary: VColors.gold,
+    secondaryContainer: VColor(0xFF3A1A22),
+    onSecondaryContainer: VColor(0xFFFFE3E5),
+    surface: VColors.panel,
+    onSurface: VColors.text,
+    error: VColor(0xFFFF7B84),
+  );
+  final scheme = Look.light ? light : dark;
   const btnShape = BeveledRectangleBorder(borderRadius: BorderRadius.only(bottomRight: Radius.circular(9)));
   final btnText = VText.d(15, weight: FontWeight.w700, spacing: 1.2);
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Look.light ? Brightness.light : Brightness.dark, fontFamily: VText.body);
