@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/tab_layout.dart';
 import '../riot/riot_accounts.dart';
 import '../riot/riot_chat.dart';
 import 'notifications.dart';
@@ -150,6 +151,8 @@ class ChatWatch extends ChangeNotifier {
       for (final acc in a.accounts)
         if (!acc.needsSignIn && ((chatOn && !off.contains(acc.puuid)) || friendsOn || (extraWant?.call(acc.puuid) ?? false))) acc.puuid,
     };
+    // 34.0: Social hidden with "Turn hidden tabs off completely".
+    if (!_headless && TabLayout.off('social')) want.clear();
     for (final id in chats.keys.toList()) {
       if (!want.contains(id)) await chats.remove(id)!.disconnect();
     }

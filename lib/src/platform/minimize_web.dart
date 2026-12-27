@@ -1,0 +1,1 @@
+void minimizeWindow(int handle) {}

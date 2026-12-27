@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../data/perf.dart';
 import 'admin_screen.dart' show AdminState, AdminSettings, AppSettings;
 import 'settings_index.dart';
+import 'window_settings.dart';
+import '../platform/app_window.dart' show AppWindow, GraphicsCard;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -37,7 +39,7 @@ import '../riot/riot_chat.dart';
 import 'card_shop.dart' show MinigameSettings;
 import 'look_settings.dart' show LookPicker;
 import 'riot_link_ui.dart' show RiotLinkSwitch;
-import 'tab_editor.dart' show openTabEditor;
+import 'tab_editor.dart' show openTabEditor, openTabPresets, TabsOffSwitch;
 import '../data/tab_layout.dart' show TabLayout;
 import 'theme.dart';
 import 'ui_scale.dart';
@@ -92,6 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
     for (final e in kSettingsIndex) {
       if (e.$1 == 'admin' && !admin) continue;
       if (e.$1 == 'discord' && kIsWeb) continue;
+      if (e.$1 == 'window' && !AppWindow.supported) continue;
       final title = e.$3.toLowerCase(), hay = '$title | ${e.$4}';
       if (!words.every(hay.contains)) continue;
       hits.add((e, words.every(title.contains) ? 0 : 1));
@@ -694,11 +697,12 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               SettingsSection(id: 'tabs', title: 'YOUR TABS', icon: Icons.view_carousel_outlined, initiallyOpen: true, children: [
                 Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const Muted('Move, add and hide the tabs of the dock, the sidebar and every page.', size: 12),
+                    const Muted('Move, add and hide tabs, make main tabs of your own, and switch between layouts with presets.', size: 12),
                     const SizedBox(height: 10),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final p in TabLayout.pages)
                         ActionChip(label: Text(p == 'main' ? 'DOCK & SIDEBAR' : p.toUpperCase()), onPressed: () => openTabEditor(context, p)),
+                      ActionChip(avatar: const Icon(Icons.dashboard_customize_outlined, size: 17, color: VColors.gold), side: const BorderSide(color: VColors.gold), label: const Text('PRESETS'), onPressed: () => openTabPresets(context)),
                     ]),
                   ]),
                 ),
@@ -737,6 +741,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       ('auto', 'Auto', 'Balanced and optimized for this device. Recommended.'),
                       ('potato', 'Potato ${deviceWord(context)}', 'For older devices: the least memory and CPU, lighter pictures, no decorative animations or page transitions. Smooth on anything.'),
                       ('nasa', 'NASA ${deviceWord(context)}', 'For powerful devices: keeps many more pictures in memory and loads sharper art, so scrolling back is instant. Uses much more memory.'),
+                      if (fullPowerPossible) ('full', 'Full power', 'VALOWISH takes whatever it needs, up to a fifth of the memory you say this computer has. Every tab is ready before you open it, and pictures stay loaded in full quality.'),
                     ])
                       RadioListTile<String>(
                         contentPadding: EdgeInsets.zero,
@@ -747,10 +752,16 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(o.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
+                    if (perfMode() == 'full') const FullPowerRam(),
                     const Muted('Applies right away. Minigames can be turned off below to use even less.', size: 10),
+                    const Divider(height: 22),
+                    const TabsOffSwitch(),
                   ])),
                 ),
+                if (GraphicsCard.supported) const Padding(padding: EdgeInsets.only(top: 8), child: GraphicsCardPicker()),
               ]),
+              // 34.0: computers only.
+              if (AppWindow.supported) SettingsSection(id: 'window', title: 'WINDOW', icon: Icons.desktop_windows_outlined, initiallyOpen: true, children: const [WindowSettings()]),
               SettingsSection(id: 'interface', title: 'INTERFACE', icon: Icons.aspect_ratio, initiallyOpen: true, children: [
                   ListenableBuilder(
                     listenable: StorePrefs.instance,

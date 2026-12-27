@@ -66,6 +66,50 @@ class _PageBarControlState extends State<PageBarControl> {
   }
 }
 
+String bookLabel(int p, int cards) => p == 0 ? 'COVER' : 'PAGE $p OF ${bookPages(cards) - 1}';
+
+/// The book on a page of its own. Answers the page it was left on.
+Future<int> openBookScreen(BuildContext context, {required String title, required String subtitle, required Color color, required int count, required Widget Function(BuildContext context, int index) card, int page = 1}) async {
+  final key = GlobalKey<CollectionBookState>();
+  var at = math.max(1, page);
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => StatefulBuilder(
+      builder: (c, set) => Scaffold(
+        appBar: AppBar(title: Text(title.toUpperCase())),
+        body: SafeArea(
+          child: Column(children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, box) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: CollectionBook(
+                    key: key,
+                    title: title,
+                    subtitle: subtitle,
+                    color: color,
+                    count: count,
+                    initialPage: at,
+                    maxHeight: box.maxHeight,
+                    card: card,
+                    onPage: (p) {
+                      if (c.mounted) set(() => at = p);
+                    },
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: PageBarControl(page: at, pages: bookPages(count), color: color, label: (p) => bookLabel(p, count), onPage: (p) => key.currentState?.goTo(p)),
+            ),
+          ]),
+        ),
+      ),
+    ),
+  ));
+  return at;
+}
+
 class CollectionBook extends StatefulWidget {
   const CollectionBook({
     super.key,

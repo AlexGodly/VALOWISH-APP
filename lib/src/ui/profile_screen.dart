@@ -14,6 +14,9 @@ import 'profiles.dart';
 import 'cosmetics.dart';
 import 'riot_screens.dart';
 import 'shell_tabs.dart';
+import '../data/perf.dart' show minigamesOn;
+import 'tab_host.dart';
+import 'collectors.dart' show CollectorProfile, MyCollectorButton;
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
 import 'admin_screen.dart' show BadgesView;
@@ -31,14 +34,17 @@ import 'stats_screen.dart';
 /// Profile: My Info (with the overview) · Purchases · Riot accounts · Server status. On phones the tabs sit
 /// above the dock like the other pages.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, this.visible = true});
+  const ProfileScreen({super.key, this.visible = true, this.only});
+
+  /// 34.0: just this tab, shown on another page.
+  final String? only;
   final bool visible;
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String tab = TabLayout.start('Profile', 'myinfo');
+  late String tab = widget.only ?? TabLayout.start('Profile', 'myinfo');
 
   @override
   Widget build(BuildContext context) {
@@ -56,10 +62,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('matches', 'MATCHES', Icons.sports_esports_outlined),
         ('tools', 'RANK & TOOLS', Icons.military_tech_outlined),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
+        // 34.0: your collector profile, next to your Riot accounts.
+        if (s.cloud.user != null && minigamesOn()) ('collector', 'COLLECTOR PROFILE', Icons.style_outlined),
         ('accounts', 'RIOT ACCOUNTS', Icons.switch_account_outlined),
         ('servers', 'SERVER STATUS', Icons.dns_outlined),
-      ], (t) => TabInfo(t.$1, t.$2, t.$3));
+      ], (t) => TabInfo(t.$1, t.$2, t.$3), make: (t) => (t.id, t.label.toUpperCase(), t.icon));
+      if (tab.contains(':') && !tabs.any((t) => t.$1 == tab)) tab = tabs.first.$1;
       final Widget body = switch (tab) {
+        _ when tab.contains(':') => TabHost(tab),
+        'collector' when s.cloud.username.isNotEmpty && minigamesOn() => CollectorProfile(key: ValueKey('me ${s.cloud.username}'), username: s.cloud.username, embedded: true),
         'purchases' => const PurchasesView(),
         'accounts' => const _AccountsTab(),
         'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
@@ -76,9 +87,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
       };
+      if (widget.only != null) return body;
       if (ShellTabs.bottom(context)) {
         ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2.split(' ').first == 'RIOT' ? 'Accounts' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'riot' ? 'Riot' : t.$1 == 'badges' ? 'Badges' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
+          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$1 == 'accounts' ? 'Accounts' : t.$1 == 'collector' ? 'Collector' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'riot' ? 'Riot' : t.$1 == 'badges' ? 'Badges' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
               (id) => setState(() => tab = id)),
         ]);
         return body;
@@ -113,6 +125,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return [
       ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            const MyCollectorButton(),
             IconButton(tooltip: 'Share profile', icon: const Icon(Icons.ios_share, color: VColors.muted), onPressed: () => openShareProfile(context)),
             if (riotLive(s))
               IconButton(

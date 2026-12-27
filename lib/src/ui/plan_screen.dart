@@ -25,6 +25,7 @@ import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'profiles.dart';
 import 'shell_tabs.dart';
+import 'tab_host.dart';
 import 'skin_page.dart';
 import 'skin_sheets.dart';
 import 'battle_passes_page.dart' show PassInsights;
@@ -50,19 +51,27 @@ const _tabs = [
 final ValueNotifier<({String tab, num? need})?> planJump = ValueNotifier(null);
 
 class PlanScreen extends StatefulWidget {
-  const PlanScreen({super.key});
+  const PlanScreen({super.key, this.only});
+
+  /// 34.0: just this tab, shown on another page.
+  final String? only;
   @override
   State<PlanScreen> createState() => _PlanScreenState();
 }
 
 class _PlanScreenState extends State<PlanScreen> {
-  String tab = TabLayout.start('Plan', 'priority');
+  late String tab = widget.only ?? TabLayout.start('Plan', 'priority');
   num? calcNeed;
 
   @override
   void initState() {
     super.initState();
+    if (widget.only != null) return;
     planJump.addListener(_jump);
+    // 34.0: the page may only be built by the jump itself.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _jump();
+    });
   }
 
   @override
@@ -83,7 +92,10 @@ class _PlanScreenState extends State<PlanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tabs = TabLayout.arrange(context, 'Plan', _tabs, (t) => TabInfo(t.$1, t.$2, t.$3), make: (t) => (t.id, t.label, t.icon));
+    if (tab.contains(':') && !tabs.any((t) => t.$1 == tab)) tab = tabs.first.$1;
     final Widget body = switch (tab) {
+      _ when tab.contains(':') => TabHost(tab),
       'calc' => VpCalculator(key: ValueKey('calc$calcNeed'), initialNeed: calcNeed),
       'monthly' => const _MonthlyTab(),
       'simulator' => const _SimulatorTab(),
@@ -94,7 +106,7 @@ class _PlanScreenState extends State<PlanScreen> {
       'insights' => const _InsightsTab(),
       _ => const _PriorityPlanTab(),
     };
-    final tabs = TabLayout.arrange(context, 'Plan', _tabs, (t) => TabInfo(t.$1, t.$2, t.$3));
+    if (widget.only != null) return body;
     if (ShellTabs.bottom(context)) {
       ShellTabs.publish('Plan', [
         TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2, t.$3)], tab, (id) => setState(() => tab = id)),

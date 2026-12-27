@@ -15,6 +15,9 @@ import 'friends_screen.dart';
 import 'player_profile.dart' show openMyProfile;
 import 'shared_profile_view.dart';
 import 'shell_tabs.dart';
+import '../data/perf.dart' show minigamesOn;
+import 'collectors.dart' show CollectorProfile;
+import 'tab_host.dart';
 import 'mailbox_screen.dart';
 import 'net_image.dart';
 import 'share_profile_screen.dart' show openShareProfile;
@@ -29,7 +32,10 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class SocialScreen extends StatefulWidget {
-  const SocialScreen({super.key, required this.visible});
+  const SocialScreen({super.key, required this.visible, this.only});
+
+  /// 34.0: just this tab, shown on another page.
+  final String? only;
   final bool visible;
   @override
   State<SocialScreen> createState() => _SocialScreenState();
@@ -39,7 +45,7 @@ class SocialScreen extends StatefulWidget {
 final ValueNotifier<String?> socialTabGo = ValueNotifier(null);
 
 class _SocialScreenState extends State<SocialScreen> {
-  String tab = TabLayout.start('Social', 'friends');
+  late String tab = widget.only ?? TabLayout.start('Social', 'friends');
 
   void _tabGo() {
     final t = socialTabGo.value;
@@ -51,6 +57,7 @@ class _SocialScreenState extends State<SocialScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.only != null) return;
     socialTabGo.addListener(_tabGo);
     WidgetsBinding.instance.addPostFrameCallback((_) => _tabGo());
   }
@@ -77,11 +84,12 @@ class _SocialScreenState extends State<SocialScreen> {
             ('find', 'Find', Icons.person_search, 0),
             ('mail', 'Riot Mail', Icons.mail_outline, 0),
             ('valowish', 'VALOWISH', null, 0),
-          ], (t) => TabInfo(t.$1, t.$2, t.$3 ?? Icons.favorite_border));
-          final needsRiot = tab != 'valowish' && tab != 'find';
+          ], (t) => TabInfo(t.$1, t.$2, t.$3 ?? Icons.favorite_border), make: (t) => (t.id, t.label, t.icon, 0));
+          if (tab.contains(':') && !tabs.any((t) => t.$1 == tab)) tab = tabs.first.$1;
+          final needsRiot = tab != 'valowish' && tab != 'find' && !tab.contains(':');
           // Phones: the sub tabs sit above the dock while Social is open (8.3).
           final bottom = ShellTabs.bottom(context);
-          if (widget.visible) {
+          if (widget.visible && widget.only == null) {
             ShellTabs.publish('Social', !bottom
                 ? const []
                 : [
@@ -131,6 +139,10 @@ class _SocialScreenState extends State<SocialScreen> {
                 ),
             ]),
           );
+          if (tab.contains(':')) {
+            final page = TabHost(tab);
+            return bottom ? page : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: bar), Expanded(child: page)]);
+          }
           final body = <Widget>[
             if (needsRiot && !riot)
               const RiotNeeded(title: 'Friends and chat', why: 'Your Riot friends, chats and Riot Messages come from your Riot account.')
@@ -150,7 +162,7 @@ class _SocialScreenState extends State<SocialScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: ScreenTitle('Social', eyebrow: tab == 'find' ? 'find a player by riot id' : 'friends · chat · messages'),
             ),
-            if (!bottom) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: bar),
+            if (!bottom && widget.only == null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 4), child: bar),
             Expanded(
               child: tab == 'find'
                   ? FindPlayerScreen(embedded: true, showTitle: false, bottomPad: bottom ? 180 : 60)
@@ -370,6 +382,13 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
               size: 12),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
+            // 34.0: your collector profile from here too.
+            if (vf.signedIn && minigamesOn()) FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: s.cloud.username))),
+              icon: const Icon(Icons.style_outlined, size: 16),
+              label: const Text('MY COLLECTOR PROFILE'),
+            ),
             OutlinedButton.icon(onPressed: () => openShareProfile(context), icon: const Icon(Icons.tune, size: 16), label: const Text('SHARE SETTINGS')),
             if (sh['on'] == true) FilledButton.icon(onPressed: () => openMyProfile(context), icon: const Icon(Icons.visibility_outlined, size: 16), label: const Text('VIEW MY PAGE')),
           ]),

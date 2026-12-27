@@ -98,10 +98,12 @@ class TcgGame {
       final r = row.length > 3 ? (row[3] as num).toInt() : -1;
       final s = row.length > 2 ? (row[2] as num).toInt() : -1;
       final own = row.length > 5 ? '${row[5]}'.replaceFirst('http://', 'https://') : '';
-      final big = own.isNotEmpty ? own : img.replaceAll('{id}', '${row[0]}');
+      // 34.0: a print with no picture anywhere: the app draws the card itself.
+      final none = own == 'none';
+      final big = none ? '' : own.isNotEmpty ? own : img.replaceAll('{id}', '${row[0]}');
       // Cards with their own picture (Legends of Runeterra) are big files: grids
       // use a 400px copy from the free wsrv.nl image service.
-      final small = own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (thumb.isEmpty ? big : thumb.replaceAll('{id}', '${row[0]}'));
+      final small = none ? '' : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (thumb.isEmpty ? big : thumb.replaceAll('{id}', '${row[0]}'));
       return Item(
         id: id,
         kind: 'tcg:${info.id}',
@@ -272,6 +274,9 @@ class TcgBook extends ChangeNotifier {
     _loading.remove(id);
     notifyListeners();
   }
+
+  /// Packs and stores only deal cards that have a picture.
+  static bool pictured(List row) => row.length < 6 || row[5] != 'none';
 
   Item? item(String id) {
     final g = games[tcgGameOf(id)];

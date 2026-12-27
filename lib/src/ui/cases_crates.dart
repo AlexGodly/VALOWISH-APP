@@ -11,7 +11,7 @@ import '../data/card_book.dart';
 import '../data/catalog.dart' show Item;
 import '../data/monthly_packs.dart';
 import '../data/tcg_book.dart';
-import 'card_shop.dart' show CoinAmount, pagePad, gridCols, coins;
+import 'card_shop.dart' show CoinAmount, pagePad, gridCols, coins, DrawnCard;
 import 'net_image.dart';
 import 'pack_sfx.dart';
 import 'pack_rip.dart' show PackDetailScreen, PackCardFace, TiltCard, showTiltCard;
@@ -560,7 +560,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(6),
-              child: art.isEmpty ? Center(child: Text(it.name, textAlign: TextAlign.center, style: VText.b(10))) : webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              child: it.kind.startsWith('tcg:') && art.isEmpty ? DrawnCard(it) : art.isEmpty ? Center(child: Text(it.name, textAlign: TextAlign.center, style: VText.b(10))) : webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => it.kind.startsWith('tcg:') ? DrawnCard(it) : const SizedBox.shrink()),
             ),
           ),
           Padding(
