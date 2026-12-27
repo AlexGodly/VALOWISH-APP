@@ -18,12 +18,34 @@ import 'widgets.dart';
 const kWheelSpinCost = 2500;
 
 class SpinPrize {
-  const SpinPrize(this.id, this.label, this.sub, this.color, this.weight, this.icon, {this.coins = 0, this.spins = 0, this.luck = 0, this.pirate = 0});
+  const SpinPrize(this.id, this.label, this.sub, this.color, this.weight, this.icon,
+      {this.coins = 0, this.spins = 0, this.luck = 0, this.pirate = 0, this.rare = 0, this.keys = 0, this.tickets = 0, this.free = 0});
   final String id, label, sub;
   final int color;
   final double weight;
   final IconData icon;
-  final int coins, spins, luck, pirate;
+  final int coins, spins, luck, pirate, rare, keys, tickets, free;
+
+  /// 27.4: what the prize is, for its ? button.
+  String get info => rare > 0
+      ? 'A Rare Pirate token: turn it on and your next purchase in the Store, Night Market, Vault, bundles or the limited drop is free, even if you don\'t have the WishCoins for it. Extremely rare.'
+      : pirate > 0
+          ? 'A Pirate token: turn it on and your next purchase in the Store, Night Market, Vault, bundles or the limited drop is free. You need to have the WishCoins for the item, but they aren\'t taken.'
+          : free > 0
+              ? '$free Free Token${free == 1 ? '' : 's'}: turn it on and your next opening of anything is free: packs, singles, cases, crates, Spin and Jackpot.'
+              : keys > 0
+                  ? '$keys key${keys == 1 ? '' : 's'}: turn keys on and each one opens a case or crate for free.'
+                  : tickets > 0
+                      ? '$tickets ticket${tickets == 1 ? '' : 's'}: turn tickets on and each one gives a free Spin or Jackpot.'
+                      : luck > 0
+                          ? '$luck Luck token${luck == 1 ? '' : 's'}: turn it on and every card of your next opening rolls twice and keeps the rarer one.'
+                          : spins > 0
+                              ? '$spins free spin${spins == 1 ? '' : 's'} on the Wheel and the Reel.'
+                              : coins > 0
+                                  ? '${coins >= 1000 ? '${coins ~/ 1000},${(coins % 1000).toString().padLeft(3, '0')}' : coins} WishCoins.'
+                                  : coins < 0
+                                      ? 'You lose ${-coins} WishCoins (never more than you have).'
+                                      : 'Nothing this time. Spin again!';
   double get chance => weight / _kPrizeTotal;
   String get rarity => chance >= 0.2
       ? 'Common'
@@ -39,17 +61,26 @@ class SpinPrize {
 /// 25.0: 45% of spins win nothing and 1% take 1,500 WishCoins away; the rest
 /// keep their old odds between them. Listed rarest first.
 const kSpinPrizes = [
+  // 27.4: Rare Pirate token, Free Tokens, keys and tickets.
+  SpinPrize('rp', 'RARE', 'Rare Pirate token', 0xFF7A1FA2, 0.01, Icons.diamond, rare: 1),
   SpinPrize('p', 'PIRATE', 'Pirate token', 0xFFFF4655, 0.0976, Icons.sailing, pirate: 1),
+  SpinPrize('ft', 'FREE', 'Free Token', 0xFFFF2E9A, 0.15, Icons.redeem, free: 1),
   SpinPrize('l20', '20', '20 Luck tokens', 0xFF0B7F4F, 0.1953, Icons.eco, luck: 20),
+  SpinPrize('k10', '10', '10 keys', 0xFFB8801C, 0.2, Icons.vpn_key, keys: 10),
+  SpinPrize('t10', '10', '10 tickets', 0xFF14907F, 0.2, Icons.confirmation_number, tickets: 10),
   SpinPrize('s20', '+20', '20 free spins', 0xFFB04CFF, 0.3255, Icons.autorenew, spins: 20),
+  SpinPrize('k5', '5', '5 keys', 0xFFD09A2A, 0.8, Icons.vpn_key, keys: 5),
+  SpinPrize('t5', '5', '5 tickets', 0xFF1FAE9A, 0.8, Icons.confirmation_number, tickets: 5),
   SpinPrize('s10', '+10', '10 free spins', 0xFF7041E6, 0.9765, Icons.autorenew, spins: 10),
   SpinPrize('l10', '10', '10 Luck tokens', 0xFF15A86A, 0.9765, Icons.eco, luck: 10),
   SpinPrize('minus', '-1,500', 'You lose 1,500 WishCoins', 0xFF8B1E2B, 1, Icons.trending_down, coins: -1500),
   SpinPrize('s5', '+5', '5 free spins', 0xFF8A63F0, 2.604, Icons.autorenew, spins: 5),
   SpinPrize('c3', '10K', 'A lot of WishCoins', 0xFFFFB020, 2.604, Icons.toll, coins: 10000),
+  SpinPrize('k1', '1', '1 key', 0xFFE0B040, 3, Icons.vpn_key, keys: 1),
+  SpinPrize('t1', '1', '1 ticket', 0xFF2EC4B6, 3, Icons.confirmation_number, tickets: 1),
   SpinPrize('l1', '1', '1 Luck token', 0xFF2FD18B, 3.906, Icons.eco, luck: 1),
-  SpinPrize('c2', '1,500', 'WishCoins', 0xFF3FA9E0, 16.2749, Icons.toll, coins: 1500),
-  SpinPrize('c1', '300', 'A few WishCoins', 0xFF5E8FC7, 26.0398, Icons.toll, coins: 300),
+  SpinPrize('c2', '1,500', 'WishCoins', 0xFF3FA9E0, 14.11, Icons.toll, coins: 1500),
+  SpinPrize('c1', '300', 'A few WishCoins', 0xFF5E8FC7, 20, Icons.toll, coins: 300),
   SpinPrize('none', 'NOTHING', 'Nothing this time', 0xFF4A525C, 45, Icons.block),
 ];
 
@@ -102,70 +133,116 @@ extension WheelBook on CardBook {
       if (take > 0) stats.spend(take, '$why: lost ${-p.coins} WishCoins');
     }
     if (p.spins > 0) putRaw('wheel', _w..['extra'] = extraSpins + p.spins);
-    addTokens(luck: p.luck, pirate: p.pirate);
+    addTokens(luck: p.luck, pirate: p.pirate, rare: p.rare, keys: p.keys, tickets: p.tickets, free: p.free);
   }
 }
 
 // ---------------------------------------------------------------- tokens
 
+/// 27.4: every token kind: 'luck', 'pirate', 'rare', 'keys', 'tickets', 'free'.
+const kTokenKinds = ['luck', 'pirate', 'rare', 'free', 'keys', 'tickets'];
+
+String tokenName(String k, [int n = 1]) => switch (k) {
+      'pirate' => 'Pirate token${n == 1 ? '' : 's'}',
+      'rare' => 'Rare Pirate token${n == 1 ? '' : 's'}',
+      'free' => 'Free Token${n == 1 ? '' : 's'}',
+      'keys' => n == 1 ? 'key' : 'keys',
+      'tickets' => n == 1 ? 'ticket' : 'tickets',
+      _ => 'Luck token${n == 1 ? '' : 's'}',
+    };
+
+String tokenHelp(String k) => switch (k) {
+      'pirate' => 'Pirate token: while on, purchases in the Store, Night Market, Vault, bundles or the limited drop are free (one token each). You need the WishCoins for the item, but they aren\'t taken.',
+      'rare' => 'Rare Pirate token: while on, purchases in the Store, Night Market, Vault, bundles or the limited drop are free (one token each), even without the WishCoins.',
+      'free' => 'Free Token: while on, each one pays for an opening of anything: packs, singles, cases, crates, Spin and Jackpot.',
+      'keys' => 'Keys: while on, each key opens a case or crate for free.',
+      'tickets' => 'Tickets: while on, each ticket gives a free Spin or Jackpot.',
+      _ => 'Luck token: while on, every card of each opening rolls twice and keeps the rarer one (one token per opening).',
+    };
+
 class TokenIcon extends StatelessWidget {
-  const TokenIcon.luck({super.key, this.size = 22}) : pirate = false;
-  const TokenIcon.pirate({super.key, this.size = 22}) : pirate = true;
-  final bool pirate;
+  const TokenIcon.luck({super.key, this.size = 22}) : kind = 'luck';
+  const TokenIcon.pirate({super.key, this.size = 22}) : kind = 'pirate';
+  const TokenIcon.of(this.kind, {super.key, this.size = 22});
+  final String kind;
   final double size;
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: pirate ? const [Color(0xFF3A0B12), Color(0xFF14060A)] : const [Color(0xFF5BF0AE), Color(0xFF0B7F4F)]),
-          border: Border.all(color: pirate ? VColors.gold : const Color(0xFFB8FFD9), width: size * 0.07),
-          boxShadow: [BoxShadow(color: (pirate ? VColors.gold : VColors.green).withValues(alpha: 0.45), blurRadius: size * 0.4)],
-        ),
-        child: Icon(pirate ? Icons.sailing : Icons.eco, size: size * 0.58, color: pirate ? VColors.gold : Colors.white),
-      );
+  Widget build(BuildContext context) {
+    final (List<Color> g, Color rim, IconData icon, Color ic) = switch (kind) {
+      'pirate' => (const [Color(0xFF3A0B12), Color(0xFF14060A)], VColors.gold, Icons.sailing, VColors.gold),
+      'rare' => (const [Color(0xFF8E2DE2), Color(0xFF2A0845)], const Color(0xFFFFE08A), Icons.diamond, const Color(0xFFFFE08A)),
+      'free' => (const [Color(0xFFFF6FB5), Color(0xFFB0105E)], const Color(0xFFFFD1E8), Icons.redeem, Colors.white),
+      'keys' => (const [Color(0xFFFFD36B), Color(0xFF9C6B12)], const Color(0xFFFFF0C2), Icons.vpn_key, const Color(0xFF3A2500)),
+      'tickets' => (const [Color(0xFF5EEAD4), Color(0xFF0F766E)], const Color(0xFFCCFBF1), Icons.confirmation_number, Colors.white),
+      _ => (const [Color(0xFF5BF0AE), Color(0xFF0B7F4F)], const Color(0xFFB8FFD9), Icons.eco, Colors.white),
+    };
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: g),
+        border: Border.all(color: rim, width: size * 0.07),
+        boxShadow: [BoxShadow(color: rim.withValues(alpha: 0.45), blurRadius: size * 0.4)],
+      ),
+      child: Icon(icon, size: size * 0.56, color: ic),
+    );
+  }
 }
 
-/// Your tokens, each with a switch to use it on the next opening (Luck) or
-/// purchase (Pirate). Shown in the shop when you have any.
+/// Your tokens, each with a switch. An armed token stays on until you turn
+/// it off or it runs out. [only] limits which kinds show (e.g. on an opening
+/// screen); empty shows all you have.
 class TokenBar extends StatelessWidget {
-  const TokenBar({super.key});
+  const TokenBar({super.key, this.only = const []});
+  final List<String> only;
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
-        if (book.luckTokens <= 0 && book.pirateTokens <= 0) return const SizedBox.shrink();
+        final kinds = [for (final k in kTokenKinds) if ((only.isEmpty || only.contains(k)) && book.tokenCount(k) > 0) k];
+        if (kinds.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
           child: Wrap(spacing: 8, runSpacing: 6, children: [
-            if (book.luckTokens > 0) _TokenChip(pirate: false, n: book.luckTokens, on: book.luckArmed, onTap: () => book.armLuck(!book.luckArmed)),
-            if (book.pirateTokens > 0) _TokenChip(pirate: true, n: book.pirateTokens, on: book.pirateArmed, onTap: () => book.armPirate(!book.pirateArmed)),
+            for (final k in kinds) _TokenChip(kind: k, n: book.tokenCount(k), on: book.tokenArmed(k), onTap: () => book.armToken(k, !book.tokenArmed(k))),
           ]),
         );
       });
 }
 
-/// Just the Luck switch, for opening screens.
+/// The tokens that work on an opening of [cat] ('pack', 'single', 'case',
+/// 'crate', 'spin', 'jackpot').
 class LuckToggle extends StatelessWidget {
-  const LuckToggle({super.key});
+  const LuckToggle({super.key, this.cat = 'pack'});
+  final String cat;
   @override
-  Widget build(BuildContext context) => Live(builder: (context, s) {
-        final book = CardBook(s.data);
-        if (book.luckTokens <= 0) return const SizedBox.shrink();
-        return _TokenChip(pirate: false, n: book.luckTokens, on: book.luckArmed, onTap: () => book.armLuck(!book.luckArmed));
-      });
+  Widget build(BuildContext context) => TokenBar(only: [
+        'luck',
+        'free',
+        if (cat == 'case' || cat == 'crate') 'keys',
+        if (cat == 'spin' || cat == 'jackpot') 'tickets',
+      ]);
 }
 
 class _TokenChip extends StatelessWidget {
-  const _TokenChip({required this.pirate, required this.n, required this.on, required this.onTap});
-  final bool pirate, on;
+  const _TokenChip({required this.kind, required this.n, required this.on, required this.onTap});
+  final String kind;
+  final bool on;
   final int n;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    final c = pirate ? VColors.gold : VColors.green;
+    final c = switch (kind) {
+      'pirate' => VColors.gold,
+      'rare' => const Color(0xFFB57BFF),
+      'free' => const Color(0xFFFF6FB5),
+      'keys' => const Color(0xFFFFC94D),
+      'tickets' => const Color(0xFF2EC4B6),
+      _ => VColors.green,
+    };
+    final short = switch (kind) { 'pirate' => 'PIRATE', 'rare' => 'RARE PIRATE', 'free' => 'FREE', 'keys' => 'KEYS', 'tickets' => 'TICKETS', _ => 'LUCK' };
     return Tooltip(
-      message: pirate ? 'Pirate token: when on, your next purchase in the Store, Night Market, Vault, bundles or the limited drop is free.' : 'Luck token: when on, your next opening (packs, singles, spin, cases, crates, jackpot or limited packs) rolls every card twice and keeps the rarer one.',
+      message: tokenHelp(kind),
       child: Material(
         color: on ? c.withValues(alpha: 0.22) : VColors.panel,
         shape: StadiumBorder(side: BorderSide(color: on ? c : c.withValues(alpha: 0.35), width: on ? 1.6 : 1)),
@@ -179,15 +256,15 @@ class _TokenChip extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(5, 4, 10, 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              pirate ? const TokenIcon.pirate(size: 24) : const TokenIcon.luck(size: 24),
+              TokenIcon.of(kind, size: 24),
               const SizedBox(width: 7),
-              Text('${pirate ? 'PIRATE' : 'LUCK'} ×$n', style: VText.d(14, weight: FontWeight.w900)),
+              Text('$short ×$n', style: VText.d(14, weight: FontWeight.w900)),
               const SizedBox(width: 8),
               AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(color: on ? c : VColors.line, borderRadius: BorderRadius.circular(10)),
-                child: Text(on ? (pirate ? 'NEXT BUY FREE' : 'ON NEXT OPEN') : 'USE', style: VText.b(9, weight: FontWeight.w900, color: on ? Colors.black : VColors.muted)),
+                child: Text(on ? 'IN USE' : 'USE', style: VText.b(9, weight: FontWeight.w900, color: on ? Colors.black : VColors.muted)),
               ),
             ]),
           ),
@@ -445,11 +522,37 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
   }
 }
 
-Widget _prizeIcon(SpinPrize p, double size) => p.pirate > 0
-    ? TokenIcon.pirate(size: size)
-    : p.luck > 0
-        ? TokenIcon.luck(size: size)
-        : Icon(p.icon, size: size, color: Color(p.color));
+Widget _prizeIcon(SpinPrize p, double size) => p.rare > 0
+    ? TokenIcon.of('rare', size: size)
+    : p.pirate > 0
+        ? TokenIcon.pirate(size: size)
+        : p.free > 0
+            ? TokenIcon.of('free', size: size)
+            : p.keys > 0
+                ? TokenIcon.of('keys', size: size)
+                : p.tickets > 0
+                    ? TokenIcon.of('tickets', size: size)
+                    : p.luck > 0
+                        ? TokenIcon.luck(size: size)
+                        : Icon(p.icon, size: size, color: Color(p.color));
+
+/// 27.4: what a prize is, with its odds.
+void showPrizeInfo(BuildContext context, SpinPrize p) {
+  final pct = p.chance * 100;
+  showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      icon: _prizeIcon(p, 52),
+      title: Text(p.sub.toUpperCase(), textAlign: TextAlign.center),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(p.info, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        Text('${p.rarity} · ${pct >= 1 ? pct.toStringAsFixed(1) : pct >= 0.1 ? pct.toStringAsFixed(2) : pct.toStringAsFixed(3)}% a spin', style: VText.b(12, weight: FontWeight.w800, color: Color(p.color))),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('GOT IT'))],
+    ),
+  );
+}
 
 class _PrizeTile extends StatelessWidget {
   const _PrizeTile({required this.prize, this.glow = false});
@@ -495,7 +598,13 @@ class _PrizeRow extends StatelessWidget {
           Text(prize.sub, style: VText.b(13, weight: FontWeight.w800)),
           Text(prize.rarity, style: VText.b(10, color: c, weight: FontWeight.w700)),
         ])),
-        Text('${pct >= 1 ? pct.toStringAsFixed(1) : pct.toStringAsFixed(2)}%', style: VText.d(15, weight: FontWeight.w900, color: Colors.white70)),
+        Text('${pct >= 1 ? pct.toStringAsFixed(1) : pct >= 0.1 ? pct.toStringAsFixed(2) : pct.toStringAsFixed(3)}%', style: VText.d(15, weight: FontWeight.w900, color: Colors.white70)),
+        IconButton(
+          tooltip: 'What is this?',
+          visualDensity: VisualDensity.compact,
+          onPressed: () => showPrizeInfo(context, prize),
+          icon: const Icon(Icons.help_outline, size: 20, color: Colors.white70),
+        ),
       ]),
     );
   }
@@ -578,8 +687,8 @@ class _WheelPainter extends CustomPainter {
       // Label along the middle of the segment.
       canvas.save();
       canvas.rotate(start + seg / 2);
-      final icon = TextPainter(text: TextSpan(text: String.fromCharCode(p.icon.codePoint), style: TextStyle(fontFamily: p.icon.fontFamily, package: p.icon.fontPackage, fontSize: inner * 0.12, color: Colors.white)), textDirection: TextDirection.ltr)..layout();
-      final label = TextPainter(text: TextSpan(text: p.label, style: TextStyle(fontSize: inner * (p.label.length > 4 ? 0.075 : 0.1), fontWeight: FontWeight.w900, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 4)])), textDirection: TextDirection.ltr)..layout();
+      final icon = TextPainter(text: TextSpan(text: String.fromCharCode(p.icon.codePoint), style: TextStyle(fontFamily: p.icon.fontFamily, package: p.icon.fontPackage, fontSize: inner * 0.12 * math.min(1.0, 13 / n), color: Colors.white)), textDirection: TextDirection.ltr)..layout();
+      final label = TextPainter(text: TextSpan(text: p.label, style: TextStyle(fontSize: inner * (p.label.length > 4 ? 0.075 : 0.1) * math.min(1.0, 13 / n), fontWeight: FontWeight.w900, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 4)])), textDirection: TextDirection.ltr)..layout();
       canvas.translate(inner * 0.62, 0);
       canvas.rotate(math.pi / 2);
       label.paint(canvas, Offset(-label.width / 2, -label.height / 2 - inner * 0.02));

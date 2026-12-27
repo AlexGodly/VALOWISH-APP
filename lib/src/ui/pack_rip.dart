@@ -592,7 +592,7 @@ class MonthlyPacksTab extends StatelessWidget {
                   Expanded(child: Text('YOUR WEEKLY ${singles ? 'SINGLES' : 'PACKS'}', style: VText.d(18, weight: FontWeight.w900))),
                   Text('NEW IN ${wk.inDays}D ${wk.inHours % 24}H', style: VText.m(9, color: VColors.gold)),
                 ]),
-                const Muted('Only for you: one VALORANT, one mixed with card games.', size: 11),
+                const Muted('Only for you: two VALORANT, two mixed with card games.', size: 11),
                 const SizedBox(height: 8),
                 GridView.count(
                   crossAxisCount: cols,
@@ -701,7 +701,9 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
       final r = math.Random();
       pulls = [for (var k = 0; k < qty; k++) p.roll(r)];
     } else {
-      final cost = (p.spin || p.kind == 'jackpot') && qty == 5 ? p.price * 3 : p.price * qty;
+      // 27.4: keys, tickets and Free Tokens pay for openings first.
+      final cat = CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind);
+      final cost = book.openingCost(cat, p.price, qty, deal: (p.spin || p.kind == 'jackpot') && qty == 5 ? p.price * 3 : null);
       if (book.coins < cost) {
         toast(context, 'You need ${coins(cost - book.coins)} more. Play minigames or check Earn WishCoins.');
         return;
@@ -801,7 +803,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                                 },
                                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                                   Text('OPEN ×$n  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
-                                  CoinAmount(p.price * n, size: 14, color: Colors.white),
+                                  _CostLabel(book: book, p: p, n: n),
                                 ]),
                               ),
                           if (p.kind != 'crate')
@@ -819,10 +821,10 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                             onPressed: () => _open(),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               Text(p.kind == 'jackpot' ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.kind == 'case' ? 'OPEN $qty CASE${qty == 1 ? '' : 'S'}  ' : p.kind == 'crate' ? 'OPEN $qty CRATE${qty == 1 ? '' : 'S'}  ' : p.spin ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: Colors.white, weight: FontWeight.w900)),
-                              CoinAmount((p.spin || p.kind == 'jackpot') && qty == 5 ? p.price * 3 : p.price * qty, size: 14, color: Colors.white),
+                              _CostLabel(book: book, p: p, n: qty),
                             ]),
                           ),
-                          const LuckToggle(),
+                          LuckToggle(cat: CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind)),
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16)),
                             onPressed: () => _open(demo: true),
@@ -2207,4 +2209,24 @@ class _DownPointer extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+
+/// 27.4: what an opening costs after keys, tickets and Free Tokens.
+class _CostLabel extends StatelessWidget {
+  const _CostLabel({required this.book, required this.p, required this.n});
+  final CardBook book;
+  final MonthlyPack p;
+  final int n;
+  @override
+  Widget build(BuildContext context) {
+    final cat = CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind);
+    final cost = book.openingCost(cat, p.price, n, deal: (p.spin || p.kind == 'jackpot') && n == 5 ? p.price * 3 : null);
+    final f = book.freeOpenings(cat, n);
+    if (cost == 0) return Text('FREE', style: VText.d(15, color: const Color(0xFFFFD1E8), weight: FontWeight.w900));
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      CoinAmount(cost, size: 14, color: Colors.white),
+      if (f > 0) Text('  +$f FREE', style: VText.b(11, color: const Color(0xFFFFD1E8), weight: FontWeight.w900)),
+    ]);
+  }
 }

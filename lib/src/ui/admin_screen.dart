@@ -22,7 +22,7 @@ import 'wishcoin.dart' show WishCoin;
 import 'pack_rip.dart' show sfxPlay, PackCardFace, TiltCard, showTiltCard;
 import '../data/monthly_packs.dart' show PackRarity;
 import '../data/tcg_book.dart' show cardItem, kTcgGames, tcgGame, tcgGameOf, TcgBook;
-import 'wheel_reel.dart' show TokenIcon;
+import 'wheel_reel.dart' show TokenIcon, tokenName;
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -83,7 +83,9 @@ Future<void> redeemCode(BuildContext context) async {
     final pics = [for (final x in asList(r['pictures'])) '$x'];
     final badges = [for (final x in asList(r['badges'])) '$x'];
     final luck = (r['luck'] as num?)?.toInt() ?? 0, pirate = (r['pirate'] as num?)?.toInt() ?? 0;
-    book.addTokens(luck: luck, pirate: pirate);
+    // 27.4: Rare Pirate tokens, keys, tickets and Free Tokens.
+    final more = {for (final k in const ['rare', 'keys', 'tickets', 'free']) k: (r[k] as num?)?.toInt() ?? 0};
+    book.addTokens(luck: luck, pirate: pirate, rare: more['rare']!, keys: more['keys']!, tickets: more['tickets']!, free: more['free']!);
     if (c > 0) book.stats.transfer(c, 'Gift code ${code.trim().toUpperCase()}');
     if (xp > 0) book.stats.earn(0, 'Gift code ${code.trim().toUpperCase()}', xp: xp, boost: false);
     book.addCards(cards);
@@ -96,7 +98,7 @@ Future<void> redeemCode(BuildContext context) async {
     await showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.85),
-      builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges, luck: luck, pirate: pirate, message: '${r['message'] ?? ''}'.trim()),
+      builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges, luck: luck, pirate: pirate, more: more, message: '${r['message'] ?? ''}'.trim()),
     );
   } catch (e) {
     if (context.mounted) toast(context, _err(e));
@@ -204,7 +206,8 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
 }
 
 class _RewardReveal extends StatelessWidget {
-  const _RewardReveal({required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges, this.luck = 0, this.pirate = 0, this.message = ''});
+  const _RewardReveal({required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges, this.luck = 0, this.pirate = 0, this.more = const {}, this.message = ''});
+  final Map<String, int> more;
   final String code;
 
   /// 27.2.1: the message the admin wrote for whoever claims the code.
@@ -215,7 +218,7 @@ class _RewardReveal extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     const gift = PackRarity('Gift', 0xFFFFC23D, 3);
-    final empty = message.isEmpty && coinsN == 0 && xp == 0 && luck == 0 && pirate == 0 && cards.isEmpty && pics.isEmpty && badges.isEmpty;
+    final empty = more.values.every((v) => v <= 0) && message.isEmpty && coinsN == 0 && xp == 0 && luck == 0 && pirate == 0 && cards.isEmpty && pics.isEmpty && badges.isEmpty;
     Widget row(Widget icon, String text) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 8), Text(text, style: VText.d(20, weight: FontWeight.w900))]),
@@ -263,6 +266,8 @@ class _RewardReveal extends StatelessWidget {
               if (xp > 0) row(const Icon(Icons.trending_up, color: VColors.green), '+${fmt(xp)} XP'),
               if (luck > 0) row(const TokenIcon.luck(size: 24), '+$luck Luck token${luck == 1 ? '' : 's'}'),
               if (pirate > 0) row(const TokenIcon.pirate(size: 24), '+$pirate Pirate token${pirate == 1 ? '' : 's'}'),
+              for (final e in more.entries)
+                if (e.value > 0) row(TokenIcon.of(e.key, size: 24), '+${e.value} ${tokenName(e.key, e.value)}'),
               if (pics.isNotEmpty) row(const Icon(Icons.account_circle, color: VColors.violet), '${pics.length} picture${pics.length == 1 ? '' : 's'} unlocked'),
               if (badges.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final b in badges) badgeChip(b)])),
               if (cards.isNotEmpty) ...[
@@ -802,6 +807,8 @@ String _rewardText(Map r) => [
       if ((r['xp'] as num? ?? 0) > 0) '${fmt((r['xp'] as num).toInt())} XP',
       if ((r['luck'] as num? ?? 0) > 0) '${r['luck']} Luck tokens',
       if ((r['pirate'] as num? ?? 0) > 0) '${r['pirate']} Pirate tokens',
+      for (final k in const ['rare', 'free', 'keys', 'tickets'])
+        if ((r[k] as num? ?? 0) > 0) '${r[k]} ${tokenName(k, (r[k] as num).toInt())}',
       if (asList(r['cards']).isNotEmpty) '${asList(r['cards']).length} cards',
       if (asList(r['pictures']).isNotEmpty) '${asList(r['pictures']).length} pictures',
       if (asList(r['badges']).isNotEmpty) '${asList(r['badges']).length} badges',
@@ -822,6 +829,10 @@ class _CodeEditorState extends State<_CodeEditor> {
   late final xpC = TextEditingController(text: '${r['xp'] ?? ''}');
   late final luckC = TextEditingController(text: '${r['luck'] ?? ''}');
   late final pirateC = TextEditingController(text: '${r['pirate'] ?? ''}');
+  late final rareC = TextEditingController(text: '${r['rare'] ?? ''}');
+  late final keysC = TextEditingController(text: '${r['keys'] ?? ''}');
+  late final ticketsC = TextEditingController(text: '${r['tickets'] ?? ''}');
+  late final freeC = TextEditingController(text: '${r['free'] ?? ''}');
   late final uses = TextEditingController(text: '${widget.existing?['max_uses'] ?? 1}');
   late final note = TextEditingController(text: '${widget.existing?['note'] ?? ''}');
   late final message = TextEditingController(text: '${r['message'] ?? ''}');
@@ -864,6 +875,10 @@ class _CodeEditorState extends State<_CodeEditor> {
             if (_n(xpC) > 0) 'xp': _n(xpC),
             if (_n(luckC) > 0) 'luck': _n(luckC),
             if (_n(pirateC) > 0) 'pirate': _n(pirateC),
+            if (_n(rareC) > 0) 'rare': _n(rareC),
+            if (_n(keysC) > 0) 'keys': _n(keysC),
+            if (_n(ticketsC) > 0) 'tickets': _n(ticketsC),
+            if (_n(freeC) > 0) 'free': _n(freeC),
             if (cards.isNotEmpty) 'cards': cards,
             if (pictures.isNotEmpty) 'pictures': pictures,
             if (badges.isNotEmpty) 'badges': badges.toList(),
@@ -910,6 +925,18 @@ class _CodeEditorState extends State<_CodeEditor> {
               Expanded(child: TextField(controller: luckC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Luck tokens', prefixIcon: Padding(padding: EdgeInsets.all(12), child: TokenIcon.luck(size: 20))))),
               const SizedBox(width: 10),
               Expanded(child: TextField(controller: pirateC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Pirate tokens', prefixIcon: Padding(padding: EdgeInsets.all(12), child: TokenIcon.pirate(size: 20))))),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: TextField(controller: rareC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Rare Pirate tokens', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: TokenIcon.of('rare', size: 20))))),
+              const SizedBox(width: 10),
+              Expanded(child: TextField(controller: freeC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Free Tokens', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: TokenIcon.of('free', size: 20))))),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: TextField(controller: keysC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Keys (cases, crates)', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: TokenIcon.of('keys', size: 20))))),
+              const SizedBox(width: 10),
+              Expanded(child: TextField(controller: ticketsC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Tickets (Spin, Jackpot)', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: TokenIcon.of('tickets', size: 20))))),
             ]),
             const SizedBox(height: 10),
             ListTile(

@@ -30,6 +30,7 @@ import 'card_market.dart';
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
 import 'minigames_extra.dart' show kWeeklyReward;
+import 'purchase_ui.dart';
 import 'reveal_card.dart';
 import 'skin_page.dart' show openSkin;
 import 'store_tabs.dart' show revealAllButton, RevealProgress;
@@ -492,17 +493,24 @@ class _CardShopScreenState extends State<CardShopScreen> {
 }
 
 Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {String from = 'store'}) async {
-  final pirate = book.pirateArmed;
-  if (book.coins < price && !pirate) {
+  // 27.4: Pirate tokens need the WishCoins, Rare Pirate tokens don't.
+  if (!book.canBuyStore(price)) {
     toast(context, 'You need ${coins(price - book.coins)} more. Play minigames or check Earn WishCoins.');
     return;
   }
   final dupe = book.has(it.id);
-  final ok = await confirm(context, title: pirate ? 'TAKE IT WITH A PIRATE TOKEN?' : 'BUY THIS CARD?', message: pirate ? '${it.name} for free: your Pirate token pays for it.${dupe ? ' You already have it, so this one is a duplicate.' : ''}' : '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.${dupe ? ' You already have it, so this one is a duplicate you can sell later.' : ''}', ok: pirate ? 'USE PIRATE TOKEN' : 'BUY');
+  final ok = await confirmPurchase(context,
+      items: [it],
+      price: price,
+      balance: book.coins,
+      where: from == 'night' ? 'Night Market' : 'Daily Store',
+      token: book.storeToken(price),
+      note: dupe ? 'You already have it, so this one is a duplicate you can sell later.' : '');
   if (!ok || !context.mounted) return;
   if (book.buy(it.id, price, it.name, from: from)) {
     final m = book.claimMilestones();
-    toast(context, 'Added ${it.name} to your collection${m > 0 ? ' · milestone +${coins(m)}' : ''}');
+    await showPurchased(context, [it]);
+    if (m > 0 && context.mounted) toast(context, 'Milestone +${coins(m)}');
   }
 }
 
@@ -1033,7 +1041,7 @@ class _PacksTab extends StatelessWidget {
       PremiumHero(
         icon: Icons.inventory_2_outlined,
         title: 'LIMITED PACKS',
-        subtitle: 'Each Limited pack opens $kLimitedOpensPerMonth times a month, and good cards are extremely rare. Every card game has its own pack too. Packs can hold cards you already have: sell the duplicates in Collection.',
+        subtitle: 'You can open $kLimitedOpensPerMonth Limited packs a month in all, across every Limited pack, and good cards are extremely rare. Every card game has its own pack too. Packs can hold cards you already have: sell the duplicates in Collection.',
         color: VColors.amber,
         stats: [('YOUR WISHCOINS', fmt(book.coins)), ('OPENINGS RESET IN', '${left.inDays}D ${left.inHours % 24}H')],
       ),
@@ -1074,7 +1082,7 @@ class _PacksTab extends StatelessWidget {
                       Text(p.sub, style: VText.b(11, color: VColors.muted)),
                       const SizedBox(height: 8),
                       CoinAmount(p.price, size: 16, color: book.coins >= p.price ? VColors.gold : VColors.muted),
-                      Text('${book.limitedLeft(p.id)} of $kLimitedOpensPerMonth left this month', style: VText.m(9, color: book.limitedLeft(p.id) == 0 ? VColors.red : VColors.muted)),
+                      Text('${book.limitedLeft(p.id)} of $kLimitedOpensPerMonth Limited left this month', style: VText.m(9, color: book.limitedLeft(p.id) == 0 ? VColors.red : VColors.muted)),
                     ]),
                   ),
                 ),
@@ -1122,7 +1130,7 @@ class _PacksTab extends StatelessWidget {
     final book = CardBook(s.data);
     if (book.limitedLeft(p.id) <= 0) {
       final d = untilNextMonth();
-      return toast(context, 'You opened the ${p.title} $kLimitedOpensPerMonth times this month. More in ${d.inDays}d ${d.inHours % 24}h.');
+      return toast(context, 'You opened $kLimitedOpensPerMonth Limited packs this month. More in ${d.inDays}d ${d.inHours % 24}h.');
     }
     if (book.coins < p.price) return toast(context, 'You need ${coins(p.price - book.coins)} more for the ${p.title}.');
     final ok = await confirm(context, title: 'OPEN ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'OPEN');
