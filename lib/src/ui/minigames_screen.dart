@@ -415,6 +415,9 @@ class MinigamesScreen extends StatelessWidget {
       // 16.0: just the cards you have; the totals are inside the collection.
       final coll = bigCard(Icons.collections_bookmark, '${fmt(book.unique)} CARD${book.unique == 1 ? '' : 'S'} COLLECTED', 'MY COLLECTION', book.duplicates > 0 ? '${book.duplicates} duplicates to sell' : 'Track every card you collect', uniqueColor('hub:coll'),
           () => _push(context, const CardShopScreen(tab: 'collection')));
+      // 27.5: every card game as a pack, and your collector profile.
+      final games = bigCard(Icons.style, '${book.kinds.length} CARD GAMES', 'GAME CARDS', 'Every card game with its progress, filters and values', uniqueColor('hub:games'),
+          () => _push(context, const CardGamesPage()));
       final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', uniqueColor('hub:collectors'), () => _push(context, const CollectorsScreen()));
       final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', uniqueColor('hub:boards'), () => showLeaderboards(context));
       // 19.0.2: Spin: 6 collections of 50 cards every week.
@@ -489,7 +492,7 @@ class MinigamesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           rows([market, vault, gamble, wheelReel], 4),
           const SizedBox(height: 10),
-          rows([multi], 1),
+          rows([multi, games], 2),
           const SizedBox(height: 10),
           dailyFive,
         ] else if (wide) ...[
@@ -499,17 +502,26 @@ class MinigamesScreen extends StatelessWidget {
           const SizedBox(height: 10),
           rows([boards, packages, gamble, wheelReel], 4),
           const SizedBox(height: 10),
-          rows([market, vault, multi], 3),
+          rows([market, vault, multi, games], 4),
           const SizedBox(height: 10),
           dailyFive,
         ] else ...[
-          rows([multi, shop, rip, singles, gamble, wheelReel, coll, earn, collectors, boards, packages, market, vault], 2),
+          rows([multi, shop, rip, singles, gamble, wheelReel, coll, games, earn, collectors, boards, packages, market, vault], 2),
           const SizedBox(height: 10),
           dailyFive,
         ],
         const SizedBox(height: 10),
         // 18.0: gift codes.
         OutlinedButton.icon(onPressed: () => redeemCode(context), icon: const Icon(Icons.redeem), label: const Text('REDEEM A GIFT CODE')),
+        if (s.cloud.user != null && s.cloud.username.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black),
+            onPressed: () => _push(context, CollectorProfile(username: s.cloud.username)),
+            icon: const Icon(Icons.badge_outlined),
+            label: const Text('MY COLLECTOR PROFILE'),
+          ),
+        ],
         Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('PLAY THIS WEEK', style: VText.d(22, weight: FontWeight.w900))),
         WeeklyCards(stats: st),
         section('Agents', 'Abilities, kits and faces', uniqueColor('section:Agents')),
