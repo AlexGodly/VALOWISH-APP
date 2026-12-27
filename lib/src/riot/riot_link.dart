@@ -66,6 +66,17 @@ class RiotLink extends ChangeNotifier {
   RiotLink._();
   static final RiotLink instance = RiotLink._();
 
+  /// Tests: two ends joined directly, without a server.
+  @visibleForTesting
+  RiotLink.wired(String secret, this._post, {RiotAccounts? riot})
+      : _box = RiotLinkBox(secret),
+        _joined = true,
+        _riot = riot;
+  @visibleForTesting
+  Future<void> receive(Map p) => _got(p);
+
+  Future<void> Function(Map<String, dynamic> p)? _post;
+
   static const kSecret = 'riot.link.secret', kOn = 'riotLink.on', _meta = 'riot_link';
 
   /// Realtime messages stay under Supabase's size limit.
@@ -112,6 +123,7 @@ class RiotLink extends ChangeNotifier {
     final box = _box = RiotLinkBox(secret);
     final client = _own ??= SupabaseClient(kSupabaseUrl, kSupabaseKey);
     final ch = _ch = client.channel(box.channel, opts: const RealtimeChannelConfig(self: false));
+    _post = (p) => ch.sendBroadcastMessage(event: 'm', payload: p);
     ch
       ..onBroadcast(event: 'm', callback: (m) => _got(m['payload'] is Map ? m['payload'] as Map : m))
       ..subscribe((status, _) {
@@ -124,11 +136,15 @@ class RiotLink extends ChangeNotifier {
       });
   }
 
+  /// Tells the website this device is leaving.
+  Future<void> goodbye() => _send({'t': 'bye', 'h': me});
+
   Future<void> stop() async {
     final ch = _ch;
     if (ch == null) return;
-    if (_riot != null && _joined) await _send({'t': 'bye', 'h': me});
+    if (_riot != null && _joined) await goodbye();
     _ch = null;
+    _post = null;
     _box = null;
     _secret = '';
     _joined = false;
@@ -140,13 +156,13 @@ class RiotLink extends ChangeNotifier {
   }
 
   Future<void> _send(Map<String, dynamic> m) async {
-    final box = _box, ch = _ch;
-    if (box == null || ch == null) return;
+    final box = _box, post = _post;
+    if (box == null || post == null) return;
     final s = await box.seal(m);
     final id = _id(), n = (s.length / _chunk).ceil();
     for (var k = 0; k < n; k++) {
       try {
-        await ch.sendBroadcastMessage(event: 'm', payload: {'i': id, 'k': k, 'n': n, 'd': s.substring(k * _chunk, math.min(s.length, (k + 1) * _chunk))});
+        await post({'i': id, 'k': k, 'n': n, 'd': s.substring(k * _chunk, math.min(s.length, (k + 1) * _chunk))});
       } catch (_) {}
     }
   }
@@ -259,7 +275,7 @@ class RiotLink extends ChangeNotifier {
   /// Asks again, after opening the app on a device.
   Future<void> again() async {
     _quiet = null;
-    _ch == null ? await look() : await _send({'t': 'hi'});
+    _post == null ? await look() : await _send({'t': 'hi'});
   }
 
   void _answered(Map<String, dynamic> m) {
@@ -317,7 +333,10 @@ class RiotLink extends ChangeNotifier {
 /// The website's connection to Riot: through your own device, or the copy this
 /// browser kept from last time.
 class RiotLinkHttp extends http.BaseClient {
-  RiotLinkHttp([http.Client? inner]) : _inner = inner ?? http.Client();
+  RiotLinkHttp({http.Client? inner, RiotLink? link})
+      : _inner = inner ?? http.Client(),
+        _link = link ?? RiotLink.instance;
+  final RiotLink _link;
   final http.Client _inner;
   static const _keep = 'riot.link.copy.';
   final Map<String, Future<(int, String)>> _open = {};
@@ -338,7 +357,7 @@ class RiotLinkHttp extends http.BaseClient {
   }
 
   Future<(int, String)> _load(String key, String puuid, String method, Uri u, String body) async {
-    final r = await RiotLink.instance.ask(puuid, method, u, body);
+    final r = await _link.ask(puuid, method, u, body);
     if (r != null && r['e'] == null) {
       final s = (r['s'] as num?)?.toInt() ?? 502, b = '${r['b'] ?? ''}';
       if (s == 200) await _save(key, u, b);

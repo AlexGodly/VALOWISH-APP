@@ -2,7 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valowish/src/data/tab_layout.dart';
+import 'package:valowish/src/riot/riot_accounts.dart';
 import 'package:valowish/src/riot/riot_client.dart';
 import 'package:valowish/src/riot/riot_link.dart';
 import 'package:valowish/src/ui/look.dart';
@@ -75,6 +79,55 @@ void main() {
     expect((j['AccessoryStore'] as Map)['AccessoryStoreRemainingDurationInSeconds'], 4600);
     expect(agedCopy(body, 1001), isNull);
     expect(agedCopy('[1]', 9999), '[1]');
+  });
+
+  test('the website reads Riot through the phone, and falls back to its copy', () async {
+    SharedPreferences.setMockInitialValues({});
+    final asked = <String>[];
+    var online = true;
+    final riotSays = MockClient((r) async {
+      if (r.url.host == 'valorant-api.com') return http.Response('{"data":{"riotClientVersion":"v"}}', 200);
+      asked.add('${r.method} ${r.url.path} ${r.headers['Authorization']}');
+      if (r.url.path.contains('match-details')) return http.Response(jsonEncode({'id': 'm', 'noise': [for (var i = 0; i < 60000; i++) (i * 7919) % 100003]}), 200);
+      return http.Response(jsonEncode({'Balances': {kVpCurrency: 1234}}), 200);
+    });
+    final phone = RiotAccounts(client: RiotClient(client: riotSays))..persist = false;
+    phone.accounts = [
+      RiotAccount(puuid: 'me', gameName: 'A', tagLine: 'B', region: 'eu', accessToken: 'secret', idToken: '', entitlementsToken: 'e', expiresAt: DateTime.now().millisecondsSinceEpoch + 3600000),
+    ];
+    final wire = <Map<String, dynamic>>[];
+    late final RiotLink web, app;
+    web = RiotLink.wired('k' * 44, (p) async {
+      wire.add(p);
+      if (online) await app.receive(jsonDecode(jsonEncode(p)) as Map);
+    });
+    app = RiotLink.wired('k' * 44, (p) async {
+      wire.add(p);
+      if (online) await web.receive(jsonDecode(jsonEncode(p)) as Map);
+    }, riot: phone);
+    var got = <RiotAccount>[];
+    web.onAccounts = (l) => got = l;
+    await web.again();
+    expect((got.single.riotId, web.live), ('A#B', true));
+
+    final client = RiotClient(client: RiotLinkHttp(inner: riotSays, link: web));
+    expect((await client.wallet(got.single)).vp, 1234);
+    expect(asked, ['GET /store/v1/wallet/me Bearer secret']);
+    // A big match arrives in several pieces.
+    expect((await client.getJson(got.single, '${got.single.pd}/match-details/v1/matches/m', 'a match') as Map)['noise'], hasLength(60000));
+    expect(wire.where((p) => p['n'] as int > 1), isNotEmpty);
+    // Nothing readable, and no Riot login, on the way.
+    expect(wire.any((p) => '$p'.contains('secret') || '$p'.contains('wallet')), isFalse);
+    // Changing something never leaves the browser.
+    final before = asked.length;
+    await expectLater(client.putJson(got.single, '${got.single.pd}/personalization/v3/players/me/playerloadout', 'x', {}), throwsA(isA<RiotException>()));
+    expect(asked.length, before);
+    // The phone goes away: the copy in this browser.
+    await app.goodbye();
+    online = false;
+    expect(web.live, isFalse);
+    expect((await client.wallet(got.single)).vp, 1234);
+    await expectLater(client.accountXp(got.single), throwsA(isA<RiotException>()));
   });
 
   test('a linked account needs no login and holds no token', () {
