@@ -223,17 +223,16 @@ class MiniHero extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.child, required this.color, this.onTap});
+  const _Pill({required this.child, required this.color});
   final Widget child;
   final Color color;
-  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.black.withValues(alpha: 0.35),
         shape: StadiumBorder(side: BorderSide(color: color.withValues(alpha: 0.6))),
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: onTap,
+          onTap: null,
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), child: child),
         ),
       );
