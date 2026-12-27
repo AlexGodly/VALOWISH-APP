@@ -12,7 +12,7 @@ uniform sampler2D uTex;
 out vec4 fragColor;
 
 vec4 weights(float t) {
-  float a = -0.6;
+  float a = -0.5;
   float t2 = t * t;
   float t3 = t2 * t;
   return vec4(
@@ -26,12 +26,12 @@ vec3 px(vec2 p) {
   return texture(uTex, (clamp(p, vec2(0.0), uImage - 1.0) + 0.5) / uImage).rgb;
 }
 
-vec3 row(vec2 base, float y, vec4 w) {
-  return px(base + vec2(-1.0, y)) * w.x + px(base + vec2(0.0, y)) * w.y + px(base + vec2(1.0, y)) * w.z + px(base + vec2(2.0, y)) * w.w;
-}
-
-vec3 flat4(vec2 base, float y) {
-  return px(base + vec2(-1.0, y)) + px(base + vec2(0.0, y)) + px(base + vec2(1.0, y)) + px(base + vec2(2.0, y));
+// The same pixels, softly blurred: what the edges are measured against.
+vec4 blur(float t) {
+  float t2 = t * t;
+  float t3 = t2 * t;
+  float u = 1.0 - t;
+  return vec4(u * u * u, 3.0 * t3 - 6.0 * t2 + 4.0, -3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0, t3) / 6.0;
 }
 
 void main() {
@@ -40,16 +40,25 @@ void main() {
   vec2 f = p - base;
   vec4 wx = weights(f.x);
   vec4 wy = weights(f.y);
-  vec3 c = row(base, -1.0, wx) * wy.x + row(base, 0.0, wx) * wy.y + row(base, 1.0, wx) * wy.z + row(base, 2.0, wx) * wy.w;
-  vec3 soft = (flat4(base, -1.0) + flat4(base, 0.0) + flat4(base, 1.0) + flat4(base, 2.0)) / 16.0;
-  c += (c - soft) * uAmount;
+  vec4 bx = blur(f.x);
+  vec4 by = blur(f.y);
+  vec3 c = vec3(0.0);
+  vec3 soft = vec3(0.0);
+  vec3 lo = vec3(1.0);
+  vec3 hi = vec3(0.0);
+  for (int j = 0; j < 4; j++) {
+    float y = float(j) - 1.0;
+    vec3 a0 = px(base + vec2(-1.0, y));
+    vec3 a1 = px(base + vec2(0.0, y));
+    vec3 a2 = px(base + vec2(1.0, y));
+    vec3 a3 = px(base + vec2(2.0, y));
+    float wj = j == 0 ? wy.x : j == 1 ? wy.y : j == 2 ? wy.z : wy.w;
+    float bj = j == 0 ? by.x : j == 1 ? by.y : j == 2 ? by.z : by.w;
+    c += (a0 * wx.x + a1 * wx.y + a2 * wx.z + a3 * wx.w) * wj;
+    soft += (a0 * bx.x + a1 * bx.y + a2 * bx.z + a3 * bx.w) * bj;
+    lo = min(lo, min(min(a0, a1), min(a2, a3)));
+    hi = max(hi, max(max(a0, a1), max(a2, a3)));
+  }
   // Never lighter or darker than the pixels around it: no halos.
-  vec3 a0 = px(base);
-  vec3 a1 = px(base + vec2(1.0, 0.0));
-  vec3 a2 = px(base + vec2(0.0, 1.0));
-  vec3 a3 = px(base + vec2(1.0, 1.0));
-  vec3 lo = min(min(a0, a1), min(a2, a3));
-  vec3 hi = max(max(a0, a1), max(a2, a3));
-  vec3 room = (hi - lo) * 0.12;
-  fragColor = vec4(clamp(c, max(lo - room, vec3(0.0)), min(hi + room, vec3(1.0))), 1.0);
+  fragColor = vec4(clamp(c + (c - soft) * uAmount, lo, hi), 1.0);
 }

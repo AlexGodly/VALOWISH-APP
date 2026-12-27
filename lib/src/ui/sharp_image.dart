@@ -114,7 +114,7 @@ class _SharpCoverState extends State<SharpCover> {
       } else if (px.width > src.width * 1.02) {
         try {
           final sh = (await (_program ??= ui.FragmentProgram.fromAsset('shaders/sharp.frag'))).fragmentShader();
-          for (final (i, v) in [px.width, px.height, src.left, src.top, src.width, src.height, img.width.toDouble(), img.height.toDouble(), 0.7].indexed) {
+          for (final (i, v) in [px.width, px.height, src.left, src.top, src.width, src.height, img.width.toDouble(), img.height.toDouble(), 1.3].indexed) {
             sh.setFloat(i, v);
           }
           sh.setImageSampler(0, img);
