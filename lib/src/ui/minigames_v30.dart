@@ -20,8 +20,6 @@ import 'theme.dart';
 /// kill_5, ace). A missing one plays [fallback] instead.
 class ValSfx {
   static Map<String, String>? _files;
-  static final List<AudioPlayer> _pool = [];
-  static int _next = 0;
 
   static Future<void> init() async {
     if (_files != null) return;
@@ -45,6 +43,12 @@ class ValSfx {
 
   static bool has(String name) => _files?.containsKey(name) ?? false;
 
+  // 30.0.2: two players per sound, each always playing the same file. Reusing
+  // one low-latency player for different files went silent on Android after
+  // the first sound.
+  static final Map<String, List<AudioPlayer>> _byName = {};
+  static final Map<String, int> _turn = {};
+
   static void play(String name, {double volume = 0.8, VoidCallback? fallback}) {
     if (PackMusic.muted || !StorePrefs.instance.on('reveal.sound')) return;
     final f = _files?[name];
@@ -53,10 +57,19 @@ class ValSfx {
       return;
     }
     try {
-      // A small pool of players, reused in turn (no seeking, so phones stay happy).
-      if (_pool.length < 4) _pool.add(AudioPlayer()..setPlayerMode(PlayerMode.lowLatency));
-      final p = _pool[_next++ % _pool.length];
-      p.stop().then((_) => p.play(AssetSource(f), volume: volume)).catchError((_) {});
+      final l = _byName.putIfAbsent(name, () => [AudioPlayer(), AudioPlayer()]);
+      final k = (_turn[name] ?? 0) % l.length;
+      _turn[name] = k + 1;
+      final p = l[k];
+      () async {
+        try {
+          await p.stop();
+          await p.setVolume(volume);
+          await p.play(AssetSource(f), volume: volume);
+        } catch (_) {
+          fallback?.call();
+        }
+      }();
     } catch (_) {
       fallback?.call();
     }
