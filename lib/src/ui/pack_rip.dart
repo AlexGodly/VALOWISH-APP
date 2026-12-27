@@ -948,7 +948,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
   bool _peelSound = false;
   // 26.0: the last card's effects: charging while it waits, then the burst.
   bool charging = false, burst = false;
-  int _fxKey = 0;
   Timer? _burstTimer;
   final _focus = FocusNode();
   Timer? _shakeTimer;
@@ -1037,7 +1036,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         _sfx.loop('god-mode-on', 0.8);
         setState(() {
           charging = true;
-          _fxKey++;
         });
       }
       return;
@@ -1069,7 +1067,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         setState(() {
           charging = false;
           burst = true;
-          _fxKey++;
         });
         _sfx.play('god-pack-hit', 0.9);
         _burstTimer?.cancel();
@@ -1643,7 +1640,6 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
   static const _land = 46;
   int spin = 0;
   bool landed = false, spinning = false, fast = false, finished = false, burst = false;
-  int _fxKey = 0;
   late List<String> reel;
   int _lastTick = -1;
   DateTime _lastTickAt = DateTime(2000);
@@ -1710,7 +1706,6 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
       // 26.0: the last pull bursts: vortex, lightning flash and the hit.
       setState(() {
         burst = true;
-        _fxKey++;
       });
       sfx.play('god-pack-hit', 0.9);
       Future.delayed(const Duration(milliseconds: 3200), () {
