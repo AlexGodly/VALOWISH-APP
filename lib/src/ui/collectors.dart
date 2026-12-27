@@ -20,6 +20,7 @@ import '../data/tcg_book.dart';
 import 'net_image.dart';
 import 'profile_picture.dart' show PicArt, collectorPicture, setCollectorPicture, myPicture, PicturePicker, PictureAdjust;
 import 'profiles.dart' show orderedRiotProfiles;
+import 'leaderboards.dart' show showCollectorRanks;
 import '../data/identity.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
@@ -362,7 +363,12 @@ class _CollectorProfileState extends State<CollectorProfile> {
         Positioned(
           left: 10,
           top: 8,
-          child: _heroIcon(Icons.query_stats, 'Stats', () => showCollectorStats(context, s, d, uname, isMe: isMe)),
+          child: Row(children: [
+            _heroIcon(Icons.query_stats, 'Stats', () => showCollectorStats(context, s, d, uname, isMe: isMe)),
+            const SizedBox(width: 8),
+            // 27.8: their leaderboard ranks.
+            _heroIcon(Icons.emoji_events_outlined, 'Ranks', () => showCollectorRanks(context, uname)),
+          ]),
         ),
         if (it != null && it.known)
           Positioned(
