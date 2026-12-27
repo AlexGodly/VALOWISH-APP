@@ -44,6 +44,8 @@ class StorePrefs extends ChangeNotifier {
     'sound.dock': true,
     'sound.switch': true,
     'sound.splash': false,
+    // 28.4.1: the start-up music is turned off once for everyone.
+    'sound.splashOff2841': false,
     'welcome.done': false,
     // Live (4.0): turn off everything that acts in your game client (queue,
     // ready, privacy, invites, agent pick and lock, leaving). On by default.

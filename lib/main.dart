@@ -104,6 +104,11 @@ Future<void> main() async {
     await StorePrefs.instance.put('live.peakRank', true);
     await StorePrefs.instance.put('live.peakRank401', true);
   }
+  // 28.4.1: start-up music off for everyone (once); they can turn it back on.
+  if (!StorePrefs.instance.on('sound.splashOff2841')) {
+    await StorePrefs.instance.put('sound.splash', false);
+    await StorePrefs.instance.put('sound.splashOff2841', true);
+  }
   unawaited(SettingsSection.preload());
   final launch = StorePrefs.instance.get<String>('launch.loading');
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
