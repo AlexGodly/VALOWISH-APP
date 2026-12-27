@@ -4,13 +4,11 @@
 
 import 'dart:math' as math;
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/perf.dart';
-import '../data/store_prefs.dart';
-import 'pack_rip.dart' show PackMusic;
+import 'pack_sfx.dart';
 import 'theme.dart';
 
 // ---------------------------------------------------------------- sound slots
@@ -19,60 +17,40 @@ import 'theme.dart';
 /// (spike_plant, spike_beep, spike_defuse, spike_explode, headshot, kill_1 to
 /// kill_5, ace). A missing one plays [fallback] instead.
 class ValSfx {
-  static Map<String, String>? _files;
+  // 31.0: VALORANT's sounds live with the pack sounds (assets/sounds/packs/val-*.mp3)
+  // and play through the same engine, which works on phones and keeps at most
+  // 6 players (more players made low-end phones close the app).
+  static const kNames = ['spike_plant', 'spike_beep', 'spike_defuse', 'spike_explode', 'kill_1', 'kill_2', 'kill_3', 'kill_4', 'kill_5', 'ace'];
+  static const kRange = ['kill_1', 'kill_2', 'kill_3', 'kill_4', 'kill_5', 'ace'];
+  static const kSpike = ['spike_plant', 'spike_beep', 'spike_defuse', 'spike_explode'];
+
+  static String file(String name) => 'val-${name.replaceAll('_', '-')}';
+
+  static Map<String, String> _pics = {};
 
   static Future<void> init() async {
-    if (_files != null) return;
     try {
       final m = await AssetManifest.loadFromAssetBundle(rootBundle);
-      _files = {
-        for (final a in m.listAssets())
-          if (a.startsWith('assets/sounds/valorant/') && !a.endsWith('.txt')) a.split('/').last.split('.').first: a.substring('assets/'.length),
-      };
       _pics = {for (final a in m.listAssets()) if (a.startsWith('assets/images/valorant/') && !a.endsWith('.txt')) a.split('/').last.split('.').first: a};
     } catch (_) {
-      _files = {};
       _pics = {};
     }
   }
 
-  static Map<String, String> _pics = {};
-
   /// A VALORANT picture from assets/images/valorant/, if it's there.
   static String? pic(String name) => _pics[name];
 
-  static bool has(String name) => _files?.containsKey(name) ?? false;
+  static bool has(String name) => kNames.contains(name);
 
-  // 30.0.2: two players per sound, each always playing the same file. Reusing
-  // one low-latency player for different files went silent on Android after
-  // the first sound.
-  static final Map<String, List<AudioPlayer>> _byName = {};
-  static final Map<String, int> _turn = {};
+  /// Loads a game's sounds ahead so the first one plays at once.
+  static void preload(List<String> names) => PackSfx.instance.preload([for (final n in names) file(n)]);
 
   static void play(String name, {double volume = 0.8, VoidCallback? fallback}) {
-    if (PackMusic.muted || !StorePrefs.instance.on('reveal.sound')) return;
-    final f = _files?[name];
-    if (f == null) {
+    if (!has(name)) {
       fallback?.call();
       return;
     }
-    try {
-      final l = _byName.putIfAbsent(name, () => [AudioPlayer(), AudioPlayer()]);
-      final k = (_turn[name] ?? 0) % l.length;
-      _turn[name] = k + 1;
-      final p = l[k];
-      () async {
-        try {
-          await p.stop();
-          await p.setVolume(volume);
-          await p.play(AssetSource(f), volume: volume);
-        } catch (_) {
-          fallback?.call();
-        }
-      }();
-    } catch (_) {
-      fallback?.call();
-    }
+    PackSfx.instance.play(file(name), volume);
   }
 }
 

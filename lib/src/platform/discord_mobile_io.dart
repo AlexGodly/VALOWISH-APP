@@ -323,7 +323,8 @@ class DiscordMobile extends ChangeNotifier {
 
   /// Discord's callbacks run when we ask for them, ten times a second.
   void _startPump() {
-    _pump ??= Timer.periodic(const Duration(milliseconds: 100), (_) {
+    // 31.0: four times a second from the background service (lighter on phones).
+    _pump ??= Timer.periodic(Duration(milliseconds: serviceSide ? 250 : 100), (_) {
       try {
         _sdk?.runCallbacks();
       } catch (_) {}

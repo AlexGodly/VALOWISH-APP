@@ -41,10 +41,12 @@ import 'social_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
-import 'minigames_screen.dart' show MinigamesScreen;
+import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'ui_sfx.dart';
+import 'pack_sfx.dart';
+import 'reveal_card.dart' show RevealSfx;
 import 'update_dialog.dart' show showUpdateWindow;
 import 'unique_colors.dart' show reshuffleColors;
 import 'welcome_screen.dart';
@@ -96,6 +98,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _fg = state == AppLifecycleState.resumed;
     // 28.5.1: a save waiting to be written is written before the app sleeps.
     if (!_fg && mounted) AppScope.of(context).data.flushSave();
+    // 31.0: no media players held while VALOWISH is in the background.
+    if (state == AppLifecycleState.paused) {
+      PackSfx.instance.releaseAll();
+      RevealSfx.instance.releaseAll();
+      UiSfx.instance.releaseAll();
+    }
     // 9.0: the open chat never notifies while you're looking at it.
     ChatWatch.instance.appVisible = _fg;
     BackgroundService.screen(visible: _fg, account: ChatWatch.instance.openAccount, friend: ChatWatch.instance.openFriend);
@@ -218,6 +226,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     StorePrefs.instance.addListener(_syncWatch);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
+    // 31.0: a website link with ?play=<game> (spike, range, daily…) opens that minigame.
+    if (kIsWeb) {
+      final g = Uri.base.queryParameters['play'];
+      final def = g == null ? null : kMiniGames.where((d) => d.id == g).firstOrNull;
+      if (def != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def)));
+        });
+      }
+    }
     shellGo.addListener(_shellGo);
     _usage = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!mounted || !_fg || !minigamesOn()) return;

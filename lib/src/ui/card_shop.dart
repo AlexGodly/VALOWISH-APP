@@ -301,7 +301,12 @@ class _CollectCardState extends State<CollectCard> {
       // size); player cards use their HD copy.
       final hd = hdArt(item);
       final orig = tcg ? (item.icon.isNotEmpty ? item.icon : item.small) : (item.icon.isNotEmpty ? item.icon : item.small);
-      Widget pic0() => cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter);
+      // 31.0: CS2 skins and Fortnite items sit centred on a background in
+      // their rarity's colour; cut-off outfits and sidekicks sit on the bottom.
+      final cos = tcg ? cosmeticGame(item) : '';
+      Widget pic0() => cos.isNotEmpty
+          ? cosmeticArt(item, cos)
+          : cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter);
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
         clipBehavior: Clip.antiAlias,
@@ -795,7 +800,32 @@ class _CardViewerState extends State<CardViewer> {
                   const SizedBox(height: 16),
                   Text(it.name, textAlign: TextAlign.center, style: VText.d(26, weight: FontWeight.w900)),
                   const SizedBox(height: 2),
-                  Text(info.where((x) => x.isNotEmpty).join(' · '), textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted)),
+                  // 31.0: the card game it comes from, tap to open that collection.
+                  if (tcg && (tcgGame(tcgGameOf(it.id))?.name ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Center(
+                        child: Material(
+                          color: cardGameColor('tcg:${tcgGameOf(it.id)}').withValues(alpha: 0.18),
+                          shape: StadiumBorder(side: BorderSide(color: cardGameColor('tcg:${tcgGameOf(it.id)}'))),
+                          child: InkWell(
+                            customBorder: const StadiumBorder(),
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardCollection(fixedKind: 'tcg:${tcgGameOf(it.id)}'))),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(Icons.style, size: 15, color: cardGameColor('tcg:${tcgGameOf(it.id)}')),
+                                const SizedBox(width: 6),
+                                Text(tcgGame(tcgGameOf(it.id))!.name.toUpperCase(), style: VText.b(12, weight: FontWeight.w900)),
+                                const SizedBox(width: 4),
+                                const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Text((tcg ? info.skip(1) : info).where((x) => x.isNotEmpty).join(' · '), textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted)),
                   const SizedBox(height: 10),
                   // 26.0: today's value moves; the trend and last 14 days.
                   CardValueLine(item: it),
@@ -2632,6 +2662,81 @@ Color cardGameColor(String k) => k.startsWith('tcg:')
   if (k.startsWith('tcg:')) return (kindCount(s, k), have.keys.where((id) => id.startsWith('$k:')).length);
   final items = kindItems(s, k);
   return (items.length, items.where((x) => (have[x.id] ?? 0) > 0).length);
+}
+
+/// 31.0: card games that are cosmetics (CS2 skins, Fortnite), drawn like items.
+String cosmeticGame(Item it) {
+  final g = tcgGameOf(it.id);
+  return g == 'cs2skins' || g == 'fortnitecosmetics' ? g : '';
+}
+
+Color cosmeticColor(String game, String rarity) {
+  final r = rarity.toLowerCase();
+  if (game == 'cs2skins') {
+    return switch (r) {
+      'consumer grade' => const Color(0xFFB0C3D9),
+      'industrial grade' => const Color(0xFF5E98D9),
+      'mil-spec grade' => const Color(0xFF4B69FF),
+      'restricted' => const Color(0xFF8847FF),
+      'classified' => const Color(0xFFD32CE6),
+      'covert' => const Color(0xFFEB4B4B),
+      _ => const Color(0xFFE4AE39),
+    };
+  }
+  return switch (r) {
+    'common' => const Color(0xFF8A9BA8),
+    'uncommon' => const Color(0xFF60AA3A),
+    'rare' => const Color(0xFF49ACF2),
+    'epic' => const Color(0xFFB15BE2),
+    'legendary' => const Color(0xFFD37841),
+    'marvel series' => const Color(0xFFC53334),
+    'dc series' => const Color(0xFF5475C7),
+    'icon series' => const Color(0xFF3FB8C9),
+    'gaming legends series' => const Color(0xFF5B3FD1),
+    'star wars series' => const Color(0xFFE7C413),
+    'dark series' => const Color(0xFFFF42E7),
+    'shadow series' => const Color(0xFF6C6C6C),
+    'frozen series' => const Color(0xFF94DFFF),
+    'lava series' => const Color(0xFFEA8D23),
+    'slurp series' => const Color(0xFF29F1A3),
+    'crew series' => const Color(0xFF2B7CE2),
+    'golden series' => const Color(0xFFE5B84A),
+    _ => const Color(0xFF49ACF2),
+  };
+}
+
+/// The item on its rarity background, high quality.
+Widget cosmeticArt(Item item, String game) {
+  final c = cosmeticColor(game, cardRarity(item));
+  final raw = item.icon.isNotEmpty ? item.icon : item.small;
+  final bottom = raw.endsWith('#bottom');
+  final url = raw.split('#').first;
+  final fn = game == 'fortnitecosmetics';
+  return Stack(fit: StackFit.expand, children: [
+    // Fortnite: the bright radial background of its rarity; CS2: dark with
+    // the rarity glowing from below, like the game's inventory.
+    DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: fn
+            ? RadialGradient(center: const Alignment(0, -0.25), radius: 0.95, colors: [Color.lerp(c, Colors.white, 0.25)!, c, Color.lerp(c, Colors.black, 0.55)!], stops: const [0, 0.55, 1])
+            : RadialGradient(center: const Alignment(0, 1.1), radius: 1.3, colors: [c.withValues(alpha: 0.75), Color.lerp(c, const Color(0xFF14171D), 0.8)!, const Color(0xFF0F1115)], stops: const [0, 0.55, 1]),
+      ),
+    ),
+    if (!fn)
+      Positioned(left: 0, right: 0, bottom: 0, height: 4, child: ColoredBox(color: c)),
+    Padding(
+      padding: bottom ? const EdgeInsets.fromLTRB(4, 22, 4, 0) : const EdgeInsets.fromLTRB(10, 24, 10, 34),
+      child: LayoutBuilder(builder: (context, box) {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final w = (box.maxWidth.isFinite ? box.maxWidth : 300) * dpr;
+        return webImage(url,
+            fit: BoxFit.contain,
+            alignment: bottom ? Alignment.bottomCenter : Alignment.center,
+            filterQuality: FilterQuality.high,
+            cacheWidth: (w * 1.25).round().clamp(128, 1200));
+      }),
+    ),
+  ]);
 }
 
 /// A card game shown as a sealed pack: its colour, foil shine, your best

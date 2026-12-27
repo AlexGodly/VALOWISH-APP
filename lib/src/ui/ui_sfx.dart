@@ -55,6 +55,19 @@ class UiSfx {
         return out;
       });
 
+  /// 31.0: frees the players when the app goes to the background.
+  void releaseAll() {
+    final all = _pool.values.toList();
+    _pool.clear();
+    for (final f in all) {
+      f.then((l) {
+        for (final p in l) {
+          p.dispose().catchError((_) {});
+        }
+      }).catchError((_) {});
+    }
+  }
+
   /// Loads the click sounds ahead so the very first tap isn't late.
   void warmUp() {
     for (final k in const ['click', 'tab', 'dock']) {
