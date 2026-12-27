@@ -11,6 +11,8 @@ import '../data/card_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart' show CoinAmount, pagePad, gridCols;
 import 'gambling_more.dart';
+import 'gambling_premium.dart';
+import 'pack_sfx.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'theme.dart';
 import '../data/multiplayer.dart' show Mp, mpRng;
@@ -50,11 +52,13 @@ void settle(BuildContext context, int bet, int paid, String game) {
   } else if (paid > 0) {
     CardBook(AppScope.of(context).data).stats.earn(paid, 'Won at $game', boost: false);
   }
+  // 28.0: casino sounds by how big the win is.
   if (paid > bet) {
-    sfxPlay(paid >= bet * 5 ? 'hit_3' : 'coin');
+    PackSfx.instance.play(paid >= bet * 10 ? 'win-huge' : paid >= bet * 3 ? 'win-big' : 'win-small', 0.55);
+    sfxPlay('coin', volume: 0.6);
     HapticFeedback.mediumImpact();
   } else if (paid == 0) {
-    sfxPlay('lose', volume: 0.5);
+    PackSfx.instance.play('win-fail', 0.45);
   }
 }
 
@@ -200,563 +204,191 @@ class GambleTable extends StatelessWidget {
       }));
 }
 
-/// Pick a bet: quick chips, half and double, and max.
+/// 28.0: a casino chip, drawn: edge stripes, inner ring and its value.
+class CasinoChip extends StatelessWidget {
+  const CasinoChip({super.key, required this.label, required this.color, this.size = 46, this.selected = false});
+  final String label;
+  final Color color;
+  final double size;
+  final bool selected;
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        transform: Matrix4.translationValues(0, selected ? -6 : 0, 0),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 6, offset: const Offset(0, 3)),
+            if (selected) BoxShadow(color: color.withValues(alpha: 0.7), blurRadius: 14),
+          ],
+        ),
+        child: CustomPaint(painter: _ChipPainter(color), child: Center(child: Text(label, style: VText.d(size * 0.28, weight: FontWeight.w900, color: Colors.white).copyWith(shadows: const [Shadow(color: Colors.black54, blurRadius: 3)])))),
+      );
+}
+
+class _ChipPainter extends CustomPainter {
+  _ChipPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.width / 2;
+    canvas.drawCircle(c, r, Paint()..shader = RadialGradient(colors: [Color.lerp(color, Colors.white, 0.2)!, color, Color.lerp(color, Colors.black, 0.35)!], stops: const [0, 0.7, 1]).createShader(Rect.fromCircle(center: c, radius: r)));
+    // Edge stripes.
+    final stripe = Paint()..color = Colors.white.withValues(alpha: 0.9);
+    for (var i = 0; i < 8; i++) {
+      final a = i * math.pi / 4;
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r * 0.92), a - 0.13, 0.26, false, stripe..style = PaintingStyle.stroke..strokeWidth = r * 0.16);
+    }
+    canvas.drawCircle(c, r * 0.66, Paint()..color = Color.lerp(color, Colors.black, 0.25)!);
+    canvas.drawCircle(c, r * 0.66, Paint()..style = PaintingStyle.stroke..strokeWidth = r * 0.05..color = Colors.white.withValues(alpha: 0.7));
+  }
+
+  @override
+  bool shouldRepaint(_ChipPainter old) => old.color != color;
+}
+
+/// Pick a bet with casino chips (28.0): tap a chip to set the bet, halve,
+/// double or go max.
 class BetPicker extends StatelessWidget {
   const BetPicker({super.key, required this.bet, required this.onChanged, this.enabled = true, this.color = VColors.gold});
   final int bet;
   final ValueChanged<int> onChanged;
   final bool enabled;
   final Color color;
+  static const _chips = [(100, '100', Color(0xFF3FA9E0)), (500, '500', Color(0xFF2FB36B)), (1000, '1K', Color(0xFFD7263D)), (5000, '5K', Color(0xFF7A3FD8)), (25000, '25K', Color(0xFF1B1F26))];
   @override
   Widget build(BuildContext context) {
     final coins = Mp.instance.tournament ? Mp.instance.chips : CardBook(AppScope.of(context).data).coins;
     void set(int v) {
       if (!enabled) return;
-      sfxPlay('chip', volume: 0.4);
+      sfxPlay('chip', volume: 0.5);
+      HapticFeedback.selectionClick();
       onChanged(v.clamp(10, math.max(10, math.min(coins, 1000000))));
     }
 
-    Widget chip(String t, VoidCallback f) => Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: color, side: BorderSide(color: color.withValues(alpha: 0.5)), padding: const EdgeInsets.symmetric(horizontal: 10)),
-            onPressed: enabled ? f : null,
-            child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        );
     return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.45), shape: cutShape(cut: 10, side: BorderSide(color: color.withValues(alpha: 0.4)))),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: ShapeDecoration(
+        gradient: LinearGradient(colors: [Colors.black.withValues(alpha: 0.6), Color.alphaBlend(color.withValues(alpha: 0.12), Colors.black.withValues(alpha: 0.5))]),
+        shape: cutShape(cut: 12, side: BorderSide(color: color.withValues(alpha: 0.45))),
+      ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Text('BET', style: VText.m(10)),
+          Text('YOUR BET', style: VText.m(9)),
           const SizedBox(width: 10),
-          const WishCoin(size: 20),
+          const WishCoin(size: 22),
           const SizedBox(width: 6),
-          Text(fmt(bet), style: VText.d(24, weight: FontWeight.w900, color: color)),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: Text(fmt(bet), key: ValueKey(bet), style: VText.d(26, weight: FontWeight.w900, color: color)),
+          ),
           const Spacer(),
-          IconButton(onPressed: enabled ? () => set(bet ~/ 2) : null, icon: const Icon(Icons.remove_circle_outline)),
-          IconButton(onPressed: enabled ? () => set(bet * 2) : null, icon: const Icon(Icons.add_circle_outline)),
+          _round(Icons.remove, enabled ? () => set(bet ~/ 2) : null),
+          const SizedBox(width: 6),
+          _round(Icons.add, enabled ? () => set(bet * 2) : null),
         ]),
+        const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-            chip('100', () => set(100)),
-            chip('500', () => set(500)),
-            chip('1K', () => set(1000)),
-            chip('5K', () => set(5000)),
-            chip('25K', () => set(25000)),
-            chip('MAX', () => set(coins)),
+            for (final c in _chips)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: GestureDetector(onTap: enabled ? () => set(c.$1) : null, child: Opacity(opacity: enabled ? 1 : 0.5, child: CasinoChip(label: c.$2, color: c.$3, selected: bet == c.$1))),
+              ),
+            GestureDetector(onTap: enabled ? () => set(coins) : null, child: Opacity(opacity: enabled ? 1 : 0.5, child: CasinoChip(label: 'MAX', color: const Color(0xFFB8860B), selected: bet == coins))),
           ]),
         ),
       ]),
     );
   }
+
+  Widget _round(IconData i, VoidCallback? f) => Material(
+        color: Colors.white.withValues(alpha: 0.08),
+        shape: const CircleBorder(),
+        child: InkWell(customBorder: const CircleBorder(), onTap: f, child: Padding(padding: const EdgeInsets.all(6), child: Icon(i, size: 18, color: f == null ? Colors.white30 : Colors.white))),
+      );
 }
 
-/// A big "+5,000" or "LOST" line after a round.
+/// A big "+5,000" or "LOST" banner after a round (28.0: a glowing plate, and
+/// a shower of coins on wins).
 class ResultLine extends StatelessWidget {
   const ResultLine({super.key, required this.text, required this.win});
   final String text;
   final bool? win;
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+        duration: const Duration(milliseconds: 320),
+        transitionBuilder: (c, a) => ScaleTransition(scale: CurvedAnimation(parent: a, curve: Curves.easeOutBack), child: FadeTransition(opacity: a, child: c)),
         child: win == null
-            ? const SizedBox(height: 34, key: ValueKey('none'))
-            : Text(text, key: ValueKey(text), style: VText.d(30, weight: FontWeight.w900, color: win! ? VColors.green : VColors.red).copyWith(shadows: [Shadow(color: (win! ? VColors.green : VColors.red).withValues(alpha: 0.6), blurRadius: 14)])),
+            ? const SizedBox(height: 50, key: ValueKey('none'))
+            : Stack(key: ValueKey(text), clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                if (win!) const Positioned.fill(child: IgnorePointer(child: CoinShower())),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+                  decoration: ShapeDecoration(
+                    gradient: LinearGradient(colors: win! ? const [Color(0xFF0E5E3A), Color(0xFF1FA463)] : const [Color(0xFF5E0E1A), Color(0xFFB0303C)]),
+                    shape: cutShape(cut: 10, side: BorderSide(color: (win! ? VColors.green : VColors.red).withValues(alpha: 0.9))),
+                    shadows: [BoxShadow(color: (win! ? VColors.green : VColors.red).withValues(alpha: 0.45), blurRadius: 22)],
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (win!) ...[const WishCoin(size: 24), const SizedBox(width: 8)],
+                    Text(text, style: VText.d(28, weight: FontWeight.w900, color: Colors.white)),
+                  ]),
+                ),
+              ]),
       );
+}
+
+/// Coins bursting out and falling, once.
+class CoinShower extends StatefulWidget {
+  const CoinShower({super.key});
+  @override
+  State<CoinShower> createState() => _CoinShowerState();
+}
+
+class _CoinShowerState extends State<CoinShower> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
+  final _seeds = [for (var i = 0; i < 18; i++) (_rng.nextDouble() * 2 - 1, _rng.nextDouble(), _rng.nextDouble())];
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => CustomPaint(painter: _ShowerPainter(_c.value, _seeds)),
+      );
+}
+
+class _ShowerPainter extends CustomPainter {
+  _ShowerPainter(this.t, this.seeds);
+  final double t;
+  final List<(double, double, double)> seeds;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t >= 1) return;
+    final c = size.center(Offset.zero);
+    for (final s in seeds) {
+      final vx = s.$1 * 160, vy = -140 - s.$2 * 160;
+      final p = c + Offset(vx * t, vy * t + 420 * t * t);
+      final a = (1 - t).clamp(0.0, 1.0);
+      final w = 9 * (0.4 + 0.6 * (math.cos((t * 12 + s.$3 * 6)).abs()));
+      canvas.drawOval(Rect.fromCenter(center: p, width: w, height: 9), Paint()..color = const Color(0xFFFFC94D).withValues(alpha: a));
+      canvas.drawOval(Rect.fromCenter(center: p, width: w * 0.55, height: 5), Paint()..color = const Color(0xFFB8860B).withValues(alpha: a));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ShowerPainter old) => old.t != t;
 }
 
 ButtonStyle playStyle(Color c) => FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16), textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16));
-
-// ---------------------------------------------------------------- 1. coin flip
-
-class CoinFlipGame extends StatefulWidget {
-  const CoinFlipGame({super.key});
-  @override
-  State<CoinFlipGame> createState() => _CoinFlipGameState();
-}
-
-class _CoinFlipGameState extends State<CoinFlipGame> with SingleTickerProviderStateMixin {
-  int bet = 500;
-  bool heads = true, busy = false;
-  bool? win;
-  bool landedHeads = true;
-  String msg = '';
-  late final AnimationController spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
-
-  @override
-  void dispose() {
-    spin.dispose();
-    super.dispose();
-  }
-
-  Future<void> _flip() async {
-    if (busy || !takeBet(context, bet, 'Coin Flip')) return;
-    setState(() {
-      busy = true;
-      win = null;
-    });
-    landedHeads = _rng.nextBool();
-    sfxPlay('coin', volume: 0.5);
-    await spin.forward(from: 0);
-    if (!mounted) return;
-    final w = landedHeads == heads;
-    settle(context, bet, w ? bet * 2 : 0, 'Coin Flip');
-    setState(() {
-      busy = false;
-      win = w;
-      msg = w ? '+${fmt(bet)}' : 'LOST ${fmt(bet)}';
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => GambleTable(
-        title: 'Coin Flip',
-        color: VColors.gold,
-        bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            for (final h in [true, false])
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(label: SizedBox(width: double.infinity, child: Text(h ? 'HEADS' : 'TAILS', textAlign: TextAlign.center)), selected: heads == h, onSelected: busy ? null : (_) => setState(() => heads = h)),
-                ),
-              ),
-          ]),
-          const SizedBox(height: 8),
-          BetPicker(bet: bet, enabled: !busy, onChanged: (v) => setState(() => bet = v)),
-          const SizedBox(height: 10),
-          SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.gold), onPressed: busy ? null : _flip, child: const Text('FLIP · WIN 2×'))),
-        ]),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          AnimatedBuilder(
-            animation: spin,
-            builder: (context, _) {
-              final t = Curves.easeOutCubic.transform(spin.value);
-              final turns = 6 + (landedHeads ? 0 : 0.5);
-              final a = t * turns * 2 * math.pi;
-              final showHeads = math.cos(a) >= 0;
-              final lift = math.sin(spin.value * math.pi) * 120;
-              return Transform.translate(
-                offset: Offset(0, -lift),
-                child: Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, 0.002)
-                    ..rotateX(a),
-                  child: _coinFace(showHeads),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 24),
-          ResultLine(text: msg, win: win),
-          if (win != null) Text(landedHeads ? 'HEADS' : 'TAILS', style: VText.m(12)),
-        ]),
-      );
-
-  Widget _coinFace(bool h) => Container(
-        width: 170,
-        height: 170,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const RadialGradient(colors: [Color(0xFFFFE9A3), Color(0xFFE0A526), Color(0xFF8C5A0A)], stops: [0, 0.7, 1]),
-          border: Border.all(color: const Color(0xFFFFD25A), width: 6),
-          boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.5), blurRadius: 30)],
-        ),
-        child: Center(
-          child: h
-              ? Image.asset('assets/branding/valowish-mark-256.png', width: 90, color: const Color(0xFF6B4300), colorBlendMode: BlendMode.srcIn)
-              : Text('T', style: VText.d(90, weight: FontWeight.w900, color: const Color(0xFF6B4300))),
-        ),
-      );
-}
-
-// ---------------------------------------------------------------- 2. dice
-
-class DiceGame extends StatefulWidget {
-  const DiceGame({super.key});
-  @override
-  State<DiceGame> createState() => _DiceGameState();
-}
-
-class _DiceGameState extends State<DiceGame> {
-  int bet = 500, face = 1, pick = 6;
-  String mode = 'number', side = 'odd';
-  bool busy = false;
-  bool? win;
-  String msg = '';
-
-  double get mult => mode == 'number' ? 5.7 : 1.95;
-
-  Future<void> _roll() async {
-    if (busy || !takeBet(context, bet, 'Dice Roll')) return;
-    setState(() {
-      busy = true;
-      win = null;
-    });
-    final result = _rng.nextInt(6) + 1;
-    for (var i = 0; i < 14; i++) {
-      await Future.delayed(Duration(milliseconds: 40 + i * 12));
-      if (!mounted) return;
-      sfxPlay('spin_tick', volume: 0.3);
-      setState(() => face = i == 13 ? result : _rng.nextInt(6) + 1);
-    }
-    final w = switch (mode) {
-      'number' => result == pick,
-      'oddeven' => side == 'odd' ? result.isOdd : result.isEven,
-      _ => side == 'high' ? result >= 4 : result <= 3,
-    };
-    final paid = w ? (bet * mult).round() : 0;
-    settle(context, bet, paid, 'Dice Roll');
-    setState(() {
-      busy = false;
-      win = w;
-      msg = w ? '+${fmt(paid - bet)}' : 'LOST ${fmt(bet)}';
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => GambleTable(
-        title: 'Dice Roll',
-        color: VColors.red,
-        bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-          SegmentedButton<String>(
-            segments: const [ButtonSegment(value: 'number', label: Text('NUMBER')), ButtonSegment(value: 'oddeven', label: Text('ODD/EVEN')), ButtonSegment(value: 'highlow', label: Text('HIGH/LOW'))],
-            selected: {mode},
-            onSelectionChanged: busy ? null : (v) => setState(() {
-                  mode = v.first;
-                  side = mode == 'oddeven' ? 'odd' : 'high';
-                }),
-          ),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
-            if (mode == 'number')
-              for (var n = 1; n <= 6; n++) ChoiceChip(label: Text('$n'), selected: pick == n, onSelected: busy ? null : (_) => setState(() => pick = n))
-            else
-              for (final o in mode == 'oddeven' ? const ['odd', 'even'] : const ['high', 'low'])
-                ChoiceChip(label: Text(o == 'high' ? 'HIGH (4-6)' : o == 'low' ? 'LOW (1-3)' : o.toUpperCase()), selected: side == o, onSelected: busy ? null : (_) => setState(() => side = o)),
-          ]),
-          const SizedBox(height: 8),
-          BetPicker(bet: bet, enabled: !busy, color: VColors.red, onChanged: (v) => setState(() => bet = v)),
-          const SizedBox(height: 10),
-          SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.red), onPressed: busy ? null : _roll, child: Text('ROLL · WIN ${mult}×'))),
-        ]),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          AnimatedRotation(turns: busy ? face * 0.07 : 0, duration: const Duration(milliseconds: 80), child: DieFace(value: face, size: 150)),
-          const SizedBox(height: 24),
-          ResultLine(text: msg, win: win),
-        ]),
-      );
-}
-
-class DieFace extends StatelessWidget {
-  const DieFace({super.key, required this.value, this.size = 100});
-  final int value;
-  final double size;
-  static const _pips = {
-    1: [(0.5, 0.5)],
-    2: [(0.25, 0.25), (0.75, 0.75)],
-    3: [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)],
-    4: [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)],
-    5: [(0.25, 0.25), (0.75, 0.25), (0.5, 0.5), (0.25, 0.75), (0.75, 0.75)],
-    6: [(0.25, 0.22), (0.75, 0.22), (0.25, 0.5), (0.75, 0.5), (0.25, 0.78), (0.75, 0.78)],
-  };
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * 0.18),
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white, Color(0xFFD9DEE4)]),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.6), blurRadius: 20, offset: const Offset(0, 10)), BoxShadow(color: VColors.red.withValues(alpha: 0.3), blurRadius: 30)],
-        ),
-        child: Stack(children: [
-          for (final p in _pips[value.clamp(1, 6)]!)
-            Positioned(
-              left: p.$1 * size - size * 0.08,
-              top: p.$2 * size - size * 0.08,
-              child: Container(width: size * 0.16, height: size * 0.16, decoration: BoxDecoration(shape: BoxShape.circle, color: value == 1 ? VColors.red : const Color(0xFF1B1F26))),
-            ),
-        ]),
-      );
-}
-
-// ---------------------------------------------------------------- 3. roulette
-
-const _reds = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36};
-const _wheelOrder = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
-
-class RouletteGame extends StatefulWidget {
-  const RouletteGame({super.key});
-  @override
-  State<RouletteGame> createState() => _RouletteGameState();
-}
-
-class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderStateMixin {
-  int bet = 500, number = 17, result = -1;
-  String kind = 'red';
-  bool busy = false;
-  bool? win;
-  String msg = '';
-  double from = 0, to = 0;
-  late final AnimationController ctl = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200));
-
-  @override
-  void dispose() {
-    ctl.dispose();
-    super.dispose();
-  }
-
-  int get mult => switch (kind) { 'number' => 36, 'dozen1' || 'dozen2' || 'dozen3' => 3, _ => 2 };
-
-  bool _wins(int n) => switch (kind) {
-        'number' => n == number,
-        'red' => _reds.contains(n),
-        'black' => n != 0 && !_reds.contains(n),
-        'odd' => n != 0 && n.isOdd,
-        'even' => n != 0 && n.isEven,
-        'low' => n >= 1 && n <= 18,
-        'high' => n >= 19,
-        'dozen1' => n >= 1 && n <= 12,
-        'dozen2' => n >= 13 && n <= 24,
-        _ => n >= 25,
-      };
-
-  Future<void> _spin() async {
-    if (busy || !takeBet(context, bet, 'Roulette')) return;
-    final n = _rng.nextInt(37);
-    final slot = _wheelOrder.indexOf(n);
-    from = to % 1;
-    // The wheel turns so the winning pocket stops under the pointer at the top.
-    to = 5 + (1 - slot / 37);
-    setState(() {
-      busy = true;
-      win = null;
-    });
-    var last = -1;
-    void tick() {
-      final i = (((from + (to - from) * Curves.easeOutQuart.transform(ctl.value)) * 37).floor());
-      if (i != last) {
-        last = i;
-        sfxPlay('spin_tick', volume: 0.25);
-      }
-    }
-
-    ctl.addListener(tick);
-    await ctl.forward(from: 0);
-    ctl.removeListener(tick);
-    if (!mounted) return;
-    final w = _wins(n);
-    settle(context, bet, w ? bet * mult : 0, 'Roulette');
-    setState(() {
-      busy = false;
-      result = n;
-      win = w;
-      msg = w ? '+${fmt(bet * mult - bet)}' : 'LOST ${fmt(bet)}';
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    final size = math.min(320.0, w * 0.72);
-    return GambleTable(
-      title: 'Roulette',
-      color: VColors.green,
-      bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-        Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
-          for (final o in const [('red', 'RED'), ('black', 'BLACK'), ('odd', 'ODD'), ('even', 'EVEN'), ('low', '1-18'), ('high', '19-36'), ('dozen1', '1st 12'), ('dozen2', '2nd 12'), ('dozen3', '3rd 12'), ('number', 'NUMBER')])
-            ChoiceChip(label: Text(o.$2), selected: kind == o.$1, onSelected: busy ? null : (_) => setState(() => kind = o.$1)),
-        ]),
-        if (kind == 'number')
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Row(children: [
-              Text('NUMBER $number', style: VText.b(13, weight: FontWeight.w800)),
-              Expanded(child: Slider(value: number.toDouble(), min: 0, max: 36, divisions: 36, onChanged: busy ? null : (v) => setState(() => number = v.round()))),
-            ]),
-          ),
-        const SizedBox(height: 8),
-        BetPicker(bet: bet, enabled: !busy, color: VColors.green, onChanged: (v) => setState(() => bet = v)),
-        const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.green), onPressed: busy ? null : _spin, child: Text('SPIN · WIN $mult×'))),
-      ]),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Stack(alignment: Alignment.topCenter, children: [
-          AnimatedBuilder(
-            animation: ctl,
-            builder: (context, _) => Transform.rotate(
-              angle: (from + (to - from) * Curves.easeOutQuart.transform(ctl.value)) * 2 * math.pi,
-              child: CustomPaint(size: Size.square(size), painter: _RoulettePainter()),
-            ),
-          ),
-          const Icon(Icons.arrow_drop_down, size: 44, color: Colors.white),
-        ]),
-        const SizedBox(height: 14),
-        if (result >= 0)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: BoxDecoration(color: result == 0 ? VColors.green : _reds.contains(result) ? VColors.red : const Color(0xFF1B1F26), borderRadius: BorderRadius.circular(20)),
-            child: Text('$result', style: VText.d(26, color: Colors.white, weight: FontWeight.w900)),
-          ),
-        const SizedBox(height: 6),
-        ResultLine(text: msg, win: win),
-      ]),
-    );
-  }
-}
-
-class _RoulettePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width / 2;
-    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF5A3A12));
-    final seg = 2 * math.pi / 37;
-    for (var i = 0; i < 37; i++) {
-      final n = _wheelOrder[i];
-      final start = -math.pi / 2 - seg / 2 + i * seg;
-      final paint = Paint()..color = n == 0 ? const Color(0xFF1E9E55) : _reds.contains(n) ? const Color(0xFFD7263D) : const Color(0xFF15181D);
-      canvas.drawArc(Rect.fromCircle(center: c, radius: r * 0.94), start, seg, true, paint);
-      final tp = TextPainter(text: TextSpan(text: '$n', style: TextStyle(color: Colors.white, fontSize: r * 0.075, fontWeight: FontWeight.w800)), textDirection: TextDirection.ltr)..layout();
-      final a = start + seg / 2;
-      canvas.save();
-      canvas.translate(c.dx + math.cos(a) * r * 0.82, c.dy + math.sin(a) * r * 0.82);
-      canvas.rotate(a + math.pi / 2);
-      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
-      canvas.restore();
-    }
-    canvas.drawCircle(c, r * 0.62, Paint()..color = const Color(0xFF3A2610));
-    canvas.drawCircle(c, r * 0.6, Paint()..shader = const RadialGradient(colors: [Color(0xFFE0B14A), Color(0xFF7A5418)]).createShader(Rect.fromCircle(center: c, radius: r * 0.6)));
-    canvas.drawCircle(c, r * 0.12, Paint()..color = const Color(0xFFFFE08A));
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
-
-// ---------------------------------------------------------------- 4. slots
-
-const _symbols = ['🍒', '🍋', '🔔', '💎', '7️⃣', '⭐'];
-const _symbolWeights = [30, 25, 18, 10, 5, 12];
-const _triple = {'🍒': 5, '🍋': 8, '🔔': 12, '💎': 25, '7️⃣': 60, '⭐': 15};
-
-class SlotsGame extends StatefulWidget {
-  const SlotsGame({super.key});
-  @override
-  State<SlotsGame> createState() => _SlotsGameState();
-}
-
-class _SlotsGameState extends State<SlotsGame> {
-  int bet = 500;
-  List<String> reels = ['7️⃣', '💎', '7️⃣'];
-  List<bool> stopped = [true, true, true];
-  bool busy = false;
-  bool? win;
-  String msg = '';
-
-  String _pick() {
-    var x = _rng.nextInt(_symbolWeights.reduce((a, b) => a + b));
-    for (var i = 0; i < _symbols.length; i++) {
-      x -= _symbolWeights[i];
-      if (x < 0) return _symbols[i];
-    }
-    return _symbols.first;
-  }
-
-  Future<void> _spin() async {
-    if (busy || !takeBet(context, bet, 'Slots')) return;
-    final result = [_pick(), _pick(), _pick()];
-    setState(() {
-      busy = true;
-      win = null;
-      stopped = [false, false, false];
-    });
-    for (var i = 0; i < 30; i++) {
-      await Future.delayed(const Duration(milliseconds: 55));
-      if (!mounted) return;
-      sfxPlay('spin_tick', volume: 0.25);
-      setState(() {
-        for (var k = 0; k < 3; k++) {
-          if (!stopped[k]) reels[k] = _symbols[_rng.nextInt(_symbols.length)];
-        }
-        if (i == 14) stopped[0] = true;
-        if (i == 21) stopped[1] = true;
-        if (i == 29) stopped[2] = true;
-        for (var k = 0; k < 3; k++) {
-          if (stopped[k]) reels[k] = result[k];
-        }
-      });
-    }
-    var paid = 0;
-    if (result[0] == result[1] && result[1] == result[2]) {
-      paid = bet * _triple[result[0]]!;
-    } else if (result[0] == result[1] || result[1] == result[2] || result[0] == result[2]) {
-      paid = (bet * 1.5).round();
-    } else if (result.where((x) => x == '🍒').length == 1) {
-      paid = (bet * 0.5).round();
-    }
-    settle(context, bet, paid, 'Slots');
-    setState(() {
-      busy = false;
-      win = paid > bet ? true : paid == 0 ? false : null;
-      msg = paid > bet ? '+${fmt(paid - bet)}' : paid == 0 ? 'LOST ${fmt(bet)}' : '';
-      if (paid > 0 && paid <= bet) msg = 'BACK ${fmt(paid)}';
-      if (paid > 0 && paid <= bet) win = true;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    final cell = math.min(120.0, (w - 80) / 3);
-    return GambleTable(
-      title: 'Slots',
-      color: VColors.violet,
-      bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-        BetPicker(bet: bet, enabled: !busy, color: VColors.violet, onChanged: (v) => setState(() => bet = v)),
-        const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.violet), onPressed: busy ? null : _spin, child: const Text('SPIN'))),
-      ]),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: const LinearGradient(colors: [Color(0xFFFFE08A), Color(0xFFB8860B)]),
-            boxShadow: [BoxShadow(color: VColors.violet.withValues(alpha: 0.5), blurRadius: 30)],
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var k = 0; k < 3; k++)
-              Container(
-                width: cell,
-                height: cell * 1.3,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(color: const Color(0xFF111418), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black, width: 2)),
-                alignment: Alignment.center,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 50),
-                  transitionBuilder: (c, a) => SlideTransition(position: Tween(begin: const Offset(0, -0.4), end: Offset.zero).animate(a), child: c),
-                  child: Text(reels[k], key: ValueKey('$k${reels[k]}${_rng.nextInt(1 << 20)}'), style: TextStyle(fontSize: cell * 0.55)),
-                ),
-              ),
-          ]),
-        ),
-        const SizedBox(height: 20),
-        ResultLine(text: msg, win: win),
-        const SizedBox(height: 8),
-        Wrap(spacing: 10, runSpacing: 4, alignment: WrapAlignment.center, children: [
-          for (final e in _triple.entries) Text('${e.key * 3} ${e.value}×', style: VText.b(12, color: Colors.white70)),
-          Text('any pair 1.5× · one 🍒 0.5×', style: VText.b(12, color: Colors.white70)),
-        ]),
-      ]),
-    );
-  }
-}
 
 // ---------------------------------------------------------------- 12. wheel
 
