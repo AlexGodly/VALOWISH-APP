@@ -10,3 +10,6 @@
 ## Minigames
 - New GAME CARDS card in the Minigames hub, opening every card game.
 - New MY COLLECTOR PROFILE button in the hub.
+
+## Sounds
+- Fixed: click, tab, main tab and account switcher sounds were silent on Android since 27.2.3.
