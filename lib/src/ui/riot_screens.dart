@@ -616,6 +616,15 @@ class _AccountCardState extends State<_AccountCard> {
                   label: const Text('RELOAD STORE'),
                 ),
               OutlinedButton.icon(onPressed: () => openAlertSettings(context, a.puuid), icon: const Icon(Icons.notifications_outlined, size: 18), label: const Text('ALERTS')),
+              // 27.3: sign in to this account again, any time.
+              OutlinedButton.icon(
+                onPressed: () async {
+                  showAppToast('Sign in as ${a.riotId} on Riot\'s page.');
+                  await riotSignIn(context, newAccount: true);
+                },
+                icon: const Icon(Icons.login, size: 18),
+                label: const Text('SIGN IN AGAIN'),
+              ),
             ]),
           ]),
         ),

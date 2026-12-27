@@ -16,3 +16,6 @@
 - Redesigned: a summary of what you ask, the market value and the XP for listing, and a big card for each one in its rarity colour.
 - Tap a card to view it, or open it in 3D.
 - Duplicates of the same card are one row: with "Same price for all copies" ticked (the default), changing one price changes them all; untick it to give each copy its own price.
+
+## Riot accounts
+- SIGN IN AGAIN is now a button on each account's card, next to RELOAD STORE and ALERTS (it's still in the ⋮ menu too).
