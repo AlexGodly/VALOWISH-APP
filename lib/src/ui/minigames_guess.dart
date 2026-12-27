@@ -13,6 +13,7 @@ import 'minigames_screen.dart' show MiniQ, MiniOpt, showRunResult, gamePad, conf
 import 'net_image.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'minigames_v30.dart';
+import 'ui_sfx.dart' show SfxTag;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -596,7 +597,7 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
           Center(child: Text('${(target / 1000).toStringAsFixed(3)} s', style: VText.d(46, weight: FontWeight.w900, color: VColors.red))),
           const SizedBox(height: 12),
           Center(
-            child: GestureDetector(
+            child: SfxTag('none', child: GestureDetector(
               onTap: _press,
               child: SizedBox(
                 width: 240,
@@ -622,7 +623,7 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
                   ),
                 ]),
               ),
-            ),
+            )),
           ),
           const SizedBox(height: 10),
           AnimatedSwitcher(
@@ -874,7 +875,8 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
                 final size = Size(b.maxWidth, b.maxHeight);
                 final rad = size.shortestSide * 0.085;
                 final dpr = MediaQuery.devicePixelRatioOf(context);
-                return GestureDetector(
+                // 31.0: no button click on shots (the game has its own sounds).
+                return SfxTag('none', child: GestureDetector(
                   onTapDown: (d) => _shoot(d.localPosition, size),
                   child: Container(
                     decoration: ShapeDecoration(
@@ -980,7 +982,7 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
                         ),
                     ]),
                   ),
-                );
+                ));
               }),
             ),
             const SizedBox(height: 8),
