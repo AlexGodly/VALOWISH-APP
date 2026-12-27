@@ -1,0 +1,9 @@
+1-splash exited=False rect=10,10,1054,730 max=False min=False screen=1024x768
+2-app exited=False rect=10,10,1054,730 max=False min=False screen=1024x768
+3-button-full exited=False rect=0,0,1024,768 max=False min=False screen=1024x768
+4-f11-back exited=False rect=10,10,1054,730 max=False min=False screen=1024x768
+5-alt-enter exited=False rect=0,0,1024,768 max=False min=False screen=1024x768
+5b-other-app exited=False rect=-32000,-32000,-31840,-31972 max=False min=True screen=1024x768
+5c-back-to-app exited=False rect=0,0,1024,768 max=False min=False screen=1024x768
+6-alt-enter-back exited=False rect=10,10,1054,730 max=False min=False screen=1024x768
+7-max exited=False rect=-8,-8,1032,728 max=True min=False screen=1024x768
