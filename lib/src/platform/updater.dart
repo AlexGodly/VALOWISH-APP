@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'crash_log.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
@@ -122,6 +123,8 @@ class Updater extends ChangeNotifier with WidgetsBindingObserver {
             progress = int.tryParse('${e.value}') ?? progress;
           case OtaStatus.INSTALLING:
           case OtaStatus.INSTALLATION_DONE:
+            // 30.0.1: installing the update closes the app: that's not a crash.
+            CrashLog.instance.updating();
             progress = null;
           default:
             progress = null;
