@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
 import '../data/store_prefs.dart';
 
@@ -23,7 +24,29 @@ class PackSfx {
 
   bool get _on => !muted && StorePrefs.instance.on('reveal.sound');
 
-  AudioPlayer _player(Map<String, AudioPlayer> m, String name, {bool loop = false}) => m.putIfAbsent(name, () {
+  /// 27.9: phones keep at most 6 one-shot players (each is a system media
+  /// player; low-end phones closed the app when packs made a dozen at once).
+  static int get _cap => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) ? 6 : 40;
+  final List<String> _recent = [];
+
+  AudioPlayer _player(Map<String, AudioPlayer> m, String name, {bool loop = false}) {
+    if (identical(m, _one)) {
+      _recent
+        ..remove(name)
+        ..add(name);
+      while (_one.length >= _cap && !_one.containsKey(name) && _recent.isNotEmpty) {
+        final old = _recent.removeAt(0);
+        final p = _one.remove(old);
+        _loaded.remove(old);
+        if (p != null) {
+          p.dispose().catchError((_) {});
+        }
+      }
+    }
+    return _make(m, name, loop: loop);
+  }
+
+  AudioPlayer _make(Map<String, AudioPlayer> m, String name, {bool loop = false}) => m.putIfAbsent(name, () {
         final p = AudioPlayer();
         // Short sounds use the low-latency player; long ones the normal one
         // (the low-latency player cuts long sounds short on Android).
@@ -41,7 +64,7 @@ class PackSfx {
   /// 27.1: loads sounds ahead, so the first play starts at once instead of
   /// waiting for the file (the delay you could hear on crates and others).
   void preload(Iterable<String> names) {
-    for (final n in names) {
+    for (final n in names.take(_cap)) {
       _loaded.putIfAbsent(n, () async {
         try {
           await _player(_one, n).setSource(AssetSource('sounds/packs/$n.mp3'));

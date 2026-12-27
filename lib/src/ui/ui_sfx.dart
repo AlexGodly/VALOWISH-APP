@@ -40,9 +40,10 @@ class UiSfx {
 
   /// 27.2.3: four ready players per sound, each set up in order (mode, then
   /// release mode, then the file) so a fast second tap always has one free.
-  Future<List<AudioPlayer>> _players(String kind) => _pool.putIfAbsent(kind, () async {
+  // Kinds that share a file share players (dock and tab, switch and click).
+  Future<List<AudioPlayer>> _players(String kind) => _pool.putIfAbsent('${_file[kind]}', () async {
         final out = <AudioPlayer>[];
-        for (var i = 0; i < 4; i++) {
+        for (var i = 0; i < 3; i++) {
           final p = AudioPlayer();
           try {
             if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) await p.setPlayerMode(PlayerMode.lowLatency);
@@ -138,18 +139,29 @@ class _ClickSoundsState extends State<ClickSounds> {
   static String? _kindAt(Offset pos, int viewId) {
     final r = HitTestResult();
     WidgetsBinding.instance.hitTestInView(r, pos, viewId);
+    // 27.9 fix: a tag can sit inside the button (dock items, tab bars), so a
+    // tag found before the tappable part is kept until the tap is confirmed.
     var tappable = false;
+    String? tag;
     for (final e in r.path) {
       final t = e.target;
-      if (t is _RenderSfxTag) return tappable ? t.kind : null;
+      if (t is _RenderSfxTag) {
+        if (tappable) return t.kind;
+        tag ??= t.kind;
+        continue;
+      }
       // Material tab bars count as tabs.
-      if (tappable && t.runtimeType.toString() == '_TabLabelBarRenderer') return 'tab';
-      if (tappable) continue;
+      if (tappable && t.runtimeType.toString() == '_TabLabelBarRenderer') return tag ?? 'tab';
+      if (tappable) {
+        if (tag != null) return tag;
+        continue;
+      }
       if (t is RenderSemanticsGestureHandler && t.onTap != null) tappable = true;
       if (t is RenderSemanticsAnnotations && t.properties.onTap != null) tappable = true;
       if (t is RenderMouseRegion && t.cursor == SystemMouseCursors.click) tappable = true;
+      if (tappable && tag != null) return tag;
     }
-    return tappable ? 'click' : null;
+    return tappable ? (tag ?? 'click') : null;
   }
 
   @override

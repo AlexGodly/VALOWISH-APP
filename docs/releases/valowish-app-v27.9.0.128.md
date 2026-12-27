@@ -2,6 +2,10 @@
 
 This release brings together 27.6, 27.7, 27.8 and 27.9.
 
+## Fixes
+- Packs, singles and buying cards could close the app on some phones. The effects are much lighter on phones now (small or no blurs, fewer particles; Potato mode lighter still), and phones keep at most 6 sound players at once instead of a dozen or more.
+- The main tabs (dock and side rail) and tab bars play their click sounds again, and their switches in Settings › App › Sounds work.
+
 ## Player market
 - New HISTORY tab with WHAT I SOLD and WHAT I BOUGHT: every card, who you sold it to or bought it from, the price, and the date and time. Totals for the last 30 days. Search cards or players, filter by kind, sort by date or price.
 - TOP EARNING CARDS (and TOP SPENT ON for what you bought): your cards ranked from the most WishCoins to the least, or by how many times, with the same search and filters.
