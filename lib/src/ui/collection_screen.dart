@@ -15,13 +15,11 @@ import 'cosmetics.dart';
 import 'shell_tabs.dart';
 import 'skin_page.dart';
 import 'weapons_wishlist.dart';
-import 'custom_lists.dart';
 import 'theme.dart';
 import 'tool_pages.dart';
 import '../data/tab_layout.dart';
 import '../data/app_data.dart' show AppData;
 import 'widgets.dart';
-import 'my_gear_screen.dart';
 
 /// Wishlist, Locker, Favorites, Priority and the full skin catalog, with search,
 /// rotation chips, filters, sorting and four view modes. The skins start near the

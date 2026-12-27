@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:shared_preferences/shared_preferences.dart' show SharedPreferences;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'src/data/tab_layout.dart' show TabScope;
+import 'src/riot/riot_client.dart' show RiotClient;
 import 'src/riot/riot_link.dart' show RiotLinkHttp;
 import 'src/riot/riot_link_setup.dart' show setupRiotLink;
 import 'src/ui/look.dart' show Look;

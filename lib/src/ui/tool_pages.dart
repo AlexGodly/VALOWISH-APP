@@ -11,7 +11,6 @@ import 'custom_lists.dart' show CustomListsScreen;
 import 'my_gear_screen.dart' show MyGearScreen;
 import 'rate_queue.dart' show RateEverythingScreen;
 import 'skin_lines.dart' show SkinLinesPage;
-import 'theme.dart';
 
 const kToolPages = [
   ('mygear', 'My Gear', Icons.checkroom),

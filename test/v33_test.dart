@@ -31,7 +31,7 @@ void main() {
 
   test('a constant colour follows the theme, and the normal theme is untouched', () {
     expect(VColors.bg.toARGB32(), 0xFF080B10);
-    expect(VColors.red, const Color(0xFFFF4655));
+    expect(VColors.red.toARGB32(), 0xFFFF4655);
     Look.use('light');
     expect(VColors.bg.toARGB32(), 0xFFF3F4F6);
     expect(VColors.white.withValues(alpha: 0.5).computeLuminance(), lessThan(0.1));
