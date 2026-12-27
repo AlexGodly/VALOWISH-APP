@@ -84,9 +84,10 @@ class _ChargePainter extends CustomPainter {
 
     // 1. Bloom: soft wide glow, then a tighter one, then the hot edge.
     for (final (sigma, width, alpha, color) in [
-      (w * 0.11, w * 0.06, 0.55, kGlowPurple),
-      (w * 0.045, w * 0.035, 0.8, tint),
-      (w * 0.012, w * 0.014, 1.0, Color.lerp(tint, kGlowWhite, 0.55)!),
+      (w * 0.16, w * 0.12, 0.75, kGlowPurple),
+      (w * 0.07, w * 0.06, 0.95, tint),
+      (w * 0.025, w * 0.025, 1.0, Color.lerp(tint, kGlowWhite, 0.45)!),
+      (w * 0.006, w * 0.01, 1.0, kGlowWhite),
     ]) {
       canvas.drawRRect(
         rr,
@@ -317,12 +318,24 @@ class _StormPainter extends CustomPainter {
         final p = c + Offset(math.cos(a) * r, math.sin(a) * r);
         j == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
       }
+      final thick = 0.6 + 0.8 * _hash(k, 5);
+      // Storm clouds, then the glow, then the bright core.
       canvas.drawPath(
         path,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
-          ..strokeWidth = s * 0.07
+          ..strokeWidth = s * 0.17 * thick
+          ..shader = fadeShader
+          ..color = Colors.white.withValues(alpha: 0.24 * env)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.06),
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = s * 0.07 * thick
           ..shader = fadeShader
           ..color = Colors.white.withValues(alpha: 0.32 * env)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.035),
@@ -332,7 +345,7 @@ class _StormPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
-          ..strokeWidth = s * 0.022
+          ..strokeWidth = s * 0.022 * thick
           ..shader = fadeShader
           ..color = Colors.white.withValues(alpha: 0.7 * env)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.01),
