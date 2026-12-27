@@ -588,9 +588,9 @@ class _Recommendations extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: const Color(0x14E6A817), border: Border.all(color: const Color(0x66E6A817))),
+            decoration: BoxDecoration(color: const VColor(0x14E6A817), border: Border.all(color: const VColor(0x66E6A817))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final w in ev.warnings) Text('⚠ $w', style: const TextStyle(color: Color(0xFFF2D79C), fontSize: 12)),
+              for (final w in ev.warnings) Text('⚠ $w', style: const TextStyle(color: VColor(0xFFF2D79C), fontSize: 12)),
             ]),
           ),
         ],
@@ -633,7 +633,7 @@ class _RecRow extends StatelessWidget {
               padding: const EdgeInsets.only(top: 2),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('•  ', style: TextStyle(color: VColors.red)),
-                Expanded(child: Text(reason, style: const TextStyle(fontSize: 12, color: Color(0xFFC4CCD2), height: 1.4))),
+                Expanded(child: Text(reason, style: const TextStyle(fontSize: 12, color: VColor(0xFFC4CCD2), height: 1.4))),
               ]),
             ),
           if (!s.data.owns(r.id))
@@ -676,14 +676,14 @@ Future<void> showSimulation(BuildContext context, String id) {
           Muted('Engine says: ${sim.verdict?.label ?? '—'}'),
           const SizedBox(height: 12),
           IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            col('IF YOU BUY', [('VP', '${fmt(sim.vpBefore)} → ${fmt(sim.vpAfter)}'), ('Skins still wanted', '${sim.wantedLeft0} → ${sim.wantedLeft1}'), ('Phase', phaseBuy)], accent: const Color(0xFF3FA34D)),
+            col('IF YOU BUY', [('VP', '${fmt(sim.vpBefore)} → ${fmt(sim.vpAfter)}'), ('Skins still wanted', '${sim.wantedLeft0} → ${sim.wantedLeft1}'), ('Phase', phaseBuy)], accent: const VColor(0xFF3FA34D)),
             const SizedBox(width: 10),
             col('IF YOU SKIP', [('VP', '${fmt(sim.vpBefore)} (kept)'), ('Skins still wanted', '${sim.wantedLeft0}'), ('Phase', a0 == null ? 'No active phase' : '“${a0.name}”: ${left(sim.before, a0)} left')]),
           ])),
           if (sim.higherLost.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text('⚠ Buying this means you could no longer afford ${sim.higherLost.map((t) => '${t.name} (#${t.rank}, ${vpText(t.price)})').join(', ')} — ranked higher.',
-                style: const TextStyle(color: Color(0xFFF2D79C), fontSize: 12)),
+                style: const TextStyle(color: VColor(0xFFF2D79C), fontSize: 12)),
           ],
           if (sim.targets.isNotEmpty) ...[
             const SizedBox(height: 14),
@@ -723,4 +723,4 @@ Future<void> showSimulation(BuildContext context, String id) {
 
 Widget _yes(bool? v) => v == null
     ? const Text('?')
-    : Text(v ? 'YES' : 'NO', style: TextStyle(fontWeight: FontWeight.w800, color: v ? const Color(0xFF6FD27C) : const Color(0xFFFF7B84)));
+    : Text(v ? 'YES' : 'NO', style: TextStyle(fontWeight: FontWeight.w800, color: v ? const VColor(0xFF6FD27C) : const VColor(0xFFFF7B84)));

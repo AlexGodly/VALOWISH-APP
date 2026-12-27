@@ -9,7 +9,7 @@ import 'widgets.dart';
 import 'net_image.dart';
 
 /// Colors that mark players who queued together.
-const List<Color> kPartyColors = [Color(0xFFF2B33D), Color(0xFF4FD1E8), Color(0xFFB98CFF), Color(0xFF3FD18B), Color(0xFFFF7FBF), Color(0xFFFF8A3D)];
+const List<Color> kPartyColors = [VColor(0xFFF2B33D), VColor(0xFF4FD1E8), VColor(0xFFB98CFF), VColor(0xFF3FD18B), VColor(0xFFFF7FBF), VColor(0xFFFF8A3D)];
 
 String stackName(int n) => switch (n) { 2 => 'DUO', 3 => 'TRIO', 4 => '4-STACK', 5 => '5-STACK', _ => '$n-STACK' };
 

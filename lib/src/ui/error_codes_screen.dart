@@ -22,9 +22,9 @@ const _typeIcons = {
   'Account': Icons.person_outline,
 };
 const _typeColors = {
-  'Connection': Color(0xFF4DA3FF),
+  'Connection': VColor(0xFF4DA3FF),
   'Client': VColors.red,
-  'Server': Color(0xFF4DA3FF),
+  'Server': VColor(0xFF4DA3FF),
   'Vanguard': VColors.red,
   'Security': VColors.red,
   'System': VColors.amber,
@@ -71,7 +71,7 @@ class _ErrorCodesScreenState extends State<ErrorCodesScreen> {
             ],
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: ShapeDecoration(color: value.isEmpty ? VColors.panel : const Color(0x33FF4655), shape: cutShape(cut: 8, side: BorderSide(color: value.isEmpty ? VColors.line : VColors.red))),
+              decoration: ShapeDecoration(color: value.isEmpty ? VColors.panel : const VColor(0x33FF4655), shape: cutShape(cut: 8, side: BorderSide(color: value.isEmpty ? VColors.line : VColors.red))),
               child: Row(children: [
                 Icon(icon, size: 18, color: VColors.muted),
                 const SizedBox(width: 8),
@@ -208,7 +208,7 @@ class _ErrorCodePageState extends State<ErrorCodePage> {
           child: Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)), child: Icon(icon, color: VColors.red, size: 18)),
+                Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: VColor(0x33FF4655)), child: Icon(icon, color: VColors.red, size: 18)),
                 const SizedBox(width: 10),
                 Expanded(child: Text(title, style: VText.d(19, weight: FontWeight.w900))),
               ]),
@@ -259,9 +259,9 @@ class _ErrorCodePageState extends State<ErrorCodePage> {
                       width: 30,
                       height: 30,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: done.contains(i) ? VColors.green : const Color(0x33FF4655)),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: done.contains(i) ? VColors.green : const VColor(0x33FF4655)),
                       child: done.contains(i)
-                          ? const Icon(Icons.check, size: 18, color: Colors.white)
+                          ? const Icon(Icons.check, size: 18, color: VColors.white)
                           : Text('${i + 1}', style: VText.d(15, weight: FontWeight.w900, color: VColors.red)),
                     ),
                     const SizedBox(width: 12),
@@ -276,7 +276,7 @@ class _ErrorCodePageState extends State<ErrorCodePage> {
               Container(
                 margin: const EdgeInsets.only(top: 8),
                 padding: const EdgeInsets.all(10),
-                decoration: ShapeDecoration(color: const Color(0x22F2B33D), shape: cutShape(cut: 6)),
+                decoration: ShapeDecoration(color: const VColor(0x22F2B33D), shape: cutShape(cut: 6)),
                 child: Text(
                   e.flags.contains('bios')
                       ? 'BIOS / UEFI menus differ by motherboard. Change only the setting named, and look up your motherboard\'s manual if you\'re unsure.'

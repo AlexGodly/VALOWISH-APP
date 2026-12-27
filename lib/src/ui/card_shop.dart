@@ -255,9 +255,9 @@ class _CollectCardState extends State<CollectCard> {
               child: IconButton(
                 tooltip: peek ? 'Hide (you don\'t have this card)' : 'See this card',
                 visualDensity: VisualDensity.compact,
-                style: IconButton.styleFrom(backgroundColor: peek ? const Color(0xAA000000) : null),
+                style: IconButton.styleFrom(backgroundColor: peek ? const VColor(0xAA000000) : null),
                 onPressed: () => setState(() => peek = !peek),
-                icon: Icon(peek ? Icons.lock_open : Icons.lock_outline, color: peek ? Colors.white : VColors.muted, size: peek ? 16 : 22),
+                icon: Icon(peek ? Icons.lock_open : Icons.lock_outline, color: peek ? VColors.white : VColors.muted, size: peek ? 16 : 22),
               ),
             ),
           ),
@@ -329,14 +329,14 @@ class _CollectCardState extends State<CollectCard> {
             top: 0,
             child: Container(
               padding: const EdgeInsets.fromLTRB(8, 6, 6, 10),
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xCC000000), Color(0x00000000)])),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0xCC000000), VColor(0x00000000)])),
               child: Row(children: [
                 Expanded(child: Text(cardRarity(item).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: locked ? VColors.muted : c))),
                 if (count > 1)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-                    child: Text('×$count', style: VText.b(10, weight: FontWeight.w900, color: Colors.black)),
+                    child: Text('×$count', style: VText.b(10, weight: FontWeight.w900, color: VColors.black)),
                   ),
                 if (tag != null) tag!,
               ]),
@@ -348,9 +348,9 @@ class _CollectCardState extends State<CollectCard> {
             bottom: 0,
             child: Container(
               padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xE6000000)])),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0x00000000), VColor(0xE6000000)])),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.b(11, weight: FontWeight.w800, color: locked ? VColors.muted : Colors.white)),
+                Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.b(11, weight: FontWeight.w800, color: locked ? VColors.muted : VColors.white)),
                 if (footer != null) footer!,
               ]),
             ),
@@ -377,7 +377,7 @@ class _CollectCardState extends State<CollectCard> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-                child: Text('×$count', style: VText.b(10, weight: FontWeight.w900, color: Colors.black)),
+                child: Text('×$count', style: VText.b(10, weight: FontWeight.w900, color: VColors.black)),
               ),
             if (tag != null) tag!,
           ]),
@@ -560,7 +560,7 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
         margin: const EdgeInsets.only(left: 4),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
         color: have > 0 ? VColors.line : VColors.green,
-        child: Text(have > 0 ? 'HAVE IT' : 'NEW', style: VText.b(8, weight: FontWeight.w900, color: have > 0 ? VColors.text : Colors.black)),
+        child: Text(have > 0 ? 'HAVE IT' : 'NEW', style: VText.b(8, weight: FontWeight.w900, color: have > 0 ? VColors.text : VColors.black)),
       ),
       if (off > 0) Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.violet, child: Text('−$off%', style: VText.b(10, weight: FontWeight.w900))),
     ]),
@@ -576,7 +576,7 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
               : FilledButton(
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= price ? (night ? VColors.violet : VColors.red) : VColors.line),
                   onPressed: () => _buy(context, book, it, price, from: night ? 'night' : 'store'),
-                  child: CoinAmount(price, size: 13, color: Colors.white),
+                  child: CoinAmount(price, size: 13, color: VColors.white),
                 ),
         ),
       ]),
@@ -793,8 +793,8 @@ class _CardViewerState extends State<CardViewer> {
                           child: IgnorePointer(
                             child: Container(
                               padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
-                              child: const Icon(Icons.zoom_in, size: 18, color: Colors.white),
+                              decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
+                              child: const Icon(Icons.zoom_in, size: 18, color: VColors.white),
                             ),
                           ),
                         ),
@@ -839,7 +839,7 @@ class _CardViewerState extends State<CardViewer> {
                       final v = snap.data?[it.id];
                       return v == null
                           ? Text('Never sold on the market yet', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted))
-                          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Market value ', style: VText.b(13, color: const Color(0xFF4FB8E8))), CoinAmount(v, size: 15)]);
+                          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Market value ', style: VText.b(13, color: const VColor(0xFF4FB8E8))), CoinAmount(v, size: 15)]);
                     },
                   ),
                   const SizedBox(height: 6),
@@ -872,7 +872,7 @@ class _CardViewerState extends State<CardViewer> {
                                 child: Text(b.doneLabel, style: VText.d(18, weight: FontWeight.w900, color: VColors.green)),
                               )
                             : FilledButton(
-                                style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
+                                style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
                                 onPressed: () async {
                                   await b.buy();
                                   if (mounted) setState(() {});
@@ -880,8 +880,8 @@ class _CardViewerState extends State<CardViewer> {
                                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                                   const Icon(Icons.shopping_bag_outlined),
                                   const SizedBox(width: 8),
-                                  Text('${b.label}  ', style: VText.d(18, weight: FontWeight.w900, color: Colors.black)),
-                                  CoinAmount(b.price, size: 17, color: Colors.black),
+                                  Text('${b.label}  ', style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
+                                  CoinAmount(b.price, size: 17, color: VColors.black),
                                 ]),
                               ),
                       ),
@@ -938,7 +938,7 @@ class _CardViewerState extends State<CardViewer> {
 /// double-tap to zoom in and read it.
 Future<void> showCardZoom(BuildContext context, Item it) => Navigator.of(context).push(PageRouteBuilder(
       opaque: false,
-      barrierColor: Colors.black.withValues(alpha: 0.92),
+      barrierColor: VColors.black.withValues(alpha: 0.92),
       pageBuilder: (_, __, ___) => _CardZoom(item: it),
       transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
     ));
@@ -1000,13 +1000,13 @@ class _CardZoomState extends State<_CardZoom> with SingleTickerProviderStateMixi
         Positioned(
           top: MediaQuery.paddingOf(context).top + 8,
           right: 8,
-          child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: Colors.black54), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white)),
+          child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: VColors.black54), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: VColors.white)),
         ),
         Positioned(
           left: 0,
           right: 0,
           bottom: MediaQuery.paddingOf(context).bottom + 14,
-          child: IgnorePointer(child: Text('Pinch or double-tap to zoom', textAlign: TextAlign.center, style: VText.m(10, color: Colors.white70))),
+          child: IgnorePointer(child: Text('Pinch or double-tap to zoom', textAlign: TextAlign.center, style: VText.m(10, color: VColors.white70))),
         ),
       ]),
     );
@@ -1476,7 +1476,7 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                                 color: VColors.green,
-                                child: Text('×${landed.where((x) => x == i).length}', style: VText.b(10, weight: FontWeight.w900, color: Colors.black)),
+                                child: Text('×${landed.where((x) => x == i).length}', style: VText.b(10, weight: FontWeight.w900, color: VColors.black)),
                               ),
                             ),
                         ]),
@@ -1504,7 +1504,7 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
                     margin: const EdgeInsets.only(left: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                     color: !have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? VColors.green : VColors.line,
-                    child: Text(!have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? 'NEW' : 'DUPLICATE', style: VText.b(8, weight: FontWeight.w900, color: !have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? Colors.black : VColors.text)),
+                    child: Text(!have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? 'NEW' : 'DUPLICATE', style: VText.b(8, weight: FontWeight.w900, color: !have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? VColors.black : VColors.text)),
                   ),
                 ),
               ),
@@ -1520,11 +1520,11 @@ class _PackageSpinScreenState extends State<PackageSpinScreen> {
 }
 
 Color editionColor(String e) => switch (e) {
-      'Select' => const Color(0xff5a9fe2),
-      'Deluxe' => const Color(0xff009587),
-      'Premium' => const Color(0xffd1548d),
-      'Exclusive' => const Color(0xfff5955b),
-      'Ultra' => const Color(0xfffad663),
+      'Select' => const VColor(0xff5a9fe2),
+      'Deluxe' => const VColor(0xff009587),
+      'Premium' => const VColor(0xffd1548d),
+      'Exclusive' => const VColor(0xfff5955b),
+      'Ultra' => const VColor(0xfffad663),
       _ => VColors.muted,
     };
 
@@ -1609,7 +1609,7 @@ class _PackBodyState extends State<_PackBody> {
                         margin: const EdgeInsets.only(left: 4),
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                         color: widget.fresh.contains('$i') ? VColors.green : VColors.line,
-                        child: Text(widget.fresh.contains('$i') ? 'NEW' : 'DUPLICATE', style: VText.b(9, weight: FontWeight.w900, color: widget.fresh.contains('$i') ? Colors.black : VColors.text)),
+                        child: Text(widget.fresh.contains('$i') ? 'NEW' : 'DUPLICATE', style: VText.b(9, weight: FontWeight.w900, color: widget.fresh.contains('$i') ? VColors.black : VColors.text)),
                       ),
                       footer: Padding(padding: const EdgeInsets.only(bottom: 8), child: Center(child: CoinAmount(cardPrice(s.data, cardItem(s.catalog, widget.ids[i])), size: 12))),
                     ),
@@ -2152,7 +2152,7 @@ class _CardCollectionState extends State<CardCollection> {
                   onTap: () => setState(() => show = k),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: ShapeDecoration(color: (show == k && label != 'MY CARDS') ? c.withValues(alpha: 0.25) : Colors.black26, shape: cutShape(cut: 6, side: BorderSide(color: c.withValues(alpha: 0.4)))),
+                    decoration: ShapeDecoration(color: (show == k && label != 'MY CARDS') ? c.withValues(alpha: 0.25) : VColors.black26, shape: cutShape(cut: 6, side: BorderSide(color: c.withValues(alpha: 0.4)))),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(label, style: VText.m(8)),
                       Text(fmt(v), style: VText.d(16, weight: FontWeight.w900)),
@@ -2687,13 +2687,13 @@ class _ShopTabs extends StatelessWidget {
     ('rip', 'Packs', Icons.inventory_2, VColors.red, false),
     ('singles', 'Singles', Icons.style, VColors.gold, false),
     ('cases', 'Cases', Icons.work, VColors.amber, false),
-    ('crates', 'Crates', Icons.inventory, Color(0xFF9BA57A), false),
+    ('crates', 'Crates', Icons.inventory, VColor(0xFF9BA57A), false),
     ('packages', 'Spin', Icons.redeem, VColors.violet, false),
     ('jackpot', 'Jackpot', Icons.casino, VColors.gold, false),
     ('wheel', 'Wheel', Icons.album, VColors.gold, true),
-    ('reel', 'Reel', Icons.view_carousel, Color(0xFF4FB8E8), true),
+    ('reel', 'Reel', Icons.view_carousel, VColor(0xFF4FB8E8), true),
     ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
-    ('market', 'Player Market', Icons.groups_outlined, Color(0xFF4FB8E8), false),
+    ('market', 'Player Market', Icons.groups_outlined, VColor(0xFF4FB8E8), false),
     ('collection', 'Collection', Icons.collections_bookmark_outlined, VColors.green, false),
     ('earn', 'Earn WishCoins', Icons.savings_outlined, VColors.amber, false),
   ];
@@ -2721,18 +2721,18 @@ class _ShopTabs extends StatelessWidget {
               decoration: on ? null : BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.14), Colors.transparent])),
               child: wide
                   ? Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(t.$3, size: 18, color: on ? Colors.white : c),
+                      Icon(t.$3, size: 18, color: on ? VColors.white : c),
                       const SizedBox(width: 8),
-                      Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w900, color: on ? Colors.white : VColors.text)),
+                      Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w900, color: on ? VColors.white : VColors.text)),
                       if (t.$5) ...[const SizedBox(width: 6), _newTag(on)],
                     ])
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       Stack(clipBehavior: Clip.none, children: [
-                        Icon(t.$3, size: 22, color: on ? Colors.white : c),
+                        Icon(t.$3, size: 22, color: on ? VColors.white : c),
                         if (t.$5) Positioned(right: -26, top: -4, child: _newTag(on)),
                       ]),
                       const SizedBox(height: 4),
-                      Text(t.$2.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(11, weight: FontWeight.w900, color: on ? Colors.white : VColors.text)),
+                      Text(t.$2.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(11, weight: FontWeight.w900, color: on ? VColors.white : VColors.text)),
                     ]),
             ),
           ),
@@ -2750,8 +2750,8 @@ class _ShopTabs extends StatelessWidget {
 
   Widget _newTag(bool on) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-        decoration: BoxDecoration(color: on ? Colors.white : VColors.green, borderRadius: BorderRadius.circular(3)),
-        child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: on ? VColors.red : Colors.black)),
+        decoration: BoxDecoration(color: on ? VColors.white : VColors.green, borderRadius: BorderRadius.circular(3)),
+        child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: on ? VColors.red : VColors.black)),
       );
 }
 
@@ -2819,7 +2819,7 @@ Color cardGameColor(String k) => k.startsWith('tcg:')
         'playercards' => VColors.violet,
         'sprays' => VColors.green,
         'playertitles' => VColors.gold,
-        'flex' => const Color(0xFF3FA9E0),
+        'flex' => const VColor(0xFF3FA9E0),
         _ => VColors.red,
       };
 
@@ -2850,34 +2850,34 @@ Color cosmeticColor(String game, String rarity) {
   final r = rarity.toLowerCase();
   if (game == 'cs2skins') {
     return switch (r) {
-      'consumer grade' => const Color(0xFFB0C3D9),
-      'industrial grade' => const Color(0xFF5E98D9),
-      'mil-spec grade' => const Color(0xFF4B69FF),
-      'restricted' => const Color(0xFF8847FF),
-      'classified' => const Color(0xFFD32CE6),
-      'covert' => const Color(0xFFEB4B4B),
-      _ => const Color(0xFFE4AE39),
+      'consumer grade' => const VColor(0xFFB0C3D9),
+      'industrial grade' => const VColor(0xFF5E98D9),
+      'mil-spec grade' => const VColor(0xFF4B69FF),
+      'restricted' => const VColor(0xFF8847FF),
+      'classified' => const VColor(0xFFD32CE6),
+      'covert' => const VColor(0xFFEB4B4B),
+      _ => const VColor(0xFFE4AE39),
     };
   }
   return switch (r) {
-    'common' => const Color(0xFF8A9BA8),
-    'uncommon' => const Color(0xFF60AA3A),
-    'rare' => const Color(0xFF49ACF2),
-    'epic' => const Color(0xFFB15BE2),
-    'legendary' => const Color(0xFFD37841),
-    'marvel series' => const Color(0xFFC53334),
-    'dc series' => const Color(0xFF5475C7),
-    'icon series' => const Color(0xFF3FB8C9),
-    'gaming legends series' => const Color(0xFF5B3FD1),
-    'star wars series' => const Color(0xFFE7C413),
-    'dark series' => const Color(0xFFFF42E7),
-    'shadow series' => const Color(0xFF6C6C6C),
-    'frozen series' => const Color(0xFF94DFFF),
-    'lava series' => const Color(0xFFEA8D23),
-    'slurp series' => const Color(0xFF29F1A3),
-    'crew series' => const Color(0xFF2B7CE2),
-    'golden series' => const Color(0xFFE5B84A),
-    _ => const Color(0xFF49ACF2),
+    'common' => const VColor(0xFF8A9BA8),
+    'uncommon' => const VColor(0xFF60AA3A),
+    'rare' => const VColor(0xFF49ACF2),
+    'epic' => const VColor(0xFFB15BE2),
+    'legendary' => const VColor(0xFFD37841),
+    'marvel series' => const VColor(0xFFC53334),
+    'dc series' => const VColor(0xFF5475C7),
+    'icon series' => const VColor(0xFF3FB8C9),
+    'gaming legends series' => const VColor(0xFF5B3FD1),
+    'star wars series' => const VColor(0xFFE7C413),
+    'dark series' => const VColor(0xFFFF42E7),
+    'shadow series' => const VColor(0xFF6C6C6C),
+    'frozen series' => const VColor(0xFF94DFFF),
+    'lava series' => const VColor(0xFFEA8D23),
+    'slurp series' => const VColor(0xFF29F1A3),
+    'crew series' => const VColor(0xFF2B7CE2),
+    'golden series' => const VColor(0xFFE5B84A),
+    _ => const VColor(0xFF49ACF2),
   };
 }
 
@@ -2894,8 +2894,8 @@ Widget cosmeticArt(Item item, String game) {
     DecoratedBox(
       decoration: BoxDecoration(
         gradient: fn
-            ? RadialGradient(center: const Alignment(0, -0.25), radius: 0.95, colors: [Color.lerp(c, Colors.white, 0.25)!, c, Color.lerp(c, Colors.black, 0.55)!], stops: const [0, 0.55, 1])
-            : RadialGradient(center: const Alignment(0, 1.1), radius: 1.3, colors: [c.withValues(alpha: 0.75), Color.lerp(c, const Color(0xFF14171D), 0.8)!, const Color(0xFF0F1115)], stops: const [0, 0.55, 1]),
+            ? RadialGradient(center: const Alignment(0, -0.25), radius: 0.95, colors: [Color.lerp(c, VColors.white, 0.25)!, c, Color.lerp(c, VColors.black, 0.55)!], stops: const [0, 0.55, 1])
+            : RadialGradient(center: const Alignment(0, 1.1), radius: 1.3, colors: [c.withValues(alpha: 0.75), Color.lerp(c, const VColor(0xFF14171D), 0.8)!, const VColor(0xFF0F1115)], stops: const [0, 0.55, 1]),
       ),
     ),
     if (!fn)
@@ -2943,14 +2943,14 @@ class CardGamePack extends StatelessWidget {
           clipper: _CrimpClipper(),
           child: Container(
             decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, Colors.white, 0.15)!, c, Color.lerp(c, Colors.black, 0.55)!], stops: const [0, 0.45, 1]),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, VColors.white, 0.15)!, c, Color.lerp(c, VColors.black, 0.55)!], stops: const [0, 0.45, 1]),
             ),
             child: Stack(children: [
               // Foil shine.
               Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: const Alignment(-1, -1), end: const Alignment(1, 1), colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0)], stops: const [0.3, 0.45, 0.6]),
+                    gradient: LinearGradient(begin: const Alignment(-1, -1), end: const Alignment(1, 1), colors: [VColors.white.withValues(alpha: 0), VColors.white.withValues(alpha: 0.22), VColors.white.withValues(alpha: 0)], stops: const [0.3, 0.45, 0.6]),
                   ),
                 ),
               ),
@@ -2963,7 +2963,7 @@ class CardGamePack extends StatelessWidget {
                   ),
                 )
               else
-                Align(alignment: const Alignment(0, -0.2), child: Icon(kindKey.startsWith('tcg:') ? Icons.style : Icons.gps_fixed, size: compact ? 30 : 40, color: Colors.white70)),
+                Align(alignment: const Alignment(0, -0.2), child: Icon(kindKey.startsWith('tcg:') ? Icons.style : Icons.gps_fixed, size: compact ? 30 : 40, color: VColors.white70)),
               // Name band and progress.
               Positioned(
                 left: 0,
@@ -2971,14 +2971,14 @@ class CardGamePack extends StatelessWidget {
                 bottom: 0,
                 child: Container(
                   padding: EdgeInsets.fromLTRB(8, 6, 8, compact ? 10 : 12),
-                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0), Colors.black.withValues(alpha: 0.85)])),
+                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.black.withValues(alpha: 0), VColors.black.withValues(alpha: 0.85)])),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(compact ? 11 : 13, weight: FontWeight.w900, color: Colors.white)),
+                    Text(name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(compact ? 11 : 13, weight: FontWeight.w900, color: VColors.white)),
                     if (!compact) ...[
                       const SizedBox(height: 2),
-                      Text(total == 0 ? '$got owned' : '$got / ${fmt(total)}', style: VText.m(8, color: Colors.white70)),
+                      Text(total == 0 ? '$got owned' : '$got / ${fmt(total)}', style: VText.m(8, color: VColors.white70)),
                       const SizedBox(height: 4),
-                      ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: total == 0 ? 0 : got / total, minHeight: 3, backgroundColor: Colors.white24, color: Colors.white)),
+                      ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: total == 0 ? 0 : got / total, minHeight: 3, backgroundColor: VColors.white24, color: VColors.white)),
                     ],
                   ]),
                 ),

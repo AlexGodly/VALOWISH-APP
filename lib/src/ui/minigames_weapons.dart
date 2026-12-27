@@ -132,15 +132,15 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
     final rec = ui.PictureRecorder();
     final c = Canvas(rec);
     const o = Offset(s / 2, s / 2);
-    c.drawCircle(o, s / 2, Paint()..color = const Color(0xFFFF4655));
-    c.drawCircle(o, s / 2 - 8, Paint()..color = const Color(0xFF1B222C));
+    c.drawCircle(o, s / 2, Paint()..color = const VColor(0xFFFF4655));
+    c.drawCircle(o, s / 2 - 8, Paint()..color = const VColor(0xFF1B222C));
     final inner = Rect.fromCircle(center: o, radius: s / 2 - 14);
     if (face != null) {
       c.clipPath(Path()..addOval(inner));
-      c.drawRect(inner, Paint()..shader = const RadialGradient(colors: [Color(0xFF55616F), Color(0xFF222A35)]).createShader(inner));
+      c.drawRect(inner, Paint()..shader = const RadialGradient(colors: [VColor(0xFF55616F), VColor(0xFF222A35)]).createShader(inner));
       c.drawImageRect(face, Rect.fromLTWH(0, 0, face.width.toDouble(), face.height.toDouble()), inner, Paint()..filterQuality = FilterQuality.medium);
     } else {
-      c.drawOval(inner, Paint()..color = const Color(0xFFFF4655));
+      c.drawOval(inner, Paint()..color = const VColor(0xFFFF4655));
     }
     return rec.endRecording().toImage(s.toInt(), s.toInt());
   }
@@ -227,7 +227,7 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
                 return Container(
                   decoration: ShapeDecoration(
                     shape: cutShape(cut: 12, side: const BorderSide(color: VColors.lineHi)),
-                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1C2533), Color(0xFF10151D), Color(0xFF0A0D12)]),
+                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0xFF1C2533), VColor(0xFF10151D), VColor(0xFF0A0D12)]),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(fit: StackFit.expand, children: [
@@ -290,7 +290,7 @@ class _RangePainter extends CustomPainter {
       final age = (t - x.born) / RangeGame.life;
       canvas.save();
       canvas.translate(x.x * size.width, x.y * size.height);
-      canvas.drawCircle(Offset(0, r * 0.14), r * 1.04, Paint()..color = const Color(0x66000000));
+      canvas.drawCircle(Offset(0, r * 0.14), r * 1.04, Paint()..color = const VColor(0x66000000));
       // The plate turns in 3D as it hangs there.
       canvas.transform((Matrix4.identity()
             ..setEntry(3, 2, 0.002)
@@ -299,9 +299,9 @@ class _RangePainter extends CustomPainter {
           .storage);
       final box = Rect.fromCircle(center: Offset.zero, radius: r);
       if (s.plates.isEmpty) {
-        canvas.drawCircle(Offset.zero, r, Paint()..color = const Color(0xFFFF4655));
-        canvas.drawCircle(Offset.zero, r * 0.88, Paint()..color = const Color(0xFF1B222C));
-        canvas.drawCircle(Offset.zero, r * 0.8, Paint()..color = const Color(0xFFFF4655));
+        canvas.drawCircle(Offset.zero, r, Paint()..color = const VColor(0xFFFF4655));
+        canvas.drawCircle(Offset.zero, r * 0.88, Paint()..color = const VColor(0xFF1B222C));
+        canvas.drawCircle(Offset.zero, r * 0.8, Paint()..color = const VColor(0xFFFF4655));
       } else {
         final p = s.plates[x.face % s.plates.length];
         canvas.drawImageRect(p, Rect.fromLTWH(0, 0, p.width.toDouble(), p.height.toDouble()), box, _pic);
@@ -310,7 +310,7 @@ class _RangePainter extends CustomPainter {
     }
     for (final m in s.marks) {
       final a = ((t - m.at) / 650).clamp(0.0, 1.0);
-      final col = (m.kind == 2 ? const Color(0xFFFF4655) : m.kind == 1 ? Colors.white : const Color(0xFF8A94A3)).withValues(alpha: 1 - a);
+      final col = (m.kind == 2 ? const VColor(0xFFFF4655) : m.kind == 1 ? VColors.white : const VColor(0xFF8A94A3)).withValues(alpha: 1 - a);
       final p = Paint()
         ..color = col
         ..strokeWidth = m.kind == 2 ? 4 : 3
@@ -332,7 +332,7 @@ class _FloorPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = Colors.white.withValues(alpha: 0.04)
+      ..color = VColors.white.withValues(alpha: 0.04)
       ..strokeWidth = 1;
     final hz = size.height * 0.35;
     for (var i = 0; i <= 10; i++) {
@@ -363,7 +363,7 @@ class _KillPop extends StatelessWidget {
           child: Transform.scale(scale: 0.7 + Curves.easeOutBack.transform((v * (kill == 5 ? 9 : 5)).clamp(0.0, 1.0)) * 0.3, child: child),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (kill == 5) Text('ACE', style: VText.d(72, weight: FontWeight.w900, color: const Color(0xFFFFC23D), spacing: 8)),
+          if (kill == 5) Text('ACE', style: VText.d(72, weight: FontWeight.w900, color: const VColor(0xFFFFC23D), spacing: 8)),
           KillBanner(kill: kill, size: size),
         ]),
       );
@@ -527,7 +527,7 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
                       child: Container(
                         width: 170,
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.72), shape: cutShape(cut: 6, side: BorderSide(color: armed ? VColors.red : VColors.line))),
+                        decoration: ShapeDecoration(color: VColors.black.withValues(alpha: 0.72), shape: cutShape(cut: 6, side: BorderSide(color: armed ? VColors.red : VColors.line))),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                           ListenableBuilder(
                             listenable: frame,
@@ -567,7 +567,7 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
             for (var k = 0; k < n; k++)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.3), shape: cutShape(cut: 6, side: BorderSide(color: _color(k)))),
+                decoration: ShapeDecoration(color: VColors.black.withValues(alpha: 0.3), shape: cutShape(cut: 6, side: BorderSide(color: _color(k)))),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('TRY ${k + 1}', style: VText.m(7)),
                   Text(g.blown[k] ? 'BOOM' : '${g.diffs[k] >= 0 ? '+' : ''}${g.diffs[k]} ms', style: VText.b(13, weight: FontWeight.w900, color: _color(k))),
@@ -590,12 +590,12 @@ class _SpikePainter extends CustomPainter {
     final glow = armed ? 1 - ((s.sw.elapsedMilliseconds - s._beepAt) / 240).clamp(0.0, 1.0) : 0.0;
     final center = size.center(const Offset(0, -10));
     final halo = Rect.fromCircle(center: center, radius: 125);
-    canvas.drawOval(halo, Paint()..shader = RadialGradient(colors: [const Color(0xFFFF4655).withValues(alpha: armed ? 0.16 + 0.44 * glow : 0.07), Colors.transparent]).createShader(halo));
+    canvas.drawOval(halo, Paint()..shader = RadialGradient(colors: [const VColor(0xFFFF4655).withValues(alpha: armed ? 0.16 + 0.44 * glow : 0.07), Colors.transparent]).createShader(halo));
     canvas.save();
     canvas.translate((size.width - 150) / 2, 10);
     const w = 150.0, h = 230.0, cx = w / 2;
-    final body = Paint()..shader = const LinearGradient(colors: [Color(0xFF2B3038), Color(0xFF66707D), Color(0xFF2B3038)]).createShader(const Rect.fromLTWH(0, 0, w, h));
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: const Offset(cx, h * 0.88), width: w * 0.95, height: h * 0.12), const Radius.circular(8)), Paint()..color = const Color(0xFF14171C));
+    final body = Paint()..shader = const LinearGradient(colors: [VColor(0xFF2B3038), VColor(0xFF66707D), VColor(0xFF2B3038)]).createShader(const Rect.fromLTWH(0, 0, w, h));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: const Offset(cx, h * 0.88), width: w * 0.95, height: h * 0.12), const Radius.circular(8)), Paint()..color = const VColor(0xFF14171C));
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: const Offset(cx, h * 0.84), width: w * 0.82, height: h * 0.1), const Radius.circular(6)), body);
     const top = h * 0.06, bottom = h * 0.8, half = w * 0.3;
     final core = Path()
@@ -607,15 +607,15 @@ class _SpikePainter extends CustomPainter {
       ..lineTo(cx - half, top + h * 0.1)
       ..close();
     canvas.drawPath(core, body);
-    if (armed) canvas.drawPath(core, Paint()..color = const Color(0xFFFF4655).withValues(alpha: 0.2 * glow));
+    if (armed) canvas.drawPath(core, Paint()..color = const VColor(0xFFFF4655).withValues(alpha: 0.2 * glow));
     canvas.drawPath(
         core,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
-          ..color = Colors.black.withValues(alpha: 0.5));
+          ..color = VColors.black.withValues(alpha: 0.5));
     final light = Paint()
-      ..color = Color.lerp(const Color(0xFF5A0A12), const Color(0xFFFF4655), armed ? 0.35 + 0.65 * glow : 0.15)!
+      ..color = Color.lerp(const VColor(0xFF5A0A12), const VColor(0xFFFF4655), armed ? 0.35 + 0.65 * glow : 0.15)!
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(const Offset(cx, top + h * 0.08), const Offset(cx, bottom - h * 0.05), light);
@@ -638,7 +638,7 @@ class _BoomPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (v >= 1) return;
     final r = Rect.fromCircle(center: size.center(const Offset(0, -10)), radius: 30 + v * 170);
-    canvas.drawOval(r, Paint()..shader = RadialGradient(colors: [Colors.white.withValues(alpha: 1 - v), const Color(0xFFFF7A45).withValues(alpha: (1 - v) * 0.8), Colors.transparent], stops: const [0, 0.45, 1]).createShader(r));
+    canvas.drawOval(r, Paint()..shader = RadialGradient(colors: [VColors.white.withValues(alpha: 1 - v), const VColor(0xFFFF7A45).withValues(alpha: (1 - v) * 0.8), Colors.transparent], stops: const [0, 0.45, 1]).createShader(r));
   }
 
   @override

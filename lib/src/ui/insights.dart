@@ -129,7 +129,7 @@ class MilestoneBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (reached == 0) return const SizedBox.shrink();
-    final c = switch (reached) { 100 => VColors.gold, 75 => const Color(0xFFF5955B), 50 => const Color(0xFFD1548D), 25 => const Color(0xFF009587), _ => const Color(0xFF5A9FE2) };
+    final c = switch (reached) { 100 => VColors.gold, 75 => const VColor(0xFFF5955B), 50 => const VColor(0xFFD1548D), 25 => const VColor(0xFF009587), _ => const VColor(0xFF5A9FE2) };
     return Container(
       padding: EdgeInsets.symmetric(horizontal: mini ? 6 : 8, vertical: mini ? 1 : 3),
       decoration: BoxDecoration(color: c.withValues(alpha: 0.16), border: Border.all(color: c), borderRadius: BorderRadius.circular(3)),
@@ -177,7 +177,7 @@ class CompletionBar extends StatelessWidget {
                   left: box.maxWidth * t / 100 - 1,
                   top: 0,
                   bottom: 0,
-                  child: Container(width: 2, color: m.pct >= t ? Colors.white.withValues(alpha: 0.7) : VColors.bg),
+                  child: Container(width: 2, color: m.pct >= t ? VColors.white.withValues(alpha: 0.7) : VColors.bg),
                 ),
             ]),
           );

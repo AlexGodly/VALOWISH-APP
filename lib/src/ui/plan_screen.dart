@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/tab_layout.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
@@ -55,7 +56,7 @@ class PlanScreen extends StatefulWidget {
 }
 
 class _PlanScreenState extends State<PlanScreen> {
-  String tab = 'priority';
+  String tab = TabLayout.start('Plan', 'priority');
   num? calcNeed;
 
   @override
@@ -93,9 +94,10 @@ class _PlanScreenState extends State<PlanScreen> {
       'insights' => const _InsightsTab(),
       _ => const _PriorityPlanTab(),
     };
+    final tabs = TabLayout.arrange(context, 'Plan', _tabs, (t) => TabInfo(t.$1, t.$2, t.$3));
     if (ShellTabs.bottom(context)) {
       ShellTabs.publish('Plan', [
-        TabRowSpec([for (final t in _tabs) TabEntry(t.$1, t.$2, t.$3)], tab, (id) => setState(() => tab = id)),
+        TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2, t.$3)], tab, (id) => setState(() => tab = id)),
       ]);
       return body;
     }
@@ -104,11 +106,11 @@ class _PlanScreenState extends State<PlanScreen> {
       SizedBox(
         height: 44,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-          for (final t in _tabs)
+          for (final t in tabs)
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
+                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
                 showCheckmark: false,
                 label: Text(t.$2.toUpperCase()),
                 selected: tab == t.$1,
@@ -162,7 +164,7 @@ class VpQuickAdd extends StatelessWidget {
     return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
       for (final add in presets)
         ActionChip(
-          label: Text(add < 0 ? '−${fmt(-add)}' : '+${fmt(add)}', style: TextStyle(color: add < 0 ? const Color(0xFFFF7B84) : null)),
+          label: Text(add < 0 ? '−${fmt(-add)}' : '+${fmt(add)}', style: TextStyle(color: add < 0 ? const VColor(0xFFFF7B84) : null)),
           onPressed: () => onSet(clamp(current + add)),
         ),
       ActionChip(
@@ -302,7 +304,7 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 leading: ReorderableDragStartListener(index: i, child: const Icon(Icons.drag_indicator, color: VColors.muted)),
-                title: Text(v < 0 ? '−${fmt(-v)} VP' : '+${fmt(v)} VP', style: VText.d(18, color: v < 0 ? const Color(0xFFFF7B84) : VColors.gold)),
+                title: Text(v < 0 ? '−${fmt(-v)} VP' : '+${fmt(v)} VP', style: VText.d(18, color: v < 0 ? const VColor(0xFFFF7B84) : VColors.gold)),
                 trailing: IconButton(
                   tooltip: 'Remove',
                   icon: const Icon(Icons.close, size: 18),

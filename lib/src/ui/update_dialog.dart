@@ -37,7 +37,7 @@ List<_Line> _parse(String notes) {
 
 Future<void> showUpdateWindow(BuildContext context, Updater u, bool android) => showDialog<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.8),
+      barrierColor: VColors.black.withValues(alpha: 0.8),
       builder: (c) => _UpdateWindow(u: u, android: android),
     );
 
@@ -99,14 +99,14 @@ class _UpdateWindowState extends State<_UpdateWindow> {
             // Header.
             Container(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF4A0F18), VColors.panel])),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF4A0F18), VColors.panel])),
               child: Row(children: [
                 Container(
                   width: 56,
                   height: 56,
                   padding: const EdgeInsets.all(10),
-                  decoration: ShapeDecoration(shape: cutShape(cut: 10), gradient: const LinearGradient(colors: [VColors.red, Color(0xFF8A1020)]), shadows: [BoxShadow(color: VColors.red.withValues(alpha: 0.5), blurRadius: 18)]),
-                  child: Image.asset('assets/branding/valowish-mark-256.png', color: Colors.white, colorBlendMode: BlendMode.srcIn),
+                  decoration: ShapeDecoration(shape: cutShape(cut: 10), gradient: const LinearGradient(colors: [VColors.red, VColor(0xFF8A1020)]), shadows: [BoxShadow(color: VColors.red.withValues(alpha: 0.5), blurRadius: 18)]),
+                  child: Image.asset('assets/branding/valowish-mark-256.png', color: VColors.white, colorBlendMode: BlendMode.srcIn),
                 ),
                 const SizedBox(width: 14),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

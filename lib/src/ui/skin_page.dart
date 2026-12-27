@@ -307,7 +307,7 @@ class _SkinPageState extends State<SkinPage> {
           floatingActionButton: FloatingActionButton(
           heroTag: 'quick-${it.id}',
           tooltip: 'Quick actions',
-          shape: cutShape(cut: 16, side: const BorderSide(color: Colors.white24)),
+          shape: cutShape(cut: 16, side: const BorderSide(color: VColors.white24)),
           onPressed: () => showQuickActions(context, it, chroma: ch?.id),
           child: const Icon(Icons.bolt, size: 28),
         ),
@@ -328,7 +328,7 @@ class _SkinPageState extends State<SkinPage> {
         floatingActionButton: FloatingActionButton(
           heroTag: 'quick-${it.id}',
           tooltip: 'Quick actions',
-          shape: cutShape(cut: 16, side: const BorderSide(color: Colors.white24)),
+          shape: cutShape(cut: 16, side: const BorderSide(color: VColors.white24)),
           onPressed: () => showQuickActions(context, it, chroma: ch?.id),
           child: const Icon(Icons.bolt, size: 28),
         ),
@@ -444,9 +444,9 @@ Future<void> showQuickActions(BuildContext context, Item it, {String? chroma}) {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 6)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.bolt, size: 14, color: Colors.white),
+                  const Icon(Icons.bolt, size: 14, color: VColors.white),
                   const SizedBox(width: 4),
-                  Text('QUICK ACTIONS', style: VText.m(9, color: Colors.white, spacing: 1.5)),
+                  Text('QUICK ACTIONS', style: VText.m(9, color: VColors.white, spacing: 1.5)),
                 ]),
               ),
             ]),
@@ -580,7 +580,7 @@ class _InMyStoresState extends State<_InMyStores> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             tile(Icons.storefront_outlined, VColors.red, '${recent.length} time${recent.length == 1 ? '' : 's'}', 'Seen in 90 days'),
             const SizedBox(width: 8),
-            tile(Icons.calendar_today_outlined, const Color(0xFF4AA3DF), x.last == null ? 'Never' : _day(x.last!), 'Last seen'),
+            tile(Icons.calendar_today_outlined, const VColor(0xFF4AA3DF), x.last == null ? 'Never' : _day(x.last!), 'Last seen'),
             const SizedBox(width: 8),
             tile(Icons.track_changes, VColors.gold, low == null ? '—' : '${fmt(low.price!)} ${unit(low)}', 'Lowest price'),
           ]),
@@ -808,11 +808,11 @@ class _VideoScreenState extends State<VideoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_ctl == null) return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()));
+    if (_ctl == null) return const Scaffold(backgroundColor: VColors.black, body: Center(child: CircularProgressIndicator()));
     final v = _c.value;
     return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black, title: Text(widget.title.toUpperCase(), style: VText.d(16))),
+      backgroundColor: VColors.black,
+      appBar: AppBar(backgroundColor: VColors.black, title: Text(widget.title.toUpperCase(), style: VText.d(16))),
       body: Column(children: [
         Expanded(
           child: Center(
@@ -833,9 +833,9 @@ class _VideoScreenState extends State<VideoScreen> {
                 Row(children: [
                   Text(_t(v.position), style: VText.m(11)),
                   const Spacer(),
-                  IconButton(onPressed: () => _seek(-5), icon: const Icon(Icons.replay_5, color: Colors.white)),
+                  IconButton(onPressed: () => _seek(-5), icon: const Icon(Icons.replay_5, color: VColors.white)),
                   IconButton.filled(onPressed: () => v.isPlaying ? _c.pause() : _c.play(), icon: Icon(v.isPlaying ? Icons.pause : Icons.play_arrow)),
-                  IconButton(onPressed: () => _seek(5), icon: const Icon(Icons.forward_5, color: Colors.white)),
+                  IconButton(onPressed: () => _seek(5), icon: const Icon(Icons.forward_5, color: VColors.white)),
                   const Spacer(),
                   Text(_t(v.duration), style: VText.m(11)),
                 ]),
@@ -847,7 +847,7 @@ class _VideoScreenState extends State<VideoScreen> {
                     return IconButton(
                       tooltip: muted ? 'Unmute' : 'Mute',
                       onPressed: () => _setVolume(vol == 0 ? 35 : vol, muted: !muted),
-                      icon: Icon(muted || vol == 0 ? Icons.volume_off : vol < 50 ? Icons.volume_down : Icons.volume_up, color: Colors.white),
+                      icon: Icon(muted || vol == 0 ? Icons.volume_off : vol < 50 ? Icons.volume_down : Icons.volume_up, color: VColors.white),
                     );
                   }),
                   Expanded(

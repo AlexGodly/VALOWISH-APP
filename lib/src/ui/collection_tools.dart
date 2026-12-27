@@ -303,7 +303,7 @@ class TierListEditor extends StatelessWidget {
                     width: 64 * big,
                     color: _hex('${tiers[ti]['color']}'),
                     alignment: Alignment.center,
-                    child: Text('${tiers[ti]['label']}', textAlign: TextAlign.center, style: VText.d(24 * big, color: Colors.black, weight: FontWeight.w900)),
+                    child: Text('${tiers[ti]['label']}', textAlign: TextAlign.center, style: VText.d(24 * big, color: VColors.black, weight: FontWeight.w900)),
                   ),
                 ),
                 Expanded(

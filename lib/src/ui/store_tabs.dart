@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../data/tab_layout.dart';
 import '../data/perf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,7 +40,7 @@ class StoreTabs extends StatefulWidget {
 }
 
 class _StoreTabsState extends State<StoreTabs> {
-  String tab = 'daily';
+  String tab = TabLayout.start('Store', 'daily');
   String _autoFor = '';
 
   @override
@@ -88,7 +89,7 @@ class _StoreTabsState extends State<StoreTabs> {
       final showNight = live ||
           (store != null && store.nightMarket.isNotEmpty && tab == 'night') ||
           (StorePrefs.instance.on('night.alwaysTab') && (saved != null || store != null));
-      final tabs = [
+      final every = [
         ('daily', 'DAILY STORE', Icons.storefront),
         ('bundles', 'BUNDLES${store != null && store.bundles.isNotEmpty ? ' · ${store.bundles.length}' : ''}', Icons.inventory_2_outlined),
         ('accessories', 'ACCESSORIES', Icons.style_outlined),
@@ -98,7 +99,8 @@ class _StoreTabsState extends State<StoreTabs> {
         ('history', 'STORE HISTORY', Icons.calendar_month),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
       ];
-      if (!tabs.any((t) => t.$1 == tab)) tab = 'daily';
+      final tabs = TabLayout.arrange(context, 'Store', every, (t) => TabInfo(t.$1, t.$2.split(' · ').first, t.$3));
+      if (!every.any((t) => t.$1 == tab)) tab = 'daily';
       final bar = SizedBox(
         height: 44,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
@@ -106,7 +108,7 @@ class _StoreTabsState extends State<StoreTabs> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
+                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
                 showCheckmark: false,
                 label: Text(t.$2),
                 selected: tab == t.$1,
@@ -225,7 +227,7 @@ class _EsportsTab extends StatelessWidget {
                   if ((b.hero.isNotEmpty ? b.hero : b.icon).isNotEmpty)
                     webImage(b.hero.isNotEmpty ? b.hero : b.icon, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                   const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Color(0xEE0F1419)], stops: [0.45, 1]))),
+                      colors: [Colors.transparent, VColor(0xEE0F1419)], stops: [0.45, 1]))),
                   Positioned(left: 14, right: 14, bottom: 12, child: Row(children: [
                     Expanded(child: Text(b.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900))),
                     const Icon(Icons.chevron_right, color: VColors.red),
@@ -410,7 +412,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
             child: Stack(fit: StackFit.expand, children: [
               if (item.icon.isNotEmpty) webImage(item.icon, fit: BoxFit.cover, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [Color(0x00080B10), Color(0xE6080B10)]))),
+                  colors: [VColor(0x00080B10), VColor(0xE6080B10)]))),
               Positioned(
                 left: 12, right: 12, bottom: 10,
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -421,7 +423,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
               Positioned(
                 right: 6, top: 6,
                 child: Material(
-                  color: const Color(0xCC080B10),
+                  color: const VColor(0xCC080B10),
                   child: IconButton(tooltip: 'Fold', visualDensity: VisualDensity.compact, onPressed: _toggle, icon: const Icon(Icons.expand_less, color: VColors.text)),
                 ),
               ),
@@ -429,7 +431,7 @@ class _FeaturedCardState extends State<_FeaturedCard> {
                 left: 12, top: 10,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  color: const Color(0xCC080B10),
+                  color: const VColor(0xCC080B10),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.timer_outlined, size: 14, color: VColors.muted),
                     const SizedBox(width: 4),
@@ -741,10 +743,10 @@ class _NightMarketTabState extends State<_NightMarketTab> {
           if (!ended && sp.revealFor('night')) ('REVEALED', '$revealed / ${keys.length}'),
         ],
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          const StoreDisplayMenu(scope: 'night', color: Colors.white),
+          const StoreDisplayMenu(scope: 'night', color: VColors.white),
           IconButton(
             tooltip: 'Night Market picture',
-            icon: const Icon(Icons.add_photo_alternate_outlined, color: Colors.white),
+            icon: const Icon(Icons.add_photo_alternate_outlined, color: VColors.white),
             onPressed: () => chooseStoreImage(context, current: 'night'),
           ),
         ]),
@@ -818,39 +820,39 @@ class _NightBanner extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: cutShape(cut: 14, side: BorderSide(color: VColors.violet.withValues(alpha: 0.7))),
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: ended
-            ? const [Color(0xFF2A2238), Color(0xFF14111C)]
-            : const [Color(0xFF4B2475), Color(0xFF1C0F35), Color(0xFF0D0819)]),
+            ? const [VColor(0xFF2A2238), VColor(0xFF14111C)]
+            : const [VColor(0xFF4B2475), VColor(0xFF1C0F35), VColor(0xFF0D0819)]),
         shadows: ended ? const [] : [BoxShadow(color: VColors.violet.withValues(alpha: 0.3), blurRadius: 24)],
       ),
       child: Stack(children: [
         Positioned(right: 22, top: 14, child: Container(
           width: 34, height: 34,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFFFFE6B0).withValues(alpha: ended ? 0.25 : 0.9),
-              boxShadow: [BoxShadow(color: const Color(0xFFFFE6B0).withValues(alpha: ended ? 0.1 : 0.45), blurRadius: 26, spreadRadius: 4)]),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: const VColor(0xFFFFE6B0).withValues(alpha: ended ? 0.25 : 0.9),
+              boxShadow: [BoxShadow(color: const VColor(0xFFFFE6B0).withValues(alpha: ended ? 0.1 : 0.45), blurRadius: 26, spreadRadius: 4)]),
         )),
         for (final (x, y, r) in const [(0.08, 0.2, 1.6), (0.3, 0.12, 1.2), (0.55, 0.28, 1.8), (0.7, 0.1, 1.1), (0.45, 0.7, 1.0), (0.9, 0.75, 1.4)])
-          Positioned.fill(child: Align(alignment: Alignment(x * 2 - 1, y * 2 - 1), child: Container(width: r * 2, height: r * 2, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white70)))),
+          Positioned.fill(child: Align(alignment: Alignment(x * 2 - 1, y * 2 - 1), child: Container(width: r * 2, height: r * 2, decoration: const BoxDecoration(shape: BoxShape.circle, color: VColors.white70)))),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Icon(Icons.nightlight_round, color: Color(0xFFFFE6B0), size: 18),
+              const Icon(Icons.nightlight_round, color: VColor(0xFFFFE6B0), size: 18),
               const SizedBox(width: 8),
-              Text(title, style: VText.d(26, color: Colors.white, weight: FontWeight.w900)),
+              Text(title, style: VText.d(26, color: VColors.white, weight: FontWeight.w900)),
               const Spacer(),
               if (trailing != null) trailing!,
               const SizedBox(width: 40),
             ]),
             live == null
-                ? Text(sub, style: VText.m(11, color: ended ? VColors.amber : const Color(0xFFE5D5FF)))
-                : TickText(live!, style: VText.m(11, color: const Color(0xFFE5D5FF))),
+                ? Text(sub, style: VText.m(11, color: ended ? VColors.amber : const VColor(0xFFE5D5FF)))
+                : TickText(live!, style: VText.m(11, color: const VColor(0xFFE5D5FF))),
             if (stats.isNotEmpty) ...[
               const SizedBox(height: 10),
               Wrap(spacing: 18, runSpacing: 6, children: [
                 for (final st in stats)
                   Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(st.$1, style: VText.m(8, color: const Color(0xFFB9A6E0))),
-                    Text(st.$2, style: VText.d(18, color: Colors.white, weight: FontWeight.w800)),
+                    Text(st.$1, style: VText.m(8, color: const VColor(0xFFB9A6E0))),
+                    Text(st.$2, style: VText.d(18, color: VColors.white, weight: FontWeight.w800)),
                   ]),
               ]),
             ],
@@ -972,8 +974,8 @@ class RevealProgress extends StatelessWidget {
 ButtonStyle viewToggleStyle() => ButtonStyle(
       visualDensity: VisualDensity.compact,
       side: WidgetStateProperty.resolveWith((st) => BorderSide(color: st.contains(WidgetState.selected) ? VColors.red : VColors.lineHi, width: st.contains(WidgetState.selected) ? 1.5 : 1)),
-      foregroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? Colors.white : VColors.muted),
-      iconColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? Colors.white : VColors.muted),
+      foregroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.white : VColors.muted),
+      iconColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.white : VColors.muted),
       backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.red : VColors.bg),
       overlayColor: WidgetStatePropertyAll(VColors.red.withValues(alpha: 0.15)),
     );

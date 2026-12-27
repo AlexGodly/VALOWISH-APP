@@ -255,10 +255,10 @@ class _MultiSellState extends State<_MultiSell> {
           for (final id in ids) Padding(padding: const EdgeInsets.only(bottom: 12), child: _row(s, id)),
         const SizedBox(height: 14),
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
+          style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
           onPressed: busy || !loaded ? null : _list,
           icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.storefront),
-          label: Text('PUT $n ON THE MARKET · ${fmt(_total)} WISHCOINS', style: VText.d(16, weight: FontWeight.w900, color: Colors.black)),
+          label: Text('PUT $n ON THE MARKET · ${fmt(_total)} WISHCOINS', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
         ),
         const SizedBox(height: 6),
         const Muted('The cards leave your collection while they\'re listed. Take any back before it sells.', size: 11),
@@ -746,7 +746,7 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
                     }
                   },
                 )),
-    tag: book.has(it.id) ? null : Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.green, child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: Colors.black))),
+    tag: book.has(it.id) ? null : Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.green, child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: VColors.black))),
     footer: Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -756,10 +756,10 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(mine ? Icons.sell_outlined : Icons.person_outline, size: 12, color: mine ? VColors.gold : const Color(0xFF4FB8E8)),
+                Icon(mine ? Icons.sell_outlined : Icons.person_outline, size: 12, color: mine ? VColors.gold : const VColor(0xFF4FB8E8)),
                 const SizedBox(width: 3),
-                Flexible(child: Text(mine ? 'YOUR LISTING' : 'BY @${l['seller']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w800, color: mine ? VColors.gold : const Color(0xFF4FB8E8)))),
-                if (!mine) const Icon(Icons.chevron_right, size: 12, color: Color(0xFF4FB8E8)),
+                Flexible(child: Text(mine ? 'YOUR LISTING' : 'BY @${l['seller']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w800, color: mine ? VColors.gold : const VColor(0xFF4FB8E8)))),
+                if (!mine) const Icon(Icons.chevron_right, size: 12, color: VColor(0xFF4FB8E8)),
               ]),
             ),
           ),
@@ -779,7 +779,7 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
                   onPressed: () async {
                     if (await buyListing(context, s, l)) changed();
                   },
-                  child: CoinAmount(price, size: 13, color: Colors.white),
+                  child: CoinAmount(price, size: 13, color: VColors.white),
                 ),
         ),
       ]),
@@ -796,7 +796,7 @@ Future<List<String>?> pickCards(BuildContext context, AppScope s, Map<String, in
   if (size.width >= 900) {
     return showDialog<List<String>>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
+      barrierColor: VColors.black.withValues(alpha: 0.75),
       builder: (c) => Dialog(
         backgroundColor: VColors.bg,
         insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
@@ -1063,7 +1063,7 @@ class _CardPickerState extends State<_CardPicker> {
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(color: VColors.green, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)]),
-                                      child: Text('$n', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)),
+                                      child: Text('$n', style: VText.b(12, weight: FontWeight.w900, color: VColors.black)),
                                     ),
                                   ),
                                 ),
@@ -1074,11 +1074,11 @@ class _CardPickerState extends State<_CardPicker> {
                                   child: IgnorePointer(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(4)),
+                                      decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(4)),
                                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                                         const Icon(Icons.shield, size: 11, color: VColors.green),
                                         const SizedBox(width: 3),
-                                        Text('KEPT', style: VText.m(8, color: Colors.white)),
+                                        Text('KEPT', style: VText.m(8, color: VColors.white)),
                                       ]),
                                     ),
                                   ),
@@ -1449,7 +1449,7 @@ class _MarketTabState extends State<MarketTab> {
           ),
           const SizedBox(width: 6),
           Badge(
-            backgroundColor: Colors.white,
+            backgroundColor: VColors.white,
             textColor: VColors.red,
             isLabelVisible: _filterCount > 0,
             label: Text('$_filterCount'),
@@ -1481,12 +1481,12 @@ class _MarketTabState extends State<MarketTab> {
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             FilterChip(
-              avatar: Icon(Icons.new_releases_outlined, size: 16, color: notOwned ? Colors.black : VColors.green),
+              avatar: Icon(Icons.new_releases_outlined, size: 16, color: notOwned ? VColors.black : VColors.green),
               label: const Text('NOT OWNED'),
               selected: notOwned,
               showCheckmark: false,
               selectedColor: VColors.green,
-              labelStyle: VText.b(12, weight: FontWeight.w900, color: notOwned ? Colors.black : VColors.text),
+              labelStyle: VText.b(12, weight: FontWeight.w900, color: notOwned ? VColors.black : VColors.text),
               side: BorderSide(color: notOwned ? VColors.green : VColors.line),
               onSelected: (v) => setState(() => notOwned = v),
             ),
@@ -1495,12 +1495,12 @@ class _MarketTabState extends State<MarketTab> {
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
-                  avatar: Icon(q.$3, size: 15, color: sort == q.$1 ? Colors.black : VColors.muted),
+                  avatar: Icon(q.$3, size: 15, color: sort == q.$1 ? VColors.black : VColors.muted),
                   label: Text(q.$2),
                   selected: sort == q.$1,
                   showCheckmark: false,
                   selectedColor: VColors.gold,
-                  labelStyle: VText.b(12, weight: FontWeight.w900, color: sort == q.$1 ? Colors.black : VColors.text),
+                  labelStyle: VText.b(12, weight: FontWeight.w900, color: sort == q.$1 ? VColors.black : VColors.text),
                   onSelected: (_) {
                     setState(() => sort = q.$1);
                     page = 0;
@@ -1619,7 +1619,7 @@ class _MarketTabState extends State<MarketTab> {
                 icon: Icons.storefront,
                 title: 'PLAYER MARKET',
                 subtitle: 'Players sell any card at their own price. When yours sells, the WishCoins come to you.',
-                color: const Color(0xFF4FB8E8),
+                color: const VColor(0xFF4FB8E8),
                 stats: [
                   ('YOUR WISHCOINS', fmt(book.coins)),
                   if (mine != null) ('YOUR LISTINGS', '${mine!.length} / ${fmt(cap)}'),
@@ -1777,7 +1777,7 @@ class _LimitedDropState extends State<LimitedDrop> {
                   margin: const EdgeInsets.only(left: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   color: left <= 0 ? VColors.line : left <= 2 ? VColors.red : VColors.amber,
-                  child: Text(left <= 0 ? 'SOLD OUT' : '$left OF ${x.stock} LEFT', style: VText.b(8, weight: FontWeight.w900, color: left <= 0 ? VColors.text : Colors.black)),
+                  child: Text(left <= 0 ? 'SOLD OUT' : '$left OF ${x.stock} LEFT', style: VText.b(8, weight: FontWeight.w900, color: left <= 0 ? VColors.text : VColors.black)),
                 ),
                 footer: Padding(
                   padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
@@ -1790,7 +1790,7 @@ class _LimitedDropState extends State<LimitedDrop> {
                             : FilledButton(
                                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= p ? VColors.amber : VColors.line),
                                 onPressed: () => _buy(s, book, it, x.stock),
-                                child: CoinAmount(p, size: 13, color: Colors.black),
+                                child: CoinAmount(p, size: 13, color: VColors.black),
                               ),
                   ),
                 ),
@@ -1885,7 +1885,7 @@ class VaultTab extends StatelessWidget {
                         onPressed: !p.open
                             ? null
                             : () => _buyVault(context, s, it, key, p.id),
-                        child: CoinAmount(price, size: 12, color: p.open ? Colors.black : VColors.muted),
+                        child: CoinAmount(price, size: 12, color: p.open ? VColors.black : VColors.muted),
                       ),
               ),
             ),
@@ -1955,7 +1955,7 @@ class VaultTab extends StatelessWidget {
                     onPressed: !open
                         ? null
                         : () => _buyBundle(context, s, b),
-                    child: CoinAmount(price, size: 13, color: Colors.white),
+                    child: CoinAmount(price, size: 13, color: VColors.white),
                   ),
           ]),
           const SizedBox(height: 10),

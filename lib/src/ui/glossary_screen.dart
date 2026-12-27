@@ -129,7 +129,7 @@ class _TermCard extends StatelessWidget {
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: VColor(0x33FF4655)),
                   child: Icon(_icons[term.category] ?? Icons.menu_book_outlined, size: 20, color: VColors.red),
                 ),
                 const SizedBox(width: 12),
@@ -164,7 +164,7 @@ class GlossaryTermPage extends StatelessWidget {
             Container(
               width: 52,
               height: 52,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)),
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: VColor(0x33FF4655)),
               child: Icon(_icons[term.category] ?? Icons.menu_book_outlined, color: VColors.red, size: 26),
             ),
             const SizedBox(height: 12),

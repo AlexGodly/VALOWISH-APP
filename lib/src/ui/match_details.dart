@@ -162,7 +162,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
             height: 150,
             child: Stack(fit: StackFit.expand, children: [
               if (map != null) webImage(map.splash.isNotEmpty ? map.splash : map.listImage, fit: BoxFit.cover),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x22000000), Color(0xDD000000)]))),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0x22000000), VColor(0xDD000000)]))),
               Positioned(
                 left: 14,
                 right: 14,
@@ -255,7 +255,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                             margin: const EdgeInsets.only(left: 4),
                             padding: const EdgeInsets.symmetric(horizontal: 5),
                             decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 8)),
-                            child: Text('YOU', style: VText.m(8, color: Colors.white, spacing: 0.5)),
+                            child: Text('YOU', style: VText.m(8, color: VColors.white, spacing: 0.5)),
                           ),
                       ]),
                       Text('${ag?.name ?? 'Agent'}${p.tier >= 3 ? ' · ${rankName(s, p.tier)} in this match' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
@@ -463,7 +463,7 @@ class MatchShareCard extends StatelessWidget {
             height: 300,
             child: Stack(fit: StackFit.expand, children: [
               if (map != null) webImage(map!.splash.isNotEmpty ? map!.splash : map!.listImage, fit: BoxFit.cover),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xF0080B10)]))),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0x00000000), VColor(0xF0080B10)]))),
               Positioned(
                 left: 18,
                 right: 18,
@@ -655,7 +655,7 @@ class _RoundViewerState extends State<RoundViewer> {
                         Positioned(
                           left: d.$1.dx - d.$3,
                           top: d.$1.dy - d.$3,
-                          child: Container(width: d.$3 * 2, height: d.$3 * 2, decoration: BoxDecoration(color: d.$2, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
+                          child: Container(width: d.$3 * 2, height: d.$3 * 2, decoration: BoxDecoration(color: d.$2, shape: BoxShape.circle, border: Border.all(color: VColors.white, width: 1.5))),
                         ),
                     ]);
                   }),
@@ -701,7 +701,7 @@ class _LinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawLine(a, b, Paint()
-      ..color = Colors.white.withValues(alpha: 0.8)
+      ..color = VColors.white.withValues(alpha: 0.8)
       ..strokeWidth = 2);
   }
 

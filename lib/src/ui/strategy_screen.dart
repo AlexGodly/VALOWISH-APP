@@ -60,9 +60,9 @@ class _Warnings extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: const Color(0x14E6A817), border: Border.all(color: const Color(0x66E6A817))),
+        decoration: BoxDecoration(color: const VColor(0x14E6A817), border: Border.all(color: const VColor(0x66E6A817))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final w in items) Text('⚠ $w', style: const TextStyle(color: Color(0xFFF2D79C), fontSize: 12)),
+          for (final w in items) Text('⚠ $w', style: const TextStyle(color: VColor(0xFFF2D79C), fontSize: 12)),
         ]),
       );
 }
@@ -435,7 +435,7 @@ Widget _ruleCard(AppData d, Map r, int i, int n, List<List<String>> fields) {
   return Opacity(
     opacity: r['enabled'] == true ? 1 : 0.6,
     child: Panel(
-      accent: problem.isNotEmpty ? const Color(0xFFE6A817) : VColors.red,
+      accent: problem.isNotEmpty ? const VColor(0xFFE6A817) : VColors.red,
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -483,7 +483,7 @@ Widget _ruleCard(AppData d, Map r, int i, int n, List<List<String>> fields) {
         if (problem.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text('⚠ ${problem[0].toUpperCase()}${problem.substring(1)} This rule is ignored until it\'s fixed.',
-              style: const TextStyle(color: Color(0xFFF2D79C), fontSize: 12)),
+              style: const TextStyle(color: VColor(0xFFF2D79C), fontSize: 12)),
         ],
       ]),
     ),
@@ -573,7 +573,7 @@ Widget _phaseCard(BuildContext context, AppScope s, Map x, int i, int n, eng.Pha
   return Opacity(
     opacity: x['enabled'] == true ? 1 : 0.6,
     child: Panel(
-      accent: active ? const Color(0xFF3FA34D) : VColors.red,
+      accent: active ? const VColor(0xFF3FA34D) : VColors.red,
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -583,8 +583,8 @@ Widget _phaseCard(BuildContext context, AppScope s, Map x, int i, int n, eng.Pha
           Switch(value: x['enabled'] == true, onChanged: (v) => d.setPresetPath('phases.list.$i.enabled', v)),
         ]),
         Row(children: [
-          if (active) const Padding(padding: EdgeInsets.only(right: 6), child: Badge2('ACTIVE', Color(0xFF3FA34D), small: true)),
-          if (st?.complete == true) const Padding(padding: EdgeInsets.only(right: 6), child: Badge2('✓ COMPLETE', Color(0xFF508A87), small: true)),
+          if (active) const Padding(padding: EdgeInsets.only(right: 6), child: Badge2('ACTIVE', VColor(0xFF3FA34D), small: true)),
+          if (st?.complete == true) const Padding(padding: EdgeInsets.only(right: 6), child: Badge2('✓ COMPLETE', VColor(0xFF508A87), small: true)),
           Expanded(child: Muted(status, size: 11)),
           _moveButtons(
             up: i == 0 ? null : () => d.editPreset((p) => _move(p['phases']['list'] as List, i, -1)),

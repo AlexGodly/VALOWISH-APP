@@ -217,7 +217,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
                       ? Stack(fit: StackFit.passthrough, children: [
                           RepaintBoundary(child: widget.child),
                           // A sweep of light across the new card.
-                          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ShinePainter(seg(0.66, 0.95), Colors.white)))),
+                          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ShinePainter(seg(0.66, 0.95), VColors.white)))),
                         ])
                       : _sized(_back(glow, tier?.name ?? '', charge: seg(0, 0.28))),
                 ),
@@ -337,7 +337,7 @@ class _RevealCardState extends State<RevealCard> with TickerProviderStateMixin {
                         locked
                             ? Icon(Icons.lock_outline, color: glow, size: 26)
                             : widget.night
-                                ? Icon(Icons.nightlight_round, color: Colors.white.withValues(alpha: 0.95), size: 26)
+                                ? Icon(Icons.nightlight_round, color: VColors.white.withValues(alpha: 0.95), size: 26)
                                 : Image.asset('assets/branding/valowish-mark-256.png', width: 30, height: 30, errorBuilder: (_, __, ___) => Icon(Icons.auto_awesome, color: glow)),
                       ]),
                     ),
@@ -404,7 +404,7 @@ class _BackPainter extends CustomPainter {
         final phase = rnd.nextDouble();
         final tw = (0.5 + 0.5 * math.sin((t + phase) * math.pi * 2 * (1 + i % 3))).clamp(0.0, 1.0);
         final rad = (0.6 + rnd.nextDouble() * 1.4) * (0.4 + tw);
-        final c = (i % 4 == 0 ? Colors.white : (night ? const Color(0xFFFFD58A) : glow)).withValues(alpha: (dim ? 0.3 : 0.9) * tw);
+        final c = (i % 4 == 0 ? VColors.white : (night ? const VColor(0xFFFFD58A) : glow)).withValues(alpha: (dim ? 0.3 : 0.9) * tw);
         _star(canvas, pos, rad * (extra ? 2.2 : 1.6), c);
       }
     }
@@ -419,7 +419,7 @@ class _BackPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: dim ? 0.02 : 0.07), Colors.white.withValues(alpha: 0)],
+          colors: [VColors.white.withValues(alpha: 0), VColors.white.withValues(alpha: dim ? 0.02 : 0.07), VColors.white.withValues(alpha: 0)],
         ).createShader(band),
     );
     canvas.restore();
@@ -461,8 +461,8 @@ class _StaticBack extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
     final sky = night
-        ? [const Color(0xFF41205F), const Color(0xFF1B0F33), const Color(0xFF0B0716)]
-        : [Color.lerp(glow, const Color(0xFF0F1419), 0.72)!, const Color(0xFF141A22), const Color(0xFF0B0F14)];
+        ? [const VColor(0xFF41205F), const VColor(0xFF1B0F33), const VColor(0xFF0B0716)]
+        : [Color.lerp(glow, const VColor(0xFF0F1419), 0.72)!, const VColor(0xFF141A22), const VColor(0xFF0B0F14)];
     canvas.drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: sky).createShader(r));
     // Glow from the middle.
     canvas.drawRect(r, Paint()..shader = RadialGradient(colors: [glow.withValues(alpha: 0.22 + 0.3 * charge), glow.withValues(alpha: 0)], radius: 0.75).createShader(r));
@@ -489,8 +489,8 @@ class _StaticBack extends CustomPainter {
     canvas.drawPath(path, hex);
     // Night: a moon and lanterns along the top, like the game's market sky.
     if (night) {
-      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 11, Paint()..color = const Color(0xFFFFE6B0).withValues(alpha: 0.85));
-      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 22, Paint()..color = const Color(0xFFFFE6B0).withValues(alpha: 0.10));
+      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 11, Paint()..color = const VColor(0xFFFFE6B0).withValues(alpha: 0.85));
+      canvas.drawCircle(Offset(size.width * 0.82, size.height * 0.16), 22, Paint()..color = const VColor(0xFFFFE6B0).withValues(alpha: 0.10));
     }
   }
 
@@ -511,7 +511,7 @@ class _RaysPainter extends CustomPainter {
     final reach = size.longestSide * (0.6 + 0.5 * t) * (tier >= 4 ? 1.3 : 1.0);
     final rays = 10 + tier * 2;
     final rot = t * math.pi * 0.35;
-    final gold = tier >= 4 ? const Color(0xFFFFD866) : color;
+    final gold = tier >= 4 ? const VColor(0xFFFFD866) : color;
     for (var i = 0; i < rays; i++) {
       final a = rot + i * math.pi * 2 / rays;
       final w = 0.06 + 0.04 * (i % 2);
@@ -534,7 +534,7 @@ class _RaysPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3 * (1 - ring) + 0.5
-        ..color = Colors.white.withValues(alpha: 0.55 * (1 - ring)),
+        ..color = VColors.white.withValues(alpha: 0.55 * (1 - ring)),
     );
   }
 
@@ -553,7 +553,7 @@ class _BurstPainter extends CustomPainter {
     final rnd = math.Random(seed);
     final c = size.center(Offset.zero);
     final n = 18 + tier * 8;
-    final gold = const Color(0xFFFFD866);
+    final gold = const VColor(0xFFFFD866);
     for (var i = 0; i < n; i++) {
       final a = rnd.nextDouble() * math.pi * 2;
       final speed = (0.35 + rnd.nextDouble() * 0.9) * size.longestSide * (tier >= 4 ? 0.9 : 0.7);
@@ -564,7 +564,7 @@ class _BurstPainter extends CustomPainter {
       final pos = c + Offset(math.cos(a) * speed * e, math.sin(a) * speed * e + 60 * lt * lt);
       final alpha = (1 - lt);
       final pick = rnd.nextDouble();
-      final col = (pick < 0.3 ? Colors.white : pick < 0.55 && tier >= 3 ? gold : color).withValues(alpha: alpha);
+      final col = (pick < 0.3 ? VColors.white : pick < 0.55 && tier >= 3 ? gold : color).withValues(alpha: alpha);
       final r = (1.2 + rnd.nextDouble() * 2.6) * (1 - 0.5 * lt);
       if (i % 3 == 0) {
         _BackPainter._star(canvas, pos, r, col);
@@ -615,7 +615,7 @@ Color cardTheme(Item item, {bool night = false, bool hideTier = false}) {
     case 'gold':
       return VColors.gold;
     case 'teal':
-      return const Color(0xFF3CC9B4);
+      return const VColor(0xFF3CC9B4);
     default:
       return hideTier ? (night ? VColors.violet : VColors.red) : itemColor(item);
   }
@@ -727,12 +727,12 @@ class _CoverPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0.02), Colors.white.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0.03)],
+        colors: [VColors.white.withValues(alpha: 0.10), VColors.white.withValues(alpha: 0.02), VColors.white.withValues(alpha: 0.12), VColors.white.withValues(alpha: 0.03)],
         stops: const [0, 0.4, 0.6, 1],
       ).createShader(r));
     final tp = TextPainter(
       text: TextSpan(children: [
-        TextSpan(text: '✦  SCRATCH  ✦\n', style: VText.m(12, color: Colors.white, spacing: 3)),
+        TextSpan(text: '✦  SCRATCH  ✦\n', style: VText.m(12, color: VColors.white, spacing: 3)),
         TextSpan(text: 'RUB TO REVEAL', style: VText.m(9, color: color)),
       ]),
       textAlign: TextAlign.center,
@@ -752,7 +752,7 @@ class _CoverPainter extends CustomPainter {
     final recent = points.length > 8 ? points.sublist(points.length - 8) : points;
     for (final (i, p) in recent.indexed) {
       final a = (i + 1) / recent.length;
-      _BackPainter._star(canvas, p + Offset(10 * math.sin(i * 2.3), 10 * math.cos(i * 1.7)), 1.6, Colors.white.withValues(alpha: 0.8 * a));
+      _BackPainter._star(canvas, p + Offset(10 * math.sin(i * 2.3), 10 * math.cos(i * 1.7)), 1.6, VColors.white.withValues(alpha: 0.8 * a));
       _BackPainter._star(canvas, p + Offset(-12 * math.cos(i * 1.1), 8 * math.sin(i * 2.9)), 1.2, color.withValues(alpha: 0.9 * a));
     }
   }

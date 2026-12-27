@@ -143,7 +143,7 @@ class Badge2 extends StatelessWidget {
         child: Container(
           padding: EdgeInsets.fromLTRB(small ? 7 : 10, small ? 3 : 4, small ? 9 : 13, small ? 3 : 4),
           color: color,
-          child: Text(label, style: VText.d(small ? 12 : 14, color: const Color(0xFF0A0D12), weight: FontWeight.w900, spacing: 1)),
+          child: Text(label, style: VText.d(small ? 12 : 14, color: const VColor(0xFF0A0D12), weight: FontWeight.w900, spacing: 1)),
         ),
       );
 }
@@ -200,7 +200,7 @@ class Art extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: height * 0.12, vertical: height * 0.08),
           decoration: ShapeDecoration(
             shape: cutShape(cut: (height * 0.14).clamp(4, 14), side: BorderSide(color: VColors.gold.withValues(alpha: 0.7))),
-            gradient: const LinearGradient(colors: [Color(0xFF2A2116), Color(0xFF151A21)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+            gradient: const LinearGradient(colors: [VColor(0xFF2A2116), VColor(0xFF151A21)], begin: Alignment.topLeft, end: Alignment.bottomRight),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -250,7 +250,7 @@ class _BgPainter extends CustomPainter {
     canvas.drawRect(r, Paint()..color = VColors.bg);
     canvas.drawRect(r, Paint()..shader = RadialGradient(center: const Alignment(1.1, -1.1), radius: 1.1,
         colors: [VColors.red.withValues(alpha: 0.13), Colors.transparent]).createShader(r));
-    final hatch = Paint()..color = Colors.white.withValues(alpha: 0.018)..strokeWidth = 1;
+    final hatch = Paint()..color = VColors.white.withValues(alpha: 0.018)..strokeWidth = 1;
     for (double x = -size.height; x < size.width; x += 22) {
       canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), hatch);
     }
@@ -412,7 +412,7 @@ class WalletBar extends StatelessWidget {
       child: Container(
         width: wide ? double.infinity : null,
         padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 10, vertical: wide ? 8 : 6),
-        decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: Color(0xFF4A3A28))), color: const Color(0x1AE6C599)),
+        decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: VColor(0xFF4A3A28))), color: const VColor(0x1AE6C599)),
         child: wide
             ? Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: items)
             : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -612,9 +612,9 @@ class CutTabs extends StatelessWidget {
                             child: FittedBox(
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 if (assets?[t.$1] != null)
-                                  Image.asset(assets![t.$1]!, width: 20, height: 20, filterQuality: FilterQuality.medium, color: value == t.$1 ? Colors.white : VColors.muted, colorBlendMode: BlendMode.srcIn)
+                                  Image.asset(assets![t.$1]!, width: 20, height: 20, filterQuality: FilterQuality.medium, color: value == t.$1 ? VColors.white : VColors.muted, colorBlendMode: BlendMode.srcIn)
                                 else
-                                  Icon(icons![t.$1], size: 20, color: value == t.$1 ? Colors.white : VColors.muted),
+                                  Icon(icons![t.$1], size: 20, color: value == t.$1 ? VColors.white : VColors.muted),
                                 // 27.1: icons only, the name is in the tooltip.
                               ]),
                             ),
@@ -793,10 +793,10 @@ class PremiumHero extends StatelessWidget {
             height: narrow ? 48 : 60,
             decoration: ShapeDecoration(
               shape: cutShape(cut: 10),
-              gradient: LinearGradient(colors: [color, Color.lerp(color, Colors.black, 0.45)!]),
+              gradient: LinearGradient(colors: [color, Color.lerp(color, VColors.black, 0.45)!]),
               shadows: [BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 18)],
             ),
-            child: Icon(icon, color: Colors.white, size: narrow ? 26 : 32),
+            child: Icon(icon, color: VColors.white, size: narrow ? 26 : 32),
           ),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -812,7 +812,7 @@ class PremiumHero extends StatelessWidget {
               Container(
                 constraints: const BoxConstraints(minWidth: 96),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.28), shape: cutShape(cut: 7, side: BorderSide(color: color.withValues(alpha: 0.3)))),
+                decoration: ShapeDecoration(color: VColors.black.withValues(alpha: 0.28), shape: cutShape(cut: 7, side: BorderSide(color: color.withValues(alpha: 0.3)))),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(st.$1, style: VText.m(8)),
                   Text(st.$2, style: VText.d(18, weight: FontWeight.w900, color: color)),

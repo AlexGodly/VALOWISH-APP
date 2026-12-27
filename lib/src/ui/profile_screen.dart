@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../data/tab_layout.dart';
 import '../data/bridge.dart' show priceOf;
 import '../data/catalog.dart';
 import '../data/game_content.dart' show ContractDef;
@@ -37,13 +38,13 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String tab = 'myinfo';
+  String tab = TabLayout.start('Profile', 'myinfo');
 
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final riot = riotLive(s) ? s.riot.active : null;
-      final tabs = [
+      final tabs = TabLayout.arrange(context, 'Profile', [
         ('myinfo', 'MY INFO', Icons.person_outline),
         // 17.0: your own Riot profile, the way others see it.
         if (riot != null) ('riot', 'RIOT PROFILE', Icons.badge_outlined),
@@ -57,7 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
         ('accounts', 'RIOT ACCOUNTS', Icons.switch_account_outlined),
         ('servers', 'SERVER STATUS', Icons.dns_outlined),
-      ];
+      ], (t) => TabInfo(t.$1, t.$2, t.$3));
       final Widget body = switch (tab) {
         'purchases' => const PurchasesView(),
         'accounts' => const _AccountsTab(),
@@ -91,7 +92,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
-                  avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
+                  avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
                   showCheckmark: false,
                   label: Text(t.$2),
                   selected: tab == t.$1,
@@ -142,7 +143,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               height: 118,
               child: Stack(fit: StackFit.expand, children: [
                 if (card != null && card.known && card.hero.isNotEmpty) webImage(card.hero, fit: BoxFit.cover) else const ColoredBox(color: VColors.panel2),
-                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF00A0F15), Color(0x660A0F15)]))),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF00A0F15), VColor(0x660A0F15)]))),
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(children: [
@@ -200,8 +201,8 @@ const kPurchaseStores = [
   ('daily', 'DAILY STORE', Icons.storefront, VColors.red),
   ('accessories', 'ACCESSORIES', Icons.style_outlined, VColors.gold),
   ('night', 'NIGHT MARKET', Icons.nightlight_round, VColors.violet),
-  ('bundles', 'BUNDLES', Icons.inventory_2_outlined, Color(0xFF4AA3DF)),
-  ('battlepass', 'BATTLE PASS', Icons.military_tech_outlined, Color(0xFF6FD27C)),
+  ('bundles', 'BUNDLES', Icons.inventory_2_outlined, VColor(0xFF4AA3DF)),
+  ('battlepass', 'BATTLE PASS', Icons.military_tech_outlined, VColor(0xFF6FD27C)),
   ('other', 'OTHER', Icons.more_horiz, VColors.muted),
 ];
 
@@ -593,8 +594,8 @@ class _PurchaseRow extends StatelessWidget {
           ? SizedBox(
               height: 54,
               child: Stack(children: [
-                Positioned.fill(child: passArt.isEmpty ? const Center(child: Icon(Icons.military_tech, size: 36, color: Color(0xFF6FD27C))) : webImage(passArt, fit: BoxFit.contain)),
-                if (passArt.isNotEmpty) const Positioned(right: 0, bottom: 0, child: Icon(Icons.military_tech, size: 18, color: Color(0xFF6FD27C))),
+                Positioned.fill(child: passArt.isEmpty ? const Center(child: Icon(Icons.military_tech, size: 36, color: VColor(0xFF6FD27C))) : webImage(passArt, fit: BoxFit.contain)),
+                if (passArt.isNotEmpty) const Positioned(right: 0, bottom: 0, child: Icon(Icons.military_tech, size: 18, color: VColor(0xFF6FD27C))),
               ]),
             )
           : it.kind == 'playercards' && it.icon.isNotEmpty
@@ -605,7 +606,7 @@ class _PurchaseRow extends StatelessWidget {
                       height: 54,
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF2A3440), Color(0xFF151C24)])),
+                      decoration: const BoxDecoration(gradient: LinearGradient(colors: [VColor(0xFF2A3440), VColor(0xFF151C24)])),
                       child: Text(it.known ? it.name.toUpperCase() : 'TITLE', textAlign: TextAlign.center, maxLines: 2, style: VText.d(15, weight: FontWeight.w900, color: VColors.gold)),
                     )
                   : SizedBox(height: 54, child: Art(it, height: 54)),
@@ -783,8 +784,8 @@ class _CloudCardState extends State<CloudCard> {
       return const Panel(child: Muted('Cloud sync is unavailable right now. Your data is saved on this device.'));
     }
     final color = switch (c.status) {
-      'synced' => const Color(0xFF6FD27C),
-      'conflict' || 'offline' => const Color(0xFFE6A817),
+      'synced' => const VColor(0xFF6FD27C),
+      'conflict' || 'offline' => const VColor(0xFFE6A817),
       _ => VColors.muted,
     };
     return Panel(
@@ -847,7 +848,7 @@ class _CloudCardState extends State<CloudCard> {
         ] else ...[
           const Text('KEEP YOUR DATA ON EVERY DEVICE', style: TextStyle(fontWeight: FontWeight.w900)),
           const Text('Without a VALOWISH account, your wishlists, priority, notes and plans (for every profile, Riot accounts included) are saved only on this device. '
-              'Uninstall the app or change phones and they\'re gone.', style: TextStyle(color: Color(0xFFE6A817), fontSize: 12)),
+              'Uninstall the app or change phones and they\'re gone.', style: TextStyle(color: VColor(0xFFE6A817), fontSize: 12)),
           const Muted('Log in or create a free account here. It\'s the same account as the website.', size: 11),
           const SizedBox(height: 10),
           SegmentedButton<bool>(
@@ -867,7 +868,7 @@ class _CloudCardState extends State<CloudCard> {
             TextField(controller: contact, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email],
                 decoration: const InputDecoration(labelText: 'Email (optional)', helperText: 'No confirmation email. You can add or change it later.', isDense: true)),
           ],
-          if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Color(0xFFFF7B84), fontSize: 12))),
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: VColor(0xFFFF7B84), fontSize: 12))),
           const SizedBox(height: 10),
           FilledButton(
             onPressed: busy ? null : () => _run(() => signingUp ? c.signUp(email.text, password.text, contactEmail: contact.text) : c.signIn(email.text, password.text)),
@@ -1021,7 +1022,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
       builder: (c) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(leading: const Icon(Icons.style_outlined), title: const Text('An item'), subtitle: const Text('Skin, bundle, buddy, card, spray, title or flex'), onTap: () => Navigator.pop(c, 'item')),
-          ListTile(leading: const Icon(Icons.military_tech_outlined, color: Color(0xFF6FD27C)), title: const Text('A battle pass'), subtitle: const Text('1,000 VP by default'), onTap: () => Navigator.pop(c, 'bp')),
+          ListTile(leading: const Icon(Icons.military_tech_outlined, color: VColor(0xFF6FD27C)), title: const Text('A battle pass'), subtitle: const Text('1,000 VP by default'), onTap: () => Navigator.pop(c, 'bp')),
         ]),
       ),
     );
@@ -1048,7 +1049,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
                 final art = items.where((x) => x.kind == 'skins' && x.icon.isNotEmpty).map((x) => x.icon).firstOrNull ?? '';
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: SizedBox(width: 72, height: 36, child: art.isEmpty ? const Icon(Icons.military_tech, color: Color(0xFF6FD27C)) : webImage(art, fit: BoxFit.contain)),
+                  leading: SizedBox(width: 72, height: 36, child: art.isEmpty ? const Icon(Icons.military_tech, color: VColor(0xFF6FD27C)) : webImage(art, fit: BoxFit.contain)),
                   title: Text(PassBook.label(p), style: VText.b(14, weight: FontWeight.w700)),
                   subtitle: Text(p.relationType == 'Event' ? 'EVENT PASS · ${items.length} items' : 'BATTLE PASS · ${items.length} items', style: VText.m(9)),
                   onTap: () => Navigator.pop(c, p),
@@ -1077,7 +1078,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
     builder: (c) => StatefulBuilder(builder: (c, set) => AlertDialog(
       title: Text(edit != null ? 'EDIT PURCHASE' : bp ? 'LOG A BATTLE PASS' : 'LOG ${it.name.toUpperCase()}'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: 70, child: bp ? const Icon(Icons.military_tech, size: 60, color: Color(0xFF6FD27C)) : Art(it, height: 66)),
+        SizedBox(height: 70, child: bp ? const Icon(Icons.military_tech, size: 60, color: VColor(0xFF6FD27C)) : Art(it, height: 66)),
         if (bp || edit != null) TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
         const SizedBox(height: 10),
         Row(children: [

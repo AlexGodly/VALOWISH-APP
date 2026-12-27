@@ -169,12 +169,12 @@ class TokenIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (List<Color> g, Color rim, IconData icon, Color ic) = switch (kind) {
-      'pirate' => (const [Color(0xFF3A0B12), Color(0xFF14060A)], VColors.gold, Icons.sailing, VColors.gold),
-      'rare' => (const [Color(0xFF8E2DE2), Color(0xFF2A0845)], const Color(0xFFFFE08A), Icons.diamond, const Color(0xFFFFE08A)),
-      'free' => (const [Color(0xFFFF6FB5), Color(0xFFB0105E)], const Color(0xFFFFD1E8), Icons.redeem, Colors.white),
-      'keys' => (const [Color(0xFFFFD36B), Color(0xFF9C6B12)], const Color(0xFFFFF0C2), Icons.vpn_key, const Color(0xFF3A2500)),
-      'tickets' => (const [Color(0xFF5EEAD4), Color(0xFF0F766E)], const Color(0xFFCCFBF1), Icons.confirmation_number, Colors.white),
-      _ => (const [Color(0xFF5BF0AE), Color(0xFF0B7F4F)], const Color(0xFFB8FFD9), Icons.eco, Colors.white),
+      'pirate' => (const [VColor(0xFF3A0B12), VColor(0xFF14060A)], VColors.gold, Icons.sailing, VColors.gold),
+      'rare' => (const [VColor(0xFF8E2DE2), VColor(0xFF2A0845)], const VColor(0xFFFFE08A), Icons.diamond, const VColor(0xFFFFE08A)),
+      'free' => (const [VColor(0xFFFF6FB5), VColor(0xFFB0105E)], const VColor(0xFFFFD1E8), Icons.redeem, VColors.white),
+      'keys' => (const [VColor(0xFFFFD36B), VColor(0xFF9C6B12)], const VColor(0xFFFFF0C2), Icons.vpn_key, const VColor(0xFF3A2500)),
+      'tickets' => (const [VColor(0xFF5EEAD4), VColor(0xFF0F766E)], const VColor(0xFFCCFBF1), Icons.confirmation_number, VColors.white),
+      _ => (const [VColor(0xFF5BF0AE), VColor(0xFF0B7F4F)], const VColor(0xFFB8FFD9), Icons.eco, VColors.white),
     };
     return Container(
       width: size,
@@ -234,10 +234,10 @@ class _TokenChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = switch (kind) {
       'pirate' => VColors.gold,
-      'rare' => const Color(0xFFB57BFF),
-      'free' => const Color(0xFFFF6FB5),
-      'keys' => const Color(0xFFFFC94D),
-      'tickets' => const Color(0xFF2EC4B6),
+      'rare' => const VColor(0xFFB57BFF),
+      'free' => const VColor(0xFFFF6FB5),
+      'keys' => const VColor(0xFFFFC94D),
+      'tickets' => const VColor(0xFF2EC4B6),
       _ => VColors.green,
     };
     final short = switch (kind) { 'pirate' => 'PIRATE', 'rare' => 'RARE PIRATE', 'free' => 'FREE', 'keys' => 'KEYS', 'tickets' => 'TICKETS', _ => 'LUCK' };
@@ -264,7 +264,7 @@ class _TokenChip extends StatelessWidget {
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(color: on ? c : VColors.line, borderRadius: BorderRadius.circular(10)),
-                child: Text(on ? 'IN USE' : 'USE', style: VText.b(9, weight: FontWeight.w900, color: on ? Colors.black : VColors.muted)),
+                child: Text(on ? 'IN USE' : 'USE', style: VText.b(9, weight: FontWeight.w900, color: on ? VColors.black : VColors.muted)),
               ),
             ]),
           ),
@@ -329,7 +329,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
   int lastTick = 0;
 
   bool get wheel => widget.kind == 'wheel';
-  Color get accent => wheel ? VColors.gold : const Color(0xFF4FB8E8);
+  Color get accent => wheel ? VColors.gold : const VColor(0xFF4FB8E8);
 
   @override
   void initState() {
@@ -413,7 +413,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
       busy = false;
       won = i;
     });
-    await showDialog<void>(context: context, barrierColor: Colors.black.withValues(alpha: 0.8), builder: (_) => _PrizeReveal(prize: p));
+    await showDialog<void>(context: context, barrierColor: VColors.black.withValues(alpha: 0.8), builder: (_) => _PrizeReveal(prize: p));
   }
 
   @override
@@ -455,11 +455,11 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: free || book.extraSpins > 0 ? VColors.green : accent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 18), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10)))),
+                  style: FilledButton.styleFrom(backgroundColor: free || book.extraSpins > 0 ? VColors.green : accent, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 18), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10)))),
                   onPressed: busy ? null : _spin,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(free ? 'FREE DAILY SPIN' : book.extraSpins > 0 ? 'USE A FREE SPIN (${book.extraSpins} LEFT)' : 'SPIN  ', style: VText.d(18, weight: FontWeight.w900, color: Colors.black)),
-                    if (!free && book.extraSpins == 0) const CoinAmount(kWheelSpinCost, size: 16, color: Colors.black),
+                    Text(free ? 'FREE DAILY SPIN' : book.extraSpins > 0 ? 'USE A FREE SPIN (${book.extraSpins} LEFT)' : 'SPIN  ', style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
+                    if (!free && book.extraSpins == 0) const CoinAmount(kWheelSpinCost, size: 16, color: VColors.black),
                   ]),
                 ),
               ),
@@ -484,7 +484,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
           child: Container(
             decoration: ShapeDecoration(
               shape: cutShape(cut: 12, side: BorderSide(color: accent.withValues(alpha: 0.6), width: 1.4)),
-              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF10161F), Color(0xFF070A0F)]),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0xFF10161F), VColor(0xFF070A0F)]),
             ),
           ),
         ),
@@ -507,7 +507,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
         Positioned.fill(
           child: IgnorePointer(
             child: DecoratedBox(
-              decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.black.withValues(alpha: 0.85), Colors.transparent, Colors.transparent, Colors.black.withValues(alpha: 0.85)], stops: const [0, 0.22, 0.78, 1])),
+              decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.black.withValues(alpha: 0.85), Colors.transparent, Colors.transparent, VColors.black.withValues(alpha: 0.85)], stops: const [0, 0.22, 0.78, 1])),
             ),
           ),
         ),
@@ -564,8 +564,8 @@ class _PrizeTile extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.35), const Color(0xFF0D1218)]),
-        border: Border(bottom: BorderSide(color: c, width: 4), top: BorderSide(color: glow ? VColors.gold : Colors.white10, width: glow ? 2 : 1)),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.35), const VColor(0xFF0D1218)]),
+        border: Border(bottom: BorderSide(color: c, width: 4), top: BorderSide(color: glow ? VColors.gold : VColors.white10, width: glow ? 2 : 1)),
         boxShadow: glow ? [BoxShadow(color: c.withValues(alpha: 0.8), blurRadius: 22)] : null,
       ),
       padding: const EdgeInsets.all(8),
@@ -573,7 +573,7 @@ class _PrizeTile extends StatelessWidget {
         _prizeIcon(prize, 40),
         const SizedBox(height: 8),
         Text(prize.label, style: VText.d(20, weight: FontWeight.w900)),
-        Text(prize.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, color: Colors.white70)),
+        Text(prize.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, color: VColors.white70)),
       ]),
     );
   }
@@ -598,12 +598,12 @@ class _PrizeRow extends StatelessWidget {
           Text(prize.sub, style: VText.b(13, weight: FontWeight.w800)),
           Text(prize.rarity, style: VText.b(10, color: c, weight: FontWeight.w700)),
         ])),
-        Text('${pct >= 1 ? pct.toStringAsFixed(1) : pct >= 0.1 ? pct.toStringAsFixed(2) : pct.toStringAsFixed(3)}%', style: VText.d(15, weight: FontWeight.w900, color: Colors.white70)),
+        Text('${pct >= 1 ? pct.toStringAsFixed(1) : pct >= 0.1 ? pct.toStringAsFixed(2) : pct.toStringAsFixed(3)}%', style: VText.d(15, weight: FontWeight.w900, color: VColors.white70)),
         IconButton(
           tooltip: 'What is this?',
           visualDensity: VisualDensity.compact,
           onPressed: () => showPrizeInfo(context, prize),
-          icon: const Icon(Icons.help_outline, size: 20, color: Colors.white70),
+          icon: const Icon(Icons.help_outline, size: 20, color: VColors.white70),
         ),
       ]),
     );
@@ -638,7 +638,7 @@ class _PrizeReveal extends StatelessWidget {
               _prizeIcon(prize, 86),
               const SizedBox(height: 14),
               Text(prize.coins > 0 ? '+${fmt(prize.coins)}' : prize.label, style: VText.d(40, weight: FontWeight.w900)),
-              Text(prize.sub, style: VText.b(14, color: Colors.white70)),
+              Text(prize.sub, style: VText.b(14, color: VColors.white70)),
               if (prize.pirate > 0) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Turn it on in the shop and your next Store, Night Market, Vault, bundle or limited drop purchase is free.', size: 11)),
               if (prize.luck > 0) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Turn one on before an opening and every card is rolled twice, keeping the rarer one.', size: 11)),
               const SizedBox(height: 18),
@@ -670,7 +670,7 @@ class _WheelPainter extends CustomPainter {
     final c = Offset(size.width / 2, 26 + r);
     // Outer glow and rim.
     canvas.drawCircle(c, r, Paint()..color = VColors.gold.withValues(alpha: 0.25)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24));
-    canvas.drawCircle(c, r, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE08A), Color(0xFF9C6B12), Color(0xFFFFD45A)]).createShader(Rect.fromCircle(center: c, radius: r)));
+    canvas.drawCircle(c, r, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFFFFE08A), VColor(0xFF9C6B12), VColor(0xFFFFD45A)]).createShader(Rect.fromCircle(center: c, radius: r)));
     final inner = r * 0.9;
     canvas.save();
     canvas.translate(c.dx, c.dy);
@@ -681,14 +681,14 @@ class _WheelPainter extends CustomPainter {
       final col = Color(p.color);
       final start = -math.pi / 2 + i * seg;
       final rect = Rect.fromCircle(center: Offset.zero, radius: inner);
-      canvas.drawArc(rect, start, seg, true, Paint()..shader = RadialGradient(colors: [Color.lerp(col, Colors.black, 0.45)!, col, Color.lerp(col, Colors.white, 0.15)!], stops: const [0.2, 0.75, 1]).createShader(rect));
-      if (winner == i) canvas.drawArc(rect, start, seg, true, Paint()..color = Colors.white.withValues(alpha: 0.25));
-      canvas.drawLine(Offset.zero, Offset(math.cos(start) * inner, math.sin(start) * inner), Paint()..color = const Color(0xFFFFE08A)..strokeWidth = 2);
+      canvas.drawArc(rect, start, seg, true, Paint()..shader = RadialGradient(colors: [Color.lerp(col, VColors.black, 0.45)!, col, Color.lerp(col, VColors.white, 0.15)!], stops: const [0.2, 0.75, 1]).createShader(rect));
+      if (winner == i) canvas.drawArc(rect, start, seg, true, Paint()..color = VColors.white.withValues(alpha: 0.25));
+      canvas.drawLine(Offset.zero, Offset(math.cos(start) * inner, math.sin(start) * inner), Paint()..color = const VColor(0xFFFFE08A)..strokeWidth = 2);
       // Label along the middle of the segment.
       canvas.save();
       canvas.rotate(start + seg / 2);
-      final icon = TextPainter(text: TextSpan(text: String.fromCharCode(p.icon.codePoint), style: TextStyle(fontFamily: p.icon.fontFamily, package: p.icon.fontPackage, fontSize: inner * 0.12 * math.min(1.0, 13 / n), color: Colors.white)), textDirection: TextDirection.ltr)..layout();
-      final label = TextPainter(text: TextSpan(text: p.label, style: TextStyle(fontSize: inner * (p.label.length > 4 ? 0.075 : 0.1) * math.min(1.0, 13 / n), fontWeight: FontWeight.w900, color: Colors.white, shadows: const [Shadow(color: Colors.black54, blurRadius: 4)])), textDirection: TextDirection.ltr)..layout();
+      final icon = TextPainter(text: TextSpan(text: String.fromCharCode(p.icon.codePoint), style: TextStyle(fontFamily: p.icon.fontFamily, package: p.icon.fontPackage, fontSize: inner * 0.12 * math.min(1.0, 13 / n), color: VColors.white)), textDirection: TextDirection.ltr)..layout();
+      final label = TextPainter(text: TextSpan(text: p.label, style: TextStyle(fontSize: inner * (p.label.length > 4 ? 0.075 : 0.1) * math.min(1.0, 13 / n), fontWeight: FontWeight.w900, color: VColors.white, shadows: const [Shadow(color: VColors.black54, blurRadius: 4)])), textDirection: TextDirection.ltr)..layout();
       canvas.translate(inner * 0.62, 0);
       canvas.rotate(math.pi / 2);
       label.paint(canvas, Offset(-label.width / 2, -label.height / 2 - inner * 0.02));
@@ -702,12 +702,12 @@ class _WheelPainter extends CustomPainter {
       final a = k / bulbs * 2 * math.pi;
       final on = ((k + (lights * 2).floor()) % 2) == 0;
       final p = c + Offset(math.cos(a), math.sin(a)) * (r * 0.95);
-      canvas.drawCircle(p, r * 0.022, Paint()..color = on ? Colors.white : const Color(0xFF8A5A10));
-      if (on) canvas.drawCircle(p, r * 0.045, Paint()..color = Colors.white.withValues(alpha: 0.25));
+      canvas.drawCircle(p, r * 0.022, Paint()..color = on ? VColors.white : const VColor(0xFF8A5A10));
+      if (on) canvas.drawCircle(p, r * 0.045, Paint()..color = VColors.white.withValues(alpha: 0.25));
     }
     // Hub.
-    canvas.drawCircle(c, r * 0.16, Paint()..shader = const RadialGradient(colors: [Color(0xFFFFE9A8), Color(0xFFB07A18)]).createShader(Rect.fromCircle(center: c, radius: r * 0.16)));
-    canvas.drawCircle(c, r * 0.11, Paint()..color = const Color(0xFF15110A));
+    canvas.drawCircle(c, r * 0.16, Paint()..shader = const RadialGradient(colors: [VColor(0xFFFFE9A8), VColor(0xFFB07A18)]).createShader(Rect.fromCircle(center: c, radius: r * 0.16)));
+    canvas.drawCircle(c, r * 0.11, Paint()..color = const VColor(0xFF15110A));
     final v = TextPainter(text: TextSpan(text: 'V', style: TextStyle(fontSize: r * 0.13, fontWeight: FontWeight.w900, color: VColors.gold)), textDirection: TextDirection.ltr)..layout();
     v.paint(canvas, c - Offset(v.width / 2, v.height / 2));
     // Pointer at the top.
@@ -716,10 +716,10 @@ class _WheelPainter extends CustomPainter {
       ..lineTo(c.dx - r * 0.08, 6)
       ..lineTo(c.dx + r * 0.08, 6)
       ..close();
-    canvas.drawPath(tip, Paint()..color = Colors.black.withValues(alpha: 0.4)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawPath(tip, Paint()..color = VColors.black.withValues(alpha: 0.4)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
     canvas.drawPath(tip, Paint()..color = VColors.red);
     canvas.drawPath(tip, Paint()
-      ..color = Colors.white
+      ..color = VColors.white
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2);
   }

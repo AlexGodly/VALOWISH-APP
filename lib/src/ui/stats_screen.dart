@@ -112,7 +112,7 @@ class _StatsScreenState extends State<StatsScreen> {
       await TrackerGg.instance.restore(a.puuid, a.riotId);
       final p = await SharedPreferences.getInstance();
       if (mounted) setState(() => source = p.getString('stats.source.${a.puuid}') ?? 'riot');
-      if (!kIsWeb) {
+      if (!kIsWeb || a.linked) {
         unawaited(CareerStats.instance.loadActs(s.riot));
         await s.content.ensureMatchData();
         await CareerStats.instance.load(s.riot, mode, weaponName: (id) => _weaponName(s, id));
@@ -230,7 +230,7 @@ class _StatsScreenState extends State<StatsScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                avatar: Icon(x.$3, size: 16, color: section == x.$1 ? Colors.white : VColors.muted),
+                avatar: Icon(x.$3, size: 16, color: section == x.$1 ? VColors.white : VColors.muted),
                 label: Text(x.$2),
                 selected: section == x.$1,
                 showCheckmark: false,
@@ -267,7 +267,7 @@ class _StatsScreenState extends State<StatsScreen> {
     String mapName(String path) => dd.mapByUrl(path)?.name ?? s.content.named('maps', path)?.name ?? 'Map';
     String agentName(String id) => dd.agent(id)?.name ?? s.content.named('agents', id)?.name ?? 'Agent';
     final out = <Widget>[
-      if (kIsWeb)
+      if (kIsWeb && !a.linked)
         Panel(
           accent: VColors.amber,
           child: Text('VALOWISH works these out from Riot, which the web app can\'t reach. Open the app on your phone or computer. The tracker.gg tab works here with what you connected in the app.', style: VText.b(13)),
@@ -432,7 +432,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
   Widget _more(AppScope s, RiotAccount a) {
     final cs = CareerStats.instance;
-    if (kIsWeb) return const SizedBox.shrink();
+    if (kIsWeb && !a.linked) return const SizedBox.shrink();
     return Wrap(spacing: 8, runSpacing: 8, children: [
       OutlinedButton.icon(
         onPressed: cs.busy ? null : () => cs.load(s.riot, mode, weaponName: (id) => _weaponName(s, id)),
@@ -496,7 +496,7 @@ class _StatsScreenState extends State<StatsScreen> {
     Color colorOf(_Day? d) {
       if (d == null || d.matches == 0) return VColors.raised;
       final v = val(d);
-      if (activity == 'time') return Color.lerp(const Color(0xFF3A1D24), VColors.red, (v / (maxTime == 0 ? 1 : maxTime)).clamp(0.15, 1))!;
+      if (activity == 'time') return Color.lerp(const VColor(0xFF3A1D24), VColors.red, (v / (maxTime == 0 ? 1 : maxTime)).clamp(0.15, 1))!;
       final t = activity == 'kd' ? ((v - 0.5) / 1.0).clamp(0.0, 1.0) : v.clamp(0.0, 1.0);
       return Color.lerp(VColors.red, VColors.green, t)!;
     }
@@ -656,7 +656,7 @@ class _StatsScreenState extends State<StatsScreen> {
       _Section('By agent', trailing: const Muted('time · matches', size: 11), child: bars(byAgent, agentName,
           lead: (id) => SizedBox(width: 26, height: 26, child: (dd.agent(id)?.icon ?? '').isEmpty ? const Icon(Icons.person, size: 18) : webImage(dd.agent(id)!.icon)))),
       const SizedBox(height: 12),
-      if (!kIsWeb)
+      if (!kIsWeb || (s.riot.active?.linked ?? false))
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           OutlinedButton.icon(
             onPressed: cs.busy ? null : () => _loadAll(s),
@@ -825,7 +825,7 @@ class _StatsScreenState extends State<StatsScreen> {
               clipper: ShapeBorderClipper(shape: cutShape(cut: 10)),
               child: Stack(children: [
                 Positioned.fill(child: (dd.mapByUrl(e.key)?.listImage ?? '').isEmpty ? const ColoredBox(color: VColors.raised) : webImage(dd.mapByUrl(e.key)!.listImage, fit: BoxFit.cover)),
-                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF00B1015), Color(0x770B1015)])))),
+                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF00B1015), VColor(0x770B1015)])))),
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -835,7 +835,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ]),
                     Text('${e.value.matches} match${e.value.matches == 1 ? '' : 'es'} · ${e.value.wins}W ${e.value.losses}L', style: VText.b(12, weight: FontWeight.w700)),
                     const Spacer(),
-                    ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: e.value.winRate, minHeight: 5, backgroundColor: const Color(0x55FFFFFF), color: VColors.green)),
+                    ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: e.value.winRate, minHeight: 5, backgroundColor: const VColor(0x55FFFFFF), color: VColors.green)),
                     const SizedBox(height: 6),
                     Text('ATK ${_pct(e.value.attackWins, e.value.attackRounds)} · DEF ${_pct(e.value.defenseWins, e.value.defenseRounds)} · K/D ${e.value.kd.toStringAsFixed(2)} · ACS ${e.value.acs.toStringAsFixed(0)}',
                         style: VText.b(11, color: VColors.text)),
@@ -957,7 +957,7 @@ class _StatsScreenState extends State<StatsScreen> {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: kIsWeb ? null : () => _open(context, s, a, x.id),
+              onTap: kIsWeb && !a.linked ? null : () => _open(context, s, a, x.id),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
                 decoration: BoxDecoration(
@@ -1228,7 +1228,7 @@ class _StatsScreenState extends State<StatsScreen> {
               clipper: ShapeBorderClipper(shape: cutShape(cut: 10)),
               child: Stack(children: [
                 Positioned.fill(child: sg.image.isEmpty ? const ColoredBox(color: VColors.raised) : webImage(sg.image, fit: BoxFit.cover)),
-                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF00B1015), Color(0x770B1015)])))),
+                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF00B1015), VColor(0x770B1015)])))),
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

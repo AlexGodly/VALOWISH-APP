@@ -147,7 +147,7 @@ class BundlePage extends StatelessWidget {
                   if (b.icon.isNotEmpty)
                     Padding(padding: const EdgeInsets.only(top: 56), child: webImage(b.icon, fit: BoxFit.contain, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   const Align(alignment: Alignment.bottomCenter, child: SizedBox(height: 40, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00080B10), Color(0xFF080B10)]))))),
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0x00080B10), VColor(0xFF080B10)]))))),
                 ]),
               ),
             ),

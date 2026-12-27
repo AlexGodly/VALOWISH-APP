@@ -1,34 +1,56 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+
+import 'look.dart';
+export 'look.dart' show VColor;
 
 /// VALORANT-style palette, matching the website.
 class VColors {
-  static const bg = Color(0xFF080B10);
-  static const bg2 = Color(0xFF0C1117);
-  static const panel = Color(0xFF10161D);
-  static const panel2 = Color(0xFF0B1015);
-  static const raised = Color(0xFF161E27);
-  static const line = Color(0xFF222B35);
-  static const lineHi = Color(0xFF36414D);
-  static const red = Color(0xFFFF4655);
-  static const redDeep = Color(0xFFBD3944);
-  static const gold = Color(0xFFE6C599);
-  static const text = Color(0xFFECE8E1);
-  static const muted = Color(0xFF84909A);
-  static const dim = Color(0xFF56616B);
-  static const green = Color(0xFF3FD18B);
-  static const amber = Color(0xFFF2B33D);
-  static const violet = Color(0xFFB98CFF);
+  static const Color bg = VColor(0xFF080B10);
+  static const Color bg2 = VColor(0xFF0C1117);
+  static const Color panel = VColor(0xFF10161D);
+  static const Color panel2 = VColor(0xFF0B1015);
+  static const Color raised = VColor(0xFF161E27);
+  static const Color line = VColor(0xFF222B35);
+  static const Color lineHi = VColor(0xFF36414D);
+  static const Color red = VColor(0xFFFF4655);
+  static const Color redDeep = VColor(0xFFBD3944);
+  static const Color gold = VColor(0xFFE6C599);
+  static const Color text = VColor(0xFFECE8E1);
+  static const Color muted = VColor(0xFF84909A);
+  static const Color dim = VColor(0xFF56616B);
+  static const Color green = VColor(0xFF3FD18B);
+  static const Color amber = VColor(0xFFF2B33D);
+  static const Color violet = VColor(0xFFB98CFF);
+
+  /// White and black as the theme shows them: they swap on the light theme.
+  static const Color white = VColor(0xFFFFFFFF);
+  static const Color black = VColor(0xFF000000);
+  static const Color white70 = VColor(0xB3FFFFFF);
+  static const Color white60 = VColor(0x99FFFFFF);
+  static const Color white54 = VColor(0x8AFFFFFF);
+  static const Color white38 = VColor(0x62FFFFFF);
+  static const Color white30 = VColor(0x4DFFFFFF);
+  static const Color white24 = VColor(0x3DFFFFFF);
+  static const Color white12 = VColor(0x1FFFFFFF);
+  static const Color white10 = VColor(0x1AFFFFFF);
+  static const Color black87 = VColor(0xDD000000);
+  static const Color black54 = VColor(0x8A000000);
+  static const Color black45 = VColor(0x73000000);
+  static const Color black38 = VColor(0x61000000);
+  static const Color black26 = VColor(0x42000000);
+  static const Color black12 = VColor(0x1F000000);
 }
 
 /// Edition colors (the in-game tier colors).
 const Map<String, Color> kEditionColors = {
-  'Select': Color(0xFF5A9FE2),
-  'Deluxe': Color(0xFF009587),
-  'Premium': Color(0xFFD1548D),
-  'Exclusive': Color(0xFFF5955B),
-  'Ultra': Color(0xFFFAD663),
+  'Select': VColor(0xFF5A9FE2),
+  'Deluxe': VColor(0xFF009587),
+  'Premium': VColor(0xFFD1548D),
+  'Exclusive': VColor(0xFFF5955B),
+  'Ultra': VColor(0xFFFAD663),
 };
-Color editionColor(String edition) => kEditionColors[edition] ?? const Color(0xFF6B7682);
+Color editionColor(String edition) => kEditionColors[edition] ?? const VColor(0xFF6B7682);
 
 /// Type: Barlow Condensed for display, DM Sans for text, Share Tech Mono for labels.
 class VText {
@@ -51,26 +73,27 @@ ShapeBorder cutShape({double cut = 10, BorderSide side = BorderSide.none}) => Be
     );
 
 ThemeData buildTheme() {
-  final scheme = const ColorScheme.dark(
+  final scheme = (Look.light ? const ColorScheme.light() : const ColorScheme.dark()).copyWith(
     primary: VColors.red,
     onPrimary: Colors.white,
     secondary: VColors.gold,
     // 25.0: tonal buttons (sound, skip, fast) and selected chips were plain
     // gold; they use VALORANT's deep red now.
-    secondaryContainer: Color(0xFF3A1A22),
-    onSecondaryContainer: Color(0xFFFFE3E5),
+    secondaryContainer: VColor(0xFF3A1A22),
+    onSecondaryContainer: VColor(0xFFFFE3E5),
     surface: VColors.panel,
     onSurface: VColors.text,
-    error: Color(0xFFFF7B84),
+    error: VColor(0xFFFF7B84),
   );
   const btnShape = BeveledRectangleBorder(borderRadius: BorderRadius.only(bottomRight: Radius.circular(9)));
   final btnText = VText.d(15, weight: FontWeight.w700, spacing: 1.2);
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Brightness.dark, fontFamily: VText.body);
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: Look.light ? Brightness.light : Brightness.dark, fontFamily: VText.body);
   return base.copyWith(
     scaffoldBackgroundColor: VColors.bg,
     splashFactory: InkSparkle.splashFactory,
     textTheme: base.textTheme.apply(fontFamily: VText.body, bodyColor: VColors.text, displayColor: VColors.text),
     appBarTheme: AppBarTheme(
+      systemOverlayStyle: Look.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
       backgroundColor: VColors.bg,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -140,7 +163,7 @@ ThemeData buildTheme() {
       backgroundColor: VColors.panel,
       shape: cutShape(cut: 16, side: const BorderSide(color: VColors.line)),
       titleTextStyle: VText.d(22, weight: FontWeight.w900, spacing: 1.2),
-      contentTextStyle: VText.b(14, color: const Color(0xFFC4CCD2)),
+      contentTextStyle: VText.b(14, color: const VColor(0xFFC4CCD2)),
     ),
     bottomSheetTheme: const BottomSheetThemeData(backgroundColor: VColors.bg2, surfaceTintColor: Colors.transparent, showDragHandle: false),
     popupMenuTheme: PopupMenuThemeData(color: VColors.raised, shape: cutShape(cut: 8), textStyle: VText.b(14)),

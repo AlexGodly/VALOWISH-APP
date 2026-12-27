@@ -105,7 +105,7 @@ class _CommandCard extends StatelessWidget {
                   Container(
                     width: 42,
                     height: 42,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)),
+                    decoration: const BoxDecoration(shape: BoxShape.circle, color: VColor(0x33FF4655)),
                     child: Icon(_icons[c.category], color: VColors.red, size: 21),
                   ),
                   const SizedBox(width: 12),
@@ -140,10 +140,10 @@ class GameCommandPage extends StatelessWidget {
     Widget section(IconData icon, String title, Widget child, {bool warn = false}) => Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Panel(
-            tint: warn ? const Color(0x14F2B33D) : null,
+            tint: warn ? const VColor(0x14F2B33D) : null,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)), child: Icon(icon, color: VColors.red, size: 18)),
+                Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: VColor(0x33FF4655)), child: Icon(icon, color: VColors.red, size: 18)),
                 const SizedBox(width: 10),
                 Expanded(child: Text(title, style: VText.d(19, weight: FontWeight.w900))),
               ]),
@@ -169,7 +169,7 @@ class GameCommandPage extends StatelessWidget {
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Container(width: 52, height: 52, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)), child: Icon(_icons[c.category], color: VColors.red, size: 26)),
+              Container(width: 52, height: 52, decoration: const BoxDecoration(shape: BoxShape.circle, color: VColor(0x33FF4655)), child: Icon(_icons[c.category], color: VColors.red, size: 26)),
               const SizedBox(width: 12),
               Expanded(child: Text(c.name, style: VText.d(28, weight: FontWeight.w900))),
             ]),
@@ -208,7 +208,7 @@ class GameCommandPage extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(width: 28, height: 28, alignment: Alignment.center, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)), child: Text('${i + 1}', style: VText.d(14, weight: FontWeight.w900, color: VColors.red))),
+                  Container(width: 28, height: 28, alignment: Alignment.center, decoration: const BoxDecoration(shape: BoxShape.circle, color: VColor(0x33FF4655)), child: Text('${i + 1}', style: VText.d(14, weight: FontWeight.w900, color: VColors.red))),
                   const SizedBox(width: 12),
                   Expanded(child: Padding(padding: const EdgeInsets.only(top: 4), child: Text(c.how[i], style: VText.b(14).copyWith(height: 1.45)))),
                 ]),

@@ -9,6 +9,7 @@
 //   StormBurst  behind the card once it's flipped: a flash, a shock ring,
 //               a spinning storm of glowing arms, light rays and particles.
 
+import 'theme.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -17,9 +18,9 @@ import 'package:flutter/material.dart';
 
 import '../data/perf.dart' show liteEffects, nasaMode;
 
-const kGlowPink = Color(0xFFFF4FD8);
-const kGlowPurple = Color(0xFF9B4DFF);
-const kGlowWhite = Color(0xFFFFF0FB);
+const kGlowPink = VColor(0xFFFF4FD8);
+const kGlowPurple = VColor(0xFF9B4DFF);
+const kGlowWhite = VColor(0xFFFFF0FB);
 
 /// 27.9: phones (and Potato mode) get light effects: blurs are capped small
 /// or left out, and fewer particles, so low-end phones don't run out of
@@ -343,7 +344,7 @@ class _StormPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeWidth = s * 0.17 * thick
           ..shader = fadeShader
-          ..color = Colors.white.withValues(alpha: 0.24 * env)
+          ..color = VColors.white.withValues(alpha: 0.24 * env)
           ..maskFilter = _blur(s * 0.06),
       );
       canvas.drawPath(
@@ -353,7 +354,7 @@ class _StormPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeWidth = s * 0.07 * thick
           ..shader = fadeShader
-          ..color = Colors.white.withValues(alpha: 0.32 * env)
+          ..color = VColors.white.withValues(alpha: 0.32 * env)
           ..maskFilter = _blur(s * 0.035),
       );
       canvas.drawPath(
@@ -363,7 +364,7 @@ class _StormPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeWidth = s * 0.022 * thick
           ..shader = fadeShader
-          ..color = Colors.white.withValues(alpha: 0.7 * env)
+          ..color = VColors.white.withValues(alpha: 0.7 * env)
           ..maskFilter = _blur(s * 0.01),
       );
       canvas.drawPath(
@@ -373,7 +374,7 @@ class _StormPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round
           ..strokeWidth = math.max(1.2, s * 0.0045)
           ..shader = whiteShader
-          ..color = Colors.white.withValues(alpha: env),
+          ..color = VColors.white.withValues(alpha: env),
       );
     }
 

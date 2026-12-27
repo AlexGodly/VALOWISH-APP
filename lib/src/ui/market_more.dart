@@ -23,7 +23,7 @@ import 'widgets.dart';
 SupabaseClient get _db => Supabase.instance.client;
 
 const kSlotPack = 10, kSlotPrice = 10000;
-const _blue = Color(0xFF4FB8E8);
+const _blue = VColor(0xFF4FB8E8);
 
 /// Your listing cap (100 plus the slots you bought).
 Future<int> marketCap() async {
@@ -213,7 +213,7 @@ class _MarketDiscoverState extends State<MarketDiscover> {
                     big: it.kind.startsWith('tcg:'),
                     count: CardBook(s.data).count(it.id),
                     onTap: () => widget.onBrowse(it.name, const {}, 'cheap'),
-                    tag: Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), color: VColors.red, child: Text('#${i + 1}', style: VText.b(9, weight: FontWeight.w900, color: Colors.white))),
+                    tag: Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), color: VColors.red, child: Text('#${i + 1}', style: VText.b(9, weight: FontWeight.w900, color: VColors.white))),
                     footer: Padding(
                       padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -240,7 +240,7 @@ class _MarketDiscoverState extends State<MarketDiscover> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: VColors.green, borderRadius: BorderRadius.circular(4)),
-                      child: Text('−${(100 - (d['price'] as num) / math.max(1, (d['value'] as num?) ?? 1) * 100).round()}%', style: VText.b(10, weight: FontWeight.w900, color: Colors.black)),
+                      child: Text('−${(100 - (d['price'] as num) / math.max(1, (d['value'] as num?) ?? 1) * 100).round()}%', style: VText.b(10, weight: FontWeight.w900, color: VColors.black)),
                     ),
                   ),
                 ]),
@@ -285,7 +285,7 @@ class _MarketTopState extends State<MarketTop> {
   @override
   Widget build(BuildContext context) {
     final l = rows;
-    const medal = [Color(0xFFFFC23D), Color(0xFFC9D3DD), Color(0xFFD08A4B)];
+    const medal = [VColor(0xFFFFC23D), VColor(0xFFC9D3DD), VColor(0xFFD08A4B)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
         SegmentedButton<String>(
@@ -486,13 +486,13 @@ class _MarketEconomyState extends State<MarketEconomy> {
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
-                    avatar: Icon(t.$3, size: 16, color: sub == t.$1 ? Colors.black : t.$4),
+                    avatar: Icon(t.$3, size: 16, color: sub == t.$1 ? VColors.black : t.$4),
                     label: Text(t.$2),
                     selected: sub == t.$1,
                     showCheckmark: false,
                     selectedColor: t.$4,
                     side: BorderSide(color: sub == t.$1 ? t.$4 : VColors.line),
-                    labelStyle: VText.b(12, weight: FontWeight.w900, color: sub == t.$1 ? Colors.black : VColors.text),
+                    labelStyle: VText.b(12, weight: FontWeight.w900, color: sub == t.$1 ? VColors.black : VColors.text),
                     onSelected: (_) => setState(() => sub = t.$1),
                   ),
                 ),
@@ -712,7 +712,7 @@ class _MarketHistoryState extends State<MarketHistory> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Material(
               color: VColors.panel,
-              shape: cutShape(cut: 8, side: BorderSide(color: i < 3 ? const [Color(0xFFFFC23D), Color(0xFFC9D3DD), Color(0xFFD08A4B)][i] : VColors.line)),
+              shape: cutShape(cut: 8, side: BorderSide(color: i < 3 ? const [VColor(0xFFFFC23D), VColor(0xFFC9D3DD), VColor(0xFFD08A4B)][i] : VColors.line)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => openCardViewer(context, [cardItem(s.catalog, e.key)], 0),

@@ -75,7 +75,7 @@ Future<void> redeemCode(BuildContext context) async {
     toast(context, 'Log in to your VALOWISH account to redeem codes.');
     return;
   }
-  final code = await showDialog<String>(context: context, barrierColor: Colors.black.withValues(alpha: 0.8), builder: (_) => const _RedeemBox());
+  final code = await showDialog<String>(context: context, barrierColor: VColors.black.withValues(alpha: 0.8), builder: (_) => const _RedeemBox());
   if (code == null || code.trim().isEmpty || !context.mounted) return;
   try {
     final r = asMap(await _db.rpc('vw_redeem', params: {'code': code.trim()}));
@@ -99,7 +99,7 @@ Future<void> redeemCode(BuildContext context) async {
     sfxPlay('hit_3');
     await showDialog<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.85),
+      barrierColor: VColors.black.withValues(alpha: 0.85),
       builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges, luck: luck, pirate: pirate, more: more, message: '${r['message'] ?? ''}'.trim()),
     );
   } catch (e) {
@@ -138,7 +138,7 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
           child: Container(
             decoration: ShapeDecoration(
               shape: cutShape(cut: 18, side: BorderSide(color: VColors.gold.withValues(alpha: 0.7), width: 1.5)),
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2210), VColors.panel, Color(0xFF15110A)]),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF2B2210), VColors.panel, VColor(0xFF15110A)]),
               shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.25), blurRadius: 40)],
             ),
             padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
@@ -151,10 +151,10 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
                   height: 74,
                   decoration: ShapeDecoration(
                     shape: cutShape(cut: 12),
-                    gradient: const LinearGradient(colors: [VColors.gold, Color(0xFF9C6B12)]),
+                    gradient: const LinearGradient(colors: [VColors.gold, VColor(0xFF9C6B12)]),
                     shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.6), blurRadius: 24)],
                   ),
-                  child: const Icon(Icons.card_giftcard, color: Colors.black, size: 40),
+                  child: const Icon(Icons.card_giftcard, color: VColors.black, size: 40),
                 ),
               ),
               const SizedBox(height: 14),
@@ -173,7 +173,7 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
                   hintText: 'XXXX-XXXX',
                   hintStyle: VText.d(24, weight: FontWeight.w900, spacing: 4, color: VColors.dim),
                   filled: true,
-                  fillColor: Colors.black.withValues(alpha: 0.35),
+                  fillColor: VColors.black.withValues(alpha: 0.35),
                   border: OutlineInputBorder(borderSide: BorderSide(color: VColors.gold.withValues(alpha: 0.5))),
                   enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: VColors.gold.withValues(alpha: 0.4))),
                   focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: VColors.gold, width: 2)),
@@ -195,7 +195,7 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
                   flex: 2,
                   child: FilledButton.icon(
                     onPressed: _send,
-                    style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                    style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
                     icon: const Icon(Icons.redeem),
                     label: const Text('REDEEM'),
                   ),
@@ -238,7 +238,7 @@ class _RewardReveal extends StatelessWidget {
           child: Container(
             decoration: ShapeDecoration(
               shape: cutShape(cut: 18, side: const BorderSide(color: VColors.gold, width: 1.5)),
-              gradient: const RadialGradient(center: Alignment(0, -0.6), radius: 1.2, colors: [Color(0xFF3A2C0E), VColors.panel]),
+              gradient: const RadialGradient(center: Alignment(0, -0.6), radius: 1.2, colors: [VColor(0xFF3A2C0E), VColors.panel]),
               shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.35), blurRadius: 50)],
             ),
             padding: const EdgeInsets.all(22),
@@ -296,7 +296,7 @@ class _RewardReveal extends StatelessWidget {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: () => Navigator.pop(context),
-                  style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                  style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
                   child: const Text('AWESOME'),
                 ),
               ),
@@ -430,8 +430,8 @@ class _AdminScreenState extends State<AdminScreen> {
         Container(
           width: 44,
           height: 44,
-          decoration: ShapeDecoration(gradient: const LinearGradient(colors: [VColors.red, Color(0xFF7A1F2B)]), shape: cutShape(cut: 8)),
-          child: const Icon(Icons.admin_panel_settings, color: Colors.white),
+          decoration: ShapeDecoration(gradient: const LinearGradient(colors: [VColors.red, VColor(0xFF7A1F2B)]), shape: cutShape(cut: 8)),
+          child: const Icon(Icons.admin_panel_settings, color: VColors.white),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -458,7 +458,7 @@ class _AdminScreenState extends State<AdminScreen> {
               child: Row(mainAxisSize: rail ? MainAxisSize.max : MainAxisSize.min, children: [
                 Icon(t.$3, size: 19, color: on ? VColors.red : VColors.muted),
                 const SizedBox(width: 10),
-                Text(t.$2, style: VText.b(13, weight: FontWeight.w800, color: on ? Colors.white : VColors.text)),
+                Text(t.$2, style: VText.b(13, weight: FontWeight.w800, color: on ? VColors.white : VColors.text)),
               ]),
             ),
           ),
@@ -1275,7 +1275,7 @@ class _ItemPickerState extends State<_ItemPicker> {
                   final on = picked.contains(it.id);
                   return Stack(children: [
                     Positioned.fill(child: CollectCard(item: it, onTap: () => setState(() => on ? picked.remove(it.id) : picked.add(it.id)))),
-                    if (on) const Positioned(top: 6, right: 6, child: IgnorePointer(child: CircleAvatar(radius: 12, backgroundColor: VColors.green, child: Icon(Icons.check, size: 16, color: Colors.black)))),
+                    if (on) const Positioned(top: 6, right: 6, child: IgnorePointer(child: CircleAvatar(radius: 12, backgroundColor: VColors.green, child: Icon(Icons.check, size: 16, color: VColors.black)))),
                   ]);
                 },
               ),
@@ -1387,15 +1387,15 @@ class _OverviewTabState extends State<_OverviewTab> {
           children: [
             tile('Users', 'users', Icons.people_outline, VColors.red, tab: 'users'),
             tile('New this week', 'new7', Icons.person_add_alt, VColors.green, tab: 'users'),
-            tile('Signed in this week', 'active7', Icons.login, const Color(0xFF4FB8E8), tab: 'users'),
+            tile('Signed in this week', 'active7', Icons.login, const VColor(0xFF4FB8E8), tab: 'users'),
             tile('Linked Riot accounts', 'riot', Icons.sports_esports_outlined, VColors.red),
             tile('Admins', 'admins', Icons.admin_panel_settings_outlined, VColors.gold, tab: 'users'),
             tile('Gift codes', 'codes', Icons.redeem, VColors.violet, tab: 'codes'),
             tile('Codes redeemed', 'redeems', Icons.card_giftcard, VColors.violet, tab: 'codes'),
             tile('Badges', 'badges', Icons.military_tech_outlined, VColors.gold, tab: 'badges'),
             tile('Badges given', 'given', Icons.workspace_premium_outlined, VColors.gold, tab: 'badges'),
-            tile('Market listings', 'listings', Icons.storefront, const Color(0xFF4FB8E8)),
-            tile('Trades', 'trades', Icons.swap_horiz, const Color(0xFF4FB8E8)),
+            tile('Market listings', 'listings', Icons.storefront, const VColor(0xFF4FB8E8)),
+            tile('Trades', 'trades', Icons.swap_horiz, const VColor(0xFF4FB8E8)),
             tile('Share links', 'shares', Icons.link, VColors.green),
           ],
         ),
@@ -1464,10 +1464,10 @@ class _AppSettingsTabState extends State<_AppSettingsTab> {
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 80), children: [
         Panel(
-          accent: const Color(0xFF5865F2),
+          accent: const VColor(0xFF5865F2),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              const Icon(Icons.discord, color: Color(0xFF5865F2)),
+              const Icon(Icons.discord, color: VColor(0xFF5865F2)),
               const SizedBox(width: 8),
               Text('DISCORD SERVER', style: VText.d(18, weight: FontWeight.w900)),
             ]),

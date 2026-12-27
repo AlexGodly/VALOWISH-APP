@@ -182,7 +182,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
                   for (final h in _swatches)
                     InkWell(
                       onTap: () => Navigator.pop(c, h),
-                      child: Container(width: 32, height: 32, decoration: BoxDecoration(color: badgeHex(h), borderRadius: BorderRadius.circular(6), border: Border.all(color: h == cur ? Colors.white : Colors.white24, width: h == cur ? 2 : 1))),
+                      child: Container(width: 32, height: 32, decoration: BoxDecoration(color: badgeHex(h), borderRadius: BorderRadius.circular(6), border: Border.all(color: h == cur ? VColors.white : VColors.white24, width: h == cur ? 2 : 1))),
                     ),
                 ]),
                 const SizedBox(height: 12),
@@ -210,7 +210,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
       contentPadding: EdgeInsets.zero,
       title: Text(label),
       subtitle: Text(v == null || v.isEmpty ? (optional ? 'None' : 'Default') : v, style: VText.b(11, color: VColors.muted)),
-      trailing: Container(width: 34, height: 34, decoration: BoxDecoration(color: badgeHex(v) ?? Colors.transparent, borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white38))),
+      trailing: Container(width: 34, height: 34, decoration: BoxDecoration(color: badgeHex(v) ?? Colors.transparent, borderRadius: BorderRadius.circular(8), border: Border.all(color: VColors.white38))),
       onTap: () async {
         final r = await _pickColor(label.toUpperCase(), v);
         if (r == null) return;
@@ -237,7 +237,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
     final preview = Container(
       padding: const EdgeInsets.all(18),
       decoration: ShapeDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF1A1F27), VColors.bg]),
+        gradient: const LinearGradient(colors: [VColor(0xFF1A1F27), VColors.bg]),
         shape: cutShape(cut: 14, side: BorderSide(color: VColors.gold.withValues(alpha: 0.5))),
       ),
       child: Column(children: [
@@ -249,7 +249,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFFECEFF3), borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(color: const VColor(0xFFECEFF3), borderRadius: BorderRadius.circular(8)),
           child: StyledBadge(key: ValueKey('l${def.toString()}'), def: def),
         ),
       ]),
@@ -283,7 +283,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: st['icon'] == e.key ? VColors.gold.withValues(alpha: 0.25) : Colors.black26,
+                    color: st['icon'] == e.key ? VColors.gold.withValues(alpha: 0.25) : VColors.black26,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: st['icon'] == e.key ? VColors.gold : VColors.line),
                   ),

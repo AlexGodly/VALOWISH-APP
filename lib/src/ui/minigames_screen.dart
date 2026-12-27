@@ -304,7 +304,7 @@ class MinigamesScreen extends StatelessWidget {
               ])),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.3), shape: StadiumBorder(side: BorderSide(color: c.withValues(alpha: 0.6)))),
+                decoration: ShapeDecoration(color: VColors.black.withValues(alpha: 0.3), shape: StadiumBorder(side: BorderSide(color: c.withValues(alpha: 0.6)))),
                 child: Text('${games.length} GAMES · ${games.fold<num>(0, (n, g) => n + ((st.game(g.id)['plays'] as num?) ?? 0))} PLAYS', style: VText.m(8, color: c)),
               ),
             ]),
@@ -469,7 +469,7 @@ class MinigamesScreen extends StatelessWidget {
         if (s.cloud.user != null && s.cloud.username.isNotEmpty) ...[
           const SizedBox(height: 8),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black),
+            style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black),
             onPressed: () => _push(context, CollectorProfile(username: s.cloud.username)),
             icon: const Icon(Icons.badge_outlined),
             label: const Text('MY COLLECTOR PROFILE'),
@@ -609,7 +609,7 @@ class _GameTile extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: ShapeDecoration(color: def.tint.withValues(alpha: 0.85), shape: cutShape(cut: 5)),
-                  child: Icon(def.icon, size: 18, color: Colors.white),
+                  child: Icon(def.icon, size: 18, color: VColors.white),
                 ),
                 const Spacer(),
                 Container(
@@ -713,7 +713,7 @@ Future<void> showRunResult(BuildContext context, {required String game, required
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(title.toUpperCase(), style: VText.m(10, color: c)),
               const SizedBox(height: 4),
-              Text(r.best ? 'NEW BEST!' : 'RUN OVER', style: VText.d(30, weight: FontWeight.w900, color: r.best ? VColors.gold : Colors.white)),
+              Text(r.best ? 'NEW BEST!' : 'RUN OVER', style: VText.d(30, weight: FontWeight.w900, color: r.best ? VColors.gold : VColors.white)),
               const SizedBox(height: 10),
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: score.toDouble()),
@@ -730,7 +730,7 @@ Future<void> showRunResult(BuildContext context, {required String game, required
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.3), shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line))),
+                decoration: ShapeDecoration(color: VColors.black.withValues(alpha: 0.3), shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line))),
                 child: r.cooldown
                     ? Text('+${fmt(r.xp)} XP · today\'s WishCoins for this game are already collected. Come back tomorrow.', textAlign: TextAlign.center, style: VText.b(12, color: VColors.amber))
                     : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -758,13 +758,13 @@ Future<void> showRunResult(BuildContext context, {required String game, required
                   Expanded(
                     flex: 2,
                     child: FilledButton.icon(
-                      style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                      style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
                       onPressed: () {
                         Navigator.pop(dc);
                         again();
                       },
                       icon: const Icon(Icons.replay),
-                      label: Text('PLAY AGAIN', style: VText.d(15, weight: FontWeight.w900, color: Colors.black)),
+                      label: Text('PLAY AGAIN', style: VText.d(15, weight: FontWeight.w900, color: VColors.black)),
                     ),
                   ),
                 ],
@@ -1203,7 +1203,7 @@ class _CalloutRushState extends State<CalloutRush> {
 
   Widget _radar() {
     final c = closeness;
-    final color = Color.lerp(const Color(0xFF4FB8E8), VColors.red, c)!;
+    final color = Color.lerp(const VColor(0xFF4FB8E8), VColors.red, c)!;
     final label = hover == null ? 'MOVE OVER THE MAP' : c > 0.9 ? 'ON IT' : c > 0.75 ? 'HOT' : c > 0.5 ? 'WARM' : c > 0.25 ? 'COOL' : 'COLD';
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       Icon(Icons.radar, color: color, size: 26),
@@ -1310,7 +1310,7 @@ class _CalloutRushState extends State<CalloutRush> {
                         if (hover != null) _tapAt(hover!);
                       },
                       child: Stack(children: [
-                        Positioned.fill(child: ColoredBox(color: const Color(0xFF16181D), child: webImage(m.minimap, fit: BoxFit.fill))),
+                        Positioned.fill(child: ColoredBox(color: const VColor(0xFF16181D), child: webImage(m.minimap, fit: BoxFit.fill))),
                         // 19.1.1: the right spot as a green dot with its scoring radar
                         // around it, and your tap as a ring (white: in range, purple: missed).
                         if (tap != null) ...[
@@ -1342,20 +1342,20 @@ class _CalloutRushState extends State<CalloutRush> {
                             return Positioned(
                               left: tap!.dx * size.width - ring / 2,
                               top: tap!.dy * size.height - ring / 2,
-                              child: IgnorePointer(child: Container(width: ring, height: ring, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: hit ? Colors.white : VColors.violet, width: size.width * 0.009)))),
+                              child: IgnorePointer(child: Container(width: ring, height: ring, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: hit ? VColors.white : VColors.violet, width: size.width * 0.009)))),
                             );
                           }),
                           Positioned(
                             left: (t.x * size.width + size.width * 0.03).clamp(0.0, size.width - 120),
                             top: t.y * size.height - 10,
-                            child: IgnorePointer(child: Container(color: Colors.black87, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(t.label, style: VText.b(11, color: Colors.white, weight: FontWeight.w800)))),
+                            child: IgnorePointer(child: Container(color: VColors.black87, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(t.label, style: VText.b(11, color: VColors.white, weight: FontWeight.w800)))),
                           ),
                         ],
                         if (tap == null && hover != null)
                           Positioned(
                             left: hover!.dx * size.width - 14,
                             top: hover!.dy * size.height - 14,
-                            child: IgnorePointer(child: Icon(Icons.gps_fixed, size: 28, color: Color.lerp(const Color(0xFF4FB8E8), VColors.red, closeness))),
+                            child: IgnorePointer(child: Icon(Icons.gps_fixed, size: 28, color: Color.lerp(const VColor(0xFF4FB8E8), VColors.red, closeness))),
                           ),
                       ]),
                     ));

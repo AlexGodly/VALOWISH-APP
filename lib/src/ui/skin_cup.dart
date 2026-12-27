@@ -277,9 +277,9 @@ class _SkinCupScreenState extends State<SkinCupScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Column(children: [
-                      Icon(icon, size: 20, color: tab == id ? Colors.white : VColors.muted),
+                      Icon(icon, size: 20, color: tab == id ? VColors.white : VColors.muted),
                       const SizedBox(height: 2),
-                      Text('$label $n', style: VText.b(13, weight: FontWeight.w800, color: tab == id ? Colors.white : VColors.text)),
+                      Text('$label $n', style: VText.b(13, weight: FontWeight.w800, color: tab == id ? VColors.white : VColors.text)),
                     ]),
                   ),
                 ),
@@ -723,9 +723,9 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
                   child: Column(children: [
-                    Icon(icon, color: hot && onTap != null ? Colors.white : VColors.text),
+                    Icon(icon, color: hot && onTap != null ? VColors.white : VColors.text),
                     const SizedBox(height: 6),
-                    Text(label, textAlign: TextAlign.center, style: VText.b(12, weight: FontWeight.w800, color: hot && onTap != null ? Colors.white : VColors.text)),
+                    Text(label, textAlign: TextAlign.center, style: VText.b(12, weight: FontWeight.w800, color: hot && onTap != null ? VColors.white : VColors.text)),
                   ]),
                 ),
               ),
@@ -813,7 +813,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: ShapeDecoration(shape: cutShape(cut: 10, side: BorderSide(color: VColors.red.withValues(alpha: 0.4)))),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const CircleAvatar(radius: 24, backgroundColor: Color(0x33FF4655), child: Icon(Icons.add, color: VColors.red)),
+                  const CircleAvatar(radius: 24, backgroundColor: VColor(0x33FF4655), child: Icon(Icons.add, color: VColors.red)),
                   const SizedBox(height: 8),
                   Text('$left slot${left == 1 ? '' : 's'} left', style: VText.d(18, weight: FontWeight.w900)),
                   const Muted('Choose several at once.', size: 11),
@@ -903,7 +903,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
         Panel(
           accent: VColors.red,
           child: Column(children: [
-            const CircleAvatar(radius: 40, backgroundColor: Color(0x33FF4655), child: Icon(Icons.check, size: 40, color: VColors.red)),
+            const CircleAvatar(radius: 40, backgroundColor: VColor(0x33FF4655), child: Icon(Icons.check, size: 40, color: VColors.red)),
             const SizedBox(height: 12),
             Text('World Cup ready', style: VText.b(18, color: VColors.red, weight: FontWeight.w800)),
             Text('${c['name']}', textAlign: TextAlign.center, style: VText.d(30, weight: FontWeight.w900)),
@@ -1019,7 +1019,7 @@ class _CupPlayScreenState extends State<CupPlayScreen> {
         );
       }
 
-      const vs = CircleAvatar(radius: 26, backgroundColor: VColors.bg, child: CircleAvatar(radius: 22, backgroundColor: VColors.red, child: Text('VS', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white))));
+      const vs = CircleAvatar(radius: 26, backgroundColor: VColors.bg, child: CircleAvatar(radius: 22, backgroundColor: VColors.red, child: Text('VS', style: TextStyle(fontWeight: FontWeight.w900, color: VColors.white))));
       return Scaffold(
         appBar: AppBar(title: Text('${c['name']}'), actions: [
           IconButton(
@@ -1139,7 +1139,7 @@ class _CupPlayScreenState extends State<CupPlayScreen> {
         Panel(
           accent: VColors.gold,
           child: Column(children: [
-            const CircleAvatar(radius: 34, backgroundColor: Color(0x33F0B232), child: Icon(Icons.emoji_events, size: 36, color: VColors.gold)),
+            const CircleAvatar(radius: 34, backgroundColor: VColor(0x33F0B232), child: Icon(Icons.emoji_events, size: 36, color: VColors.gold)),
             const SizedBox(height: 10),
             SizedBox(height: 180, child: Art(it, height: 180)),
             const SizedBox(height: 10),

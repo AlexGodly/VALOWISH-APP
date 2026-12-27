@@ -138,6 +138,12 @@ class StorePrefs extends ChangeNotifier {
     'market.size': 'm',
     // 32.0: My collection as one long 'scroll', in 'pages', or as a 'book'.
     'collection.view': 'scroll',
+    // 33.0: the theme, your tabs (order and hidden ones), and the Riot link.
+    'look.theme': 'valowish',
+    'tabs.main': '', 'tabs.Store': '', 'tabs.Collection': '', 'tabs.Discover': '', 'tabs.Plan': '', 'tabs.Profile': '', 'tabs.Social': '',
+    'tabs.labels': false,
+    'tabs.hide': true,
+    'riotLink.on': true,
     // 27.3: the Cards to sell picker remembers its filters, and keeps one of
     // each card by default.
     'sell.kind': '',

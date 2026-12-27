@@ -1,5 +1,6 @@
 // The VALOWISH wordmark, drawn in the VALORANT logo style: sharp cuts, an A
 // with no crossbar. Vector, so it stays crisp at any size.
+import 'theme.dart';
 import 'package:flutter/material.dart';
 
 const double _kWordWidth = 67.60;
@@ -21,7 +22,7 @@ const List<List<Offset>> _kWordPolys = [
 ];
 
 class ValowishWordmark extends StatelessWidget {
-  const ValowishWordmark({super.key, this.height = 20, this.color = const Color(0xFFECECE8), this.reveal = 1});
+  const ValowishWordmark({super.key, this.height = 20, this.color = const VColor(0xFFECECE8), this.reveal = 1});
   final double height;
   final Color color;
   /// 0–1: how much of the word is drawn, left to right (for the loading screen).

@@ -2,7 +2,6 @@
 // penalties and other notices — read and deleted from the phone.
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
 
 import 'riot_client.dart';
 
@@ -71,7 +70,7 @@ class MailboxApi {
     Object? last;
     for (final host in _hosts(a)) {
       try {
-        final r = await http
+        final r = await c.httpClient
             .get(Uri.parse('$host/mailbox/v1/${a.puuid}/product/valorant?count=100&includedStates=NEW&includedStates=READ&includedStates=ACKNOWLEDGED'), headers: h)
             .timeout(const Duration(seconds: 12));
         if (r.statusCode == 200) {
@@ -91,7 +90,7 @@ class MailboxApi {
 
   Future<void> delete(RiotAccount a, RiotMail m) async {
     final host = _hostFor[a.puuid] ?? _hosts(a).first;
-    final r = await http.delete(Uri.parse('$host/mailbox/v1/${a.puuid}/mail/${m.id}'), headers: await c.headersFor(a));
+    final r = await c.httpClient.delete(Uri.parse('$host/mailbox/v1/${a.puuid}/mail/${m.id}'), headers: await c.headersFor(a));
     if (r.statusCode >= 300) throw RiotException('Riot answered ${r.statusCode} when deleting the message.');
   }
 }

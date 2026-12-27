@@ -12,6 +12,8 @@ import 'package:flutter/widgets.dart';
 
 import '../data/perf.dart';
 import '../platform/media_cache.dart';
+import 'look.dart' show Look;
+import 'theme.dart' show VColors;
 
 /// Image.network, with fallbacks and the offline copy.
 Widget webImage(
@@ -50,6 +52,11 @@ Widget webImage(
     if (!u.contains('steamstatic.com/')) continue;
     final via = 'https://wsrv.nl/?url=${Uri.encodeComponent(u.replaceFirst(RegExp(r'/\d+fx\d+f$'), ''))}&w=1024&output=webp';
     kIsWeb ? urls[urls.indexOf(u)] = via : urls.add(via);
+  }
+  // 33.0: Riot's ability and role icons are white: dark on the light theme.
+  if (Look.light && color == null && RegExp(r'/abilities/|/agents/roles/|killstreamicon').hasMatch(src)) {
+    color = VColors.text;
+    colorBlendMode = BlendMode.srcIn;
   }
   Widget attempt(int i, BuildContext context, Object error, StackTrace? stack) {
     // 13.1: never decode a picture bigger than it can be shown. Big map and

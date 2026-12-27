@@ -5,6 +5,7 @@ import 'dart:math' as math;
 // big tiles and grids). The choice is saved on the device.
 
 import 'package:flutter/material.dart';
+import '../data/tab_layout.dart';
 import '../data/perf.dart';
 import '../data/store_prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,7 +94,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   final _q = TextEditingController();
   String q = '';
   /// home · overview · esports · cups · playbook · roulette · glossary · patch
-  String tab = 'home';
+  String tab = TabLayout.start('Discover', 'home');
 
   static const _tabs = [
     ('home', 'Discover', Icons.explore_outlined),
@@ -142,7 +143,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final bottom = ShellTabs.bottom(context);
     // 16.0: Minigames hide while they're off (Settings › Minigames).
     final mg = minigamesOn();
-    final tabs = [for (final t in _tabs) if (mg || t.$1 != 'games') t];
+    final tabs = TabLayout.arrange(context, 'Discover', [for (final t in _tabs) if (mg || t.$1 != 'games') t], (t) => TabInfo(t.$1, t.$2, t.$3));
     if (!mg && tab == 'games') tab = 'home';
     ShellTabs.publish('Discover', !bottom ? const [] : [
       TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2, t.$3)], tab, (id) => setState(() => tab = id)),
@@ -176,7 +177,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
+                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
                 showCheckmark: false,
                 label: Text(t.$2.toUpperCase()),
                 selected: tab == t.$1,
@@ -432,7 +433,7 @@ class _AgentOfTheDay extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 10),
-      Text(a.description, style: VText.b(14, color: const Color(0xFFC4CCD2))),
+      Text(a.description, style: VText.b(14, color: const VColor(0xFFC4CCD2))),
       const SizedBox(height: 12),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final ab in a.abilities.where((x) => x.icon.isNotEmpty).take(4))
@@ -492,7 +493,7 @@ class _LatestPatch extends StatelessWidget {
             }),
           ]),
           const SizedBox(height: 2),
-          Text(c.$2, maxLines: 4, overflow: TextOverflow.ellipsis, style: VText.b(14, color: const Color(0xFFC4CCD2))),
+          Text(c.$2, maxLines: 4, overflow: TextOverflow.ellipsis, style: VText.b(14, color: const VColor(0xFFC4CCD2))),
         ],
         const SizedBox(height: 10),
         Row(children: [Text('READ THE FULL NOTES', style: VText.d(17, weight: FontWeight.w800)), const Icon(Icons.chevron_right, color: VColors.muted)]),
@@ -535,7 +536,7 @@ class _DailySpotlight extends StatelessWidget {
       if (skin != null)
         card('SKIN', skin.name, '${skin.weapon} · ${skin.tierName}',
             Container(
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A2440), Color(0xFF0B1015)])),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF1A2440), VColor(0xFF0B1015)])),
               padding: const EdgeInsets.all(28),
               child: Art(skin, height: 140),
             ),
@@ -812,7 +813,7 @@ class _WeaponsPageState extends State<WeaponsPage> {
                             child: Container(
                               width: double.infinity,
                               padding: const EdgeInsets.all(10),
-                              decoration: ShapeDecoration(color: const Color(0x22FF4655), shape: cutShape(cut: 8)),
+                              decoration: ShapeDecoration(color: const VColor(0x22FF4655), shape: cutShape(cut: 8)),
                               child: webImage(x.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                             ),
                           ),
@@ -941,7 +942,7 @@ class _WeaponPageState extends State<WeaponPage> {
           child: Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
-                Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x33FF4655)), child: Icon(icon, color: VColors.red, size: 18)),
+                Container(width: 36, height: 36, decoration: const BoxDecoration(shape: BoxShape.circle, color: VColor(0x33FF4655)), child: Icon(icon, color: VColors.red, size: 18)),
                 const SizedBox(width: 10),
                 Expanded(child: Text(title, style: VText.d(19, weight: FontWeight.w900))),
                 if (trailing != null) trailing,
@@ -954,7 +955,7 @@ class _WeaponPageState extends State<WeaponPage> {
     Widget row(IconData icon, String k, String v, {String? other}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
-            Container(width: 30, height: 30, decoration: ShapeDecoration(color: const Color(0x22FF4655), shape: cutShape(cut: 5)), child: Icon(icon, size: 16, color: VColors.red)),
+            Container(width: 30, height: 30, decoration: ShapeDecoration(color: const VColor(0x22FF4655), shape: cutShape(cut: 5)), child: Icon(icon, size: 16, color: VColors.red)),
             const SizedBox(width: 10),
             Expanded(child: Text(k, style: VText.b(14, color: VColors.muted))),
             Text(v, style: VText.b(15, weight: FontWeight.w800)),
@@ -1006,7 +1007,7 @@ class _WeaponPageState extends State<WeaponPage> {
                 height: 150,
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
-                decoration: ShapeDecoration(color: const Color(0x22FF4655), shape: cutShape(cut: 10)),
+                decoration: ShapeDecoration(color: const VColor(0x22FF4655), shape: cutShape(cut: 10)),
                 child: Stack(children: [
                   Positioned.fill(child: webImage(w.icon, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   const Positioned(right: 0, bottom: 0, child: Icon(Icons.open_in_full, size: 18, color: VColors.muted)),
@@ -1049,8 +1050,8 @@ class _WeaponPageState extends State<WeaponPage> {
                 const SizedBox(width: 16),
                 Expanded(child: Column(children: [
                   bodyBar('Head', r.head, VColors.red),
-                  bodyBar('Body', r.body, const Color(0xFFE07A84)),
-                  bodyBar('Legs', r.leg, const Color(0xFF9A5A62)),
+                  bodyBar('Body', r.body, const VColor(0xFFE07A84)),
+                  bodyBar('Legs', r.leg, const VColor(0xFF9A5A62)),
                 ])),
               ]),
               const SizedBox(height: 10),
@@ -1119,7 +1120,7 @@ class _WeaponPageState extends State<WeaponPage> {
                             height: 80,
                             width: double.infinity,
                             padding: const EdgeInsets.all(10),
-                            decoration: ShapeDecoration(color: const Color(0x22FF4655), shape: cutShape(cut: 8)),
+                            decoration: ShapeDecoration(color: const VColor(0x22FF4655), shape: cutShape(cut: 8)),
                             child: webImage(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                           ),
                           const SizedBox(height: 4),
@@ -1157,8 +1158,8 @@ class _BodyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final head = Paint()..color = VColors.red;
-    final body = Paint()..color = const Color(0xFFE07A84).withValues(alpha: 0.75);
-    final legs = Paint()..color = const Color(0xFF9A5A62).withValues(alpha: 0.85);
+    final body = Paint()..color = const VColor(0xFFE07A84).withValues(alpha: 0.75);
+    final legs = Paint()..color = const VColor(0xFF9A5A62).withValues(alpha: 0.85);
     canvas.drawCircle(Offset(w / 2, h * 0.09), h * 0.085, head);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.28, h * 0.2, w * 0.44, h * 0.36), const Radius.circular(8)), body);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.1, h * 0.21, w * 0.14, h * 0.3), const Radius.circular(6)), body);
@@ -1194,7 +1195,7 @@ class AgentCard extends StatelessWidget {
           child: Stack(fit: StackFit.expand, children: [
             webImage(agent.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                colors: [Color(0x00080B10), Color(0x00080B10), Color(0xDD080B10)]))),
+                colors: [VColor(0x00080B10), VColor(0x00080B10), VColor(0xDD080B10)]))),
             Positioned(
               left: 8, right: 8, bottom: 6,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -1339,7 +1340,7 @@ class AgentPage extends StatelessWidget {
                     TagChip(ab.key, color: ab.slot == 'Ultimate' ? VColors.gold : VColors.red),
                   ]),
                   const SizedBox(height: 4),
-                  Text(cleanAbility(ab.description), style: VText.b(13, color: const Color(0xFFC4CCD2))),
+                  Text(cleanAbility(ab.description), style: VText.b(13, color: const VColor(0xFFC4CCD2))),
                 ])),
               ]),
             ),
@@ -1347,7 +1348,7 @@ class AgentPage extends StatelessWidget {
         const SizedBox(height: 16),
         Text('Biography', style: VText.d(22, weight: FontWeight.w900)),
         const SizedBox(height: 6),
-        Text(a.description, style: VText.b(14, color: const Color(0xFFC4CCD2))),
+        Text(a.description, style: VText.b(14, color: const VColor(0xFFC4CCD2))),
       ]),
     );
   }
@@ -1368,7 +1369,7 @@ class MapCard extends StatelessWidget {
           child: Stack(fit: StackFit.expand, children: [
             webImage(map.splash, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                colors: [Color(0x00080B10), Color(0xCC080B10)]))),
+                colors: [VColor(0x00080B10), VColor(0xCC080B10)]))),
             Positioned(left: 12, bottom: 8, right: 12, child: Row(children: [
               Expanded(child: Text(map.name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900))),
               Text('${map.callouts.length} CALLOUTS', style: VText.m(9, color: VColors.text)),
@@ -1473,7 +1474,7 @@ class _MapPageState extends State<MapPage> {
                       width: 140,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        color: const Color(0xEE080B10),
+                        color: const VColor(0xEE080B10),
                         child: Text(picked!.label, textAlign: TextAlign.center, maxLines: 2, style: VText.b(12, weight: FontWeight.w700)),
                       ),
                     ),
@@ -1519,7 +1520,7 @@ class BundleCard extends StatelessWidget {
         child: Stack(fit: StackFit.expand, children: [
           webImage(bundle.icon, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.raised)),
           const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              colors: [Color(0x00080B10), Color(0xDD080B10)]))),
+              colors: [VColor(0x00080B10), VColor(0xDD080B10)]))),
           Positioned(left: 10, right: 10, bottom: 8, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: Text(bundle.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(tall ? 22 : 16, weight: FontWeight.w900))),
             Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1528,7 +1529,7 @@ class BundleCard extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 3),
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   color: VColors.green.withValues(alpha: 0.85),
-                  child: Text('−${bundleDiscount(s, bundle)}%', style: VText.m(9, color: Colors.black, spacing: 0.6)),
+                  child: Text('−${bundleDiscount(s, bundle)}%', style: VText.m(9, color: VColors.black, spacing: 0.6)),
                 ),
               if (price.isNotEmpty) Text(price, style: VText.d(tall ? 16 : 13, color: VColors.gold)),
             ]),
@@ -1616,7 +1617,7 @@ class AccessoryTiles extends StatelessWidget {
                 child: Ink(
                   decoration: ShapeDecoration(
                     shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line)),
-                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1C2630), Color(0xFF0E141B)]),
+                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF1C2630), VColor(0xFF0E141B)]),
                   ),
                   child: Stack(fit: StackFit.expand, children: [
                     if (pic != null)
@@ -1628,7 +1629,7 @@ class AccessoryTiles extends StatelessWidget {
                               : Padding(padding: const EdgeInsets.fromLTRB(26, 14, 26, 48), child: webImage(pic.icon, fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                     const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                        colors: [Color(0x00080B10), Color(0x00080B10), Color(0xDD080B10)]))),
+                        colors: [VColor(0x00080B10), VColor(0x00080B10), VColor(0xDD080B10)]))),
                     Positioned(
                       left: 10, right: 10, bottom: 8,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

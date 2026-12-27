@@ -4,6 +4,7 @@
 // what they chose to share.
 import 'package:flutter/material.dart';
 
+import '../data/tab_layout.dart';
 import '../data/json_util.dart';
 import '../data/share_profile.dart';
 import '../riot/riot_chat.dart';
@@ -38,7 +39,7 @@ class SocialScreen extends StatefulWidget {
 final ValueNotifier<String?> socialTabGo = ValueNotifier(null);
 
 class _SocialScreenState extends State<SocialScreen> {
-  String tab = 'friends';
+  String tab = TabLayout.start('Social', 'friends');
 
   void _tabGo() {
     final t = socialTabGo.value;
@@ -68,7 +69,7 @@ class _SocialScreenState extends State<SocialScreen> {
         listenable: RiotChat.instance,
         builder: (context, _) {
           final c = RiotChat.instance;
-          final tabs = [
+          final tabs = TabLayout.arrange(context, 'Social', [
             ('friends', 'Friends', Icons.people_alt_outlined, 0),
             ('inbox', 'Inbox', Icons.forum_outlined, c.unreadTotal),
             ('requests', 'Requests', Icons.person_add_alt_1, c.requests.length),
@@ -76,7 +77,7 @@ class _SocialScreenState extends State<SocialScreen> {
             ('find', 'Find', Icons.person_search, 0),
             ('mail', 'Riot Mail', Icons.mail_outline, 0),
             ('valowish', 'VALOWISH', null, 0),
-          ];
+          ], (t) => TabInfo(t.$1, t.$2, t.$3 ?? Icons.favorite_border));
           final needsRiot = tab != 'valowish' && tab != 'find';
           // Phones: the sub tabs sit above the dock while Social is open (8.3).
           final bottom = ShellTabs.bottom(context);
@@ -108,21 +109,21 @@ class _SocialScreenState extends State<SocialScreen> {
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                           Stack(clipBehavior: Clip.none, children: [
                             t.$3 == null
-                                ? Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: tab == t.$1 ? Colors.white : VColors.muted, colorBlendMode: BlendMode.srcIn)
-                                : Icon(t.$3, size: 20, color: tab == t.$1 ? Colors.white : VColors.muted),
+                                ? Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: tab == t.$1 ? VColors.white : VColors.muted, colorBlendMode: BlendMode.srcIn)
+                                : Icon(t.$3, size: 20, color: tab == t.$1 ? VColors.white : VColors.muted),
                             if (t.$4 > 0)
                               Positioned(
                                 right: -10,
                                 top: -6,
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                                  decoration: ShapeDecoration(color: tab == t.$1 ? Colors.white : VColors.red, shape: cutShape(cut: 3)),
-                                  child: Text('${t.$4}', style: VText.b(9, weight: FontWeight.w800, color: tab == t.$1 ? VColors.red : Colors.white)),
+                                  decoration: ShapeDecoration(color: tab == t.$1 ? VColors.white : VColors.red, shape: cutShape(cut: 3)),
+                                  child: Text('${t.$4}', style: VText.b(9, weight: FontWeight.w800, color: tab == t.$1 ? VColors.red : VColors.white)),
                                 ),
                               ),
                           ]),
                           const SizedBox(height: 3),
-                          FittedBox(child: Text(t.$2.toUpperCase(), maxLines: 1, style: VText.d(12, weight: FontWeight.w800, color: tab == t.$1 ? Colors.white : VColors.muted))),
+                          FittedBox(child: Text(t.$2.toUpperCase(), maxLines: 1, style: VText.d(12, weight: FontWeight.w800, color: tab == t.$1 ? VColors.white : VColors.muted))),
                         ]),
                       ),
                     ),
@@ -306,7 +307,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
                     height: 50,
                     child: art.isNotEmpty
                         ? CutClip(cut: 6, child: webImage(art, fit: BoxFit.cover))
-                        : Container(color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: Colors.white))),
+                        : Container(color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: VColors.white))),
                   ),
                   const SizedBox(width: 10),
                   Expanded(

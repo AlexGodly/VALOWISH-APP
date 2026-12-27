@@ -61,7 +61,7 @@ class TagChip extends StatelessWidget {
           color: filled ? color : color.withValues(alpha: 0.14),
           shape: cutShape(cut: 4, side: BorderSide(color: color.withValues(alpha: 0.5))),
         ),
-        child: Text(label.toUpperCase(), style: VText.m(9, color: filled ? Colors.black : color, spacing: 0.8)),
+        child: Text(label.toUpperCase(), style: VText.m(9, color: filled ? VColors.black : color, spacing: 0.8)),
       );
 }
 
@@ -601,15 +601,15 @@ class WeaponPick extends StatelessWidget {
               child: Column(children: [
                 Expanded(
                   child: w == null || w.icon.isEmpty
-                      ? Icon(w == null ? Icons.apps : Icons.gps_fixed, size: 20, color: selected ? Colors.white : VColors.muted)
+                      ? Icon(w == null ? Icons.apps : Icons.gps_fixed, size: 20, color: selected ? VColors.white : VColors.muted)
                       : ColorFiltered(
-                          colorFilter: ColorFilter.mode(selected ? Colors.white : const Color(0xFFB8BFC6), BlendMode.srcIn),
+                          colorFilter: ColorFilter.mode(selected ? VColors.white : const VColor(0xFFB8BFC6), BlendMode.srcIn),
                           child: webImage(w.icon, fit: BoxFit.contain),
                         ),
                 ),
                 const SizedBox(height: 3),
                 Text((label ?? w?.name ?? 'All').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: VText.m(8.5, color: selected ? Colors.white : VColors.muted, spacing: 0.8)),
+                    style: VText.m(8.5, color: selected ? VColors.white : VColors.muted, spacing: 0.8)),
               ]),
             ),
           ),

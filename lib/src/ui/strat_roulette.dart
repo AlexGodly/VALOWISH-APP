@@ -249,7 +249,7 @@ class _RollCard extends StatelessWidget {
     return Container(
       decoration: ShapeDecoration(
         shape: cutShape(cut: 16, side: const BorderSide(color: VColors.red)),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A1218), VColors.panel2]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF2A1218), VColors.panel2]),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

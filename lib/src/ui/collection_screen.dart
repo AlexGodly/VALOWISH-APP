@@ -11,15 +11,15 @@ import 'collection_actions.dart';
 import 'insights.dart';
 import 'rank_row.dart';
 import 'collection_tools.dart';
-import 'bundle_page.dart' show OwnedBundlesPage;
 import 'cosmetics.dart';
 import 'shell_tabs.dart';
 import 'skin_page.dart';
 import 'weapons_wishlist.dart';
 import 'custom_lists.dart';
-import 'rate_queue.dart';
-import 'skin_lines.dart';
 import 'theme.dart';
+import 'tool_pages.dart';
+import '../data/tab_layout.dart';
+import '../data/app_data.dart' show AppData;
 import 'widgets.dart';
 import 'my_gear_screen.dart';
 
@@ -33,7 +33,7 @@ class CollectionScreen extends StatefulWidget {
 }
 
 class _CollectionScreenState extends State<CollectionScreen> {
-  String tab = 'wishlist';
+  String tab = TabLayout.start('Collection', 'wishlist');
   String q = '';
   final Map<String, BrowserPrefs> _prefs = {};
 
@@ -89,7 +89,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
     final t = collectionJump.value;
     if (t == null) return;
     collectionJump.value = null;
-    if (_tabs.any((x) => x.$1 == t)) setState(() => tab = t);
+    if (_all.any((x) => x.$1 == t)) setState(() => tab = t);
   }
 
   void _setVaultLook(bool v) {
@@ -101,6 +101,33 @@ class _CollectionScreenState extends State<CollectionScreen> {
     prefs.save('collection_$tab');
     setState(() {});
   }
+
+  static const _all = [..._tabs, ...kToolPages];
+  List<(String, String, IconData)> _shown(BuildContext context) => TabLayout.arrange(context, 'Collection', _all, (t) => TabInfo(t.$1, t.$1 == 'extras' ? 'Accessories' : t.$2, t.$3));
+
+  /// Wide screens: the tabs as chips on top.
+  Widget _chips(AppData d, List<(String, String, IconData)> tabs) => Row(children: [
+        Expanded(
+          child: SizedBox(
+            height: 40,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
+              for (final t in tabs)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
+                    showCheckmark: false,
+                    label: Text(t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' || isToolPage(t.$1) ? t.$2.toUpperCase() : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
+                    selected: tab == t.$1,
+                    onSelected: (_) => setState(() => tab = t.$1),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        if (isToolPage(tab)) Padding(padding: const EdgeInsets.only(right: 8), child: OpenAlone(tab)),
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -125,40 +152,24 @@ class _CollectionScreenState extends State<CollectionScreen> {
           query: q, weaponOrder: s.catalog.weapons);
       final reorder = tab == 'priority' && q.isEmpty && prefs.filterCount == 0 && prefs.rotation == RotationFilter.all && prefs.sort == SortBy.standard;
       final bottom = ShellTabs.bottom(context);
+      final tabs = _shown(context);
       ShellTabs.publish('Collection', !bottom ? const [] : [
         TabRowSpec([
-          const TabEntry('mygear', 'My Gear', Icons.checkroom, action: true),
-          for (final t in _tabs)
+          for (final t in tabs)
             TabEntry(t.$1, t.$1 == 'extras' ? 'Accessories' : t.$2, t.$3,
-                count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' ? null : d.ids(t.$1).where((i) => !i.contains(':')).length),
-          const TabEntry('tierlists', 'Tier lists', Icons.leaderboard_outlined, action: true),
-          const TabEntry('bundleprog', 'Bundles', Icons.inventory_2_outlined, action: true),
-          const TabEntry('skinlines', 'Skin lines', Icons.collections_bookmark_outlined, action: true),
-          const TabEntry('loadouts', 'Loadouts', Icons.view_quilt_outlined, action: true),
-          const TabEntry('lists', 'My Lists', Icons.playlist_add_check, action: true),
-          const TabEntry('rate', 'Rate everything', Icons.star_rate_outlined, action: true),
-        ], tab, (id) {
-          if (id == 'mygear') {
-            openMyGear(context);
-          } else if (id == 'lists') {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomListsScreen()));
-          } else if (id == 'rate') {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RateEverythingScreen()));
-          } else if (id == 'skinlines') {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SkinLinesPage()));
-          } else if (id == 'bundleprog') {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnedBundlesPage()));
-          } else if (id == 'tierlists' || id == 'loadouts') {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => id == 'tierlists' ? const TierListsScreen() : const LoadoutsScreen()));
-          } else {
-            setState(() => tab = id);
-          }
-        }),
+                count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' || isToolPage(t.$1) ? null : d.ids(t.$1).where((i) => !i.contains(':')).length),
+        ], tab, (id) => setState(() => tab = id)),
         if (tab == 'extras')
           TabRowSpec([
             for (final k in _extraKinds) TabEntry(k.$1, k.$2, k.$3, count: s.catalog.has(k.$1) ? s.catalog.kind(k.$1).length : null),
           ], extraKind, (id) => setState(() => extraKind = id)),
       ]);
+      // 33.0: these are tabs of their own now, not pages on top.
+      if (isToolPage(tab)) {
+        final page = ToolPage(tab, key: ValueKey(tab));
+        if (bottom) return page;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_chips(d, tabs), Expanded(child: page)]);
+      }
       final tools = Container(
         color: VColors.bg,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -212,42 +223,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
           child: Container(
             color: VColors.bg,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(
-                height: 40,
-                child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ActionChip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.checkroom, size: 16),
-                      label: const Text('MY GEAR'),
-                      onPressed: () => openMyGear(context),
-                    ),
-                  ),
-                  for (final t in _tabs)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? Colors.white : VColors.muted),
-                        showCheckmark: false,
-                        label: Text(t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' ? t.$2 : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
-                        selected: tab == t.$1,
-                        onSelected: (_) => setState(() => tab = t.$1),
-                      ),
-                    ),
-                  for (final tool in [('BUNDLES', Icons.inventory_2_outlined, const OwnedBundlesPage()), ('SKIN LINES', Icons.collections_bookmark_outlined, const SkinLinesPage()), ('TIER LISTS', Icons.leaderboard_outlined, const TierListsScreen()), ('LOADOUTS', Icons.view_quilt_outlined, const LoadoutsScreen()), ('MY LISTS', Icons.playlist_add_check, const CustomListsScreen()), ('RATE EVERYTHING', Icons.star_rate_outlined, const RateEverythingScreen())])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ActionChip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: Icon(tool.$2, size: 16),
-                        label: Text(tool.$1),
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => tool.$3)),
-                      ),
-                    ),
-                ]),
-              ),
+              _chips(d, tabs),
               if (tab == 'extras')
                 SizedBox(
                   height: 38,
@@ -481,7 +457,7 @@ class _PriorityListState extends State<_PriorityList> {
       },
       // The dragged row is drawn in an overlay: give it a Material, or hovering it
       // with a mouse throws (and the drop never lands).
-      proxyDecorator: (child, i, anim) => Material(color: Colors.transparent, elevation: 6, shadowColor: Colors.black, child: child),
+      proxyDecorator: (child, i, anim) => Material(color: Colors.transparent, elevation: 6, shadowColor: VColors.black, child: child),
       itemBuilder: (c, i) {
         final it = s.catalog.item(ids[i]);
         final on = picked.contains(ids[i]);
