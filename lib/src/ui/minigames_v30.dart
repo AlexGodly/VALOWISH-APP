@@ -151,6 +151,23 @@ class Shake extends StatelessWidget {
         );
 }
 
+// ---------------------------------------------------------------- kill banner
+
+/// VALORANT's kill banner for the [kill]th kill in a row (1 to 5 bars).
+class KillBanner extends StatelessWidget {
+  const KillBanner({super.key, required this.kill, this.size = 140});
+  final int kill;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        'assets/images/valorant/kill_banner_${kill.clamp(1, 5)}.png',
+        width: size,
+        height: size * 400 / 312,
+        filterQuality: FilterQuality.high,
+        gaplessPlayback: true,
+      );
+}
+
 // ---------------------------------------------------------------- headshot marker
 
 /// The headshot marker where a target was hit in the head: VALORANT's own

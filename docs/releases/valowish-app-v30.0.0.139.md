@@ -15,14 +15,16 @@
 
 ## Spike Timer
 - A drawn spike whose lights and glow flash with every beep, and the beeps speed up like the real spike.
-- Plant, beep, defuse and explosion sounds. If you're far too late, the spike goes off.
+- VALORANT's plant, beep, defuse and explosion sounds. If you're far too late, the spike goes off.
 - "Perfect defuse", "Defused", "Close call" or "Detonated" after each try, and your tries as tiles.
 
 ## Shooting Range
 - Every target is a random agent's face on a plate that turns in 3D.
-- Hit the face for a headshot: the headshot icon pops where you hit, with the headshot sound.
-- Kill sounds for your 1st to 5th kill in a row, and an ACE with its sound on 5 in a row (a miss resets the streak).
+- Every target is an agent's face from VALORANT (the same pictures as the agents list).
+- Hit the face for a headshot: a marker pops where you hit.
+- VALORANT's kill sounds for your 1st to 5th kill in a row, and VALORANT's kill banner with one bar per kill (1 to 5 bars).
+- An ACE with VALORANT's ace sound on 5 in a row (a miss resets the streak).
 - A range floor, streak, headshot and accuracy in the header.
 
 ## VALORANT sounds
-- The spike, headshot, kill 1 to 5 and ace sounds, and the headshot icon, use VALORANT's own files once they're added to the app. Until then the app's own sounds and a drawn headshot icon are used.
+- VALORANT's spike plant, beep, defuse and explosion sounds, kill 1 to 5 sounds, ace sound and kill banner are in the app.

@@ -732,7 +732,7 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
   final sw = Stopwatch();
   final List<_Target> targets = [];
   final List<_Hit> marks = [];
-  int hits = 0, shots = 0, heads = 0, nextSpawn = 0, streak = 0, best = 0, aceAt = -10000;
+  int hits = 0, shots = 0, heads = 0, nextSpawn = 0, streak = 0, best = 0, aceAt = -10000, bannerAt = -10000, bannerKill = 1;
   bool running = false, over = false;
   List<String> faces = const [];
 
@@ -754,12 +754,16 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
     for (final f in faces.take(12)) {
       precacheImage(NetworkImage(f), context).catchError((_) {});
     }
+    for (var k = 1; k <= 5; k++) {
+      precacheImage(AssetImage('assets/images/valorant/kill_banner_$k.png'), context).catchError((_) {});
+    }
     setState(() {
       targets.clear();
       marks.clear();
       hits = shots = heads = streak = best = 0;
       nextSpawn = 0;
       aceAt = -10000;
+      bannerAt = -10000;
       running = true;
       over = false;
     });
@@ -815,9 +819,12 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
         if (head) heads++;
         targets.remove(x);
         marks.add(_Hit(p, t, head));
-        // Headshot sound, then the kill sound for this kill in the streak.
-        if (head) ValSfx.play('headshot', volume: 0.7, fallback: () => sfxPlay('hit_3', volume: 0.6));
+        // The kill sound for this kill in the streak (VALORANT's, with its
+        // headshot ring), and its kill banner.
         final k = ((streak - 1) % 5) + 1;
+        if (head && ValSfx.has('headshot')) ValSfx.play('headshot', volume: 0.7);
+        bannerAt = t;
+        bannerKill = k;
         ValSfx.play('kill_$k', volume: 0.75, fallback: () => sfxPlay(head ? 'reveal_burst_${(k - 1).clamp(0, 5)}' : 'hit_1', volume: 0.5));
         if (k == 5) {
           aceAt = t;
@@ -923,6 +930,24 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
                             child: IgnorePointer(child: Opacity(opacity: 1 - a, child: HeadshotMarker(size: sz, head: m.head))),
                           );
                         }),
+                      // VALORANT's kill banner, with a bar for each kill in the streak.
+                      if (t - bannerAt < 1100)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 8,
+                          child: IgnorePointer(
+                            child: Center(
+                              child: Opacity(
+                                opacity: (1 - ((t - bannerAt - 700) / 400).clamp(0.0, 1.0)),
+                                child: Transform.scale(
+                                  scale: 0.7 + Curves.easeOutBack.transform(((t - bannerAt) / 220).clamp(0.0, 1.0)) * 0.3,
+                                  child: KillBanner(kill: bannerKill, size: math.min(150.0, size.shortestSide * 0.38)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (t - aceAt < 1400)
                         Positioned.fill(
                           child: IgnorePointer(
