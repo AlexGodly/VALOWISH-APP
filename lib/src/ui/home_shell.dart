@@ -41,7 +41,7 @@ import 'social_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
-import 'minigames_screen.dart' show MinigamesScreen;
+import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'ui_sfx.dart';
@@ -226,6 +226,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     StorePrefs.instance.addListener(_syncWatch);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
+    // 31.0: a website link with ?play=<game> (spike, range, daily…) opens that minigame.
+    if (kIsWeb) {
+      final g = Uri.base.queryParameters['play'];
+      final def = g == null ? null : kMiniGames.where((d) => d.id == g).firstOrNull;
+      if (def != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def)));
+        });
+      }
+    }
     shellGo.addListener(_shellGo);
     _usage = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!mounted || !_fg || !minigamesOn()) return;
