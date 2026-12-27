@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -431,9 +432,25 @@ class AppData extends ChangeNotifier {
       lastLocalEdit = DateTime.now().toUtc().toIso8601String();
       _prefs?.setString(editClockKey, lastLocalEdit);
     }
-    _persist();
+    // 28.5.1: one write for a burst of changes (a purchase saves several times
+    // in a row), so the whole save isn't encoded again and again on the UI thread.
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 250), () {
+      _persistTimer = null;
+      _persist();
+    });
     notifyListeners();
     if (edit) onLocalChange?.call();
+  }
+
+  Timer? _persistTimer;
+
+  /// Writes a pending save now (when the app goes to the background).
+  void flushSave() {
+    if (_persistTimer == null) return;
+    _persistTimer!.cancel();
+    _persistTimer = null;
+    _persist();
   }
 
   void _history(String label, String type, String itemId) {

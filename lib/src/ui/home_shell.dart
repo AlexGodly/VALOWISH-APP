@@ -94,6 +94,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _fg = state == AppLifecycleState.resumed;
+    // 28.5.1: a save waiting to be written is written before the app sleeps.
+    if (!_fg && mounted) AppScope.of(context).data.flushSave();
     // 9.0: the open chat never notifies while you're looking at it.
     ChatWatch.instance.appVisible = _fg;
     BackgroundService.screen(visible: _fg, account: ChatWatch.instance.openAccount, friend: ChatWatch.instance.openFriend);
