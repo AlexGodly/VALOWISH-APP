@@ -12,6 +12,7 @@ import '../data/multiplayer.dart' show mpRng;
 import 'minigames_screen.dart' show MiniQ, MiniOpt, showRunResult, gamePad, confirmLeaveRun;
 import 'net_image.dart';
 import 'pack_rip.dart' show sfxPlay;
+import 'minigames_v30.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -149,7 +150,7 @@ MiniQ? qSkinZoom(AppScope s, math.Random r) {
         height: 170,
         width: double.infinity,
         color: Colors.black26,
-        child: FittedBox(fit: BoxFit.cover, alignment: Alignment(ax, ay), clipBehavior: Clip.hardEdge, child: SizedBox(width: 1500, height: 520, child: webImage(it.icon, fit: BoxFit.contain))),
+        child: FittedBox(fit: BoxFit.cover, alignment: Alignment(ax, ay), clipBehavior: Clip.hardEdge, child: SizedBox(width: 1500, height: 520, child: webImage([for (final c in it.chromas.take(1)) c.render, it.icon].firstWhere((u) => u.isNotEmpty), fallbacks: [it.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2048))),
       ),
     ),
     options: opts,
@@ -490,7 +491,7 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
   int target = 0, attempt = 0, score = 0;
   final List<int> diffs = [];
   bool running = false, over = false;
-  int lastBeep = 0;
+  int lastBeep = 0, flash = 0;
 
   @override
   void initState() {
@@ -513,8 +514,10 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
         ..reset()
         ..start();
       lastBeep = 0;
+      flash = 0;
       ticker.start();
-      sfxPlay('chip', volume: 0.5);
+      ValSfx.play('spike_plant', volume: 0.7, fallback: () => sfxPlay('chip', volume: 0.5));
+      HapticFeedback.mediumImpact();
       setState(() => running = true);
       return;
     }
@@ -522,7 +525,15 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
     ticker.stop();
     final d = (sw.elapsedMilliseconds - target).abs();
     final pts = math.max(0, 100 - d ~/ 10);
-    sfxPlay(d < 50 ? 'hit_4' : d < 200 ? 'hit_2' : 'spin_land');
+    // 30.0: defused, or it went off if you were far too late.
+    final late = sw.elapsedMilliseconds - target;
+    if (late > 600) {
+      ValSfx.play('spike_explode', volume: 0.8, fallback: () => sfxPlay('lose', volume: 0.6));
+      HapticFeedback.heavyImpact();
+    } else {
+      ValSfx.play('spike_defuse', volume: 0.75, fallback: () => sfxPlay(d < 50 ? 'hit_4' : d < 200 ? 'hit_2' : 'spin_land'));
+      HapticFeedback.lightImpact();
+    }
     setState(() {
       running = false;
       diffs.add(sw.elapsedMilliseconds - target);
@@ -554,12 +565,16 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
     // The clock hides after a second: count the rest in your head.
     final hidden = running && ms > 1000;
     if (running) {
-      final gap = (600 - ms ~/ 20).clamp(120, 600);
+      // Beeps speed up like the real spike.
+      final gap = (900 - ms ~/ 9).clamp(140, 900);
       if (ms - lastBeep >= gap) {
         lastBeep = ms;
-        sfxPlay('spin_tick', volume: 0.35);
+        flash = ms;
+        ValSfx.play('spike_beep', volume: 0.5, fallback: () => sfxPlay('spin_tick', volume: 0.35));
       }
     }
+    final glow = running ? (1 - ((ms - flash) / 220).clamp(0.0, 1.0)) : 0.0;
+    final last = diffs.isEmpty ? null : diffs.last;
     return PopScope(
       canPop: over || attempt == 0,
       onPopInvokedWithResult: (did, _) async {
@@ -571,44 +586,121 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
       child: Scaffold(
         appBar: AppBar(title: const Text('SPIKE TIMER')),
         body: ListView(padding: gamePad(context), children: [
-          Row(children: [Badge2('TRY ${math.min(attempt + 1, tries)} / $tries', VColors.red), const Spacer(), Text('$score pts', style: VText.d(20, weight: FontWeight.w900, color: VColors.gold))]),
-          const SizedBox(height: 20),
-          Center(child: Text('STOP AT', style: VText.m(11))),
-          Center(child: Text('${(target / 1000).toStringAsFixed(3)} s', style: VText.d(44, weight: FontWeight.w900, color: VColors.red))),
+          GameTopBar(section: 'Weapons', color: VColors.red, progress: attempt / tries, chips: [
+            hudChip(Icons.flare, 'TRY ${math.min(attempt + 1, tries)} / $tries', VColors.red),
+            hudChip(Icons.stars, '$score PTS', VColors.gold),
+          ]),
           const SizedBox(height: 18),
+          Center(child: Text('DEFUSE AT', style: VText.m(11))),
+          Center(child: Text('${(target / 1000).toStringAsFixed(3)} s', style: VText.d(46, weight: FontWeight.w900, color: VColors.red))),
+          const SizedBox(height: 12),
           Center(
             child: GestureDetector(
               onTap: _press,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                width: 230,
-                height: 230,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: running ? [const Color(0xFFFF6B78), VColors.red, const Color(0xFF5A0A12)] : [VColors.panel2, VColors.panel]),
-                  border: Border.all(color: running ? VColors.red : VColors.lineHi, width: 3),
-                  boxShadow: running ? [BoxShadow(color: VColors.red.withValues(alpha: 0.5 + 0.3 * math.sin(ms / 80)), blurRadius: 40)] : null,
-                ),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.flare, size: 54, color: running ? Colors.white : VColors.muted),
-                  const SizedBox(height: 6),
-                  Text(hidden ? '?.???' : (ms / 1000).toStringAsFixed(3), style: VText.d(34, weight: FontWeight.w900)),
-                  Text(running ? 'TAP TO DEFUSE' : (over ? 'DONE' : 'TAP TO PLANT'), style: VText.m(10)),
+              child: SizedBox(
+                width: 240,
+                height: 280,
+                child: Stack(alignment: Alignment.center, children: [
+                  // The glow pulses with every beep.
+                  Container(
+                    width: 220,
+                    height: 220,
+                    decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: VColors.red.withValues(alpha: running ? 0.25 + 0.5 * glow : 0.08), blurRadius: 30 + 30 * glow, spreadRadius: 4 * glow)]),
+                  ),
+                  RepaintBoundary(child: CustomPaint(size: const Size(150, 230), painter: _SpikePainter(running ? glow : 0, running))),
+                  Positioned(
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.65), shape: cutShape(cut: 6, side: BorderSide(color: running ? VColors.red : VColors.line))),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(hidden ? '?.???' : (ms / 1000).toStringAsFixed(3), style: VText.d(28, weight: FontWeight.w900)),
+                        Text(running ? 'TAP TO DEFUSE' : (over ? 'DONE' : 'TAP TO PLANT'), style: VText.m(9, color: running ? VColors.red : VColors.muted)),
+                      ]),
+                    ),
+                  ),
                 ]),
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          const Center(child: Muted('The clock hides after 1 second. Stop as close to the target as you can: 100 points for a perfect stop, 1 less for every 10 ms off.', size: 11)),
+          const SizedBox(height: 10),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: last == null || running
+                ? const SizedBox(height: 26)
+                : Text(
+                    key: ValueKey(diffs.length),
+                    last > 600 ? 'DETONATED' : last.abs() < 50 ? 'PERFECT DEFUSE' : last.abs() < 200 ? 'DEFUSED' : 'CLOSE CALL',
+                    textAlign: TextAlign.center,
+                    style: VText.d(22, weight: FontWeight.w900, color: last > 600 ? VColors.red : last.abs() < 50 ? VColors.green : last.abs() < 200 ? VColors.amber : VColors.text),
+                  ),
+          ),
+          const SizedBox(height: 8),
+          const Center(child: Muted('Plant, then count: the clock hides after 1 second. 100 points for a perfect defuse, 1 less for every 10 ms off. Too late and it goes off.', size: 11)),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-            for (final d in diffs)
-              Badge2('${d >= 0 ? '+' : ''}$d ms', d.abs() < 50 ? VColors.green : d.abs() < 200 ? VColors.amber : VColors.red),
+            for (final (k, d) in diffs.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.3), shape: cutShape(cut: 6, side: BorderSide(color: d.abs() < 50 ? VColors.green : d.abs() < 200 ? VColors.amber : VColors.red))),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('TRY ${k + 1}', style: VText.m(7)),
+                  Text('${d >= 0 ? '+' : ''}$d ms', style: VText.b(13, weight: FontWeight.w900, color: d.abs() < 50 ? VColors.green : d.abs() < 200 ? VColors.amber : VColors.red)),
+                ]),
+              ),
           ]),
         ]),
       ),
     );
   }
+}
+
+/// The spike: a six-sided core on a base, its lights flashing with the beeps.
+class _SpikePainter extends CustomPainter {
+  _SpikePainter(this.glow, this.armed);
+  final double glow;
+  final bool armed;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final cx = w / 2;
+    final body = Paint()..shader = const LinearGradient(colors: [Color(0xFF2B3038), Color(0xFF59616D), Color(0xFF2B3038)]).createShader(Offset.zero & size);
+    final dark = Paint()..color = const Color(0xFF14171C);
+    // Base.
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, h * 0.88), width: w * 0.95, height: h * 0.12), const Radius.circular(8)), dark);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, h * 0.84), width: w * 0.82, height: h * 0.1), const Radius.circular(6)), body);
+    // Core: a tall hexagon.
+    final top = h * 0.06, bottom = h * 0.8, half = w * 0.3;
+    final core = Path()
+      ..moveTo(cx, top)
+      ..lineTo(cx + half, top + h * 0.1)
+      ..lineTo(cx + half, bottom - h * 0.06)
+      ..lineTo(cx, bottom)
+      ..lineTo(cx - half, bottom - h * 0.06)
+      ..lineTo(cx - half, top + h * 0.1)
+      ..close();
+    canvas.drawPath(core, body);
+    canvas.drawPath(core, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Colors.black.withValues(alpha: 0.5));
+    // The lights.
+    final on = armed ? (0.35 + 0.65 * glow) : 0.15;
+    final light = Paint()
+      ..color = Color.lerp(const Color(0xFF5A0A12), const Color(0xFFFF4655), on)!
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    if (armed) canvas.drawPath(core, Paint()..color = const Color(0xFFFF4655).withValues(alpha: 0.12 * glow));
+    canvas.drawLine(Offset(cx, top + h * 0.08), Offset(cx, bottom - h * 0.05), light);
+    for (final f in [0.32, 0.5, 0.68]) {
+      final y = top + (bottom - top) * f;
+      canvas.drawLine(Offset(cx - half * 0.65, y), Offset(cx + half * 0.65, y), light..strokeWidth = 3);
+    }
+    canvas.drawCircle(Offset(cx, top + h * 0.12), 6, Paint()..color = light.color);
+  }
+
+  @override
+  bool shouldRepaint(_SpikePainter o) => o.glow != glow || o.armed != armed;
 }
 
 // ---------------------------------------------------------------- Shooting Range
@@ -620,19 +712,35 @@ class ShootingRange extends StatefulWidget {
 }
 
 class _Target {
-  _Target(this.x, this.y, this.born);
-  final double x, y;
+  _Target(this.x, this.y, this.born, this.face, this.spin);
+  final double x, y, spin;
   final int born;
+  final String face;
+}
+
+class _Hit {
+  _Hit(this.p, this.at, this.head);
+  final Offset p;
+  final int at;
+  final bool head;
 }
 
 class _ShootingRangeState extends State<ShootingRange> with SingleTickerProviderStateMixin {
-  static const seconds = 30, life = 1400;
+  static const seconds = 30, life = 1500;
   final r = mpRng();
   late final Ticker ticker = createTicker(_tick);
   final sw = Stopwatch();
   final List<_Target> targets = [];
-  int hits = 0, shots = 0, heads = 0, nextSpawn = 0;
+  final List<_Hit> marks = [];
+  int hits = 0, shots = 0, heads = 0, nextSpawn = 0, streak = 0, best = 0, aceAt = -10000;
   bool running = false, over = false;
+  List<String> faces = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    DiscoverData.instance.ensureAgents();
+  }
 
   @override
   void dispose() {
@@ -641,10 +749,17 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
   }
 
   void _start() {
+    // 30.0: every target is a random agent's face.
+    faces = [for (final a in DiscoverData.instance.agents) if (a.icon.isNotEmpty) a.icon];
+    for (final f in faces.take(12)) {
+      precacheImage(NetworkImage(f), context).catchError((_) {});
+    }
     setState(() {
       targets.clear();
-      hits = shots = heads = 0;
+      marks.clear();
+      hits = shots = heads = streak = best = 0;
       nextSpawn = 0;
+      aceAt = -10000;
       running = true;
       over = false;
     });
@@ -669,33 +784,53 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
       return;
     }
     targets.removeWhere((x) => t - x.born > life);
+    marks.removeWhere((m) => t - m.at > 700);
     if (t >= nextSpawn) {
-      targets.add(_Target(0.08 + r.nextDouble() * 0.84, 0.08 + r.nextDouble() * 0.84, t));
+      targets.add(_Target(0.1 + r.nextDouble() * 0.8, 0.12 + r.nextDouble() * 0.76, t, faces.isEmpty ? '' : faces[r.nextInt(faces.length)], r.nextBool() ? 1 : -1));
       // Targets come faster as the clock runs down.
       nextSpawn = t + math.max(330, 750 - t ~/ 60);
     }
     setState(() {});
   }
 
+  double _scale(_Target x, int t) {
+    final age = (t - x.born) / life;
+    return age < 0.2 ? Curves.easeOutBack.transform(age / 0.2) : 1 - (age - 0.2) / 0.8 * 0.5;
+  }
+
   void _shoot(Offset p, Size size) {
     if (!running) return;
     shots++;
     final t = sw.elapsedMilliseconds;
-    final rad = size.shortestSide * 0.07;
-    for (final x in targets.toList()) {
-      final age = (t - x.born) / life;
-      final scale = age < 0.25 ? age / 0.25 : 1 - (age - 0.25) / 0.75 * 0.5;
+    final rad = size.shortestSide * 0.085;
+    for (final x in targets.reversed.toList()) {
+      final scale = _scale(x, t);
       final c = Offset(x.x * size.width, x.y * size.height);
       final d = (p - c).distance;
       if (d <= rad * scale) {
+        final head = d <= rad * scale * 0.45;
         hits++;
-        if (d <= rad * scale * 0.35) heads++;
+        streak++;
+        best = math.max(best, streak);
+        if (head) heads++;
         targets.remove(x);
-        sfxPlay(d <= rad * scale * 0.35 ? 'hit_3' : 'hit_1', volume: 0.6);
+        marks.add(_Hit(p, t, head));
+        // Headshot sound, then the kill sound for this kill in the streak.
+        if (head) ValSfx.play('headshot', volume: 0.7, fallback: () => sfxPlay('hit_3', volume: 0.6));
+        final k = ((streak - 1) % 5) + 1;
+        ValSfx.play('kill_$k', volume: 0.75, fallback: () => sfxPlay(head ? 'reveal_burst_${(k - 1).clamp(0, 5)}' : 'hit_1', volume: 0.5));
+        if (k == 5) {
+          aceAt = t;
+          ValSfx.play('ace', volume: 0.9, fallback: () => sfxPlay('reveal_burst_5', volume: 0.7));
+          HapticFeedback.heavyImpact();
+        } else {
+          HapticFeedback.lightImpact();
+        }
         setState(() {});
         return;
       }
     }
+    streak = 0;
     setState(() {});
   }
 
@@ -717,57 +852,104 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
         body: Padding(
           padding: gamePad(context, bottom: 16),
           child: Column(children: [
-            Row(children: [
-              Badge2('$left s', left <= 5 ? VColors.red : VColors.amber),
-              const SizedBox(width: 8),
-              Badge2('$hits HITS', VColors.green),
-              const SizedBox(width: 8),
-              Badge2('$heads CENTER', VColors.gold),
-              const Spacer(),
-              Text(shots == 0 ? '—' : '${hits * 100 ~/ shots}% acc', style: VText.b(13, weight: FontWeight.w800)),
+            GameTopBar(section: 'Weapons', color: VColors.amber, progress: running ? 1 - t / (seconds * 1000) : null, chips: [
+              hudChip(Icons.timer_outlined, '$left s', left <= 5 ? VColors.red : VColors.amber, pulse: running && left <= 5),
+              hudChip(Icons.gps_fixed, '$hits KILLS', VColors.green),
+              hudChip(Icons.face_retouching_natural, '$heads HEADSHOTS', VColors.red),
+              hudChip(Icons.percent, shots == 0 ? '—' : '${hits * 100 ~/ shots}%', VColors.violet),
+              if (streak >= 2) hudChip(Icons.local_fire_department, '$streak STREAK', VColors.gold, pulse: true),
             ]),
             const SizedBox(height: 10),
             Expanded(
               child: LayoutBuilder(builder: (context, b) {
                 final size = Size(b.maxWidth, b.maxHeight);
-                final rad = size.shortestSide * 0.07;
+                final rad = size.shortestSide * 0.085;
+                final dpr = MediaQuery.devicePixelRatioOf(context);
                 return GestureDetector(
                   onTapDown: (d) => _shoot(d.localPosition, size),
                   child: Container(
                     decoration: ShapeDecoration(
                       shape: cutShape(cut: 12, side: const BorderSide(color: VColors.lineHi)),
-                      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1A2230), Color(0xFF0C1016)]),
+                      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1C2533), Color(0xFF10151D), Color(0xFF0A0D12)]),
                     ),
+                    clipBehavior: Clip.antiAlias,
                     child: Stack(children: [
+                      // The range floor lines.
+                      Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _RangePainter())))),
                       for (final x in targets)
                         Builder(builder: (context) {
                           final age = (t - x.born) / life;
-                          final scale = age < 0.25 ? age / 0.25 : 1 - (age - 0.25) / 0.75 * 0.5;
-                          final rr = rad * scale;
+                          final rr = rad * _scale(x, t);
+                          // A plate that turns in 3D as it hangs there.
+                          final turn = math.sin(age * math.pi * 2) * 0.55 * x.spin;
                           return Positioned(
                             left: x.x * size.width - rr,
                             top: x.y * size.height - rr,
                             width: rr * 2,
                             height: rr * 2,
                             child: IgnorePointer(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: const RadialGradient(colors: [Colors.white, Colors.white, VColors.red, VColors.red, Colors.white, Colors.white, VColors.red], stops: [0, 0.18, 0.2, 0.45, 0.47, 0.7, 0.72]),
-                                  boxShadow: [BoxShadow(color: VColors.red.withValues(alpha: 0.5), blurRadius: 12)],
+                              child: Transform(
+                                alignment: Alignment.center,
+                                transform: Matrix4.identity()
+                                  ..setEntry(3, 2, 0.002)
+                                  ..rotateY(turn)
+                                  ..rotateX(math.cos(age * math.pi * 2) * 0.18),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: const RadialGradient(colors: [Color(0xFF2A303A), Color(0xFF151A21)]),
+                                    border: Border.all(color: const Color(0xFFFF4655), width: math.max(2, rr * 0.08)),
+                                    boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 14, offset: Offset(0, 6))],
+                                  ),
+                                  padding: EdgeInsets.all(rr * 0.1),
+                                  child: ClipOval(
+                                    child: x.face.isEmpty
+                                        ? const ColoredBox(color: Color(0xFFFF4655))
+                                        : Image.network(x.face, fit: BoxFit.cover, cacheWidth: (rad * 2 * dpr).round().clamp(64, 512), filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFFF4655))),
+                                  ),
                                 ),
                               ),
                             ),
                           );
                         }),
+                      // Hit markers: the headshot icon on a headshot.
+                      for (final m in marks)
+                        Builder(builder: (context) {
+                          final a = ((t - m.at) / 700).clamp(0.0, 1.0);
+                          final sz = (m.head ? 56.0 : 30.0) * (1 + a * 0.3);
+                          return Positioned(
+                            left: m.p.dx - sz / 2,
+                            top: m.p.dy - sz / 2 - a * 24,
+                            child: IgnorePointer(child: Opacity(opacity: 1 - a, child: HeadshotMarker(size: sz, head: m.head))),
+                          );
+                        }),
+                      if (t - aceAt < 1400)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: Center(
+                              child: Opacity(
+                                opacity: (1 - (t - aceAt) / 1400).clamp(0.0, 1.0),
+                                child: Transform.scale(
+                                  scale: 0.8 + Curves.easeOutBack.transform(((t - aceAt) / 300).clamp(0.0, 1.0)) * 0.4,
+                                  child: Text('ACE', style: VText.d(96, weight: FontWeight.w900, color: const Color(0xFFFFC23D), spacing: 8)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (!running)
                         Center(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18)),
-                            onPressed: _start,
-                            icon: const Icon(Icons.gps_fixed),
-                            label: Text(over ? 'GO AGAIN' : 'START · 30 SECONDS'),
-                          ),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            const HeadshotMarker(size: 64),
+                            const SizedBox(height: 14),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18)),
+                              onPressed: _start,
+                              icon: const Icon(Icons.gps_fixed),
+                              label: Text(over ? 'GO AGAIN' : 'START · 30 SECONDS'),
+                            ),
+                            if (over) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Best streak $best', style: VText.b(13, weight: FontWeight.w800, color: VColors.gold))),
+                          ]),
                         ),
                     ]),
                   ),
@@ -775,12 +957,33 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
               }),
             ),
             const SizedBox(height: 8),
-            const Muted('Hit the targets before they shrink away. Center hits score double; missed shots lower your accuracy.', size: 11),
+            const Muted('Shoot the agents before they shrink away. Hit the face for a headshot (double points). Five kills in a row is an ACE; a miss resets the streak.', size: 11),
           ]),
         ),
       ),
     );
   }
+}
+
+class _RangePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = Colors.white.withValues(alpha: 0.04)
+      ..strokeWidth = 1;
+    final hz = size.height * 0.35;
+    for (var i = 0; i <= 10; i++) {
+      final x = size.width * i / 10;
+      canvas.drawLine(Offset(size.width / 2 + (x - size.width / 2) * 0.25, hz), Offset(x, size.height), p);
+    }
+    for (var i = 1; i <= 6; i++) {
+      final y = hz + (size.height - hz) * math.pow(i / 6, 1.6);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RangePainter o) => false;
 }
 
 // ---------------------------------------------------------------- 23.0: quotes and ranks

@@ -162,6 +162,14 @@ class _SlantClipper extends CustomClipper<Path> {
   bool shouldReclip(_SlantClipper old) => old.slant != slant;
 }
 
+/// 30.0: inside a minigame, skin pictures use their biggest render, sharply scaled.
+class HdArt extends InheritedWidget {
+  const HdArt({super.key, required super.child});
+  static bool on(BuildContext context) => context.getInheritedWidgetOfExactType<HdArt>() != null;
+  @override
+  bool updateShouldNotify(HdArt oldWidget) => false;
+}
+
 class Art extends StatelessWidget {
   const Art(this.item, {super.key, this.height = 90, this.fit = BoxFit.contain});
   final Item item;
@@ -202,6 +210,17 @@ class Art extends StatelessWidget {
       );
     }
     if (item.icon.isEmpty && others.isEmpty) return fallback;
+    // 30.0: in minigames, skins use their biggest render, decoded sharp.
+    if (item.kind == 'skins' && HdArt.on(context)) {
+      final big = [for (final c in item.chromas.take(1)) c.render, item.icon, ...others].where((u) => u.isNotEmpty).toSet().toList();
+      if (big.isNotEmpty) {
+        return SizedBox(
+          height: height,
+          child: webImage(big.first, fallbacks: big.skip(1).toList(), fit: fit, filterQuality: FilterQuality.high, errorBuilder: (_, __, ___) => fallback,
+              cacheHeight: (height * MediaQuery.devicePixelRatioOf(context) * 1.5).round().clamp(64, 1600)),
+        );
+      }
+    }
     // 16.2: the HD copy first for buddies, flex and player cards.
     final hd = item.icon.isEmpty ? null : hdArt(item);
     final main = hd ?? (item.icon.isEmpty ? others.first : item.icon);

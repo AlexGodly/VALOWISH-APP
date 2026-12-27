@@ -18,6 +18,10 @@ import 'gambling.dart' show GamblingHub;
 import 'wheel_reel.dart' show WheelReelScreen;
 import 'minigames_extra.dart';
 import 'minigames_v29.dart';
+import 'minigames_v30.dart';
+import 'pack_rip.dart' show sfxPlay;
+import 'pack_sfx.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'minigames_guess.dart';
 import 'unique_colors.dart';
 import 'multiplayer_screen.dart' show MultiplayerScreen;
@@ -215,8 +219,8 @@ final kMiniGames = <MiniGameDef>[
   const MiniGameDef('kitCheck', 'Kit Check', 'Which ability is theirs? 2 lives', Icons.favorite_border, VColors.green, 'Agents', mode: 'lives', make: qKitCheck),
   MiniGameDef('callout', 'Callout Rush', 'Tap where the callout is', Icons.my_location, VColors.red, 'Maps', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const CalloutRush()))),
   const MiniGameDef('recon', 'Recon', 'A zoomed-in spot: which map?', Icons.zoom_in, VColors.violet, 'Maps', make: qRecon),
-  MiniGameDef('bounty', 'Bounty Hunter', 'Slide to guess the price', Icons.payments_outlined, VColors.gold, 'Skins', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const BountyHunter()))),
-  MiniGameDef('ladder', 'Price Ladder', 'Tap from cheapest to priciest', Icons.stairs_outlined, VColors.amber, 'Skins', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const PriceLadder()))),
+  MiniGameDef('bounty', 'Bounty Hunter', 'Slide to guess the price', Icons.payments_outlined, VColors.gold, 'Skins', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const HdArt(child: BountyHunter())))),
+  MiniGameDef('ladder', 'Price Ladder', 'Tap from cheapest to priciest', Icons.stairs_outlined, VColors.amber, 'Skins', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const HdArt(child: PriceLadder())))),
   const MiniGameDef('higher', 'Higher or Lower', 'Which costs more? Keep the streak', Icons.unfold_more, VColors.green, 'Skins', mode: 'streak', make: qHigherLower),
   const MiniGameDef('bundle', 'Bundle Guess', 'Which collection is it from?', Icons.inventory_2_outlined, VColors.violet, 'Skins', make: qBundleGuess),
   const MiniGameDef('tier', 'Tier Guess', 'Which edition is it?', Icons.diamond_outlined, VColors.red, 'Skins', make: qTierGuess),
@@ -282,15 +286,26 @@ class MinigamesScreen extends StatelessWidget {
       Widget section(String name, String sub, Color c) {
         final games = kMiniGames.where((g) => g.section == name).toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // 30.0: a premium header for each section, with its plays and games.
           Padding(
             padding: const EdgeInsets.only(top: 22, bottom: 10),
             child: Row(children: [
-              Container(width: 4, height: 26, color: c),
-              const SizedBox(width: 8),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: ShapeDecoration(color: c.withValues(alpha: 0.18), shape: cutShape(cut: 8, side: BorderSide(color: c))),
+                child: Icon(switch (name) { 'Agents' => Icons.person, 'Maps' => Icons.map, 'Skins' => Icons.auto_awesome, 'Weapons' => Icons.gps_fixed, _ => Icons.military_tech }, color: c, size: 22),
+              ),
+              const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900)),
                 Text(sub, style: VText.b(12, color: VColors.muted)),
               ])),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.3), shape: StadiumBorder(side: BorderSide(color: c.withValues(alpha: 0.6)))),
+                child: Text('${games.length} GAMES · ${games.fold<num>(0, (n, g) => n + ((st.game(g.id)['plays'] as num?) ?? 0))} PLAYS', style: VText.m(8, color: c)),
+              ),
             ]),
           ),
           SizedBox(
@@ -562,7 +577,10 @@ class _GameTile extends StatelessWidget {
       shape: cutShape(cut: 12, side: BorderSide(color: def.tint.withValues(alpha: 0.6), width: 1.4)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def))),
+        onTap: () {
+          sfxPlay('card_whoosh', volume: 0.35);
+          def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def)));
+        },
         child: Stack(fit: StackFit.expand, children: [
           if (skin != null)
             Positioned(right: -20, top: 14, width: 200, height: 80, child: Opacity(opacity: 0.55, child: Art(skin, height: 80)))
@@ -659,39 +677,100 @@ Future<void> showRunResult(BuildContext context, {required String game, required
   submitScore(game, score);
   final best = (st.game(game)['best'] as num?)?.toInt() ?? score;
   if (!context.mounted) return;
+  // 30.0: a premium result card with its sound.
+  final ratio = total > 0 ? right / total : (r.best ? 1.0 : 0.5);
+  PackSfx.instance.play(r.best ? 'win-huge' : ratio >= 0.8 ? 'win-big' : ratio >= 0.4 ? 'win-small' : 'win-fail', 0.55);
+  final c = r.best ? VColors.gold : ratio >= 0.6 ? VColors.green : VColors.red;
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (c) => AlertDialog(
-      title: Text(r.best ? 'NEW BEST!' : 'RUN OVER'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('$score $unit', style: VText.d(36, weight: FontWeight.w900, color: r.best ? VColors.gold : VColors.text)),
-        if (total > 0) Text('$right of $total right (${(right * 100 / total).round()}%)', style: VText.b(14, color: VColors.muted)),
-        Text('Best: $best', style: VText.b(14, color: VColors.muted)),
-        const SizedBox(height: 10),
-        if (r.cooldown)
-          Text('+${fmt(r.xp)} XP · you already got today\'s WishCoins for this one. Come back tomorrow for a new one.', style: VText.b(12, color: VColors.amber))
-        else
-          Row(children: [
-            Text('+${r.xp} XP  ·  ', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),
-            const WishCoin(size: 18),
-            Text(' +${fmt(r.coins)}', style: VText.b(14, color: VColors.gold, weight: FontWeight.w800)),
-          ]),
-      ]),
-      actions: [
-        TextButton(onPressed: () {
-          Navigator.pop(c);
-          Navigator.pop(context);
-        }, child: const Text('DONE')),
-        if (again != null)
-          FilledButton(onPressed: () {
-            Navigator.pop(c);
-            again();
-          }, child: const Text('PLAY AGAIN')),
-      ],
+    builder: (dc) => Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(20),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.85, end: 1),
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutBack,
+        builder: (context, v, child) => Transform.scale(scale: v, child: child),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Container(
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 18, side: BorderSide(color: c, width: 1.5)),
+              gradient: RadialGradient(center: const Alignment(0, -0.7), radius: 1.3, colors: [Color.alphaBlend(c.withValues(alpha: 0.24), VColors.panel), VColors.panel]),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(title.toUpperCase(), style: VText.m(10, color: c)),
+              const SizedBox(height: 4),
+              Text(r.best ? 'NEW BEST!' : 'RUN OVER', style: VText.d(30, weight: FontWeight.w900, color: r.best ? VColors.gold : Colors.white)),
+              const SizedBox(height: 10),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: score.toDouble()),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => Text('${v.round()}', style: VText.d(64, weight: FontWeight.w900, color: c)),
+              ),
+              Text(unit.toUpperCase(), style: VText.m(10)),
+              const SizedBox(height: 12),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (total > 0) _resultStat('${(right * 100 / total).round()}%', '$right OF $total RIGHT'),
+                _resultStat('$best', 'YOUR BEST'),
+              ]),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.3), shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line))),
+                child: r.cooldown
+                    ? Text('+${fmt(r.xp)} XP · today\'s WishCoins for this game are already collected. Come back tomorrow.', textAlign: TextAlign.center, style: VText.b(12, color: VColors.amber))
+                    : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        const Icon(Icons.trending_up, size: 18, color: VColors.green),
+                        Text(' +${fmt(r.xp)} XP', style: VText.b(15, color: VColors.green, weight: FontWeight.w900)),
+                        const SizedBox(width: 16),
+                        const WishCoin(size: 20),
+                        Text(' +${fmt(r.coins)}', style: VText.b(15, color: VColors.gold, weight: FontWeight.w900)),
+                      ]),
+              ),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                    onPressed: () {
+                      Navigator.pop(dc);
+                      Navigator.pop(context);
+                    },
+                    child: const Text('DONE'),
+                  ),
+                ),
+                if (again != null) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+                      onPressed: () {
+                        Navigator.pop(dc);
+                        again();
+                      },
+                      icon: const Icon(Icons.replay),
+                      label: Text('PLAY AGAIN', style: VText.d(15, weight: FontWeight.w900, color: Colors.black)),
+                    ),
+                  ),
+                ],
+              ]),
+            ]),
+          ),
+        ),
+      ),
     ),
   );
 }
+
+Widget _resultStat(String v, String k) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(children: [Text(v, style: VText.d(22, weight: FontWeight.w900)), Text(k, style: VText.m(8))]),
+    );
 
 // ---------------------------------------------------------------- question game
 
@@ -705,7 +784,7 @@ class QuestionGame extends StatefulWidget {
 class _QuestionGameState extends State<QuestionGame> {
   final r = mpRng();
   MiniQ? q;
-  int round = 0, right = 0, lives = 2, picked = -1, timeLeft = 60;
+  int round = 0, right = 0, lives = 2, picked = -1, timeLeft = 60, combo = 0;
   bool over = false;
   Timer? clock;
   DateTime shownAt = DateTime.now();
@@ -730,6 +809,7 @@ class _QuestionGameState extends State<QuestionGame> {
     setState(() {
       round = 0;
       right = 0;
+      combo = 0;
       lives = 2;
       over = false;
       timeLeft = 60;
@@ -738,6 +818,7 @@ class _QuestionGameState extends State<QuestionGame> {
       clock = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
         setState(() => timeLeft--);
+        if (timeLeft <= 5 && timeLeft > 0) sfxPlay('spin_tick', volume: 0.4);
         if (timeLeft <= 0) _finish();
       });
     }
@@ -760,8 +841,17 @@ class _QuestionGameState extends State<QuestionGame> {
   void _pick(int i) {
     if (picked >= 0 || q == null || over) return;
     final ok = i == q!.answer;
+    // 30.0: chimes that climb with your combo, a thud when wrong.
+    if (ok) {
+      PackSfx.instance.play('chime${(combo + 1).clamp(1, 6)}', 0.5);
+      HapticFeedback.lightImpact();
+    } else {
+      sfxPlay('lose', volume: 0.45);
+      HapticFeedback.mediumImpact();
+    }
     setState(() {
       picked = i;
+      combo = ok ? combo + 1 : 0;
       if (ok) right++;
       round++;
       if (!ok && def.mode == 'lives') lives--;
@@ -800,74 +890,137 @@ class _QuestionGameState extends State<QuestionGame> {
           Navigator.pop(context);
         }
       },
-      child: Scaffold(
-        appBar: AppBar(title: Text(def.title.toUpperCase())),
-        body: cur == null
-            ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 10), Muted('Loading the game data…')]))
-            : ListView(padding: gamePad(context), children: [
-                Row(children: [
-                  Badge2(switch (def.mode) {
-                    'streak' => 'STREAK $right',
-                    'lives' => '${'♥' * lives}${'♡' * (2 - lives)}  ·  $right RIGHT',
-                    'timed' => '0:${timeLeft.toString().padLeft(2, '0')}  ·  $right RIGHT',
-                    _ => 'QUESTION ${math.min(round + 1, rounds)} / $rounds',
-                  }, def.tint),
-                  const Spacer(),
-                  Text('$right right', style: VText.b(13, color: VColors.muted, weight: FontWeight.w700)),
+      child: HdArt(
+        child: Scaffold(
+          appBar: AppBar(title: Text(def.title.toUpperCase())),
+          body: cur == null
+              ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 10), Muted('Loading the game data…')]))
+              : ListView(padding: gamePad(context), children: [
+                  // 30.0: the premium header for every question game.
+                  GameTopBar(
+                    section: def.section,
+                    color: def.tint,
+                    progress: def.mode == 'rounds' ? round / rounds : def.mode == 'timed' ? timeLeft / 60 : null,
+                    chips: [
+                      switch (def.mode) {
+                        'streak' => hudChip(Icons.local_fire_department, 'STREAK $right', VColors.red, pulse: picked >= 0 && picked == cur.answer),
+                        'lives' => hudChip(Icons.favorite, '${'♥' * lives}${'♡' * (2 - lives)}', VColors.red),
+                        'timed' => hudChip(Icons.timer_outlined, '0:${timeLeft.toString().padLeft(2, '0')}', timeLeft <= 10 ? VColors.red : VColors.amber, pulse: timeLeft <= 5),
+                        _ => hudChip(Icons.help_outline, 'Q ${math.min(round + 1, rounds)} / $rounds', def.tint),
+                      },
+                      hudChip(Icons.check_circle_outline, '$right RIGHT', VColors.green),
+                      if (combo >= 2) hudChip(Icons.bolt, '×$combo COMBO', VColors.gold, pulse: true),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    transitionBuilder: (child, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(a), child: child)),
+                    child: Column(key: ValueKey(shownAt), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Container(
+                        decoration: ShapeDecoration(
+                          shape: cutShape(cut: 14, side: BorderSide(color: def.tint.withValues(alpha: 0.55), width: 1.3)),
+                          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.alphaBlend(def.tint.withValues(alpha: 0.16), VColors.panel), VColors.panel]),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                        child: Column(children: [
+                          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(def.icon, size: 18, color: def.tint),
+                            const SizedBox(width: 6),
+                            Flexible(child: Text(cur.title, textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900))),
+                          ]),
+                          const SizedBox(height: 10),
+                          if (cur.pixel.isNotEmpty) _Pixelated(key: ValueKey(shownAt), url: cur.pixel, revealed: picked >= 0) else Center(child: cur.prompt),
+                        ]),
+                      ),
+                      const SizedBox(height: 14),
+                      Shake(
+                        on: picked >= 0 && picked != cur.answer,
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          if (cur.grid && cur.options.length == 2 && cur.options.first.item != null)
+                            Row(children: [for (var i = 0; i < 2; i++) Expanded(child: Padding(padding: EdgeInsets.only(left: i == 1 ? 6 : 0, right: i == 0 ? 6 : 0), child: _optCard(cur, i)))])
+                          else if (cur.grid)
+                            GridView.count(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              crossAxisCount: cur.options.length > 6 ? (w >= 700 ? 8 : 5) : 2,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                              childAspectRatio: cur.options.length > 6 ? 0.8 : (cur.options.first.image.isEmpty ? 3 : 1.4),
+                              children: [for (var i = 0; i < cur.options.length; i++) _optCard(cur, i)],
+                            )
+                          else
+                            for (var i = 0; i < cur.options.length; i++) Padding(padding: const EdgeInsets.only(bottom: 8), child: _optCard(cur, i)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: picked < 0
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            key: ValueKey('fb$shownAt'),
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Column(children: [
+                              Text(picked == cur.answer ? (combo >= 3 ? 'ON FIRE!' : 'RIGHT!') : 'NOT QUITE', style: VText.d(20, weight: FontWeight.w900, color: picked == cur.answer ? VColors.green : VColors.red)),
+                              if (cur.explain.isNotEmpty) Text(cur.explain, textAlign: TextAlign.center, style: VText.b(13, color: picked == cur.answer ? VColors.green : VColors.amber)),
+                            ]),
+                          ),
+                  ),
                 ]),
-                if (def.mode == 'rounds') ...[
-                  const SizedBox(height: 6),
-                  ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: round / rounds, minHeight: 5, backgroundColor: VColors.line, color: def.tint)),
-                ],
-                const SizedBox(height: 14),
-                Text(cur.title, textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),
-                const SizedBox(height: 10),
-                if (cur.pixel.isNotEmpty) _Pixelated(key: ValueKey(shownAt), url: cur.pixel, revealed: picked >= 0) else Center(child: cur.prompt),
-                const SizedBox(height: 14),
-                if (cur.grid && cur.options.length == 2 && cur.options.first.item != null)
-                  Row(children: [for (var i = 0; i < 2; i++) Expanded(child: Padding(padding: EdgeInsets.only(left: i == 1 ? 6 : 0, right: i == 0 ? 6 : 0), child: _optCard(cur, i)))])
-                else if (cur.grid)
-                  GridView.count(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisCount: cur.options.length > 6 ? (w >= 700 ? 8 : 5) : 2,
-                    mainAxisSpacing: 6,
-                    crossAxisSpacing: 6,
-                    childAspectRatio: cur.options.length > 6 ? 0.8 : (cur.options.first.image.isEmpty ? 3 : 1.4),
-                    children: [for (var i = 0; i < cur.options.length; i++) _optCard(cur, i)],
-                  )
-                else
-                  for (var i = 0; i < cur.options.length; i++) Padding(padding: const EdgeInsets.only(bottom: 8), child: _optCard(cur, i)),
-                if (picked >= 0 && cur.explain.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(cur.explain, textAlign: TextAlign.center, style: VText.b(13, color: picked == cur.answer ? VColors.green : VColors.amber)),
-                ],
-              ]),
+        ),
       ),
     );
   }
 
   Widget _optCard(MiniQ cur, int i) {
     final o = cur.options[i];
+    final answered = picked >= 0;
     final isRight = i == cur.answer, isPicked = i == picked;
-    final c = picked < 0 ? VColors.line : isRight ? VColors.green : isPicked ? VColors.red : VColors.line;
+    final c = !answered ? def.tint.withValues(alpha: 0.35) : isRight ? VColors.green : isPicked ? VColors.red : VColors.line;
     final small = cur.options.length > 6;
-    return Material(
-      color: picked >= 0 && isRight ? VColors.green.withValues(alpha: 0.15) : picked >= 0 && isPicked ? VColors.red.withValues(alpha: 0.15) : VColors.panel,
-      shape: cutShape(cut: 8, side: BorderSide(color: c, width: picked >= 0 && (isRight || isPicked) ? 2 : 1)),
-      child: InkWell(
-        onTap: () => _pick(i),
-        child: Padding(
-          padding: EdgeInsets.all(small ? 4 : 12),
-          child: o.item != null
-              ? Column(children: [SizedBox(height: 110, child: Art(o.item!, height: 110)), const SizedBox(height: 6), Text(o.label, textAlign: TextAlign.center, maxLines: 2, style: VText.b(13, weight: FontWeight.w800))])
-              : o.image.isNotEmpty
-                  ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Expanded(child: o.round ? ClipOval(child: AspectRatio(aspectRatio: 1, child: webImage(o.image, fit: BoxFit.cover))) : webImage(o.image, fit: BoxFit.contain)),
-                      const SizedBox(height: 4),
-                      Text(o.label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(small ? 10 : 13, weight: FontWeight.w700)),
+    final mark = answered && (isRight || isPicked) ? isRight : null;
+    return AnimatedScale(
+      duration: const Duration(milliseconds: 180),
+      scale: answered && isRight ? 1.03 : 1,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: answered && !isRight && !isPicked ? 0.45 : 1,
+        child: Material(
+          color: answered && isRight ? VColors.green.withValues(alpha: 0.15) : answered && isPicked ? VColors.red.withValues(alpha: 0.15) : VColors.panel,
+          shape: cutShape(cut: 10, side: BorderSide(color: c, width: answered && (isRight || isPicked) ? 2 : 1.2)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _pick(i),
+            child: Padding(
+              padding: EdgeInsets.all(small ? 4 : 10),
+              child: o.item != null
+                  ? Column(children: [
+                      SizedBox(height: 120, child: Art(o.item!, height: 120)),
+                      const SizedBox(height: 6),
+                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        answerBadge(i, right: mark, color: def.tint),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(o.label, textAlign: TextAlign.center, maxLines: 2, style: VText.b(13, weight: FontWeight.w800))),
+                      ]),
                     ])
-                  : Center(child: Text(o.label, textAlign: TextAlign.center, style: VText.b(15, weight: FontWeight.w700))),
+                  : o.image.isNotEmpty
+                      ? Stack(children: [
+                          Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Expanded(child: o.round ? ClipOval(child: AspectRatio(aspectRatio: 1, child: webImage(o.image, fit: BoxFit.cover, filterQuality: FilterQuality.high))) : webImage(o.image, fit: BoxFit.contain, filterQuality: FilterQuality.high)),
+                            const SizedBox(height: 4),
+                            Text(o.label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(small ? 10 : 13, weight: FontWeight.w700)),
+                          ]),
+                          if (mark != null) Positioned(top: 0, right: 0, child: answerBadge(i, right: mark)),
+                        ])
+                      : Row(children: [
+                          answerBadge(i, right: mark, color: def.tint),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(o.label, style: VText.b(15, weight: FontWeight.w700))),
+                        ]),
+            ),
+          ),
         ),
       ),
     );
