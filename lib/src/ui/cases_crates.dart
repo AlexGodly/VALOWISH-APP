@@ -376,8 +376,9 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
       final r = math.Random();
       pulls = [for (var k = 0; k < n; k++) p.roll(r)];
     } else {
-      if (book.coins < p.price * n) {
-        toast(context, 'You need ${coins(p.price * n - book.coins)} more.');
+      final cost = book.openingCost(p.kind == 'crate' ? 'crate' : 'case', p.price, n);
+      if (book.coins < cost) {
+        toast(context, 'You need ${coins(cost - book.coins)} more.');
         return;
       }
       final got = book.openMonthly(p, n);
@@ -468,7 +469,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
                               onPressed: _again,
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 Text(widget.demo ? 'DEMO AGAIN' : 'OPEN AGAIN  ', style: VText.d(15, color: Colors.black, weight: FontWeight.w900)),
-                                if (!widget.demo) CoinAmount(p.price * n, size: 13, color: Colors.black),
+                                if (!widget.demo) _boxCost(context, p, n, Colors.black),
                               ]),
                             ),
                             OutlinedButton(
@@ -659,8 +660,9 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
       final r = math.Random();
       items = [for (var k = 0; k < n; k++) p.roll(r).first];
     } else {
-      if (book.coins < p.price * n) {
-        toast(context, 'You need ${coins(p.price * n - book.coins)} more.');
+      final cost = book.openingCost(p.kind == 'crate' ? 'crate' : 'case', p.price, n);
+      if (book.coins < cost) {
+        toast(context, 'You need ${coins(cost - book.coins)} more.');
         return;
       }
       final got = book.openMonthly(p, n);
@@ -766,12 +768,12 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
                               FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF3A3F45), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                                 onPressed: () => _again(1),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 1  '), if (!widget.demo) CoinAmount(p.price, size: 12, color: Colors.white)]),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 1  '), if (!widget.demo) _boxCost(context, p, 1, Colors.white)]),
                               ),
                               FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                                 onPressed: () => _again(10),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 10  '), if (!widget.demo) CoinAmount(p.price * 10, size: 12, color: Colors.black)]),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 10  '), if (!widget.demo) _boxCost(context, p, 10, Colors.black)]),
                               ),
                             ]),
                     ),
@@ -1231,4 +1233,12 @@ class _Pointer extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _Pointer old) => old.down != down;
+}
+
+
+/// 27.4: a case or crate opening's cost after keys and Free Tokens.
+Widget _boxCost(BuildContext context, MonthlyPack p, int n, Color color) {
+  final book = CardBook(AppScope.of(context).data);
+  final cost = book.openingCost(p.kind == 'crate' ? 'crate' : 'case', p.price, n);
+  return cost == 0 ? Text('FREE', style: VText.d(14, color: color, weight: FontWeight.w900)) : CoinAmount(cost, size: 13, color: color);
 }

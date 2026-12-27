@@ -24,6 +24,7 @@ import 'market_more.dart';
 import 'minigames_screen.dart' show MinigamesOff;
 import 'reveal_card.dart' show RevealCard;
 import 'pack_rip.dart' show showCard3D;
+import 'purchase_ui.dart';
 import '../data/monthly_packs.dart' show PackRarity;
 import 'theme.dart';
 import 'widgets.dart';
@@ -1645,17 +1646,17 @@ class _LimitedDropState extends State<LimitedDrop> {
       return;
     }
     final p = price(s, it);
-    if (book.coins < p && !book.pirateArmed) {
+    if (!book.canBuyStore(p)) {
       toast(context, 'You need ${coins(p - book.coins)} more.');
       return;
     }
-    final ok = await confirm(context, title: 'BUY FROM THE DROP?', message: '${it.name} for ${book.pirateArmed ? 'free with your Pirate token' : coins(p)}. One per player while stock lasts.', ok: 'BUY');
+    final ok = await confirmPurchase(context, items: [it], price: p, balance: book.coins, where: 'Limited drop', token: book.storeToken(p), note: 'One per player while stock lasts.');
     if (!ok || !mounted) return;
     try {
       await _db.rpc('vw_drop_buy', params: {'d': day, 'card': it.id, 'stock': stock});
       book.buyOther(it.id, p, 'Bought ${it.name} from the limited drop', pirate: true);
       book.markBought(_key, it.id, day);
-      if (mounted) toast(context, 'Got it! ${it.name} is in your collection');
+      if (mounted) await showPurchased(context, [it]);
     } catch (e) {
       if (mounted) toast(context, _err(e));
     }
@@ -1799,15 +1800,15 @@ class VaultTab extends StatelessWidget {
                         onPressed: !p.open
                             ? null
                             : () async {
-                                if (book.coins < price && !book.pirateArmed) {
+                                if (!book.canBuyStore(price)) {
                                   toast(context, 'You need ${coins(price - book.coins)} more.');
                                   return;
                                 }
-                                final ok = await confirm(context, title: 'BUY FROM THE VAULT?', message: book.pirateArmed ? '${it.name} for free: your Pirate token pays for it.' : '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left.', ok: 'BUY');
+                                final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', token: book.storeToken(price));
                                 if (!ok || !context.mounted) return;
                                 if (book.buyOther(id, price, 'Bought ${it.name} from the Vault', pirate: true)) {
                                   book.markBought(key, id, p.id);
-                                  toast(context, 'Added ${it.name} to your collection');
+                                  await showPurchased(context, [it]);
                                 }
                               },
                         child: CoinAmount(price, size: 12, color: p.open ? Colors.black : VColors.muted),
@@ -1852,13 +1853,13 @@ class VaultTab extends StatelessWidget {
                     onPressed: !open
                         ? null
                         : () async {
-                            if (book.coins < price && !book.pirateArmed) {
+                            if (!book.canBuyStore(price)) {
                               toast(context, 'You need ${coins(price - book.coins)} more.');
                               return;
                             }
-                            final ok = await confirm(context, title: 'BUY THE WHOLE BUNDLE?', message: '${b.name}: ${items.length} cards for ${book.pirateArmed ? 'free with your Pirate token' : coins(price)}.', ok: 'BUY');
+                            final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', token: book.storeToken(price));
                             if (!ok || !context.mounted) return;
-                            if (book.buyBundle(s.catalog, b)) toast(context, '${items.length} cards added to your collection');
+                            if (book.buyBundle(s.catalog, b)) await showPurchased(context, items);
                           },
                     child: CoinAmount(price, size: 13, color: Colors.white),
                   ),

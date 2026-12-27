@@ -270,12 +270,18 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
   return out;
 }
 
-/// 19.0: the old packs are Limited packs; 27.1: 5 openings a month each.
+/// 19.0: the old packs are Limited packs; 27.4: 5 openings a month in all,
+/// across every Limited pack.
 const kLimitedOpensPerMonth = 5;
 
 extension MonthlyBook on CardBook {
   int limitedOpened(String packId) => ((rawMap('limitedOpens')[monthKey()] as Map?)?[packId] as num?)?.toInt() ?? 0;
-  int limitedLeft(String packId) => math.max(0, kLimitedOpensPerMonth - limitedOpened(packId));
+
+  /// Limited packs opened this month, all packs together.
+  int get limitedOpenedAll => ((rawMap('limitedOpens')[monthKey()] as Map?) ?? const {}).values.fold<int>(0, (a, v) => a + ((v as num?)?.toInt() ?? 0));
+
+  /// Openings left this month (shared by every Limited pack).
+  int limitedLeft(String packId) => math.max(0, kLimitedOpensPerMonth - limitedOpenedAll);
 
   void countLimited(String packId) {
     final all = Map<String, dynamic>.from(rawMap('limitedOpens'));
@@ -288,7 +294,7 @@ extension MonthlyBook on CardBook {
   /// Opens [n] monthly packs or singles. Returns one list of cards per
   /// opening, or null when there aren't enough WishCoins.
   List<List<String>>? openMonthly(MonthlyPack p, int n) {
-    if (!stats.spend(p.price * n, '${p.single ? 'Single' : 'Pack'}: ${p.name}${n > 1 ? ' ×$n' : ''}')) return null;
+    if (!payOpenings(CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind), p.price, n, '${p.single ? 'Single' : 'Pack'}: ${p.name}${n > 1 ? ' ×$n' : ''}')) return null;
     final r = math.Random();
     final luck = takeLuck();
     final pulls = [for (var k = 0; k < n; k++) p.roll(r, luck: luck)];
@@ -378,8 +384,7 @@ List<MonthlyPack> _spinCollections(AppData d, Catalog c, {String? week}) {
 extension SpinBook on CardBook {
   /// Spins [n] times (5 for the price of 3).
   List<List<String>>? openSpin(MonthlyPack p, int n) {
-    final cost = n == 5 ? p.price * 3 : p.price * n;
-    if (!stats.spend(cost, 'Spin: ${p.name}${n > 1 ? ' ×$n' : ''}')) return null;
+    if (!payOpenings(p.kind == 'jackpot' ? 'jackpot' : 'spin', p.price, n, 'Spin: ${p.name}${n > 1 ? ' ×$n' : ''}', deal: n == 5 ? p.price * 3 : null)) return null;
     final r = math.Random();
     final luck = takeLuck();
     final pulls = [for (var k = 0; k < n; k++) p.roll(r, luck: luck)];
@@ -402,12 +407,14 @@ List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, r
   if (val.length < 200) return const [];
   final out = <MonthlyPack>[];
   final tag = '$wk:me:$who:${singles ? 's' : 'p'}';
-  for (var i = 0; i < 2; i++) {
+  // 27.4: four a week (two VALORANT, two mixed with card games).
+  for (var i = 0; i < 4; i++) {
     var pool = val;
     var game = '';
-    if (i == 1) {
-      final g1 = kPackTcgGames[stableHash('$tag:g1') % kPackTcgGames.length].id;
-      var g2 = kPackTcgGames[stableHash('$tag:g2') % kPackTcgGames.length].id;
+    if (i.isOdd) {
+      final gx = i == 1 ? '' : ':$i';
+      final g1 = kPackTcgGames[stableHash('$tag:g1$gx') % kPackTcgGames.length].id;
+      var g2 = kPackTcgGames[stableHash('$tag:g2$gx') % kPackTcgGames.length].id;
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {

@@ -961,52 +961,118 @@ class CardBook {
 
   // ------------------------------------------------------------ 21.0 tokens
 
-  /// Luck tokens (best of two rolls on every card of one opening) and Pirate
-  /// tokens (one free purchase in the store, Night Market, Vault, bundles or
-  /// the limited drop). Armed tokens are used by the next opening or purchase.
+  /// Tokens (27.4: an armed token stays on until you turn it off or run out):
+  ///   luck     every card of an opening rolls twice, the rarer one kept
+  ///   pirate   a free store purchase, when you have the WishCoins for it
+  ///   rare     Rare Pirate: a free store purchase even without the WishCoins
+  ///   keys     a free case or crate opening each
+  ///   tickets  a free Spin or Jackpot each
+  ///   free     Free Token: a free opening of anything (packs, singles,
+  ///            cases, crates, Spin, Jackpot)
   Map<String, dynamic> get _tok => rawMap('tokens');
-  int get luckTokens => (_tok['luck'] as num?)?.toInt() ?? 0;
-  int get pirateTokens => (_tok['pirate'] as num?)?.toInt() ?? 0;
-  bool get luckArmed => _tok['luckOn'] == true && luckTokens > 0;
-  bool get pirateArmed => _tok['pirateOn'] == true && pirateTokens > 0;
+  int tokenCount(String k) => (_tok[k] as num?)?.toInt() ?? 0;
+  bool tokenArmed(String k) => _tok['${k}On'] == true && tokenCount(k) > 0;
+  void armToken(String k, bool on) => putRaw('tokens', _tok..['${k}On'] = on);
 
-  void addTokens({int luck = 0, int pirate = 0}) {
-    if (luck <= 0 && pirate <= 0) return;
+  int get luckTokens => tokenCount('luck');
+  int get pirateTokens => tokenCount('pirate');
+  int get rareTokens => tokenCount('rare');
+  int get keyTokens => tokenCount('keys');
+  int get ticketTokens => tokenCount('tickets');
+  int get freeTokens => tokenCount('free');
+  bool get luckArmed => tokenArmed('luck');
+  bool get pirateArmed => tokenArmed('pirate');
+  bool get rareArmed => tokenArmed('rare');
+
+  void addTokens({int luck = 0, int pirate = 0, int rare = 0, int keys = 0, int tickets = 0, int free = 0}) {
+    final add = {'luck': luck, 'pirate': pirate, 'rare': rare, 'keys': keys, 'tickets': tickets, 'free': free};
+    if (add.values.every((v) => v <= 0)) return;
     final t = _tok;
-    t['luck'] = luckTokens + luck;
-    t['pirate'] = pirateTokens + pirate;
+    for (final e in add.entries) {
+      if (e.value > 0) t[e.key] = tokenCount(e.key) + e.value;
+    }
     putRaw('tokens', t);
   }
 
-  void armLuck(bool on) => putRaw('tokens', _tok..['luckOn'] = on);
-  void armPirate(bool on) => putRaw('tokens', _tok..['pirateOn'] = on);
+  void armLuck(bool on) => armToken('luck', on);
+  void armPirate(bool on) => armToken('pirate', on);
+
+  bool _take(String k, [int n = 1]) {
+    if (n <= 0) return true;
+    if (!tokenArmed(k) || tokenCount(k) < n) return false;
+    final t = _tok;
+    t[k] = tokenCount(k) - n;
+    putRaw('tokens', t);
+    return true;
+  }
 
   /// Uses an armed Luck token; true when this opening is lucky.
-  bool takeLuck() {
-    if (!luckArmed) return false;
-    final t = _tok;
-    t['luck'] = luckTokens - 1;
-    if (luckTokens - 1 <= 0) t['luckOn'] = false;
-    putRaw('tokens', t);
-    return true;
-  }
+  bool takeLuck() => _take('luck');
 
-  bool takePirate() {
-    if (!pirateArmed) return false;
-    final t = _tok;
-    t['pirate'] = pirateTokens - 1;
-    t['pirateOn'] = false;
-    putRaw('tokens', t);
-    return true;
-  }
+  /// Which token would pay for a store purchase of [price]: 'pirate' (needs
+  /// the WishCoins), 'rare' (doesn't), or '' for none.
+  String storeToken(int price) => pirateArmed && coins >= price
+      ? 'pirate'
+      : rareArmed
+          ? 'rare'
+          : '';
 
-  /// Pays for a store purchase, with an armed Pirate token when there is one.
+  /// Whether you can buy something of [price] in a store now.
+  bool canBuyStore(int price) => coins >= price || rareArmed;
+
+  bool takePirate() => _take('pirate');
+
+  /// Pays for a store purchase, with an armed Pirate or Rare Pirate token.
   bool payStore(int price, String why) {
-    if (takePirate()) {
-      stats.earn(0, '$why (Pirate token)', boost: false);
+    final tk = storeToken(price);
+    if (tk.isNotEmpty && _take(tk)) {
+      stats.earn(0, '$why (${tk == 'rare' ? 'Rare Pirate token' : 'Pirate token'})', boost: false);
       return true;
     }
     return stats.spend(price, why);
+  }
+
+  /// The kind of opening a pack is, for keys, tickets and Free Tokens:
+  /// 'case', 'crate', 'spin', 'jackpot', 'single' or 'pack'.
+  static String openingKind({required bool spin, required bool single, required String kind}) => kind == 'case' || kind == 'crate' || kind == 'jackpot'
+      ? kind
+      : spin
+          ? 'spin'
+          : single
+              ? 'single'
+              : 'pack';
+
+  /// How many of [n] openings your armed tokens pay for.
+  int freeOpenings(String cat, int n) {
+    var a = tokenArmed('free') ? freeTokens : 0;
+    if ((cat == 'case' || cat == 'crate') && tokenArmed('keys')) a += keyTokens;
+    if ((cat == 'spin' || cat == 'jackpot') && tokenArmed('tickets')) a += ticketTokens;
+    return math.min(n, a);
+  }
+
+  /// What [n] openings cost after tokens ([deal] is the bundle price when
+  /// no token is used, like 5 spins for the price of 3).
+  int openingCost(String cat, int unit, int n, {int? deal}) {
+    final f = freeOpenings(cat, n);
+    return f == 0 ? (deal ?? unit * n) : unit * (n - f);
+  }
+
+  /// Pays for [n] openings: keys or tickets first, then Free Tokens, then
+  /// WishCoins. False when you can't afford the rest.
+  bool payOpenings(String cat, int unit, int n, String why, {int? deal}) {
+    final f = freeOpenings(cat, n);
+    final cost = openingCost(cat, unit, n, deal: deal);
+    if (cost > 0 && !stats.spend(cost, why)) return false;
+    var left = f;
+    final special = cat == 'case' || cat == 'crate' ? 'keys' : (cat == 'spin' || cat == 'jackpot' ? 'tickets' : '');
+    if (special.isNotEmpty && tokenArmed(special)) {
+      final k = math.min(left, tokenCount(special));
+      _take(special, k);
+      left -= k;
+    }
+    if (left > 0) _take('free', left);
+    if (f > 0) stats.earn(0, '$why ($f free with tokens)', boost: false);
+    return true;
   }
 
   List<int> get claimedMilestones => [for (final x in asList(raw['milestones'])) (x as num).toInt()];
