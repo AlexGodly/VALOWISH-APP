@@ -55,7 +55,9 @@ class WindowSettings extends StatelessWidget {
 class FullPowerRam extends StatelessWidget {
   const FullPowerRam({super.key});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => _box(context));
+
+  Widget _box(BuildContext context) {
     const usual = [4, 8, 16, 32];
     final ram = perfRam;
     final mb = fullPowerMb(ram);
