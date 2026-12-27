@@ -17,7 +17,6 @@ import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols;
 import 'net_image.dart';
-import 'pack_glow.dart';
 import 'pack_sfx.dart';
 import 'reveal_card.dart' show RevealSfx;
 import 'theme.dart';
@@ -1264,11 +1263,6 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                     ],
                   ]),
                 ),
-                // The burst sits behind the card, so the card stays sharp on top.
-                if (burst) ...[
-                  // 27.3: a live-drawn storm (sharp, round, no box).
-                  Positioned.fill(top: 84, bottom: 100, child: Center(child: StormBurst(key: ValueKey('st$_fxKey'), size: cw * 3.2, color: _c(r.color)))),
-                ],
                 Positioned.fill(top: 84, bottom: 100, child: Center(child: _stageBody(s, pw, cw, it, r))),
                 // Bottom controls.
                 Positioned(
@@ -1469,9 +1463,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         Widget top = showFront ? PackCardFace(item: it, rarity: r, width: cw) : PackCardBack(width: cw);
         if (flipped && _isLast) top = TiltCard(glow: glow, child: top);
         // 27.3: the charge is drawn on the card, so it moves, tilts and flips with it.
-        if (_isLast && charging && !flipped && !showFront) {
-          top = Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [top, CardCharge(width: cw, strength: 1 - flip.value * 1.9)]);
-        }
+        // 28.3: no charge or storm effects (they slowed phones down); the sounds stay.
         // Where the card is: your drag, then the throw.
         final pos = Offset.lerp(drag, _flyFrom + _flyDir * cw * 2.6, sv)!;
         final lean = (pos.dx / cw) * 0.32;
@@ -1784,10 +1776,6 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
           child: SafeArea(
             child: Stack(children: [
               Positioned.fill(child: _Sparkles(color: _c(p.palette.$2))),
-              // 26.0: the burst, behind the cards so they stay sharp.
-              if (burst) ...[
-                Positioned.fill(child: Center(child: StormBurst(key: ValueKey('st$_fxKey'), size: cw * 3.6, color: _c(wr.color)))),
-              ],
               Positioned(
                 left: 60,
                 right: 60,

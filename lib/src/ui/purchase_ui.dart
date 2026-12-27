@@ -9,7 +9,6 @@ import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/catalog.dart' show Item;
 import 'card_shop.dart' show CollectCard, CoinAmount, cardColor;
-import 'pack_glow.dart' show StormBurst;
 import 'pack_sfx.dart';
 import 'theme.dart';
 import 'wheel_reel.dart' show TokenIcon;
@@ -202,7 +201,6 @@ class _PurchasedState extends State<_Purchased> with SingleTickerProviderStateMi
     final shown = items.take(5).toList();
     final w = MediaQuery.sizeOf(context).width;
     final cardW = shown.length == 1 ? math.min(200.0, w * 0.5) : math.min(120.0, (w - 80) / shown.length);
-    final accent = items.length == 1 ? cardColor(items.first) : VColors.gold;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => Navigator.of(context).pop(),
@@ -213,7 +211,6 @@ class _PurchasedState extends State<_Purchased> with SingleTickerProviderStateMi
           builder: (context, _) {
             final t = _c.value;
             return Stack(alignment: Alignment.center, children: [
-              StormBurst(size: math.min(w, 700) * 1.1, color: accent, duration: const Duration(milliseconds: 2600)),
               Column(mainAxisSize: MainAxisSize.min, children: [
                 SizedBox(
                   height: cardW * 1.4 + 20,

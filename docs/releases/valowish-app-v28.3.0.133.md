@@ -7,4 +7,7 @@
 - Paint Roulette: each safe pull clicks and chimes higher; the splat bursts pink paint across the table.
 - Russian Roulette: the cylinder spins with a reel sound; the bang now explodes with a blast and shakes the gun.
 
+## Packs, singles and buying cards
+- Removed the purple storm and the lightning around the last card in packs and singles, and the light burst when you buy cards (Store, Night Market, Vault, bundles, limited drop): they still slowed down and closed the app on some phones. The sounds, the purchase confirmation and the card reveal stay.
+
 This completes v28: all 15 gambling games have the premium look, real animations and sounds.
