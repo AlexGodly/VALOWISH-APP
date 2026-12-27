@@ -232,6 +232,17 @@ class MiniStats {
     _put(m);
   }
 
+  /// 28.5: an admin set the level and WishCoins (from a delivery).
+  void adminSet(int coins, int level) {
+    final m = raw;
+    final diff = coins - this.coins;
+    m['coins'] = coins;
+    m['xp'] = xpFor(level);
+    m['xp100'] = true;
+    _log(m, diff, 'Set by an admin (level $level)');
+    _put(m);
+  }
+
   /// Spends coins; false (and nothing changes) when there aren't enough.
   /// 16.0: spending earns XP too (2 XP per WishCoin, up to 50,000).
   bool spend(int n, String why) {

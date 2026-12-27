@@ -462,6 +462,16 @@ Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = fals
         final n = (x['coins'] as num?)?.toInt() ?? 0;
         final ids = [for (final c in asList(x['cards'])) '$c'];
         final note = '${x['note']}';
+        // 28.5: an admin set your level and WishCoins.
+        if (note.startsWith('@admin:set ')) {
+          final c = int.tryParse(RegExp(r'coins=(\d+)').firstMatch(note)?.group(1) ?? '');
+          final l = int.tryParse(RegExp(r'level=(\d+)').firstMatch(note)?.group(1) ?? '');
+          if (c != null && l != null) {
+            book.stats.adminSet(c, l);
+            if (context.mounted) toast(context, 'An admin set you to level $l with ${coins(c)}');
+          }
+          continue;
+        }
         if (n > 0 && note.startsWith('Sold')) {
           // A card you sold to a player: WishCoins and XP.
           book.stats.earn(n, note, xp: 1500 + n * 2, boost: false);
