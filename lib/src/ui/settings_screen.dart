@@ -54,7 +54,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProviderStateMixin {
-  late final TabController tabs = TabController(length: 5, vsync: this);
+  late final TabController tabs = TabController(length: 7, vsync: this);
   final searchC = TextEditingController();
   bool searching = false;
   String q = '';
@@ -144,7 +144,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           bottom: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
             Tab(icon: Icon(Icons.person_outline, size: 18), text: 'ACCOUNT'),
             Tab(icon: Icon(Icons.storefront_outlined, size: 18), text: 'STORE'),
+            Tab(icon: Icon(Icons.sports_esports_outlined, size: 18), text: 'MINIGAMES'),
             Tab(icon: Icon(Icons.sensors, size: 18), text: 'LIVE'),
+            Tab(icon: Icon(Icons.forum_outlined, size: 18), text: 'SOCIAL'),
             Tab(icon: Icon(Icons.phone_android, size: 18), text: 'APP'),
             Tab(icon: Icon(Icons.info_outline, size: 18), text: 'ABOUT'),
           ]),
@@ -162,7 +164,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                               child: ListTile(
                                 leading: const Icon(Icons.tune, color: VColors.red),
                                 title: Text(e.$3, style: VText.d(16, weight: FontWeight.w900)),
-                                subtitle: Text([const ['ACCOUNT', 'STORE', 'LIVE', 'APP', 'ABOUT'][e.$2], _snippet(e.$4)].where((x) => x.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
+                                subtitle: Text([const ['ACCOUNT', 'STORE', 'MINIGAMES', 'LIVE', 'SOCIAL', 'APP', 'ABOUT'][e.$2], _snippet(e.$4)].where((x) => x.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () => _go(e),
                               ),
@@ -295,6 +297,15 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ],
                   ])),
               ]),
+              // 18.0: only admins see this (one check per session, signed-in users only).
+              ListenableBuilder(
+                listenable: AdminState.instance,
+                builder: (context, _) {
+                  AdminState.instance.check(AppScope.of(context));
+                  if (!AdminState.instance.isAdmin) return const SizedBox.shrink();
+                  return const SettingsSection(id: 'admin', title: 'ADMIN', icon: Icons.admin_panel_settings_outlined, initiallyOpen: true, children: [Panel(child: AdminSettings())]);
+                },
+              ),
               SettingsSection(id: 'backup', title: 'BACKUP', icon: Icons.backup_outlined, initiallyOpen: false, children: [
                   Panel(child: Column(children: [
                     ListTile(
@@ -390,7 +401,6 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ),
                   ])),
               ]),
-              SettingsSection(id: 'minigames', title: 'MINIGAMES', icon: Icons.sports_esports_outlined, initiallyOpen: false, children: const [Panel(child: MinigameSettings())]),
               SettingsSection(id: 'bundles', title: 'BUNDLE EDITING', icon: Icons.inventory_2_outlined, initiallyOpen: false, children: [
                   Live(builder: (context, s) {
                     final d = s.data;
@@ -418,29 +428,6 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         ]),
                     ]));
                   }),
-              ]),
-              // 27.0: every sound, each with its own switch.
-              SettingsSection(id: 'sounds', title: 'SOUNDS', icon: Icons.volume_up_outlined, initiallyOpen: false, children: [
-                ListenableBuilder(
-                  listenable: StorePrefs.instance,
-                  builder: (context, _) => Panel(
-                    child: Column(children: [
-                      for (final k in UiSfx.kinds)
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: StorePrefs.instance.on(k.$1),
-                          onChanged: (v) => StorePrefs.instance.put(k.$1, v),
-                          title: Text(k.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text(k.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
-                        ),
-                      const SizedBox(height: 6),
-                      Row(children: [
-                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, true); } }, icon: const Icon(Icons.volume_up, size: 18), label: const Text('ALL ON')),
-                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, false); } }, icon: const Icon(Icons.volume_off, size: 18), label: const Text('ALL OFF')),
-                      ]),
-                    ]),
-                  ),
-                ),
               ]),
               SettingsSection(id: 'notifications', title: 'NOTIFICATIONS AND STORE ALERTS', icon: Icons.notifications_outlined, initiallyOpen: false, children: [
                   const SocialNotifySettings(),
@@ -515,6 +502,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     },
                   ),
               ]),
+            ]),
+            page([
+              SettingsSection(id: 'minigames', title: 'MINIGAMES', icon: Icons.sports_esports_outlined, initiallyOpen: false, children: const [Panel(child: MinigameSettings())]),
             ]),
             page([
               SettingsSection(id: 'instalock', title: 'INSTALOCKER', icon: Icons.bolt, initiallyOpen: false, children: const [InstalockerSettings()]),
@@ -650,6 +640,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                   ),
               ]),
               if (!kIsWeb) SettingsSection(id: 'discord', title: 'DISCORD STATUS', icon: Icons.discord, initiallyOpen: false, children: const [DiscordSettings()]),
+            ]),
+            page([
               SettingsSection(id: 'social', title: 'FRIENDS & CHAT', icon: Icons.forum_outlined, initiallyOpen: false, children: const [_KeepChats()]),
               SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -677,15 +669,29 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               ]),
             ]),
             page([
-              // 18.0: only admins see this (one check per session, signed-in users only).
-              ListenableBuilder(
-                listenable: AdminState.instance,
-                builder: (context, _) {
-                  AdminState.instance.check(AppScope.of(context));
-                  if (!AdminState.instance.isAdmin) return const SizedBox.shrink();
-                  return const SettingsSection(id: 'admin', title: 'ADMIN', icon: Icons.admin_panel_settings_outlined, initiallyOpen: true, children: [Panel(child: AdminSettings())]);
-                },
-              ),
+              // 27.0: every sound, each with its own switch.
+              SettingsSection(id: 'sounds', title: 'SOUNDS', icon: Icons.volume_up_outlined, initiallyOpen: false, children: [
+                ListenableBuilder(
+                  listenable: StorePrefs.instance,
+                  builder: (context, _) => Panel(
+                    child: Column(children: [
+                      for (final k in UiSfx.kinds)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: StorePrefs.instance.on(k.$1),
+                          onChanged: (v) => StorePrefs.instance.put(k.$1, v),
+                          title: Text(k.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text(k.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
+                        ),
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, true); } }, icon: const Icon(Icons.volume_up, size: 18), label: const Text('ALL ON')),
+                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, false); } }, icon: const Icon(Icons.volume_off, size: 18), label: const Text('ALL OFF')),
+                      ]),
+                    ]),
+                  ),
+                ),
+              ]),
               SettingsSection(id: 'performance', title: 'PERFORMANCE', icon: Icons.speed, initiallyOpen: true, children: [
                 ListenableBuilder(
                   listenable: StorePrefs.instance,
