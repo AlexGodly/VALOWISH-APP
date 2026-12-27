@@ -121,7 +121,7 @@ class CollectionBookState extends State<CollectionBook> with SingleTickerProvide
     super.dispose();
   }
 
-  Future<void> _turnTo(int leaf, {double velocity = 0}) async {
+  Future<void> _turnTo(int leaf) async {
     final to = leaf.clamp(0, leaves);
     if ((to - pos.value).abs() < 0.001) return;
     PackSfx.instance.slide();

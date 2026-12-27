@@ -2054,9 +2054,9 @@ class _CardCollectionState extends State<CardCollection> {
         SizedBox(height: 8, child: _working ? const Center(child: LinearProgressIndicator(minHeight: 2, color: VColors.gold, backgroundColor: Colors.transparent)) : null),
       ]);
       final view = _view;
-      final perPage = cols * math.max(4, (24 / cols).ceil());
-      final pages = math.max(1, (l.length / perPage).ceil());
-      final page = _page.clamp(0, pages - 1);
+      final int perPage = cols * math.max<int>(4, (24 / cols).ceil());
+      final int pages = math.max<int>(1, (l.length / perPage).ceil());
+      final int page = _page.clamp(0, pages - 1);
       final from = view == 'pages' ? page * perPage : 0;
       final shown = view == 'pages' ? math.min(perPage, l.length - from) : l.length;
       final bookTitle = widget.fixedKind == null ? 'My collection' : cardGameName(book, kind);
