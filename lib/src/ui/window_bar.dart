@@ -42,8 +42,9 @@ class WindowFrame extends StatelessWidget {
 class WindowBar extends StatelessWidget {
   const WindowBar({super.key});
   @override
-  Widget build(BuildContext context) {
-    final w = AppWindow.instance;
+  Widget build(BuildContext context) => ListenableBuilder(listenable: AppWindow.instance, builder: (context, _) => _bar(AppWindow.instance));
+
+  Widget _bar(AppWindow w) {
     return Material(
       color: VColors.panel2,
       child: DecoratedBox(
