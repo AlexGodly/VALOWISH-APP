@@ -764,7 +764,34 @@ class _CardViewerState extends State<CardViewer> {
                 final cardH = (box.maxHeight * 0.66).clamp(240.0, 640.0);
                 final cardW = math.min(box.maxWidth - 48, cardH * 0.72);
                 return ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 32), children: [
-                  Center(child: SizedBox(width: cardW, height: cardW / 0.72, child: CollectCard(item: it, count: count, locked: count == 0 && mine, big: true))),
+                  Center(
+                    child: Stack(children: [
+                      SizedBox(
+                        width: cardW,
+                        height: cardW / 0.72,
+                        child: CollectCard(
+                          item: it,
+                          count: count,
+                          locked: count == 0 && mine,
+                          big: true,
+                          // 28.5: tap to see the card full size and zoom in on its text.
+                          onTap: tcg ? () => showCardZoom(context, it) : null,
+                        ),
+                      ),
+                      if (tcg)
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: IgnorePointer(
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
+                              child: const Icon(Icons.zoom_in, size: 18, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
                   const SizedBox(height: 16),
                   Text(it.name, textAlign: TextAlign.center, style: VText.d(26, weight: FontWeight.w900)),
                   const SizedBox(height: 2),
@@ -871,6 +898,85 @@ class _CardViewerState extends State<CardViewer> {
         ),
       );
     });
+  }
+}
+
+/// 28.5: a card game card full screen at its full resolution: pinch or
+/// double-tap to zoom in and read it.
+Future<void> showCardZoom(BuildContext context, Item it) => Navigator.of(context).push(PageRouteBuilder(
+      opaque: false,
+      barrierColor: Colors.black.withValues(alpha: 0.92),
+      pageBuilder: (_, __, ___) => _CardZoom(item: it),
+      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+    ));
+
+class _CardZoom extends StatefulWidget {
+  const _CardZoom({required this.item});
+  final Item item;
+  @override
+  State<_CardZoom> createState() => _CardZoomState();
+}
+
+class _CardZoomState extends State<_CardZoom> with SingleTickerProviderStateMixin {
+  final tc = TransformationController();
+  late final AnimationController anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 220))..addListener(() => tc.value = _tween?.evaluate(anim) ?? tc.value);
+  Matrix4Tween? _tween;
+  TapDownDetails? _tap;
+
+  @override
+  void dispose() {
+    anim.dispose();
+    tc.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    final zoomed = tc.value.getMaxScaleOnAxis() > 1.05;
+    final p = _tap?.localPosition ?? Offset.zero;
+    final end = zoomed ? Matrix4.identity() : (Matrix4.diagonal3Values(2.5, 2.5, 1)..setTranslationRaw(-p.dx * 1.5, -p.dy * 1.5, 0));
+    _tween = Matrix4Tween(begin: tc.value, end: end);
+    anim.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final it = widget.item;
+    final url = it.icon.isNotEmpty ? it.icon : it.small;
+    final shown = kIsWeb && url.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(url)}' : url;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onDoubleTapDown: (d) => _tap = d,
+            onDoubleTap: _toggle,
+            child: InteractiveViewer(
+              transformationController: tc,
+              minScale: 1,
+              maxScale: 6,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  // Decoded at full size here (no smaller copy), so text stays sharp when zoomed.
+                  child: webImage(shown, fallbacks: [if (it.small.isNotEmpty && it.small != url) it.small], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2400),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 8,
+          right: 8,
+          child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: Colors.black54), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white)),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: MediaQuery.paddingOf(context).bottom + 14,
+          child: IgnorePointer(child: Text('Pinch or double-tap to zoom', textAlign: TextAlign.center, style: VText.m(10, color: Colors.white70))),
+        ),
+      ]),
+    );
   }
 }
 

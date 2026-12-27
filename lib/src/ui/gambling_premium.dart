@@ -250,16 +250,15 @@ class _DiePainter extends CustomPainter {
   ];
   static const _pips = {
     1: [(0.0, 0.0)],
-    2: [(-0.5, -0.5), (0.5, 0.5)],
-    3: [(-0.5, -0.5), (0.0, 0.0), (0.5, 0.5)],
-    4: [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)],
-    5: [(-0.5, -0.5), (0.5, -0.5), (0.0, 0.0), (-0.5, 0.5), (0.5, 0.5)],
-    6: [(-0.5, -0.55), (0.5, -0.55), (-0.5, 0.0), (0.5, 0.0), (-0.5, 0.55), (0.5, 0.55)],
+    2: [(-0.48, -0.48), (0.48, 0.48)],
+    3: [(-0.48, -0.48), (0.0, 0.0), (0.48, 0.48)],
+    4: [(-0.48, -0.48), (0.48, -0.48), (-0.48, 0.48), (0.48, 0.48)],
+    5: [(-0.48, -0.48), (0.48, -0.48), (0.0, 0.0), (-0.48, 0.48), (0.48, 0.48)],
+    6: [(-0.48, -0.52), (0.48, -0.52), (-0.48, 0.0), (0.48, 0.0), (-0.48, 0.52), (0.48, 0.52)],
   };
 
   List<double> _rot(List<double> v) {
     var x = v[0], y = v[1], z = v[2];
-    // X, then Y, then Z.
     var c = math.cos(rx), sn = math.sin(rx);
     final y1 = y * c - z * sn, z1 = y * sn + z * c;
     y = y1;
@@ -280,37 +279,76 @@ class _DiePainter extends CustomPainter {
     final c = size.center(Offset.zero);
     final h = s / 2;
     Offset proj(List<double> p) {
-      final k = 1 / (1 - p[2] / (s * 5));
+      final k = 1 / (1 - p[2] / (s * 6));
       return c + Offset(p[0] * k, p[1] * k);
     }
 
-    final faces = <(double, Path, int, List<double>, List<double>, List<double>, double)>[];
+    // A rounded square on a face (a, b in -1..1), pushed out by [lift].
+    Path rounded(List<double> n, List<double> u, List<double> v, double inset, double r, double lift) {
+      final path = Path();
+      final e = 1 - inset;
+      var first = true;
+      for (final (cx, cy, a0) in [(e - r, e - r, 0.0), (-(e - r), e - r, math.pi / 2), (-(e - r), -(e - r), math.pi), (e - r, -(e - r), 1.5 * math.pi)]) {
+        for (var k = 0; k <= 5; k++) {
+          final a = a0 + k / 5 * math.pi / 2;
+          final fa = cx + math.cos(a) * r, fb = cy + math.sin(a) * r;
+          final q = proj([n[0] * h * lift + (u[0] * fa + v[0] * fb) * h, n[1] * h * lift + (u[1] * fa + v[1] * fb) * h, n[2] * h * lift + (u[2] * fa + v[2] * fb) * h]);
+          if (first) {
+            path.moveTo(q.dx, q.dy);
+            first = false;
+          } else {
+            path.lineTo(q.dx, q.dy);
+          }
+        }
+      }
+      return path..close();
+    }
+
+    final faces = <(double, int, List<double>, List<double>, List<double>)>[];
     for (final f in _faces) {
       final n = _rot(f.$2);
-      if (n[2] <= 0.02) continue;
-      final u = _rot(f.$3), v = _rot(f.$4);
-      List<double> at(double a, double b) => [n[0] * h + u[0] * h * a + v[0] * h * b, n[1] * h + u[1] * h * a + v[1] * h * b, n[2] * h + u[2] * h * a + v[2] * h * b];
-      final pts = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)].map(proj).toList();
-      final path = Path()..addPolygon(pts, true);
-      faces.add((n[2], path, f.$1, n, u, v, 0));
+      if (n[2] <= -0.05) continue;
+      faces.add((n[2], f.$1, n, _rot(f.$3), _rot(f.$4)));
     }
     faces.sort((a, b) => a.$1.compareTo(b.$1));
+    // The body: each visible face's rounded outline, slightly in, in the edge
+    // colour, so the corners look rounded and the edges catch the light.
     for (final f in faces) {
-      final light = (0.55 + 0.45 * f.$1).clamp(0.0, 1.0);
-      final base = Color.lerp(const Color(0xFF8E97A3), Colors.white, light)!;
-      canvas.drawPath(f.$2, Paint()..color = base);
-      canvas.drawPath(f.$2, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..color = Colors.black.withValues(alpha: 0.18));
-      final n = f.$4, u = f.$5, v = f.$6;
-      for (final p in _pips[f.$3]!) {
-        // A pip is a small ring of points on the face.
-        final path = Path();
-        for (var k = 0; k <= 16; k++) {
-          final a = k / 16 * 2 * math.pi;
-          final ca = p.$1 + math.cos(a) * 0.17, cb = p.$2 + math.sin(a) * 0.17;
-          final q = proj([n[0] * h * 1.001 + u[0] * h * ca + v[0] * h * cb, n[1] * h * 1.001 + u[1] * h * ca + v[1] * h * cb, n[2] * h * 1.001 + u[2] * h * ca + v[2] * h * cb]);
-          k == 0 ? path.moveTo(q.dx, q.dy) : path.lineTo(q.dx, q.dy);
+      canvas.drawPath(rounded(f.$3, f.$4, f.$5, 0.0, 0.32, 0.86), Paint()..color = Color.lerp(const Color(0xFF6E7682), const Color(0xFFD9DEE5), f.$1.clamp(0.0, 1.0))!);
+    }
+    for (final f in faces) {
+      if (f.$1 < 0.08) continue;
+      final light = f.$1.clamp(0.0, 1.0);
+      final face = rounded(f.$3, f.$4, f.$5, 0.07, 0.26, 1.0);
+      final b = face.getBounds();
+      canvas.drawPath(
+        face,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color.lerp(const Color(0xFFB9C0CA), Colors.white, light)!, Color.lerp(const Color(0xFF9AA2AD), const Color(0xFFEDEFF3), light)!],
+          ).createShader(b),
+      );
+      final n = f.$3, u = f.$4, v = f.$5;
+      for (final p in _pips[f.$2]!) {
+        final big = f.$2 == 1;
+        final rad = big ? 0.27 : 0.17;
+        Path ring(double r, double dx, double dy) {
+          final path = Path();
+          for (var k = 0; k <= 20; k++) {
+            final a = k / 20 * 2 * math.pi;
+            final ca = p.$1 + dx + math.cos(a) * r, cb = p.$2 + dy + math.sin(a) * r;
+            final q = proj([n[0] * h * 1.002 + u[0] * h * ca + v[0] * h * cb, n[1] * h * 1.002 + u[1] * h * ca + v[1] * h * cb, n[2] * h * 1.002 + u[2] * h * ca + v[2] * h * cb]);
+            k == 0 ? path.moveTo(q.dx, q.dy) : path.lineTo(q.dx, q.dy);
+          }
+          return path..close();
         }
-        canvas.drawPath(path, Paint()..color = f.$3 == 1 ? const Color(0xFFD7263D) : const Color(0xFF1B1F26));
+
+        // A pip is cut into the die: a dark hole with a light lower edge.
+        canvas.drawPath(ring(rad * 1.08, 0.015, 0.02), Paint()..color = Colors.white.withValues(alpha: 0.55 * light));
+        canvas.drawPath(ring(rad, 0, 0), Paint()..color = big ? const Color(0xFFC8102E) : const Color(0xFF15181E));
+        canvas.drawPath(ring(rad * 0.55, -0.04, -0.05), Paint()..color = (big ? const Color(0xFF7E0A1D) : Colors.black).withValues(alpha: 0.5));
       }
     }
   }
@@ -332,7 +370,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
   bool? win;
   String msg = '';
   final List<int> last = [];
-  late final AnimationController roll = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000));
+  late final AnimationController roll = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
   double sx = 0.5, sy = 0.7, sz = 0, ex = 0, ey = 0, ez = 0;
   int _bounces = 0;
 
@@ -341,9 +379,10 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
   @override
   void initState() {
     super.initState();
+    // 28.5: the die rests flat, its number facing you.
     final a = dieFaceAngles(1);
-    ex = sx = a.$1 + 0.35;
-    ey = sy = a.$2 - 0.45;
+    ex = sx = a.$1;
+    ey = sy = a.$2;
     roll.addListener(_bounceSounds);
   }
 
@@ -353,13 +392,27 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
-  // A knock each time the die hits the table.
+  // 28.5: phases of a roll: shaken in the hand, thrown, bouncing, settling.
+  static const _shakeEnd = 0.2, _throwEnd = 0.86;
+  static const _hits = [0.47, 0.64, 0.75, 0.82];
+  bool _thrown = false, _settled = false;
+
+  // A clack each time the die hits the table.
   void _bounceSounds() {
-    const hits = [0.42, 0.66, 0.82, 0.92];
-    while (_bounces < hits.length && roll.value >= hits[_bounces]) {
-      sfxPlay('hit_${_bounces.clamp(0, 2)}', volume: 0.6 - _bounces * 0.12);
-      if (_bounces == 0) HapticFeedback.lightImpact();
+    final v = roll.value;
+    if (!_thrown && v >= _shakeEnd) {
+      _thrown = true;
+      sfxPlay('card_whoosh', volume: 0.4);
+    }
+    while (_bounces < _hits.length && v >= _hits[_bounces]) {
+      sfxPlay('dice_hit_${_bounces.clamp(0, 2)}', volume: 0.75 - _bounces * 0.14);
+      if (_bounces == 0) HapticFeedback.mediumImpact();
+      if (_bounces == 1) HapticFeedback.lightImpact();
       _bounces++;
+    }
+    if (!_settled && v >= _throwEnd) {
+      _settled = true;
+      sfxPlay('dice_settle', volume: 0.5);
     }
   }
 
@@ -373,13 +426,14 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
       sx = ex;
       sy = ey;
       sz = ez;
-      // Several full turns, ending with the result facing you (slightly tilted).
-      ex = a.$1 + 2 * math.pi * (3 + _rng.nextInt(2)) + 0.35;
-      ey = a.$2 + 2 * math.pi * (2 + _rng.nextInt(2)) - 0.45;
-      ez = 2 * math.pi * (_rng.nextBool() ? 1 : -1) + (_rng.nextDouble() - 0.5) * 0.3;
+      // Several full turns, ending flat with the result facing you.
+      ex = a.$1 + 2 * math.pi * (3 + _rng.nextInt(2));
+      ey = a.$2 + 2 * math.pi * (2 + _rng.nextInt(2));
+      ez = 2 * math.pi * (_rng.nextBool() ? 1 : -1);
     });
     _bounces = 0;
-    sfxPlay('card_whoosh', volume: 0.45);
+    _thrown = _settled = false;
+    sfxPlay('dice_shake', volume: 0.55);
     await roll.forward(from: 0);
     if (!mounted) return;
     sfxPlay('spin_land', volume: 0.6);
@@ -401,6 +455,9 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
       ex = ex % (2 * math.pi);
       ey = ey % (2 * math.pi);
       ez = ez % (2 * math.pi);
+      sx = ex;
+      sy = ey;
+      sz = ez;
     });
   }
 
@@ -455,33 +512,85 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
             animation: roll,
             builder: (context, _) {
               final v = roll.value;
-              final e = Curves.easeOutCubic.transform(v);
-              // Thrown from the left, bouncing lower each time.
-              final x = (1 - Curves.easeOutQuart.transform(v)) * -140;
-              final bounce = v < 0.42
-                  ? math.sin(v / 0.42 * math.pi) * 130
-                  : v < 0.66
-                      ? math.sin((v - 0.42) / 0.24 * math.pi) * 55
-                      : v < 0.82
-                          ? math.sin((v - 0.66) / 0.16 * math.pi) * 20
-                          : v < 0.92
-                              ? math.sin((v - 0.82) / 0.1 * math.pi) * 6
-                              : 0.0;
+              final busyRoll = roll.isAnimating;
+              double rx, ry, rz, x = 0, lift = 0, shakeX = 0, shakeY = 0;
+              if (!busyRoll || v >= 1) {
+                rx = ex;
+                ry = ey;
+                rz = ez;
+              } else if (v < _shakeEnd) {
+                // Shaken in the hand: quick small wobbles where it rests.
+                final t = v / _shakeEnd;
+                shakeX = math.sin(t * 38) * 10 * (1 - t * 0.3);
+                shakeY = -12 - (math.cos(t * 31) * 7).abs();
+                rx = sx + math.sin(t * 27) * 0.35;
+                ry = sy + math.cos(t * 23) * 0.35;
+                rz = sz + math.sin(t * 19) * 0.25;
+              } else {
+                final t = ((v - _shakeEnd) / (_throwEnd - _shakeEnd)).clamp(0.0, 1.0);
+                final e = Curves.easeOutCubic.transform(t);
+                // Tumbling to the result, then a small damped rock as it lands.
+                final after = v > _throwEnd ? (v - _throwEnd) / (1 - _throwEnd) : 0.0;
+                final rock = v > _throwEnd ? math.exp(-after * 6) * math.sin(after * 18) * 0.16 : 0.0;
+                rx = sx + (ex - sx) * e + rock;
+                ry = sy + (ey - sy) * e - rock * 0.6;
+                rz = sz + (ez - sz) * e;
+                // Thrown from the left, bouncing lower each time.
+                x = (1 - Curves.easeOutQuart.transform(t)) * -150;
+                final bounds = [_shakeEnd, ..._hits];
+                const heights = [140.0, 60.0, 24.0, 8.0];
+                for (var k = 0; k < 4; k++) {
+                  if (v >= bounds[k] && v < bounds[k + 1]) lift = math.sin((v - bounds[k]) / (bounds[k + 1] - bounds[k]) * math.pi) * heights[k];
+                }
+              }
+              final shadow = (1 - lift / 220).clamp(0.3, 1.0);
               return Stack(alignment: Alignment.bottomCenter, children: [
+                // The felt.
                 Positioned(
-                  bottom: 14,
-                  child: Transform.translate(
-                    offset: Offset(x, 0),
-                    child: Container(width: size * (1 - bounce / 300), height: 16, decoration: BoxDecoration(borderRadius: BorderRadius.circular(100), color: Colors.black.withValues(alpha: 0.5 - bounce / 400))),
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Container(
+                    height: 70,
+                    decoration: BoxDecoration(gradient: RadialGradient(center: Alignment.topCenter, radius: 1.2, colors: [VColors.red.withValues(alpha: 0.16), Colors.transparent])),
                   ),
                 ),
                 Positioned(
-                  bottom: 4 + bounce,
+                  bottom: 10,
                   child: Transform.translate(
-                    offset: Offset(x, 0),
-                    child: Die3D(rx: sx + (ex - sx) * e, ry: sy + (ey - sy) * e, rz: sz + (ez - sz) * e, size: size),
+                    offset: Offset(x + shakeX, 0),
+                    child: Container(
+                      width: size * 0.95 * shadow,
+                      height: 18 * shadow,
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(100), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55 * shadow), blurRadius: 14, spreadRadius: 1)]),
+                    ),
                   ),
                 ),
+                Positioned(
+                  bottom: 2 + lift - shakeY,
+                  child: Transform.translate(
+                    offset: Offset(x + shakeX, 0),
+                    child: RepaintBoundary(child: Die3D(rx: rx, ry: ry, rz: rz, size: size)),
+                  ),
+                ),
+                if (!busyRoll && win != null)
+                  Positioned(
+                    top: 0,
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(last.length),
+                      tween: Tween(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutBack,
+                      builder: (context, k, _) => Transform.scale(
+                        scale: k,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(color: (win! ? VColors.green : VColors.red).withValues(alpha: 0.18), borderRadius: BorderRadius.circular(40), border: Border.all(color: win! ? VColors.green : VColors.red)),
+                          child: Text('ROLLED $face', style: VText.d(18, weight: FontWeight.w900, color: win! ? VColors.green : Colors.white)),
+                        ),
+                      ),
+                    ),
+                  ),
               ]);
             },
           ),
