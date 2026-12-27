@@ -45,6 +45,8 @@ import 'minigames_screen.dart' show MinigamesScreen;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'ui_sfx.dart';
+import 'pack_sfx.dart';
+import 'reveal_card.dart' show RevealSfx;
 import 'update_dialog.dart' show showUpdateWindow;
 import 'unique_colors.dart' show reshuffleColors;
 import 'welcome_screen.dart';
@@ -96,6 +98,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _fg = state == AppLifecycleState.resumed;
     // 28.5.1: a save waiting to be written is written before the app sleeps.
     if (!_fg && mounted) AppScope.of(context).data.flushSave();
+    // 31.0: no media players held while VALOWISH is in the background.
+    if (state == AppLifecycleState.paused) {
+      PackSfx.instance.releaseAll();
+      RevealSfx.instance.releaseAll();
+      UiSfx.instance.releaseAll();
+    }
     // 9.0: the open chat never notifies while you're looking at it.
     ChatWatch.instance.appVisible = _fg;
     BackgroundService.screen(visible: _fg, account: ChatWatch.instance.openAccount, friend: ChatWatch.instance.openFriend);

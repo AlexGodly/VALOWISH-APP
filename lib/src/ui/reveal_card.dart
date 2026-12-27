@@ -23,6 +23,14 @@ class RevealSfx {
   static final RevealSfx instance = RevealSfx._();
   final Map<String, AudioPlayer> _players = {};
 
+  /// 31.0: frees the players when the app goes to the background.
+  void releaseAll() {
+    for (final p in _players.values) {
+      p.dispose().catchError((_) {});
+    }
+    _players.clear();
+  }
+
   Future<void> play(String name, {double volume = 0.8}) async {
     if (!StorePrefs.instance.on('reveal.sound')) return;
     try {

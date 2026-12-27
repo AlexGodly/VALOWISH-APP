@@ -6,13 +6,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/catalog.dart' show Item;
 import 'card_shop.dart' show CoinAmount;
 import 'net_image.dart';
+import 'pack_sfx.dart';
 import 'theme.dart';
 import 'wheel_reel.dart' show TokenIcon;
-import 'widgets.dart' show toast;
 
 /// Asks before a purchase. [token] is the token paying for it: 'pirate',
 /// 'rare' or '' (WishCoins). [balance] is what you have now.
@@ -124,8 +125,72 @@ String _fmt(int n) {
   return b.toString();
 }
 
-/// After a purchase: a short message, nothing else.
+/// After a purchase (31.0): a light card like a minigame's result, with the
+/// purchase sound. One scale-in, small pictures, nothing else moving, so it
+/// stays smooth on low-end phones.
 Future<void> showPurchased(BuildContext context, List<Item> items) async {
-  if (!context.mounted) return;
-  toast(context, items.length == 1 ? 'Bought ${items.first.name}. It\'s in your collection.' : 'Bought ${items.length} cards. They\'re in your collection.');
+  if (!context.mounted || items.isEmpty) return;
+  PackSfx.instance.play('purchase-success', 0.6);
+  HapticFeedback.mediumImpact();
+  final it = items.first;
+  await showDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.75),
+    builder: (dc) => Center(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.88, end: 1),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutBack,
+        builder: (context, v, child) => Transform.scale(scale: v, child: child),
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: math.min(380.0, MediaQuery.sizeOf(dc).width - 32),
+            decoration: ShapeDecoration(
+              shape: cutShape(cut: 16, side: const BorderSide(color: VColors.green, width: 1.5)),
+              gradient: RadialGradient(center: const Alignment(0, -0.6), radius: 1.2, colors: [Color.alphaBlend(VColors.green.withValues(alpha: 0.2), VColors.panel), VColors.panel]),
+            ),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('PURCHASED', style: VText.m(11, color: VColors.green)),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 170,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (final x in items.take(3))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Container(
+                        width: items.length == 1 ? 124 : 92,
+                        padding: const EdgeInsets.all(6),
+                        decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line))),
+                        child: _pic(x),
+                      ),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Text(items.length == 1 ? it.name : '${items.length} cards', textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(22, weight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(items.length == 1 ? 'Added to your collection.' : 'All added to your collection.', style: VText.b(12, color: VColors.muted)),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
+                  onPressed: () => Navigator.pop(dc),
+                  child: Text('NICE', style: VText.d(16, weight: FontWeight.w900, color: Colors.black)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _pic(Item x) {
+  final u = x.small.isNotEmpty ? x.small : x.icon;
+  return u.isEmpty ? const ColoredBox(color: VColors.panel2) : webImage(u, fit: BoxFit.contain, cacheWidth: 300);
 }

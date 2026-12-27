@@ -98,6 +98,18 @@ class PackSfx {
     }
   }
 
+  /// 31.0: frees every player when the app goes to the background, so the
+  /// phone isn't holding media players for a closed app.
+  void releaseAll() {
+    for (final p in [..._one.values, ..._loops.values]) {
+      p.dispose().catchError((_) {});
+    }
+    _one.clear();
+    _loops.clear();
+    _loaded.clear();
+    _recent.clear();
+  }
+
   Future<void> stop(String name) async {
     try {
       await _one[name]?.stop();

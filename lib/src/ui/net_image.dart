@@ -34,7 +34,9 @@ Widget webImage(
   // 16.2: Riot's small buddy, flex and player card pictures load their HD
   // copy first (the original stays as the fallback), everywhere in the app.
   final urls = <String>[];
-  for (final u in [src, ...fallbacks]) {
+  for (final u0 in [src, ...fallbacks]) {
+    // 31.0: a '#bottom' mark (how a card is laid out) isn't part of the address.
+    final u = u0.contains('#') ? u0.split('#').first : u0;
     if (!u.startsWith('http')) continue;
     final hd = hdCopy(u);
     if (hd != null && !urls.contains(hd)) urls.add(hd);
