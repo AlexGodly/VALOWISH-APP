@@ -17,6 +17,7 @@ import '../engine/engine.dart' show fmt;
 import 'gambling.dart' show GamblingHub;
 import 'wheel_reel.dart' show WheelReelScreen;
 import 'minigames_extra.dart';
+import 'minigames_v29.dart';
 import 'minigames_guess.dart';
 import 'unique_colors.dart';
 import 'multiplayer_screen.dart' show MultiplayerScreen;
@@ -304,67 +305,8 @@ class MinigamesScreen extends StatelessWidget {
         ]);
       }
 
-      final hero = Container(
-        decoration: ShapeDecoration(
-          shape: cutShape(cut: 14, side: const BorderSide(color: VColors.lineHi)),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColors.red.withValues(alpha: 0.38), VColors.panel, VColors.violet.withValues(alpha: 0.30)]),
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('MINIGAMES', style: VText.d(34, weight: FontWeight.w900)),
-              Text('Play, earn WishCoins, collect every card.', style: VText.b(13, color: VColors.muted)),
-            ])),
-            InkWell(
-              onTap: () => showCoinLog(context, st),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: ShapeDecoration(color: VColors.bg.withValues(alpha: 0.6), shape: cutShape(cut: 8, side: const BorderSide(color: VColors.gold))),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('WISHCOINS', style: VText.m(8, color: VColors.gold)),
-                  CoinAmount(st.coins, size: 20),
-                ]),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 16),
-          Row(children: [
-            SizedBox(
-              width: 62,
-              height: 62,
-              child: Stack(alignment: Alignment.center, children: [
-                SizedBox(width: 62, height: 62, child: CircularProgressIndicator(value: st.levelProgress, strokeWidth: 5, backgroundColor: VColors.line, color: VColors.gold)),
-                Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('LVL', style: VText.m(7, color: VColors.gold)),
-                  Text('${st.level}', style: VText.d(22, weight: FontWeight.w900, color: VColors.gold)),
-                ]),
-              ]),
-            ),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${fmt(MiniStats.xpFor(st.level + 1) - st.xp)} XP TO LEVEL ${st.level + 1}', style: VText.b(13, weight: FontWeight.w800)),
-              Text('Next level pays ${wishCoins(MiniStats.levelReward(st.level + 1))}', style: VText.b(12, color: VColors.gold)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 14, runSpacing: 6, children: [
-                _chip(Icons.local_fire_department, '${st.streak}', 'day streak', VColors.red),
-                _chip(Icons.sports_esports_outlined, '$plays', 'plays', VColors.violet),
-                _chip(Icons.collections_bookmark_outlined, '${book.unique}', 'cards', VColors.green),
-                _chip(Icons.sports_esports, '${st.count('valorant')}', 'VALORANT games', VColors.red),
-                _chip(Icons.sell_outlined, '${st.count('sold')}', 'quick sold', VColors.amber),
-                _chip(Icons.storefront_outlined, '${st.count('market')}', 'sold to players', const Color(0xFF4FB8E8)),
-                _chip(Icons.shopping_bag_outlined, '${st.count('bought')}', 'bought from players', VColors.violet),
-                _chip(Icons.swap_horiz, '${st.count('trades')}', 'trades', VColors.green),
-                // 27.6: more stats.
-                _chip(Icons.copy_all, '${book.duplicates}', 'duplicates', VColors.amber),
-                _chip(Icons.casino_outlined, '${st.count('gamble')}', 'gambling plays', const Color(0xFFFF6FB5)),
-                _chip(Icons.card_giftcard, '${st.count('gifts')}', 'gifts sent', VColors.gold),
-                _chip(Icons.redeem, '${st.count('giftsIn')}', 'gifts received', VColors.gold),
-              ]),
-            ])),
-          ]),
-        ]),
-      );
+      // 29.0: the level showcase.
+      final hero = MiniHero(st: st, book: book, plays: plays.toInt(), onCoins: () => showCoinLog(context, st));
 
       final checkIn = ci.claimed
           ? const SizedBox.shrink()
@@ -442,31 +384,12 @@ class MinigamesScreen extends StatelessWidget {
       final vault = bigCard(Icons.diamond_outlined, vp.open ? 'OPEN NOW' : 'CLOSED · OPENS ${vp.opens.day}/${vp.opens.month}', 'VAULT & BUNDLES', '10 rare cards and bundles every 2 months', uniqueColor('hub:vault'), () => _push(context, const CardShopScreen(tab: 'vault')));
       final earn = bigCard(Icons.savings_outlined, 'MATCHES, CHECK-INS, LEVELS', 'EARN WISHCOINS', 'Every way to earn, in one place', uniqueColor('hub:earn'), () => _push(context, const CardShopScreen(tab: 'earn')));
 
-      final dailyFive = Material(
-        color: VColors.panel,
-        shape: cutShape(cut: 12, side: BorderSide(color: doneToday ? VColors.green : uniqueColor('hub:daily'), width: 1.4)),
-        child: InkWell(
-          onTap: () => _push(context, const DailyFive()),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(children: [
-              Container(
-                width: 54,
-                height: 54,
-                alignment: Alignment.center,
-                decoration: ShapeDecoration(color: (doneToday ? VColors.green : uniqueColor('hub:daily')).withValues(alpha: 0.15), shape: cutShape(cut: 8, side: BorderSide(color: doneToday ? VColors.green : uniqueColor('hub:daily')))),
-                child: doneToday ? Text('${daily['score']}/5', style: VText.d(18, weight: FontWeight.w900, color: VColors.green)) : Icon(Icons.today, color: uniqueColor('hub:daily'), size: 28),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('TODAY · ${MiniStats.today()}', style: VText.m(9)),
-                Text('DAILY FIVE', style: VText.d(20, weight: FontWeight.w900)),
-                Text(doneToday ? 'Done for today. Tap to review your answers.' : 'Five questions, the same for everyone today.', style: VText.b(12, color: VColors.muted)),
-              ])),
-              const Icon(Icons.chevron_right),
-            ]),
-          ),
-        ),
+      // 29.0: the premium Daily Five tile.
+      final dailyFive = DailyFiveTile(
+        score: (daily['score'] as num?)?.toInt() ?? 0,
+        done: doneToday,
+        color: uniqueColor('hub:daily'),
+        onTap: () => _push(context, const DailyFive()),
       );
 
       // Cards in rows that size to their content (no empty space).
@@ -517,7 +440,7 @@ class MinigamesScreen extends StatelessWidget {
         ],
         const SizedBox(height: 10),
         // 18.0: gift codes.
-        OutlinedButton.icon(onPressed: () => redeemCode(context), icon: const Icon(Icons.redeem), label: const Text('REDEEM A GIFT CODE')),
+        RedeemBanner(onTap: () => redeemCode(context)),
         if (s.cloud.user != null && s.cloud.username.isNotEmpty) ...[
           const SizedBox(height: 8),
           FilledButton.icon(
@@ -527,7 +450,7 @@ class MinigamesScreen extends StatelessWidget {
             label: const Text('MY COLLECTOR PROFILE'),
           ),
         ],
-        Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: Text('PLAY THIS WEEK', style: VText.d(22, weight: FontWeight.w900))),
+        WeekHeader(week: weekKey()),
         WeeklyCards(stats: st),
         section('Agents', 'Abilities, kits and faces', uniqueColor('section:Agents')),
         section('Maps', 'Callouts and spots', uniqueColor('section:Maps')),
@@ -557,13 +480,6 @@ class MinigamesScreen extends StatelessWidget {
     });
   }
 
-  Widget _chip(IconData i, String v, String k, Color c) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(i, color: c, size: 16),
-        const SizedBox(width: 4),
-        Text(v, style: VText.b(13, weight: FontWeight.w900)),
-        const SizedBox(width: 3),
-        Text(k, style: VText.b(12, color: VColors.muted)),
-      ]);
 }
 
 /// 17.0: a game's page on desktop: centered and sized to the window's height,
