@@ -26,43 +26,240 @@ class PCard {
 
 List<PCard> newDeck() => [for (var s = 0; s < 4; s++) for (var r = 2; r <= 14; r++) PCard(r, s)]..shuffle(_r);
 
-class CardView extends StatelessWidget {
-  const CardView({super.key, required this.card, this.hidden = false, this.width = 72, this.selected = false, this.onTap});
+/// 28.1: a premium playing card. It slides in from the shoe when it first
+/// shows (with a whoosh), and turns over in 3D when it's revealed. Corner
+/// indices, pips laid out like a real card, and drawn court cards.
+class CardView extends StatefulWidget {
+  const CardView({super.key, required this.card, this.hidden = false, this.width = 72, this.selected = false, this.onTap, this.dealDelay = 0, this.deal = true});
   final PCard card;
   final bool hidden, selected;
   final double width;
   final VoidCallback? onTap;
+
+  /// Milliseconds before the card is dealt (to deal several one by one).
+  final int dealDelay;
+  final bool deal;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: hidden ? 0 : 1, end: hidden ? 0 : 1),
-          duration: const Duration(milliseconds: 350),
-          builder: (context, v, _) => AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            transform: Matrix4.translationValues(0, selected ? -14 : 0, 0),
-            width: width,
-            height: width * 1.4,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(width * 0.1),
-              color: hidden ? null : Colors.white,
-              gradient: hidden ? const LinearGradient(colors: [Color(0xFF8A1020), Color(0xFF3A0610)]) : null,
-              border: Border.all(color: selected ? VColors.gold : (hidden ? Colors.white24 : Colors.black12), width: selected ? 3 : 1),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 8, offset: const Offset(0, 4))],
-            ),
-            child: hidden
-                ? Center(child: Image.asset('assets/branding/valowish-mark-256.png', width: width * 0.5, color: Colors.white54, colorBlendMode: BlendMode.srcIn))
-                : Padding(
-                    padding: EdgeInsets.all(width * 0.08),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${card.r}\n${card.s}', style: TextStyle(color: card.red ? const Color(0xFFD7263D) : Colors.black, fontSize: width * 0.2, fontWeight: FontWeight.w900, height: 1)),
-                      Expanded(child: Center(child: Text(card.s, style: TextStyle(color: card.red ? const Color(0xFFD7263D) : Colors.black, fontSize: width * 0.45)))),
-                    ]),
+  State<CardView> createState() => _CardViewState();
+}
+
+class _CardViewState extends State<CardView> with TickerProviderStateMixin {
+  late final AnimationController _deal = AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: widget.deal ? 0 : 1);
+  late final AnimationController _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), value: widget.hidden ? 0 : 1);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.deal) {
+      Future.delayed(Duration(milliseconds: widget.dealDelay), () {
+        if (!mounted) return;
+        sfxPlay('card_whoosh', volume: 0.35);
+        _deal.forward();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(CardView old) {
+    super.didUpdateWidget(old);
+    if (old.hidden != widget.hidden) {
+      if (!widget.hidden) sfxPlay('card_flip', volume: 0.5);
+      widget.hidden ? _flip.reverse() : _flip.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _deal.dispose();
+    _flip.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget.width;
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_deal, _flip]),
+        builder: (context, _) {
+          final d = Curves.easeOutCubic.transform(_deal.value);
+          final f = _flip.value;
+          final showFront = f >= 0.5;
+          return Opacity(
+            opacity: d.clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset((1 - d) * 160, (1 - d) * -220 + (widget.selected ? -14 : 0)),
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0015)
+                  ..rotateZ((1 - d) * 0.6)
+                  ..rotateY((1 - f) * math.pi),
+                child: Container(
+                  width: w,
+                  height: w * 1.4,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(w * 0.09),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10, offset: const Offset(0, 5)),
+                      if (widget.selected) BoxShadow(color: VColors.gold.withValues(alpha: 0.7), blurRadius: 14),
+                    ],
                   ),
+                  child: showFront
+                      ? Transform(alignment: Alignment.center, transform: Matrix4.rotationY(math.pi * (f < 1 ? 0 : 0)), child: _CardFront(card: widget.card, w: w, selected: widget.selected))
+                      : _CardBack(w: w),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CardBack extends StatelessWidget {
+  const _CardBack({required this.w});
+  final double w;
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(w * 0.09),
+          color: Colors.white,
+        ),
+        padding: EdgeInsets.all(w * 0.05),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(w * 0.06),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFB01E32), Color(0xFF5A0A16)]),
+          ),
+          child: CustomPaint(
+            painter: _LatticePainter(),
+            child: Center(
+              child: Container(
+                padding: EdgeInsets.all(w * 0.06),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF3A0610), border: Border.all(color: const Color(0xFFFFD25A), width: 1.2)),
+                child: Image.asset('assets/branding/valowish-mark-256.png', width: w * 0.34, color: const Color(0xFFFFD25A), colorBlendMode: BlendMode.srcIn),
+              ),
+            ),
           ),
         ),
       );
+}
+
+class _LatticePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = Colors.white.withValues(alpha: 0.12)
+      ..strokeWidth = 1;
+    final step = size.width / 6;
+    for (var x = -size.height; x < size.width + size.height; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x + size.height, size.height), p);
+      canvas.drawLine(Offset(x + size.height, 0), Offset(x, size.height), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LatticePainter old) => false;
+}
+
+class _CardFront extends StatelessWidget {
+  const _CardFront({required this.card, required this.w, required this.selected});
+  final PCard card;
+  final double w;
+  final bool selected;
+
+  static const _layouts = {
+    2: [(0.5, 0.18), (0.5, 0.82)],
+    3: [(0.5, 0.18), (0.5, 0.5), (0.5, 0.82)],
+    4: [(0.3, 0.18), (0.7, 0.18), (0.3, 0.82), (0.7, 0.82)],
+    5: [(0.3, 0.18), (0.7, 0.18), (0.5, 0.5), (0.3, 0.82), (0.7, 0.82)],
+    6: [(0.3, 0.18), (0.7, 0.18), (0.3, 0.5), (0.7, 0.5), (0.3, 0.82), (0.7, 0.82)],
+    7: [(0.3, 0.18), (0.7, 0.18), (0.5, 0.34), (0.3, 0.5), (0.7, 0.5), (0.3, 0.82), (0.7, 0.82)],
+    8: [(0.3, 0.18), (0.7, 0.18), (0.5, 0.34), (0.3, 0.5), (0.7, 0.5), (0.5, 0.66), (0.3, 0.82), (0.7, 0.82)],
+    9: [(0.3, 0.16), (0.7, 0.16), (0.3, 0.39), (0.7, 0.39), (0.5, 0.5), (0.3, 0.61), (0.7, 0.61), (0.3, 0.84), (0.7, 0.84)],
+    10: [(0.3, 0.16), (0.7, 0.16), (0.5, 0.28), (0.3, 0.39), (0.7, 0.39), (0.3, 0.61), (0.7, 0.61), (0.5, 0.72), (0.3, 0.84), (0.7, 0.84)],
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card.red ? const Color(0xFFD7263D) : const Color(0xFF15181D);
+    final idx = Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(card.r, style: TextStyle(color: c, fontSize: w * 0.2, fontWeight: FontWeight.w900, height: 1)),
+      Text(card.s, style: TextStyle(color: c, fontSize: w * 0.16, height: 1)),
+    ]);
+    Widget center;
+    if (card.rank >= 11 && card.rank <= 13) {
+      // Court cards: a framed panel with a crown and the letter.
+      center = Container(
+        margin: EdgeInsets.symmetric(horizontal: w * 0.2, vertical: w * 0.24),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(w * 0.05),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.14), const Color(0xFFFFE08A).withValues(alpha: 0.35), c.withValues(alpha: 0.14)]),
+          border: Border.all(color: c.withValues(alpha: 0.6), width: 1.2),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(card.rank == 13 ? Icons.workspace_premium : card.rank == 12 ? Icons.auto_awesome : Icons.shield, color: const Color(0xFFB8860B), size: w * 0.26),
+          Text(card.r, style: TextStyle(color: c, fontSize: w * 0.34, fontWeight: FontWeight.w900, height: 1)),
+          Text(card.s, style: TextStyle(color: c, fontSize: w * 0.18, height: 1)),
+        ]),
+      );
+    } else if (card.rank == 14) {
+      center = Center(child: Text(card.s, style: TextStyle(color: c, fontSize: w * 0.6, height: 1, shadows: [Shadow(color: c.withValues(alpha: 0.3), blurRadius: 6)])));
+    } else {
+      final pts = _layouts[card.rank]!;
+      center = Padding(
+        padding: EdgeInsets.symmetric(horizontal: w * 0.14, vertical: w * 0.12),
+        child: LayoutBuilder(builder: (context, b) => Stack(children: [
+              for (final p in pts)
+                Positioned(
+                  left: p.$1 * b.maxWidth - w * 0.11,
+                  top: p.$2 * b.maxHeight - w * 0.12,
+                  child: Transform.rotate(angle: p.$2 > 0.55 ? math.pi : 0, child: Text(card.s, style: TextStyle(color: c, fontSize: w * 0.22, height: 1))),
+                ),
+            ])),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(w * 0.09),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white, Color(0xFFF1EDE4)]),
+        border: Border.all(color: selected ? VColors.gold : Colors.black12, width: selected ? 3 : 1),
+      ),
+      child: Stack(children: [
+        Positioned.fill(child: center),
+        Positioned(left: w * 0.06, top: w * 0.05, child: idx),
+        Positioned(right: w * 0.06, bottom: w * 0.05, child: Transform.rotate(angle: math.pi, child: idx)),
+      ]),
+    );
+  }
+}
+
+/// 28.1: a total in a glowing pill (blackjack scores, hand names).
+Widget scorePill(String t, Color c) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20), border: Border.all(color: c.withValues(alpha: 0.8)), boxShadow: [BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 10)]),
+      child: Text(t, style: VText.d(16, weight: FontWeight.w900, color: Colors.white)),
+    );
+
+/// The card shoe in the corner the cards are dealt from.
+class CardShoe extends StatelessWidget {
+  const CardShoe({super.key, this.left = 52});
+  final int left;
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          width: 52,
+          height: 62,
+          child: Stack(children: [
+            for (var i = 0; i < 4; i++) Positioned(left: i * 2.0, top: i * 2.0, child: SizedBox(width: 38, height: 54, child: ClipRRect(borderRadius: BorderRadius.circular(4), child: const _CardBack(w: 38)))),
+          ]),
+        ),
+        Text('$left', style: VText.m(8)),
+      ]);
 }
 
 // ---------------------------------------------------------------- 5. blackjack
@@ -74,7 +271,7 @@ class BlackjackGame extends StatefulWidget {
 }
 
 class _BlackjackGameState extends State<BlackjackGame> {
-  int bet = 500, stake = 0;
+  int bet = 500, stake = 0, round = 0;
   List<PCard> deck = [], me = [], dealer = [];
   bool live = false;
   bool? win;
@@ -103,8 +300,8 @@ class _BlackjackGameState extends State<BlackjackGame> {
     me = [deck.removeLast(), deck.removeLast()];
     dealer = [deck.removeLast(), deck.removeLast()];
     stake = bet;
-    sfxPlay('card_whoosh');
     setState(() {
+      round++;
       live = true;
       win = null;
       msg = '';
@@ -114,7 +311,6 @@ class _BlackjackGameState extends State<BlackjackGame> {
 
   void _hit() {
     me.add(deck.removeLast());
-    sfxPlay('card_flip');
     setState(() {});
     if (total(me) > 21) _finish();
   }
@@ -123,7 +319,7 @@ class _BlackjackGameState extends State<BlackjackGame> {
     if (!takeBet(context, stake, 'Blackjack')) return;
     stake *= 2;
     me.add(deck.removeLast());
-    sfxPlay('card_flip');
+    setState(() {});
     _finish();
   }
 
@@ -133,7 +329,6 @@ class _BlackjackGameState extends State<BlackjackGame> {
         await Future.delayed(const Duration(milliseconds: 450));
         if (!mounted) return;
         dealer.add(deck.removeLast());
-        sfxPlay('card_flip');
         setState(() {});
       }
     }
@@ -182,17 +377,34 @@ class _BlackjackGameState extends State<BlackjackGame> {
             Expanded(child: FilledButton(style: playStyle(VColors.violet), onPressed: me.length == 2 ? _double : null, child: const Text('DOUBLE'))),
           ]),
       ]),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text('DEALER ${dealer.isEmpty ? '' : live ? '' : total(dealer)}', style: VText.m(11, color: Colors.white70)),
-        const SizedBox(height: 6),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < dealer.length; i++) CardView(card: dealer[i], hidden: live && i == 1, width: cw)]),
-        const SizedBox(height: 30),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final c in me) CardView(card: c, width: cw)]),
-        const SizedBox(height: 6),
-        if (me.isNotEmpty) Text('YOU ${total(me)}', style: VText.d(18, weight: FontWeight.w900)),
-        const SizedBox(height: 10),
-        ResultLine(text: msg, win: win),
-        Text('Blackjack pays 2.5×. Dealer stands on 17.', style: VText.b(12, color: Colors.white60)),
+      child: Stack(children: [
+        Positioned(right: 12, top: 8, child: CardShoe(left: deck.isEmpty ? 52 : deck.length)),
+        Center(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text('DEALER  ', style: VText.m(11, color: Colors.white70)),
+              if (dealer.isNotEmpty) scorePill(live ? '${total([dealer.first])} + ?' : '${total(dealer)}', VColors.red),
+            ]),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: cw * 1.4 + 8,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < dealer.length; i++) CardView(key: ValueKey('d$round-$i'), card: dealer[i], hidden: live && i == 1, width: cw, dealDelay: i < 2 ? 150 + i * 360 : 0)]),
+            ),
+            const SizedBox(height: 26),
+            // The felt marking.
+            Text('BLACKJACK PAYS 3 TO 2', style: VText.d(13, weight: FontWeight.w900, color: const Color(0xFFFFD25A).withValues(alpha: 0.55), spacing: 3)),
+            Text('DEALER STANDS ON 17', style: VText.m(9, color: Colors.white38)),
+            const SizedBox(height: 22),
+            SizedBox(
+              height: cw * 1.4 + 8,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < me.length; i++) CardView(key: ValueKey('m$round-$i'), card: me[i], width: cw, dealDelay: i < 2 ? i * 360 : 0)]),
+            ),
+            const SizedBox(height: 8),
+            if (me.isNotEmpty) scorePill('YOU ${total(me)}', total(me) > 21 ? VColors.red : const Color(0xFF2FD18B)),
+            const SizedBox(height: 10),
+            ResultLine(text: msg, win: win),
+          ]),
+        ),
       ]),
     );
   }
@@ -331,8 +543,8 @@ class _PokerGameState extends State<PokerGame> {
               for (var b = 0; b < 3; b++)
                 Column(children: [
                   Text(bots[b], style: VText.b(11, color: Colors.white70, weight: FontWeight.w800)),
-                  Row(mainAxisSize: MainAxisSize.min, children: [for (final c in them[b]) CardView(card: c, hidden: stage != 'show', width: sw)]),
-                  if (stage == 'show') Text(_handNames[handRank(them[b]).first], style: VText.m(9)),
+                  Row(mainAxisSize: MainAxisSize.min, children: [for (final (i, c) in them[b].indexed) CardView(key: ValueKey('b$b-${c.rank}-${c.suit}'), card: c, hidden: stage != 'show', width: sw, dealDelay: 300 + b * 120 + i * 60)]),
+                  if (stage == 'show') Padding(padding: const EdgeInsets.only(top: 4), child: scorePill(_handNames[handRank(them[b]).first], Colors.white54)),
                 ]),
             ]),
           const SizedBox(height: 26),
@@ -340,14 +552,17 @@ class _PokerGameState extends State<PokerGame> {
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               for (var i = 0; i < 5; i++)
                 CardView(
+                  key: ValueKey('m-${me[i].rank}-${me[i].suit}'),
                   card: me[i],
+                  dealDelay: i * 120,
                   width: cw,
                   selected: swap.contains(i),
                   onTap: stage == 'draw' ? () => setState(() => swap.contains(i) ? swap.remove(i) : swap.add(i)) : null,
                 ),
             ]),
             const SizedBox(height: 6),
-            Text(stage == 'draw' ? 'Tap cards to swap them · you have ${_handNames[handRank(me).first]}' : _handNames[handRank(me).first], style: VText.b(12, color: Colors.white70)),
+            scorePill(_handNames[handRank(me).first].toUpperCase(), const Color(0xFF4FB8E8)),
+            if (stage == 'draw') Padding(padding: const EdgeInsets.only(top: 6), child: Text('Tap the cards you want to swap', style: VText.b(12, color: Colors.white70))),
           ],
           const SizedBox(height: 12),
           ResultLine(text: msg, win: win),
@@ -994,7 +1209,12 @@ class _HiLoGameState extends State<HiLoGame> {
           ]),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (c != null) AnimatedSwitcher(duration: const Duration(milliseconds: 300), transitionBuilder: (w, a) => ScaleTransition(scale: a, child: w), child: CardView(key: ValueKey('${c.rank}${c.suit}${deck.length}'), card: c, width: 140)),
+        if (c != null)
+          Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            CardShoe(left: deck.length),
+            const SizedBox(width: 18),
+            CardView(key: ValueKey('${c.rank}${c.suit}${deck.length}'), card: c, width: 150),
+          ]),
         const SizedBox(height: 14),
         if (live) Text('STREAK $streak · ${mult.toStringAsFixed(2)}×', style: VText.d(20, weight: FontWeight.w900, color: VColors.gold)),
         ResultLine(text: msg, win: win),
