@@ -24,6 +24,7 @@ import '../data/monthly_packs.dart' show PackRarity;
 import '../data/tcg_book.dart' show cardItem, kTcgGames, tcgGame, tcgGameOf, TcgBook;
 import 'wheel_reel.dart' show TokenIcon, tokenName;
 import 'admin_badges.dart';
+import 'collectors.dart' show collectorPic, parseBg, BgImage, bgArt;
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -582,25 +583,47 @@ class _UsersTabState extends State<_UsersTab> {
               onTap: () async {
                 Navigator.pop(c);
                 final have = {for (final b in asList(u['badges'])) '$b'};
+                var bq = '';
                 await showDialog<void>(
                   context: context,
-                  builder: (d) => AlertDialog(
-                    title: Text('BADGES · @$name'),
-                    content: SizedBox(
-                      width: 380,
-                      child: ListView(shrinkWrap: true, children: [
-                        if (BadgeDefs.instance.defs.isEmpty) const Muted('Make a badge first, in the Badges tab.'),
-                        for (final b in BadgeDefs.instance.defs.keys)
-                          CheckboxListTile(
-                            value: have.contains(b),
-                            title: Row(children: [badgeChip(b, compact: true)]),
-                            onChanged: (v) async {
-                              Navigator.pop(d);
-                              await _run(() => _db.rpc('vw_admin_give_badge', params: {'target': id, 'badge': b, 'on_': v == true}), v == true ? 'Badge given' : 'Badge taken back');
-                            },
-                          ),
-                      ]),
-                    ),
+                  builder: (d) => StatefulBuilder(
+                    builder: (d, setD) {
+                      final list = [for (final e in BadgeDefs.instance.defs.entries) if (bq.isEmpty || '${e.value['name']} ${e.key}'.toLowerCase().contains(bq)) e.key];
+                      return AlertDialog(
+                        title: Text('BADGES · @$name'),
+                        content: SizedBox(
+                          width: 400,
+                          height: 460,
+                          child: Column(children: [
+                            TextField(
+                              autofocus: true,
+                              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search badges', isDense: true),
+                              onChanged: (v) => setD(() => bq = v.trim().toLowerCase()),
+                            ),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: BadgeDefs.instance.defs.isEmpty
+                                  ? const Center(child: Muted('Make a badge first, in the Badges tab.'))
+                                  : list.isEmpty
+                                      ? const Center(child: Muted('No badge matches.'))
+                                      : ListView(children: [
+                                          for (final b in list)
+                                            CheckboxListTile(
+                                              value: have.contains(b),
+                                              title: Row(children: [badgeChip(b, compact: true)]),
+                                              subtitle: Text(BadgeDefs.instance.descriptionOf(b), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                                              onChanged: (v) async {
+                                                setD(() => v == true ? have.add(b) : have.remove(b));
+                                                await _run(() => _db.rpc('vw_admin_give_badge', params: {'target': id, 'badge': b, 'on_': v == true}), v == true ? 'Badge given' : 'Badge taken back');
+                                              },
+                                            ),
+                                        ]),
+                            ),
+                          ]),
+                        ),
+                        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('DONE'))],
+                      );
+                    },
                   ),
                 );
               },
@@ -633,29 +656,41 @@ class _UsersTabState extends State<_UsersTab> {
                 for (final u in l)
                   Container(
                     margin: const EdgeInsets.only(bottom: 8),
+                    clipBehavior: Clip.antiAlias,
                     decoration: ShapeDecoration(
                       color: VColors.panel,
                       shape: cutShape(cut: 10, side: BorderSide(color: u['admin'] == true ? VColors.red.withValues(alpha: 0.6) : VColors.line)),
                     ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: (u['admin'] == true ? VColors.red : VColors.violet).withValues(alpha: 0.25),
-                        child: Text('${u['username']}'.isEmpty ? '?' : '${u['username']}'[0].toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
-                      ),
+                    // 27.7: their VALOWISH background behind, picture in front.
+                    child: Stack(children: [
+                      if ('${u['bg'] ?? ''}'.isNotEmpty)
+                        Positioned.fill(
+                          child: Builder(builder: (context) {
+                            final b = parseBg('${u['bg']}');
+                            final it = cardItem(AppScope.of(context).catalog, b.id);
+                            final url = bgArt(it);
+                            if (!it.known || url.isEmpty) return const SizedBox.shrink();
+                            return Opacity(opacity: 0.35, child: BgImage(item: it, url: url, bg: b));
+                          }),
+                        ),
+                      Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.92), VColors.panel.withValues(alpha: 0.55)])))),
+                      ListTile(
+                      leading: collectorPic(AppScope.of(context), '${u['pfp'] ?? ''}', size: 46, border: u['admin'] == true ? VColors.red : VColors.lineHi),
                       onTap: () => _user(u),
                       title: Row(children: [
-                        Flexible(child: Text('@${u['username']}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
+                        Flexible(child: Text('${u['name'] ?? ''}'.isNotEmpty ? '${u['name']}' : '@${u['username']}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
                         if (u['admin'] == true) const Padding(padding: EdgeInsets.only(left: 6), child: Badge2('ADMIN', VColors.red, small: true)),
                         const SizedBox(width: 6),
                         Flexible(child: VwBadgeRow(data: {'badges': u['badges']}, compact: true, all: true)),
                       ]),
                       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${u['email']}${'${u['name'] ?? ''}'.isEmpty ? '' : ' · ${u['name']}'}', style: VText.b(11, color: VColors.muted)),
+                        Text('@${u['username']} · ${u['email']}', style: VText.b(11, color: VColors.muted)),
                         if (asList(u['riot']).isNotEmpty) Text('Riot: ${asList(u['riot']).join(', ')}', style: VText.b(11, color: VColors.text)),
                         Text('Joined ${'${u['joined'] ?? ''}'.split('T').first}${u['lastSeen'] == null ? '' : ' · last sign-in ${'${u['lastSeen']}'.split('T').first}'}', style: VText.m(9)),
                       ]),
                       trailing: IconButton(tooltip: 'Copy email', icon: const Icon(Icons.copy, size: 18), onPressed: () => Clipboard.setData(ClipboardData(text: '${u['email']}'))),
                     ),
+                    ]),
                   ),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   IconButton(onPressed: page == 0 ? null : () => setState(() {

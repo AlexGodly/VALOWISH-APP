@@ -7,3 +7,5 @@
 
 ## Admin
 - A premium console: a header with the section you're in, a side menu on wide screens and tabs on phones, and new user cards.
+- Give or take badges: search the badges, see each one's description, and tick several without the window closing.
+- Users are listed with their VALOWISH picture, their name (with @username under it) and their VALOWISH background.
