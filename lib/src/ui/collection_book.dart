@@ -176,7 +176,7 @@ class CollectionBookState extends State<CollectionBook> with SingleTickerProvide
   Widget _turning(Widget child, double angle, {required bool front}) => Transform(
         alignment: front ? Alignment.centerLeft : Alignment.centerRight,
         transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.0009)
+          ..setEntry(3, 2, 0.0006)
           ..rotateY(front ? angle : angle - math.pi),
         child: Stack(fit: StackFit.expand, children: [
           child,

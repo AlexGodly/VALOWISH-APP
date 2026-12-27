@@ -1843,7 +1843,7 @@ class _CardCollectionState extends State<CardCollection> {
       final have = book.cards;
       final kinds = book.kinds;
       // 27.5 fix: 'val' (All VALORANT) isn't one of the kinds, so it was reset.
-      if (kind != 'all' && kind != 'val' && !kinds.any((k) => k.$1 == kind)) kind = 'all';
+      if (widget.fixedKind == null && kind != 'all' && kind != 'val' && !kinds.any((k) => k.$1 == kind)) kind = 'all';
       if (kind.startsWith('tcg:') && TcgBook.instance.games[kind.substring(4)] == null) TcgBook.instance.ensure(kind.substring(4));
       final tcg = kind.startsWith('tcg:');
       final game = tcg ? TcgBook.instance.games[kind.substring(4)] : null;
@@ -1907,7 +1907,7 @@ class _CardCollectionState extends State<CardCollection> {
         _working = false;
       }
       final l = _memoRefs;
-      final got = kind == 'all' ? 0 : kind == 'val' ? kinds.where((k) => !k.$1.startsWith('tcg:')).fold<int>(0, (a, k) => a + (_perKind[k.$1]?.$2 ?? 0)) : (_perKind[kind]?.$2 ?? 0);
+      final got = kind == 'all' ? 0 : kind == 'val' ? kinds.where((k) => !k.$1.startsWith('tcg:')).fold<int>(0, (a, k) => a + (_perKind[k.$1]?.$2 ?? 0)) : (widget.fixedKind != null ? _owned : _perKind[kind]?.$2 ?? 0);
       var totalAll = 0, gotAll = 0;
       for (final v in _perKind.values) {
         totalAll += v.$1;
@@ -2050,7 +2050,7 @@ class _CardCollectionState extends State<CardCollection> {
           ]),
         ],
         const SizedBox(height: 6),
-        Text('${kind == 'all' ? 'All cards' : kind == 'val' ? 'All VALORANT' : kinds.firstWhere((k) => k.$1 == kind).$2}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
+        Text('${kind == 'all' ? 'All cards' : kind == 'val' ? 'All VALORANT' : cardGameName(book, kind)}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
         SizedBox(height: 8, child: _working ? const Center(child: LinearProgressIndicator(minHeight: 2, color: VColors.gold, backgroundColor: Colors.transparent)) : null),
       ]);
       final view = _view;
