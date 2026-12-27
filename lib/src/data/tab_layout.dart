@@ -321,7 +321,8 @@ class TabLayout {
     // A tab that comes and goes (a Riot profile, badges) keeps its place.
     if (!page.startsWith('custom:')) {
       final seen = known[page] ?? const [];
-      final mine = [for (final x in all) if (!x.id.startsWith('custom:')) x];
+      final names = {for (final x in catalog[page] ?? const <TabInfo>[]) x.id: x};
+      final mine = [for (final x in all) if (!x.id.startsWith('custom:')) names[x.id] ?? x];
       if (seen.length != mine.length || Iterable<int>.generate(mine.length).any((i) => seen[i].id != mine[i].id)) {
         final l = [...mine];
         for (var i = 0; i < seen.length; i++) {

@@ -171,6 +171,7 @@ class _TabEditorState extends State<TabEditor> {
     final p = TabLayout.addCustom(r.$1, r.$2);
     setState(() => page = p);
     await addTabsTo(context, p);
+    if (mounted) setState(() {});
   }
 
   Future<void> _moveTo(String id) async {
@@ -250,7 +251,11 @@ class _TabEditorState extends State<TabEditor> {
             SizedBox(
               height: 46,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-                for (final p in TabLayout.allPages)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(avatar: const Icon(Icons.add, size: 16, color: VColors.gold), label: const Text('NEW TAB'), side: const BorderSide(color: VColors.gold), onPressed: _new),
+                ),
+                for (final p in ['main', for (final c in TabLayout.customs) c.page, ...TabLayout.pages.skip(1)])
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
@@ -261,7 +266,6 @@ class _TabEditorState extends State<TabEditor> {
                       onSelected: (_) => setState(() => page = p),
                     ),
                   ),
-                ActionChip(avatar: const Icon(Icons.add, size: 16, color: VColors.gold), label: const Text('NEW TAB'), side: const BorderSide(color: VColors.gold), onPressed: _new),
               ]),
             ),
             Padding(

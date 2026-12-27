@@ -991,7 +991,8 @@ class BgImage extends StatelessWidget {
           );
         }
         final card = item.kind.startsWith('tcg:');
-        final artW = card ? h * 0.72 : math.min(w * 0.62, h * 1.9);
+        final narrow = w <= 560;
+        final artW = card ? h * (narrow ? 0.5 : 0.72) : math.min(w * 0.62, h * 1.9);
         final c = vivid(cardColor(item));
         return Stack(fit: StackFit.expand, children: [
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, Colors.black, 0.75)!, Color.lerp(c, Colors.black, 0.35)!]))),
@@ -1001,10 +1002,10 @@ class BgImage extends StatelessWidget {
           if (!card)
             DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(w > 560 ? 0.6 : 0, -0.1), radius: 0.9, colors: [c.withValues(alpha: 0.65), c.withValues(alpha: 0)]))),
           Align(
-            alignment: Alignment(w > 560 ? 0.82 : (card ? 0.86 : 0), card ? 0 : -0.25),
+            alignment: Alignment(narrow ? (card ? 0.92 : 0) : 0.82, card ? (narrow ? -0.75 : 0) : -0.25),
             child: SizedBox(
               width: artW,
-              height: h * (card ? 0.92 : 0.8),
+              height: h * (card ? (narrow ? 0.64 : 0.92) : 0.8),
               child: webImage(sharp(url, artW * dpr), fallbacks: [url], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: (artW * dpr).round().clamp(160, 2560), errorBuilder: _none),
             ),
           ),
