@@ -134,6 +134,12 @@ class StorePrefs extends ChangeNotifier {
     'admin.on': true,
     // 18.0.2: player market card size: 's', 'm' or 'l'.
     'market.size': 'm',
+    // 27.3: the Cards to sell picker remembers its filters, and keeps one of
+    // each card by default.
+    'sell.kind': '',
+    'sell.sort': 'rarity',
+    'sell.dupes': false,
+    'sell.keepOne': true,
     'perf.mode': 'auto',
   };
 

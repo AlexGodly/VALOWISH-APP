@@ -7,5 +7,5 @@ const String kWebsiteUrl = 'https://alexgodly.github.io/VALOWISH/';
 const String kRepoUrl = 'https://github.com/AlexGodly/valowish-app';
 
 /// MAJOR.FEATURE.FIX.WEBSITE — see docs/DEVELOPMENT.md "Versions".
-const String kAppVersionLabel = '27.2.3.121';
-const int kWebsiteVersion = 121;
+const String kAppVersionLabel = '27.3.0.122';
+const int kWebsiteVersion = 122;
