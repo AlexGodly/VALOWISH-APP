@@ -367,12 +367,28 @@ class CardBook {
   MiniStats get stats => MiniStats(d);
   int get coins => stats.coins;
 
-  Map<String, int> get cards => {for (final e in asMap(raw['cards']).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
+  /// 32.0: worked out once per change (every change stores a new map), not on
+  /// every call: asking for one card's count used to copy the collection.
+  Map<String, int> get cards {
+    final src = raw['cards'];
+    if (src == null) return const {};
+    if (!identical(src, _cardsOf)) {
+      _cardsOf = src;
+      _cards = Map.unmodifiable({for (final e in asMap(src).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0));
+    }
+    return _cards;
+  }
+
+  static Object? _cardsOf;
+  static Map<String, int> _cards = const {};
   int count(String id) => cards[id] ?? 0;
   bool has(String id) => count(id) > 0;
   int get unique => cards.length;
   int get duplicates => cards.values.fold(0, (n, c) => n + c - 1);
   String firstGot(String id) => '${asMap(raw['got'])[id] ?? ''}';
+
+  /// 32.0: every date at once (sorting asked for the whole map per card).
+  Map<String, dynamic> get gotDates => asMap(raw['got']);
 
   int get _seed {
     final s = (raw['seed'] as num?)?.toInt();

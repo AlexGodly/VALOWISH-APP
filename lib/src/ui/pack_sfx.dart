@@ -9,6 +9,18 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 
 import '../data/store_prefs.dart';
 
+/// 32.0: VALOWISH's sounds never take the phone's "audio focus". By default
+/// each player asked for it, and Android then paused the sound that was
+/// playing before: sounds cut each other off. Call before any player is made.
+Future<void> initSounds() async {
+  try {
+    await AudioPlayer.global.setAudioContext(AudioContext(
+      android: const AudioContextAndroid(contentType: AndroidContentType.sonification, usageType: AndroidUsageType.game, audioFocus: AndroidAudioFocus.none),
+      iOS: AudioContextIOS(category: AVAudioSessionCategory.playback, options: const {AVAudioSessionOptions.mixWithOthers}),
+    ));
+  } catch (_) {}
+}
+
 class PackSfx {
   PackSfx._();
   static final PackSfx instance = PackSfx._();
@@ -29,12 +41,24 @@ class PackSfx {
   static int get _cap => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) ? 6 : 40;
   final List<String> _recent = [];
 
+  static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Over about 5 seconds: too long for Android's sound pool (it cuts them).
+  static const _long = {
+    'card-anticipate', 'card-spin-v1', 'card-spin-v2', 'card-spin-v3', 'case-reveal-ancient', 'case-spin', 'case-spin-mobile', //
+    'crate-open', 'crate-open-epic', 'pack-opening', 'pack-pre-opening',
+  };
+
+  /// 32.0: on Android every short sound plays from the sound pool: at once,
+  /// over each other, and without a media player each.
+  static bool _pooled(String name) => _android && !_long.contains(name);
+
   AudioPlayer _player(Map<String, AudioPlayer> m, String name, {bool loop = false}) {
-    if (identical(m, _one)) {
+    if (identical(m, _one) && !_pooled(name)) {
       _recent
         ..remove(name)
         ..add(name);
-      while (_one.length >= _cap && !_one.containsKey(name) && _recent.isNotEmpty) {
+      while (_recent.length > _cap) {
         final old = _recent.removeAt(0);
         final p = _one.remove(old);
         _loaded.remove(old);
@@ -50,7 +74,7 @@ class PackSfx {
         final p = AudioPlayer();
         // Short sounds use the low-latency player; long ones the normal one
         // (the low-latency player cuts long sounds short on Android).
-        if (!loop && (name.startsWith('click') || name.startsWith('card-slide') || name == 'hover')) p.setPlayerMode(PlayerMode.lowLatency);
+        if (!loop && _pooled(name)) p.setPlayerMode(PlayerMode.lowLatency);
         p.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
         return p;
       });
@@ -64,7 +88,9 @@ class PackSfx {
   /// 27.1: loads sounds ahead, so the first play starts at once instead of
   /// waiting for the file (the delay you could hear on crates and others).
   void preload(Iterable<String> names) {
-    for (final n in names.take(_cap)) {
+    var media = 0;
+    for (final n in names) {
+      if (!_pooled(n) && ++media > _cap) continue;
       _loaded.putIfAbsent(n, () async {
         try {
           await _player(_one, n).setSource(AssetSource('sounds/packs/$n.mp3'));
@@ -78,6 +104,11 @@ class PackSfx {
   Future<void> play(String name, double volume, {double rate = 1, Duration? from}) async {
     if (!_on) return;
     try {
+      if (_pooled(name)) {
+        // The pool can't seek: load once, then every play is a fresh start.
+        preload([name]);
+        from = null;
+      }
       final p = _player(_one, name);
       final ready = _loaded[name];
       if (ready != null && from == null) {

@@ -101,7 +101,7 @@ class TcgGame {
       final big = own.isNotEmpty ? own : img.replaceAll('{id}', '${row[0]}');
       // Cards with their own picture (Legends of Runeterra) are big files: grids
       // use a 400px copy from the free wsrv.nl image service.
-      final small = own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own)}&w=400&output=webp' : (thumb.isEmpty ? big : thumb.replaceAll('{id}', '${row[0]}'));
+      final small = own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (thumb.isEmpty ? big : thumb.replaceAll('{id}', '${row[0]}'));
       return Item(
         id: id,
         kind: 'tcg:${info.id}',

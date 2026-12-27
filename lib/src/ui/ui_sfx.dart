@@ -31,7 +31,7 @@ class UiSfx {
   ];
 
   static const _file = {'click': 'click-confirm', 'tab': 'click-tab', 'dock': 'click-tab', 'switch': 'click-confirm', 'swipe': 'card-slide-5'};
-  static const _vol = {'click': 1.0, 'tab': 0.55, 'dock': 0.55, 'switch': 1.0, 'swipe': 0.6};
+  static const _vol = {'click': 1.0, 'tab': 0.8, 'dock': 1.0, 'switch': 1.0, 'swipe': 0.6};
   static const _pref = {'click': 'sound.click', 'tab': 'sound.tab', 'dock': 'sound.dock', 'switch': 'sound.switch', 'swipe': 'sound.switch'};
 
   final Map<String, Future<List<AudioPlayer>>> _pool = {};

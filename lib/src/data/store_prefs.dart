@@ -136,6 +136,8 @@ class StorePrefs extends ChangeNotifier {
     'admin.on': true,
     // 18.0.2: player market card size: 's', 'm' or 'l'.
     'market.size': 'm',
+    // 32.0: My collection as one long 'scroll', in 'pages', or as a 'book'.
+    'collection.view': 'scroll',
     // 27.3: the Cards to sell picker remembers its filters, and keeps one of
     // each card by default.
     'sell.kind': '',

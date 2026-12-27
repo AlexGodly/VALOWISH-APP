@@ -48,6 +48,7 @@ import 'src/ui/theme.dart';
 import 'src/ui/widgets.dart';
 import 'src/ui/wordmark.dart';
 import 'src/ui/minigames_v30.dart' show ValSfx;
+import 'src/ui/pack_sfx.dart' show initSounds;
 
 /// Loading progress for the splash screen: 0–1 and what's happening.
 final ValueNotifier<(double, String)> _boot = ValueNotifier((0, 'Starting'));
@@ -110,6 +111,7 @@ Future<void> main() async {
     await StorePrefs.instance.put('sound.splash', false);
     await StorePrefs.instance.put('sound.splashOff2841', true);
   }
+  await initSounds();
   unawaited(SettingsSection.preload());
   unawaited(ValSfx.init());
   final launch = StorePrefs.instance.get<String>('launch.loading');

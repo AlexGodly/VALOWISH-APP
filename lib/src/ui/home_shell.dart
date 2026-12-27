@@ -104,6 +104,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       RevealSfx.instance.releaseAll();
       UiSfx.instance.releaseAll();
     }
+    // 32.0: and the clicks are ready again when you come back.
+    if (_fg) UiSfx.instance.warmUp();
     // 9.0: the open chat never notifies while you're looking at it.
     ChatWatch.instance.appVisible = _fg;
     BackgroundService.screen(visible: _fg, account: ChatWatch.instance.openAccount, friend: ChatWatch.instance.openFriend);
@@ -526,14 +528,21 @@ class _DockItem extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    return SfxTag('dock', child: Semantics(
+    // 32.0: the dock plays its own sound when it's tapped. Working it out from
+    // where the finger was missed taps on phones.
+    void tap() {
+      UiSfx.instance.play('dock');
+      onTap();
+    }
+
+    return SfxTag('none', child: Semantics(
       button: true,
       selected: active,
       label: label,
       child: Tooltip(
         message: label,
         child: InkWell(
-          onTap: onTap,
+          onTap: tap,
           child: Center(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),

@@ -7,6 +7,7 @@
 // Pictures that load are saved for offline use in the background.
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import '../data/perf.dart';
@@ -41,6 +42,14 @@ Widget webImage(
     final hd = hdCopy(u);
     if (hd != null && !urls.contains(hd)) urls.add(hd);
     if (!urls.contains(u)) urls.add(u);
+  }
+  // 32.0: Steam's server doesn't let websites load its pictures (CS2 cards were
+  // blank): on the website they come through the free wsrv.nl service, and the
+  // apps fall back to it.
+  for (final u in [...urls]) {
+    if (!u.contains('steamstatic.com/')) continue;
+    final via = 'https://wsrv.nl/?url=${Uri.encodeComponent(u.replaceFirst(RegExp(r'/\d+fx\d+f$'), ''))}&w=1024&output=webp';
+    kIsWeb ? urls[urls.indexOf(u)] = via : urls.add(via);
   }
   Widget attempt(int i, BuildContext context, Object error, StackTrace? stack) {
     // 13.1: never decode a picture bigger than it can be shown. Big map and
