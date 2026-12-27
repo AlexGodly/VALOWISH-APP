@@ -474,6 +474,7 @@ Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = fals
           book.stats.earn(0, note, xp: 2000 + 500 * ids.length);
           book.stats.bump('trades');
         }
+        if (note.startsWith('Gift from')) book.stats.bump('giftsIn');
         book.addCards(ids);
         got += n;
         cards += ids.length;
@@ -1566,8 +1567,8 @@ class _MarketTabState extends State<MarketTab> {
               else ...[
                 // 18.0.1: Market (other players), Your listings and Trades.
                 CutTabs(
-                  tabs: [('discover', 'DISCOVER'), ('market', 'BROWSE'), ('top', 'TOP TRADERS'), ('economy', 'ECONOMY'), ('mine', 'YOUR LISTINGS${mine == null ? '' : ' · ${mine!.length}'}'), ('trades', 'TRADES')],
-                  icons: const {'discover': Icons.explore_outlined, 'market': Icons.storefront, 'top': Icons.emoji_events_outlined, 'economy': Icons.query_stats, 'mine': Icons.sell_outlined, 'trades': Icons.swap_horiz},
+                  tabs: [('discover', 'DISCOVER'), ('market', 'BROWSE'), ('live', 'LIVE SALES'), ('top', 'TOP TRADERS'), ('economy', 'ECONOMY'), ('mine', 'YOUR LISTINGS${mine == null ? '' : ' · ${mine!.length}'}'), ('history', 'HISTORY'), ('trades', 'TRADES')],
+                  icons: const {'discover': Icons.explore_outlined, 'market': Icons.storefront, 'live': Icons.sensors, 'top': Icons.emoji_events_outlined, 'economy': Icons.query_stats, 'mine': Icons.sell_outlined, 'history': Icons.receipt_long_outlined, 'trades': Icons.swap_horiz},
                   value: view,
                   onChanged: (v) => setState(() => view = v),
                 ),
@@ -1586,6 +1587,10 @@ class _MarketTabState extends State<MarketTab> {
                   )
                 else if (view == 'top')
                   const MarketTop()
+                else if (view == 'live')
+                  const MarketLive()
+                else if (view == 'history')
+                  const MarketHistory()
                 else if (view == 'economy')
                   const MarketEconomy()
                 else if (view == 'trades')

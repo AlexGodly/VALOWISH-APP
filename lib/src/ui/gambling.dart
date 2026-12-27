@@ -38,6 +38,7 @@ bool takeBet(BuildContext context, int bet, String game) {
     return false;
   }
   if (!book.stats.spend(bet, 'Bet: $game')) return false;
+  book.stats.bump('gamble');
   sfxPlay('chip', volume: 0.6);
   return true;
 }

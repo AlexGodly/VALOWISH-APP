@@ -355,6 +355,11 @@ class MinigamesScreen extends StatelessWidget {
                 _chip(Icons.storefront_outlined, '${st.count('market')}', 'sold to players', const Color(0xFF4FB8E8)),
                 _chip(Icons.shopping_bag_outlined, '${st.count('bought')}', 'bought from players', VColors.violet),
                 _chip(Icons.swap_horiz, '${st.count('trades')}', 'trades', VColors.green),
+                // 27.6: more stats.
+                _chip(Icons.copy_all, '${book.duplicates}', 'duplicates', VColors.amber),
+                _chip(Icons.casino_outlined, '${st.count('gamble')}', 'gambling plays', const Color(0xFFFF6FB5)),
+                _chip(Icons.card_giftcard, '${st.count('gifts')}', 'gifts sent', VColors.gold),
+                _chip(Icons.redeem, '${st.count('giftsIn')}', 'gifts received', VColors.gold),
               ]),
             ])),
           ]),

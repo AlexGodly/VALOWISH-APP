@@ -20,6 +20,7 @@ import '../data/tcg_book.dart';
 import 'net_image.dart';
 import 'profile_picture.dart' show PicArt, collectorPicture, setCollectorPicture, myPicture, PicturePicker, PictureAdjust;
 import 'profiles.dart' show orderedRiotProfiles;
+import 'leaderboards.dart' show showCollectorRanks;
 import '../data/identity.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
@@ -358,6 +359,17 @@ class _CollectorProfileState extends State<CollectorProfile> {
             ),
           ]),
         ),
+        // 27.6: their stats.
+        Positioned(
+          left: 10,
+          top: 8,
+          child: Row(children: [
+            _heroIcon(Icons.query_stats, 'Stats', () => showCollectorStats(context, s, d, uname, isMe: isMe)),
+            const SizedBox(width: 8),
+            // 27.8: their leaderboard ranks.
+            _heroIcon(Icons.emoji_events_outlined, 'Ranks', () => showCollectorRanks(context, uname)),
+          ]),
+        ),
         if (it != null && it.known)
           Positioned(
             right: 12,
@@ -371,6 +383,15 @@ class _CollectorProfileState extends State<CollectorProfile> {
       ]),
     );
   }
+
+  Widget _heroIcon(IconData icon, String tip, VoidCallback onTap) => Tooltip(
+        message: tip,
+        child: Material(
+          color: Colors.black.withValues(alpha: 0.5),
+          shape: CircleBorder(side: BorderSide(color: VColors.gold.withValues(alpha: 0.6))),
+          child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(8), child: Icon(icon, size: 20, color: VColors.gold))),
+        ),
+      );
 
   Widget _tile(String label, Widget value, IconData icon, Color c) => Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -981,3 +1002,148 @@ Future<void> showCollectorPictureChoice(BuildContext context) => showModalBottom
         );
       }),
     );
+
+
+/// 27.6: a collector's stats: level, XP, cards, duplicates, streaks, plays
+/// and everything they've traded. Yours come from this device (always up to
+/// date); others' from their profile.
+Future<void> showCollectorStats(BuildContext context, AppScope s, Map d, String uname, {required bool isMe}) {
+  int xp, unique, dupes, copies, streak, plays, checkIn;
+  Map counts;
+  if (isMe) {
+    final st = MiniStats(s.data), book = CardBook(s.data);
+    xp = st.xp;
+    unique = book.unique;
+    dupes = book.duplicates;
+    copies = book.cards.values.fold(0, (a, n) => a + n);
+    streak = st.streak;
+    plays = asMap(st.raw['games']).values.fold<int>(0, (a, g) => a + ((asMap(g)['plays'] as num?)?.toInt() ?? 0));
+    counts = asMap(st.raw['counts']);
+    final ci = book.checkIn;
+    checkIn = ci.claimed ? ci.day : ci.day - 1;
+  } else {
+    xp = (d['xp'] as num?)?.toInt() ?? 0;
+    final cards = asMap(d['cards']);
+    unique = 0;
+    dupes = 0;
+    copies = 0;
+    for (final v in cards.values) {
+      final n = (v as num?)?.toInt() ?? 0;
+      if (n > 0) unique++;
+      if (n > 1) dupes += n - 1;
+      copies += n;
+    }
+    final sk = asMap(d['streak']);
+    final last = '${sk['day'] ?? ''}';
+    final today = MiniStats.today();
+    final y = DateTime.now().subtract(const Duration(days: 1));
+    final yesterday = '${y.year}-${y.month.toString().padLeft(2, '0')}-${y.day.toString().padLeft(2, '0')}';
+    streak = last == today || last == yesterday ? (sk['n'] as num?)?.toInt() ?? 0 : 0;
+    plays = asMap(d['games']).values.fold<int>(0, (a, g) => a + ((asMap(g)['plays'] as num?)?.toInt() ?? 0));
+    counts = asMap(d['counts']);
+    final ck = asMap(d['checkIn']);
+    final cl = '${ck['day'] ?? ''}';
+    checkIn = cl == today || cl == yesterday ? (ck['n'] as num?)?.toInt() ?? 0 : 0;
+  }
+  int c(String k) => (counts[k] as num?)?.toInt() ?? 0;
+  final lvl = MiniStats.levelFor(xp);
+  final next = MiniStats.xpFor(lvl + 1), cur = MiniStats.xpFor(lvl);
+  final groups = <(String, Color, List<(IconData, String, String)>)>[
+    ('PROGRESS', VColors.gold, [
+      (Icons.military_tech, 'Level', '$lvl'),
+      (Icons.bolt, 'XP', fmt(xp)),
+      (Icons.local_fire_department, 'Day streak', '$streak'),
+      (Icons.event_available, 'Check-in streak', '$checkIn'),
+    ]),
+    ('COLLECTION', VColors.green, [
+      (Icons.collections_bookmark_outlined, 'Cards', fmt(unique)),
+      (Icons.copy_all, 'Duplicates', fmt(dupes)),
+      (Icons.style_outlined, 'Copies in all', fmt(copies)),
+    ]),
+    ('PLAYING', VColors.violet, [
+      (Icons.sports_esports_outlined, 'Minigame plays', fmt(plays)),
+      (Icons.casino_outlined, 'Gambling plays', fmt(c('gamble'))),
+      (Icons.sports_esports, 'VALORANT games', fmt(c('valorant'))),
+    ]),
+    ('TRADING', const Color(0xFF4FB8E8), [
+      (Icons.sell_outlined, 'Quick sold', fmt(c('sold'))),
+      (Icons.storefront_outlined, 'Sold to players', fmt(c('market'))),
+      (Icons.shopping_bag_outlined, 'Bought from players', fmt(c('bought'))),
+      (Icons.swap_horiz, 'Trades', fmt(c('trades'))),
+      (Icons.card_giftcard, 'Gifts sent', fmt(c('gifts'))),
+      (Icons.redeem, 'Gifts received', fmt(c('giftsIn'))),
+    ]),
+  ];
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: VColors.bg,
+    builder: (ctx) => FractionallySizedBox(
+      heightFactor: 0.88,
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 30), children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: ShapeDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF2B2210), VColors.panel]),
+            shape: cutShape(cut: 14, side: BorderSide(color: VColors.gold.withValues(alpha: 0.6))),
+          ),
+          child: Row(children: [
+            SizedBox(
+              width: 64,
+              height: 64,
+              child: Stack(alignment: Alignment.center, children: [
+                SizedBox.expand(child: CircularProgressIndicator(value: next == cur ? 0 : (xp - cur) / (next - cur), strokeWidth: 5, backgroundColor: VColors.line, color: VColors.gold)),
+                Text('$lvl', style: VText.d(24, weight: FontWeight.w900, color: VColors.gold)),
+              ]),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('@$uname', style: VText.d(24, weight: FontWeight.w900)),
+                Text('${fmt(next - xp)} XP to level ${lvl + 1}', style: VText.b(12, color: VColors.muted)),
+              ]),
+            ),
+          ]),
+        ),
+        for (final g in groups) ...[
+          const SizedBox(height: 16),
+          Row(children: [
+            Container(width: 4, height: 16, decoration: BoxDecoration(color: g.$2, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 8),
+            Text(g.$1, style: VText.d(16, weight: FontWeight.w900)),
+          ]),
+          const SizedBox(height: 8),
+          LayoutBuilder(builder: (context, box) {
+            final per = box.maxWidth >= 640 ? 3 : 2;
+            final w = (box.maxWidth - 8 * (per - 1)) / per;
+            return Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final x in g.$3)
+                Container(
+                  width: w,
+                  padding: const EdgeInsets.all(12),
+                  decoration: ShapeDecoration(
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [g.$2.withValues(alpha: 0.16), VColors.panel]),
+                    shape: cutShape(cut: 8, side: BorderSide(color: g.$2.withValues(alpha: 0.35))),
+                  ),
+                  child: Row(children: [
+                    Icon(x.$1, color: g.$2, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(x.$2.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8)),
+                        Text(x.$3, style: VText.d(20, weight: FontWeight.w900)),
+                      ]),
+                    ),
+                  ]),
+                ),
+            ]);
+          }),
+        ],
+        if (!isMe && d['counts'] == null) ...[
+          const SizedBox(height: 14),
+          const Muted('Some counts show once this collector opens the new version.', size: 11),
+        ],
+      ]),
+    ),
+  );
+}

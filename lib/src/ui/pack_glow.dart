@@ -12,11 +12,27 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+
+import '../data/perf.dart' show liteEffects, nasaMode;
 
 const kGlowPink = Color(0xFFFF4FD8);
 const kGlowPurple = Color(0xFF9B4DFF);
 const kGlowWhite = Color(0xFFFFF0FB);
+
+/// 27.9: phones (and Potato mode) get light effects: blurs are capped small
+/// or left out, and fewer particles, so low-end phones don't run out of
+/// graphics memory (blurs on big shapes were closing the app).
+bool get _phone => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+MaskFilter? _blur(double sigma) {
+  if (liteEffects) return null;
+  final cap = nasaMode ? 24.0 : (_phone ? 5.0 : 12.0);
+  final v = sigma < cap ? sigma : cap;
+  return v < 0.5 ? null : MaskFilter.blur(BlurStyle.normal, v);
+}
+
+int _count(int n) => liteEffects ? n ~/ 4 : (_phone && !nasaMode ? n ~/ 2 : n);
 
 double _hash(int a, int b) {
   var h = a * 374761393 + b * 668265263;
@@ -95,7 +111,7 @@ class _ChargePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = width
           ..color = color.withValues(alpha: alpha * pulse * strength)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma),
+          ..maskFilter = _blur(sigma),
       );
     }
 
@@ -119,7 +135,7 @@ class _ChargePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = w * 0.16
         ..color = tint.withValues(alpha: 0.42 * pulse * strength)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.07),
+        ..maskFilter = _blur(w * 0.07),
     );
     canvas.restore();
 
@@ -151,7 +167,7 @@ class _ChargePainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..strokeWidth = w * 0.022
       ..color = tint.withValues(alpha: 0.9 * strength)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.018);
+      ..maskFilter = _blur(w * 0.018);
     final coreP = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
@@ -193,8 +209,8 @@ class _ChargePainter extends CustomPainter {
 
     // 4. Sparks flying off the edge.
     final dot = Paint();
-    final dotGlow = Paint()..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.012);
-    for (var i = 0; i < 46; i++) {
+    final dotGlow = Paint()..maskFilter = _blur(w * 0.012);
+    for (var i = 0; i < _count(46); i++) {
       const life = 1.1;
       final tt = t + i * 0.173;
       final cycle = (tt / life).floor();
@@ -319,8 +335,8 @@ class _StormPainter extends CustomPainter {
         j == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
       }
       final thick = 0.6 + 0.8 * _hash(k, 5);
-      // Storm clouds, then the glow, then the bright core.
-      canvas.drawPath(
+      // Storm clouds (not on phones), then the glow, then the bright core.
+      if (!_phone || nasaMode) canvas.drawPath(
         path,
         Paint()
           ..style = PaintingStyle.stroke
@@ -328,7 +344,7 @@ class _StormPainter extends CustomPainter {
           ..strokeWidth = s * 0.17 * thick
           ..shader = fadeShader
           ..color = Colors.white.withValues(alpha: 0.24 * env)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.06),
+          ..maskFilter = _blur(s * 0.06),
       );
       canvas.drawPath(
         path,
@@ -338,7 +354,7 @@ class _StormPainter extends CustomPainter {
           ..strokeWidth = s * 0.07 * thick
           ..shader = fadeShader
           ..color = Colors.white.withValues(alpha: 0.32 * env)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.035),
+          ..maskFilter = _blur(s * 0.035),
       );
       canvas.drawPath(
         path,
@@ -348,7 +364,7 @@ class _StormPainter extends CustomPainter {
           ..strokeWidth = s * 0.022 * thick
           ..shader = fadeShader
           ..color = Colors.white.withValues(alpha: 0.7 * env)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.01),
+          ..maskFilter = _blur(s * 0.01),
       );
       canvas.drawPath(
         path,
@@ -363,8 +379,8 @@ class _StormPainter extends CustomPainter {
 
     // Particles pulled into the storm.
     final dot = Paint();
-    final dotGlow = Paint()..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.006);
-    for (var i = 0; i < 70; i++) {
+    final dotGlow = Paint()..maskFilter = _blur(s * 0.006);
+    for (var i = 0; i < _count(70); i++) {
       const life = 1.4;
       final tt = t + i * 0.091;
       final cycle = (tt / life).floor();
@@ -390,7 +406,7 @@ class _StormPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = s * 0.03 * (1 - p) + 1
           ..color = Color.lerp(kGlowWhite, tint, p)!.withValues(alpha: (1 - p) * 0.9)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.012),
+          ..maskFilter = _blur(s * 0.012),
       );
     }
 

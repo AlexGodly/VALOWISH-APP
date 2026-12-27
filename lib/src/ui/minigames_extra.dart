@@ -20,13 +20,12 @@ import 'collection_actions.dart' show pickItems, addToTierList;
 import 'cosmetics.dart';
 import 'minigames_screen.dart';
 import 'net_image.dart';
-import 'profile_picture.dart' show pictureArt;
 import 'skin_cup.dart' show CupPlayScreen, CupState, skinCups;
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'wishcoin.dart';
-import 'vw_badges.dart';
+export 'leaderboards.dart' show showLeaderboards;
 
 // ---------------------------------------------------------------- leaderboards
 
@@ -36,106 +35,6 @@ void submitScore(String game, int score) {
     if (Supabase.instance.client.auth.currentUser == null || score <= 0) return;
     Supabase.instance.client.rpc('vw_submit_score', params: {'game': game, 'score': score}).catchError((_) => null);
   } catch (_) {}
-}
-
-Future<List<Map>> _top(String game) async {
-  try {
-    final r = game == 'wishcoins' || game == 'level'
-        ? await Supabase.instance.client.rpc('vw_top_stat', params: {'stat': game})
-        : await Supabase.instance.client.rpc('vw_top_scores', params: {'game': game});
-    return [for (final x in (r as List? ?? const [])) if (x is Map) x];
-  } catch (_) {
-    return const [];
-  }
-}
-
-Future<void> showLeaderboards(BuildContext context, {String? game}) async {
-  var g = game ?? 'wishcoins';
-  final signedIn = (() {
-    try {
-      return Supabase.instance.client.auth.currentUser != null;
-    } catch (_) {
-      return false;
-    }
-  })();
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: VColors.bg,
-    builder: (c) => StatefulBuilder(
-      builder: (c, setS) => FractionallySizedBox(
-        heightFactor: 0.85,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 6), child: Text('LEADERBOARDS', style: VText.d(24, weight: FontWeight.w900))),
-          if (!signedIn) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Muted('Log in to your VALOWISH account to put your best scores on the boards.', size: 12)),
-          SizedBox(
-            height: 44,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-              for (final (id, title) in [('wishcoins', 'WishCoins'), ('level', 'Level'), for (final d in kMiniGames) (d.id, d.title)])
-                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(title), selected: g == id, onSelected: (_) => setS(() => g = id))),
-            ]),
-          ),
-          Expanded(
-            child: FutureBuilder<List<Map>>(
-              key: ValueKey(g),
-              future: _top(g),
-              builder: (c, snap) {
-                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-                final l = snap.data!;
-                if (l.isEmpty) return const Center(child: Muted('No scores yet. Be the first.'));
-                return ListView(padding: pagePad(context, top: 16, bottom: 40), children: [
-                  for (final (i, x) in l.indexed)
-                    _LeaderRow(rank: i + 1, row: x, kind: g),
-                ]);
-              },
-            ),
-          ),
-        ]),
-      ),
-    ),
-  );
-}
-
-/// One leaderboard row: rank, picture (their VALOWISH picture, else their Riot card), name, badges, best.
-class _LeaderRow extends StatelessWidget {
-  const _LeaderRow({required this.rank, required this.row, this.kind = ''});
-  final int rank;
-  final Map row;
-  /// 'wishcoins', 'level' or a game id.
-  final String kind;
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final img = pictureArt(s, '${row['pfp'] ?? ''}'.toLowerCase());
-    final medal = rank == 1 ? VColors.gold : rank == 2 ? const Color(0xFFC9D1D9) : rank == 3 ? const Color(0xFFCD7F32) : null;
-    final me = '${row['username']}' == s.cloud.username;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.all(8),
-      decoration: ShapeDecoration(
-        color: me ? VColors.red.withValues(alpha: 0.12) : VColors.panel,
-        shape: cutShape(cut: 8, side: BorderSide(color: medal ?? (me ? VColors.red : VColors.line))),
-      ),
-      child: Row(children: [
-        SizedBox(width: 30, child: Text('$rank', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900, color: medal ?? VColors.muted))),
-        const SizedBox(width: 6),
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(border: Border.all(color: medal ?? VColors.lineHi, width: 1.5)),
-          child: img.isEmpty ? const Icon(Icons.person, color: VColors.muted) : webImage(img, fit: BoxFit.cover),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Row(children: [
-          Flexible(child: Text('@${row['username'] ?? '?'}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
-          if (asList(row['badges']).isNotEmpty) ...[const SizedBox(width: 6), VwBadgeRow(data: {'badges': row['badges']}, compact: true)],
-        ])),
-        if (kind == 'wishcoins') ...[const WishCoin(size: 20), const SizedBox(width: 4)],
-        if (kind == 'level') Text('LVL ', style: VText.m(9, color: medal ?? VColors.muted)),
-        Text(kind == 'wishcoins' ? fmt((row['best'] as num?) ?? 0) : '${row['best']}', style: VText.d(22, weight: FontWeight.w900, color: medal ?? VColors.text)),
-      ]),
-    );
-  }
 }
 
 Future<void> showCoinLog(BuildContext context, MiniStats st) => showModalBottomSheet<void>(
