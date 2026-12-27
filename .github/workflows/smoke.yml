@@ -1,0 +1,65 @@
+name: Window smoke test
+on:
+  push:
+    branches: [smoke-windows]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: bash
+        run: |
+          flutter create --platforms=windows --org com.alexgodly --project-name valowish .
+          python -m pip install pillow
+          python tool/prepare_platforms.py windows
+          flutter build windows --release
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public class W { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);
+            public struct R { public int L,T,Rr,B; } }
+          "@
+          $script:n = 0
+          function Shot($name) {
+            $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+            $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$PWD\shots\$name.png")
+            $p.Refresh(); $r = New-Object W+R; [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+            "$name exited=$($p.HasExited) rect=$($r.L),$($r.T),$($r.Rr),$($r.B) max=$([W]::IsZoomed($p.MainWindowHandle)) min=$([W]::IsIconic($p.MainWindowHandle)) screen=$($s.Width)x$($s.Height)" | Tee-Object -Append shots\log.txt
+          }
+          function Click($x,$y) { [W]::SetCursorPos($x,$y) | Out-Null; Start-Sleep -Milliseconds 300; [W]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [W]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep 2 }
+          $p = Start-Process "build\windows\x64\runner\Release\VALOWISH.exe" -PassThru
+          Start-Sleep 9; Shot "1-splash"
+          Start-Sleep 45; $p.Refresh(); [W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; Start-Sleep 1; Shot "2-app"
+          $r = New-Object W+R; [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+          [System.Windows.Forms.SendKeys]::SendWait("%{ENTER}"); Start-Sleep 4; Shot "3-full"
+          [System.Windows.Forms.SendKeys]::SendWait("%{ENTER}"); Start-Sleep 4; Shot "4-back"
+          [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+          Click ($r.Rr - 72) ($r.T + 20); Shot "5-max"
+          [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+          Click ($r.Rr - 80) ($r.T + 24); Shot "6-restore"
+          [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+          Click ($r.Rr - 118) ($r.T + 20); Shot "7-min"
+          if (-not $p.HasExited) { $p.Kill() }
+          exit 0
+      - shell: bash
+        run: |
+          cd shots && git init -q -b smoke-shots && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" && git add -A && git commit -qm shots
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" smoke-shots
