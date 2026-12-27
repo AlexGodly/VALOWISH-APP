@@ -19,7 +19,11 @@ import '../engine/engine.dart' show fmt;
 import '../data/perf.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart';
-import 'collectors.dart' show CollectorProfile;
+import 'card_deck.dart';
+import 'collectors.dart' show CollectorProfile, collectorPic;
+import 'pack_sfx.dart';
+import 'profile_picture.dart' show collectorPicture;
+import 'wheel_reel.dart' show TokenIcon, kTokenKinds, tokenName;
 import 'market_more.dart';
 import 'minigames_screen.dart' show MinigamesOff;
 import 'reveal_card.dart' show RevealCard;
@@ -84,7 +88,7 @@ Future<void> openMultiSell(BuildContext context, VoidCallback done) async {
     return;
   }
   final book = CardBook(s.data);
-  final picked = await pickCards(context, s, book.cards, title: 'CARDS TO SELL', max: 50, sell: true);
+  final picked = await pickCards(context, s, book.cards, title: 'CARDS TO SELL', max: 50, what: PickFor.sell);
   if (picked == null || picked.isEmpty || !context.mounted) return;
   final r = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _MultiSell(ids: picked)));
   if (r == true) done();
@@ -457,7 +461,7 @@ Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = fals
       final r = _rows(await _db.rpc('vw_inbox_take'));
       if (r.isEmpty) return;
       final book = CardBook(s.data);
-      var got = 0, cards = 0;
+      var got = 0, cards = 0, toks = 0;
       for (final x in r) {
         final n = (x['coins'] as num?)?.toInt() ?? 0;
         final ids = [for (final c in asList(x['cards'])) '$c'];
@@ -485,12 +489,19 @@ Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = fals
           book.stats.bump('trades');
         }
         if (note.startsWith('Gift from')) book.stats.bump('giftsIn');
+        // 34.0: tokens in a gift. The server writes this part, right after the name.
+        final tk = RegExp(r'^Gift from @[a-z0-9_.\-]+ \[tokens ([a-z:0-9,]+)\]').firstMatch(note)?.group(1);
+        if (tk != null) {
+          final t = {for (final x in tk.split(',')) if (x.contains(':')) x.split(':').first: int.tryParse(x.split(':').last) ?? 0};
+          book.takeTokens(t);
+          toks += t.values.fold(0, (a, b) => a + b);
+        }
         book.addCards(ids);
         got += n;
         cards += ids.length;
       }
       if (context.mounted) {
-        toast(context, [if (got > 0) '+${coins(got)} from the market', if (cards > 0) '$cards card${cards == 1 ? '' : 's'} from trades'].join(' · '));
+        toast(context, [if (got > 0) '+${coins(got)} from the market', if (cards > 0) '$cards card${cards == 1 ? '' : 's'} from trades', if (toks > 0) '$toks token${toks == 1 ? '' : 's'} from a gift'].join(' · '));
       }
     } catch (_) {
       // Tried again next time.
@@ -616,68 +627,194 @@ Future<bool> cancelTrade(BuildContext context, AppScope s, Map t) async {
   }
 }
 
-/// 17.0: gifts WishCoins and cards to another collector.
-Future<void> openGift(BuildContext context, String username) async {
-  final s = AppScope.of(context);
-  if (!marketReady(s)) {
+/// 17.0: gifts to another collector. 34.0: a page of its own, with WishCoins,
+/// cards and the tokens, keys and tickets from the wheel and reel.
+Future<void> openGift(BuildContext context, String username, {String pfp = ''}) async {
+  if (!marketReady(AppScope.of(context))) {
     toast(context, 'Log in to your VALOWISH account to send gifts.');
     return;
   }
-  final book = CardBook(s.data);
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _GiftScreen(username: username, pfp: pfp)));
+}
+
+class _GiftScreen extends StatefulWidget {
+  const _GiftScreen({required this.username, required this.pfp});
+  final String username, pfp;
+  @override
+  State<_GiftScreen> createState() => _GiftScreenState();
+}
+
+class _GiftScreenState extends State<_GiftScreen> {
   final ctl = TextEditingController(), note = TextEditingController();
-  var cards = <String>[];
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (c) => StatefulBuilder(
-      builder: (c, set) => AlertDialog(
-        title: Text('GIFT TO @$username'),
-        content: SizedBox(
-          width: 420,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            TextField(controller: ctl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'WishCoins (you have ${fmt(book.coins)})', prefixIcon: const Icon(Icons.toll))),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.style_outlined, size: 18),
-              label: Text(cards.isEmpty ? 'ADD CARDS' : '${cards.length} CARD${cards.length == 1 ? '' : 'S'} PICKED'),
-              onPressed: () async {
-                final r = await pickCards(c, s, book.cards, title: 'CARDS TO GIFT', max: 50, start: cards);
-                if (r != null) set(() => cards = r);
-              },
-            ),
-            const SizedBox(height: 10),
-            TextField(controller: note, maxLength: 60, decoration: const InputDecoration(labelText: 'Message (optional)')),
-          ]),
+  List<String> cards = [];
+  final Map<String, int> tokens = {};
+  bool busy = false, sent = false;
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(AppScope s) async {
+    final book = CardBook(s.data);
+    final n = CoinField.read(ctl);
+    final t = {for (final e in tokens.entries) if (e.value > 0) e.key: e.value};
+    for (final id in cards.toSet()) {
+      if (book.count(id) < cards.where((x) => x == id).length) {
+        toast(context, 'You don\'t have enough copies of one of these cards any more.');
+        return;
+      }
+    }
+    if (n > book.coins || t.entries.any((e) => book.tokenCount(e.key) < e.value)) {
+      toast(context, 'You don\'t have that much any more.');
+      return;
+    }
+    setState(() => busy = true);
+    for (final id in cards) {
+      book.removeCard(id);
+    }
+    book.giveTokens(t);
+    if (n > 0) book.stats.transfer(-n, 'Gift to @${widget.username}');
+    try {
+      await _db.rpc(t.isEmpty ? 'vw_gift' : 'vw_gift2', params: {'to_name': widget.username, 'coins': n, 'cards': cards, 'note': note.text.trim(), if (t.isNotEmpty) 'tokens': t});
+      book.stats.bump('gifts');
+      if (!mounted) return;
+      PackSfx.instance.play('purchase-success', 0.8);
+      setState(() => sent = true);
+    } catch (e) {
+      book.addCards(cards);
+      book.takeTokens(t);
+      if (n > 0) book.stats.transfer(n, 'Gift to @${widget.username} didn\'t go through');
+      if (mounted) toast(context, e is PostgrestException && e.code == 'PGRST202' ? 'Gifting tokens isn\'t ready on the server yet. Try again later.' : _err(e));
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        final n = CoinField.read(ctl);
+        final tk = tokens.values.fold(0, (a, b) => a + b);
+        final empty = n == 0 && cards.isEmpty && tk == 0;
+        const c = VColors.violet;
+        if (sent) return _done(context);
+        Widget box(String title, String sub, IconData icon, Color c, Widget child) => Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(14),
+              decoration: ShapeDecoration(
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.14), VColors.panel, VColors.panel], stops: const [0, 0.4, 1]),
+                shape: cutShape(cut: 14, side: BorderSide(color: c.withValues(alpha: 0.4))),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [DeckTitle(title, icon: icon, color: c, sub: sub), child]),
+            );
+        final owned = [for (final k in kTokenKinds) if (book.tokenCount(k) > 0) k];
+        final left = [
+          box('CARDS', cards.isEmpty ? 'Up to 50 cards' : '${cards.length} card${cards.length == 1 ? '' : 's'} · worth ${fmt(cards.fold<int>(0, (a, id) => a + cardPrice(s.data, cardItem(s.catalog, id))))} WishCoins', Icons.style_outlined, VColors.red,
+              _PickedCards(
+                ids: cards,
+                empty: 'ADD CARDS',
+                color: VColors.red,
+                onPick: () async {
+                  final r = await pickCards(context, s, book.cards, title: 'CARDS TO GIFT', max: 50, start: cards, what: PickFor.gift);
+                  if (r != null) setState(() => cards = r);
+                },
+              )),
+          box('MESSAGE', 'They see it with the gift', Icons.edit_note, const VColor(0xFF4FB8E8), TextField(controller: note, maxLength: 60, decoration: const InputDecoration(hintText: 'Say something nice (optional)', isDense: true))),
+        ];
+        final right = [
+          box('WISHCOINS', '', Icons.toll, VColors.gold, CoinField(c: ctl, max: book.coins, onChanged: () => setState(() {}), label: 'Amount')),
+          box('TOKENS, KEYS AND TICKETS', owned.isEmpty ? 'You have none yet: win them on the Wheel and the Reel' : 'What you won on the Wheel and the Reel', Icons.confirmation_number_outlined, c,
+              Column(children: [
+                for (final k in owned)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(children: [
+                      TokenIcon.of(k, size: 30),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(tokenName(k, 2).toUpperCase(), style: VText.d(15, weight: FontWeight.w800)),
+                          Text('You have ${book.tokenCount(k)}', style: VText.b(11, color: VColors.muted)),
+                        ]),
+                      ),
+                      IconButton(tooltip: 'One less', onPressed: (tokens[k] ?? 0) > 0 ? () => setState(() => tokens[k] = tokens[k]! - 1) : null, icon: const Icon(Icons.remove_circle_outline)),
+                      SizedBox(width: 30, child: Text('${tokens[k] ?? 0}', textAlign: TextAlign.center, style: VText.d(19, weight: FontWeight.w900, color: (tokens[k] ?? 0) > 0 ? c : VColors.muted))),
+                      IconButton(tooltip: 'One more', onPressed: (tokens[k] ?? 0) < math.min(999, book.tokenCount(k)) ? () => setState(() => tokens[k] = (tokens[k] ?? 0) + 1) : null, icon: const Icon(Icons.add_circle_outline)),
+                    ]),
+                  ),
+              ])),
+        ];
+        return Scaffold(
+          appBar: AppBar(title: const Text('SEND A GIFT')),
+          bottomNavigationBar: _SendBar(
+            label: 'SEND GIFT',
+            icon: Icons.card_giftcard,
+            color: const Color(0xFF7D4FD6),
+            busy: busy,
+            note: empty
+                ? 'Add WishCoins, cards or tokens.'
+                : [if (n > 0) '${fmt(n)} WishCoins', if (cards.isNotEmpty) '${cards.length} card${cards.length == 1 ? '' : 's'}', if (tk > 0) '$tk token${tk == 1 ? '' : 's'}'].join(' · '),
+            onTap: empty || n > book.coins ? null : () => _send(s),
+          ),
+          body: LayoutBuilder(
+            builder: (context, bx) => ListView(padding: pagePad(context, top: 8, bottom: 24), children: [
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(16),
+                decoration: ShapeDecoration(
+                  gradient: LinearGradient(colors: [c.withValues(alpha: 0.35), VColors.panel]),
+                  shape: cutShape(cut: 16, side: BorderSide(color: c.withValues(alpha: 0.7), width: 1.3)),
+                ),
+                child: Row(children: [
+                  collectorPic(s, widget.pfp, size: 62, border: c),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('A gift for', style: VText.b(13, color: VColors.muted)),
+                      Text('@${widget.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
+                    ]),
+                  ),
+                  const Icon(Icons.redeem, size: 44, color: c),
+                ]),
+              ),
+              if (bx.maxWidth >= 900)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(children: left)), const SizedBox(width: 14), Expanded(child: Column(children: right))])
+              else ...[...right, ...left],
+            ]),
+          ),
+        );
+      });
+
+  Widget _done(BuildContext context) => Scaffold(
+        body: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 520),
+            curve: Curves.easeOutBack,
+            builder: (_, v, child) => Transform.scale(scale: 0.6 + 0.4 * v, child: Opacity(opacity: v.clamp(0.0, 1.0), child: child)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 120,
+                height: 120,
+                decoration: ShapeDecoration(
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColors.violet, VColors.violet.withValues(alpha: 0.4)]),
+                  shape: cutShape(cut: 26),
+                  shadows: [BoxShadow(color: VColors.violet.withValues(alpha: 0.5), blurRadius: 40)],
+                ),
+                child: const Icon(Icons.redeem, size: 62, color: Colors.white),
+              ),
+              const SizedBox(height: 22),
+              Text('GIFT SENT', style: VText.d(36, weight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text('@${widget.username} gets it the next time they open Minigames.', textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted)),
+              const SizedBox(height: 22),
+              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('DONE')),
+            ]),
+          ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('SEND GIFT')),
-        ],
-      ),
-    ),
-  );
-  final n = int.tryParse(ctl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-  if (ok != true || !context.mounted) return;
-  if (n == 0 && cards.isEmpty) {
-    toast(context, 'Add WishCoins or cards to the gift.');
-    return;
-  }
-  if (n > book.coins) {
-    toast(context, 'You have ${coins(book.coins)}.');
-    return;
-  }
-  for (final id in cards) {
-    book.removeCard(id);
-  }
-  if (n > 0) book.stats.transfer(-n, 'Gift to @$username');
-  try {
-    await _db.rpc('vw_gift', params: {'to_name': username, 'coins': n, 'cards': cards, 'note': note.text.trim()});
-    book.stats.bump('gifts');
-    if (context.mounted) toast(context, 'Gift sent to @$username');
-  } catch (e) {
-    book.addCards(cards);
-    if (n > 0) book.stats.transfer(n, 'Gift to @$username didn\'t go through');
-    if (context.mounted) toast(context, _err(e));
-  }
+      );
 }
 
 /// 17.0: what the market says cards are worth (median of their last sales),
@@ -787,22 +924,26 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
   );
 }
 
+/// 34.0: what cards are being picked for. Each one remembers its own filters.
+enum PickFor { sell, give, gift, get }
+
 /// Pick cards from a set of counts (yours or another collector's).
-Future<List<String>?> pickCards(BuildContext context, AppScope s, Map<String, int> counts, {required String title, int max = 10, List<String> start = const [], bool sell = false}) {
+Future<List<String>?> pickCards(BuildContext context, AppScope s, Map<String, int> counts, {required String title, int max = 10, List<String> start = const [], PickFor what = PickFor.give}) {
   _ensureGames(counts.keys);
   // 25.0: on wide screens it opens as a big centred window instead of a
   // narrow sheet, with full-size cards.
   final size = MediaQuery.sizeOf(context);
+  final picker = _CardPicker(counts: counts, title: title, max: max, start: start, what: what);
   if (size.width >= 900) {
     return showDialog<List<String>>(
       context: context,
-      barrierColor: VColors.black.withValues(alpha: 0.75),
+      barrierColor: Colors.black.withValues(alpha: 0.75),
       builder: (c) => Dialog(
         backgroundColor: VColors.bg,
         insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: const BorderSide(color: VColors.line)),
+        shape: cutShape(cut: 18, side: const BorderSide(color: VColors.lineHi)),
         clipBehavior: Clip.antiAlias,
-        child: SizedBox(width: math.min(1280.0, size.width - 64), height: size.height - 56, child: _CardPicker(counts: counts, title: title, max: max, start: start, sell: sell)),
+        child: SizedBox(width: math.min(1280.0, size.width - 64), height: size.height - 56, child: picker),
       ),
     );
   }
@@ -810,57 +951,103 @@ Future<List<String>?> pickCards(BuildContext context, AppScope s, Map<String, in
     context: context,
     isScrollControlled: true,
     backgroundColor: VColors.bg,
-    builder: (c) => FractionallySizedBox(heightFactor: 0.9, child: _CardPicker(counts: counts, title: title, max: max, start: start, sell: sell)),
+    builder: (c) => FractionallySizedBox(heightFactor: 0.93, child: picker),
   );
 }
 
 class _CardPicker extends StatefulWidget {
-  const _CardPicker({required this.counts, required this.title, required this.max, required this.start, this.sell = false});
+  const _CardPicker({required this.counts, required this.title, required this.max, required this.start, required this.what});
   final Map<String, int> counts;
   final String title;
   final int max;
   final List<String> start;
-
-  /// 27.3: selling your own cards: filters are remembered, there's a
-  /// duplicates filter and an "always keep one" switch (on by default).
-  final bool sell;
+  final PickFor what;
   @override
   State<_CardPicker> createState() => _CardPickerState();
 }
 
 class _CardPickerState extends State<_CardPicker> {
-  late final picked = [...widget.start];
   final prefs = StorePrefs.instance;
-  String q = '';
-  late String kind = widget.sell ? prefs.get<String>('sell.kind') : '';
-  late String sort = widget.sell ? prefs.get<String>('sell.sort') : 'rarity';
-  late bool dupes = widget.sell && prefs.get<bool>('sell.dupes');
-  late bool keepOne = widget.sell && prefs.get<bool>('sell.keepOne');
+  String _k(String x) => '${widget.what.name}.$x';
 
-  void _save(String k, Object v) {
-    if (widget.sell) prefs.put(k, v);
+  /// Your own cards: "Always keep one" makes sense.
+  bool get own => widget.what != PickFor.get;
+  Color get color => switch (widget.what) { PickFor.get => VColors.green, PickFor.sell => VColors.amber, PickFor.gift => VColors.violet, _ => VColors.red };
+
+  late final f = DeckFilter(kind: prefs.get<String>(_k('kind')), sort: prefs.get<String>(_k('sort')), show: prefs.get<String>(_k('show')));
+  late bool keepOne = own && prefs.get<bool>(_k('keepOne'));
+
+  /// How many of each card are picked, in the order you picked them.
+  late final Map<String, int> picked = () {
+    final m = <String, int>{};
+    for (final id in widget.start) {
+      m[id] = (m[id] ?? 0) + 1;
+    }
+    return m;
+  }();
+  int get total => picked.values.fold(0, (a, b) => a + b);
+  List<String> get _result => [for (final e in picked.entries) for (var i = 0; i < e.value; i++) e.key];
+
+  String _key = '';
+  List<Item> _items = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (f.kind.isNotEmpty && !widget.counts.keys.any(f.inKind)) f.kind = '';
+    if (keepOne) {
+      for (final id in [...picked.keys]) {
+        final n = math.min(picked[id]!, _limit(id));
+        n > 0 ? picked[id] = n : picked.remove(id);
+      }
+    }
+  }
+
+  void _changed() {
+    prefs.put(_k('kind'), f.kind);
+    prefs.put(_k('sort'), f.sort);
+    prefs.put(_k('show'), f.show);
+    setState(() {});
   }
 
   /// How many of a card you can pick.
   int _limit(String id) => math.max(0, (widget.counts[id] ?? 0) - (keepOne ? 1 : 0));
 
   void _add(Item it) {
-    final n = picked.where((x) => x == it.id).length;
+    final n = picked[it.id] ?? 0;
     if (n >= _limit(it.id)) {
-      if (keepOne && (widget.counts[it.id] ?? 0) <= 1) toast(context, 'You only have one ${it.name}. Turn off Always keep one to sell it.');
+      if (keepOne && (widget.counts[it.id] ?? 0) <= 1) toast(context, 'You only have one ${it.name}. Turn off Always keep one to pick it.');
       return;
     }
-    if (picked.length >= widget.max) {
+    if (total >= widget.max) {
       toast(context, 'Up to ${widget.max} cards at once.');
       return;
     }
     HapticFeedback.selectionClick();
-    setState(() => picked.add(it.id));
+    setState(() => picked[it.id] = n + 1);
   }
 
-  void _remove(Item it) {
-    final k = picked.lastIndexOf(it.id);
-    if (k >= 0) setState(() => picked.removeAt(k));
+  void _remove(String id) => setState(() {
+        final n = (picked[id] ?? 0) - 1;
+        n > 0 ? picked[id] = n : picked.remove(id);
+      });
+
+  /// Fills up with the cards shown: every spare copy, or one of each.
+  void _addAll(List<Item> items, {required bool spares}) {
+    var room = widget.max - total, added = 0;
+    setState(() {
+      for (final it in items) {
+        if (room <= 0) break;
+        final have = widget.counts[it.id] ?? 0, n = picked[it.id] ?? 0;
+        final want = spares ? have - 1 : 1;
+        final k = math.min(room, math.min(want, _limit(it.id)) - n);
+        if (k <= 0) continue;
+        picked[it.id] = n + k;
+        room -= k;
+        added += k;
+      }
+    });
+    toast(context, added == 0 ? 'Nothing more to add here.' : '$added card${added == 1 ? '' : 's'} added${room <= 0 ? ' · that\'s the most at once' : ''}');
   }
 
   @override
@@ -869,259 +1056,345 @@ class _CardPickerState extends State<_CardPicker> {
     return ListenableBuilder(
       listenable: Listenable.merge([s.catalog, TcgBook.instance]),
       builder: (context, _) {
-        final all = [for (final id in widget.counts.keys) cardItem(s.catalog, id)].where((x) => x.known).toList();
-        final kinds = <String>{for (final x in all) x.kind}.toList()..sort();
-        if (kind.isNotEmpty && !kinds.contains(kind)) kind = '';
-        final ql = q.trim().toLowerCase();
-        final items = all
-            .where((x) => (kind.isEmpty || x.kind == kind) && (ql.isEmpty || x.name.toLowerCase().contains(ql)) && (!dupes || (widget.counts[x.id] ?? 0) > 1))
-            .toList();
-        int rank(Item x) => x.kind.startsWith('tcg:') ? TcgBook.instance.tier(x.id) : (x.editionInfo?.rank ?? 0);
-        items.sort((a, b) => switch (sort) {
-              'name' => a.name.compareTo(b.name),
-              'price' => cardPrice(s.data, b).compareTo(cardPrice(s.data, a)),
-              'count' => (widget.counts[b.id] ?? 0).compareTo(widget.counts[a.id] ?? 0),
-              _ => rank(b) != rank(a) ? rank(b).compareTo(rank(a)) : a.name.compareTo(b.name),
-            });
-        String kindName(String k) => k.startsWith('tcg:') ? (tcgGame(k.substring(4))?.name ?? k) : (kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k);
-        final dupCount = all.where((x) => (widget.counts[x.id] ?? 0) > 1).length;
-        final value = picked.fold<int>(0, (a, id) => a + cardPrice(s.data, cardItem(s.catalog, id)));
+        final mine = CardBook(s.data).cards;
+        final key = '${f.key}|${TcgBook.instance.games.length}|${s.catalog.kind('skins').length}';
+        if (key != _key) {
+          _key = key;
+          _items = f.apply(s, widget.counts, mine: mine);
+        }
+        final items = _items;
+        final dupes = widget.counts.values.where((n) => n > 1).length;
+        final missing = own ? 0 : widget.counts.keys.where((id) => !mine.containsKey(id)).length;
+        final value = picked.entries.fold<int>(0, (a, e) => a + cardPrice(s.data, cardItem(s.catalog, e.key)) * e.value);
+        final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          DeckBar(
+            f: f,
+            counts: widget.counts,
+            color: color,
+            onChanged: _changed,
+            quick: [
+              if (!own) ('missing', 'You don\'t have', Icons.fiber_new_outlined, missing),
+              ('dupes', own ? 'Duplicates' : 'They have extra', Icons.copy_all, dupes),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: Text('${fmt(items.length)} CARD${items.length == 1 ? '' : 'S'}', style: VText.m(10))),
+            if (own && dupes > 0) TextButton.icon(onPressed: () => _addAll(items, spares: true), icon: const Icon(Icons.library_add_outlined, size: 17), label: const Text('ADD DUPLICATES')),
+            TextButton.icon(onPressed: items.isEmpty ? null : () => _addAll(items, spares: false), icon: const Icon(Icons.done_all, size: 17), label: const Text('ONE OF EACH')),
+          ]),
+          if (own) _keep(),
+          const SizedBox(height: 10),
+        ]);
         return Column(children: [
-          // Header: title, how many picked, their value and DONE.
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 16, 12, 14),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [VColors.red.withValues(alpha: 0.22), VColors.panel, VColors.bg], stops: const [0, 0.55, 1]),
-              border: const Border(bottom: BorderSide(color: VColors.line)),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(widget.title, style: VText.d(24, weight: FontWeight.w900)),
-                    const SizedBox(height: 2),
-                    Row(children: [
-                      Text('${picked.length} of ${widget.max} picked', style: VText.b(12, color: VColors.muted)),
-                      if (picked.isNotEmpty) ...[
-                        Text('  ·  worth ', style: VText.b(12, color: VColors.muted)),
-                        CoinAmount(value, size: 12),
-                      ],
-                    ]),
-                  ]),
-                ),
-                if (picked.isNotEmpty) TextButton(onPressed: () => setState(picked.clear), child: const Text('CLEAR')),
-                const SizedBox(width: 4),
-                FilledButton.icon(
-                  onPressed: picked.isEmpty ? null : () => Navigator.pop(context, picked),
-                  icon: const Icon(Icons.check, size: 18),
-                  label: Text(picked.isEmpty ? 'DONE' : 'DONE (${picked.length})'),
-                ),
-              ]),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(value: picked.length / widget.max, minHeight: 5, backgroundColor: VColors.line, color: VColors.green),
-              ),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Row(children: [
-              Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards', isDense: true), onChanged: (v) => setState(() => q = v))),
-              const SizedBox(width: 8),
-              PopupMenuButton<String>(
-                tooltip: 'Sort',
-                initialValue: sort,
-                onSelected: (v) {
-                  setState(() => sort = v);
-                  _save('sell.sort', v);
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'rarity', child: Text('Rarest first')),
-                  PopupMenuItem(value: 'price', child: Text('Price')),
-                  PopupMenuItem(value: 'count', child: Text('Most copies')),
-                  PopupMenuItem(value: 'name', child: Text('Name')),
-                ],
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: VColors.lineHi))),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.sort, size: 18),
-                    const SizedBox(width: 6),
-                    Text(switch (sort) { 'price' => 'Price', 'count' => 'Most copies', 'name' => 'Name', _ => 'Rarest first' }, style: VText.b(12, weight: FontWeight.w700)),
-                  ]),
-                ),
-              ),
-            ]),
-          ),
-          SizedBox(
-            height: 44,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), children: [
-              if (widget.sell) ...[
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: FilterChip(
-                    avatar: const Icon(Icons.copy_all, size: 16),
-                    label: Text('Duplicates $dupCount'),
-                    selected: dupes,
-                    selectedColor: VColors.green.withValues(alpha: 0.25),
-                    onSelected: (v) {
-                      setState(() => dupes = v);
-                      _save('sell.dupes', v);
-                    },
-                  ),
-                ),
-                const Padding(padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8), child: VerticalDivider(width: 1, color: VColors.line)),
-                const SizedBox(width: 6),
-              ],
-              for (final k in ['', ...kinds])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(k.isEmpty ? 'All ${all.length}' : '${kindName(k)} ${all.where((x) => x.kind == k).length}'),
-                    selected: kind == k,
-                    onSelected: (_) {
-                      setState(() => kind = k);
-                      _save('sell.kind', k);
-                    },
-                  ),
-                ),
-            ]),
-          ),
-          if (widget.sell)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
-                decoration: ShapeDecoration(
-                  color: (keepOne ? VColors.green : VColors.amber).withValues(alpha: 0.08),
-                  shape: cutShape(cut: 8, side: BorderSide(color: (keepOne ? VColors.green : VColors.amber).withValues(alpha: 0.4))),
-                ),
-                child: Row(children: [
-                  Icon(keepOne ? Icons.shield_outlined : Icons.warning_amber_rounded, size: 18, color: keepOne ? VColors.green : VColors.amber),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Always keep one', style: VText.b(13, weight: FontWeight.w800)),
-                      Text(keepOne ? 'You always keep one copy of every card, so a tap by mistake can\'t sell your last one.' : 'Off: you can sell your last copy of a card.',
-                          style: VText.b(11, color: VColors.muted)),
-                    ]),
-                  ),
-                  Switch(
-                    value: keepOne,
-                    onChanged: (v) {
-                      setState(() {
-                        keepOne = v;
-                        // Drop picks that now go over what you can sell.
-                        if (v) {
-                          for (final id in {...picked}) {
-                            while (picked.where((x) => x == id).length > _limit(id)) {
-                              picked.removeAt(picked.lastIndexOf(id));
-                            }
-                          }
-                        }
-                      });
-                      _save('sell.keepOne', v);
-                    },
-                  ),
-                ]),
-              ),
-            ),
+          _header(value),
           Expanded(
-            child: items.isEmpty
-                ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.style_outlined, size: 40, color: VColors.muted),
-                    const SizedBox(height: 8),
-                    Muted(dupes ? 'No duplicates here.' : 'No cards here.'),
-                  ]))
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.62),
-                    itemCount: items.length,
-                    itemBuilder: (c, i) {
-                      final it = items[i];
-                      final n = picked.where((x) => x == it.id).length;
-                      final have = widget.counts[it.id] ?? 0;
-                      final can = _limit(it.id);
-                      final col = cardColor(it);
-                      return Column(children: [
-                        Expanded(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: n > 0 ? VColors.green : Colors.transparent, width: 2),
-                              boxShadow: n > 0 ? [BoxShadow(color: VColors.green.withValues(alpha: 0.45), blurRadius: 16)] : const [],
-                            ),
-                            child: Stack(children: [
-                              Positioned.fill(child: Opacity(opacity: can == 0 && n == 0 ? 0.45 : 1, child: CollectCard(item: it, count: have, onTap: () => _add(it)))),
-                              if (n > 0)
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
-                                  child: IgnorePointer(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(color: VColors.green, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: VShadow(0x8A000000), blurRadius: 6)]),
-                                      child: Text('$n', style: VText.b(12, weight: FontWeight.w900, color: VColors.black)),
-                                    ),
-                                  ),
-                                ),
-                              if (can == 0 && n == 0 && keepOne)
-                                Positioned(
-                                  left: 6,
-                                  top: 6,
-                                  child: IgnorePointer(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(4)),
-                                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                        const Icon(Icons.shield, size: 11, color: VColors.green),
-                                        const SizedBox(width: 3),
-                                        Text('KEPT', style: VText.m(8, color: VColors.white)),
-                                      ]),
-                                    ),
-                                  ),
-                                ),
-                            ]),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        // View, take one back, add one.
-                        Row(children: [
-                          _tileBtn(Icons.visibility_outlined, 'View', () => openCardViewer(context, [it], 0, counts: widget.counts)),
-                          _tileBtn(Icons.view_in_ar, 'View in 3D', () => showCard3D(context, it, PackRarity(cardRarity(it), col.toARGB32(), cardRarity(it).toLowerCase().contains('common') ? 0 : 2))),
-                          const Spacer(),
-                          if (n > 0) _tileBtn(Icons.remove, 'One less', () => _remove(it)),
-                          Text(widget.sell ? '$n/$can' : '$n/$have', style: VText.b(11, weight: FontWeight.w800, color: n > 0 ? VColors.green : VColors.muted)),
-                          _tileBtn(Icons.add, 'One more', n < can ? () => _add(it) : null),
-                        ]),
-                      ]);
-                    },
+            child: LayoutBuilder(builder: (context, box) {
+              const gap = 12.0;
+              final cols = math.max(2, ((box.maxWidth - 32 + gap) / (box.maxWidth < 560 ? 122 : 176)).floor());
+              final w = (box.maxWidth - 32 - gap * (cols - 1)) / cols;
+              return CustomScrollView(slivers: [
+                SliverPadding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 0), sliver: SliverToBoxAdapter(child: head)),
+                if (items.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.style_outlined, size: 40, color: VColors.muted),
+                        const SizedBox(height: 8),
+                        Muted(f.show == 'dupes' ? 'No duplicates here.' : 'No cards match.'),
+                      ]),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+                    sliver: SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 14, crossAxisSpacing: gap, mainAxisExtent: w / 0.72 + 42),
+                      delegate: SliverChildBuilderDelegate((c, i) => _tile(c, items, i), childCount: items.length),
+                    ),
                   ),
+              ]);
+            }),
           ),
+          _tray(s),
         ]);
       },
     );
   }
 
-  Widget _tileBtn(IconData icon, String tip, VoidCallback? onTap) => IconButton(
-        tooltip: tip,
-        onPressed: onTap,
-        icon: Icon(icon, size: 17),
-        visualDensity: VisualDensity.compact,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+  Widget _header(int value) => Container(
+        padding: const EdgeInsets.fromLTRB(18, 16, 14, 14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [color.withValues(alpha: 0.3), VColors.panel, VColors.bg], stops: const [0, 0.6, 1]),
+          border: const Border(bottom: BorderSide(color: VColors.line)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(25, weight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
+                  Text('$total of ${widget.max} picked', style: VText.b(12, color: VColors.muted)),
+                  if (total > 0) CoinAmount(value, size: 13),
+                ]),
+              ]),
+            ),
+            if (total > 0) IconButton(tooltip: 'Clear', onPressed: () => setState(picked.clear), icon: const Icon(Icons.delete_sweep_outlined, color: VColors.muted)),
+            const SizedBox(width: 4),
+            FilledButton.icon(
+              onPressed: total == 0 && widget.start.isEmpty ? null : () => Navigator.pop(context, _result),
+              icon: const Icon(Icons.check, size: 18),
+              label: Text(total == 0 ? 'DONE' : 'DONE ($total)'),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: total / widget.max),
+              duration: const Duration(milliseconds: 220),
+              builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 5, backgroundColor: VColors.line, color: color),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _keep() {
+    final c = keepOne ? VColors.green : VColors.amber;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+      decoration: ShapeDecoration(color: c.withValues(alpha: 0.08), shape: cutShape(cut: 8, side: BorderSide(color: c.withValues(alpha: 0.4)))),
+      child: Row(children: [
+        Icon(keepOne ? Icons.shield_outlined : Icons.warning_amber_rounded, size: 18, color: c),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Always keep one', style: VText.b(13, weight: FontWeight.w800)),
+            Text(keepOne ? 'A tap by mistake can\'t take your last copy of a card.' : 'Off: your last copy of a card can be picked.', style: VText.b(11, color: VColors.muted)),
+          ]),
+        ),
+        Switch(
+          value: keepOne,
+          onChanged: (v) {
+            setState(() {
+              keepOne = v;
+              // Drop picks that now go over what you can give away.
+              for (final id in [...picked.keys]) {
+                final n = math.min(picked[id]!, _limit(id));
+                n > 0 ? picked[id] = n : picked.remove(id);
+              }
+            });
+            prefs.put(_k('keepOne'), v);
+          },
+        ),
+      ]),
+    );
+  }
+
+  Widget _tile(BuildContext context, List<Item> items, int i) {
+    final it = items[i];
+    final n = picked[it.id] ?? 0, have = widget.counts[it.id] ?? 0, can = _limit(it.id);
+    final kept = can == 0 && n == 0;
+    return Column(children: [
+      Expanded(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          foregroundDecoration: n == 0 ? null : ShapeDecoration(shape: cutShape(cut: 10, side: BorderSide(color: color, width: 3))),
+          decoration: ShapeDecoration(shape: cutShape(cut: 10), shadows: n > 0 ? [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 16)] : const []),
+          child: Stack(children: [
+            Positioned.fill(child: Opacity(opacity: kept ? 0.45 : 1, child: CollectCard(key: ValueKey(it.id), item: it, count: have, onTap: () => _add(it)))),
+            // Look at it closely without picking it.
+            Positioned(
+              right: 5,
+              top: have > 1 ? 24 : 5,
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.6),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    final a = math.max(0, i - 100), b = math.min(items.length, i + 101);
+                    openCardViewer(context, items.sublist(a, b), i - a, counts: widget.counts);
+                  },
+                  child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.zoom_in, size: 16, color: Colors.white)),
+                ),
+              ),
+            ),
+            if (kept && keepOne)
+              Positioned(
+                left: 6,
+                bottom: 40,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(4)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.shield, size: 11, color: Color(0xFF3FD18B)), const SizedBox(width: 3), Text('KEPT', style: VText.m(8, color: Colors.white))]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 6),
+      // One less, how many, one more: always the card's own width.
+      Container(
+        height: 36,
+        decoration: ShapeDecoration(color: n > 0 ? color.withValues(alpha: 0.14) : VColors.panel2, shape: cutShape(cut: 7, side: BorderSide(color: n > 0 ? color : VColors.line))),
+        clipBehavior: Clip.antiAlias,
+        child: Row(children: [
+          _step(Icons.remove, 'One less', n > 0 ? () => _remove(it.id) : null),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text('$n/$can', style: VText.d(16, weight: FontWeight.w900, color: n > 0 ? color : VColors.muted)))),
+          _step(Icons.add, 'One more', n < can ? () => _add(it) : null),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _step(IconData icon, String tip, VoidCallback? onTap) => Expanded(
+        child: Semantics(
+          button: true,
+          label: tip,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(onTap: onTap, child: SizedBox.expand(child: Icon(icon, size: 18, color: onTap == null ? VColors.dim : VColors.text))),
+          ),
+        ),
+      );
+
+  /// The picked cards along the bottom: tap one to put a copy back.
+  Widget _tray(AppScope s) => AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.bottomCenter,
+        child: picked.isEmpty
+            ? const SizedBox(width: double.infinity)
+            : Container(
+                decoration: const BoxDecoration(color: VColors.panel, border: Border(top: BorderSide(color: VColors.lineHi))),
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    height: 92,
+                    child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 9, 16, 9), children: [
+                      for (final e in picked.entries.toList().reversed)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: SizedBox(
+                            width: 54,
+                            child: Tooltip(
+                              message: 'Put one back',
+                              child: Stack(clipBehavior: Clip.none, children: [
+                                Positioned.fill(child: _MiniCard(cardItem(s.catalog, e.key), onTap: () => _remove(e.key))),
+                                if (e.value > 1) Positioned(right: -3, bottom: -3, child: IgnorePointer(child: _countBadge(e.value, color))),
+                              ]),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
       );
 }
 
+Widget _countBadge(int n, Color c) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(9)),
+      child: Text('×$n', style: VText.b(10, weight: FontWeight.w900, color: VColors.black)),
+    );
+
+/// A card with no words on it, for small strips.
+class _MiniCard extends StatelessWidget {
+  const _MiniCard(this.item, {required this.onTap});
+  final Item item;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = cardColor(item);
+    final tcg = item.kind.startsWith('tcg:');
+    final art = item.small.isNotEmpty && tcg ? item.small : item.icon;
+    return Material(
+      shape: cutShape(cut: 6, side: BorderSide(color: c, width: 1.3)),
+      clipBehavior: Clip.antiAlias,
+      color: VColors.panel2,
+      child: InkWell(
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.35), VColors.panel2])),
+          child: art.isEmpty
+              ? Center(child: Padding(padding: const EdgeInsets.all(3), child: Text(item.name, maxLines: 4, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: VText.b(8, weight: FontWeight.w700))))
+              : Padding(padding: EdgeInsets.all(tcg || item.kind == 'playercards' ? 0 : 5), child: cardPic(art, fit: item.kind == 'playercards' ? BoxFit.cover : BoxFit.contain, missing: const SizedBox.shrink())),
+        ),
+      ),
+    );
+  }
+}
+
+/// The cards on one side of a trade or in a gift, stacked by copies.
+class _PickedCards extends StatelessWidget {
+  const _PickedCards({required this.ids, required this.empty, required this.onPick, required this.color});
+  final List<String> ids;
+  final String empty;
+  final VoidCallback onPick;
+  final Color color;
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    if (ids.isEmpty) {
+      return Material(
+        color: color.withValues(alpha: 0.05),
+        shape: cutShape(cut: 10, side: BorderSide(color: color.withValues(alpha: 0.4))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPick,
+          child: SizedBox(
+            height: 128,
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.add_circle_outline, size: 30, color: color),
+              const SizedBox(height: 8),
+              Text(empty, style: VText.d(16, weight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      );
+    }
+    final n = <String, int>{};
+    for (final id in ids) {
+      n[id] = (n[id] ?? 0) + 1;
+    }
+    final list = [for (final id in n.keys) cardItem(s.catalog, id)];
+    return SizedBox(
+      height: 168,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: list.length + 1,
+        itemBuilder: (context, i) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: SizedBox(
+            width: 120,
+            child: i < list.length
+                ? CollectCard(item: list[i], count: n[list[i].id]!, onTap: () => openCardViewer(context, list, i))
+                : Material(
+                    color: color.withValues(alpha: 0.07),
+                    shape: cutShape(cut: 10, side: BorderSide(color: color.withValues(alpha: 0.4))),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(onTap: onPick, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.edit_outlined, color: color), const SizedBox(height: 8), Text('CHANGE', style: VText.d(14, weight: FontWeight.w800))])),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Makes a trade offer to [username]: cards you give, cards of theirs you want.
-Future<void> openTradeOffer(BuildContext context, String username, Map<String, int> theirs) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TradeOfferScreen(username: username, theirs: theirs)));
+Future<void> openTradeOffer(BuildContext context, String username, Map<String, int> theirs, {String pfp = ''}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TradeOfferScreen(username: username, theirs: theirs, pfp: pfp)));
 
 class _TradeOfferScreen extends StatefulWidget {
-  const _TradeOfferScreen({required this.username, required this.theirs});
-  final String username;
+  const _TradeOfferScreen({required this.username, required this.theirs, required this.pfp});
+  final String username, pfp;
   final Map<String, int> theirs;
   @override
   State<_TradeOfferScreen> createState() => _TradeOfferScreenState();
@@ -1130,57 +1403,189 @@ class _TradeOfferScreen extends StatefulWidget {
 class _TradeOfferScreenState extends State<_TradeOfferScreen> {
   List<String> give = [], want = [];
   final giveC = TextEditingController(), wantC = TextEditingController();
-  int _n(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
   bool busy = false;
+
+  @override
+  void dispose() {
+    giveC.dispose();
+    wantC.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(AppScope s) async {
+    setState(() => busy = true);
+    final ok = await sendTrade(context, s, widget.username, give, want, giveCoins: CoinField.read(giveC), wantCoins: CoinField.read(wantC));
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ok) Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
-        Widget side(String title, String sub, List<String> ids, Map<String, int> from, void Function(List<String>) set, Color c) => Panel(
-              accent: c,
+        int worth(List<String> ids) => ids.fold(0, (a, id) => a + cardPrice(s.data, cardItem(s.catalog, id)));
+        final gc = CoinField.read(giveC), wc = CoinField.read(wantC);
+        final gw = worth(give) + gc, ww = worth(want) + wc;
+        final empty = give.isEmpty && want.isEmpty && gc + wc == 0;
+        Widget side({required String title, required String sub, required IconData icon, required Color c, required List<String> ids, required int value, required VoidCallback pick, required Widget coinsField}) => Container(
+              padding: const EdgeInsets.all(14),
+              decoration: ShapeDecoration(
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.16), VColors.panel, VColors.panel], stops: const [0, 0.45, 1]),
+                shape: cutShape(cut: 16, side: BorderSide(color: c.withValues(alpha: 0.55), width: 1.3)),
+              ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                _sectionTitle(title, sub,
-                    trailing: OutlinedButton.icon(
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('PICK'),
-                      onPressed: () async {
-                        final r = await pickCards(context, s, from, title: title, start: ids, max: 50);
-                        if (r != null) setState(() => set(r));
-                      },
-                    )),
-                if (ids.isEmpty)
-                  const Muted('Nothing picked yet.')
-                else
-                  _grid(context, [for (final id in ids) CollectCard(item: cardItem(s.catalog, id), onTap: () => openCardViewer(context, [cardItem(s.catalog, id)], 0))], ratio: 0.72),
+                DeckTitle(title, icon: icon, color: c, sub: sub, trailing: value == 0 ? null : CoinAmount(value, size: 17)),
+                _PickedCards(ids: ids, empty: 'PICK CARDS', onPick: pick, color: c),
+                const SizedBox(height: 14),
+                coinsField,
               ]),
             );
+        final a = side(
+          title: 'YOU GIVE',
+          sub: give.isEmpty ? 'Up to 50 of your cards' : '${give.length} card${give.length == 1 ? '' : 's'}',
+          icon: Icons.north_east,
+          c: VColors.red,
+          ids: give,
+          value: gw,
+          pick: () async {
+            final r = await pickCards(context, s, book.cards, title: 'YOU GIVE', start: give, max: 50, what: PickFor.give);
+            if (r != null) setState(() => give = r);
+          },
+          coinsField: CoinField(c: giveC, max: book.coins, onChanged: () => setState(() {})),
+        );
+        final b = side(
+          title: 'YOU GET',
+          sub: want.isEmpty ? 'Up to 50 of @${widget.username}\'s cards' : '${want.length} card${want.length == 1 ? '' : 's'} from @${widget.username}',
+          icon: Icons.south_west,
+          c: VColors.green,
+          ids: want,
+          value: ww,
+          pick: () async {
+            final r = await pickCards(context, s, widget.theirs, title: 'YOU GET', start: want, max: 50, what: PickFor.get);
+            if (r != null) setState(() => want = r);
+          },
+          coinsField: CoinField(c: wantC, onChanged: () => setState(() {}), label: 'WishCoins you ask for'),
+        );
         return Scaffold(
-          appBar: AppBar(title: Text('TRADE WITH @${widget.username}')),
-          body: ListView(padding: pagePad(context, top: 8), children: [
-            side('YOU GIVE', 'Up to 50 of your cards, duplicates or not, and WishCoins. They\'re held until @${widget.username} answers.', give, book.cards, (x) => give = x, VColors.red),
-            const SizedBox(height: 8),
-            TextField(controller: giveC, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'WishCoins you give (you have ${fmt(book.coins)})', prefixIcon: const Icon(Icons.toll))),
-            const SizedBox(height: 14),
-            side('YOU GET', 'Up to 50 of @${widget.username}\'s cards, and WishCoins', want, widget.theirs, (x) => want = x, VColors.green),
-            const SizedBox(height: 8),
-            TextField(controller: wantC, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'WishCoins you want', prefixIcon: Icon(Icons.toll))),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.swap_horiz),
-              label: const Text('SEND TRADE OFFER'),
-              onPressed: busy || (give.length + want.length == 0 && _n(giveC) + _n(wantC) == 0)
-                  ? null
-                  : () async {
-                      setState(() => busy = true);
-                      final ok = await sendTrade(context, s, widget.username, give, want, giveCoins: _n(giveC), wantCoins: _n(wantC));
-                      if (!context.mounted) return;
-                      setState(() => busy = false);
-                      if (ok) Navigator.pop(context);
-                    },
-            ),
-          ]),
+          appBar: AppBar(title: const Text('OFFER A TRADE')),
+          bottomNavigationBar: _SendBar(
+            label: 'SEND TRADE OFFER',
+            icon: Icons.swap_horiz,
+            color: VColors.red,
+            busy: busy,
+            note: empty ? 'Pick cards or WishCoins for at least one side.' : 'Your side is held until @${widget.username} answers. You can take it back.',
+            onTap: empty || gc > book.coins ? null : () => _send(s),
+          ),
+          body: LayoutBuilder(builder: (context, box) {
+            final wide = box.maxWidth >= 900;
+            return ListView(padding: pagePad(context, top: 8, bottom: 24), children: [
+              _TradeScale(left: gw, right: ww, me: collectorPic(s, collectorPicture(s), size: 56, border: VColors.red), them: collectorPic(s, widget.pfp, size: 56, border: VColors.green), name: widget.username),
+              const SizedBox(height: 14),
+              if (wide)
+                IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: a), const SizedBox(width: 14), Expanded(child: b)]))
+              else ...[a, const SizedBox(height: 14), b],
+            ]);
+          }),
         );
       });
+}
+
+/// Both sides of a trade against each other: who gets more.
+class _TradeScale extends StatelessWidget {
+  const _TradeScale({required this.left, required this.right, required this.me, required this.them, required this.name});
+  final int left, right;
+  final Widget me, them;
+  final String name;
+  @override
+  Widget build(BuildContext context) {
+    final sum = left + right;
+    final share = sum == 0 ? 0.5 : left / sum;
+    final diff = right - left;
+    final (text, c) = sum == 0
+        ? ('Nothing on the table yet', VColors.muted)
+        : diff.abs() <= math.max(left, right) * 0.1
+            ? ('A fair trade', VColors.green)
+            : diff > 0
+                ? ('You get ${fmt(diff)} more', VColors.green)
+                : ('You give ${fmt(-diff)} more', VColors.amber);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: ShapeDecoration(
+        gradient: LinearGradient(colors: [VColors.red.withValues(alpha: 0.18), VColors.panel, VColors.green.withValues(alpha: 0.18)]),
+        shape: cutShape(cut: 16, side: const BorderSide(color: VColors.lineHi)),
+      ),
+      child: Column(children: [
+        Row(children: [
+          me,
+          const SizedBox(width: 12),
+          Expanded(child: Text('YOU', style: VText.d(18, weight: FontWeight.w900))),
+          const Icon(Icons.swap_horiz, color: VColors.gold, size: 30),
+          Expanded(child: Text('@$name', textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900))),
+          const SizedBox(width: 12),
+          them,
+        ]),
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: share),
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, __) => SizedBox(
+              height: 8,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(flex: math.max(1, (v * 1000).round()), child: ColoredBox(color: sum == 0 ? VColors.line : VColors.red)),
+                const SizedBox(width: 2),
+                Expanded(flex: math.max(1, ((1 - v) * 1000).round()), child: ColoredBox(color: sum == 0 ? VColors.line : VColors.green)),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          CoinAmount(left, size: 14),
+          Expanded(child: Text(text, textAlign: TextAlign.center, style: VText.b(13, weight: FontWeight.w800, color: c))),
+          CoinAmount(right, size: 14),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// The big button that stays at the bottom of the trade and gift pages.
+class _SendBar extends StatelessWidget {
+  const _SendBar({required this.label, required this.icon, required this.color, required this.busy, required this.note, required this.onTap});
+  final String label, note;
+  final IconData icon;
+  final Color color;
+  final bool busy;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(color: VColors.panel, border: Border(top: BorderSide(color: VColors.lineHi))),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: color, padding: const EdgeInsets.symmetric(vertical: 16)),
+                    onPressed: busy ? null : onTap,
+                    icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(icon),
+                    label: Text(label, style: VText.d(18, weight: FontWeight.w900, color: onTap == null || busy ? VColors.muted : Colors.white)),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(note, textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Your waiting trades: offers to you and offers you sent.

@@ -11,10 +11,18 @@ import '../data/card_book.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/minigames.dart';
+import '../data/perf.dart' show potatoMode;
+import '../data/store_prefs.dart';
 import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
+import 'card_deck.dart';
 import 'card_market.dart';
 import 'card_shop.dart';
+import 'collection_book.dart';
+import 'icons.dart';
+import 'look.dart' show vivid;
+import 'pack_sfx.dart';
+import 'player_profile.dart' show openPlayerProfile;
 import 'shared_profile_view.dart' show openProfileLink;
 import '../data/tcg_book.dart';
 import 'net_image.dart';
@@ -181,9 +189,11 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
   }
 }
 
+/// A collector's profile. [embedded]: inside a tab, without its own top bar.
 class CollectorProfile extends StatefulWidget {
-  const CollectorProfile({super.key, required this.username});
+  const CollectorProfile({super.key, required this.username, this.embedded = false});
   final String username;
+  final bool embedded;
   @override
   State<CollectorProfile> createState() => _CollectorProfileState();
 }
@@ -191,28 +201,36 @@ class CollectorProfile extends StatefulWidget {
 class _CollectorProfileState extends State<CollectorProfile> {
   Map? data;
   bool loaded = false;
-  String kind = 'all', show = 'all', weapon = '', edition = '', sort = 'rarity';
+  final f = DeckFilter();
+  String market = 'new';
   List<Map<String, dynamic>>? listings;
 
   // Worked out once per load (and again only when a card game finishes
   // downloading), never on every frame: big collections stay smooth.
   Map<String, int> cards = const {};
-  String _sig = '';
-  int value = 0, both = 0, theyOnly = 0;
-  final Map<String, List<Item>> _byKind = {};
-  final Map<String, int> _kindCount = {};
-  List<String> cardGames = const [];
+  String _sig = '', _key = '';
+  int value = 0, both = 0, theyOnly = 0, dupes = 0;
+  List<Item> _items = const [];
+
+  /// 34.0: pages and the book, like My collection.
+  int _page = 0, _bookPage = 0;
+  GlobalKey<CollectionBookState> _book = GlobalKey();
+  String get _view => StorePrefs.instance.get<String>('collector.view');
 
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  void _load() {
     loadCollector(widget.username).then((r) {
       if (!mounted) return;
       setState(() {
         data = r;
         loaded = true;
         cards = {for (final e in asMap(r?['cards']).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
-        cardGames = {for (final id in cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)}.where((g) => tcgGame(g) != null).toList();
+        _sig = '';
       });
     });
     marketOf(widget.username).then((r) {
@@ -223,95 +241,82 @@ class _CollectorProfileState extends State<CollectorProfile> {
   }
 
   void _compute(AppScope s) {
-    final sig = '${TcgBook.instance.games.length}|${s.catalog.kind('skins').length}|${CardBook(s.data).unique}';
-    if (sig == _sig) return;
-    _sig = sig;
-    _byKind.clear();
-    _kindCount.clear();
-    final mine = CardBook(s.data).cards;
-    var v = 0, b = 0, t = 0;
-    for (final e in cards.entries) {
-      if (mine.containsKey(e.key)) {
-        b++;
-      } else {
-        t++;
+    final sig = '${TcgBook.instance.games.length}|${s.catalog.kind('skins').length}|${CardBook(s.data).unique}|${cards.length}';
+    if (sig != _sig) {
+      _sig = sig;
+      final mine = CardBook(s.data).cards;
+      var v = 0, b = 0, t = 0, d = 0;
+      for (final e in cards.entries) {
+        mine.containsKey(e.key) ? b++ : t++;
+        if (e.value > 1) d++;
+        // Card games not downloaded on this device are left out of the worth.
+        if (e.key.startsWith('tcg:') && !TcgBook.instance.loaded(tcgGameOf(e.key))) continue;
+        v += cardPrice(s.data, cardItem(s.catalog, e.key)) * e.value;
       }
-      final tcg = e.key.startsWith('tcg:');
-      // Skins are saved by their bare uuid (no "skins:" in front).
-      final k = tcg ? 'tcg:${tcgGameOf(e.key)}' : (e.key.contains(':') ? e.key.split(':').first : 'skins');
-      _kindCount[k] = (_kindCount[k] ?? 0) + 1;
-      // Card games not downloaded on this device are left out of the worth.
-      if (tcg && !TcgBook.instance.loaded(tcgGameOf(e.key))) continue;
-      v += cardPrice(s.data, cardItem(s.catalog, e.key)) * e.value;
+      value = v;
+      both = b;
+      theyOnly = t;
+      dupes = d;
     }
-    value = v;
-    both = b;
-    theyOnly = t;
+    final key = '${f.key}|$sig';
+    if (key != _key) {
+      final first = _key.isEmpty;
+      _key = key;
+      _items = f.apply(s, cards, mine: CardBook(s.data).cards);
+      _page = 0;
+      if (!first) {
+        _bookPage = math.min(1, _bookPage);
+        _book = GlobalKey();
+      }
+    }
   }
-
-  List<Item> _items(AppScope s, String k) => _byKind.putIfAbsent(k, () {
-        final out = <Item>[];
-        for (final id in cards.keys) {
-          final tcg = id.startsWith('tcg:');
-          if (k == 'all') {
-            if (tcg && !TcgBook.instance.loaded(tcgGameOf(id))) continue;
-          } else if (k == 'val') {
-            if (tcg) continue;
-          } else if (k.startsWith('tcg:') ? !id.startsWith('$k:') : (tcg || (id.contains(':') ? id.split(':').first : 'skins') != k)) {
-            continue;
-          }
-          final it = cardItem(s.catalog, id);
-          if (it.known) out.add(it);
-        }
-        out.sort((a, b) => (b.editionInfo?.rank ?? -1).compareTo(a.editionInfo?.rank ?? -1));
-        return out;
-      });
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     ensureCardData(s);
     final d = data;
+    final body = !loaded
+        ? const Center(child: CircularProgressIndicator())
+        : d == null
+            ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('This collection is hidden, or this user hasn\'t started collecting yet.')))
+            : ListenableBuilder(
+                listenable: Listenable.merge([s.catalog, TcgBook.instance]),
+                builder: (context, _) {
+                  _compute(s);
+                  return _profile(context, s, d);
+                },
+              );
+    if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(title: Text('@${widget.username}'), actions: [
         IconButton(tooltip: 'Copy link', icon: const Icon(Icons.link), onPressed: () => shareCollector(context, widget.username)),
       ]),
-      body: !loaded
-          ? const Center(child: CircularProgressIndicator())
-          : d == null
-              ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('This collection is hidden, or this user hasn\'t started collecting yet.')))
-              : ListenableBuilder(
-                  listenable: Listenable.merge([s.catalog, TcgBook.instance]),
-                  builder: (context, _) {
-                    _compute(s);
-                    return _profile(context, s, d);
-                  },
-                ),
+      body: body,
     );
   }
 
   /// 18.0.1: the collector's chosen card behind their header.
-
-
   Widget _hero(BuildContext context, AppScope s, Map d, String bg, {required String uname, required int lvl, required bool isMe}) {
     final b = parseBg(bg);
     final it = b.id.isEmpty ? null : cardItem(s.catalog, b.id);
     final url = it == null ? '' : bgArt(it);
     final narrow = MediaQuery.sizeOf(context).width < 560;
     return Container(
-      height: narrow ? 210 : 250,
+      height: narrow ? 230 : 300,
       decoration: ShapeDecoration(
         shape: cutShape(cut: 18, side: BorderSide(color: VColors.gold.withValues(alpha: 0.6), width: 1.4)),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF2B2210), VColors.panel, VColor(0xFF15110A)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2210), Color(0xFF10161D), Color(0xFF15110A)]),
         shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.15), blurRadius: 30)],
       ),
       clipBehavior: Clip.antiAlias,
+      // The words sit on a picture, so this header stays dark on every theme.
       child: Stack(children: [
         if (url.isNotEmpty) Positioned.fill(child: BgImage(item: it!, url: url, bg: b)),
-        Positioned.fill(
+        const Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.black.withValues(alpha: 0.05), VColors.black.withValues(alpha: 0.35), VColors.panel.withValues(alpha: 0.97)], stops: const [0, 0.45, 1]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x40000000), Color(0x33000000), Color(0xE60A0D12)], stops: [0, 0.45, 1]),
             ),
           ),
         ),
@@ -324,7 +329,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
               decoration: BoxDecoration(boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.45), blurRadius: 18)]),
               // 27.2: the collector picture (yours can be changed from here).
               child: Stack(clipBehavior: Clip.none, children: [
-                collectorPic(s, isMe ? collectorPicture(s) : '${d['cpfp'] ?? d['pfp'] ?? ''}', size: narrow ? 72 : 88, border: VColors.gold),
+                collectorPic(s, isMe ? collectorPicture(s) : '${d['cpfp'] ?? d['pfp'] ?? ''}', size: narrow ? 76 : 104, border: VColors.gold),
                 if (isMe)
                   Positioned(
                     right: -8,
@@ -335,132 +340,143 @@ class _CollectorProfileState extends State<CollectorProfile> {
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () => showCollectorPictureChoice(context),
-                        child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.edit, size: 15, color: VColors.white)),
+                        child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.edit, size: 15, color: Colors.white)),
                       ),
                     ),
                   ),
               ]),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Flexible(child: Text('@$uname', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 26 : 32, weight: FontWeight.w900).copyWith(shadows: const [Shadow(color: VColors.black87, blurRadius: 8)]))),
-                  const SizedBox(width: 8),
+                  Flexible(child: Text('@$uname', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 28 : 40, weight: FontWeight.w900, color: Colors.white).copyWith(shadows: const [Shadow(color: Color(0xDD000000), blurRadius: 10)]))),
+                  const SizedBox(width: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [VColors.gold, VColor(0xFF9C6B12)])),
-                    child: Text('LV $lvl', style: VText.b(11, weight: FontWeight.w900, color: VColors.black)),
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [Color(0xFFE6C599), Color(0xFF9C6B12)])),
+                    child: Text('LV $lvl', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)),
                   ),
                 ]),
-                Text(isMe ? 'YOUR COLLECTOR PROFILE' : 'COLLECTOR', style: VText.m(9, color: VColors.gold)),
-                if (asList(d['badges']).isNotEmpty || d['joined'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: d, compact: true)),
+                if (asList(d['badges']).isNotEmpty || d['joined'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: VwBadgeRow(data: d, compact: true, onDark: true)),
               ]),
             ),
           ]),
         ),
-        // 27.6: their stats.
         Positioned(
           left: 10,
-          top: 8,
+          top: 10,
           child: Row(children: [
-            _heroIcon(Icons.query_stats, 'Stats', () => showCollectorStats(context, s, d, uname, isMe: isMe)),
+            // 27.6: their stats. 27.8: their leaderboard ranks.
+            _heroIcon(const Icon(Icons.query_stats, size: 20, color: _gold), 'Stats', () => showCollectorStats(context, s, d, uname, isMe: isMe)),
             const SizedBox(width: 8),
-            // 27.8: their leaderboard ranks.
-            _heroIcon(Icons.emoji_events_outlined, 'Ranks', () => showCollectorRanks(context, uname)),
+            _heroIcon(const Icon(Icons.emoji_events_outlined, size: 20, color: _gold), 'Ranks', () => showCollectorRanks(context, uname)),
+            const SizedBox(width: 8),
+            // 34.0: their other profiles.
+            _heroIcon(Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, filterQuality: FilterQuality.medium), 'VALOWISH profile', () => openProfileLink(context, uname)),
+            const SizedBox(width: 8),
+            _heroIcon(const VIcon(VGlyph.riot, size: 20, color: _gold), 'Riot profiles', () => showCollectorRiots(context, s, uname, isMe: isMe)),
           ]),
         ),
-        if (it != null && it.known)
+        if (it != null && it.known && !narrow)
           Positioned(
             right: 12,
-            top: 10,
+            top: 12,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(10)),
-              child: Text(it.name, style: VText.b(10, color: VColors.white70)),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: const Color(0x73000000), borderRadius: BorderRadius.circular(10)),
+              child: Text(it.name, style: VText.b(11, color: Colors.white70)),
             ),
           ),
       ]),
     );
   }
 
-  Widget _heroIcon(IconData icon, String tip, VoidCallback onTap) => Tooltip(
+  static const _gold = Color(0xFFE6C599);
+
+  Widget _heroIcon(Widget icon, String tip, VoidCallback onTap) => Tooltip(
         message: tip,
         child: Material(
-          color: VColors.black.withValues(alpha: 0.5),
-          shape: CircleBorder(side: BorderSide(color: VColors.gold.withValues(alpha: 0.6))),
-          child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(8), child: Icon(icon, size: 20, color: VColors.gold))),
+          color: const Color(0x99000000),
+          shape: CircleBorder(side: BorderSide(color: _gold.withValues(alpha: 0.6))),
+          child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(9), child: SizedBox(width: 20, height: 20, child: Center(child: icon)))),
         ),
       );
 
   Widget _tile(String label, Widget value, IconData icon, Color c) => Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
         decoration: ShapeDecoration(
-          shape: cutShape(cut: 8, side: BorderSide(color: c.withValues(alpha: 0.35))),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.14), VColors.panel]),
+          shape: cutShape(cut: 9, side: BorderSide(color: c.withValues(alpha: 0.4))),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.2), VColors.panel]),
         ),
         child: Row(children: [
-          Icon(icon, size: 20, color: c),
+          Icon(icon, size: 22, color: c),
           const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: VText.m(8)), FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: value)])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: VText.b(11, weight: FontWeight.w700, color: VColors.muted)), FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: value)])),
         ]),
       );
 
-  Widget _compare(String label, int n, Color c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: ShapeDecoration(color: c.withValues(alpha: 0.1), shape: cutShape(cut: 6, side: BorderSide(color: c.withValues(alpha: 0.4)))),
-        child: Row(children: [
-          Text(fmt(n), style: VText.d(20, weight: FontWeight.w900, color: c)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(label, style: VText.m(9))),
-        ]),
+  /// You and them: how the two collections overlap, and a tap filters them.
+  Widget _compare(String label, int n, Color c, String show) => Expanded(
+        child: Material(
+          color: c.withValues(alpha: f.show == show ? 0.24 : 0.1),
+          shape: cutShape(cut: 8, side: BorderSide(color: c.withValues(alpha: f.show == show ? 1 : 0.4))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() => f.show = f.show == show ? '' : show),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(children: [
+                Text(fmt(n), style: VText.d(22, weight: FontWeight.w900, color: c)),
+                const SizedBox(width: 9),
+                Expanded(child: Text(label, style: VText.b(12, weight: FontWeight.w700))),
+              ]),
+            ),
+          ),
+        ),
       );
 
-  Widget _section(String title, Color c) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(children: [
-          Container(width: 4, height: 18, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: 8),
-          Text(title, style: VText.d(18, weight: FontWeight.w900)),
-        ]),
-      );
+  Widget _card(BuildContext c, List<Item> l, int i, String uname, bool isMe) {
+    final it = l[i];
+    return CollectCard(
+      key: ValueKey(it.id),
+      item: it,
+      count: cards[it.id] ?? 0,
+      onTap: () {
+        final a = math.max(0, i - 200), b = math.min(l.length, i + 201);
+        openCardViewer(context, l.sublist(a, b), i - a, counts: cards, owner: isMe ? '' : uname);
+      },
+    );
+  }
 
   Widget _profile(BuildContext context, AppScope s, Map d) {
-    if (kind.startsWith('tcg:')) TcgBook.instance.ensure(kind.substring(4));
     final xp = (d['xp'] as num?)?.toInt() ?? 0;
     final lvl = MiniStats.levelFor(xp);
-    final mine = CardBook(s.data).cards;
     final cols = gridCols(context, 165, min: 3);
-    // 17.0: filters on top of the kind: what they have that you don't (or
-    // the other way round), weapon and edition for skins.
-    final mineAll = CardBook(s.data).cards;
-    final ofKind = _items(s, kind).where((it) {
-      if (show == 'theyonly' && mineAll.containsKey(it.id)) return false;
-      if (show == 'both' && !mineAll.containsKey(it.id)) return false;
-      if (show == 'dupes' && (cards[it.id] ?? 0) < 2) return false;
-      if (weapon.isNotEmpty && it.weapon != weapon) return false;
-      if (edition.isNotEmpty && it.edition != edition) return false;
-      return true;
-    }).toList();
-    // 18.0: sorting.
-    if (sort != 'rarity') {
-      ofKind.sort((a, b) => switch (sort) {
-            'name' => a.name.compareTo(b.name),
-            'price' => cardPrice(s.data, b).compareTo(cardPrice(s.data, a)),
-            'cheap' => cardPrice(s.data, a).compareTo(cardPrice(s.data, b)),
-            'copies' => (cards[b.id] ?? 0).compareTo(cards[a.id] ?? 0),
-            _ => 0,
-          });
-    }
-    final weapons = kind == 'skins' || kind == 'val' ? ({for (final it in _items(s, kind)) if (it.kind == 'skins' && it.weapon.isNotEmpty) it.weapon}.toList()..sort()) : const <String>[];
-    final recent = [for (final x in asList(d['recent'])) '$x'].where(cards.containsKey).take(8).toList();
     final uname = '${d['username'] ?? widget.username}';
     final isMe = s.cloud.user != null && s.cloud.username == uname;
-    final l = listings;
-    final notLoaded = cardGames.where((g) => !TcgBook.instance.loaded(g)).length;
+    final recent = [for (final x in asList(d['recent'])) '$x'].where(cards.containsKey).where((id) => cardItem(s.catalog, id).known).take(24).toList();
+    final games = {for (final id in cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)}.where((g) => tcgGame(g) != null);
+    final waiting = games.where((g) => !TcgBook.instance.loaded(g)).toList();
+    final l = _items;
+    final view = _view;
+    final perPage = cols * math.max<int>(4, (24 / cols).ceil());
+    final int pages = math.max<int>(1, (l.length / perPage).ceil());
+    final int page = _page.clamp(0, pages - 1);
+    final int from = view == 'pages' ? page * perPage : 0;
+    final int shown = view == 'pages' ? math.min(perPage, l.length - from) : l.length;
+    final pic = '${d['cpfp'] ?? d['pfp'] ?? ''}';
+    Widget pager() => PageBarControl(
+          page: page,
+          pages: pages,
+          onPage: (p) {
+            PackSfx.instance.page();
+            setState(() => _page = p);
+          },
+        );
     return CustomScrollView(slivers: [
       SliverPadding(
-        padding: pagePad(context, top: 16, bottom: 16),
+        padding: pagePad(context, top: widget.embedded ? 8 : 16, bottom: 12),
         sliver: SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             // 24.0.1: a clean, premium header: the background full-bleed, the
@@ -469,25 +485,17 @@ class _CollectorProfileState extends State<CollectorProfile> {
             const SizedBox(height: 12),
             LayoutBuilder(builder: (context, c) {
               final tiles = <Widget>[
-                _tile('LEVEL', Text('$lvl', style: VText.d(22, weight: FontWeight.w900)), Icons.military_tech, VColors.gold),
-                _tile('WISHCOINS', CoinAmount((d['coins'] as num?)?.toInt() ?? 0, size: 18), Icons.toll, VColors.amber),
-                _tile('CARDS', Text(fmt(cards.length), style: VText.d(22, weight: FontWeight.w900)), Icons.style, VColors.red),
-                _tile('WORTH', Text(fmt(value), style: VText.d(22, weight: FontWeight.w900)), Icons.diamond_outlined, const VColor(0xFF4FB8E8)),
-                _tile('PACKS', Text('${d['packs'] ?? 0}', style: VText.d(22, weight: FontWeight.w900)), Icons.inventory_2_outlined, VColors.violet),
-                _tile('STREAK', Text('${asMap(d['checkIn'])['n'] ?? 0}d', style: VText.d(22, weight: FontWeight.w900)), Icons.local_fire_department, VColors.green),
+                _tile('WishCoins', CoinAmount((d['coins'] as num?)?.toInt() ?? 0, size: 18), Icons.toll, VColors.amber),
+                _tile('Cards', Text(fmt(cards.length), style: VText.d(22, weight: FontWeight.w900)), Icons.style, VColors.red),
+                _tile('Worth', Text(fmt(value), style: VText.d(22, weight: FontWeight.w900)), Icons.diamond_outlined, const VColor(0xFF4FB8E8)),
+                _tile('Duplicates', Text(fmt(dupes), style: VText.d(22, weight: FontWeight.w900)), Icons.copy_all, VColors.gold),
+                _tile('Packs opened', Text('${d['packs'] ?? 0}', style: VText.d(22, weight: FontWeight.w900)), Icons.inventory_2_outlined, VColors.violet),
+                _tile('Check-in streak', Text('${asMap(d['checkIn'])['n'] ?? 0} days', style: VText.d(22, weight: FontWeight.w900)), Icons.local_fire_department, VColors.green),
               ];
               final per = c.maxWidth >= 900 ? 6 : c.maxWidth >= 520 ? 3 : 2;
-              final w = (c.maxWidth - (per - 1) * 8) / per;
+              final w = (c.maxWidth - (per - 1) * 8) / per - 0.01;
               return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
             }),
-            if (!isMe) ...[
-              const SizedBox(height: 10),
-              Row(children: [
-                Expanded(child: _compare('YOU BOTH HAVE', both, VColors.green)),
-                const SizedBox(width: 8),
-                Expanded(child: _compare('ONLY THEY HAVE', theyOnly, VColors.red)),
-              ]),
-            ],
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (isMe)
@@ -500,134 +508,270 @@ class _CollectorProfileState extends State<CollectorProfile> {
                   icon: const Icon(Icons.wallpaper, size: 18),
                   label: const Text('BACKGROUND'),
                 ),
+              if (isMe) OutlinedButton.icon(onPressed: () => showCollectorPictureChoice(context), icon: const Icon(Icons.account_box_outlined, size: 18), label: const Text('PICTURE')),
               if (!isMe && marketReady(s))
-                FilledButton.icon(onPressed: () => openTradeOffer(context, uname, cards), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
+                FilledButton.icon(onPressed: () => openTradeOffer(context, uname, cards, pfp: pic), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
               if (!isMe && marketReady(s))
-                OutlinedButton.icon(onPressed: () => openGift(context, uname), icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
-              OutlinedButton.icon(onPressed: () => openProfileLink(context, uname), icon: const Icon(Icons.person_outline, size: 18), label: const Text('VALOWISH PROFILE')),
+                OutlinedButton.icon(onPressed: () => openGift(context, uname, pfp: pic), icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
               OutlinedButton.icon(onPressed: () => shareCollector(context, uname), icon: const Icon(Icons.share_outlined, size: 18), label: const Text('SHARE')),
+              if (widget.embedded) OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 18), label: const Text('REFRESH')),
             ]),
-            const SizedBox(height: 18),
-            _section(isMe ? 'YOUR CARDS ON THE MARKET' : 'ON THE MARKET', VColors.gold),
-            const SizedBox(height: 6),
-            if (l == null)
-              const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator())
-            else if (l.isEmpty)
-              Muted(isMe ? 'Nothing listed. Sell a card from your collection or the Player Market.' : 'Nothing for sale right now.')
-            else
-              SizedBox(
-                height: 230,
-                child: ListView(scrollDirection: Axis.horizontal, children: [
-                  for (final x in l)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: SizedBox(
-                        width: 140,
-                        child: listingCard(context, s, x, () => marketOf(widget.username).then((r) {
-                              if (mounted) setState(() => listings = r);
-                            }), showSeller: false),
-                      ),
-                    ),
-                ]),
-              ),
+            const SizedBox(height: 22),
+            ..._marketPart(s, isMe, uname),
             if (recent.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _section('LATEST CARDS', VColors.red),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 170,
-                child: ListView(scrollDirection: Axis.horizontal, children: [
+              const SizedBox(height: 20),
+              DeckTitle('LATEST CARDS', icon: Icons.fiber_new_outlined, color: VColors.red, sub: isMe ? 'The newest cards in your collection' : 'The newest cards in this collection'),
+              _Strip(
+                height: 196,
+                children: [
                   for (final (i, id) in recent.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: SizedBox(
-                        width: 120,
-                        child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0, onTap: () => openCardViewer(context, [for (final x in recent) cardItem(s.catalog, x)], i, counts: cards, owner: uname)),
-                      ),
+                    SizedBox(
+                      width: 139,
+                      child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0, onTap: () => openCardViewer(context, [for (final x in recent) cardItem(s.catalog, x)], i, counts: cards, owner: isMe ? '' : uname)),
                     ),
-                ]),
-              ),
-            ],
-            const SizedBox(height: 18),
-            _section('COLLECTION', const VColor(0xFF4FB8E8)),
-            const SizedBox(height: 6),
-            SizedBox(
-              height: 40,
-              child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final k in [('all', 'All cards'), if (cardGames.isNotEmpty) ('val', 'All VALORANT'), ...kCardKinds, for (final g in cardGames) ('tcg:$g', tcgGame(g)!.name)])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text('${k.$2} ${k.$1 == 'all' ? cards.length : k.$1 == 'val' ? kCardKinds.fold<int>(0, (a, x) => a + (_kindCount[x.$1] ?? 0)) : _kindCount[k.$1] ?? 0}'),
-                      selected: kind == k.$1,
-                      onSelected: (_) => setState(() {
-                        kind = k.$1;
-                        weapon = '';
-                        edition = '';
-                      }),
-                    ),
-                  ),
-              ]),
-            ),
-            const SizedBox(height: 6),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final (k, lbl) in [('all', 'All'), if (!isMe) ('theyonly', 'You don\'t have'), if (!isMe) ('both', 'You both have'), ('dupes', 'Duplicates')])
-                ChoiceChip(label: Text(lbl), selected: show == k, onSelected: (_) => setState(() => show = k)),
-              if (weapons.isNotEmpty)
-                PopupMenuButton<String>(
-                  onSelected: (v) => setState(() => weapon = v),
-                  itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All weapons')), for (final x in weapons) PopupMenuItem(value: x, child: Text(x))],
-                  child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(weapon.isEmpty ? 'Weapon' : weapon)),
-                ),
-              DropdownButton<String>(
-                value: sort,
-                isDense: true,
-                onChanged: (v) => setState(() => sort = v!),
-                items: const [
-                  DropdownMenuItem(value: 'rarity', child: Text('Rarest first')),
-                  DropdownMenuItem(value: 'price', child: Text('Most WishCoins')),
-                  DropdownMenuItem(value: 'cheap', child: Text('Fewest WishCoins')),
-                  DropdownMenuItem(value: 'copies', child: Text('Most copies')),
-                  DropdownMenuItem(value: 'name', child: Text('Name')),
                 ],
               ),
-              if (kind == 'skins' || kind == 'val')
-                PopupMenuButton<String>(
-                  onSelected: (v) => setState(() => edition = v),
-                  itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('All editions')), for (final x in kPackOdds.keys) PopupMenuItem(value: x, child: Text(x))],
-                  child: Chip(avatar: const Icon(Icons.arrow_drop_down, size: 18), label: Text(edition.isEmpty ? 'Edition' : edition)),
-                ),
-            ]),
-            const SizedBox(height: 8),
-            if (kind == 'all' && notLoaded > 0) Muted('Cards from $notLoaded card game${notLoaded == 1 ? '' : 's'} show up once you open ${notLoaded == 1 ? 'its' : 'their'} tab.', size: 12),
-            if (ofKind.isEmpty) const Muted('No cards of this kind yet.'),
+            ],
+            const SizedBox(height: 22),
+            DeckTitle(
+              'COLLECTION',
+              icon: Icons.collections_bookmark_outlined,
+              color: const VColor(0xFF4FB8E8),
+              sub: '${fmt(l.length)} of ${fmt(cards.length)} cards shown',
+            ),
+            if (!isMe) ...[
+              Row(children: [_compare('you don\'t have', theyOnly, VColors.red, 'missing'), const SizedBox(width: 8), _compare('you both have', both, VColors.green, 'both')]),
+              const SizedBox(height: 10),
+            ],
+            DeckBar(
+              f: f,
+              counts: cards,
+              color: const VColor(0xFF4FB8E8),
+              onChanged: () => setState(() {}),
+              quick: [('dupes', 'Duplicates', Icons.copy_all, dupes)],
+            ),
+            const SizedBox(height: 10),
+            DeckViews(view: view, onView: (v) => setState(() => StorePrefs.instance.put('collector.view', v))),
+            if (f.kind.isEmpty && waiting.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  Expanded(child: Muted('${waiting.length} card game${waiting.length == 1 ? '' : 's'} not loaded on this device yet.', size: 12)),
+                  TextButton(
+                    onPressed: () {
+                      for (final g in waiting) {
+                        TcgBook.instance.ensure(g);
+                      }
+                    },
+                    child: const Text('LOAD THEM'),
+                  ),
+                ]),
+              ),
           ]),
         ),
       ),
-      SliverPadding(
-        padding: pagePad(context, top: 0, bottom: 80),
-        sliver: SliverGrid(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.72),
-          delegate: SliverChildBuilderDelegate(
-            (c, i) {
-              final it = ofKind[i];
-              return CollectCard(
-                item: it,
-                count: cards[it.id] ?? 0,
-                onTap: () => openCardViewer(context, ofKind, i, counts: cards, owner: uname),
-                tag: isMe || mine.containsKey(it.id) ? null : Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.red, child: Text('YOU DON\'T HAVE', style: VText.b(7, weight: FontWeight.w900))),
-              );
-            },
-            childCount: ofKind.length,
+      if (l.isEmpty)
+        SliverPadding(
+          padding: pagePad(context, top: 20, bottom: 120),
+          sliver: SliverToBoxAdapter(
+            child: Center(child: f.kind.startsWith('tcg:') && !TcgBook.instance.loaded(f.kind.substring(4)) ? const CircularProgressIndicator() : const Muted('No cards match.')),
+          ),
+        )
+      else if (view == 'book')
+        SliverPadding(
+          padding: pagePad(context, top: 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(children: [
+              CollectionBook(
+                key: _book,
+                title: '@$uname',
+                subtitle: '${fmt(l.length)} cards',
+                color: VColors.gold,
+                count: l.length,
+                version: _key,
+                initialPage: _bookPage,
+                maxHeight: math.max(420, MediaQuery.sizeOf(context).height * 0.82),
+                card: (c, i) => _card(c, l, i, uname, isMe),
+                onPage: (p) => setState(() => _bookPage = p),
+              ),
+              const SizedBox(height: 8),
+              PageBarControl(page: _bookPage, pages: bookPages(l.length), label: (p) => bookLabel(p, l.length), onPage: (p) => _book.currentState?.goTo(p)),
+              TextButton.icon(
+                onPressed: () async {
+                  final p = await openBookScreen(context, title: '@$uname', subtitle: '${fmt(l.length)} cards', color: VColors.gold, count: l.length, page: _bookPage, card: (c, i) => _card(c, l, i, uname, isMe));
+                  if (!mounted) return;
+                  setState(() {
+                    _bookPage = p;
+                    _book = GlobalKey();
+                  });
+                },
+                icon: const Icon(Icons.fullscreen),
+                label: const Text('FULL SCREEN'),
+              ),
+            ]),
+          ),
+        )
+      else ...[
+        if (view == 'pages') SliverPadding(padding: pagePad(context, top: 0, bottom: 4), sliver: SliverToBoxAdapter(child: pager())),
+        SliverPadding(
+          padding: pagePad(context, top: 0, bottom: view == 'pages' ? 8 : 120),
+          sliver: SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.72),
+            delegate: SliverChildBuilderDelegate((c, i) => _card(c, l, from + i, uname, isMe), childCount: shown),
           ),
         ),
-      ),
+        if (view == 'pages') SliverPadding(padding: pagePad(context, top: 0), sliver: SliverToBoxAdapter(child: pager())),
+      ],
     ]);
   }
 
-
+  List<Widget> _marketPart(AppScope s, bool isMe, String uname) {
+    final l = listings;
+    int price(Map x) => (x['price'] as num?)?.toInt() ?? 0;
+    final list = [...?l];
+    if (market == 'cheap') list.sort((a, b) => price(a).compareTo(price(b)));
+    if (market == 'price') list.sort((a, b) => price(b).compareTo(price(a)));
+    if (market == 'name') list.sort((a, b) => cardItem(s.catalog, '${a['card']}').name.compareTo(cardItem(s.catalog, '${b['card']}').name));
+    const sorts = [('new', 'Newest first'), ('cheap', 'Lowest price'), ('price', 'Highest price'), ('name', 'Name')];
+    final total = list.fold<int>(0, (a, x) => a + price(x));
+    return [
+      DeckTitle(
+        isMe ? 'YOUR CARDS ON THE MARKET' : 'ON THE MARKET',
+        icon: Icons.storefront_outlined,
+        sub: l == null ? 'Loading' : l.isEmpty ? (isMe ? 'Nothing listed' : 'Nothing for sale right now') : '${l.length} card${l.length == 1 ? '' : 's'} · ${fmt(total)} WishCoins in all',
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (list.length > 1)
+            PopupMenuButton<String>(
+              tooltip: 'Sort',
+              initialValue: market,
+              onSelected: (v) => setState(() => market = v),
+              itemBuilder: (_) => [for (final x in sorts) PopupMenuItem(value: x.$1, child: Text(x.$2))],
+              child: IgnorePointer(child: DeckPill(icon: Icons.sort, label: sorts.firstWhere((x) => x.$1 == market).$2, compact: MediaQuery.sizeOf(context).width < 520, onTap: () {})),
+            ),
+          if (isMe && marketReady(s)) ...[
+            const SizedBox(width: 8),
+            DeckPill(icon: Icons.sell_outlined, label: 'Sell cards', color: VColors.gold, on: true, compact: MediaQuery.sizeOf(context).width < 520, onTap: () => openMultiSell(context, _load)),
+          ],
+        ]),
+      ),
+      if (l == null)
+        const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator(minHeight: 2))
+      else if (list.isNotEmpty)
+        _Strip(
+          height: 268,
+          children: [
+            for (final x in list)
+              SizedBox(
+                width: 164,
+                child: listingCard(context, s, x, () => marketOf(widget.username).then((r) {
+                      if (mounted) setState(() => listings = r);
+                    }), showSeller: false),
+              ),
+          ],
+        ),
+    ];
+  }
 }
 
+/// A row of cards that scrolls sideways, on a quiet shelf.
+class _Strip extends StatelessWidget {
+  const _Strip({required this.height, required this.children});
+  final double height;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Container(
+        height: height + 20,
+        decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line))),
+        clipBehavior: Clip.antiAlias,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.all(10),
+          itemCount: children.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 9),
+          itemBuilder: (_, i) => children[i],
+        ),
+      );
+}
+
+/// 34.0: the Riot accounts behind a collector profile: pick one to open its
+/// Riot profile. Others' accounts show only if they share them on their page.
+Future<void> showCollectorRiots(BuildContext context, AppScope s, String uname, {required bool isMe}) {
+  final Future<List<(String, String, String)>> list = isMe
+      ? Future.value([for (final e in orderedRiotProfiles(s)) (e.key, '${asMap(e.value)['riotId'] ?? ''}', '${asMap(e.value)['region'] ?? ''}')])
+      : Supabase.instance.client.rpc('vw_collector_riots', params: {'uname': uname}).then((r) => [for (final x in asList(r)) if (x is Map) ('${x['puuid']}', '${x['riotId'] ?? ''}', '${x['region'] ?? ''}')]);
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: VColors.bg,
+    isScrollControlled: true,
+    constraints: const BoxConstraints(maxWidth: 560),
+    builder: (c) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          DeckTitle('RIOT PROFILES', icon: Icons.sports_esports_outlined, color: VColors.red, sub: isMe ? 'Your Riot accounts' : 'The Riot accounts @$uname shows'),
+          Flexible(
+            child: FutureBuilder<List<(String, String, String)>>(
+              future: list,
+              builder: (c, snap) {
+                if (snap.hasError) return const Padding(padding: EdgeInsets.all(12), child: Muted('These can\'t be loaded right now. Try again later.'));
+                final l = snap.data;
+                if (l == null) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+                if (l.isEmpty) return Padding(padding: const EdgeInsets.all(12), child: Muted(isMe ? 'No Riot account yet. Add one in Profile, Riot accounts.' : '@$uname doesn\'t show any Riot account.'));
+                return ListView(shrinkWrap: true, children: [
+                  for (final a in l)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: VColors.panel,
+                        shape: cutShape(cut: 9, side: const BorderSide(color: VColors.lineHi)),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: const VIcon(VGlyph.riot, size: 24, color: VColors.red),
+                          title: Text(a.$2.isEmpty ? 'Riot account' : a.$2, style: VText.d(18, weight: FontWeight.w900)),
+                          subtitle: a.$3.isEmpty ? null : Text(a.$3.toUpperCase(), style: VText.b(12, color: VColors.muted)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () {
+                            Navigator.pop(c);
+                            final i = a.$2.lastIndexOf('#');
+                            openPlayerProfile(context, puuid: a.$1, name: i < 0 ? a.$2 : a.$2.substring(0, i), tag: i < 0 ? '' : a.$2.substring(i + 1));
+                          },
+                        ),
+                      ),
+                    ),
+                ]);
+              },
+            ),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// 34.0: your collector profile from anywhere: open it, change it, share it.
+class MyCollectorButton extends StatelessWidget {
+  const MyCollectorButton({super.key, this.onDark = false});
+  final bool onDark;
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        if (!minigamesOn() || s.cloud.user == null || s.cloud.username.isEmpty) return const SizedBox.shrink();
+        void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+        return PopupMenuButton<String>(
+          tooltip: 'My collector profile',
+          icon: Icon(Icons.style_outlined, color: onDark ? Colors.white : VColors.gold),
+          onSelected: (v) => switch (v) {
+            'open' => push(CollectorProfile(username: s.cloud.username)),
+            'picture' => showCollectorPictureChoice(context),
+            'background' => push(const CollectorBackgroundPicker()),
+            _ => shareCollector(context, s.cloud.username),
+          },
+          itemBuilder: (_) => [
+            for (final (v, l, i) in const [('open', 'Open my collector profile', Icons.style_outlined), ('picture', 'Edit the picture', Icons.account_box_outlined), ('background', 'Edit the background', Icons.wallpaper), ('share', 'Share it', Icons.share_outlined)])
+              PopupMenuItem(value: v, child: Row(children: [Icon(i, size: 19, color: VColors.gold), const SizedBox(width: 12), Text(l)])),
+          ],
+        );
+      });
+}
 
 /// The art a card shows as a background: the wide banner for player cards.
 String bgArt(Item it) => it.kind == 'playercards' && it.hero.isNotEmpty ? it.hero : it.icon;
@@ -806,21 +950,66 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
 String encodeBg(String id, double x, double y, double z) =>
     (x == 0 && y == 0 && z == 1) ? id : '$id@${x.toStringAsFixed(2)},${y.toStringAsFixed(2)},${z.toStringAsFixed(2)}';
 
+/// 34.0: a collector background, sharp at any size. The picture is asked for at
+/// the size of the box in real pixels (enlarged with a clean filter and
+/// sharpened when the original is smaller), and pictures that were never made
+/// for a wide header (cards, skins, buddies) stand crisp on a soft backdrop of
+/// themselves instead of being stretched across it.
 class BgImage extends StatelessWidget {
   const BgImage({super.key, required this.item, required this.url, required this.bg});
   final Item item;
   final String url;
   final ({String id, double x, double y, double z}) bg;
+
+  static String sharp(String url, double px, {int blur = 0}) {
+    final w = [640, 960, 1280, 1920, 2560, 3200].firstWhere((x) => x >= px, orElse: () => 3840);
+    final src = (hdCopy(url) ?? url).split('#').first;
+    return 'https://wsrv.nl/?url=${Uri.encodeComponent(src)}&w=$w&q=92${blur > 0 ? '&blur=$blur' : '&sharp=1'}&output=webp';
+  }
+
+  Widget _none(BuildContext _, Object __, StackTrace? ___) => const SizedBox.shrink();
+
   @override
   Widget build(BuildContext context) {
-    final cover = item.kind == 'playercards' || item.kind.startsWith('tcg:') || bg.z > 1 || bg.x != 0 || bg.y != 0;
     final a = Alignment(bg.x, bg.y);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final wideArt = item.kind == 'playercards';
+    final moved = bg.z > 1 || bg.x != 0 || bg.y != 0;
     return ClipRect(
-      child: Transform.scale(
-        scale: bg.z,
-        alignment: a,
-        child: webImage(url, fit: cover ? BoxFit.cover : BoxFit.contain, alignment: a, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-      ),
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth.isFinite ? box.maxWidth : 600.0, h = box.maxHeight.isFinite ? box.maxHeight : 250.0;
+        if (wideArt || moved) {
+          final px = potatoMode ? 640.0 : w * dpr * bg.z;
+          return Transform.scale(
+            scale: bg.z,
+            alignment: a,
+            child: SizedBox(
+              width: w,
+              height: h,
+              child: webImage(sharp(url, px), fallbacks: [url], fit: BoxFit.cover, alignment: a, filterQuality: FilterQuality.high, cacheWidth: px.round().clamp(320, 3840), gaplessPlayback: true, errorBuilder: _none),
+            ),
+          );
+        }
+        final card = item.kind.startsWith('tcg:');
+        final artW = card ? h * 0.72 : math.min(w * 0.62, h * 1.9);
+        final c = vivid(cardColor(item));
+        return Stack(fit: StackFit.expand, children: [
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, Colors.black, 0.75)!, Color.lerp(c, Colors.black, 0.35)!]))),
+          // The soft backdrop: small and already blurred, so it costs nothing.
+          if (card) Transform.scale(scale: 1.1, child: webImage(sharp(url, 640, blur: 24), fit: BoxFit.cover, cacheWidth: 640, errorBuilder: _none)),
+          if (card) const ColoredBox(color: Color(0x59000000)),
+          if (!card)
+            DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(w > 560 ? 0.6 : 0, -0.1), radius: 0.9, colors: [c.withValues(alpha: 0.65), c.withValues(alpha: 0)]))),
+          Align(
+            alignment: Alignment(w > 560 ? 0.82 : (card ? 0.86 : 0), card ? 0 : -0.25),
+            child: SizedBox(
+              width: artW,
+              height: h * (card ? 0.92 : 0.8),
+              child: webImage(sharp(url, artW * dpr), fallbacks: [url], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: (artW * dpr).round().clamp(160, 2560), errorBuilder: _none),
+            ),
+          ),
+        ]);
+      }),
     );
   }
 }

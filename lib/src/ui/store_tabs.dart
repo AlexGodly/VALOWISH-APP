@@ -17,6 +17,7 @@ import 'history_screen.dart' show StoreReviewsView;
 import 'profile_screen.dart' show PurchasesView;
 import 'profiles.dart';
 import 'shell_tabs.dart';
+import 'tab_host.dart';
 import 'shop_history_screen.dart';
 import 'riot_screens.dart';
 import 'reveal_card.dart';
@@ -34,13 +35,16 @@ import '../data/card_book.dart' show CardBook;
 import 'net_image.dart';
 
 class StoreTabs extends StatefulWidget {
-  const StoreTabs({super.key});
+  const StoreTabs({super.key, this.only});
+
+  /// 34.0: just this tab, shown on another page.
+  final String? only;
   @override
   State<StoreTabs> createState() => _StoreTabsState();
 }
 
 class _StoreTabsState extends State<StoreTabs> {
-  String tab = TabLayout.start('Store', 'daily');
+  late String tab = widget.only ?? TabLayout.start('Store', 'daily');
   String _autoFor = '';
 
   @override
@@ -99,8 +103,8 @@ class _StoreTabsState extends State<StoreTabs> {
         ('history', 'STORE HISTORY', Icons.calendar_month),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
       ];
-      final tabs = TabLayout.arrange(context, 'Store', every, (t) => TabInfo(t.$1, t.$2.split(' · ').first, t.$3));
-      if (!every.any((t) => t.$1 == tab)) tab = 'daily';
+      final tabs = TabLayout.arrange(context, 'Store', every, (t) => TabInfo(t.$1, t.$2.split(' · ').first, t.$3), make: (t) => (t.id, t.label.toUpperCase(), t.icon));
+      if (tab.contains(':') ? !tabs.any((t) => t.$1 == tab) : !every.any((t) => t.$1 == tab)) tab = widget.only == 'night' ? 'night' : 'daily';
       final bar = SizedBox(
         height: 44,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
@@ -119,7 +123,9 @@ class _StoreTabsState extends State<StoreTabs> {
         ]),
       );
       Widget body;
-      if (tab == 'daily') {
+      if (tab.contains(':')) {
+        body = TabHost(tab);
+      } else if (tab == 'daily') {
         body = const StoreScreen();
       } else if (tab == 'esports') {
         body = const _EsportsTab();
@@ -168,6 +174,7 @@ class _StoreTabsState extends State<StoreTabs> {
           });
         }
       }
+      if (widget.only != null) return body;
       if (ShellTabs.bottom(context)) {
         // Phones: the store tabs sit above the dock instead of on top.
         ShellTabs.publish('Store', [

@@ -129,7 +129,9 @@ class StorePrefs extends ChangeNotifier {
     'launch.loading': 'default',
     // 16.0: Minigames are off until turned on (Settings › Minigames), and the
     // performance mode: 'auto', 'potato' or 'nasa'.
-    'minigames.enabled': false,
+    // 34.0: on for everyone; turned on once for players who had it off by default.
+    'minigames.enabled': true,
+    'minigames.on34': false,
     'minigames.reveal': false,
     'prio.daily': false,
     'rank.cache': '',
@@ -142,6 +144,15 @@ class StorePrefs extends ChangeNotifier {
     'look.theme': 'valowish',
     'tabs.main': '', 'tabs.Store': '', 'tabs.Collection': '', 'tabs.Discover': '', 'tabs.Plan': '', 'tabs.Profile': '', 'tabs.Social': '',
     'tabs.labels': false,
+    // 34.0: main tabs you made (JSON), and whether hidden tabs stop completely.
+    'tabs.custom': '',
+    'tabs.off': false,
+    // 34.0: full power mode's memory (GB, 0 = choose), Windows' graphics card,
+    // the window and VALOWISH's own title bar.
+    'perf.ram': 8,
+    'perf.gpu': 'auto',
+    'window.mode': 'windowed',
+    'window.bar': true,
     'tabs.hide': true,
     'riotLink.on': true,
     // 27.3: the Cards to sell picker remembers its filters, and keeps one of
@@ -150,6 +161,11 @@ class StorePrefs extends ChangeNotifier {
     'sell.sort': 'rarity',
     'sell.dupes': false,
     'sell.keepOne': true,
+    // 34.0: each picker (sell, give, gift, get) remembers its own.
+    'sell.show': '', 'give.kind': '', 'give.sort': 'rarity', 'give.show': '', 'give.keepOne': true,
+    'gift.kind': '', 'gift.sort': 'rarity', 'gift.show': '', 'gift.keepOne': true,
+    'get.kind': '', 'get.sort': 'rarity', 'get.show': '',
+    'collector.view': 'scroll',
     'perf.mode': 'auto',
   };
 

@@ -13,6 +13,7 @@ import 'rank_row.dart';
 import 'collection_tools.dart';
 import 'cosmetics.dart';
 import 'shell_tabs.dart';
+import 'tab_host.dart';
 import 'skin_page.dart';
 import 'weapons_wishlist.dart';
 import 'theme.dart';
@@ -25,13 +26,16 @@ import 'widgets.dart';
 /// rotation chips, filters, sorting and four view modes. The skins start near the
 /// top of the screen: the title collapses and the tools stay in one sticky bar.
 class CollectionScreen extends StatefulWidget {
-  const CollectionScreen({super.key});
+  const CollectionScreen({super.key, this.only});
+
+  /// 34.0: just this tab, shown on another page.
+  final String? only;
   @override
   State<CollectionScreen> createState() => _CollectionScreenState();
 }
 
 class _CollectionScreenState extends State<CollectionScreen> {
-  String tab = TabLayout.start('Collection', 'wishlist');
+  late String tab = widget.only ?? TabLayout.start('Collection', 'wishlist');
   String q = '';
   final Map<String, BrowserPrefs> _prefs = {};
 
@@ -66,7 +70,13 @@ class _CollectionScreenState extends State<CollectionScreen> {
   @override
   void initState() {
     super.initState();
-    collectionJump.addListener(_jump);
+    if (widget.only == null) {
+      collectionJump.addListener(_jump);
+      // 34.0: the page may only be built by the jump itself.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _jump();
+      });
+    }
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => vaultLook = p.getBool('valowish_vault_look') ?? false);
     });
@@ -101,7 +111,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   }
 
   static const _all = [..._tabs, ...kToolPages];
-  List<(String, String, IconData)> _shown(BuildContext context) => TabLayout.arrange(context, 'Collection', _all, (t) => TabInfo(t.$1, t.$1 == 'extras' ? 'Accessories' : t.$2, t.$3));
+  List<(String, String, IconData)> _shown(BuildContext context) => TabLayout.arrange(context, 'Collection', _all, (t) => TabInfo(t.$1, t.$1 == 'extras' ? 'Accessories' : t.$2, t.$3), make: (t) => (t.id, t.label.toUpperCase(), t.icon));
 
   /// Wide screens: the tabs as chips on top.
   Widget _chips(AppData d, List<(String, String, IconData)> tabs) => Row(children: [
@@ -116,7 +126,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                     visualDensity: VisualDensity.compact,
                     avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
                     showCheckmark: false,
-                    label: Text(t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' || isToolPage(t.$1) ? t.$2.toUpperCase() : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
+                    label: Text(t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' || isToolPage(t.$1) || t.$1.contains(':') ? t.$2.toUpperCase() : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
                     selected: tab == t.$1,
                     onSelected: (_) => setState(() => tab = t.$1),
                   ),
@@ -132,6 +142,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
     return Live(builder: (context, s) {
       s.catalog.ensure('skins');
       final d = s.data;
+      final tabs = _shown(context);
+      if (tab.contains(':') && !tabs.any((t) => t.$1 == tab)) tab = tabs.first.$1;
       if (tab == 'extras') {
         s.catalog.ensure(extraKind);
         if (d.isRiotProfile) s.riot.loadOwnedExtras(s.catalog);
@@ -149,13 +161,13 @@ class _CollectionScreenState extends State<CollectionScreen> {
       final items = applyBrowser(base, tab == 'extras' ? (BrowserPrefs.fromJson(prefs.toJson())..rotation = RotationFilter.all) : prefs, d,
           query: q, weaponOrder: s.catalog.weapons);
       final reorder = tab == 'priority' && q.isEmpty && prefs.filterCount == 0 && prefs.rotation == RotationFilter.all && prefs.sort == SortBy.standard;
-      final bottom = ShellTabs.bottom(context);
-      final tabs = _shown(context);
-      ShellTabs.publish('Collection', !bottom ? const [] : [
+      final only = widget.only != null;
+      final bottom = !only && ShellTabs.bottom(context);
+      if (!only) ShellTabs.publish('Collection', !bottom ? const [] : [
         TabRowSpec([
           for (final t in tabs)
             TabEntry(t.$1, t.$1 == 'extras' ? 'Accessories' : t.$2, t.$3,
-                count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' || isToolPage(t.$1) ? null : d.ids(t.$1).where((i) => !i.contains(':')).length),
+                count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' || isToolPage(t.$1) || t.$1.contains(':') ? null : d.ids(t.$1).where((i) => !i.contains(':')).length),
         ], tab, (id) => setState(() => tab = id)),
         if (tab == 'extras')
           TabRowSpec([
@@ -163,8 +175,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
           ], extraKind, (id) => setState(() => extraKind = id)),
       ]);
       // 33.0: these are tabs of their own now, not pages on top.
-      if (isToolPage(tab)) {
-        final page = ToolPage(tab, key: ValueKey(tab));
+      if (isToolPage(tab) || tab.contains(':')) {
+        final Widget page = tab.contains(':') ? TabHost(tab) : ToolPage(tab, key: ValueKey(tab));
+        if (only) return page;
         if (bottom) return page;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_chips(d, tabs), Expanded(child: page)]);
       }
@@ -211,7 +224,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Row(children: [
-              Text('COLLECTION', style: VText.d(28, weight: FontWeight.w900)),
+              Text(only ? TabLayout.find('Collection:$tab')?.label.toUpperCase() ?? 'COLLECTION' : 'COLLECTION', style: VText.d(28, weight: FontWeight.w900)),
               const Spacer(),
               Text('${d.owned.length} OWNED · ${d.wishlist.length} WANTED', style: VText.m(10)),
             ]),
@@ -221,7 +234,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
           child: Container(
             color: VColors.bg,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _chips(d, tabs),
+              if (!only) _chips(d, tabs),
               if (tab == 'extras')
                 SizedBox(
                   height: 38,

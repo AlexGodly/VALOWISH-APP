@@ -80,7 +80,7 @@ class CardRef {
 /// A card picture from the web. On the website, Riot's Data Dragon pictures go
 /// through the free wsrv.nl image service, because Riot's server doesn't let
 /// other sites load them (the apps load them directly).
-Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const []}) {
+Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const [], Widget? missing}) {
   String web(String u) => kIsWeb && u.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(u)}' : u;
   // 16.2: decoded for the card's real size (a little over, for crisp scaling),
   // not the whole screen: sharp, and light on memory with many cards.
@@ -97,6 +97,7 @@ Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = A
       fit: fit,
       alignment: alignment,
       filterQuality: FilterQuality.high,
+      errorBuilder: missing == null ? null : (_, __, ___) => missing,
       cacheWidth: (side * dpr * 1.25).round().clamp(64, 2400),
     );
   });
@@ -307,9 +308,11 @@ class _CollectCardState extends State<CollectCard> {
       // 31.0: CS2 skins and Fortnite items sit centred on a background in
       // their rarity's colour; cut-off outfits and sidekicks sit on the bottom.
       final cos = tcg ? cosmeticGame(item) : '';
-      Widget pic0() => cos.isNotEmpty
+      Widget pic0() => tcg && item.icon.isEmpty
+          ? DrawnCard(item)
+          : cos.isNotEmpty
           ? cosmeticArt(item, cos)
-          : cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter);
+          : cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter, missing: tcg ? DrawnCard(item) : null);
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
         clipBehavior: Clip.antiAlias,
@@ -991,7 +994,10 @@ class _CardZoomState extends State<_CardZoom> with SingleTickerProviderStateMixi
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   // Decoded at full size here (no smaller copy), so text stays sharp when zoomed.
-                  child: webImage(shown, fallbacks: [if (it.small.isNotEmpty && it.small != url) it.small], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2400),
+                  child: url.isEmpty
+                      ? AspectRatio(aspectRatio: 0.72, child: DrawnCard(it))
+                      : webImage(shown, fallbacks: [if (it.small.isNotEmpty && it.small != url) it.small], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2400,
+                          errorBuilder: it.kind.startsWith('tcg:') ? (_, __, ___) => AspectRatio(aspectRatio: 0.72, child: DrawnCard(it)) : null),
                 ),
               ),
             ),
@@ -3076,5 +3082,41 @@ class _CardGamesPageState extends State<CardGamesPage> {
     });
     if (widget.embedded) return body;
     return Scaffold(appBar: AppBar(title: const Text('CARD GAMES')), body: body);
+  }
+}
+
+/// 34.0: a card whose picture doesn't exist anywhere (some foils and promos),
+/// drawn in its game's colours, so it's never a blank card.
+class DrawnCard extends StatelessWidget {
+  const DrawnCard(this.item, {super.key});
+  final Item item;
+  @override
+  Widget build(BuildContext context) {
+    final c = vivid(cardColor(item));
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth.isFinite ? box.maxWidth : 200.0;
+      return DecoratedBox(
+        decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.35), radius: 1.1, colors: [Color.lerp(c, Colors.white, 0.12)!, Color.lerp(c, Colors.black, 0.45)!, const Color(0xFF0D1117)], stops: const [0, 0.5, 1])),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(w * 0.08, w * 0.16, w * 0.08, w * 0.24),
+          child: Container(
+            decoration: ShapeDecoration(color: const Color(0x55000000), shape: cutShape(cut: w * 0.09, side: BorderSide(color: Colors.white.withValues(alpha: 0.35), width: w > 200 ? 2 : 1))),
+            padding: EdgeInsets.all(w * 0.05),
+            child: FittedBox(
+              child: SizedBox(
+                width: 200,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.style, size: 64, color: Colors.white.withValues(alpha: 0.9)),
+                  const SizedBox(height: 12),
+                  Text(item.name.replaceAll(RegExp(r'\s*\([^)]*\)\s*$'), ''), textAlign: TextAlign.center, maxLines: 4, overflow: TextOverflow.ellipsis, style: VText.d(27, weight: FontWeight.w900, color: Colors.white)),
+                  const SizedBox(height: 8),
+                  Text((tcgGame(tcgGameOf(item.id))?.name ?? '').toUpperCase(), textAlign: TextAlign.center, style: VText.d(14, weight: FontWeight.w700, color: Colors.white70)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
   }
 }

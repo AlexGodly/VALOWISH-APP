@@ -135,7 +135,7 @@ Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChan
   Item? any;
   for (var t = 0; t < 60; t++) {
     final i = r.nextInt(g.length);
-    if (g.tierOf(g.rows[i]) > tier) continue;
+    if (g.tierOf(g.rows[i]) > tier || !TcgBook.pictured(g.rows[i])) continue;
     final it = g.itemAt(i);
     any ??= it;
     if (!have.containsKey(it.id) && !not.contains(it.id)) return it;
@@ -1006,6 +1006,19 @@ class CardBook {
     final t = _tok;
     for (final e in add.entries) {
       if (e.value > 0) t[e.key] = tokenCount(e.key) + e.value;
+    }
+    putRaw('tokens', t);
+  }
+
+  /// 34.0: tokens leaving in a gift, and arriving in one.
+  static const _kinds = {'luck', 'pirate', 'rare', 'keys', 'tickets', 'free'};
+  void giveTokens(Map<String, int> n) => _moveTokens(n, -1);
+  void takeTokens(Map<String, int> n) => _moveTokens(n, 1);
+  void _moveTokens(Map<String, int> n, int by) {
+    if (n.values.every((x) => x <= 0)) return;
+    final t = _tok;
+    for (final e in n.entries) {
+      if (e.value > 0 && _kinds.contains(e.key)) t[e.key] = math.max(0, tokenCount(e.key) + e.value * by);
     }
     putRaw('tokens', t);
   }

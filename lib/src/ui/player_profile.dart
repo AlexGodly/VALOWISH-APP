@@ -190,13 +190,24 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                         if ('${_vwBadges?['collector'] ?? ''}'.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
-                            child: IconButton.outlined(
-                              tooltip: 'Collector profile',
-                              visualDensity: VisualDensity.compact,
-                              style: IconButton.styleFrom(foregroundColor: VColors.gold, side: const BorderSide(color: VColors.gold)),
-                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${_vwBadges!['collector']}'))),
-                              icon: const Icon(Icons.style_outlined, size: 18),
-                            ),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              IconButton.outlined(
+                                tooltip: 'Collector profile',
+                                visualDensity: VisualDensity.compact,
+                                style: IconButton.styleFrom(foregroundColor: VColors.gold, side: const BorderSide(color: VColors.gold)),
+                                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${_vwBadges!['collector']}'))),
+                                icon: const Icon(Icons.style_outlined, size: 18),
+                              ),
+                              const SizedBox(width: 6),
+                              // 34.0: and their VALOWISH profile.
+                              IconButton.outlined(
+                                tooltip: 'VALOWISH profile',
+                                visualDensity: VisualDensity.compact,
+                                style: IconButton.styleFrom(side: const BorderSide(color: VColors.red)),
+                                onPressed: () => openProfileLink(context, '${_vwBadges!['collector']}'),
+                                icon: Image.asset('assets/branding/valowish-mark-256.png', width: 18, height: 18, filterQuality: FilterQuality.medium),
+                              ),
+                            ]),
                           ),
                       ]),
                     ),

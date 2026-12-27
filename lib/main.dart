@@ -25,6 +25,8 @@ import 'src/data/shop_history.dart';
 import 'src/data/live_board.dart';
 import 'src/platform/chat_watch.dart';
 import 'src/platform/desktop_tray.dart';
+import 'src/platform/app_window.dart';
+import 'src/ui/window_bar.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'src/data/app_data.dart';
@@ -118,16 +120,24 @@ Future<void> main() async {
     await StorePrefs.instance.put('sound.splash', false);
     await StorePrefs.instance.put('sound.splashOff2841', true);
   }
+  // 34.0: Minigames on for everyone, once. Turning them off again sticks.
+  if (!StorePrefs.instance.on('minigames.on34')) {
+    await StorePrefs.instance.put('minigames.enabled', true);
+    await StorePrefs.instance.put('minigames.on34', true);
+  }
   await initSounds();
   // 33.0: your theme, from the loading screen on.
   Look.use(StorePrefs.instance.get<String>('look.theme'));
   unawaited(SettingsSection.preload());
   unawaited(ValSfx.init());
+  // 34.0: VALOWISH's own title bar, before the first picture.
+  await AppWindow.instance.init();
   final launch = StorePrefs.instance.get<String>('launch.loading');
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
   if (launch == 'instant') _bootMs = 0;
   if (launch != 'instant') unawaited(SplashMusic.start());
   runApp(launch == 'instant' ? const _Blank() : const SplashApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) => Timer(const Duration(milliseconds: 300), AppWindow.instance.restore));
   void step(double v, String what) => _boot.value = (v, what);
   CrashLog.instance.install();
   await CrashLog.instance.init();
@@ -332,7 +342,7 @@ class SplashApp extends StatelessWidget {
   const SplashApp({super.key});
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: const _Splash());
+    return MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), builder: (context, child) => WindowFrame(child: child ?? const SizedBox()), home: const _Splash());
   }
 }
 
@@ -659,7 +669,7 @@ class ValowishApp extends StatelessWidget {
         scrollBehavior: const MaterialScrollBehavior().copyWith(dragDevices: PointerDeviceKind.values.toSet()),
         // Settings → Interface → GUI scale, like Minecraft's.
         builder: (context, child) {
-          final c = ClickSounds(child: UiScale(child: child ?? const SizedBox()));
+          final c = WindowFrame(child: ClickSounds(child: UiScale(child: child ?? const SizedBox())));
           // 16.0 potato mode: no decorative animations.
           return mode == 'potato' ? MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: c) : c;
         },

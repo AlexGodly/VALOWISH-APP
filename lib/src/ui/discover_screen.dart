@@ -22,6 +22,7 @@ import 'cosmetics.dart';
 import 'command_center.dart';
 import 'esports_screen.dart';
 import 'shell_tabs.dart';
+import 'tab_host.dart';
 import 'patch_notes_screen.dart';
 import 'skin_page.dart';
 import 'strat_roulette.dart';
@@ -85,7 +86,10 @@ void _push(BuildContext context, Widget page) => Navigator.of(context).push(Mate
 
 /// The Discover tab.
 class DiscoverScreen extends StatefulWidget {
-  const DiscoverScreen({super.key});
+  const DiscoverScreen({super.key, this.only});
+
+  /// 34.0: just this tab, shown on another page.
+  final String? only;
   @override
   State<DiscoverScreen> createState() => _DiscoverScreenState();
 }
@@ -94,7 +98,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   final _q = TextEditingController();
   String q = '';
   /// home · overview · esports · cups · playbook · roulette · glossary · patch
-  String tab = TabLayout.start('Discover', 'home');
+  late String tab = widget.only ?? TabLayout.start('Discover', 'home');
 
   static const _tabs = [
     ('home', 'Discover', Icons.explore_outlined),
@@ -143,12 +147,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final bottom = ShellTabs.bottom(context);
     // 16.0: Minigames hide while they're off (Settings › Minigames).
     final mg = minigamesOn();
-    final tabs = TabLayout.arrange(context, 'Discover', [for (final t in _tabs) if (mg || t.$1 != 'games') t], (t) => TabInfo(t.$1, t.$2, t.$3));
+    final tabs = TabLayout.arrange(context, 'Discover', [for (final t in _tabs) if (mg || t.$1 != 'games') t], (t) => TabInfo(t.$1, t.$2, t.$3), make: (t) => (t.id, t.label, t.icon));
+    if (tab.contains(':') && !tabs.any((t) => t.$1 == tab)) tab = tabs.first.$1;
     if (!mg && tab == 'games') tab = 'home';
-    ShellTabs.publish('Discover', !bottom ? const [] : [
+    if (widget.only == null) ShellTabs.publish('Discover', !bottom ? const [] : [
       TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$2, t.$3)], tab, (id) => setState(() => tab = id)),
     ]);
     final Widget body = switch (tab) {
+      _ when tab.contains(':') => TabHost(tab),
       'overview' => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 140), children: const [
           ScreenTitle('Overview', eyebrow: 'your collection at a glance'),
           CommandCenter(),
@@ -168,7 +174,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       'patch' => const PatchNotesPage(embedded: true),
       _ => _home(context),
     };
-    if (bottom) return body;
+    if (bottom || widget.only != null) return body;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
         height: 44,

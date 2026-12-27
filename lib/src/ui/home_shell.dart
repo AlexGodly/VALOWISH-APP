@@ -46,6 +46,7 @@ import 'store_tabs.dart';
 import 'theme.dart';
 import 'look.dart' show Look;
 import 'tab_editor.dart' show openTabEditor;
+import 'tab_host.dart' show CustomTabPage;
 import 'tool_pages.dart';
 import '../data/tab_layout.dart';
 import '../riot/riot_link_setup.dart' show riotLinkCheck;
@@ -76,7 +77,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final insta = Instalocker.active;
     // The Instalocker watches on every tab; open-game and notification only off the Live tab.
     // The website only asks your phone about a match while Live is open.
-    final want = !kIsWeb && _fg && riotLive(s) && p.on('live.autoDetect') && (insta || (index != 1 && (p.on('live.openGame') || p.on('live.notify'))));
+    final want = !kIsWeb && _fg && !TabLayout.off('live') && riotLive(s) && p.on('live.autoDetect') && (insta || (index != 1 && (p.on('live.openGame') || p.on('live.notify'))));
     if (!want) {
       _watch?.stop();
       return;
@@ -189,38 +190,105 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     (VGlyph.profile, 'Profile'),
     (VGlyph.social, 'Social'),
   ];
-  static final List<_MainTab> _main = [
+  static final List<_MainTab> _fixed = [
     for (final (i, t) in _tabs.indexed) _MainTab(i, t.$2, _mainIcons[i], glyph: t.$1),
     // 19.1: Minigames has its own tab at the end while Minigames are on.
     const _MainTab(8, 'Minigames', Icons.videogame_asset_outlined, glyph: VGlyph.minigames),
     // 33.0: these can be in the dock too.
     for (final (i, t) in kToolPages.indexed) _MainTab(9 + i, t.$2, t.$3, tool: t.$1),
   ];
+  /// 34.0: and the main tabs you made.
+  static List<_MainTab> get _main => [..._fixed, for (final (i, c) in TabLayout.customs.indexed) _MainTab(_fixed.length + i, c.name, c.iconData, custom: c.page)];
   static const _mainIcons = [Icons.storefront, Icons.sensors, Icons.military_tech_outlined, Icons.inventory_2_outlined, Icons.explore_outlined, Icons.event_note_outlined, Icons.person_outline, Icons.people_alt_outlined];
 
   /// Your dock (or sidebar), in your order.
   List<_MainTab> _dock(BuildContext context) =>
-      TabLayout.arrange(context, 'main', [for (final t in _main) if (t.page != 8 || minigamesOn()) t], (t) => TabInfo(t.tool ?? t.name.toLowerCase().replaceAll(' ', ''), t.name, t.icon, extra: t.tool != null));
+      TabLayout.arrange(context, 'main', [for (final t in _main) if (t.page != 8 || minigamesOn()) t], (t) => TabInfo(t.id, t.name, t.icon, extra: t.tool != null));
 
   /// The first page to open.
   int _first() {
     final id = TabLayout.start('main', 'store');
-    final t = _main.where((t) => (t.tool ?? t.name.toLowerCase().replaceAll(' ', '')) == id).firstOrNull;
+    final t = _main.where((t) => t.id == id).firstOrNull;
     return t == null || (t.page == 8 && !minigamesOn()) ? 0 : t.page;
   }
 
-  /// Added tabs are only built once you open them.
+  /// 34.0: a page is built when you open it, and the ones in your dock one by
+  /// one after the start, so opening VALOWISH never does everything at once.
   final Set<int> _opened = {};
-  List<Widget> get _pages => [
-        const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(),
-        const PlanScreen(), ProfileScreen(visible: index == 6), SocialScreen(visible: index == 7), minigamesOn() ? const MinigamesScreen(embedded: true) : const SizedBox.shrink(),
-        for (final (i, t) in kToolPages.indexed) _opened.contains(9 + i) ? ToolPage(t.$1) : const SizedBox.shrink(),
-      ];
+  Timer? _warm;
+  int _customs = TabLayout.customs.length;
+
+  bool _off(int page) => page < _main.length && TabLayout.off(_main[page].id);
+
+  void _warmNext() {
+    if (!mounted) return;
+    final shown = {for (final (id, on) in TabLayout.of('main')) if (on) id};
+    int? next;
+    for (final t in _main) {
+      if (_opened.contains(t.page) || t.page == index || (t.page == 8 && !minigamesOn())) continue;
+      // The Store loads your store and wallet, so it is there even when hidden.
+      if (t.page == 0 ? _off(0) : !shown.contains(t.id)) continue;
+      // Lighter devices only build what they open; full power builds everything.
+      if (potatoMode && t.page != 0) continue;
+      if (t.page > 8 && !fullPower) continue;
+      next = t.page;
+      break;
+    }
+    if (next == null) return;
+    setState(() => _opened.add(next!));
+    _warm = Timer(Duration(milliseconds: fullPower ? 120 : 450), _warmNext);
+  }
+
+  /// Keeps the open pages right after your tabs change.
+  void _tidy() {
+    final n = TabLayout.customs.length;
+    if (n != _customs) {
+      _customs = n;
+      _opened.removeWhere((x) => x >= _fixed.length);
+    }
+    if (index >= _main.length) index = _first();
+    _opened.removeWhere((x) => x != index && _off(x));
+  }
+
+  void _layoutChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _tidy();
+        // The open tab was hidden: go to the first one.
+        final shown = {for (final (id, on) in TabLayout.of('main')) if (on) id};
+        if (!shown.contains(_main[index].id)) index = _first();
+      });
+      _syncWatch();
+      ChatWatch.instance.settingsChanged();
+      _warm?.cancel();
+      _warm = Timer(const Duration(milliseconds: 600), _warmNext);
+    });
+  }
+
+  Widget _page(int i) {
+    if (i != index && !_opened.contains(i)) return const SizedBox.shrink();
+    return switch (i) {
+      0 => const StoreTabs(),
+      1 => LiveScreen(visible: index == 1),
+      2 => const BattlePassScreen(),
+      3 => const CollectionScreen(),
+      4 => const DiscoverScreen(),
+      5 => const PlanScreen(),
+      6 => ProfileScreen(visible: index == 6),
+      7 => SocialScreen(visible: index == 7),
+      8 => minigamesOn() ? const MinigamesScreen(embedded: true) : const SizedBox.shrink(),
+      _ => i < _fixed.length ? ToolPage(_fixed[i].tool!) : CustomTabPage(_main[i].custom!, key: ValueKey(_main[i].custom)),
+    };
+  }
+
+  List<Widget> get _pages => [for (var i = 0; i < _main.length; i++) _page(i)];
 
   void _prefsChanged() {
     if (!mounted) return;
     setState(() {
       if (index == 8 && !minigamesOn()) index = _first();
+      _tidy();
     });
   }
 
@@ -233,7 +301,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (i == 8 && !minigamesOn()) return;
     setState(() {
       index = i;
-      if (i > 8) _opened.add(i);
+      _opened.add(i);
+      // 34.0: a tab that is off leaves nothing behind.
+      _opened.removeWhere((x) => x != i && _off(x));
       dockHidden = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
@@ -245,6 +315,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _usage?.cancel();
+    _warm?.cancel();
+    TabLayout.version.removeListener(_layoutChanged);
     WidgetsBinding.instance.removeObserver(this);
     StorePrefs.instance.removeListener(_syncWatch);
     _watch?.stop();
@@ -258,6 +330,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    TabLayout.version.addListener(_layoutChanged);
+    _warm = Timer(Duration(milliseconds: fullPower ? 200 : 1200), _warmNext);
     StorePrefs.instance.addListener(_syncWatch);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
     // 31.0: a website link with ?play=<game> (spike, range, daily…) opens that minigame.
@@ -272,13 +346,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
     }
     index = _first();
-    if (index > 8) _opened.add(index);
     // 33.0: ?open=<tab> opens any tab, for a browser tab of its own.
     final open = kIsWeb ? Uri.base.queryParameters['open'] : null;
-    final to = open == null ? null : _main.where((t) => t.tool == open || t.name.toLowerCase().replaceAll(' ', '') == open).firstOrNull;
+    final to = open == null ? null : _main.where((t) => t.id == open).firstOrNull;
     if (to != null) {
       index = to.page;
-      if (index > 8) _opened.add(index);
     }
     // A new theme draws the app again: back to where you picked it.
     if (Look.backToSettings) {
@@ -294,9 +366,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardCollection(fixedKind: cards == 'all' ? null : cards)));
       });
     }
+    _opened.add(index);
     shellGo.addListener(_shellGo);
     _usage = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (!mounted || !_fg || !minigamesOn()) return;
+      if (!mounted || !_fg || !minigamesOn() || TabLayout.off('minigames')) return;
       // 17.0: played matches are claimed by themselves.
       autoClaimMatches(context, AppScope.of(context));
       try {
@@ -307,7 +380,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     StorePrefs.instance.addListener(_prefsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) StreakAlerts.instance.attach(AppScope.of(context).data);
-      if (minigamesOn()) CardEconomy.instance.load();
+      if (minigamesOn() && !TabLayout.off('minigames')) CardEconomy.instance.load();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     // 13.0: a World Cup link (…/app/?cup=…) opens it.
@@ -510,7 +583,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         offset: dockHidden ? const Offset(0, 1.4) : Offset.zero,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // The page's own tabs (and sub-tabs) as icon rows above the dock.
-          ShellTabRows(page: _main[index].name),
+          ShellTabRows(page: _main[index].custom ?? _main[index].name),
           _Dock(index: index, onTap: _go, tabs: _dock(context)),
         ]),
       ),
@@ -520,12 +593,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
 /// One place the dock can go to.
 class _MainTab {
-  const _MainTab(this.page, this.name, this.icon, {this.glyph, this.tool});
+  const _MainTab(this.page, this.name, this.icon, {this.glyph, this.tool, this.custom});
   final int page;
   final String name;
   final IconData icon;
   final VGlyph? glyph;
-  final String? tool;
+  final String? tool, custom;
+  String get id => custom ?? tool ?? name.toLowerCase().replaceAll(' ', '');
 }
 
 /// Floating, icon-only dock. The active tab sits on a cut-corner red block.

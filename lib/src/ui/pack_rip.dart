@@ -15,7 +15,7 @@ import '../data/catalog.dart' show Item;
 import '../data/monthly_packs.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
-import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols;
+import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols, DrawnCard;
 import 'net_image.dart';
 import 'pack_sfx.dart';
 import 'reveal_card.dart' show RevealSfx;
@@ -306,7 +306,7 @@ class PackCardFace extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: tall && art.isNotEmpty
           ? Stack(fit: StackFit.expand, children: [
-              webImage(art, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              webImage(art, fit: BoxFit.cover, errorBuilder: (_, __, ___) => item.kind.startsWith('tcg:') ? DrawnCard(item) : const SizedBox.shrink()),
               if (item.kind == 'playercards') Positioned(left: 0, right: 0, bottom: 0, child: _nameBar(col)),
             ])
           : Column(children: [
