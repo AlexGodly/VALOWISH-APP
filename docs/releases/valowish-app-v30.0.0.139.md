@@ -6,6 +6,7 @@
 
 ## Player market
 - Quick filters above other players' cards: **Not owned** (only cards you don't have yet), Cheapest, Priciest and Newest, one tap each.
+- Economy has sub-tabs: Rarest in the community, Biggest risers today, Biggest fallers today and Most collected, each as a full grid.
 
 ## Agents, Maps, Skins, Weapons and Ranks minigames
 - Every question game has a new look:
