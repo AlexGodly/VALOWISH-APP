@@ -499,7 +499,7 @@ class DailyFiveTile extends StatelessWidget {
                           decoration: ShapeDecoration(
                             color: done ? (k < score ? VColors.green : VColors.panel2) : Color.alphaBlend(c.withValues(alpha: 0.25 + k * 0.08), VColors.panel2),
                             shape: cutShape(cut: 5, side: BorderSide(color: done ? (k < score ? VColors.green : VColors.line) : c.withValues(alpha: 0.8))),
-                            shadows: const [BoxShadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 2))],
+                            shadows: const [BoxShadow(color: VShadow(0x8A000000), blurRadius: 6, offset: Offset(0, 2))],
                           ),
                           child: done
                               ? Icon(k < score ? Icons.check : Icons.close, size: 16, color: k < score ? VColors.black : VColors.muted)

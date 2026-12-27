@@ -544,7 +544,7 @@ class _Dock extends StatelessWidget {
           decoration: ShapeDecoration(
             shape: cutShape(cut: 14, side: const BorderSide(color: VColors.lineHi)),
             color: const VColor(0xF20D1218),
-            shadows: const [BoxShadow(color: Color(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
+            shadows: const [BoxShadow(color: VShadow(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
           ),
           child: SizedBox(
             height: 64,

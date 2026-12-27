@@ -104,7 +104,7 @@ class _CardViewState extends State<CardView> with TickerProviderStateMixin {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(w * 0.09),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10, offset: const Offset(0, 5)),
+                      BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.5), blurRadius: 10, offset: const Offset(0, 5)),
                       if (widget.selected) BoxShadow(color: VColors.gold.withValues(alpha: 0.7), blurRadius: 14),
                     ],
                   ),
@@ -242,7 +242,7 @@ class _CardFront extends StatelessWidget {
 /// 28.1: a total in a glowing pill (blackjack scores, hand names).
 Widget scorePill(String t, Color c) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20), border: Border.all(color: c.withValues(alpha: 0.8)), boxShadow: [BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 10)]),
+      decoration: BoxDecoration(color: VShadow(0x8A000000), borderRadius: BorderRadius.circular(20), border: Border.all(color: c.withValues(alpha: 0.8)), boxShadow: [BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 10)]),
       child: Text(t, style: VText.d(16, weight: FontWeight.w900, color: VColors.white)),
     );
 
@@ -1484,7 +1484,7 @@ class _MineTile extends StatelessWidget {
                       : LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: enabled ? const [VColor(0xFF3A4352), VColor(0xFF1B2029)] : const [VColor(0xFF2A303B), VColor(0xFF171B22)]),
                   border: Border.all(color: front ? (bomb ? const VColor(0xFFFF8A8A) : const VColor(0xFF6FFFB0)) : VColors.white.withValues(alpha: 0.12), width: front ? 1.5 : 1),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 4, offset: const Offset(0, 3)),
+                    BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.5), blurRadius: 4, offset: const Offset(0, 3)),
                     if (front && !bomb) BoxShadow(color: const VColor(0xFF2FD18B).withValues(alpha: 0.45), blurRadius: 12),
                   ],
                 ),

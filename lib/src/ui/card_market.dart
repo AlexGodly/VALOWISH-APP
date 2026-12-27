@@ -1062,7 +1062,7 @@ class _CardPickerState extends State<_CardPicker> {
                                   child: IgnorePointer(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(color: VColors.green, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)]),
+                                      decoration: BoxDecoration(color: VColors.green, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: VShadow(0x8A000000), blurRadius: 6)]),
                                       child: Text('$n', style: VText.b(12, weight: FontWeight.w900, color: VColors.black)),
                                     ),
                                   ),

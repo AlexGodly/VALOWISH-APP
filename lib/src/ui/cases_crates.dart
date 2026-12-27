@@ -52,7 +52,7 @@ class CaseArt extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(w * 0.07),
               gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(_c(main), VColors.white, 0.25)!, _c(main), _c(dark)]),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 18, offset: const Offset(0, 10)), BoxShadow(color: _c(main).withValues(alpha: 0.35), blurRadius: 30)],
+              boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.55), blurRadius: 18, offset: const Offset(0, 10)), BoxShadow(color: _c(main).withValues(alpha: 0.35), blurRadius: 30)],
             ),
             clipBehavior: Clip.antiAlias,
             child: Stack(children: [
@@ -141,7 +141,7 @@ class CrateArt extends StatelessWidget {
               color: body,
               gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(body, VColors.white, 0.08)!, body, Color.lerp(body, VColors.black, 0.35)!]),
               border: Border.all(color: VColors.black, width: 2),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.6), blurRadius: 20, offset: const Offset(0, 10))],
+              boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.6), blurRadius: 20, offset: const Offset(0, 10))],
             ),
             child: Stack(children: [
               for (var k = 1; k < 4; k++) Positioned(left: 0, right: 0, top: h * k / 4, height: 1.5, child: const ColoredBox(color: VColors.black38)),
@@ -864,7 +864,7 @@ class _CrateItemState extends State<_CrateItem> with SingleTickerProviderStateMi
                     color: const VColor(0xFF2B2620),
                     border: Border.all(color: Color.lerp(const VColor(0xFF8A7350), col, build)!, width: 2),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10),
+                      BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.5), blurRadius: 10),
                       if (widget.open) BoxShadow(color: col.withValues(alpha: 0.7 * build), blurRadius: 8 + 22 * build, spreadRadius: 2 * build),
                     ],
                   ),
@@ -948,7 +948,7 @@ class JackpotArt extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(w * 0.08),
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFFFFE08A), VColor(0xFFB8860B), VColor(0xFF6B4A06)]),
-        boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.4), blurRadius: 26), BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 14, offset: const Offset(0, 8))],
+        boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.4), blurRadius: 26), BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.5), blurRadius: 14, offset: const Offset(0, 8))],
       ),
       padding: EdgeInsets.all(w * 0.05),
       child: Container(

@@ -94,7 +94,7 @@ class _Row extends StatelessWidget {
       decoration: ShapeDecoration(
         color: const VColor(0xF0101720),
         shape: cutShape(cut: 8, side: BorderSide(color: sub ? VColors.line : VColors.lineHi)),
-        shadows: const [BoxShadow(color: Color(0x99000000), blurRadius: 14, offset: Offset(0, 4))],
+        shadows: const [BoxShadow(color: VShadow(0x99000000), blurRadius: 14, offset: Offset(0, 4))],
       ),
       child: ListView(
         scrollDirection: Axis.horizontal,

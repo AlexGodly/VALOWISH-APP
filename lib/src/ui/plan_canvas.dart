@@ -177,7 +177,7 @@ class PlanCanvas extends StatelessWidget {
         shape: BoxShape.circle,
         color: a == null ? VColors.raised : agentColor(a),
         border: Border.all(color: sel ? VColors.white : c, width: sel ? 3 : 2),
-        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+        boxShadow: const [BoxShadow(color: VShadow(0x8A000000), blurRadius: 4)],
       ),
       clipBehavior: Clip.antiAlias,
       child: a == null ? const Icon(Icons.person, size: 16) : webImage(a.icon, fit: BoxFit.cover),

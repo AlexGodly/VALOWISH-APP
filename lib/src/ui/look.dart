@@ -115,3 +115,10 @@ class VColor extends Color {
   @override
   int get hashCode => Object.hash(a, r, g, b);
 }
+
+/// A drop shadow: soft on the light theme.
+class VShadow extends Color {
+  const VShadow(super.value);
+  @override
+  double get a => super.a * (Look.light ? 0.22 : 1);
+}

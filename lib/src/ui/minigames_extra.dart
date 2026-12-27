@@ -1087,7 +1087,7 @@ class _WeeklyCardsState extends State<WeeklyCards> {
                   decoration: ShapeDecoration(
                     color: VColors.panel2,
                     shape: cutShape(cut: 8, side: BorderSide(color: VColors.gold.withValues(alpha: winner != null ? 1 : 0.55), width: winner != null ? 2 : 1)),
-                    shadows: const [BoxShadow(color: Colors.black87, blurRadius: 10, offset: Offset(0, 4))],
+                    shadows: const [BoxShadow(color: VShadow(0xDD000000), blurRadius: 10, offset: Offset(0, 4))],
                   ),
                   child: Art(winner ?? faces[k], height: box.maxHeight * 0.7),
                 ),

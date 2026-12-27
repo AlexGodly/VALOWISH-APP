@@ -115,7 +115,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
               height: h * 0.62,
               child: _tallArt(best)
                   ? Center(child: Transform.rotate(angle: -0.06, child: Container(
-                      decoration: BoxDecoration(boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 18)]),
+                      decoration: BoxDecoration(boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.5), blurRadius: 18)]),
                       child: webImage(art, height: h * 0.58, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                     )))
                   : Transform.rotate(angle: -0.32, child: webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
@@ -265,7 +265,7 @@ class PackCardBack extends StatelessWidget {
         borderRadius: BorderRadius.circular(width * 0.06),
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF2A0E16), VColor(0xFF12161D), VColor(0xFF3A0F1A)]),
         border: Border.all(color: VColors.red, width: width * 0.025),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 6))],
+        boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 6))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
@@ -301,7 +301,7 @@ class PackCardFace extends StatelessWidget {
         borderRadius: BorderRadius.circular(width * 0.06),
         border: Border.all(color: col, width: width * 0.025),
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.alphaBlend(col.withValues(alpha: 0.35), VColors.panel), VColors.panel2]),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 6))],
+        boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.45), blurRadius: 14, offset: const Offset(0, 6))],
       ),
       clipBehavior: Clip.antiAlias,
       child: tall && art.isNotEmpty
@@ -794,7 +794,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                           if (p.kind == 'crate')
                             for (final n in const [1, 10])
                               FilledButton(
-                                style: FilledButton.styleFrom(backgroundColor: n == 10 ? VColors.red : const VColor(0xFF2A2F37), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)),
+                                style: FilledButton.styleFrom(backgroundColor: n == 10 ? VColors.red : const VColor(0xFF2A2F37), foregroundColor: n == 10 ? Colors.white : VColors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)),
                                 onPressed: () {
                                   PackSfx.instance.play('click-confirm', 0.5);
                                   setState(() => qty = n);

@@ -150,7 +150,7 @@ class _GameTile extends StatelessWidget {
               Container(
                 width: 52,
                 height: 52,
-                decoration: ShapeDecoration(shape: cutShape(cut: 9), gradient: LinearGradient(colors: [g.tint, Color.lerp(g.tint, Colors.black, 0.5)!]), shadows: [BoxShadow(color: g.tint.withValues(alpha: 0.5), blurRadius: 16)]),
+                decoration: ShapeDecoration(shape: cutShape(cut: 9), gradient: LinearGradient(colors: [g.tint, Color.lerp(g.tint, VShadow(0xFF000000), 0.5)!]), shadows: [BoxShadow(color: g.tint.withValues(alpha: 0.5), blurRadius: 16)]),
                 child: Icon(g.icon, color: VColors.white, size: 28),
               ),
               const Spacer(),
@@ -220,7 +220,7 @@ class CasinoChip extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 6, offset: const Offset(0, 3)),
+            BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.55), blurRadius: 6, offset: const Offset(0, 3)),
             if (selected) BoxShadow(color: color.withValues(alpha: 0.7), blurRadius: 14),
           ],
         ),
@@ -866,7 +866,7 @@ class _ChestState extends State<_Chest> with TickerProviderStateMixin {
                   gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0xFF8A5426), VColor(0xFF4A2A0E)]),
                   border: Border.all(color: const VColor(0xFF2A1806), width: 2),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.6), blurRadius: 10, offset: const Offset(0, 6)),
+                    BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.6), blurRadius: 10, offset: const Offset(0, 6)),
                     if (widget.mine && good) BoxShadow(color: const VColor(0xFFFFC94D).withValues(alpha: 0.6), blurRadius: 24),
                   ],
                 ),

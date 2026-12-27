@@ -562,7 +562,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
                     child: Container(
                       width: size * 0.95 * shadow,
                       height: 18 * shadow,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(100), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55 * shadow), blurRadius: 14, spreadRadius: 1)]),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(100), boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.55 * shadow), blurRadius: 14, spreadRadius: 1)]),
                     ),
                   ),
                 ),
@@ -782,7 +782,7 @@ class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderSt
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: RadialGradient(center: Alignment(-0.4, -0.4), colors: [VColors.white, VColor(0xFFCFD5DC), VColor(0xFF7A828C)]),
-                          boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(1, 2))],
+                          boxShadow: [BoxShadow(color: VShadow(0x8A000000), blurRadius: 4, offset: Offset(1, 2))],
                         ),
                       ),
                     ),

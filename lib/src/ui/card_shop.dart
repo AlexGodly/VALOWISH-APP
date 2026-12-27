@@ -329,14 +329,14 @@ class _CollectCardState extends State<CollectCard> {
             top: 0,
             child: Container(
               padding: const EdgeInsets.fromLTRB(8, 6, 6, 10),
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0xCC000000), VColor(0x00000000)])),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xCC000000), Color(0x00000000)])),
               child: Row(children: [
-                Expanded(child: Text(cardRarity(item).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: locked ? VColors.muted : c))),
+                Expanded(child: Text(cardRarity(item).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: locked ? const Color(0xFF9AA5AF) : c))),
                 if (count > 1)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-                    child: Text('×$count', style: VText.b(10, weight: FontWeight.w900, color: VColors.black)),
+                    child: Text('×$count', style: VText.b(10, weight: FontWeight.w900, color: Colors.black)),
                   ),
                 if (tag != null) tag!,
               ]),
@@ -348,9 +348,9 @@ class _CollectCardState extends State<CollectCard> {
             bottom: 0,
             child: Container(
               padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0x00000000), VColor(0xE6000000)])),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xE6000000)])),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.b(11, weight: FontWeight.w800, color: locked ? VColors.muted : VColors.white)),
+                Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.b(11, weight: FontWeight.w800, color: locked ? const Color(0xFF9AA5AF) : Colors.white)),
                 if (footer != null) footer!,
               ]),
             ),
@@ -2002,7 +2002,8 @@ class _CardCollectionState extends State<CardCollection> {
         // 32.0: the same cards as one long list, in pages, or as a book.
         SegmentedButton<String>(
           showSelectedIcon: false,
-          style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact, selectedBackgroundColor: VColors.gold.withValues(alpha: 0.24), selectedForegroundColor: VColors.gold),
+          style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact, selectedBackgroundColor: VColors.gold.withValues(alpha: 0.24), selectedForegroundColor: VColors.gold)
+              .copyWith(iconColor: WidgetStateProperty.resolveWith((x) => x.contains(WidgetState.selected) ? VColors.gold : VColors.muted)),
           segments: const [
             ButtonSegment(value: 'scroll', icon: Icon(Icons.grid_view, size: 16), label: Text('SCROLL')),
             ButtonSegment(value: 'pages', icon: Icon(Icons.auto_awesome_mosaic_outlined, size: 16), label: Text('PAGES')),
@@ -2020,10 +2021,10 @@ class _CardCollectionState extends State<CardCollection> {
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact),
               segments: const [
-                ButtonSegment(value: 'all', label: Text('ALL')),
-                ButtonSegment(value: 'collected', label: Text('OWNED')),
-                ButtonSegment(value: 'missing', label: Text('MISSING')),
-                ButtonSegment(value: 'duplicates', label: Text('DUPES')),
+                ButtonSegment(value: 'all', label: FittedBox(fit: BoxFit.scaleDown, child: Text('ALL', maxLines: 1, softWrap: false))),
+                ButtonSegment(value: 'collected', label: FittedBox(fit: BoxFit.scaleDown, child: Text('OWNED', maxLines: 1, softWrap: false))),
+                ButtonSegment(value: 'missing', label: FittedBox(fit: BoxFit.scaleDown, child: Text('MISSING', maxLines: 1, softWrap: false))),
+                ButtonSegment(value: 'duplicates', label: FittedBox(fit: BoxFit.scaleDown, child: Text('DUPES', maxLines: 1, softWrap: false))),
               ],
               selected: {show},
               onSelectionChanged: (v) => setState(() => show = v.first),
@@ -2031,7 +2032,7 @@ class _CardCollectionState extends State<CardCollection> {
           ),
           const SizedBox(width: 8),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: _filterCount > 0 ? VColors.red : VColors.raised, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
+            style: FilledButton.styleFrom(backgroundColor: _filterCount > 0 ? VColors.red : VColors.raised, foregroundColor: _filterCount > 0 ? Colors.white : VColors.text, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
             onPressed: () => _openFilters(context, weapons, game),
             icon: const Icon(Icons.tune, size: 18),
             label: Text(_filterCount > 0 ? 'FILTERS · $_filterCount' : 'FILTERS'),
