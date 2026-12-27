@@ -3,7 +3,7 @@ description: VALOWISH by Alex Godly — VALORANT cosmetics wishlist, daily store
 publish_to: none
 
 # MAJOR.FEATURE.FIX+BUILD. The full label (with the website version) lives in lib/src/config.dart.
-version: 29.0.0+128
+version: 30.0.0+129
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -59,6 +59,8 @@ flutter:
     - assets/branding/valowish-tray.png
     - assets/sounds/
     - assets/sounds/packs/
+    - assets/sounds/valorant/
+    - assets/images/valorant/
     - assets/data/
   fonts:
     - family: Barlow Condensed

@@ -387,6 +387,8 @@ class _MarketEconomyState extends State<MarketEconomy> {
   Map<String, dynamic>? eco;
   Map<String, int> market = const {};
   bool failed = false;
+  /// 30.0: one list at a time, picked with sub-tabs.
+  String sub = 'rarest';
 
   @override
   void initState() {
@@ -470,34 +472,58 @@ class _MarketEconomyState extends State<MarketEconomy> {
           }),
           const SizedBox(height: 8),
           const Muted('Card values move every day: a slow drift for every card, pushed up by sales this week and down by lots of copies listed. Store prices, selling and vault prices all follow them.', size: 11),
-          _header('RAREST IN THE COMMUNITY', 'Owned by the fewest collectors', Icons.diamond, VColors.gold),
-          if (rarest.isEmpty)
-            const Muted('Nobody has collected a card yet.')
-          else
-            GridView.count(
-              crossAxisCount: gridCols(context, 160, min: 2),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 0.58,
-              children: [
-                for (final r in rarest.where((x) => cardItem(s.catalog, '${x['card']}').known))
-                  card('${r['card']}', line: (r['owners'] as num) == 1 ? 'ONLY 1 COLLECTOR · ${r['copies']} COP${(r['copies'] as num) == 1 ? 'Y' : 'IES'}' : '${r['owners']} COLLECTORS · ${r['copies']} COPIES'),
-              ],
-            ),
-          if (risers.isNotEmpty) ...[
-            _header('BIGGEST RISERS TODAY', 'Values that went up the most since yesterday', Icons.trending_up, VColors.green),
-            _row([for (final m in risers) card(m.$1, line: 'UP ${(m.$2 * 100).toStringAsFixed(1)}% TODAY')], h: 270),
-          ],
-          if (fallers.isNotEmpty) ...[
-            _header('BIGGEST FALLERS TODAY', 'Values that dropped the most since yesterday', Icons.trending_down, VColors.red),
-            _row([for (final m in fallers) card(m.$1, line: 'DOWN ${(m.$2.abs() * 100).toStringAsFixed(1)}% TODAY')], h: 270),
-          ],
-          if (common.isNotEmpty) ...[
-            _header('MOST COLLECTED', 'The cards almost everyone has', Icons.groups, _blue),
-            _row([for (final c in common.where((x) => cardItem(s.catalog, '${x['card']}').known)) card('${c['card']}', line: '${c['owners']} COLLECTORS · ${c['copies']} COPIES')], h: 270),
-          ],
+          const SizedBox(height: 14),
+          // 30.0: sub-tabs for the four lists.
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final t in [
+                ('rarest', 'RAREST IN THE COMMUNITY', Icons.diamond, VColors.gold),
+                ('risers', 'BIGGEST RISERS TODAY', Icons.trending_up, VColors.green),
+                ('fallers', 'BIGGEST FALLERS TODAY', Icons.trending_down, VColors.red),
+                ('common', 'MOST COLLECTED', Icons.groups, _blue),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    avatar: Icon(t.$3, size: 16, color: sub == t.$1 ? Colors.black : t.$4),
+                    label: Text(t.$2),
+                    selected: sub == t.$1,
+                    showCheckmark: false,
+                    selectedColor: t.$4,
+                    side: BorderSide(color: sub == t.$1 ? t.$4 : VColors.line),
+                    labelStyle: VText.b(12, weight: FontWeight.w900, color: sub == t.$1 ? Colors.black : VColors.text),
+                    onSelected: (_) => setState(() => sub = t.$1),
+                  ),
+                ),
+            ]),
+          ),
+          Builder(builder: (context) {
+            final (title, note, icon, color, cards, empty) = switch (sub) {
+              'risers' => ('BIGGEST RISERS TODAY', 'Values that went up the most since yesterday', Icons.trending_up, VColors.green, [for (final m in risers) card(m.$1, line: 'UP ${(m.$2 * 100).toStringAsFixed(1)}% TODAY')], 'No card went up today yet.'),
+              'fallers' => ('BIGGEST FALLERS TODAY', 'Values that dropped the most since yesterday', Icons.trending_down, VColors.red, [for (final m in fallers) card(m.$1, line: 'DOWN ${(m.$2.abs() * 100).toStringAsFixed(1)}% TODAY')], 'No card went down today yet.'),
+              'common' => ('MOST COLLECTED', 'The cards almost everyone has', Icons.groups, _blue, [for (final c in common.where((x) => cardItem(s.catalog, '${x['card']}').known)) card('${c['card']}', line: '${c['owners']} COLLECTORS · ${c['copies']} COPIES')], 'Nobody has collected a card yet.'),
+              _ => ('RAREST IN THE COMMUNITY', 'Owned by the fewest collectors', Icons.diamond, VColors.gold, [
+                  for (final r in rarest.where((x) => cardItem(s.catalog, '${x['card']}').known))
+                    card('${r['card']}', line: (r['owners'] as num) == 1 ? 'ONLY 1 COLLECTOR · ${r['copies']} COP${(r['copies'] as num) == 1 ? 'Y' : 'IES'}' : '${r['owners']} COLLECTORS · ${r['copies']} COPIES'),
+                ], 'Nobody has collected a card yet.'),
+            };
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _header(title, note, icon, color),
+              if (cards.isEmpty)
+                Muted(empty)
+              else
+                GridView.count(
+                  crossAxisCount: gridCols(context, 160, min: 2),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 0.58,
+                  children: cards,
+                ),
+            ]);
+          }),
           const SizedBox(height: 10),
         ]);
       });

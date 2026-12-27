@@ -155,11 +155,6 @@ class MiniHero extends StatelessWidget {
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         _Pill(
-          onTap: onCoins,
-          color: VColors.gold,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [const WishCoin(size: 18), const SizedBox(width: 6), CoinAmount(st.coins, size: 15)]),
-        ),
-        _Pill(
           color: VColors.red,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.local_fire_department, size: 17, color: VColors.red),
@@ -228,17 +223,16 @@ class MiniHero extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.child, required this.color, this.onTap});
+  const _Pill({required this.child, required this.color});
   final Widget child;
   final Color color;
-  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.black.withValues(alpha: 0.35),
         shape: StadiumBorder(side: BorderSide(color: color.withValues(alpha: 0.6))),
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: onTap,
+          onTap: null,
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), child: child),
         ),
       );
@@ -346,6 +340,118 @@ class _RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RingPainter o) => o.v != v || o.c != c;
 }
+
+// ---------------------------------------------------------------- WishCoin balance
+
+/// 30.0: the WishCoin balance, big and clear, in its own section of the hub.
+/// Big balances shrink to fit instead of being cut off.
+class WalletCard extends StatelessWidget {
+  const WalletCard({super.key, required this.st, required this.onHistory, required this.onShop, required this.onEarn});
+  final MiniStats st;
+  final VoidCallback onHistory, onShop, onEarn;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    var today = 0, spentToday = 0;
+    for (final x in st.coinLog) {
+      final at = DateTime.tryParse('${x['at']}')?.toLocal();
+      if (at == null || at.year != now.year || at.month != now.month || at.day != now.day) continue;
+      final n = (x['n'] as num?)?.toInt() ?? 0;
+      n >= 0 ? today += n : spentToday -= n;
+    }
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    Widget btn(IconData i, String t, VoidCallback f, {bool primary = false}) => Expanded(
+          child: Material(
+            color: primary ? VColors.gold : Colors.black.withValues(alpha: 0.35),
+            shape: cutShape(cut: 8, side: BorderSide(color: VColors.gold.withValues(alpha: primary ? 1 : 0.55))),
+            child: InkWell(
+              onTap: () {
+                sfxPlay('reveal_tap', volume: 0.45);
+                f();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(i, size: 17, color: primary ? Colors.black : VColors.gold),
+                  const SizedBox(width: 6),
+                  Text(t, style: VText.d(14, weight: FontWeight.w900, color: primary ? Colors.black : Colors.white)),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Material(
+      color: Colors.transparent,
+      shape: cutShape(cut: 16, side: BorderSide(color: VColors.gold.withValues(alpha: 0.85), width: 1.5)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onHistory,
+        child: Sheen(
+          color: const Color(0xFFFFE6A3),
+          strength: 0.14,
+          child: Container(
+            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3D2E0D), Color(0xFF1B1609), Color(0xFF2E2310)])),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Text('WISHCOIN BALANCE', style: VText.m(10, color: VColors.gold)),
+                const Spacer(),
+                Text('HISTORY', style: VText.m(9, color: const Color(0xFFD9C79A))),
+                const Icon(Icons.chevron_right, size: 16, color: Color(0xFFD9C79A)),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                // One big coin, glowing.
+                Container(
+                  decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.45), blurRadius: 22)]),
+                  child: WishCoin(size: wide ? 60 : 50),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: st.coins.toDouble()),
+                      duration: Duration(milliseconds: liteEffects ? 0 : 900),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, v, _) => Text(
+                        fmt(v.round()),
+                        maxLines: 1,
+                        style: VText.d(wide ? 60 : 50, weight: FontWeight.w900, color: const Color(0xFFFFD873)).copyWith(shadows: [Shadow(color: VColors.gold.withValues(alpha: 0.5), blurRadius: 18)]),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              Wrap(spacing: 14, runSpacing: 4, children: [
+                _walletStat(Icons.arrow_upward, '+${fmt(today)}', 'today', VColors.green),
+                if (spentToday > 0) _walletStat(Icons.arrow_downward, '−${fmt(spentToday)}', 'spent today', VColors.red),
+                _walletStat(Icons.savings_outlined, fmt(st.earned), 'earned all time', const Color(0xFFD9C79A)),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                btn(Icons.storefront, 'SHOP', onShop, primary: true),
+                const SizedBox(width: 8),
+                btn(Icons.savings_outlined, 'EARN MORE', onEarn),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _walletStat(IconData i, String v, String k, Color c) => Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(i, size: 14, color: c),
+      const SizedBox(width: 3),
+      Text(v, style: VText.b(13, weight: FontWeight.w900, color: c)),
+      const SizedBox(width: 4),
+      Text(k, style: VText.b(12, color: const Color(0xFFBFAE84))),
+    ]);
 
 // ---------------------------------------------------------------- Daily Five tile
 

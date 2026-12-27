@@ -1379,6 +1379,9 @@ class _MarketTabState extends State<MarketTab> {
         ],
       );
 
+  /// 30.0: quick filter: only cards you don't have yet.
+  bool notOwned = false;
+
   int get _filterCount => kinds.length + (price.start > 0 || price.end < 1000000 ? 1 : 0);
 
   Future<void> _filters(CardBook book) async {
@@ -1472,6 +1475,41 @@ class _MarketTabState extends State<MarketTab> {
           ),
           _sizeMenu(),
         ]),
+        // 30.0: quick filters.
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            FilterChip(
+              avatar: Icon(Icons.new_releases_outlined, size: 16, color: notOwned ? Colors.black : VColors.green),
+              label: const Text('NOT OWNED'),
+              selected: notOwned,
+              showCheckmark: false,
+              selectedColor: VColors.green,
+              labelStyle: VText.b(12, weight: FontWeight.w900, color: notOwned ? Colors.black : VColors.text),
+              side: BorderSide(color: notOwned ? VColors.green : VColors.line),
+              onSelected: (v) => setState(() => notOwned = v),
+            ),
+            const SizedBox(width: 6),
+            for (final q in const [('cheap', 'CHEAPEST', Icons.south), ('expensive', 'PRICIEST', Icons.north), ('new', 'NEWEST', Icons.schedule)])
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  avatar: Icon(q.$3, size: 15, color: sort == q.$1 ? Colors.black : VColors.muted),
+                  label: Text(q.$2),
+                  selected: sort == q.$1,
+                  showCheckmark: false,
+                  selectedColor: VColors.gold,
+                  labelStyle: VText.b(12, weight: FontWeight.w900, color: sort == q.$1 ? Colors.black : VColors.text),
+                  onSelected: (_) {
+                    setState(() => sort = q.$1);
+                    page = 0;
+                    _search();
+                  },
+                ),
+              ),
+          ]),
+        ),
         if (_filterCount > 0 || sort != 'new') ...[
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
@@ -1505,8 +1543,10 @@ class _MarketTabState extends State<MarketTab> {
           const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
         else if (r.isEmpty)
           Muted(ctl.text.trim().isEmpty && _filterCount == 0 ? 'Nobody else is selling right now.' : 'No one is selling that right now.')
+        else if (notOwned && r.every((l) => book.has('${l['card']}')))
+          Muted('You already have every card on this page. Try the next page or another filter.')
         else
-          _grid(context, [for (final l in r) listingCard(context, s, l, _changed)], card: _card),
+          _grid(context, [for (final l in r) if (!notOwned || !book.has('${l['card']}')) listingCard(context, s, l, _changed)], card: _card),
       ];
 
   List<Widget> _mineView(BuildContext context, AppScope s) {
