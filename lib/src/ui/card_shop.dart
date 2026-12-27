@@ -1437,14 +1437,19 @@ class _PackBodyState extends State<_PackBody> {
 // ---------------------------------------------------------------- collection tracker
 
 class CardCollection extends StatefulWidget {
-  const CardCollection({super.key, this.embedded = false});
+  const CardCollection({super.key, this.embedded = false, this.fixedKind});
   final bool embedded;
+
+  /// 27.5: one card game's page ('val' = all VALORANT, a VALORANT kind, or
+  /// 'tcg:<game>'), with its own progress, filters and sorts.
+  final String? fixedKind;
   @override
   State<CardCollection> createState() => _CardCollectionState();
 }
 
 class _CardCollectionState extends State<CardCollection> {
-  String kind = 'all', show = 'all', q = '', trend = '';
+  late String kind = widget.fixedKind ?? 'all';
+  String show = 'all', q = '', trend = '';
   // 27.1: every filter takes several values at once.
   Set<String> weaponF = {}, editionF = {}, setF = {}, rarityF = {}, valueF = {};
   String sort = 'rarity';
@@ -1479,7 +1484,9 @@ class _CardCollectionState extends State<CardCollection> {
       final book = CardBook(s.data);
       final have = book.cards;
       final kinds = book.kinds;
-      if (kind != 'all' && !kinds.any((k) => k.$1 == kind)) kind = 'all';
+      // 27.5 fix: 'val' (All VALORANT) isn't one of the kinds, so it was reset.
+      if (kind != 'all' && kind != 'val' && !kinds.any((k) => k.$1 == kind)) kind = 'all';
+      if (kind.startsWith('tcg:') && TcgBook.instance.games[kind.substring(4)] == null) TcgBook.instance.ensure(kind.substring(4));
       final tcg = kind.startsWith('tcg:');
       final game = tcg ? TcgBook.instance.games[kind.substring(4)] : null;
       // Counts per tab and the All cards list, worked out again only when the
@@ -1576,6 +1583,9 @@ class _CardCollectionState extends State<CardCollection> {
       final dupValue = _dupValue;
       final cols = gridCols(context, 165, min: 3);
       final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.fixedKind != null)
+          _gameHero(s, book, all, have)
+        else ...[
         PremiumHero(
           icon: Icons.collections_bookmark,
           title: 'MY COLLECTION',
@@ -1616,44 +1626,25 @@ class _CardCollectionState extends State<CardCollection> {
             ),
           ]),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
+        // 27.5: every card game as a pack: tap one for its own page.
+        Row(children: [
+          Expanded(child: Text('CARD GAMES', style: VText.d(20, weight: FontWeight.w900))),
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CardGamesPage())),
+            icon: const Icon(Icons.grid_view, size: 18),
+            label: const Text('SEE ALL'),
+          ),
+        ]),
+        const SizedBox(height: 6),
         SizedBox(
-          height: 66,
+          height: 190,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final k in [('all', 'All cards'), if (kinds.any((k) => k.$1.startsWith('tcg:'))) ('val', 'All VALORANT'), ...kinds])
-              Builder(builder: (context) {
-                final valKinds = kinds.where((k) => !k.$1.startsWith('tcg:'));
-                final total = k.$1 == 'all' ? totalAll : k.$1 == 'val' ? valKinds.fold<int>(0, (a, x) => a + (_perKind[x.$1]?.$1 ?? 0)) : (_perKind[k.$1]?.$1 ?? 0);
-                final n = k.$1 == 'all' ? gotAll : k.$1 == 'val' ? valKinds.fold<int>(0, (a, x) => a + (_perKind[x.$1]?.$2 ?? 0)) : (_perKind[k.$1]?.$2 ?? 0);
-                final on = kind == k.$1;
-                final gc = k.$1.startsWith('tcg:') ? Color(tcgGame(k.$1.substring(4))?.color ?? 0xFF888888) : VColors.red;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Material(
-                    color: on ? VColors.red.withValues(alpha: 0.18) : VColors.panel,
-                    shape: cutShape(cut: 8, side: BorderSide(color: on ? VColors.red : VColors.line)),
-                    child: InkWell(
-                      onTap: () => setState(() {
-                        kind = k.$1;
-                        _clearFilters();
-                      }),
-                      child: Container(
-                        width: 118,
-                        padding: const EdgeInsets.all(8),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(k.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w800)),
-                          const Spacer(),
-                          Text(total == 0 && k.$1.startsWith('tcg:') ? 'Loading…' : '$n / ${fmt(total)}', style: VText.m(9)),
-                          const SizedBox(height: 3),
-                          ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: total == 0 ? 0 : n / total, minHeight: 4, backgroundColor: VColors.line, color: gc)),
-                        ]),
-                      ),
-                    ),
-                  ),
-                );
-              }),
+            for (final g in cardGameEntries(book))
+              Padding(padding: const EdgeInsets.only(right: 10), child: SizedBox(width: 128, child: CardGamePack(kindKey: g.$1, name: g.$2))),
           ]),
         ),
+        ],
         const SizedBox(height: 8),
         Row(children: [
           Expanded(child: TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search cards'), onChanged: (v) => setState(() => q = v))),
@@ -1742,10 +1733,11 @@ class _CardCollectionState extends State<CardCollection> {
                     item: it,
                     count: n,
                     locked: n == 0,
-                    // Swipe through every collected card of this tab and filter.
+                    // 27.5: swipe through every card shown here, locked ones too
+                    // (up to 200 either side, so huge card games stay light).
                     onTap: () {
-                      final owned = n > 0 ? [for (final x in l) if ((have[x.id] ?? 0) > 0) x.item] : [it];
-                      openCardViewer(context, owned, owned.indexWhere((x) => x.id == it.id));
+                      final a = math.max(0, i - 200), b = math.min(l.length, i + 201);
+                      openCardViewer(context, [for (var k = a; k < b; k++) l[k].item], i - a, counts: have);
                     },
                   );
                 },
@@ -1755,8 +1747,55 @@ class _CardCollectionState extends State<CardCollection> {
           ),
       ]);
       if (widget.embedded) return grid;
-      return Scaffold(appBar: AppBar(title: const Text('CARD COLLECTION')), body: grid);
+      return Scaffold(appBar: AppBar(title: Text(widget.fixedKind == null ? 'CARD COLLECTION' : cardGameName(book, widget.fixedKind!).toUpperCase())), body: grid);
     });
+  }
+
+  /// 27.5: a card game's page header: its pack, progress and counts.
+  Widget _gameHero(AppScope s, CardBook book, List<CardRef> all, Map<String, int> have) {
+    var owned = 0, dupes = 0, copies = 0;
+    for (final x in all) {
+      final n = have[x.id] ?? 0;
+      if (n > 0) owned++;
+      if (n > 1) dupes++;
+      copies += n;
+    }
+    final total = all.length;
+    final c = cardGameColor(kind);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: ShapeDecoration(
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.3), VColors.panel]),
+        shape: cutShape(cut: 14, side: BorderSide(color: c.withValues(alpha: 0.6))),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 92, height: 136, child: CardGamePack(kindKey: kind, name: cardGameName(book, kind), compact: true)),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(cardGameName(book, kind).toUpperCase(), style: VText.d(24, weight: FontWeight.w900)),
+            Text(total == 0 ? 'Loading the cards…' : '$owned of ${fmt(total)} · ${(owned * 1000 / math.max(1, total)).round() / 10}% complete', style: VText.b(12, color: VColors.muted)),
+            const SizedBox(height: 8),
+            ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: total == 0 ? 0 : owned / total, minHeight: 7, backgroundColor: VColors.line, color: c)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (k, label, v) in [('all', 'ALL', total), ('collected', 'OWNED', owned), ('missing', 'MISSING', total - owned), ('duplicates', 'DUPES', dupes), ('collected', 'MY CARDS', copies)])
+                InkWell(
+                  onTap: () => setState(() => show = k),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: ShapeDecoration(color: (show == k && label != 'MY CARDS') ? c.withValues(alpha: 0.25) : Colors.black26, shape: cutShape(cut: 6, side: BorderSide(color: c.withValues(alpha: 0.4)))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(label, style: VText.m(8)),
+                      Text(fmt(v), style: VText.d(16, weight: FontWeight.w900)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ]),
+        ),
+      ]),
+    );
   }
 
   /// 27.1: the full filter panel: editions, weapons, sets and rarities (pick
@@ -2394,3 +2433,204 @@ class _RestoreStreak extends StatelessWidget {
 
 /// 27.1: a colour for each card game rarity tier in the odds list.
 int rarityColorForTcg(int tier) => switch (tier) { 6 => 0xFFFF3D6E, 5 => 0xFFFFC23D, 4 => 0xFFB36BFF, 3 => 0xFF3FA9FF, 2 => 0xFF2FD18B, _ => 0xFF9AA4AE };
+
+
+// ---------------------------------------------------------------- 27.5 card games
+
+/// Every card game in your collection: all VALORANT, each VALORANT kind and
+/// each card game you have on.
+List<(String, String)> cardGameEntries(CardBook book) => [('val', 'All VALORANT'), ...book.kinds];
+
+String cardGameName(CardBook book, String k) => k == 'val' ? 'All VALORANT' : (book.kinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k);
+
+Color cardGameColor(String k) => k.startsWith('tcg:')
+    ? Color(tcgGame(k.substring(4))?.color ?? 0xFF888888)
+    : switch (k) {
+        'skins' => VColors.red,
+        'buddies' => VColors.amber,
+        'playercards' => VColors.violet,
+        'sprays' => VColors.green,
+        'playertitles' => VColors.gold,
+        'flex' => const Color(0xFF3FA9E0),
+        _ => VColors.red,
+      };
+
+/// (cards in the game, cards you have) without building the cards.
+(int, int) cardGameProgress(AppScope s, CardBook book, String k) {
+  final have = book.cards;
+  if (k == 'val') {
+    var t = 0, g = 0;
+    for (final x in book.kinds.where((x) => !x.$1.startsWith('tcg:'))) {
+      final p = cardGameProgress(s, book, x.$1);
+      t += p.$1;
+      g += p.$2;
+    }
+    return (t, g);
+  }
+  if (k.startsWith('tcg:')) return (kindCount(s, k), have.keys.where((id) => id.startsWith('$k:')).length);
+  final items = kindItems(s, k);
+  return (items.length, items.where((x) => (have[x.id] ?? 0) > 0).length);
+}
+
+/// A card game shown as a sealed pack: its colour, foil shine, your best
+/// card on the front and your progress.
+class CardGamePack extends StatelessWidget {
+  const CardGamePack({super.key, required this.kindKey, required this.name, this.compact = false});
+  final String kindKey, name;
+  final bool compact;
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final book = CardBook(s.data);
+        final c = cardGameColor(kindKey);
+        final (total, got) = cardGameProgress(s, book, kindKey);
+        // The front card: your rarest card of this game.
+        Item? front;
+        final ids = book.cards.keys.where((id) => kindKey == 'val' ? !id.startsWith('tcg:') : kindKey.startsWith('tcg:') ? id.startsWith('$kindKey:') : id.startsWith('$kindKey:'));
+        var best = -1;
+        for (final id in ids.take(400)) {
+          final it = cardItem(s.catalog, id);
+          if (!it.known) continue;
+          final v = cardPrice(s.data, it);
+          if (v > best) {
+            best = v;
+            front = it;
+          }
+        }
+        final pack = ClipPath(
+          clipper: _CrimpClipper(),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, Colors.white, 0.15)!, c, Color.lerp(c, Colors.black, 0.55)!], stops: const [0, 0.45, 1]),
+            ),
+            child: Stack(children: [
+              // Foil shine.
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: const Alignment(-1, -1), end: const Alignment(1, 1), colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0)], stops: const [0.3, 0.45, 0.6]),
+                  ),
+                ),
+              ),
+              if (front != null)
+                Align(
+                  alignment: const Alignment(0, -0.15),
+                  child: FractionallySizedBox(
+                    widthFactor: 0.62,
+                    child: Transform.rotate(angle: -0.06, child: AspectRatio(aspectRatio: 0.72, child: IgnorePointer(child: CollectCard(item: front)))),
+                  ),
+                )
+              else
+                Align(alignment: const Alignment(0, -0.2), child: Icon(kindKey.startsWith('tcg:') ? Icons.style : Icons.gps_fixed, size: compact ? 30 : 40, color: Colors.white70)),
+              // Name band and progress.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: EdgeInsets.fromLTRB(8, 6, 8, compact ? 10 : 12),
+                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0), Colors.black.withValues(alpha: 0.85)])),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(compact ? 11 : 13, weight: FontWeight.w900, color: Colors.white)),
+                    if (!compact) ...[
+                      const SizedBox(height: 2),
+                      Text(total == 0 ? '$got owned' : '$got / ${fmt(total)}', style: VText.m(8, color: Colors.white70)),
+                      const SizedBox(height: 4),
+                      ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: total == 0 ? 0 : got / total, minHeight: 3, backgroundColor: Colors.white24, color: Colors.white)),
+                    ],
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        );
+        if (compact) return pack;
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardCollection(fixedKind: kindKey))),
+            child: Container(
+              decoration: BoxDecoration(boxShadow: [BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 4))]),
+              child: pack,
+            ),
+          ),
+        );
+      });
+}
+
+/// The crimped top and bottom edges of a sealed pack.
+class _CrimpClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    const teeth = 14;
+    final w = size.width, h = size.height, d = math.min(5.0, h * 0.03);
+    final p = Path()..moveTo(0, d);
+    for (var i = 0; i < teeth; i++) {
+      final x0 = w * i / teeth;
+      p.lineTo(x0 + w / teeth / 2, 0);
+      p.lineTo(x0 + w / teeth, d);
+    }
+    p.lineTo(w, h - d);
+    for (var i = teeth; i > 0; i--) {
+      final x0 = w * i / teeth;
+      p.lineTo(x0 - w / teeth / 2, h);
+      p.lineTo(x0 - w / teeth, h - d);
+    }
+    return p..close();
+  }
+
+  @override
+  bool shouldReclip(_CrimpClipper old) => false;
+}
+
+/// Every card game as a pack, with a search.
+class CardGamesPage extends StatefulWidget {
+  const CardGamesPage({super.key, this.embedded = false});
+  final bool embedded;
+  @override
+  State<CardGamesPage> createState() => _CardGamesPageState();
+}
+
+class _CardGamesPageState extends State<CardGamesPage> {
+  String q = '';
+  @override
+  Widget build(BuildContext context) {
+    final body = Live(builder: (context, s) {
+      final book = CardBook(s.data);
+      final ql = q.trim().toLowerCase();
+      final list = cardGameEntries(book).where((g) => ql.isEmpty || g.$2.toLowerCase().contains(ql)).toList();
+      return ListenableBuilder(
+        listenable: TcgBook.instance,
+        builder: (context, _) => CustomScrollView(slivers: [
+          SliverPadding(
+            padding: pagePad(context, top: 12, bottom: 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                PremiumHero(
+                  icon: Icons.style,
+                  title: 'CARD GAMES',
+                  subtitle: '${cardGameEntries(book).length - 1} card games and VALORANT kinds · tap one for its cards, progress and filters',
+                  color: VColors.violet,
+                ),
+                const SizedBox(height: 12),
+                TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search card games'), onChanged: (v) => setState(() => q = v)),
+                const SizedBox(height: 12),
+              ]),
+            ),
+          ),
+          if (list.isEmpty)
+            const SliverFillRemaining(hasScrollBody: false, child: Center(child: Muted('No card game matches.')))
+          else
+            SliverPadding(
+              padding: pagePad(context, top: 0),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 0.66),
+                delegate: SliverChildBuilderDelegate((c, i) => CardGamePack(kindKey: list[i].$1, name: list[i].$2), childCount: list.length),
+              ),
+            ),
+        ]),
+      );
+    });
+    if (widget.embedded) return body;
+    return Scaffold(appBar: AppBar(title: const Text('CARD GAMES')), body: body);
+  }
+}

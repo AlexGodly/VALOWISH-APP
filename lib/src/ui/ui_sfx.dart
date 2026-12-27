@@ -83,9 +83,10 @@ class UiSfx {
       final i = (_next[kind] ?? 0) % list.length;
       _next[kind] = i + 1;
       p ??= list[i];
+      // 27.5 fix: no seek (Android's low-latency player can't seek, which
+      // silenced every click): stop rewinds, resume plays from the start.
+      await p.stop();
       await p.setVolume(_vol[kind] ?? 1);
-      if (p.state == PlayerState.playing) await p.stop();
-      await p.seek(Duration.zero);
       await p.resume();
     } catch (_) {}
   }
