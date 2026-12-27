@@ -5,7 +5,7 @@ import 'skin_cup.dart' show openCupFromStartLink;
 import 'card_market.dart' show openCollectorFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
 import 'admin_screen.dart' show AdminState, openAdmin;
-import 'card_shop.dart' show autoClaimMatches;
+import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
 import '../data/minigames.dart' show MiniStats;
 import 'package:flutter/foundation.dart';
@@ -238,6 +238,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def)));
         });
       }
+    }
+    // 32.0: and ?cards=<game> (all, val, tcg:pokemon…) opens those cards.
+    final cards = kIsWeb ? Uri.base.queryParameters['cards'] : null;
+    if (cards != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardCollection(fixedKind: cards == 'all' ? null : cards)));
+      });
     }
     shellGo.addListener(_shellGo);
     _usage = Timer.periodic(const Duration(minutes: 1), (_) {
