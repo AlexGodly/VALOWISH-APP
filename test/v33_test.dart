@@ -108,6 +108,7 @@ void main() {
     var got = <RiotAccount>[];
     web.onAccounts = (l) => got = l;
     await web.again();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     expect((got.single.riotId, web.live), ('A#B', true));
 
     final client = RiotClient(client: RiotLinkHttp(inner: riotSays, link: web));
@@ -124,6 +125,7 @@ void main() {
     expect(asked.length, before);
     // The phone goes away: the copy in this browser.
     await app.goodbye();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     online = false;
     expect(web.live, isFalse);
     expect((await client.wallet(got.single)).vp, 1234);
