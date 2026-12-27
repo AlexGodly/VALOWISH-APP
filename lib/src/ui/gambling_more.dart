@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import '../engine/engine.dart' show fmt;
 import 'gambling.dart';
 import 'pack_rip.dart' show sfxPlay;
+import 'pack_sfx.dart';
 import 'theme.dart';
 
 final _r = math.Random();
@@ -582,7 +583,7 @@ class MinesGame extends StatefulWidget {
 }
 
 class _MinesGameState extends State<MinesGame> {
-  int bet = 500, mines = 3;
+  int bet = 500, mines = 3, shake = 0, hitAt = -1;
   Set<int> bombs = {}, open = {};
   bool live = false, boom = false;
   bool? win;
@@ -602,6 +603,7 @@ class _MinesGameState extends State<MinesGame> {
     setState(() {
       bombs = all.take(mines).toSet();
       open = {};
+      hitAt = -1;
       live = true;
       boom = false;
       win = null;
@@ -612,11 +614,13 @@ class _MinesGameState extends State<MinesGame> {
   void _tap(int i) {
     if (!live || open.contains(i)) return;
     if (bombs.contains(i)) {
-      sfxPlay('lose', volume: 0.7);
+      sfxPlay('reveal_burst_5', volume: 0.8);
       HapticFeedback.heavyImpact();
       settle(context, bet, 0, 'Mines');
       setState(() {
         open.add(i);
+        hitAt = i;
+        shake++;
         live = false;
         boom = true;
         win = false;
@@ -624,7 +628,8 @@ class _MinesGameState extends State<MinesGame> {
       });
       return;
     }
-    sfxPlay('spin_land', volume: 0.45);
+    safeChime(open.length + 1);
+    HapticFeedback.selectionClick();
     setState(() => open.add(i));
     if (open.length == 25 - mines) _cash();
   }
@@ -662,37 +667,37 @@ class _MinesGameState extends State<MinesGame> {
         ),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        SizedBox(
-          width: size,
-          height: size,
-          child: GridView.count(
-            crossAxisCount: 5,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            children: [
-              for (var i = 0; i < 25; i++)
-                GestureDetector(
-                  onTap: () => _tap(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      color: open.contains(i)
-                          ? (bombs.contains(i) ? VColors.red : VColors.green.withValues(alpha: 0.3))
-                          : (!live && (boom || win == true) && bombs.contains(i))
-                              ? VColors.red.withValues(alpha: 0.35)
-                              : const Color(0xFF232933),
-                      border: Border.all(color: open.contains(i) && !bombs.contains(i) ? VColors.green : Colors.white12),
+        if (live && open.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(bottom: 10), child: scorePill('${mult.toStringAsFixed(2)}×  ·  ${fmt((bet * mult).round())}', VColors.green)),
+        Shake(
+          trigger: shake,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Stack(clipBehavior: Clip.none, children: [
+              GridView.count(
+                crossAxisCount: 5,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 7,
+                crossAxisSpacing: 7,
+                children: [
+                  for (var i = 0; i < 25; i++)
+                    _MineTile(
+                      open: open.contains(i),
+                      bomb: bombs.contains(i),
+                      show: !live && (boom || win == true) && bombs.contains(i),
+                      enabled: live,
+                      onTap: () => _tap(i),
                     ),
-                    child: Center(
-                      child: open.contains(i) || (!live && (boom || win == true) && bombs.contains(i))
-                          ? Icon(bombs.contains(i) ? Icons.brightness_7 : Icons.diamond, color: bombs.contains(i) ? Colors.white : VColors.green)
-                          : null,
-                    ),
-                  ),
+                ],
+              ),
+              if (hitAt >= 0)
+                Positioned(
+                  left: (hitAt % 5 + 0.5) * size / 5 - 90,
+                  top: (hitAt ~/ 5 + 0.5) * size / 5 - 90,
+                  child: Boom(key: ValueKey('b$shake'), size: 180),
                 ),
-            ],
+            ]),
           ),
         ),
         const SizedBox(height: 12),
@@ -711,7 +716,7 @@ class CrashGame extends StatefulWidget {
 }
 
 class _CrashGameState extends State<CrashGame> {
-  int bet = 500;
+  int bet = 500, boomN = 0;
   double m = 1, crashAt = 1, auto = 0;
   bool live = false, crashed = false;
   bool? win;
@@ -723,6 +728,7 @@ class _CrashGameState extends State<CrashGame> {
   @override
   void dispose() {
     timer?.cancel();
+    PackSfx.instance.stopLoop('card-anticipate');
     super.dispose();
   }
 
@@ -740,13 +746,17 @@ class _CrashGameState extends State<CrashGame> {
       points.clear();
     });
     final start = DateTime.now();
+    sfxPlay('card_whoosh', volume: 0.5);
+    PackSfx.instance.loop('card-anticipate', 0.3);
     timer = Timer.periodic(const Duration(milliseconds: 50), (t) {
       if (!mounted) return t.cancel();
       final secs = DateTime.now().difference(start).inMilliseconds / 1000;
       final next = math.pow(math.e, 0.12 * secs).toDouble();
       if (next >= crashAt) {
         t.cancel();
-        sfxPlay('lose', volume: 0.7);
+        PackSfx.instance.stopLoop('card-anticipate');
+        sfxPlay('reveal_burst_5', volume: 0.8);
+        boomN++;
         HapticFeedback.heavyImpact();
         settle(context, bet, 0, 'Crash');
         setState(() {
@@ -770,6 +780,7 @@ class _CrashGameState extends State<CrashGame> {
   void _cash() {
     if (!live) return;
     timer?.cancel();
+    PackSfx.instance.stopLoop('card-anticipate');
     final paid = (bet * m).round();
     settle(context, bet, paid, 'Crash');
     setState(() {
@@ -816,12 +827,20 @@ class _CrashGameState extends State<CrashGame> {
               ]),
             ),
             Expanded(
-              child: Stack(children: [
-                Positioned.fill(child: CustomPaint(painter: _CrashPainter(points, crashed))),
+              child: Shake(
+                trigger: boomN,
+                child: Stack(children: [
+                Positioned.fill(child: CustomPaint(painter: _CrashPainter(points, crashed, live))),
+                if (crashed && points.length > 1)
+                  Positioned.fill(child: LayoutBuilder(builder: (context, b) {
+                    final tip = _CrashPainter.tip(points, Size(b.maxWidth, b.maxHeight));
+                    return Stack(children: [Positioned(left: tip.dx - 90, top: tip.dy - 90, child: Boom(key: ValueKey('c$boomN'), size: 180))]);
+                  })),
                 Center(
                   child: Text('${m.toStringAsFixed(2)}×', style: VText.d(72, weight: FontWeight.w900, color: crashed ? VColors.red : win == true ? VColors.green : Colors.white).copyWith(shadows: [Shadow(color: (crashed ? VColors.red : VColors.green).withValues(alpha: 0.6), blurRadius: 20)])),
                 ),
               ]),
+              ),
             ),
             ResultLine(text: msg, win: win),
           ]),
@@ -830,30 +849,69 @@ class _CrashGameState extends State<CrashGame> {
 }
 
 class _CrashPainter extends CustomPainter {
-  _CrashPainter(this.points, this.crashed);
+  _CrashPainter(this.points, this.crashed, this.live);
   final List<double> points;
-  final bool crashed;
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (points.length < 2) return;
+  final bool crashed, live;
+
+  static Offset _at(List<double> points, int i, Size size) {
     final maxM = math.max(2.0, points.last * 1.15);
     final n = math.max(40, points.length);
+    return Offset(i / n * size.width * 0.92, size.height - (points[i] - 1) / (maxM - 1) * size.height * 0.88);
+  }
+
+  static Offset tip(List<double> points, Size size) => _at(points, points.length - 1, size);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Grid.
+    final grid = Paint()..color = Colors.white.withValues(alpha: 0.05);
+    for (var i = 1; i < 6; i++) {
+      canvas.drawLine(Offset(0, size.height * i / 6), Offset(size.width, size.height * i / 6), grid);
+      canvas.drawLine(Offset(size.width * i / 6, 0), Offset(size.width * i / 6, size.height), grid);
+    }
+    if (points.length < 2) return;
     final path = Path();
     for (var i = 0; i < points.length; i++) {
-      final x = i / n * size.width;
-      final y = size.height - (points[i] - 1) / (maxM - 1) * size.height * 0.9;
-      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+      final p = _at(points, i, size);
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
     }
     final color = crashed ? VColors.red : VColors.green;
+    final end = tip(points, size);
     final fill = Path.from(path)
-      ..lineTo((points.length - 1) / n * size.width, size.height)
+      ..lineTo(end.dx, size.height)
       ..lineTo(0, size.height)
       ..close();
     canvas.drawPath(fill, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withValues(alpha: 0.35), color.withValues(alpha: 0)]).createShader(Offset.zero & size));
-    canvas.drawPath(path, Paint()
-      ..color = color
-      ..strokeWidth = 4
-      ..style = PaintingStyle.stroke);
+    canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.35)..strokeWidth = 10..style = PaintingStyle.stroke..strokeCap = StrokeCap.round);
+    canvas.drawPath(path, Paint()..color = color..strokeWidth = 4..style = PaintingStyle.stroke..strokeCap = StrokeCap.round);
+    if (!crashed) {
+      // The rocket at the tip, pointing along the curve, with a flame.
+      final prev = _at(points, math.max(0, points.length - 4), size);
+      final ang = math.atan2(end.dy - prev.dy, end.dx - prev.dx);
+      canvas.save();
+      canvas.translate(end.dx, end.dy);
+      canvas.rotate(ang);
+      final flick = live ? (DateTime.now().millisecond % 100) / 100 : 0.5;
+      canvas.drawPath(
+        Path()
+          ..moveTo(-10, -5)
+          ..lineTo(-28 - 10 * flick, 0)
+          ..lineTo(-10, 5)
+          ..close(),
+        Paint()..shader = const LinearGradient(colors: [Color(0xFFFFE08A), Color(0xFFFF6A2A), Color(0x00FF6A2A)]).createShader(const Rect.fromLTWH(-38, -6, 30, 12)),
+      );
+      final body = Path()
+        ..moveTo(16, 0)
+        ..quadraticBezierTo(6, -8, -10, -7)
+        ..lineTo(-10, 7)
+        ..quadraticBezierTo(6, 8, 16, 0)
+        ..close();
+      canvas.drawPath(body, Paint()..color = Colors.white);
+      canvas.drawCircle(const Offset(4, 0), 3, Paint()..color = const Color(0xFF3FA9E0));
+      canvas.drawPath(Path()..moveTo(-6, -7)..lineTo(-12, -13)..lineTo(-10, -7)..close(), Paint()..color = VColors.red);
+      canvas.drawPath(Path()..moveTo(-6, 7)..lineTo(-12, 13)..lineTo(-10, 7)..close(), Paint()..color = VColors.red);
+      canvas.restore();
+    }
   }
 
   @override
@@ -870,7 +928,7 @@ class TowerGame extends StatefulWidget {
 
 class _TowerGameState extends State<TowerGame> {
   static const floors = 8;
-  int bet = 500, floor = 0;
+  int bet = 500, floor = 0, shake = 0;
   List<int> bombs = [];
   final Map<int, int> picks = {};
   bool live = false;
@@ -896,8 +954,9 @@ class _TowerGameState extends State<TowerGame> {
     if (!live) return;
     picks[floor] = door;
     if (bombs[floor] == door) {
-      sfxPlay('lose', volume: 0.7);
+      sfxPlay('reveal_burst_5', volume: 0.8);
       HapticFeedback.heavyImpact();
+      shake++;
       settle(context, bet, 0, 'Tower');
       setState(() {
         live = false;
@@ -906,7 +965,8 @@ class _TowerGameState extends State<TowerGame> {
       });
       return;
     }
-    sfxPlay('spin_land', volume: 0.45);
+    safeChime(floor + 1);
+    HapticFeedback.selectionClick();
     setState(() => floor++);
     if (floor == floors) _cash();
   }
@@ -938,45 +998,104 @@ class _TowerGameState extends State<TowerGame> {
         ]),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(12),
-          child: Column(children: [
-            for (var f = floors - 1; f >= 0; f--)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  SizedBox(width: 64, child: Text('${(math.pow(1.5, f + 1) * 0.97).toStringAsFixed(2)}×', style: VText.b(11, color: f == floor && live ? VColors.gold : Colors.white54, weight: FontWeight.w800))),
-                  for (var d = 0; d < 3; d++)
-                    GestureDetector(
-                      onTap: f == floor ? () => _pick(d) : null,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 78,
-                        height: 40,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          color: picks[f] == d
-                              ? (bombs.isNotEmpty && bombs[f] == d ? VColors.red : VColors.green.withValues(alpha: 0.4))
-                              : (!live && bombs.isNotEmpty && bombs[f] == d && win != null)
-                                  ? VColors.red.withValues(alpha: 0.3)
-                                  : f == floor && live
-                                      ? VColors.violet.withValues(alpha: 0.35)
-                                      : const Color(0xFF232933),
-                          border: Border.all(color: f == floor && live ? VColors.violet : Colors.white12, width: f == floor && live ? 2 : 1),
-                        ),
-                        child: Icon(
-                          picks[f] == d ? (bombs[f] == d ? Icons.close : Icons.check) : (!live && bombs.isNotEmpty && bombs[f] == d && win != null ? Icons.close : Icons.door_front_door_outlined),
-                          color: Colors.white70,
-                          size: 20,
-                        ),
+          child: Shake(
+            trigger: shake,
+            child: Column(children: [
+              // The tower's roof with a flag.
+              Icon(Icons.flag, color: floor == floors ? VColors.gold : Colors.white38, size: 26),
+              Container(width: 300, height: 14, decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF4A3A7A), Color(0xFF2A1E4A)]), borderRadius: BorderRadius.vertical(top: Radius.circular(10)))),
+              Container(
+                width: 320,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A2040), Color(0xFF15101F)]),
+                  border: Border.all(color: VColors.violet.withValues(alpha: 0.5)),
+                ),
+                child: Column(children: [
+                  for (var f = floors - 1; f >= 0; f--)
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        color: f == floor && live ? VColors.violet.withValues(alpha: 0.18) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: f == floor && live ? VColors.violet : Colors.transparent),
+                        boxShadow: f == floor && live ? [BoxShadow(color: VColors.violet.withValues(alpha: 0.4), blurRadius: 12)] : null,
                       ),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        SizedBox(width: 54, child: Text('${(math.pow(1.5, f + 1) * 0.97).toStringAsFixed(2)}×', style: VText.b(11, color: f < floor ? VColors.green : f == floor && live ? VColors.gold : Colors.white54, weight: FontWeight.w800))),
+                        for (var d = 0; d < 3; d++)
+                          _Door(
+                            state: picks[f] == d
+                                ? (bombs[f] == d ? 'trap' : 'safe')
+                                : (!live && bombs.isNotEmpty && bombs[f] == d && win != null)
+                                    ? 'shownTrap'
+                                    : 'closed',
+                            active: f == floor && live,
+                            onTap: f == floor && live ? () => _pick(d) : null,
+                          ),
+                      ]),
                     ),
                 ]),
               ),
-            const SizedBox(height: 10),
-            ResultLine(text: msg, win: win),
-          ]),
+              Container(width: 340, height: 10, decoration: const BoxDecoration(color: Color(0xFF3A3050), borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)))),
+              const SizedBox(height: 10),
+              if (live && floor > 0) scorePill('FLOOR $floor · ${mult.toStringAsFixed(2)}×', VColors.gold),
+              const SizedBox(height: 6),
+              ResultLine(text: msg, win: win),
+            ]),
+          ),
         ),
       );
+}
+
+/// A tower door: opens to show coins (safe) or a trap.
+class _Door extends StatelessWidget {
+  const _Door({required this.state, required this.active, this.onTap});
+  final String state;
+  final bool active;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final open = state != 'closed';
+    final trap = state == 'trap' || state == 'shownTrap';
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 70,
+        height: 50,
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24), bottom: Radius.circular(4)),
+          color: open ? (trap ? const Color(0xFF3A0E14) : const Color(0xFF2A2210)) : const Color(0xFF0E0A16),
+          border: Border.all(color: active ? VColors.violet : Colors.white12, width: active ? 1.6 : 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(alignment: Alignment.center, children: [
+          if (open) Icon(trap ? Icons.dangerous : Icons.toll, color: trap ? (state == 'trap' ? VColors.red : VColors.red.withValues(alpha: 0.5)) : VColors.gold, size: 26, shadows: [Shadow(color: trap ? VColors.red : VColors.gold, blurRadius: 10)]),
+          // The door leaf swings open.
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: open ? 1 : 0),
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, _) => Transform(
+              alignment: Alignment.centerLeft,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, 0.004)
+                ..rotateY(-v * 1.45),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24), bottom: Radius.circular(4)),
+                  gradient: LinearGradient(colors: active ? const [Color(0xFF7A5AC8), Color(0xFF4A2E8E)] : const [Color(0xFF4A3A6A), Color(0xFF2A1E44)]),
+                ),
+                child: Align(alignment: const Alignment(0.6, 0.2), child: Container(width: 6, height: 6, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFFFD25A)))),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------- 10. plinko
@@ -1015,11 +1134,12 @@ class _PlinkoGameState extends State<PlinkoGame> with SingleTickerProviderStateM
       win = null;
     });
     var last = -1;
+    PackSfx.instance.preloadTicks();
     void tick() {
       final row = (ctl.value * rows).floor();
       if (row != last) {
         last = row;
-        sfxPlay('spin_tick', volume: 0.3);
+        PackSfx.instance.tick(volume: 0.35);
       }
     }
 
@@ -1028,6 +1148,7 @@ class _PlinkoGameState extends State<PlinkoGame> with SingleTickerProviderStateM
     ctl.removeListener(tick);
     if (!mounted) return;
     final paid = (bet * _plinkoMults[b]).round();
+    sfxPlay('spin_land', volume: 0.6);
     settle(context, bet, paid, 'Plinko');
     setState(() {
       busy = false;
@@ -1072,17 +1193,31 @@ class _PlinkoPainter extends CustomPainter {
     final top = gap * 0.6;
     final rowH = (size.height - gap * 1.4) / rows;
     Offset peg(int r, int i) => Offset(size.width / 2 + (i - r / 2) * gap, top + r * rowH);
-    final pegPaint = Paint()..color = Colors.white70;
+    // 28.2: neon pegs; the ones the ball has hit stay lit.
+    final hit = <(int, int)>{};
+    if (t >= 0 && path.isNotEmpty) {
+      var col = 0;
+      final upto = (t * rows).floor().clamp(0, rows);
+      for (var r = 0; r < upto; r++) {
+        hit.add((r, col + 1));
+        col += path[r];
+      }
+    }
     for (var r = 0; r < rows; r++) {
       for (var i = 0; i <= r + 1; i++) {
-        canvas.drawCircle(peg(r, i) + Offset(-gap / 2, 0), gap * 0.07, pegPaint);
+        final p = peg(r, i) + Offset(-gap / 2, 0);
+        final lit = hit.contains((r, i));
+        if (lit) canvas.drawCircle(p, gap * 0.2, Paint()..color = const Color(0xFF4FB8E8).withValues(alpha: 0.35));
+        canvas.drawCircle(p, gap * 0.08, Paint()..color = lit ? Colors.white : const Color(0xFF8FA6C0));
       }
     }
     // Buckets.
     for (var b = 0; b <= rows; b++) {
       final x = size.width / 2 + (b - rows / 2) * gap;
       final rect = Rect.fromCenter(center: Offset(x, size.height - gap * 0.4), width: gap * 0.9, height: gap * 0.6);
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), Paint()..color = _bucketColor(_plinkoMults[b]).withValues(alpha: b == bucket ? 1 : 0.7));
+      final rr = RRect.fromRectAndRadius(b == bucket ? rect.shift(const Offset(0, 4)) : rect, const Radius.circular(5));
+      if (b == bucket) canvas.drawRRect(rr.inflate(4), Paint()..color = _bucketColor(_plinkoMults[b]).withValues(alpha: 0.4));
+      canvas.drawRRect(rr, Paint()..color = _bucketColor(_plinkoMults[b]).withValues(alpha: b == bucket ? 1 : 0.75));
       final tp = TextPainter(text: TextSpan(text: '${_plinkoMults[b]}', style: TextStyle(color: Colors.black, fontSize: gap * 0.24, fontWeight: FontWeight.w900)), textDirection: TextDirection.ltr)..layout();
       tp.paint(canvas, rect.center - Offset(tp.width / 2, tp.height / 2));
     }
@@ -1100,8 +1235,8 @@ class _PlinkoPainter extends CustomPainter {
       final b = Offset(size.width / 2 + (nextCol - (r + 1) / 2) * gap, top + (r + 1) * rowH - rowH * 0.5);
       final bounce = math.sin(f * math.pi) * rowH * 0.35;
       final p = Offset.lerp(a, b, f)! - Offset(0, bounce);
-      canvas.drawCircle(p, gap * 0.2, Paint()..color = VColors.gold);
-      canvas.drawCircle(p, gap * 0.3, Paint()..color = VColors.gold.withValues(alpha: 0.25));
+      canvas.drawCircle(p, gap * 0.34, Paint()..color = VColors.gold.withValues(alpha: 0.22));
+      canvas.drawCircle(p, gap * 0.2, Paint()..shader = RadialGradient(center: const Alignment(-0.3, -0.4), colors: const [Colors.white, Color(0xFFFFD25A), Color(0xFFB8860B)]).createShader(Rect.fromCircle(center: p, radius: gap * 0.2)));
     }
   }
 
@@ -1220,6 +1355,154 @@ class _HiLoGameState extends State<HiLoGame> {
         ResultLine(text: msg, win: win),
         Text('Equal cards lose. Each right guess multiplies your win; cash out any time.', textAlign: TextAlign.center, style: VText.b(12, color: Colors.white60)),
       ]),
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------- 28.2 shared
+
+/// Shakes its child for a moment when [trigger] changes (explosions).
+class Shake extends StatefulWidget {
+  const Shake({super.key, required this.trigger, required this.child});
+  final int trigger;
+  final Widget child;
+  @override
+  State<Shake> createState() => _ShakeState();
+}
+
+class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+  @override
+  void didUpdateWidget(Shake old) {
+    super.didUpdateWidget(old);
+    if (old.trigger != widget.trigger) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) {
+          final t = _c.value;
+          final a = (1 - t) * 10;
+          return Transform.translate(offset: Offset(math.sin(t * 50) * a, math.cos(t * 43) * a * 0.6), child: child);
+        },
+        child: widget.child,
+      );
+}
+
+/// An explosion: a flash, a shockwave and sparks, once.
+class Boom extends StatefulWidget {
+  const Boom({super.key, this.size = 160, this.color = const Color(0xFFFF6A2A)});
+  final double size;
+  final Color color;
+  @override
+  State<Boom> createState() => _BoomState();
+}
+
+class _BoomState extends State<Boom> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 750))..forward();
+  final _sparks = [for (var i = 0; i < 16; i++) (_r.nextDouble() * 2 * math.pi, 0.5 + _r.nextDouble() * 0.5)];
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: SizedBox.square(
+          dimension: widget.size,
+          child: AnimatedBuilder(animation: _c, builder: (context, _) => CustomPaint(painter: _BoomPainter(_c.value, widget.color, _sparks))),
+        ),
+      );
+}
+
+class _BoomPainter extends CustomPainter {
+  _BoomPainter(this.t, this.color, this.sparks);
+  final double t;
+  final Color color;
+  final List<(double, double)> sparks;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t >= 1) return;
+    final c = size.center(Offset.zero), r = size.width / 2;
+    final e = Curves.easeOutCubic.transform(t);
+    canvas.drawCircle(c, r * (0.3 + 0.5 * e), Paint()..shader = RadialGradient(colors: [Colors.white.withValues(alpha: (1 - t)), color.withValues(alpha: 0.8 * (1 - t)), color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: c, radius: r * (0.3 + 0.5 * e))));
+    canvas.drawCircle(c, r * e, Paint()..style = PaintingStyle.stroke..strokeWidth = 4 * (1 - t) + 0.5..color = Colors.white.withValues(alpha: 0.8 * (1 - t)));
+    for (final sp in sparks) {
+      final d = r * sp.$2 * e;
+      final p = c + Offset(math.cos(sp.$1), math.sin(sp.$1)) * d;
+      canvas.drawLine(p, p - Offset(math.cos(sp.$1), math.sin(sp.$1)) * 10 * (1 - t), Paint()..color = const Color(0xFFFFE08A).withValues(alpha: 1 - t)..strokeWidth = 2.5..strokeCap = StrokeCap.round);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BoomPainter o) => o.t != t;
+}
+
+/// A rising chime for each safe pick (1 to 6).
+void safeChime(int n) => PackSfx.instance.play('chime${n.clamp(1, 6)}', 0.5);
+
+
+class _MineTile extends StatelessWidget {
+  const _MineTile({required this.open, required this.bomb, required this.show, required this.enabled, required this.onTap});
+  final bool open, bomb, show, enabled;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final revealed = open || show;
+    return GestureDetector(
+      onTap: onTap,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: revealed ? 1 : 0),
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutBack,
+        builder: (context, v, _) {
+          final front = v >= 0.5;
+          return Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.002)
+              ..rotateY(v * math.pi),
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.rotationY(front ? math.pi : 0),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  gradient: front
+                      ? (bomb
+                          ? LinearGradient(colors: open ? const [Color(0xFFFF4655), Color(0xFF7A0E1A)] : const [Color(0xFF5A1E26), Color(0xFF2A0E12)])
+                          : const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1F7A4E), Color(0xFF0E3A26)]))
+                      : LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: enabled ? const [Color(0xFF3A4352), Color(0xFF1B2029)] : const [Color(0xFF2A303B), Color(0xFF171B22)]),
+                  border: Border.all(color: front ? (bomb ? const Color(0xFFFF8A8A) : const Color(0xFF6FFFB0)) : Colors.white.withValues(alpha: 0.12), width: front ? 1.5 : 1),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 4, offset: const Offset(0, 3)),
+                    if (front && !bomb) BoxShadow(color: const Color(0xFF2FD18B).withValues(alpha: 0.45), blurRadius: 12),
+                  ],
+                ),
+                child: front
+                    ? Center(
+                        child: bomb
+                            ? const Icon(Icons.brightness_7, color: Colors.white, size: 30, shadows: [Shadow(color: Colors.black, blurRadius: 6)])
+                            : const Icon(Icons.diamond, color: Color(0xFF7CFFC1), size: 30, shadows: [Shadow(color: Color(0xFF2FD18B), blurRadius: 12)]),
+                      )
+                    : Align(
+                        alignment: const Alignment(-0.6, -0.6),
+                        child: Container(width: 10, height: 4, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(2))),
+                      ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
