@@ -193,7 +193,7 @@ class SplashMusic {
       for (var i = 1; i <= 10; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 120));
         if (_p != p) return;
-        await p.setVolume(0.045 * i);
+        await p.setVolume(0.03 * i);
       }
     } catch (_) {
       _p = null;
@@ -206,7 +206,7 @@ class SplashMusic {
     if (p == null) return;
     try {
       for (var i = 9; i >= 0; i--) {
-        await p.setVolume(0.045 * i);
+        await p.setVolume(0.03 * i);
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
       await p.stop();
