@@ -122,3 +122,6 @@ class VShadow extends Color {
   @override
   double get a => super.a * (Look.light ? 0.22 : 1);
 }
+
+/// [c] as it is on the dark theme, for art that stays dark (the leather book).
+Color vivid(Color c) => c is VColor ? Color(c.hex) : c;

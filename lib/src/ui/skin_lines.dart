@@ -121,7 +121,7 @@ class _SkinLinesPageState extends State<SkinLinesPage> {
       final started = all.where((l) => l.owned(d) > 0).length, complete = all.where((l) => l.owned(d) == l.items.length).length;
       return Scaffold(
         appBar: AppBar(title: const Text('SKIN LINES')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 60 + MediaQuery.paddingOf(context).bottom), children: [
           Row(children: [
             Expanded(child: StatTile('$started', 'LINES STARTED')),
             const SizedBox(width: 8),

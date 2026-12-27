@@ -145,7 +145,7 @@ class CollectionBookState extends State<CollectionBook> with SingleTickerProvide
       () => RepaintBoundary(
         key: _keys.putIfAbsent(i, GlobalKey.new),
         child: i == 0
-            ? _Cover(title: widget.title, subtitle: widget.subtitle, color: widget.color)
+            ? _Cover(title: widget.title, subtitle: widget.subtitle, color: vivid(widget.color))
             : _Sheet(
                 color: widget.color,
                 number: i,
@@ -340,18 +340,18 @@ class _CoverPainter extends CustomPainter {
     final shape = RRect.fromRectAndCorners(r, topRight: const Radius.circular(12), bottomRight: const Radius.circular(12), topLeft: const Radius.circular(4), bottomLeft: const Radius.circular(4));
     canvas.save();
     canvas.clipRRect(shape);
-    final base = Color.lerp(const VColor(0xFF4A1118), c, 0.08)!;
-    canvas.drawRect(r, Paint()..shader = RadialGradient(center: const Alignment(-0.2, -0.4), radius: 1.2, colors: [Color.lerp(base, VColors.white, 0.1)!, base, Color.lerp(base, VColors.black, 0.6)!], stops: const [0, 0.5, 1]).createShader(r));
+    final base = Color.lerp(const Color(0xFF4A1118), c, 0.08)!;
+    canvas.drawRect(r, Paint()..shader = RadialGradient(center: const Alignment(-0.2, -0.4), radius: 1.2, colors: [Color.lerp(base, Colors.white, 0.1)!, base, Color.lerp(base, Colors.black, 0.6)!], stops: const [0, 0.5, 1]).createShader(r));
     // Leather grain.
     final rnd = math.Random(7);
-    final dark = Paint()..color = const VColor(0x1A000000), lit = Paint()..color = const VColor(0x0DFFFFFF);
+    final dark = Paint()..color = const Color(0x1A000000), lit = Paint()..color = const Color(0x0DFFFFFF);
     for (var i = 0; i < 900; i++) {
       final o = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
       canvas.drawOval(Rect.fromCenter(center: o, width: 2 + rnd.nextDouble() * 5, height: 1 + rnd.nextDouble() * 2), i.isEven ? dark : lit);
     }
     // The spine.
     final spine = Rect.fromLTWH(0, 0, 26, size.height);
-    canvas.drawRect(spine, Paint()..shader = const LinearGradient(colors: [VColor(0x99000000), VColor(0x22FFFFFF), VColor(0x77000000)]).createShader(spine));
+    canvas.drawRect(spine, Paint()..shader = const LinearGradient(colors: [Color(0x99000000), Color(0x22FFFFFF), Color(0x77000000)]).createShader(spine));
     canvas.restore();
     // Stitches and a gold frame.
     final frame = Rect.fromLTRB(38, 16, size.width - 16, size.height - 16);
@@ -373,7 +373,7 @@ class _CoverPainter extends CustomPainter {
       canvas.drawLine(Offset(s.left, y), Offset(s.left, y + 5), stitch);
       canvas.drawLine(Offset(s.right, y), Offset(s.right, y + 5), stitch);
     }
-    final gold = Paint()..shader = LinearGradient(colors: [Color.lerp(c, VColors.white, 0.35)!, c, Color.lerp(c, VColors.black, 0.45)!]).createShader(r);
+    final gold = Paint()..shader = LinearGradient(colors: [Color.lerp(c, Colors.white, 0.35)!, c, Color.lerp(c, Colors.black, 0.45)!]).createShader(r);
     for (final (o, dx, dy) in [(Offset(size.width, 0), -1.0, 1.0), (Offset(size.width, size.height), -1.0, -1.0)]) {
       canvas.drawPath(
           Path()

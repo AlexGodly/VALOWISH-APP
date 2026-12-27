@@ -356,7 +356,7 @@ class _OwnedBundlesPageState extends State<OwnedBundlesPage> {
       rows.sort((x, y) => (y.$3 / y.$2.length).compareTo(x.$3 / x.$2.length));
       return Scaffold(
         appBar: AppBar(title: Text('BUNDLES (${rows.length})')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 60 + MediaQuery.paddingOf(context).bottom), children: [
           TextField(
             decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search bundles', isDense: true),
             onChanged: (v) => setState(() => q = v.trim().toLowerCase()),

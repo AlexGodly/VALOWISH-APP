@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'look.dart';
-export 'look.dart' show VColor, VShadow;
+export 'look.dart' show VColor, VShadow, vivid;
 
 /// VALORANT-style palette, matching the website.
 class VColors {
