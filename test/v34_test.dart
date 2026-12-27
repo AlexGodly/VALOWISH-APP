@@ -1,8 +1,11 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valowish/src/data/perf.dart';
 import 'package:valowish/src/data/store_prefs.dart';
 import 'package:valowish/src/data/tab_layout.dart';
+import 'package:valowish/src/ui/sharp_image.dart';
 
 List<String> _on(String page) => [for (final (id, on) in TabLayout.of(page)) if (on) id];
 
@@ -71,4 +74,9 @@ void main() {
   });
 
   test('minigames are on for everyone new', () => expect(minigamesOn(), isTrue));
+
+  test('a background keeps its crop', () {
+    expect(coverRect(const Size(700, 1000), const Size(1400, 400), 0, 0, 1), const Rect.fromLTWH(0, 400, 700, 200));
+    expect(coverRect(const Size(700, 1000), const Size(1400, 400), 1, -1, 2), const Rect.fromLTWH(350, 0, 350, 100));
+  });
 }
