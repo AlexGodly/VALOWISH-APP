@@ -720,7 +720,22 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
     item: it,
     big: it.kind.startsWith('tcg:'),
     count: book.count(it.id),
-    onTap: () => openCardViewer(context, [it], 0),
+    onTap: () => openCardViewer(context, [it], 0,
+        buyOf: mine
+            ? null
+            : (_) => (
+                  price: price,
+                  where: 'LISTED BY @${l['seller']}',
+                  done: false,
+                  doneLabel: 'BOUGHT',
+                  label: 'BUY',
+                  buy: () async {
+                    if (await buyListing(context, s, l)) {
+                      changed();
+                      if (context.mounted) Navigator.of(context).maybePop();
+                    }
+                  },
+                )),
     tag: book.has(it.id) ? null : Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.green, child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: Colors.black))),
     footer: Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
@@ -1700,7 +1715,14 @@ class _LimitedDropState extends State<LimitedDrop> {
               return RevealCard(enabled: mgRevealOn(), scope: '${_key}:$day', cardKey: '$idx', item: it, minHeight: 0, child: CollectCard(
                 item: it,
                 count: book.count(it.id),
-                onTap: () => openCardViewer(context, [for (final y in items) cardItem(s.catalog, y.id)], idx),
+                onTap: () => openCardViewer(context, [for (final y in items) cardItem(s.catalog, y.id)], idx, buyOf: (c) {
+                  final y = items.where((z) => z.id == c.id).firstOrNull;
+                  if (y == null) return null;
+                  final inf = asMap(st[y.id]);
+                  final lf = y.stock - ((inf['n'] as num?)?.toInt() ?? 0);
+                  final g = inf['me'] == true || book.boughtFor(_key, y.id, day);
+                  return (price: price(s, c), where: 'LIMITED DROP PRICE', done: g || lf <= 0, doneLabel: g ? 'YOU GOT ONE' : 'SOLD OUT', label: 'BUY', buy: () => _buy(s, book, c, y.stock));
+                }),
                 tag: Container(
                   margin: const EdgeInsets.only(left: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -1793,7 +1815,15 @@ class VaultTab extends StatelessWidget {
           return RevealCard(enabled: mgRevealOn(), scope: '$key:${p.id}', cardKey: '${vault.indexOf(id)}', item: it, minHeight: 0, child: CollectCard(
             item: it,
             count: book.count(id),
-            onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id)),
+            onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id),
+                buyOf: (c) => (
+                      price: vaultPrice(s.data, c),
+                      where: p.open ? 'VAULT PRICE' : 'THE VAULT IS CLOSED',
+                      done: book.boughtFor(key, c.id, p.id) || !p.open,
+                      doneLabel: p.open ? 'BOUGHT' : 'CLOSED',
+                      label: 'BUY',
+                      buy: () => _buyVault(context, s, c, key, p.id),
+                    )),
             footer: Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
               child: SizedBox(
@@ -1804,18 +1834,7 @@ class VaultTab extends StatelessWidget {
                         style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: p.open && book.coins >= price ? VColors.gold : VColors.line),
                         onPressed: !p.open
                             ? null
-                            : () async {
-                                if (!book.canBuyStore(price)) {
-                                  toast(context, 'You need ${coins(price - book.coins)} more.');
-                                  return;
-                                }
-                                final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', token: book.storeToken(price));
-                                if (!ok || !context.mounted) return;
-                                if (book.buyOther(id, price, 'Bought ${it.name} from the Vault', pirate: true)) {
-                                  book.markBought(key, id, p.id);
-                                  await showPurchased(context, [it]);
-                                }
-                              },
+                            : () => _buyVault(context, s, it, key, p.id),
                         child: CoinAmount(price, size: 12, color: p.open ? Colors.black : VColors.muted),
                       ),
               ),
@@ -1823,6 +1842,34 @@ class VaultTab extends StatelessWidget {
           ));
         }(),
     ]);
+  }
+
+  Future<void> _buyVault(BuildContext context, AppScope s, Item it, String key, String period) async {
+    final book = CardBook(s.data);
+    final price = vaultPrice(s.data, it);
+    if (!book.canBuyStore(price)) {
+      toast(context, 'You need ${coins(price - book.coins)} more.');
+      return;
+    }
+    final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', token: book.storeToken(price));
+    if (!ok || !context.mounted) return;
+    if (book.buyOther(it.id, price, 'Bought ${it.name} from the Vault', pirate: true)) {
+      book.markBought(key, it.id, period);
+      await showPurchased(context, [it]);
+    }
+  }
+
+  Future<void> _buyBundle(BuildContext context, AppScope s, CardBundle b) async {
+    final book = CardBook(s.data);
+    final items = [for (final id in b.items) cardItem(s.catalog, id)];
+    final price = book.bundlePrice(s.catalog, b);
+    if (!book.canBuyStore(price)) {
+      toast(context, 'You need ${coins(price - book.coins)} more.');
+      return;
+    }
+    final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', token: book.storeToken(price));
+    if (!ok || !context.mounted) return;
+    if (book.buyBundle(s.catalog, b)) await showPurchased(context, items);
   }
 
   /// 19.0.2: bundles side by side on big screens (2 or 3 a row), one per row on phones.
@@ -1857,15 +1904,7 @@ class VaultTab extends StatelessWidget {
                     style: FilledButton.styleFrom(backgroundColor: open && book.coins >= price ? VColors.violet : VColors.line),
                     onPressed: !open
                         ? null
-                        : () async {
-                            if (!book.canBuyStore(price)) {
-                              toast(context, 'You need ${coins(price - book.coins)} more.');
-                              return;
-                            }
-                            final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', token: book.storeToken(price));
-                            if (!ok || !context.mounted) return;
-                            if (book.buyBundle(s.catalog, b)) await showPurchased(context, items);
-                          },
+                        : () => _buyBundle(context, s, b),
                     child: CoinAmount(price, size: 13, color: Colors.white),
                   ),
           ]),
@@ -1880,7 +1919,22 @@ class VaultTab extends StatelessWidget {
               crossAxisSpacing: 6,
               mainAxisSpacing: 6,
               childAspectRatio: 0.7,
-              children: [for (final (i, it) in items.indexed) CollectCard(item: it, count: book.count(it.id), onTap: () => openCardViewer(context, items, i))],
+              children: [
+                for (final (i, it) in items.indexed)
+                  CollectCard(
+                    item: it,
+                    count: book.count(it.id),
+                    onTap: () => openCardViewer(context, items, i,
+                        buyOf: (_) => (
+                              price: price,
+                              where: open ? 'THE WHOLE ${b.name.toUpperCase()} BUNDLE (${items.length} CARDS)' : 'BUNDLES ARE CLOSED',
+                              done: book.boughtFor('bundlesBought', b.id, vaultPeriod().id) || !open,
+                              doneLabel: open ? 'BUNDLE BOUGHT' : 'CLOSED',
+                              label: 'BUY THE BUNDLE',
+                              buy: () => _buyBundle(context, s, b),
+                            )),
+                  ),
+              ],
             );
           }),
         ]),

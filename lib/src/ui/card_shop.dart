@@ -514,7 +514,23 @@ Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {Stri
   }
 }
 
-Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false, List<String>? all}) {
+/// The store's price and buy action for a card, for the card viewer.
+ViewerBuy _storeBuy(BuildContext context, AppScope s, Item it, {required bool night, int off = 0}) {
+  final book = CardBook(s.data);
+  final full = (cardPrice(s.data, it) * (night ? kNightMarkup : kStoreMarkup)).round();
+  final price = off > 0 ? (full * (100 - off) / 100).round() : full;
+  final bought = (night ? book.boughtNight : book.boughtToday).contains(it.id);
+  return (
+    price: price,
+    where: night ? 'NIGHT MARKET PRICE${off > 0 ? ' · −$off%' : ''}' : 'DAILY STORE PRICE',
+    done: bought,
+    doneLabel: 'BOUGHT',
+    label: 'BUY',
+    buy: () => _buy(context, book, it, price, from: night ? 'night' : 'store'),
+  );
+}
+
+Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false, List<String>? all, List<int>? offs}) {
   final it = cardItem(s.catalog, id);
   // 27.1: the Daily Store costs ×3 a card's value; the Night Market ×1.6
   // before its discount.
@@ -527,7 +543,10 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
     big: big || it.kind.startsWith('tcg:'),
     count: book.count(id),
     // 17.0: swipe through the whole section from any of its cards.
-    onTap: () => all == null ? openCardViewer(context, [it], 0) : openCardViewer(context, [for (final x in all) cardItem(s.catalog, x)], i),
+    onTap: () => all == null ? openCardViewer(context, [it], 0, buyOf: (x) => _storeBuy(context, s, x, night: night, off: off)) : openCardViewer(context, [for (final x in all) cardItem(s.catalog, x)], i, buyOf: (x) {
+          final k = all.indexOf(x.id);
+          return _storeBuy(context, s, x, night: night, off: offs != null && k >= 0 && k < offs.length ? offs[k] : 0);
+        }),
     tag: Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         margin: const EdgeInsets.only(left: 4),
@@ -670,12 +689,18 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
 /// One card, full page.
 Future<void> showCardDetail(BuildContext context, Item it) => openCardViewer(context, [it], 0);
 
+/// 28.4: a buy button in the card viewer, with the price where you opened it
+/// (the store, the Night Market, the Vault, a bundle, the drop or a player's
+/// listing). [buy] runs the usual purchase (confirmation, sounds and all).
+typedef ViewerBuy = ({int price, String where, bool done, String doneLabel, String label, Future<void> Function() buy});
+
 /// Cards full page, one per page: swipe left and right to go through them.
-Future<void> openCardViewer(BuildContext context, List<Item> items, int start, {Map<String, int>? counts, String? owner}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardViewer(items: items, start: start < 0 ? 0 : start, counts: counts, owner: owner)));
+Future<void> openCardViewer(BuildContext context, List<Item> items, int start, {Map<String, int>? counts, String? owner, ViewerBuy? Function(Item it)? buyOf}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardViewer(items: items, start: start < 0 ? 0 : start, counts: counts, owner: owner, buyOf: buyOf)));
 
 class CardViewer extends StatefulWidget {
-  const CardViewer({super.key, required this.items, this.start = 0, this.counts, this.owner});
+  const CardViewer({super.key, required this.items, this.start = 0, this.counts, this.owner, this.buyOf});
+  final ViewerBuy? Function(Item it)? buyOf;
   final List<Item> items;
   final int start;
   /// Another collector's counts (their cards); null = yours.
@@ -774,6 +799,37 @@ class _CardViewerState extends State<CardViewer> {
                     ),
                   ],
                   const SizedBox(height: 14),
+                  // 28.4: buy it right here, at the price where you opened it.
+                  if (widget.buyOf?.call(it) case final ViewerBuy b) ...[
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: b.done
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                alignment: Alignment.center,
+                                decoration: ShapeDecoration(color: VColors.green.withValues(alpha: 0.15), shape: cutShape(cut: 10, side: const BorderSide(color: VColors.green))),
+                                child: Text(b.doneLabel, style: VText.d(18, weight: FontWeight.w900, color: VColors.green)),
+                              )
+                            : FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
+                                onPressed: () async {
+                                  await b.buy();
+                                  if (mounted) setState(() {});
+                                },
+                                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  const Icon(Icons.shopping_bag_outlined),
+                                  const SizedBox(width: 8),
+                                  Text('${b.label}  ', style: VText.d(18, weight: FontWeight.w900, color: Colors.black)),
+                                  CoinAmount(b.price, size: 17, color: Colors.black),
+                                ]),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(b.where, textAlign: TextAlign.center, style: VText.m(9)),
+                    const SizedBox(height: 12),
+                  ],
                   Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
                     // 17.0: cards sell on the player market; Quick sell is a 7-day perk.
                     if (mine && count > 0) FilledButton.icon(onPressed: () => listCard(context, s, it), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('SELL ON THE MARKET')),
@@ -1011,7 +1067,7 @@ class _NightTab extends StatelessWidget {
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
             childAspectRatio: 0.62,
-            children: [for (var i = 0; i < 6; i++) _offer(context, s, book, scope, keys, i, nm.items[i], off: nm.off[i], night: true, all: nm.items)],
+            children: [for (var i = 0; i < 6; i++) _offer(context, s, book, scope, keys, i, nm.items[i], off: nm.off[i], night: true, all: nm.items, offs: nm.off)],
           ),
         ]);
       },
