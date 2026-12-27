@@ -43,7 +43,7 @@ class StorePrefs extends ChangeNotifier {
     'sound.tab': true,
     'sound.dock': true,
     'sound.switch': true,
-    'sound.splash': true,
+    'sound.splash': false,
     'welcome.done': false,
     // Live (4.0): turn off everything that acts in your game client (queue,
     // ready, privacy, invites, agent pick and lock, leaving). On by default.
