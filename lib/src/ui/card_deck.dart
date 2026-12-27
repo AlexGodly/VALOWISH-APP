@@ -11,7 +11,7 @@ import '../data/catalog.dart';
 import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart';
-import 'theme.dart';
+import 'theme.dart' hide editionColor;
 import 'widgets.dart';
 
 const kDeckSorts = [

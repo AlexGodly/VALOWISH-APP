@@ -11,7 +11,7 @@ import '../data/card_book.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/minigames.dart';
-import '../data/perf.dart' show potatoMode;
+import '../data/perf.dart' show minigamesOn, potatoMode;
 import '../data/store_prefs.dart';
 import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
