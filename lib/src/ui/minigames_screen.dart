@@ -19,6 +19,7 @@ import 'wheel_reel.dart' show WheelReelScreen;
 import 'minigames_extra.dart';
 import 'minigames_v29.dart';
 import 'minigames_v30.dart';
+import 'minigames_weapons.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'pack_sfx.dart';
 import 'package:flutter/services.dart' show HapticFeedback;

@@ -16,6 +16,7 @@ import '../data/catalog.dart';
 import '../data/game_content.dart' show ContractDef;
 import '../data/json_util.dart';
 import '../data/minigames.dart';
+import '../data/slice_sort.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -27,9 +28,11 @@ import 'unique_colors.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../data/perf.dart';
 import 'card_market.dart';
+import 'collection_book.dart';
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
 import 'minigames_extra.dart' show kWeeklyReward;
+import 'pack_sfx.dart';
 import 'purchase_ui.dart';
 import 'reveal_card.dart';
 import 'skin_page.dart' show openSkin;
@@ -1661,9 +1664,172 @@ class _CardCollectionState extends State<CardCollection> {
   String _memoKey = '';
   String _statsKey = '';
   Map<String, (int, int)> _perKind = {};
-  List<CardRef>? _allRefs;
   List<CardRef> _memoRefs = const [];
   int _dupValue = 0;
+
+  // 32.0: filtering and sorting run in small slices between frames; the old
+  // list stays on screen until the new one is ready.
+  int _job = 0;
+  bool _working = false, _ready = false;
+  String _filterKey = '', _wantKey = '';
+
+  /// Every card of the open kind, and its weapons and counts, kept until the
+  /// collection or the catalog changes.
+  String _refsKey = '';
+  List<CardRef> _refs = const [];
+  List<String> _weapons = const [];
+  int _owned = 0, _dupes = 0, _copies = 0;
+
+  /// 'scroll' (one long list), 'pages' or 'book'.
+  int _page = 0, _bookPage = 0;
+  GlobalKey<CollectionBookState> _book = GlobalKey();
+  String get _view => StorePrefs.instance.get<String>('collection.view');
+
+  @override
+  void dispose() {
+    _job++;
+    super.dispose();
+  }
+
+  Future<void> _work(AppScope s, List<CardRef> all, Map<String, int> have, Map<String, dynamic> got, String key, String filterKey) async {
+    final job = ++_job;
+    bool alive() => mounted && job == _job;
+    final sl = Slicer();
+    // Not inside the build that asked for it.
+    await sl.rest();
+    if (!alive()) return;
+    if (!_working) setState(() => _working = true);
+    final ql = q.trim().toLowerCase();
+    final show = this.show, sort = this.sort, trend = this.trend;
+    final keyed = <(CardRef, int, String, int)>[];
+    var k = 0;
+    for (final x in all) {
+      if (++k & 63 == 0 && sl.full) {
+        await sl.rest();
+        if (!alive()) return;
+      }
+      final id = x.id;
+      final n = have[id] ?? 0;
+      if (show == 'collected' && n == 0) continue;
+      if (show == 'missing' && n > 0) continue;
+      if (show == 'duplicates' && n < 2) continue;
+      final it = x.it;
+      if (it != null) {
+        if (weaponF.isNotEmpty && !weaponF.contains(it.weapon)) continue;
+        if (editionF.isNotEmpty && !editionF.contains(it.edition)) continue;
+      } else {
+        if (setF.isNotEmpty && !setF.contains(x.g!.setAt(x.i))) continue;
+        if (rarityF.isNotEmpty && !rarityF.contains(x.g!.rarityAt(x.i))) continue;
+      }
+      if (ql.isNotEmpty && !x.name.toLowerCase().contains(ql)) continue;
+      int price() => it == null ? (kTcgTierCoins[x.rank] ?? 450) : cardPrice(s.data, it);
+      if (valueF.isNotEmpty) {
+        final v = price();
+        if (!_valueBands.any((b) => valueF.contains(b.$1) && v >= b.$3 && v < b.$4)) continue;
+      }
+      if (trend.isNotEmpty) {
+        final ch = CardEconomy.instance.change(id);
+        if (trend == 'up' ? ch <= 0 : ch >= 0) continue;
+      }
+      // Sort keys worked out once per card, not on every comparison.
+      keyed.add((
+        x,
+        sort == 'price' || sort == 'cheap' ? price() : sort == 'copies' ? n : sort == 'newest' || sort == 'name' ? 0 : x.rank,
+        sort == 'name' || sort == 'rarity' ? x.name : (sort == 'newest' ? '${got[id] ?? ''}' : ''),
+        n > 0 ? 1 : 0,
+      ));
+    }
+    final done = await sliceSort<(CardRef, int, String, int)>(
+        keyed,
+        switch (sort) {
+          'name' => (a, b) => a.$3.compareTo(b.$3),
+          'price' || 'copies' => (a, b) => b.$2.compareTo(a.$2),
+          'cheap' || 'common' => (a, b) => a.$2.compareTo(b.$2),
+          'newest' => (a, b) => b.$3.compareTo(a.$3),
+          _ => (a, b) => b.$4 != a.$4 ? b.$4.compareTo(a.$4) : (b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$3.compareTo(b.$3)),
+        },
+        alive,
+        slicer: sl);
+    if (done == null || !alive()) return;
+    setState(() {
+      _memoRefs = [for (final e in done) e.$1];
+      _memoKey = key;
+      _working = false;
+      _ready = true;
+      if (filterKey != _filterKey) {
+        // A new filter or order starts from the beginning.
+        if (_filterKey.isNotEmpty) {
+          _bookPage = math.min(1, _bookPage);
+          _book = GlobalKey();
+        }
+        _filterKey = filterKey;
+        _page = 0;
+      }
+    });
+  }
+
+  /// A card of the list, wherever it's shown.
+  Widget _card(BuildContext c, List<CardRef> l, int i, Map<String, int> have) {
+    final it = l[i].item;
+    final n = have[it.id] ?? 0;
+    return CollectCard(
+      key: ValueKey(it.id),
+      item: it,
+      count: n,
+      locked: n == 0,
+      // 27.5: swipe through every card shown here, locked ones too
+      // (up to 200 either side, so huge card games stay light).
+      onTap: () {
+        final a = math.max(0, i - 200), b = math.min(l.length, i + 201);
+        openCardViewer(context, [for (var k = a; k < b; k++) l[k].item], i - a, counts: have);
+      },
+    );
+  }
+
+  String _bookLabel(int p, int cards) => p == 0 ? 'COVER' : 'PAGE $p OF ${bookPages(cards) - 1}';
+
+  void _openBook(String title, String subtitle, Color color, List<CardRef> l, Map<String, int> have) {
+    final key = GlobalKey<CollectionBookState>();
+    var page = math.max(1, _bookPage);
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => StatefulBuilder(
+        builder: (c, set) => Scaffold(
+          appBar: AppBar(title: Text(title.toUpperCase())),
+          body: SafeArea(
+            child: Column(children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (c, box) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: CollectionBook(
+                      key: key,
+                      title: title,
+                      subtitle: subtitle,
+                      color: color,
+                      count: l.length,
+                      initialPage: page,
+                      maxHeight: box.maxHeight,
+                      card: (c, i) => _card(c, l, i, have),
+                      onPage: (p) {
+                        if (c.mounted) set(() => page = p);
+                        _bookPage = p;
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: PageBarControl(page: page, pages: bookPages(l.length), color: color, label: (p) => _bookLabel(p, l.length), onPage: (p) => key.currentState?.goTo(p)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    )).then((_) {
+      if (mounted) setState(() => _book = GlobalKey());
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1677,7 +1843,7 @@ class _CardCollectionState extends State<CardCollection> {
       final have = book.cards;
       final kinds = book.kinds;
       // 27.5 fix: 'val' (All VALORANT) isn't one of the kinds, so it was reset.
-      if (kind != 'all' && kind != 'val' && !kinds.any((k) => k.$1 == kind)) kind = 'all';
+      if (widget.fixedKind == null && kind != 'all' && kind != 'val' && !kinds.any((k) => k.$1 == kind)) kind = 'all';
       if (kind.startsWith('tcg:') && TcgBook.instance.games[kind.substring(4)] == null) TcgBook.instance.ensure(kind.substring(4));
       final tcg = kind.startsWith('tcg:');
       final game = tcg ? TcgBook.instance.games[kind.substring(4)] : null;
@@ -1691,7 +1857,6 @@ class _CardCollectionState extends State<CardCollection> {
           final n = k.$1.startsWith('tcg:') ? have.keys.where((id) => id.startsWith('${k.$1}:')).length : kindItems(s, k.$1).where((x) => (have[x.id] ?? 0) > 0).length;
           _perKind[k.$1] = (kindCount(s, k.$1), n);
         }
-        _allRefs = null;
         var dv = 0;
         for (final e in have.entries) {
           if (e.value > 1) dv += (sellPrice(s.data, cardItem(s.catalog, e.key)) * heldBonus(book.dupeSince(e.key)) * (e.value - 1)).round();
@@ -1709,64 +1874,40 @@ class _CardCollectionState extends State<CardCollection> {
       }
 
       // 17.0: 'val' = every VALORANT kind together (skins, buddies, cards…).
-      final all = kind == 'all'
-          ? (_allRefs ??= [for (final k in kinds) ...refsOf(k.$1)])
-          : kind == 'val'
-              ? [for (final k in kinds.where((k) => !k.$1.startsWith('tcg:'))) ...refsOf(k.$1)]
-              : refsOf(kind);
-      final weapons = kind == 'skins' || kind == 'val' ? ({for (final x in all) if (x.it != null && x.it!.kind == 'skins') x.it!.weapon}.toList()..sort()) : <String>[];
-      final memoKey = '$kind|$show|$q|${weaponF.join(',')}|${editionF.join(',')}|${setF.join(',')}|${rarityF.join(',')}|${valueF.join(',')}|$trend|$sort|${have.length}|${book.duplicates}|${all.length}|${CardBook.dayKey()}';
-      if (memoKey != _memoKey) {
-        final ql = q.toLowerCase();
-        final picked = <(CardRef, String, int)>[];
-        for (final x in all) {
-          final id = x.id;
-          final n = have[id] ?? 0;
-          if (show == 'collected' && n == 0) continue;
-          if (show == 'missing' && n > 0) continue;
-          if (show == 'duplicates' && n < 2) continue;
-          final it = x.it;
-          if (it != null) {
-            if (weaponF.isNotEmpty && !weaponF.contains(it.weapon)) continue;
-            if (editionF.isNotEmpty && !editionF.contains(it.edition)) continue;
-          } else {
-            if (setF.isNotEmpty && !setF.contains(x.g!.setAt(x.i))) continue;
-            if (rarityF.isNotEmpty && !rarityF.contains(x.g!.rarityAt(x.i))) continue;
+      final refsKey = '$kind|${tcg ? game?.length ?? 0 : 0}|$statsKey';
+      if (refsKey != _refsKey) {
+        _refsKey = refsKey;
+        _refs = kind == 'all'
+            ? [for (final k in kinds) ...refsOf(k.$1)]
+            : kind == 'val'
+                ? [for (final k in kinds.where((k) => !k.$1.startsWith('tcg:'))) ...refsOf(k.$1)]
+                : refsOf(kind);
+        _weapons = kind == 'skins' || kind == 'val' ? ({for (final x in _refs) if (x.it != null && x.it!.kind == 'skins') x.it!.weapon}.toList()..sort()) : <String>[];
+        _owned = _dupes = _copies = 0;
+        if (widget.fixedKind != null) {
+          for (final x in _refs) {
+            final n = have[x.id] ?? 0;
+            if (n > 0) _owned++;
+            if (n > 1) _dupes++;
+            _copies += n;
           }
-          if (ql.isNotEmpty && !x.name.toLowerCase().contains(ql)) continue;
-          if (valueF.isNotEmpty) {
-            final v = it == null ? (kTcgTierCoins[x.rank] ?? 450) : cardPrice(s.data, it);
-            if (!_valueBands.any((b) => valueF.contains(b.$1) && v >= b.$3 && v < b.$4)) continue;
-          }
-          if (trend.isNotEmpty) {
-            final ch = CardEconomy.instance.change(id);
-            if (trend == 'up' ? ch <= 0 : ch >= 0) continue;
-          }
-          picked.add((x, id, n));
         }
-        // Sort keys worked out once per card, not on every comparison.
-        int price((CardRef, String, int) e) => e.$1.it == null ? (kTcgTierCoins[e.$1.rank] ?? 450) : cardPrice(s.data, e.$1.it!);
-        final keyed = [
-          for (final e in picked)
-            (
-              e.$1,
-              sort == 'price' || sort == 'cheap' ? price(e) : sort == 'copies' ? e.$3 : sort == 'newest' ? 0 : e.$1.rank,
-              sort == 'name' || sort == 'rarity' ? e.$1.name : (sort == 'newest' ? book.firstGot(e.$2) : ''),
-              e.$3 > 0 ? 1 : 0,
-            ),
-        ];
-        keyed.sort((a, b) => switch (sort) {
-              'name' => a.$3.compareTo(b.$3),
-              'price' || 'copies' => b.$2.compareTo(a.$2),
-              'cheap' || 'common' => a.$2.compareTo(b.$2),
-              'newest' => b.$3.compareTo(a.$3),
-              _ => b.$4 != a.$4 ? b.$4.compareTo(a.$4) : (b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$3.compareTo(b.$3)),
-            });
-        _memoKey = memoKey;
-        _memoRefs = [for (final e in keyed) e.$1];
+      }
+      final all = _refs;
+      final weapons = _weapons;
+      final filterKey = '$kind|$show|${q.trim()}|${weaponF.join(',')}|${editionF.join(',')}|${setF.join(',')}|${rarityF.join(',')}|${valueF.join(',')}|$trend|$sort';
+      final memoKey = '$filterKey|$refsKey|${CardBook.dayKey()}';
+      if (memoKey != _memoKey && memoKey != _wantKey && all.isNotEmpty) {
+        _wantKey = memoKey;
+        _work(s, all, have, sort == 'newest' ? book.gotDates : const {}, memoKey, filterKey);
+      } else if (memoKey == _memoKey && _wantKey != memoKey) {
+        // Back to what's already shown: drop the job under way.
+        _wantKey = memoKey;
+        _job++;
+        _working = false;
       }
       final l = _memoRefs;
-      final got = kind == 'all' ? 0 : kind == 'val' ? kinds.where((k) => !k.$1.startsWith('tcg:')).fold<int>(0, (a, k) => a + (_perKind[k.$1]?.$2 ?? 0)) : (_perKind[kind]?.$2 ?? 0);
+      final got = kind == 'all' ? 0 : kind == 'val' ? kinds.where((k) => !k.$1.startsWith('tcg:')).fold<int>(0, (a, k) => a + (_perKind[k.$1]?.$2 ?? 0)) : (widget.fixedKind != null ? _owned : _perKind[kind]?.$2 ?? 0);
       var totalAll = 0, gotAll = 0;
       for (final v in _perKind.values) {
         totalAll += v.$1;
@@ -1776,7 +1917,7 @@ class _CardCollectionState extends State<CardCollection> {
       final cols = gridCols(context, 165, min: 3);
       final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.fixedKind != null)
-          _gameHero(s, book, all, have)
+          _gameHero(book, all)
         else ...[
         PremiumHero(
           icon: Icons.collections_bookmark,
@@ -1857,6 +1998,19 @@ class _CardCollectionState extends State<CardCollection> {
             ],
           ),
         ]),
+        const SizedBox(height: 8),
+        // 32.0: the same cards as one long list, in pages, or as a book.
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact, selectedBackgroundColor: VColors.gold.withValues(alpha: 0.24), selectedForegroundColor: VColors.gold),
+          segments: const [
+            ButtonSegment(value: 'scroll', icon: Icon(Icons.grid_view, size: 16), label: Text('SCROLL')),
+            ButtonSegment(value: 'pages', icon: Icon(Icons.auto_awesome_mosaic_outlined, size: 16), label: Text('PAGES')),
+            ButtonSegment(value: 'book', icon: Icon(Icons.menu_book, size: 16), label: Text('BOOK')),
+          ],
+          selected: {_view},
+          onSelectionChanged: (v) => setState(() => StorePrefs.instance.put('collection.view', v.first)),
+        ),
         const SizedBox(height: 6),
         // 27.1: what to show, a Filters button with the full panel, and the
         // filters in use as chips you can remove one by one.
@@ -1896,9 +2050,26 @@ class _CardCollectionState extends State<CardCollection> {
           ]),
         ],
         const SizedBox(height: 6),
-        Text('${kind == 'all' ? 'All cards' : kind == 'val' ? 'All VALORANT' : kinds.firstWhere((k) => k.$1 == kind).$2}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
-        const SizedBox(height: 8),
+        Text('${kind == 'all' ? 'All cards' : kind == 'val' ? 'All VALORANT' : cardGameName(book, kind)}: ${fmt(kind == 'all' ? gotAll : got)} of ${fmt(all.length)} collected · showing ${fmt(l.length)}', style: VText.m(9)),
+        SizedBox(height: 8, child: _working ? const Center(child: LinearProgressIndicator(minHeight: 2, color: VColors.gold, backgroundColor: Colors.transparent)) : null),
       ]);
+      final view = _view;
+      final int perPage = cols * math.max<int>(4, (24 / cols).ceil());
+      final int pages = math.max<int>(1, (l.length / perPage).ceil());
+      final int page = _page.clamp(0, pages - 1);
+      final from = view == 'pages' ? page * perPage : 0;
+      final shown = view == 'pages' ? math.min(perPage, l.length - from) : l.length;
+      final bookTitle = widget.fixedKind == null ? 'My collection' : cardGameName(book, kind);
+      final bookSub = widget.fixedKind == null ? '${fmt(gotAll)} of ${fmt(totalAll)} cards' : '${fmt(_owned)} of ${fmt(all.length)} cards';
+      final bookColor = widget.fixedKind == null ? VColors.gold : cardGameColor(kind);
+      Widget pager() => PageBarControl(
+            page: page,
+            pages: pages,
+            onPage: (p) {
+              PackSfx.instance.page();
+              setState(() => _page = p);
+            },
+          );
       final grid = CustomScrollView(slivers: [
         SliverPadding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), sliver: SliverToBoxAdapter(child: header)),
         if (all.isEmpty)
@@ -1910,33 +2081,44 @@ class _CardCollectionState extends State<CardCollection> {
                   : const CircularProgressIndicator(),
             ),
           )
+        else if (l.isEmpty && (!_ready || _working))
+          const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator()))
         else if (l.isEmpty)
           SliverFillRemaining(hasScrollBody: false, child: Center(child: Muted(show == 'collected' ? 'No cards here yet. Buy some in the coin store or open a pack.' : 'Nothing matches.')))
-        else
+        else if (view == 'book')
           SliverPadding(
-            padding: pagePad(context, top: 0),
+            padding: pagePad(context, top: 4),
+            sliver: SliverToBoxAdapter(
+              child: Column(children: [
+                CollectionBook(
+                  key: _book,
+                  title: bookTitle,
+                  subtitle: bookSub,
+                  color: bookColor,
+                  count: l.length,
+                  version: '$_memoKey${identityHashCode(l)}',
+                  initialPage: _bookPage,
+                  maxHeight: math.max(420, MediaQuery.sizeOf(context).height * 0.82),
+                  card: (c, i) => _card(c, l, i, have),
+                  onPage: (p) => setState(() => _bookPage = p),
+                ),
+                const SizedBox(height: 8),
+                PageBarControl(page: _bookPage, pages: bookPages(l.length), color: bookColor, label: (p) => _bookLabel(p, l.length), onPage: (p) => _book.currentState?.goTo(p)),
+                TextButton.icon(onPressed: () => _openBook(bookTitle, bookSub, bookColor, l, have), icon: const Icon(Icons.fullscreen), label: const Text('FULL SCREEN')),
+              ]),
+            ),
+          )
+        else ...[
+          if (view == 'pages') SliverPadding(padding: pagePad(context, top: 0, bottom: 4), sliver: SliverToBoxAdapter(child: pager())),
+          SliverPadding(
+            padding: pagePad(context, top: 0, bottom: view == 'pages' ? 8 : 120),
             sliver: SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.72),
-              delegate: SliverChildBuilderDelegate(
-                (c, i) {
-                  final it = l[i].item;
-                  final n = have[it.id] ?? 0;
-                  return CollectCard(
-                    item: it,
-                    count: n,
-                    locked: n == 0,
-                    // 27.5: swipe through every card shown here, locked ones too
-                    // (up to 200 either side, so huge card games stay light).
-                    onTap: () {
-                      final a = math.max(0, i - 200), b = math.min(l.length, i + 201);
-                      openCardViewer(context, [for (var k = a; k < b; k++) l[k].item], i - a, counts: have);
-                    },
-                  );
-                },
-                childCount: l.length,
-              ),
+              delegate: SliverChildBuilderDelegate((c, i) => _card(c, l, from + i, have), childCount: shown),
             ),
           ),
+          if (view == 'pages') SliverPadding(padding: pagePad(context, top: 0), sliver: SliverToBoxAdapter(child: pager())),
+        ],
       ]);
       if (widget.embedded) return grid;
       return Scaffold(appBar: AppBar(title: Text(widget.fixedKind == null ? 'CARD COLLECTION' : cardGameName(book, widget.fixedKind!).toUpperCase())), body: grid);
@@ -1944,14 +2126,8 @@ class _CardCollectionState extends State<CardCollection> {
   }
 
   /// 27.5: a card game's page header: its pack, progress and counts.
-  Widget _gameHero(AppScope s, CardBook book, List<CardRef> all, Map<String, int> have) {
-    var owned = 0, dupes = 0, copies = 0;
-    for (final x in all) {
-      final n = have[x.id] ?? 0;
-      if (n > 0) owned++;
-      if (n > 1) dupes++;
-      copies += n;
-    }
+  Widget _gameHero(CardBook book, List<CardRef> all) {
+    final owned = _owned, dupes = _dupes, copies = _copies;
     final total = all.length;
     final c = cardGameColor(kind);
     return Container(
@@ -2633,7 +2809,7 @@ int rarityColorForTcg(int tier) => switch (tier) { 6 => 0xFFFF3D6E, 5 => 0xFFFFC
 /// each card game you have on.
 List<(String, String)> cardGameEntries(CardBook book) => [('val', 'All VALORANT'), ...book.kinds];
 
-String cardGameName(CardBook book, String k) => k == 'val' ? 'All VALORANT' : (book.kinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k);
+String cardGameName(CardBook book, String k) => k == 'val' ? 'All VALORANT' : (book.kinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? (k.startsWith('tcg:') ? tcgGame(k.substring(4))?.name : null) ?? k);
 
 Color cardGameColor(String k) => k.startsWith('tcg:')
     ? Color(tcgGame(k.substring(4))?.color ?? 0xFF888888)

@@ -64,6 +64,10 @@ jobs:
           cat test.log
           [ $code -eq 0 ] || python tool/ci_annotate.py test test.log
           exit $code
+      - name: Every sound can be heard
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          python tool/check_sounds.py
       - name: Release contract
         run: python tool/release_guard.py
 

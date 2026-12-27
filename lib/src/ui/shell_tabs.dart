@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
+import 'ui_sfx.dart' show SfxTag;
 
 class TabEntry {
   const TabEntry(this.id, this.label, this.icon, {this.count, this.action = false, this.color, this.asset});
@@ -119,7 +120,7 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = entry.color ?? (sub ? VColors.gold : VColors.red);
     final label = entry.count == null ? entry.label : '${entry.label} · ${entry.count}';
-    return Tooltip(
+    return SfxTag('tab', child: Tooltip(
       message: label,
       child: Material(
         color: selected ? color.withValues(alpha: 0.22) : Colors.transparent,
@@ -143,6 +144,6 @@ class _Tab extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }

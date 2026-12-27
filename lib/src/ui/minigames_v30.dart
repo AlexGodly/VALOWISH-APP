@@ -20,8 +20,8 @@ class ValSfx {
   // 31.0: VALORANT's sounds live with the pack sounds (assets/sounds/packs/val-*.mp3)
   // and play through the same engine, which works on phones and keeps at most
   // 6 players (more players made low-end phones close the app).
-  static const kNames = ['spike_plant', 'spike_beep', 'spike_defuse', 'spike_explode', 'kill_1', 'kill_2', 'kill_3', 'kill_4', 'kill_5', 'ace'];
-  static const kRange = ['kill_1', 'kill_2', 'kill_3', 'kill_4', 'kill_5', 'ace'];
+  static const kNames = ['spike_plant', 'spike_beep', 'spike_defuse', 'spike_explode', 'kill_1', 'kill_2', 'kill_3', 'kill_4', 'ace'];
+  static const kRange = ['kill_1', 'kill_2', 'kill_3', 'kill_4', 'ace'];
   static const kSpike = ['spike_plant', 'spike_beep', 'spike_defuse', 'spike_explode'];
 
   static String file(String name) => 'val-${name.replaceAll('_', '-')}';
@@ -89,7 +89,7 @@ class GameTopBar extends StatelessWidget {
                 decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(widthFactor: v.clamp(0.0, 1.0), child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: LinearGradient(colors: [color.withValues(alpha: 0.6), color])))),
+                  child: FractionallySizedBox(widthFactor: v.clamp(0.0, 1.0), heightFactor: 1, child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: LinearGradient(colors: [color.withValues(alpha: 0.6), color])))),
                 ),
               ),
             ),
