@@ -302,7 +302,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
       height: narrow ? 210 : 250,
       decoration: ShapeDecoration(
         shape: cutShape(cut: 18, side: BorderSide(color: VColors.gold.withValues(alpha: 0.6), width: 1.4)),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2210), VColors.panel, Color(0xFF15110A)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF2B2210), VColors.panel, VColor(0xFF15110A)]),
         shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.15), blurRadius: 30)],
       ),
       clipBehavior: Clip.antiAlias,
@@ -311,7 +311,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0.05), Colors.black.withValues(alpha: 0.35), VColors.panel.withValues(alpha: 0.97)], stops: const [0, 0.45, 1]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.black.withValues(alpha: 0.05), VColors.black.withValues(alpha: 0.35), VColors.panel.withValues(alpha: 0.97)], stops: const [0, 0.45, 1]),
             ),
           ),
         ),
@@ -335,7 +335,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () => showCollectorPictureChoice(context),
-                        child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.edit, size: 15, color: Colors.white)),
+                        child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.edit, size: 15, color: VColors.white)),
                       ),
                     ),
                   ),
@@ -345,12 +345,12 @@ class _CollectorProfileState extends State<CollectorProfile> {
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Flexible(child: Text('@$uname', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 26 : 32, weight: FontWeight.w900).copyWith(shadows: const [Shadow(color: Colors.black87, blurRadius: 8)]))),
+                  Flexible(child: Text('@$uname', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 26 : 32, weight: FontWeight.w900).copyWith(shadows: const [Shadow(color: VColors.black87, blurRadius: 8)]))),
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [VColors.gold, Color(0xFF9C6B12)])),
-                    child: Text('LV $lvl', style: VText.b(11, weight: FontWeight.w900, color: Colors.black)),
+                    decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [VColors.gold, VColor(0xFF9C6B12)])),
+                    child: Text('LV $lvl', style: VText.b(11, weight: FontWeight.w900, color: VColors.black)),
                   ),
                 ]),
                 Text(isMe ? 'YOUR COLLECTOR PROFILE' : 'COLLECTOR', style: VText.m(9, color: VColors.gold)),
@@ -376,8 +376,8 @@ class _CollectorProfileState extends State<CollectorProfile> {
             top: 10,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(10)),
-              child: Text(it.name, style: VText.b(10, color: Colors.white70)),
+              decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(10)),
+              child: Text(it.name, style: VText.b(10, color: VColors.white70)),
             ),
           ),
       ]),
@@ -387,7 +387,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
   Widget _heroIcon(IconData icon, String tip, VoidCallback onTap) => Tooltip(
         message: tip,
         child: Material(
-          color: Colors.black.withValues(alpha: 0.5),
+          color: VColors.black.withValues(alpha: 0.5),
           shape: CircleBorder(side: BorderSide(color: VColors.gold.withValues(alpha: 0.6))),
           child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(8), child: Icon(icon, size: 20, color: VColors.gold))),
         ),
@@ -472,7 +472,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
                 _tile('LEVEL', Text('$lvl', style: VText.d(22, weight: FontWeight.w900)), Icons.military_tech, VColors.gold),
                 _tile('WISHCOINS', CoinAmount((d['coins'] as num?)?.toInt() ?? 0, size: 18), Icons.toll, VColors.amber),
                 _tile('CARDS', Text(fmt(cards.length), style: VText.d(22, weight: FontWeight.w900)), Icons.style, VColors.red),
-                _tile('WORTH', Text(fmt(value), style: VText.d(22, weight: FontWeight.w900)), Icons.diamond_outlined, const Color(0xFF4FB8E8)),
+                _tile('WORTH', Text(fmt(value), style: VText.d(22, weight: FontWeight.w900)), Icons.diamond_outlined, const VColor(0xFF4FB8E8)),
                 _tile('PACKS', Text('${d['packs'] ?? 0}', style: VText.d(22, weight: FontWeight.w900)), Icons.inventory_2_outlined, VColors.violet),
                 _tile('STREAK', Text('${asMap(d['checkIn'])['n'] ?? 0}d', style: VText.d(22, weight: FontWeight.w900)), Icons.local_fire_department, VColors.green),
               ];
@@ -492,7 +492,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (isMe)
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black),
+                  style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black),
                   onPressed: () async {
                     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundPicker()));
                     if (mounted) setState(() {});
@@ -549,7 +549,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
               ),
             ],
             const SizedBox(height: 18),
-            _section('COLLECTION', const Color(0xFF4FB8E8)),
+            _section('COLLECTION', const VColor(0xFF4FB8E8)),
             const SizedBox(height: 6),
             SizedBox(
               height: 40,
@@ -766,16 +766,16 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
                           right: 0,
                           bottom: 0,
                           child: Container(
-                            color: const Color(0xCC000000),
+                            color: const VColor(0xCC000000),
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                             child: Row(children: [
-                              Expanded(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: Colors.white, weight: FontWeight.w700))),
+                              Expanded(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.white, weight: FontWeight.w700))),
                               if (on)
                                 const Icon(Icons.check_circle, color: VColors.gold, size: 16)
                               else if (owned)
                                 Text('FREE', style: VText.m(9, color: VColors.green))
                               else
-                                CoinAmount(kBackgroundPrice, size: 11, color: Colors.white),
+                                CoinAmount(kBackgroundPrice, size: 11, color: VColors.white),
                             ]),
                           ),
                         ),
@@ -898,7 +898,7 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
                     Text(it.name, style: VText.b(12, color: VColors.muted)),
                   ])),
                 ),
-                const Positioned(right: 10, bottom: 10, child: IgnorePointer(child: Icon(Icons.open_with, color: Colors.white70))),
+                const Positioned(right: 10, bottom: 10, child: IgnorePointer(child: Icon(Icons.open_with, color: VColors.white70))),
               ]),
             ),
           ),
@@ -1065,7 +1065,7 @@ Future<void> showCollectorStats(BuildContext context, AppScope s, Map d, String 
       (Icons.casino_outlined, 'Gambling plays', fmt(c('gamble'))),
       (Icons.sports_esports, 'VALORANT games', fmt(c('valorant'))),
     ]),
-    ('TRADING', const Color(0xFF4FB8E8), [
+    ('TRADING', const VColor(0xFF4FB8E8), [
       (Icons.sell_outlined, 'Quick sold', fmt(c('sold'))),
       (Icons.storefront_outlined, 'Sold to players', fmt(c('market'))),
       (Icons.shopping_bag_outlined, 'Bought from players', fmt(c('bought'))),
@@ -1084,7 +1084,7 @@ Future<void> showCollectorStats(BuildContext context, AppScope s, Map d, String 
         Container(
           padding: const EdgeInsets.all(16),
           decoration: ShapeDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF2B2210), VColors.panel]),
+            gradient: const LinearGradient(colors: [VColor(0xFF2B2210), VColors.panel]),
             shape: cutShape(cut: 14, side: BorderSide(color: VColors.gold.withValues(alpha: 0.6))),
           ),
           child: Row(children: [

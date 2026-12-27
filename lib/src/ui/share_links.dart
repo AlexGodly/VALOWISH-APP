@@ -189,7 +189,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
                   Positioned(left: 0, top: 0, child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     color: VColors.red,
-                    child: Text('#$rank', style: VText.d(12, color: Colors.white, weight: FontWeight.w900)),
+                    child: Text('#$rank', style: VText.d(12, color: VColors.white, weight: FontWeight.w900)),
                   )),
               ]),
             ),
@@ -221,7 +221,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
                   color: _hex('${t['color']}'),
                   alignment: Alignment.center,
                   padding: const EdgeInsets.all(6),
-                  child: Text('${t['label']}', textAlign: TextAlign.center, style: VText.d(w >= 900 ? 26 : 20, color: Colors.black, weight: FontWeight.w900)),
+                  child: Text('${t['label']}', textAlign: TextAlign.center, style: VText.d(w >= 900 ? 26 : 20, color: VColors.black, weight: FontWeight.w900)),
                 ),
                 Expanded(
                   child: Padding(

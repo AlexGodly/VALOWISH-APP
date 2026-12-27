@@ -447,7 +447,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
             if (day.daily.isNotEmpty) section('DAILY STORE', Icons.storefront, VColors.red, _offers(context, s, puuid, day.daily, day.date)),
             if (day.accessories.isNotEmpty) section('ACCESSORIES', Icons.style_outlined, VColors.gold, _offers(context, s, puuid, day.accessories, day.date)),
             if (day.night.isNotEmpty) section('NIGHT MARKET', Icons.nightlight_round, VColors.violet, _offers(context, s, puuid, day.night, day.date, night: true)),
-            if (day.bundles.isNotEmpty) section('BUNDLES', Icons.inventory_2_outlined, const Color(0xFF4AA3DF), bundles(day)),
+            if (day.bundles.isNotEmpty) section('BUNDLES', Icons.inventory_2_outlined, const VColor(0xFF4AA3DF), bundles(day)),
             if (_ids(day).isEmpty) const Panel(child: Muted('Nothing recorded that day.')),
           ] else if (_ids(day).isEmpty)
             Panel(child: Muted(switch (tab) { 'night' => 'No Night Market that day.', 'bundles' => 'No bundles recorded that day.', 'accessories' => 'No accessories recorded that day.', _ => 'No daily offers recorded that day.' }))
@@ -873,7 +873,7 @@ class _StoreTypeTabs extends StatelessWidget {
     ('daily', 'DAILY STORE', Icons.storefront, VColors.red),
     ('accessories', 'ACCESSORIES', Icons.style_outlined, VColors.gold),
     ('night', 'NIGHT MARKET', Icons.nightlight_round, VColors.violet),
-    ('bundles', 'BUNDLES', Icons.inventory_2_outlined, Color(0xFF4AA3DF)),
+    ('bundles', 'BUNDLES', Icons.inventory_2_outlined, VColor(0xFF4AA3DF)),
   ];
 
   @override

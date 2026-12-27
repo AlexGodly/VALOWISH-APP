@@ -18,12 +18,12 @@ import 'wishcoin.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-const _gold = Color(0xFFFFC94D), _silver = Color(0xFFC9D1D9), _bronze = Color(0xFFCD7F32);
+const _gold = VColor(0xFFFFC94D), _silver = VColor(0xFFC9D1D9), _bronze = VColor(0xFFCD7F32);
 
 /// Every board: (id, title, icon, colour).
 List<(String, String, IconData, Color)> leaderboardList() => [
       ('wishcoins', 'WishCoins', Icons.toll, _gold),
-      ('level', 'Level', Icons.military_tech, const Color(0xFFB57BFF)),
+      ('level', 'Level', Icons.military_tech, const VColor(0xFFB57BFF)),
       for (final d in kMiniGames) (d.id, d.title, d.icon, d.color),
     ];
 
@@ -141,11 +141,11 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
-                      avatar: Icon(b.$3, size: 16, color: board == b.$1 ? Colors.black : b.$4),
+                      avatar: Icon(b.$3, size: 16, color: board == b.$1 ? VColors.black : b.$4),
                       label: Text(b.$2),
                       selected: board == b.$1,
                       selectedColor: b.$4,
-                      labelStyle: TextStyle(color: board == b.$1 ? Colors.black : null, fontWeight: FontWeight.w800),
+                      labelStyle: TextStyle(color: board == b.$1 ? VColors.black : null, fontWeight: FontWeight.w800),
                       onSelected: (_) {
                         board = b.$1;
                         q.clear();
@@ -168,8 +168,8 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                     Container(
                       width: 46,
                       height: 46,
-                      decoration: ShapeDecoration(gradient: LinearGradient(colors: [cur.$4, Color.lerp(cur.$4, Colors.black, 0.5)!]), shape: cutShape(cut: 8)),
-                      child: Icon(cur.$3, color: Colors.white),
+                      decoration: ShapeDecoration(gradient: LinearGradient(colors: [cur.$4, Color.lerp(cur.$4, VColors.black, 0.5)!]), shape: cutShape(cut: 8)),
+                      child: Icon(cur.$3, color: VColors.white),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

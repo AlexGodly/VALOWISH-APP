@@ -145,7 +145,7 @@ class CollectionBookState extends State<CollectionBook> with SingleTickerProvide
       () => RepaintBoundary(
         key: _keys.putIfAbsent(i, GlobalKey.new),
         child: i == 0
-            ? _Cover(title: widget.title, subtitle: widget.subtitle, color: widget.color)
+            ? _Cover(title: widget.title, subtitle: widget.subtitle, color: vivid(widget.color))
             : _Sheet(
                 color: widget.color,
                 number: i,
@@ -187,7 +187,7 @@ class CollectionBookState extends State<CollectionBook> with SingleTickerProvide
                 gradient: LinearGradient(
                   begin: front ? Alignment.centerLeft : Alignment.centerRight,
                   end: front ? Alignment.centerRight : Alignment.centerLeft,
-                  colors: [Colors.black.withValues(alpha: 0.5 * math.sin(angle)), Colors.white.withValues(alpha: 0.1 * math.sin(angle)), Colors.black.withValues(alpha: 0.28 * math.sin(angle))],
+                  colors: [VColors.black.withValues(alpha: 0.5 * math.sin(angle)), VColors.white.withValues(alpha: 0.1 * math.sin(angle)), VColors.black.withValues(alpha: 0.28 * math.sin(angle))],
                   stops: const [0, 0.6, 1],
                 ),
               ),
@@ -198,7 +198,7 @@ class CollectionBookState extends State<CollectionBook> with SingleTickerProvide
 
   Widget _shade(double a, {required bool fromLeft}) => IgnorePointer(
         child: DecoratedBox(
-          decoration: BoxDecoration(gradient: LinearGradient(begin: fromLeft ? Alignment.centerLeft : Alignment.centerRight, end: fromLeft ? Alignment.centerRight : Alignment.centerLeft, colors: [Colors.black.withValues(alpha: a), Colors.transparent])),
+          decoration: BoxDecoration(gradient: LinearGradient(begin: fromLeft ? Alignment.centerLeft : Alignment.centerRight, end: fromLeft ? Alignment.centerRight : Alignment.centerLeft, colors: [VColors.black.withValues(alpha: a), Colors.transparent])),
         ),
       );
 
@@ -400,11 +400,11 @@ class _Sheet extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.horizontal(left: Radius.circular(left ? 10 : 2), right: Radius.circular(left ? 2 : 10)),
-          border: Border.all(color: const Color(0xFF39424E)),
+          border: Border.all(color: const VColor(0xFF39424E)),
           gradient: LinearGradient(
             begin: left ? Alignment.centerRight : Alignment.centerLeft,
             end: left ? Alignment.centerLeft : Alignment.centerRight,
-            colors: const [Color(0xFF0B0E13), Color(0xFF1D242E), Color(0xFF181E27)],
+            colors: const [VColor(0xFF0B0E13), VColor(0xFF1D242E), VColor(0xFF181E27)],
             stops: const [0, 0.09, 1],
           ),
         ),
@@ -417,7 +417,7 @@ class _Sheet extends StatelessWidget {
                 width: 13,
                 height: 9,
                 margin: const EdgeInsets.symmetric(horizontal: 2),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, Colors.white, 0.4)!, color, Color.lerp(color, Colors.black, 0.5)!])),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, VColors.white, 0.4)!, color, Color.lerp(color, VColors.black, 0.5)!])),
               ),
             ),
           Padding(
@@ -439,7 +439,7 @@ class _Pocket extends StatelessWidget {
   final Widget? child;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: const Color(0xFF0C1016), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFF2B333E))),
+        decoration: BoxDecoration(color: const VColor(0xFF0C1016), borderRadius: BorderRadius.circular(4), border: Border.all(color: const VColor(0xFF2B333E))),
         child: child == null
             ? null
             : Stack(fit: StackFit.expand, children: [
@@ -448,7 +448,7 @@ class _Pocket extends StatelessWidget {
                 const IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x12FFFFFF)], stops: [0, 0.28, 0.75, 1]),
+                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0x1FFFFFFF), VColor(0x00FFFFFF), VColor(0x00FFFFFF), VColor(0x12FFFFFF)], stops: [0, 0.28, 0.75, 1]),
                     ),
                   ),
                 ),

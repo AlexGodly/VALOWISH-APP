@@ -22,12 +22,12 @@ import 'widgets.dart';
 
 /// A Riot game's short badge and brand colours: (badge, accent, dark).
 (String, Color, Color) gameStyle(String game) => switch (game) {
-      'League of Legends' => ('LoL', const Color(0xFFC89B3C), const Color(0xFF091428)),
-      'Teamfight Tactics' => ('TFT', const Color(0xFFE8A33B), const Color(0xFF1A1435)),
-      'Legends of Runeterra' => ('LoR', const Color(0xFFD4A542), const Color(0xFF0D2B3E)),
-      '2XKO' => ('2XKO', const Color(0xFFFF3C5F), const Color(0xFF1A0B2E)),
-      'Wild Rift' => ('WR', const Color(0xFF39C0FF), const Color(0xFF0A1A2E)),
-      _ => (game.split(' ').where((w) => w.isNotEmpty).map((w) => w[0]).take(3).join().toUpperCase(), const Color(0xFF9AA3AD), const Color(0xFF151C24)),
+      'League of Legends' => ('LoL', const VColor(0xFFC89B3C), const VColor(0xFF091428)),
+      'Teamfight Tactics' => ('TFT', const VColor(0xFFE8A33B), const VColor(0xFF1A1435)),
+      'Legends of Runeterra' => ('LoR', const VColor(0xFFD4A542), const VColor(0xFF0D2B3E)),
+      '2XKO' => ('2XKO', const VColor(0xFFFF3C5F), const VColor(0xFF1A0B2E)),
+      'Wild Rift' => ('WR', const VColor(0xFF39C0FF), const VColor(0xFF0A1A2E)),
+      _ => (game.split(' ').where((w) => w.isNotEmpty).map((w) => w[0]).take(3).join().toUpperCase(), const VColor(0xFF9AA3AD), const VColor(0xFF151C24)),
     };
 
 Color presenceColor(RiotFriend f) => !f.online
@@ -216,7 +216,7 @@ class FriendRow extends StatelessWidget {
                             ? Container(
                                 decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [game.$2, game.$3])),
                                 alignment: Alignment.center,
-                                child: Text(game.$1, style: VText.d(14, weight: FontWeight.w900, color: Colors.white)),
+                                child: Text(game.$1, style: VText.d(14, weight: FontWeight.w900, color: VColors.white)),
                               )
                             : Container(
                                 color: VColors.panel2,
@@ -233,7 +233,7 @@ class FriendRow extends StatelessWidget {
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
-                        color: const Color(0xE6000000),
+                        color: const VColor(0xE6000000),
                         child: Text('$level', style: VText.m(8, color: VColors.text)),
                       ),
                     ),
@@ -269,7 +269,7 @@ class FriendRow extends StatelessWidget {
                 margin: const EdgeInsets.only(right: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 4)),
-                child: Text('$unread', style: VText.b(11, weight: FontWeight.w800, color: Colors.white)),
+                child: Text('$unread', style: VText.b(11, weight: FontWeight.w800, color: VColors.white)),
               ),
             if (!compact) RankPair(puuid: f.puuid, fallbackTier: f.tier, size: 22),
           ]),
@@ -691,7 +691,7 @@ class _InboxViewState extends State<InboxView> {
                                     margin: const EdgeInsets.only(left: 8),
                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                     decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 4)),
-                                    child: Text('$un', style: VText.b(11, weight: FontWeight.w800, color: Colors.white)),
+                                    child: Text('$un', style: VText.b(11, weight: FontWeight.w800, color: VColors.white)),
                                   ),
                               ]),
                               Text(f.online ? f.status : 'Offline', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: presenceColor(f))),
@@ -953,9 +953,9 @@ class _ChatScreenState extends State<ChatScreen> {
                           ),
                         ),
                         child: Column(crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-                          SelectableText(m.body, style: VText.b(14, color: Colors.white)),
+                          SelectableText(m.body, style: VText.b(14, color: VColors.white)),
                           const SizedBox(height: 2),
-                          Text(TimeOfDay.fromDateTime(m.at).format(context), style: VText.m(8, color: m.mine ? Colors.white70 : VColors.muted)),
+                          Text(TimeOfDay.fromDateTime(m.at).format(context), style: VText.m(8, color: m.mine ? VColors.white70 : VColors.muted)),
                         ]),
                       ),
                     ),
@@ -988,7 +988,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   shape: cutShape(cut: 6),
                   child: InkWell(
                     onTap: _send,
-                    child: const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.send, color: Colors.white, size: 20)),
+                    child: const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.send, color: VColors.white, size: 20)),
                   ),
                 ),
               ]),

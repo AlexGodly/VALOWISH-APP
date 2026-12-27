@@ -13,8 +13,8 @@ import 'discover_screen.dart' show agentColor;
 import 'net_image.dart';
 import 'theme.dart';
 
-const kAllyColor = Color(0xFF4DA3FF);
-const kEnemyColor = Color(0xFFFF4655);
+const kAllyColor = VColor(0xFF4DA3FF);
+const kEnemyColor = VColor(0xFFFF4655);
 
 /// Tools: id → (label, icon, color).
 const kPlanTools = <String, (String, IconData, int)>{
@@ -132,13 +132,13 @@ class PlanCanvas extends StatelessWidget {
       'ability' => _ability(it, icon, sel),
       'text' => Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(4), border: Border.all(color: sel ? Colors.white : Color(it.color))),
-          child: Text(it.text, style: VText.b(11 * iconSize, weight: FontWeight.w800, color: Colors.white)),
+          decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(4), border: Border.all(color: sel ? VColors.white : Color(it.color))),
+          child: Text(it.text, style: VText.b(11 * iconSize, weight: FontWeight.w800, color: VColors.white)),
         ),
       'image' => Container(
           width: w,
           height: w! * 0.66,
-          decoration: BoxDecoration(border: Border.all(color: sel ? Colors.white : VColors.line, width: 2), borderRadius: BorderRadius.circular(4)),
+          decoration: BoxDecoration(border: Border.all(color: sel ? VColors.white : VColors.line, width: 2), borderRadius: BorderRadius.circular(4)),
           clipBehavior: Clip.antiAlias,
           child: planImage(it.ref),
         ),
@@ -176,8 +176,8 @@ class PlanCanvas extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: a == null ? VColors.raised : agentColor(a),
-        border: Border.all(color: sel ? Colors.white : c, width: sel ? 3 : 2),
-        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+        border: Border.all(color: sel ? VColors.white : c, width: sel ? 3 : 2),
+        boxShadow: const [BoxShadow(color: VShadow(0x8A000000), blurRadius: 4)],
       ),
       clipBehavior: Clip.antiAlias,
       child: a == null ? const Icon(Icons.person, size: 16) : webImage(a.icon, fit: BoxFit.cover),
@@ -192,8 +192,8 @@ class PlanCanvas extends StatelessWidget {
       padding: EdgeInsets.all(s * 0.14),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: const Color(0xEE0F1923),
-        border: Border.all(color: sel ? Colors.white : c, width: sel ? 3 : 2),
+        color: const VColor(0xEE0F1923),
+        border: Border.all(color: sel ? VColors.white : c, width: sel ? 3 : 2),
       ),
       child: it.ref.isEmpty ? const Icon(Icons.bolt, size: 16) : webImage(it.ref, fit: BoxFit.contain),
     );
@@ -207,7 +207,7 @@ class PlanCanvas extends StatelessWidget {
     return Container(
       width: s,
       height: s,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xDD0F1923), border: Border.all(color: sel ? Colors.white : c, width: sel ? 3 : 1.5)),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: const VColor(0xDD0F1923), border: Border.all(color: sel ? VColors.white : c, width: sel ? 3 : 1.5)),
       child: Icon(t?.$2 ?? Icons.circle, size: s * 0.58, color: c),
     );
   }
@@ -369,7 +369,7 @@ class _LivePainter extends CustomPainter {
       path.lineTo(p.dx, p.dy);
     }
     canvas.drawPath(path, Paint()
-      ..color = eraser ? Colors.white38 : Colors.white
+      ..color = eraser ? VColors.white38 : VColors.white
       ..strokeWidth = eraser ? 14 : 3
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round);

@@ -330,7 +330,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       cut: 14,
       child: Stack(children: [
         Positioned.fill(child: card.known && card.hero.isNotEmpty ? webImage(card.hero, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel2)),
-        const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20A0F15), Color(0x990A0F15)])))),
+        const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF20A0F15), VColor(0x990A0F15)])))),
         Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -348,7 +348,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                           left: 0,
                           right: 0,
                           bottom: -9,
-                          child: Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 7), color: const Color(0xF0000000), child: Text('${g['level']}', style: VText.m(10, color: VColors.text)))),
+                          child: Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 7), color: const VColor(0xF0000000), child: Text('${g['level']}', style: VText.m(10, color: VColors.text)))),
                         ),
                     ]),
                   ),
@@ -372,7 +372,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                       child: Container(
                         margin: const EdgeInsets.only(right: 6),
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: const Color(0xB30A0F15), border: Border.all(color: Colors.white12)),
+                        decoration: BoxDecoration(color: const VColor(0xB30A0F15), border: Border.all(color: VColors.white12)),
                         child: Row(children: [
                           SizedBox(width: 38, height: 38, child: x.$2.isEmpty ? const Icon(Icons.help_outline, color: VColors.muted) : webImage(x.$2)),
                           const SizedBox(width: 8),
@@ -397,7 +397,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                   for (final c in chips)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(color: const Color(0xB30A0F15), border: Border.all(color: Colors.white12)),
+                      decoration: BoxDecoration(color: const VColor(0xB30A0F15), border: Border.all(color: VColors.white12)),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(c.$1, style: VText.m(7)),
                         Text(c.$2, style: VText.d(17, weight: FontWeight.w900)),
@@ -499,8 +499,8 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                       top: 0,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        color: i < 3 ? VColors.red : const Color(0xE6000000),
-                        child: Text('#${i + 1}', style: VText.d(14, weight: FontWeight.w900, color: Colors.white)),
+                        color: i < 3 ? VColors.red : const VColor(0xE6000000),
+                        child: Text('#${i + 1}', style: VText.d(14, weight: FontWeight.w900, color: VColors.white)),
                       ),
                     ),
                 ]),
@@ -687,7 +687,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                         constraints: const BoxConstraints(minHeight: 44),
                         alignment: Alignment.center,
                         color: _hex('${r['color'] ?? ''}') ?? VColors.red,
-                        child: Text('${r['label'] ?? r['name'] ?? ''}', style: VText.d(18, weight: FontWeight.w900, color: Colors.black)),
+                        child: Text('${r['label'] ?? r['name'] ?? ''}', style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -953,7 +953,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
   Widget _wallet(Map w, {bool big = false}) {
     Widget one(String icon, String value, String label, Color color) => Container(
           padding: EdgeInsets.symmetric(horizontal: 10, vertical: big ? 10 : 6),
-          decoration: BoxDecoration(color: const Color(0xB30A0F15), border: Border.all(color: color.withValues(alpha: 0.4))),
+          decoration: BoxDecoration(color: const VColor(0xB30A0F15), border: Border.all(color: color.withValues(alpha: 0.4))),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(width: big ? 26 : 18, height: big ? 26 : 18, child: webImage(icon)),
             const SizedBox(width: 6),
@@ -965,7 +965,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         );
     return Wrap(spacing: 6, runSpacing: 6, children: [
       if (w['vp'] != null) one(kVpIcon, fmt(w['vp'] ?? 0), 'VALORANT POINTS', VColors.red),
-      if (w['rad'] != null) one(kRadIcon, fmt(w['rad'] ?? 0), 'RADIANITE', const Color(0xFF7FE0D0)),
+      if (w['rad'] != null) one(kRadIcon, fmt(w['rad'] ?? 0), 'RADIANITE', const VColor(0xFF7FE0D0)),
       if (w['kc'] != null) one(kKcIcon, fmt(w['kc'] ?? 0), 'KINGDOM CREDITS', VColors.gold),
     ]);
   }

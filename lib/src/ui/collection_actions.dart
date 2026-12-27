@@ -171,7 +171,7 @@ class _SelectionBar extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: Material(
-            color: const Color(0xF2141B22),
+            color: const VColor(0xF2141B22),
             shape: cutShape(cut: 12, side: const BorderSide(color: VColors.red)),
             elevation: 12,
             child: Padding(

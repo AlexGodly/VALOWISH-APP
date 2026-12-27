@@ -875,12 +875,12 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
             Expanded(
               child: Stack(fit: StackFit.expand, children: [
                 if (rnd) ...[
-                  Opacity(opacity: 0.28, child: baseIcon.isEmpty ? const SizedBox.shrink() : webImage(baseIcon, fit: BoxFit.contain, color: Colors.white, colorBlendMode: BlendMode.srcIn)),
+                  Opacity(opacity: 0.28, child: baseIcon.isEmpty ? const SizedBox.shrink() : webImage(baseIcon, fit: BoxFit.contain, color: VColors.white, colorBlendMode: BlendMode.srcIn)),
                   Center(
                     child: Container(
                       padding: EdgeInsets.all(big ? 10 : 6),
                       decoration: BoxDecoration(shape: BoxShape.circle, color: VColors.red.withValues(alpha: 0.9), boxShadow: [BoxShadow(color: VColors.red.withValues(alpha: 0.5), blurRadius: 16)]),
-                      child: Icon(Icons.shuffle, size: big ? 28 : 18, color: Colors.white),
+                      child: Icon(Icons.shuffle, size: big ? 28 : 18, color: VColors.white),
                     ),
                   ),
                 ] else
@@ -893,9 +893,9 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                       color: VColors.red.withValues(alpha: 0.9),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.shuffle, size: 11, color: Colors.white),
+                        const Icon(Icons.shuffle, size: 11, color: VColors.white),
                         const SizedBox(width: 3),
-                        Text('RANDOM FAVORITE', style: VText.m(7, color: Colors.white, spacing: 0.8)),
+                        Text('RANDOM FAVORITE', style: VText.m(7, color: VColors.white, spacing: 0.8)),
                       ]),
                     ),
                   ),
@@ -1479,7 +1479,7 @@ class _GearInfoState extends State<_GearInfo> {
         clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
         child: Stack(children: [
           Positioned.fill(child: cardArt.isEmpty ? const ColoredBox(color: VColors.panel2) : webImage(cardArt, fit: BoxFit.cover)),
-          const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20A0F15), Color(0xB30A0F15), Color(0x660A0F15)])))),
+          const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF20A0F15), VColor(0xB30A0F15), VColor(0x660A0F15)])))),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2127,16 +2127,16 @@ class _RandomFavoriteHero extends StatelessWidget {
         clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
         child: Container(
           height: 170,
-          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF16314A), Color(0xFF0C1824)])),
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF16314A), VColor(0xFF0C1824)])),
           child: Stack(children: [
             if (weapon.icon.isNotEmpty)
               Positioned.fill(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 30, 24, 16),
-                  child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFF0B1118), BlendMode.srcIn), child: webImage(weapon.icon, fit: BoxFit.contain)),
+                  child: ColorFiltered(colorFilter: const ColorFilter.mode(VColor(0xFF0B1118), BlendMode.srcIn), child: webImage(weapon.icon, fit: BoxFit.contain)),
                 ),
               ),
-            const Center(child: Padding(padding: EdgeInsets.only(top: 18), child: Icon(Icons.shuffle, size: 64, color: Color(0xCCD9D4CC)))),
+            const Center(child: Padding(padding: EdgeInsets.only(top: 18), child: Icon(Icons.shuffle, size: 64, color: VColor(0xCCD9D4CC)))),
             Positioned(left: 14, top: 10, child: Text('RANDOM FAVORITE SKIN', style: VText.d(22, weight: FontWeight.w900))),
             Positioned(
               right: 14,

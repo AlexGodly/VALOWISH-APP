@@ -617,7 +617,7 @@ class _PlanEditorState extends State<PlanEditor> {
                 child: RotatedBox(
                   quarterTurns: turns,
                   child: ColoredBox(
-                  color: const Color(0xFF0F1923),
+                  color: const VColor(0xFF0F1923),
                   child: PlanCanvas(
                     map: _map,
                     items: _gifFrame ?? items,
@@ -888,7 +888,7 @@ class _PlanEditorState extends State<PlanEditor> {
                     decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 8, side: BorderSide(color: team == 'enemy' ? kEnemyColor : kAllyColor))),
                     child: webImage(ab.icon, fit: BoxFit.contain),
                   ),
-                  Positioned(right: -6, bottom: -6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4), color: VColors.bg, child: Text(ab.key, style: VText.m(9, color: Colors.white)))),
+                  Positioned(right: -6, bottom: -6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 4), color: VColors.bg, child: Text(ab.key, style: VText.m(9, color: VColors.white)))),
                 ]),
                 const SizedBox(height: 6),
                 Text(ab.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.b(11, weight: FontWeight.w600)),
@@ -994,7 +994,7 @@ class _PlanEditorState extends State<PlanEditor> {
               child: Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: penColor == c ? Colors.white : Colors.transparent, width: 3)),
+                decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle, border: Border.all(color: penColor == c ? VColors.white : Colors.transparent, width: 3)),
               ),
             ),
         ]),

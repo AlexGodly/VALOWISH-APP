@@ -239,7 +239,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
                           child: Opacity(opacity: inPool && !locked ? 1 : 0.3, child: webImage(a.icon, fit: BoxFit.cover)),
                         ),
                         const SizedBox(height: 3),
-                        Text(a.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8.5, color: inPool && !locked ? Colors.white : VColors.muted, spacing: 0.6)),
+                        Text(a.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8.5, color: inPool && !locked ? VColors.white : VColors.muted, spacing: 0.6)),
                       ]),
                     ),
                   ),
@@ -259,7 +259,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
       clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
       child: Container(
         height: 300,
-        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.75), const Color(0xFF0D141B)])),
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.75), const VColor(0xFF0D141B)])),
         child: Stack(children: [
           if (a.background.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.25, child: webImage(a.background, fit: BoxFit.cover))),
           Positioned(
@@ -274,12 +274,12 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
             bottom: 18,
             right: 200,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('YOUR AGENT', style: VText.m(10, color: Colors.white70)),
+              Text('YOUR AGENT', style: VText.m(10, color: VColors.white70)),
               FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(a.name.toUpperCase(), style: VText.d(52, weight: FontWeight.w900))),
               Row(children: [
                 if (a.roleIcon.isNotEmpty) SizedBox(width: 18, height: 18, child: webImage(a.roleIcon)),
                 const SizedBox(width: 6),
-                Text(a.role.toUpperCase(), style: VText.m(11, color: Colors.white)),
+                Text(a.role.toUpperCase(), style: VText.m(11, color: VColors.white)),
               ]),
             ]),
           ),
@@ -299,7 +299,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
                 clipper: ShapeBorderClipper(shape: cutShape(cut: 10)),
                 child: Container(
                   height: 240,
-                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [agentColor(a).withValues(alpha: 0.7), const Color(0xFF0D141B)])),
+                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [agentColor(a).withValues(alpha: 0.7), const VColor(0xFF0D141B)])),
                   child: Stack(children: [
                     Positioned.fill(
                       child: _Spinner(key: ValueKey('s$spin-$i'), images: [for (final x in all) x.portrait.isEmpty ? x.icon : x.portrait], index: all.indexOf(a), spin: spin, height: 240, fit: BoxFit.cover, color: agentColor(a)),
@@ -309,7 +309,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
                       right: 6,
                       bottom: 6,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('PLAYER ${i + 1}', style: VText.m(8, color: Colors.white70)),
+                        Text('PLAYER ${i + 1}', style: VText.m(8, color: VColors.white70)),
                         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(a.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900))),
                       ]),
                     ),
@@ -385,13 +385,13 @@ class _RandomMapTabState extends State<RandomMapTab> {
                 final reel = pool.contains(pick) ? pool : [...pool, pick!];
                 return _Spinner(key: ValueKey('m$spin'), images: [for (final m in reel) m.splash.isNotEmpty ? m.splash : m.listImage], index: reel.indexOf(pick!), spin: spin, height: 240);
               }),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xEE0B1015), Color(0x000B1015)]))),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [VColor(0xEE0B1015), VColor(0x000B1015)]))),
               Positioned(
                 left: 18,
                 bottom: 16,
                 right: 18,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('YOUR MAP · ${mapKind(pick!).toUpperCase()}', style: VText.m(10, color: Colors.white70)),
+                  Text('YOUR MAP · ${mapKind(pick!).toUpperCase()}', style: VText.m(10, color: VColors.white70)),
                   Text(pick!.name.toUpperCase(), style: VText.d(48, weight: FontWeight.w900)),
                   if (pick!.sites.isNotEmpty) Text(pick!.sites, style: VText.b(12, color: VColors.text, weight: FontWeight.w700)),
                 ]),
@@ -443,10 +443,10 @@ class _RandomMapTabState extends State<RandomMapTab> {
                         onTap: () => _toggle([m.id], !inPool),
                         child: Stack(fit: StackFit.expand, children: [
                           Opacity(opacity: inPool ? 1 : 0.25, child: webImage(m.listImage.isNotEmpty ? m.listImage : m.splash, fit: BoxFit.cover)),
-                          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xCC0B1015), Color(0x000B1015)]))),
+                          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xCC0B1015), VColor(0x000B1015)]))),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Align(alignment: Alignment.centerLeft, child: Text(m.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900, color: inPool ? Colors.white : VColors.muted))),
+                            child: Align(alignment: Alignment.centerLeft, child: Text(m.name.toUpperCase(), style: VText.d(18, weight: FontWeight.w900, color: inPool ? VColors.white : VColors.muted))),
                           ),
                           if (inPool) const Positioned(right: 6, top: 6, child: Icon(Icons.check_circle, size: 16, color: VColors.red)),
                         ]),

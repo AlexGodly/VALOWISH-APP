@@ -68,7 +68,7 @@ class _GameTile extends StatelessWidget {
                     child: Icon(choice.icon, size: 20, color: c),
                   ),
                   const Spacer(),
-                  Text(choice.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(15, color: Colors.white, weight: FontWeight.w800)),
+                  Text(choice.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(15, color: VColors.white, weight: FontWeight.w800)),
                 ]),
               ),
               if (selected) Positioned(top: 8, right: 8, child: Icon(Icons.check_circle, size: 18, color: c)),
@@ -258,7 +258,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                 }),
                 const SizedBox(height: 14),
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
+                  style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
                   onPressed: () => _go(host: true),
                   icon: const Icon(Icons.add),
                   label: const Text('MAKE THE ROOM'),
@@ -464,7 +464,7 @@ class _MpLobbyState extends State<MpLobby> {
             const SizedBox(height: 12),
             if (mp.isHost)
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
+                style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
                 onPressed: () {
                   if (book.coins < mp.fee) return toast(context, 'You need ${fmt(mp.fee - book.coins)} more WishCoins for the entry fee.');
                   final e = mp.hostStart();
@@ -475,7 +475,7 @@ class _MpLobbyState extends State<MpLobby> {
               )
             else
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: mp.ready ? VColors.panel2 : VColors.green, foregroundColor: mp.ready ? VColors.text : Colors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
+                style: FilledButton.styleFrom(backgroundColor: mp.ready ? VColors.panel2 : VColors.green, foregroundColor: mp.ready ? VColors.text : VColors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
                 onPressed: mp.hostLeft || mp.gameName.isEmpty
                     ? null
                     : () {

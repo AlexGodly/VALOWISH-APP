@@ -146,7 +146,7 @@ class _DailyFiveState extends State<DailyFive> {
     setState(() => i = 5);
   }
 
-  static const _accent = Color(0xFFFF4D6D);
+  static const _accent = VColor(0xFFFF4D6D);
 
   Widget _steps(List<MiniQ> l) => Row(children: [
         for (var k = 0; k < 5; k++)
@@ -161,8 +161,8 @@ class _DailyFiveState extends State<DailyFive> {
                 shape: cutShape(cut: 6, side: BorderSide(color: k < picks.length ? Colors.transparent : (k == i ? _accent : VColors.line), width: k == i ? 1.6 : 1)),
               ),
               child: k < picks.length
-                  ? Icon(picks[k] == l[k].answer ? Icons.check : Icons.close, size: 16, color: Colors.black)
-                  : Text('${k + 1}', style: VText.d(14, weight: FontWeight.w900, color: k == i ? Colors.white : VColors.dim)),
+                  ? Icon(picks[k] == l[k].answer ? Icons.check : Icons.close, size: 16, color: VColors.black)
+                  : Text('${k + 1}', style: VText.d(14, weight: FontWeight.w900, color: k == i ? VColors.white : VColors.dim)),
             ),
           ),
       ]);
@@ -194,8 +194,8 @@ class _DailyFiveState extends State<DailyFive> {
                     shape: cutShape(cut: 6, side: BorderSide(color: answered && (isRight || isPick) ? Colors.transparent : _accent.withValues(alpha: 0.6))),
                   ),
                   child: answered && (isRight || isPick)
-                      ? Icon(isRight ? Icons.check : Icons.close, size: 18, color: Colors.black)
-                      : Text(letter, style: VText.d(15, weight: FontWeight.w900, color: Colors.white)),
+                      ? Icon(isRight ? Icons.check : Icons.close, size: 18, color: VColors.black)
+                      : Text(letter, style: VText.d(15, weight: FontWeight.w900, color: VColors.white)),
                 ),
                 const SizedBox(width: 12),
                 if (q.options[k].image.isNotEmpty) ...[
@@ -226,7 +226,7 @@ class _DailyFiveState extends State<DailyFive> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: ShapeDecoration(color: _accent, shape: cutShape(cut: 5)),
-              child: Text('QUESTION ${i + 1} OF 5', style: VText.m(9, color: Colors.white)),
+              child: Text('QUESTION ${i + 1} OF 5', style: VText.m(9, color: VColors.white)),
             ),
             const Spacer(),
             Text(MiniStats.today(), style: VText.m(9)),
@@ -262,7 +262,7 @@ class _DailyFiveState extends State<DailyFive> {
                     sfxPlay('card_whoosh', volume: 0.35);
                     i == 4 ? _finish() : setState(() => i++);
                   },
-                  child: Text(i == 4 ? 'SEE MY SCORE' : 'NEXT QUESTION', style: VText.d(16, weight: FontWeight.w900, color: Colors.white)),
+                  child: Text(i == 4 ? 'SEE MY SCORE' : 'NEXT QUESTION', style: VText.d(16, weight: FontWeight.w900, color: VColors.white)),
                 ),
               ]),
       ),
@@ -331,7 +331,7 @@ class _DailyFiveState extends State<DailyFive> {
                 height: 30,
                 alignment: Alignment.center,
                 decoration: ShapeDecoration(color: picks[k] == l[k].answer ? VColors.green : VColors.red, shape: cutShape(cut: 6)),
-                child: Icon(picks[k] == l[k].answer ? Icons.check : Icons.close, size: 18, color: Colors.black),
+                child: Icon(picks[k] == l[k].answer ? Icons.check : Icons.close, size: 18, color: VColors.black),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1087,7 +1087,7 @@ class _WeeklyCardsState extends State<WeeklyCards> {
                   decoration: ShapeDecoration(
                     color: VColors.panel2,
                     shape: cutShape(cut: 8, side: BorderSide(color: VColors.gold.withValues(alpha: winner != null ? 1 : 0.55), width: winner != null ? 2 : 1)),
-                    shadows: const [BoxShadow(color: Colors.black87, blurRadius: 10, offset: Offset(0, 4))],
+                    shadows: const [BoxShadow(color: VShadow(0xDD000000), blurRadius: 10, offset: Offset(0, 4))],
                   ),
                   child: Art(winner ?? faces[k], height: box.maxHeight * 0.7),
                 ),
@@ -1118,7 +1118,7 @@ class _WeeklyCardsState extends State<WeeklyCards> {
           )
         : winner != null
             ? FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
+                style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                 onPressed: () {
                   stats.putPart('weekly', {'claimed': wk});
                   stats.earn(kWeeklyReward, 'Weekly theme: ${theme.$1}', xp: 10000);
@@ -1126,14 +1126,14 @@ class _WeeklyCardsState extends State<WeeklyCards> {
                   setState(() => _shower++);
                   toast(context, '+${wishCoins(kWeeklyReward)} and 10,000 XP');
                 },
-                child: Row(mainAxisSize: MainAxisSize.min, children: [const WishCoin(size: 18), const SizedBox(width: 6), Text('COLLECT +$kWeeklyReward', style: VText.d(15, weight: FontWeight.w900, color: Colors.black))]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [const WishCoin(size: 18), const SizedBox(width: 6), Text('COLLECT +$kWeeklyReward', style: VText.d(15, weight: FontWeight.w900, color: VColors.black))]),
               )
             : FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: VColors.red, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                 onPressed: () => _open(context, s, wk, theme),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.play_arrow_rounded, size: 20),
-                  Text(st == null ? 'PLAY' : 'CONTINUE', style: VText.d(15, weight: FontWeight.w900, color: Colors.white)),
+                  Text(st == null ? 'PLAY' : 'CONTINUE', style: VText.d(15, weight: FontWeight.w900, color: VColors.white)),
                   const SizedBox(width: 10),
                   const WishCoin(size: 15),
                   Text(' +$kWeeklyReward', style: VText.b(13, weight: FontWeight.w900, color: VColors.gold)),
@@ -1148,10 +1148,10 @@ class _WeeklyCardsState extends State<WeeklyCards> {
         child: InkWell(
           onTap: claimed || winner != null ? null : () => _open(context, s, wk, theme),
           child: Sheen(
-            color: const Color(0xFFFFE6A3),
+            color: const VColor(0xFFFFE6A3),
             strength: claimed ? 0 : 0.12,
             child: Container(
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF33270E), VColors.panel, Color(0xFF2A1015)])),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF33270E), VColors.panel, VColor(0xFF2A1015)])),
               padding: const EdgeInsets.all(16),
               child: wide
                   ? Row(children: [fan, const SizedBox(width: 20), Expanded(child: text), const SizedBox(width: 14), action])

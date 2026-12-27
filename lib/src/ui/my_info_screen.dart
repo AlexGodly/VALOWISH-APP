@@ -277,7 +277,7 @@ class _ProfileCard extends StatelessWidget {
                     Expanded(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(value: c.xp!.progress, minHeight: 8, backgroundColor: Colors.white.withValues(alpha: 0.12), color: VColors.gold),
+                        child: LinearProgressIndicator(value: c.xp!.progress, minHeight: 8, backgroundColor: VColors.white.withValues(alpha: 0.12), color: VColors.gold),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -580,7 +580,7 @@ class _LevelPanelState extends State<LevelPanel> {
   static Color _sourceColor(String id) => switch (id) {
         'match-win' => VColors.green,
         'first-win-of-the-day' => VColors.gold,
-        'time-played' => const Color(0xFF7EC8E3),
+        'time-played' => const VColor(0xFF7EC8E3),
         _ => VColors.violet,
       };
 
@@ -1012,7 +1012,7 @@ class _EngagementMap extends StatelessWidget {
                     decoration: BoxDecoration(border: Border.all(color: on ? VColors.red : VColors.line, width: on ? 2 : 1)),
                     child: Stack(fit: StackFit.expand, children: [
                       webImage(mi.listImage.isNotEmpty ? mi.listImage : mi.splash, fit: BoxFit.cover, cacheWidth: 300),
-                      Container(color: Colors.black.withValues(alpha: on ? 0.25 : 0.55)),
+                      Container(color: VColors.black.withValues(alpha: on ? 0.25 : 0.55)),
                       Padding(
                         padding: const EdgeInsets.all(6),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
@@ -1057,7 +1057,7 @@ class _EngagementMap extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: (e.kill ? VColors.green : VColors.red).withValues(alpha: 0.85),
-                                  border: Border.all(color: Colors.white, width: 1.5),
+                                  border: Border.all(color: VColors.white, width: 1.5),
                                   boxShadow: [BoxShadow(color: (e.kill ? VColors.green : VColors.red).withValues(alpha: 0.6), blurRadius: 6)],
                                 ),
                               ),
@@ -1278,9 +1278,9 @@ class _DetailsState extends State<_Details> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: (r.won ? VColors.green : VColors.red).withValues(alpha: round == r.n ? 0.8 : 0.3),
-                      border: Border.all(color: round == r.n ? Colors.white : Colors.transparent),
+                      border: Border.all(color: round == r.n ? VColors.white : Colors.transparent),
                     ),
-                    child: Text('${r.n + 1}', style: VText.m(10, color: Colors.white)),
+                    child: Text('${r.n + 1}', style: VText.m(10, color: VColors.white)),
                   ),
                 ),
               ),

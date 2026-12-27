@@ -1,3 +1,4 @@
+import 'theme.dart';
 import 'package:flutter/material.dart';
 
 /// VALOWISH's own tab icons: sharp, angular shapes in VALORANT's style,
@@ -13,7 +14,7 @@ class VIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size.square(size),
-        painter: _GlyphPainter(glyph, color ?? IconTheme.of(context).color ?? Colors.white, active),
+        painter: _GlyphPainter(glyph, color ?? IconTheme.of(context).color ?? VColors.white, active),
       );
 }
 
@@ -49,7 +50,7 @@ class _GlyphPainter extends CustomPainter {
         final pad = poly([3, 9, 7, 6, 17, 6, 21, 9, 22, 17, 19, 19, 15, 15, 9, 15, 5, 19, 2, 17]);
         if (active) canvas.drawPath(pad, fill);
         canvas.drawPath(pad, stroke);
-        final ink = active ? (Paint()..color = const Color(0xFF080B10)) : fill;
+        final ink = active ? (Paint()..color = const VColor(0xFF080B10)) : fill;
         canvas.drawRect(const Rect.fromLTWH(6, 10, 4, 1.8), ink);
         canvas.drawRect(const Rect.fromLTWH(7.1, 8.9, 1.8, 4), ink);
         canvas.drawPath(poly([16, 9, 17.5, 10.5, 16, 12, 14.5, 10.5]), ink);
@@ -59,7 +60,7 @@ class _GlyphPainter extends CustomPainter {
         if (active) canvas.drawPath(bag, fill);
         canvas.drawPath(bag, stroke);
         canvas.drawPath(Path()..moveTo(8.5, 8)..lineTo(8.5, 5.5)..lineTo(10.5, 3)..lineTo(13.5, 3)..lineTo(15.5, 5.5)..lineTo(15.5, 8), stroke);
-        canvas.drawPath(poly([10, 12, 14, 12, 12, 16]), active ? (Paint()..color = const Color(0xFF080B10)) : fill);
+        canvas.drawPath(poly([10, 12, 14, 12, 12, 16]), active ? (Paint()..color = const VColor(0xFF080B10)) : fill);
       case VGlyph.battlepass:
         final top = poly([4, 3, 20, 3, 20, 9, 12, 14, 4, 9]);
         final bottom = Path()..moveTo(4, 13)..lineTo(12, 18)..lineTo(20, 13)..lineTo(20, 16)..lineTo(12, 21)..lineTo(4, 16)..close();
@@ -98,7 +99,7 @@ class _GlyphPainter extends CustomPainter {
           canvas.drawPath(body, stroke);
         }
         canvas.drawLine(const Offset(9.5, 8.5), const Offset(14.5, 8.5),
-            stroke..color = active ? const Color(0xFF080B10) : color);
+            stroke..color = active ? const VColor(0xFF080B10) : color);
       case VGlyph.settings:
         final hex = poly([12, 2.5, 20.2, 7.25, 20.2, 16.75, 12, 21.5, 3.8, 16.75, 3.8, 7.25]);
         if (active) canvas.drawPath(hex, soft);
@@ -160,7 +161,7 @@ class _GlyphPainter extends CustomPainter {
       case VGlyph.riot:
         final fist = poly([5, 6, 18, 3, 20, 16, 7, 20]);
         canvas.drawPath(fist, active ? fill : stroke);
-        canvas.drawLine(const Offset(9, 9), const Offset(16, 7.5), stroke..color = active ? const Color(0xFF080B10) : color);
+        canvas.drawLine(const Offset(9, 9), const Offset(16, 7.5), stroke..color = active ? const VColor(0xFF080B10) : color);
     }
   }
 

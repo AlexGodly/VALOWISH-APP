@@ -427,7 +427,7 @@ class _LivePartyViewState extends State<LivePartyView> {
                             height: 76,
                             child: Stack(children: [
                               if (banner.isNotEmpty) Positioned.fill(child: Opacity(opacity: can ? 0.75 : 0.3, child: webImage(banner, fit: BoxFit.cover, alignment: const Alignment(0, -0.35)))),
-                              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20F1923), Color(0xB30F1923), Color(0x330F1923)])))),
+                              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF20F1923), VColor(0xB30F1923), VColor(0x330F1923)])))),
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
                                 child: Row(children: [
@@ -468,7 +468,7 @@ class _LivePartyViewState extends State<LivePartyView> {
                             height: 76,
                             child: Stack(children: [
                               if (banner.isNotEmpty) Positioned.fill(child: Opacity(opacity: can ? 0.75 : 0.3, child: webImage(banner, fit: BoxFit.cover, alignment: const Alignment(0, -0.35)))),
-                              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20F1923), Color(0xB30F1923), Color(0x330F1923)])))),
+                              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF20F1923), VColor(0xB30F1923), VColor(0x330F1923)])))),
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
                                 child: Row(children: [
@@ -516,7 +516,7 @@ class PartyMemberCard extends StatelessWidget {
     final s = AppScope.of(context);
     final m = member;
     final card = m.card.isEmpty ? null : s.catalog.item('playercards:${m.card.toLowerCase()}');
-    Widget chip(String t, Color bg, {Color fg = Colors.white}) => Container(
+    Widget chip(String t, Color bg, {Color fg = VColors.white}) => Container(
           margin: const EdgeInsets.only(right: 4, top: 4),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
           decoration: ShapeDecoration(color: bg, shape: cutShape(cut: 4)),
@@ -532,7 +532,7 @@ class PartyMemberCard extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 100),
           child: Stack(children: [
             if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: webImage(card.hero, fit: BoxFit.cover)),
-            const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xF20F1923), Color(0xB30F1923), Color(0x660F1923)])))),
+            const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF20F1923), VColor(0xB30F1923), VColor(0x660F1923)])))),
             Padding(
               padding: const EdgeInsets.all(10),
               child: Row(children: [
@@ -542,7 +542,7 @@ class PartyMemberCard extends StatelessWidget {
                   child: Stack(clipBehavior: Clip.none, children: [
                     Positioned.fill(
                       child: Container(
-                        decoration: BoxDecoration(border: Border.all(color: m.owner ? VColors.gold : Colors.white24, width: 2)),
+                        decoration: BoxDecoration(border: Border.all(color: m.owner ? VColors.gold : VColors.white24, width: 2)),
                         child: card != null && card.known && card.small.isNotEmpty ? webImage(card.small, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel, child: Icon(Icons.person, color: VColors.muted)),
                       ),
                     ),
@@ -554,7 +554,7 @@ class PartyMemberCard extends StatelessWidget {
                         child: Center(
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                            decoration: BoxDecoration(color: const Color(0xF0000000), border: Border.all(color: Colors.white24)),
+                            decoration: BoxDecoration(color: const VColor(0xF0000000), border: Border.all(color: VColors.white24)),
                             child: Text('${m.level}', style: VText.m(10, color: VColors.text)),
                           ),
                         ),
@@ -568,10 +568,10 @@ class PartyMemberCard extends StatelessWidget {
                     if (m.tag.isNotEmpty && (!m.incognito || me || StorePrefs.instance.on('live.reveal'))) Text('#${m.tag}', style: VText.b(12, color: VColors.muted)),
                     Wrap(children: [
                       if (me) chip('YOU', VColors.red),
-                      if (m.owner) chip('LEADER', VColors.gold, fg: Colors.black),
-                      chip(m.ready ? 'READY' : 'NOT READY', m.ready ? VColors.green.withValues(alpha: 0.85) : Colors.white12, fg: m.ready ? Colors.black : VColors.muted),
-                      if (m.level > 0) chip('LEVEL ${m.level}', Colors.white12, fg: VColors.text),
-                      if (m.ping > 0) chip('${m.ping} MS', Colors.white12, fg: m.ping < 50 ? VColors.green : m.ping < 90 ? VColors.amber : VColors.red),
+                      if (m.owner) chip('LEADER', VColors.gold, fg: VColors.black),
+                      chip(m.ready ? 'READY' : 'NOT READY', m.ready ? VColors.green.withValues(alpha: 0.85) : VColors.white12, fg: m.ready ? VColors.black : VColors.muted),
+                      if (m.level > 0) chip('LEVEL ${m.level}', VColors.white12, fg: VColors.text),
+                      if (m.ping > 0) chip('${m.ping} MS', VColors.white12, fg: m.ping < 50 ? VColors.green : m.ping < 90 ? VColors.amber : VColors.red),
                     ]),
                   ]),
                 ),

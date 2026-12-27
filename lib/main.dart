@@ -2,9 +2,16 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:shared_preferences/shared_preferences.dart' show SharedPreferences;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'src/data/tab_layout.dart' show TabScope;
+import 'src/riot/riot_client.dart' show RiotClient;
+import 'src/riot/riot_link.dart' show RiotLinkHttp;
+import 'src/riot/riot_link_setup.dart' show setupRiotLink;
+import 'src/ui/look.dart' show Look;
+import 'src/ui/look_settings.dart' show LookGate;
 import 'src/ui/ui_sfx.dart';
 import 'src/platform/background_service.dart';
 import 'src/platform/discord_rpc.dart';
@@ -112,6 +119,8 @@ Future<void> main() async {
     await StorePrefs.instance.put('sound.splashOff2841', true);
   }
   await initSounds();
+  // 33.0: your theme, from the loading screen on.
+  Look.use(StorePrefs.instance.get<String>('look.theme'));
   unawaited(SettingsSection.preload());
   unawaited(ValSfx.init());
   final launch = StorePrefs.instance.get<String>('launch.loading');
@@ -156,7 +165,8 @@ Future<void> main() async {
   if (cloudAvailable) cloud.attach();
   step(0.36, cloudAvailable ? 'VALOWISH account connected' : 'Offline: your data stays on this device');
   step(0.4, 'Loading Riot accounts');
-  final riot = RiotAccounts();
+  // 33.0: the website reads Riot through your own phone or computer.
+  final riot = RiotAccounts(client: kIsWeb ? RiotClient(client: RiotLinkHttp()) : null);
   AppData.extraOwned = () => riot.ownedExtras;
   if (riotWebViewSupported) riot.webReauth = webReauth;
   await riot.load();
@@ -192,7 +202,7 @@ Future<void> main() async {
   final content = GameContent();
   // Your profile link's live Riot part (store, wallet, pass, missions…), kept current in place.
   final liveWriter = RiotLiveWriter(data, catalog, riot, content);
-  riot.addListener(liveWriter.update);
+  if (!kIsWeb) riot.addListener(liveWriter.update);
   try {
     await AppNotifications.instance.init().timeout(const Duration(seconds: 5));
   } catch (_) {}
@@ -287,6 +297,19 @@ Future<void> main() async {
   // Shared bundle contents and prices, so every bundle card has its price.
   unawaited(BundleBook.instance.load());
   unawaited(Queues.instance.ensure());
+  // 33.0: your Riot accounts on the website, through this device.
+  if (cloudAvailable) {
+    setupRiotLink(cloud, riot, accountsArrived: () async {
+      for (final a in riot.accounts) {
+        data.ensureRiotProfile(a.puuid, a.riotId, a.region, device: deviceKind());
+      }
+      // The first time, straight to your Riot account.
+      final p = await SharedPreferences.getInstance();
+      if (riot.accounts.isNotEmpty && data.profileId.isEmpty && p.getBool('riot.link.shown') != true) data.switchProfile(riot.accounts.first.puuid);
+      if (riot.accounts.isNotEmpty) await p.setBool('riot.link.shown', true);
+      if (data.isRiotProfile && riot.byId(data.profileId) != null && riot.activeId != data.profileId) await riot.switchTo(data.profileId);
+    });
+  }
   // Every battle pass and event pass, for labels, filters, Discover and Insights.
   unawaited(content.ensurePasses().then((_) => PassBook.instance.set(content.contracts, catalog, agents: content.agentNames)));
   // Your real store, if a Riot account is signed in and its login is still valid.
@@ -537,7 +560,7 @@ class _Bar extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const top = 7.0, h = 12.0, skew = 5.0, segs = 40, gap = 2.0;
     final main = done ? VColors.green : VColors.red;
-    final deep = done ? const Color(0xFF136B43) : const Color(0xFF8E1F2A);
+    final deep = done ? const VColor(0xFF136B43) : const VColor(0xFF8E1F2A);
     final w = size.width;
     // Frame with corner brackets.
     final frame = Paint()..color = VColors.line..style = PaintingStyle.stroke..strokeWidth = 1;
@@ -575,7 +598,7 @@ class _Bar extends CustomPainter {
       final sweep = (1 - ((i / segs - loop).abs() * 8).clamp(0.0, 1.0));
       final c = Color.lerp(deep, main, 0.55 + 0.45 * math.max(nearHead, sweep))!;
       canvas.drawPath(seg, Paint()..color = f < 1 ? Color.lerp(VColors.panel2, c, f)! : c);
-      canvas.drawLine(Offset(x + skew, top + 1), Offset(x + segW + skew, top + 1), Paint()..color = Colors.white.withValues(alpha: 0.18 + 0.3 * sweep)..strokeWidth = 1);
+      canvas.drawLine(Offset(x + skew, top + 1), Offset(x + segW + skew, top + 1), Paint()..color = VColors.white.withValues(alpha: 0.18 + 0.3 * sweep)..strokeWidth = 1);
     }
     // Stage notches.
     final notch = Paint()..color = VColors.muted.withValues(alpha: 0.8)..strokeWidth = 1.5;
@@ -587,8 +610,8 @@ class _Bar extends CustomPainter {
     // Leading edge: white-hot line, sparks.
     if (v > 0 && v < 1) {
       final x = 3 + fillW;
-      canvas.drawRect(Rect.fromLTWH(x - 2, top - 4, 3, h + 8), Paint()..color = Colors.white..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-      canvas.drawRect(Rect.fromLTWH(x - 1, top - 4, 1.5, h + 8), Paint()..color = Colors.white);
+      canvas.drawRect(Rect.fromLTWH(x - 2, top - 4, 3, h + 8), Paint()..color = VColors.white..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+      canvas.drawRect(Rect.fromLTWH(x - 1, top - 4, 1.5, h + 8), Paint()..color = VColors.white);
       final spark = Paint()..color = main.withValues(alpha: 0.9);
       for (var k = 0; k < 4; k++) {
         final p = (loop * 3 + k / 4) % 1;
@@ -625,13 +648,13 @@ class ValowishApp extends StatelessWidget {
       riot: riot,
       updater: updater,
       content: content,
-      child: ValueListenableBuilder<String>(valueListenable: perfModeNotifier, builder: (context, mode, _) => MaterialApp(
+      child: LookGate(builder: (context) => ValueListenableBuilder<String>(valueListenable: perfModeNotifier, builder: (context, mode, _) => MaterialApp(
         title: 'VALOWISH',
         navigatorKey: appNavigatorKey,
         navigatorObservers: [CrashRouteObserver()],
         scaffoldMessengerKey: appMessengerKey,
         debugShowCheckedModeBanner: false,
-        theme: mode == 'potato' ? _potatoTheme : _theme,
+        theme: _themeFor(mode),
         // Swipe lists with the mouse too (bundle contents, carousels…).
         scrollBehavior: const MaterialScrollBehavior().copyWith(dragDevices: PointerDeviceKind.values.toSet()),
         // Settings → Interface → GUI scale, like Minecraft's.
@@ -640,18 +663,18 @@ class ValowishApp extends StatelessWidget {
           // 16.0 potato mode: no decorative animations.
           return mode == 'potato' ? MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: c) : c;
         },
-        home: const HomeShell(),
-      )),
+        home: TabScope(child: const HomeShell()),
+      ))),
     );
   }
 }
 
-final ThemeData _theme = buildTheme();
+final Map<String, ThemeData> _themes = {};
 
 /// Potato mode: pages switch without sliding or fading.
-final ThemeData _potatoTheme = _theme.copyWith(
-  pageTransitionsTheme: PageTransitionsTheme(builders: {for (final p in TargetPlatform.values) p: const _NoTransition()}),
-);
+ThemeData _themeFor(String mode) => _themes['${Look.now}|${mode == 'potato'}'] ??= mode == 'potato'
+    ? buildTheme().copyWith(pageTransitionsTheme: PageTransitionsTheme(builders: {for (final p in TargetPlatform.values) p: const _NoTransition()}))
+    : buildTheme();
 
 class _NoTransition extends PageTransitionsBuilder {
   const _NoTransition();

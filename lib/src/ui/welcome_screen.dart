@@ -49,16 +49,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(children: [
-                  Icon(icon, size: 28, color: filled ? Colors.white : c),
+                  Icon(icon, size: 28, color: filled ? VColors.white : c),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title, style: VText.d(20, weight: FontWeight.w900, color: Colors.white)),
+                      Text(title, style: VText.d(20, weight: FontWeight.w900, color: VColors.white)),
                       const SizedBox(height: 2),
-                      Text(sub, style: VText.b(12, color: filled ? Colors.white.withValues(alpha: 0.85) : VColors.muted)),
+                      Text(sub, style: VText.b(12, color: filled ? VColors.white.withValues(alpha: 0.85) : VColors.muted)),
                     ]),
                   ),
-                  Icon(Icons.chevron_right, color: filled ? Colors.white : VColors.muted),
+                  Icon(Icons.chevron_right, color: filled ? VColors.white : VColors.muted),
                 ]),
               ),
             ),

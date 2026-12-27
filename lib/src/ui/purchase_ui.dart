@@ -28,7 +28,7 @@ Future<bool> confirmPurchase(
 }) async {
   final ok = await showDialog<bool>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.7),
+    barrierColor: VColors.black.withValues(alpha: 0.7),
     builder: (c) => _ConfirmBox(items: items, price: price, balance: balance, where: where, token: token, note: note),
   );
   return ok == true;
@@ -102,9 +102,9 @@ class _ConfirmBox extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: free ? VColors.green : VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
+                  style: FilledButton.styleFrom(backgroundColor: free ? VColors.green : VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
                   onPressed: () => Navigator.pop(context, true),
-                  child: Text(free ? 'TAKE IT FREE' : 'BUY', style: VText.d(16, weight: FontWeight.w900, color: Colors.black)),
+                  child: Text(free ? 'TAKE IT FREE' : 'BUY', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
                 ),
               ),
             ]),
@@ -135,7 +135,7 @@ Future<void> showPurchased(BuildContext context, List<Item> items) async {
   final it = items.first;
   await showDialog<void>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.75),
+    barrierColor: VColors.black.withValues(alpha: 0.75),
     builder: (dc) => Center(
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.88, end: 1),
@@ -177,9 +177,9 @@ Future<void> showPurchased(BuildContext context, List<Item> items) async {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
+                  style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
                   onPressed: () => Navigator.pop(dc),
-                  child: Text('NICE', style: VText.d(16, weight: FontWeight.w900, color: Colors.black)),
+                  child: Text('NICE', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
                 ),
               ),
             ]),

@@ -45,22 +45,22 @@ class CaseArt extends StatelessWidget {
           right: w * 0.36,
           top: -h * 0.07,
           height: h * 0.14,
-          child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Color.lerp(_c(main), Colors.black, 0.4)!, width: w * 0.025), borderRadius: BorderRadius.circular(w * 0.04))),
+          child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Color.lerp(_c(main), VColors.black, 0.4)!, width: w * 0.025), borderRadius: BorderRadius.circular(w * 0.04))),
         ),
         Positioned.fill(
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(w * 0.07),
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(_c(main), Colors.white, 0.25)!, _c(main), _c(dark)]),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 18, offset: const Offset(0, 10)), BoxShadow(color: _c(main).withValues(alpha: 0.35), blurRadius: 30)],
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(_c(main), VColors.white, 0.25)!, _c(main), _c(dark)]),
+              boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.55), blurRadius: 18, offset: const Offset(0, 10)), BoxShadow(color: _c(main).withValues(alpha: 0.35), blurRadius: 30)],
             ),
             clipBehavior: Clip.antiAlias,
             child: Stack(children: [
               // Ribs.
               for (var k = 0; k < 5; k++)
-                Positioned(left: 0, right: 0, top: h * (0.12 + k * 0.17), height: h * 0.025, child: ColoredBox(color: Colors.black.withValues(alpha: 0.18))),
+                Positioned(left: 0, right: 0, top: h * (0.12 + k * 0.17), height: h * 0.025, child: ColoredBox(color: VColors.black.withValues(alpha: 0.18))),
               // Shine.
-              Positioned(left: 0, right: 0, top: 0, height: h * 0.35, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: 0.28), Colors.white.withValues(alpha: 0)])))),
+              Positioned(left: 0, right: 0, top: 0, height: h * 0.35, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.white.withValues(alpha: 0.28), VColors.white.withValues(alpha: 0)])))),
               // Window with the top item.
               Positioned(
                 left: w * 0.14,
@@ -68,7 +68,7 @@ class CaseArt extends StatelessWidget {
                 top: h * 0.18,
                 height: h * 0.48,
                 child: Container(
-                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(w * 0.03), border: Border.all(color: _c(accent).withValues(alpha: 0.6), width: 1.5)),
+                  decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(w * 0.03), border: Border.all(color: _c(accent).withValues(alpha: 0.6), width: 1.5)),
                   padding: EdgeInsets.all(w * 0.02),
                   child: _art(best).isEmpty ? const SizedBox.shrink() : webImage(_art(best), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                 ),
@@ -78,11 +78,11 @@ class CaseArt extends StatelessWidget {
                 left: w * 0.08,
                 right: w * 0.08,
                 bottom: h * 0.07,
-                child: FittedBox(child: Text(pack.name.toUpperCase(), style: VText.d(w * 0.1, color: Colors.white, weight: FontWeight.w900).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)]))),
+                child: FittedBox(child: Text(pack.name.toUpperCase(), style: VText.d(w * 0.1, color: VColors.white, weight: FontWeight.w900).copyWith(shadows: const [Shadow(color: VColors.black, blurRadius: 6)]))),
               ),
               // Latches.
               for (final x in [0.08, 0.84])
-                Positioned(left: w * x, top: h * 0.34, width: w * 0.08, height: h * 0.2, child: DecoratedBox(decoration: BoxDecoration(color: Color.lerp(_c(dark), Colors.black, 0.3), borderRadius: BorderRadius.circular(w * 0.015), border: Border.all(color: Colors.white24)))),
+                Positioned(left: w * x, top: h * 0.34, width: w * 0.08, height: h * 0.2, child: DecoratedBox(decoration: BoxDecoration(color: Color.lerp(_c(dark), VColors.black, 0.3), borderRadius: BorderRadius.circular(w * 0.015), border: Border.all(color: VColors.white24)))),
             ]),
           ),
         ),
@@ -106,10 +106,10 @@ class CrateArt extends StatelessWidget {
     final (dark, main, accent) = pack.palette;
     final w = width, h = w * 0.68;
     final lidH = h * 0.26;
-    final body = Color.lerp(const Color(0xFF2B3036), _c(dark), 0.35)!;
+    final body = Color.lerp(const VColor(0xFF2B3036), _c(dark), 0.35)!;
     Widget corners() => Stack(children: [
           for (final a in [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight])
-            Align(alignment: a, child: Container(width: w * 0.09, height: w * 0.09, decoration: BoxDecoration(color: const Color(0xFF8C9096), border: Border.all(color: Colors.black54, width: 1)))),
+            Align(alignment: a, child: Container(width: w * 0.09, height: w * 0.09, decoration: BoxDecoration(color: const VColor(0xFF8C9096), border: Border.all(color: VColors.black54, width: 1)))),
         ]);
     return SizedBox(
       width: w,
@@ -139,22 +139,22 @@ class CrateArt extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               color: body,
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(body, Colors.white, 0.08)!, body, Color.lerp(body, Colors.black, 0.35)!]),
-              border: Border.all(color: Colors.black, width: 2),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.6), blurRadius: 20, offset: const Offset(0, 10))],
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(body, VColors.white, 0.08)!, body, Color.lerp(body, VColors.black, 0.35)!]),
+              border: Border.all(color: VColors.black, width: 2),
+              boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.6), blurRadius: 20, offset: const Offset(0, 10))],
             ),
             child: Stack(children: [
-              for (var k = 1; k < 4; k++) Positioned(left: 0, right: 0, top: h * k / 4, height: 1.5, child: const ColoredBox(color: Colors.black38)),
-              Positioned(left: w * 0.2, width: w * 0.06, top: 0, bottom: 0, child: ColoredBox(color: Colors.black.withValues(alpha: 0.35))),
-              Positioned(right: w * 0.2, width: w * 0.06, top: 0, bottom: 0, child: ColoredBox(color: Colors.black.withValues(alpha: 0.35))),
+              for (var k = 1; k < 4; k++) Positioned(left: 0, right: 0, top: h * k / 4, height: 1.5, child: const ColoredBox(color: VColors.black38)),
+              Positioned(left: w * 0.2, width: w * 0.06, top: 0, bottom: 0, child: ColoredBox(color: VColors.black.withValues(alpha: 0.35))),
+              Positioned(right: w * 0.2, width: w * 0.06, top: 0, bottom: 0, child: ColoredBox(color: VColors.black.withValues(alpha: 0.35))),
               Positioned(left: 0, right: 0, bottom: h * 0.1, height: h * 0.07, child: ColoredBox(color: _c(main))),
               Center(
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: w * 0.3),
                   child: FittedBox(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Image.asset('assets/branding/valowish-mark-256.png', width: w * 0.12, color: Colors.white70, colorBlendMode: BlendMode.srcIn),
-                      Text(pack.name.toUpperCase(), style: VText.d(w * 0.08, color: Colors.white.withValues(alpha: 0.85), weight: FontWeight.w900, spacing: 2)),
+                      Image.asset('assets/branding/valowish-mark-256.png', width: w * 0.12, color: VColors.white70, colorBlendMode: BlendMode.srcIn),
+                      Text(pack.name.toUpperCase(), style: VText.d(w * 0.08, color: VColors.white.withValues(alpha: 0.85), weight: FontWeight.w900, spacing: 2)),
                     ]),
                   ),
                 ),
@@ -177,8 +177,8 @@ class CrateArt extends StatelessWidget {
               ..rotateX(lid * 1.2),
             child: Container(
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(body, Colors.white, 0.15)!, Color.lerp(body, Colors.black, 0.1)!]),
-                border: Border.all(color: Colors.black, width: 2),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(body, VColors.white, 0.15)!, Color.lerp(body, VColors.black, 0.1)!]),
+                border: Border.all(color: VColors.black, width: 2),
               ),
               child: Stack(children: [
                 Positioned(left: 0, right: 0, bottom: lidH * 0.18, height: lidH * 0.16, child: ColoredBox(color: _c(accent).withValues(alpha: 0.85))),
@@ -206,7 +206,7 @@ class BoxesTab extends StatelessWidget {
             s.catalog.ensure(k);
           }
           final isCase = kind == 'case';
-          final color = isCase ? VColors.amber : const Color(0xFF9BA57A);
+          final color = isCase ? VColors.amber : const VColor(0xFF9BA57A);
           final month = monthlyBoxes(s.data, s.catalog, kind);
           final mine = personalBoxes(s.data, s.catalog, kind, who: s.cloud.user?.id ?? 'this-device');
           final book = CardBook(s.data);
@@ -408,21 +408,21 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
     return PopScope(
       canPop: done,
       child: Scaffold(
-        backgroundColor: const Color(0xFF07090D),
+        backgroundColor: const VColor(0xFF07090D),
         body: Container(
-          decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.3), radius: 1.2, colors: [Color.alphaBlend(_c(p.palette.$2).withValues(alpha: 0.35), const Color(0xFF101626)), const Color(0xFF07090D)])),
+          decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.3), radius: 1.2, colors: [Color.alphaBlend(_c(p.palette.$2).withValues(alpha: 0.35), const VColor(0xFF101626)), const VColor(0xFF07090D)])),
           child: SafeArea(
             child: Column(children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                 child: Row(children: [
                   IconButton.filledTonal(onPressed: done ? () => Navigator.pop(context) : null, icon: const Icon(Icons.arrow_back)),
-                  Expanded(child: Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, color: Colors.white, weight: FontWeight.w900))),
+                  Expanded(child: Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, color: VColors.white, weight: FontWeight.w900))),
                   if (widget.demo) const Badge2('DEMO', VColors.amber, small: true),
                   const SizedBox(width: 6),
                   IconButton.filled(
                     tooltip: 'Quick open',
-                    style: IconButton.styleFrom(backgroundColor: fast ? VColors.gold : Colors.white24, foregroundColor: fast ? Colors.black : Colors.white),
+                    style: IconButton.styleFrom(backgroundColor: fast ? VColors.gold : VColors.white24, foregroundColor: fast ? VColors.black : VColors.white),
                     onPressed: () => setState(() => fast = !fast),
                     icon: const Icon(Icons.bolt),
                   ),
@@ -449,31 +449,31 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
                               final it = cardItem(s.catalog, pulls.first.first);
                               final r = p.rarityOf(it.id);
                               return Column(children: [
-                                Text(it.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(24, color: Colors.white, weight: FontWeight.w900)),
+                                Text(it.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(24, color: VColors.white, weight: FontWeight.w900)),
                                 const SizedBox(height: 4),
                                 Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
                                   _chip(r.name, _c(r.color)),
-                                  _chip('Worth ${cardPrice(s.data, it)}', Colors.white70),
+                                  _chip('Worth ${cardPrice(s.data, it)}', VColors.white70),
                                 ]),
                               ]);
                             }),
                           ] else
                             Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
-                              Text('Total pulled ', style: VText.b(13, color: Colors.white70)),
+                              Text('Total pulled ', style: VText.b(13, color: VColors.white70)),
                               CoinAmount(total, size: 14),
                             ]),
                           const SizedBox(height: 12),
                           Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
                             FilledButton(
-                              style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
+                              style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
                               onPressed: _again,
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Text(widget.demo ? 'DEMO AGAIN' : 'OPEN AGAIN  ', style: VText.d(15, color: Colors.black, weight: FontWeight.w900)),
-                                if (!widget.demo) _boxCost(context, p, n, Colors.black),
+                                Text(widget.demo ? 'DEMO AGAIN' : 'OPEN AGAIN  ', style: VText.d(15, color: VColors.black, weight: FontWeight.w900)),
+                                if (!widget.demo) _boxCost(context, p, n, VColors.black),
                               ]),
                             ),
                             OutlinedButton(
-                              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
+                              style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white38), padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
                               onPressed: () => Navigator.pop(context),
                               child: const Text('DONE'),
                             ),
@@ -506,7 +506,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
             final first = math.max(0, (pos - center / tw - 1).floor());
             final last = math.min(reels[k].length - 1, (pos + center / tw + 1).ceil());
             return Stack(clipBehavior: Clip.hardEdge, children: [
-              Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: 0.35))),
+              Positioned.fill(child: ColoredBox(color: VColors.black.withValues(alpha: 0.35))),
               for (var i = first; i <= last; i++)
                 Positioned(
                   left: center + (i - pos) * tw - tw / 2,
@@ -520,7 +520,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [const Color(0xFF07090D), const Color(0x0007090D), const Color(0x0007090D), const Color(0xFF07090D)], stops: const [0, 0.18, 0.82, 1]),
+                      gradient: LinearGradient(colors: [const VColor(0xFF07090D), const VColor(0x0007090D), const VColor(0x0007090D), const VColor(0xFF07090D)], stops: const [0, 0.18, 0.82, 1]),
                     ),
                   ),
                 ),
@@ -552,7 +552,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
         duration: const Duration(milliseconds: 300),
         margin: EdgeInsets.all(won ? 0 : 3),
         decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const Color(0xFF1B2230), Color.alphaBlend(c.withValues(alpha: 0.35), const Color(0xFF141A24))]),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const VColor(0xFF1B2230), Color.alphaBlend(c.withValues(alpha: 0.35), const VColor(0xFF141A24))]),
           border: Border(bottom: BorderSide(color: c, width: 4)),
           boxShadow: won ? [BoxShadow(color: c.withValues(alpha: 0.8), blurRadius: 22, spreadRadius: 2)] : null,
         ),
@@ -565,7 +565,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-            child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, color: Colors.white70)),
+            child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, color: VColors.white70)),
           ),
         ]),
       ),
@@ -691,13 +691,13 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
     return PopScope(
       canPop: stage == 'items',
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: VColors.black,
         body: Container(
-          decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, 0.25), radius: 1.1, colors: [Color(0xFF2A2E33), Color(0xFF0E1013), Colors.black])),
+          decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, 0.25), radius: 1.1, colors: [VColor(0xFF2A2E33), VColor(0xFF0E1013), VColors.black])),
           child: SafeArea(
             child: Stack(children: [
               // Warehouse floor and shelves.
-              Positioned(left: 0, right: 0, bottom: 0, height: size.height * 0.32, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withValues(alpha: 0), const Color(0xFF1A1C1F)])))),
+              Positioned(left: 0, right: 0, bottom: 0, height: size.height * 0.32, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.black.withValues(alpha: 0), const VColor(0xFF1A1C1F)])))),
               for (final x in [0.04, 0.82])
                 Positioned(left: size.width * x, bottom: size.height * 0.22, child: Opacity(opacity: 0.25, child: CrateArt(pack: p, width: size.width * 0.14))),
               if (stage == 'scene')
@@ -726,9 +726,9 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
                 Positioned.fill(
                   top: 60,
                   child: Column(children: [
-                    Text(allOpen ? 'RESULT' : 'OPEN ${items.length == 1 ? 'CRATE' : 'CRATES'}', style: VText.d(30, color: Colors.white, weight: FontWeight.w900, spacing: 2)),
+                    Text(allOpen ? 'RESULT' : 'OPEN ${items.length == 1 ? 'CRATE' : 'CRATES'}', style: VText.d(30, color: VColors.white, weight: FontWeight.w900, spacing: 2)),
                     Container(width: 220, height: 1, margin: const EdgeInsets.symmetric(vertical: 6), color: VColors.amber.withValues(alpha: 0.6)),
-                    Text(p.name, style: VText.b(12, color: Colors.white60)),
+                    Text(p.name, style: VText.b(12, color: VColors.white60)),
                     const SizedBox(height: 16),
                     Expanded(
                       child: Center(
@@ -755,25 +755,25 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
                     if (allOpen)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Total ', style: VText.b(13, color: Colors.white70)), CoinAmount(total, size: 14)]),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Total ', style: VText.b(13, color: VColors.white70)), CoinAmount(total, size: 14)]),
                       ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
                       child: Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: !allOpen
                           ? [
-                              FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)), onPressed: _all, child: const Text('OPEN ALL')),
+                              FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)), onPressed: _all, child: const Text('OPEN ALL')),
                             ]
                           : [
-                              OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)), onPressed: () => Navigator.pop(context), child: const Text('BACK')),
+                              OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white38), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)), onPressed: () => Navigator.pop(context), child: const Text('BACK')),
                               FilledButton(
-                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF3A3F45), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
+                                style: FilledButton.styleFrom(backgroundColor: const VColor(0xFF3A3F45), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                                 onPressed: () => _again(1),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 1  '), if (!widget.demo) _boxCost(context, p, 1, Colors.white)]),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 1  '), if (!widget.demo) _boxCost(context, p, 1, VColors.white)]),
                               ),
                               FilledButton(
-                                style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
+                                style: FilledButton.styleFrom(backgroundColor: VColors.amber, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
                                 onPressed: () => _again(10),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 10  '), if (!widget.demo) _boxCost(context, p, 10, Colors.black)]),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('OPEN 10  '), if (!widget.demo) _boxCost(context, p, 10, VColors.black)]),
                               ),
                             ]),
                     ),
@@ -786,7 +786,7 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
               ),
               if (widget.demo) const Positioned(right: 70, top: 18, child: Badge2('DEMO', VColors.amber, small: true)),
               if (stage == 'scene')
-                Positioned(left: 0, right: 0, bottom: 30, child: Center(child: TextButton(onPressed: _skip, style: TextButton.styleFrom(foregroundColor: Colors.white70, backgroundColor: Colors.black45), child: const Text('SKIP')))),
+                Positioned(left: 0, right: 0, bottom: 30, child: Center(child: TextButton(onPressed: _skip, style: TextButton.styleFrom(foregroundColor: VColors.white70, backgroundColor: VColors.black45), child: const Text('SKIP')))),
             ]),
           ),
         ),
@@ -861,14 +861,14 @@ class _CrateItemState extends State<_CrateItem> with SingleTickerProviderStateMi
                   width: w,
                   height: w * 1.4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2B2620),
-                    border: Border.all(color: Color.lerp(const Color(0xFF8A7350), col, build)!, width: 2),
+                    color: const VColor(0xFF2B2620),
+                    border: Border.all(color: Color.lerp(const VColor(0xFF8A7350), col, build)!, width: 2),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 10),
+                      BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.5), blurRadius: 10),
                       if (widget.open) BoxShadow(color: col.withValues(alpha: 0.7 * build), blurRadius: 8 + 22 * build, spreadRadius: 2 * build),
                     ],
                   ),
-                  child: Center(child: Icon(Icons.help_outline, color: Color.lerp(const Color(0xFF8A7350), col, build), size: w * 0.35)),
+                  child: Center(child: Icon(Icons.help_outline, color: Color.lerp(const VColor(0xFF8A7350), col, build), size: w * 0.35)),
                 );
           return Transform.translate(
             offset: Offset(shake, lift),
@@ -920,7 +920,7 @@ class _SmokePainter extends CustomPainter {
       final c = origin + Offset(p.$1 * w * 0.7 * life, -w * 0.15 * life + w * 0.05);
       final rad = w * 0.12 * p.$3 * (0.5 + life);
       final paint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.16 * (1 - life))
+        ..color = VColors.white.withValues(alpha: 0.16 * (1 - life))
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
       canvas.drawCircle(c, rad, paint);
     }
@@ -947,15 +947,15 @@ class JackpotArt extends StatelessWidget {
       height: h,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(w * 0.08),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFE08A), Color(0xFFB8860B), Color(0xFF6B4A06)]),
-        boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.4), blurRadius: 26), BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 14, offset: const Offset(0, 8))],
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFFFFE08A), VColor(0xFFB8860B), VColor(0xFF6B4A06)]),
+        boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.4), blurRadius: 26), BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.5), blurRadius: 14, offset: const Offset(0, 8))],
       ),
       padding: EdgeInsets.all(w * 0.05),
       child: Container(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(w * 0.05), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_c(main), _c(dark)])),
         padding: EdgeInsets.all(w * 0.04),
         child: Column(children: [
-          Text('JACKPOT', style: VText.d(w * 0.11, color: VColors.gold, weight: FontWeight.w900, spacing: 2).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
+          Text('JACKPOT', style: VText.d(w * 0.11, color: VColors.gold, weight: FontWeight.w900, spacing: 2).copyWith(shadows: const [Shadow(color: VColors.black, blurRadius: 6)])),
           SizedBox(height: w * 0.02),
           Expanded(
             child: GridView.count(
@@ -966,7 +966,7 @@ class JackpotArt extends StatelessWidget {
               children: [
                 for (final id in pack.cards.take(9))
                   Container(
-                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(w * 0.02), border: Border.all(color: _c(pack.rarityOf(id).color).withValues(alpha: 0.7))),
+                    decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(w * 0.02), border: Border.all(color: _c(pack.rarityOf(id).color).withValues(alpha: 0.7))),
                     padding: EdgeInsets.all(w * 0.012),
                     child: Builder(builder: (context) {
                       final a = _art(cardItem(s.catalog, id));
@@ -977,7 +977,7 @@ class JackpotArt extends StatelessWidget {
             ),
           ),
           SizedBox(height: w * 0.02),
-          FittedBox(child: Text(pack.name.toUpperCase(), style: VText.d(w * 0.08, color: Colors.white, weight: FontWeight.w900))),
+          FittedBox(child: Text(pack.name.toUpperCase(), style: VText.d(w * 0.08, color: VColors.white, weight: FontWeight.w900))),
         ]),
       ),
     );
@@ -1130,9 +1130,9 @@ class _JackpotScreenState extends State<JackpotScreen> {
     return PopScope(
       canPop: !running,
       child: Scaffold(
-        backgroundColor: const Color(0xFF07090D),
+        backgroundColor: const VColor(0xFF07090D),
         body: Container(
-          decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.4), radius: 1.2, colors: [Color.alphaBlend(VColors.gold.withValues(alpha: 0.18), _c(p.palette.$1)), const Color(0xFF07090D)])),
+          decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.4), radius: 1.2, colors: [Color.alphaBlend(VColors.gold.withValues(alpha: 0.18), _c(p.palette.$1)), const VColor(0xFF07090D)])),
           child: SafeArea(
             child: Column(children: [
               Padding(
@@ -1147,7 +1147,7 @@ class _JackpotScreenState extends State<JackpotScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text('${landed.length}/${widget.pulls.length} · Total ', style: VText.b(13, color: Colors.white70)),
+                  Text('${landed.length}/${widget.pulls.length} · Total ', style: VText.b(13, color: VColors.white70)),
                   CoinAmount(total, size: 14),
                 ]),
               ),
@@ -1177,14 +1177,14 @@ class _JackpotScreenState extends State<JackpotScreen> {
                                 transformAlignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(8),
-                                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const Color(0xFF1B2230), Color.alphaBlend(rc.withValues(alpha: on || won ? 0.45 : 0.18), const Color(0xFF141A24))]),
+                                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const VColor(0xFF1B2230), Color.alphaBlend(rc.withValues(alpha: on || won ? 0.45 : 0.18), const VColor(0xFF141A24))]),
                                   border: Border.all(color: on ? VColors.gold : won ? rc : rc.withValues(alpha: 0.35), width: on ? 3 : won ? 2 : 1),
                                   boxShadow: on ? [BoxShadow(color: VColors.gold.withValues(alpha: 0.8), blurRadius: 22)] : won ? [BoxShadow(color: rc.withValues(alpha: 0.5), blurRadius: 14)] : null,
                                 ),
                                 padding: const EdgeInsets.all(6),
                                 child: Column(children: [
                                   Expanded(child: _art(it).isEmpty ? const SizedBox.shrink() : webImage(_art(it), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-                                  Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, color: Colors.white70)),
+                                  Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, color: VColors.white70)),
                                   Text('${(p.chance(i) * 100).toStringAsFixed(p.chance(i) < 0.01 ? 3 : 1)}%', style: VText.m(8, color: rc)),
                                   if (won) Text('×${landed.where((x) => x == i).length}', style: VText.b(10, color: VColors.gold, weight: FontWeight.w900)),
                                 ]),
@@ -1201,7 +1201,7 @@ class _JackpotScreenState extends State<JackpotScreen> {
                 child: running
                     ? const SizedBox(height: 48)
                     : FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)),
+                        style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 14)),
                         onPressed: () => Navigator.pop(context),
                         child: Text(widget.demo ? 'DEMO DONE · GO BACK' : 'DONE'),
                       ),

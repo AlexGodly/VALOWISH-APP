@@ -189,6 +189,30 @@ class RiotAccounts extends ChangeNotifier {
     }
   }
 
+  /// 33.0, on the website: the accounts your other devices have.
+  Future<void> setLinked(List<RiotAccount> list) async {
+    final keep = [for (final a in accounts) if (a.linked && !list.any((x) => x.puuid == a.puuid)) a];
+    accounts = [...list, ...keep];
+    if (byId(activeId) == null) activeId = accounts.isEmpty ? '' : accounts.first.puuid;
+    error = null;
+    await _persist();
+    notifyListeners();
+  }
+
+  /// Logged out of VALOWISH on the website: they go.
+  Future<void> dropLinked() async {
+    if (!accounts.any((a) => a.linked)) return;
+    accounts = [for (final a in accounts) if (!a.linked) a];
+    activeId = accounts.isEmpty ? '' : accounts.first.puuid;
+    store = null;
+    wallet = null;
+    profileFor = '';
+    _wallets.clear();
+    await _prefs?.remove(_walletsKey);
+    await _persist();
+    notifyListeners();
+  }
+
   Future<void> switchTo(String puuid) async {
     activeId = puuid;
     profileFor = '';
@@ -739,7 +763,8 @@ class RiotAccounts extends ChangeNotifier {
       try {
         await catalog.ensure('skins');
         final skins = {for (final l in ups) catalog.skinForLevel(l)}.whereType<String>();
-        if (ups.isNotEmpty) await _detect(a, {...out, ...skins, ...contracts}, catalog);
+        // The website would see everything as new: your device keeps track.
+        if (ups.isNotEmpty && !a.linked) await _detect(a, {...out, ...skins, ...contracts}, catalog);
       } catch (e) {
         debugPrint('Purchase check failed: $e');
       }

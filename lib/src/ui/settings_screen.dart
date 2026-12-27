@@ -35,6 +35,10 @@ import 'backup_screen.dart';
 import 'live_agents.dart' show InstalockerSettings;
 import '../riot/riot_chat.dart';
 import 'card_shop.dart' show MinigameSettings;
+import 'look_settings.dart' show LookPicker;
+import 'riot_link_ui.dart' show RiotLinkSwitch;
+import 'tab_editor.dart' show openTabEditor;
+import '../data/tab_layout.dart' show TabLayout;
 import 'theme.dart';
 import 'ui_scale.dart';
 import 'widgets.dart';
@@ -48,7 +52,10 @@ class SettingsJump {
 }
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.jump});
+
+  /// A section to open on.
+  final String? jump;
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -58,6 +65,17 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   final searchC = TextEditingController();
   bool searching = false;
   String q = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final e = kSettingsIndex.where((x) => x.$1 == widget.jump).firstOrNull;
+    if (e != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _go(e);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -242,6 +260,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                   const CloudCard(),
               ]),
               SettingsSection(id: 'riot', title: 'RIOT ACCOUNTS', icon: Icons.switch_account_outlined, initiallyOpen: false, children: [
+                  const Panel(child: RiotLinkSwitch()),
+                  const SizedBox(height: 8),
                   Panel(
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -669,6 +689,20 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               ]),
             ]),
             page([
+              // 33.0: themes and your own tabs.
+              SettingsSection(id: 'look', title: 'THEME', icon: Icons.palette_outlined, initiallyOpen: true, children: const [LookPicker()]),
+              SettingsSection(id: 'tabs', title: 'YOUR TABS', icon: Icons.view_carousel_outlined, initiallyOpen: true, children: [
+                Panel(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const Muted('Move, add and hide the tabs of the dock, the sidebar and every page.', size: 12),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final p in TabLayout.pages)
+                        ActionChip(label: Text(p == 'main' ? 'DOCK & SIDEBAR' : p.toUpperCase()), onPressed: () => openTabEditor(context, p)),
+                    ]),
+                  ]),
+                ),
+              ]),
               // 27.0: every sound, each with its own switch.
               SettingsSection(id: 'sounds', title: 'SOUNDS', icon: Icons.volume_up_outlined, initiallyOpen: false, children: [
                 ListenableBuilder(
@@ -883,11 +917,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           child: Container(
                             padding: const EdgeInsets.all(14),
                             decoration: ShapeDecoration(
-                              shape: cutShape(cut: 12, side: BorderSide(color: const Color(0xFF5865F2).withValues(alpha: 0.6))),
-                              gradient: LinearGradient(colors: [const Color(0xFF5865F2).withValues(alpha: 0.2), VColors.panel2]),
+                              shape: cutShape(cut: 12, side: BorderSide(color: const VColor(0xFF5865F2).withValues(alpha: 0.6))),
+                              gradient: LinearGradient(colors: [const VColor(0xFF5865F2).withValues(alpha: 0.2), VColors.panel2]),
                             ),
                             child: Row(children: [
-                              const Icon(Icons.discord, color: Color(0xFF5865F2), size: 30),
+                              const Icon(Icons.discord, color: VColor(0xFF5865F2), size: 30),
                               const SizedBox(width: 12),
                               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text('JOIN THE DISCORD', style: VText.d(18, weight: FontWeight.w900)),
@@ -895,7 +929,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                               ])),
                               const SizedBox(width: 8),
                               FilledButton.icon(
-                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF5865F2)),
+                                style: FilledButton.styleFrom(backgroundColor: const VColor(0xFF5865F2)),
                                 onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
                                 icon: const Icon(Icons.open_in_new, size: 16),
                                 label: const Text('JOIN'),
@@ -909,11 +943,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: ShapeDecoration(
-                        shape: cutShape(cut: 12, side: BorderSide(color: const Color(0xFF29ABE0).withValues(alpha: 0.6))),
-                        gradient: LinearGradient(colors: [const Color(0xFF29ABE0).withValues(alpha: 0.18), VColors.panel2]),
+                        shape: cutShape(cut: 12, side: BorderSide(color: const VColor(0xFF29ABE0).withValues(alpha: 0.6))),
+                        gradient: LinearGradient(colors: [const VColor(0xFF29ABE0).withValues(alpha: 0.18), VColors.panel2]),
                       ),
                       child: Row(children: [
-                        const Icon(Icons.local_cafe, color: Color(0xFF29ABE0), size: 30),
+                        const Icon(Icons.local_cafe, color: VColor(0xFF29ABE0), size: 30),
                         const SizedBox(width: 12),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('SUPPORT VALOWISH', style: VText.d(18, weight: FontWeight.w900)),
@@ -921,7 +955,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         ])),
                         const SizedBox(width: 8),
                         FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF29ABE0)),
+                          style: FilledButton.styleFrom(backgroundColor: const VColor(0xFF29ABE0)),
                           onPressed: () => launchUrl(Uri.parse('https://ko-fi.com/alexgodly'), mode: LaunchMode.externalApplication),
                           icon: const Icon(Icons.favorite, size: 16),
                           label: const Text('DONATE'),

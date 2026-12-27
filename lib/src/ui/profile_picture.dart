@@ -83,7 +83,7 @@ class MyPictureCard extends StatelessWidget {
       final bgItem = bg.id.isEmpty ? null : cardItem(s.catalog, bg.id);
       final narrow = MediaQuery.sizeOf(context).width < 520;
       Widget btn(IconData i, String l, VoidCallback f) => OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30), backgroundColor: Colors.black38, visualDensity: VisualDensity.compact),
+            style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white30), backgroundColor: VColors.black38, visualDensity: VisualDensity.compact),
             onPressed: f,
             icon: Icon(i, size: 16),
             label: Text(l),
@@ -227,9 +227,9 @@ class _PicturePickerState extends State<PicturePicker> {
                 right: 0,
                 bottom: 0,
                 child: Container(
-                  color: const Color(0xCC000000),
+                  color: const VColor(0xCC000000),
                   padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const WishCoin(size: 11), const SizedBox(width: 3), Text(fmt(kCollectedPicture), style: VText.m(8, color: Colors.white))]),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const WishCoin(size: 11), const SizedBox(width: 3), Text(fmt(kCollectedPicture), style: VText.m(8, color: VColors.white))]),
                 ),
               ),
             if (on) const Positioned(right: 4, top: 4, child: Icon(Icons.check_circle, color: VColors.red, size: 18)),
@@ -257,9 +257,9 @@ class _PicturePickerState extends State<PicturePicker> {
                 right: 0,
                 bottom: 0,
                 child: Container(
-                  color: const Color(0xCC000000),
+                  color: const VColor(0xCC000000),
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.m(8, color: Colors.white)),
+                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.m(8, color: VColors.white)),
                 ),
               ),
             if (!free && label == null)
@@ -268,9 +268,9 @@ class _PicturePickerState extends State<PicturePicker> {
                 right: 0,
                 bottom: 0,
                 child: Container(
-                  color: const Color(0xCC000000),
+                  color: const VColor(0xCC000000),
                   padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const WishCoin(size: 11), const SizedBox(width: 3), Text(fmt(_price(s, it)), style: VText.m(8, color: Colors.white))]),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const WishCoin(size: 11), const SizedBox(width: 3), Text(fmt(_price(s, it)), style: VText.m(8, color: VColors.white))]),
                 ),
               ),
             if (on) const Positioned(right: 4, top: 4, child: Icon(Icons.check_circle, color: VColors.red, size: 18)),
@@ -531,7 +531,7 @@ class _PictureAdjustState extends State<PictureAdjust> {
               decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2), boxShadow: [BoxShadow(color: VColors.red.withValues(alpha: 0.3), blurRadius: 24)]),
               child: Stack(fit: StackFit.expand, children: [
                 PicArt(pfp: cur),
-                const Positioned(right: 8, bottom: 8, child: IgnorePointer(child: Icon(Icons.open_with, color: Colors.white70))),
+                const Positioned(right: 8, bottom: 8, child: IgnorePointer(child: Icon(Icons.open_with, color: VColors.white70))),
               ]),
             ),
           ),

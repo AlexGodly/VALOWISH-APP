@@ -147,7 +147,7 @@ class BundlePage extends StatelessWidget {
                   if (b.icon.isNotEmpty)
                     Padding(padding: const EdgeInsets.only(top: 56), child: webImage(b.icon, fit: BoxFit.contain, cacheWidth: 1600, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   const Align(alignment: Alignment.bottomCenter, child: SizedBox(height: 40, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(
-                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00080B10), Color(0xFF080B10)]))))),
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0x00080B10), VColor(0xFF080B10)]))))),
                 ]),
               ),
             ),
@@ -356,7 +356,7 @@ class _OwnedBundlesPageState extends State<OwnedBundlesPage> {
       rows.sort((x, y) => (y.$3 / y.$2.length).compareTo(x.$3 / x.$2.length));
       return Scaffold(
         appBar: AppBar(title: Text('BUNDLES (${rows.length})')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 60 + MediaQuery.paddingOf(context).bottom), children: [
           TextField(
             decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search bundles', isDense: true),
             onChanged: (v) => setState(() => q = v.trim().toLowerCase()),

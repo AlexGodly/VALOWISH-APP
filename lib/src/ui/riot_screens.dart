@@ -13,6 +13,7 @@ import '../riot/riot_web_auth.dart';
 import '../data/account_cards.dart';
 import 'alerts_screen.dart';
 import 'profiles.dart';
+import 'riot_link_ui.dart' show RiotLinkBar;
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
@@ -32,9 +33,11 @@ Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('RIOT NEEDS THE APP'),
-        content: const Text('Browsers can\'t connect to Riot, so adding a Riot account, refreshing your store, live games and chat work in the VALOWISH app on your phone or PC. '
-            'Add your Riot accounts there: their store history, collection, lists and profile then show here too, from your VALOWISH account.'),
+        title: const Text('ADD IT IN THE APP'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: const [
+          RiotLinkBar(),
+          Text('Your Riot accounts come from the VALOWISH app, with no Riot login here. Log in to the same VALOWISH account in both, add your Riot account in the app on your phone or computer, and it shows here by itself while the app is open.'),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('CLOSE')),
           FilledButton(onPressed: () => launchUrl(Uri.parse('https://alexgodly.github.io/VALOWISH/#download')), child: const Text('GET THE APP')),
@@ -509,7 +512,7 @@ class _AccountCardState extends State<_AccountCard> {
               webImage(c.wideArt, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.panel2))
             else
               const ColoredBox(color: VColors.panel2),
-            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xEE0F1923), Color(0x660F1923)]))),
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [VColor(0xEE0F1923), VColor(0x660F1923)]))),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
               child: Row(children: [
@@ -598,7 +601,7 @@ class _AccountCardState extends State<_AccountCard> {
             Muted(st.detail, size: 12),
             if (current && r.error != null && !a.needsSignIn) ...[
               const SizedBox(height: 6),
-              Text(r.error!, style: VText.b(12, color: const Color(0xFFFF7B84))),
+              Text(r.error!, style: VText.b(12, color: const VColor(0xFFFF7B84))),
             ],
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [

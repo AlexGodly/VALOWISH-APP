@@ -122,7 +122,7 @@ class _RateQueueState extends State<RateQueue> {
         }
         if (showRated) {
           // Everything you rated here, with your stars; tap one to change it.
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+          return ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, 60 + MediaQuery.paddingOf(context).bottom), children: [
             progress(),
             const SizedBox(height: 10),
             modes(),
@@ -196,7 +196,7 @@ class _RateQueueState extends State<RateQueue> {
           }
         }
 
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [
+        return ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, 60 + MediaQuery.paddingOf(context).bottom), children: [
           progress(),
           const SizedBox(height: 10),
           modes(),

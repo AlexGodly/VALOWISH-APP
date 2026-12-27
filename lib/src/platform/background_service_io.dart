@@ -13,6 +13,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/game_content.dart';
+import '../riot/riot_link_setup.dart' show hostRiotLinkHere;
 import 'chat_watch.dart';
 import 'discord_mobile.dart';
 
@@ -36,6 +37,8 @@ class _WatchHandler extends TaskHandler {
     };
     final riot = ChatWatch.instance.accounts;
     if (riot != null) await DiscordMobile.instance.start(riot, GameContent());
+    // 33.0: the website can ask for your Riot data while VALOWISH is closed.
+    if (riot != null) unawaited(hostRiotLinkHere(riot));
     final p = await SharedPreferences.getInstance();
     await p.reload();
     final asked = p.getInt('discord.linkRequest') ?? 0;
@@ -48,6 +51,8 @@ class _WatchHandler extends TaskHandler {
   @override
   void onRepeatEvent(DateTime timestamp) {
     ChatWatch.instance.sync();
+    final riot = ChatWatch.instance.accounts;
+    if (riot != null) unawaited(hostRiotLinkHere(riot));
   }
 
   @override

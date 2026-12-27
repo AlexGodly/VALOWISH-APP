@@ -44,6 +44,11 @@ import 'shell_tabs.dart';
 import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
+import 'look.dart' show Look;
+import 'tab_editor.dart' show openTabEditor;
+import 'tool_pages.dart';
+import '../data/tab_layout.dart';
+import '../riot/riot_link_setup.dart' show riotLinkCheck;
 import 'ui_sfx.dart';
 import 'pack_sfx.dart';
 import 'reveal_card.dart' show RevealSfx;
@@ -70,7 +75,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final p = StorePrefs.instance;
     final insta = Instalocker.active;
     // The Instalocker watches on every tab; open-game and notification only off the Live tab.
-    final want = _fg && riotLive(s) && p.on('live.autoDetect') && (insta || (index != 1 && (p.on('live.openGame') || p.on('live.notify'))));
+    // The website only asks your phone about a match while Live is open.
+    final want = !kIsWeb && _fg && riotLive(s) && p.on('live.autoDetect') && (insta || (index != 1 && (p.on('live.openGame') || p.on('live.notify'))));
     if (!want) {
       _watch?.stop();
       return;
@@ -106,6 +112,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     // 32.0: and the clicks are ready again when you come back.
     if (_fg) UiSfx.instance.warmUp();
+    if (_fg) riotLinkCheck?.call();
     // 9.0: the open chat never notifies while you're looking at it.
     ChatWatch.instance.appVisible = _fg;
     BackgroundService.screen(visible: _fg, account: ChatWatch.instance.openAccount, friend: ChatWatch.instance.openFriend);
@@ -117,7 +124,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _shellGo() {
     final i = shellGo.value;
-    if (i == null || i < 0 || i >= _shown.length) return;
+    if (i == null || i < 0 || i >= _main.length) return;
     shellGo.value = null;
     _go(i);
   }
@@ -170,6 +177,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     await p.setInt('valowish_account_note_until', days < 0 ? 8640000000000000 : DateTime.now().add(Duration(days: days)).millisecondsSinceEpoch);
   }
 
+  /// The pages that can be in the dock, by number (a page keeps its number
+  /// wherever you put it).
   static const _tabs = [
     (VGlyph.store, 'Store'),
     (VGlyph.live, 'Live'),
@@ -180,28 +189,51 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     (VGlyph.profile, 'Profile'),
     (VGlyph.social, 'Social'),
   ];
-  /// 19.1: Minigames has its own tab at the end while Minigames are on.
-  List<(VGlyph, String)> get _shown => [..._tabs, if (minigamesOn()) (VGlyph.minigames, 'Minigames')];
+  static final List<_MainTab> _main = [
+    for (final (i, t) in _tabs.indexed) _MainTab(i, t.$2, _mainIcons[i], glyph: t.$1),
+    // 19.1: Minigames has its own tab at the end while Minigames are on.
+    const _MainTab(8, 'Minigames', Icons.videogame_asset_outlined, glyph: VGlyph.minigames),
+    // 33.0: these can be in the dock too.
+    for (final (i, t) in kToolPages.indexed) _MainTab(9 + i, t.$2, t.$3, tool: t.$1),
+  ];
+  static const _mainIcons = [Icons.storefront, Icons.sensors, Icons.military_tech_outlined, Icons.inventory_2_outlined, Icons.explore_outlined, Icons.event_note_outlined, Icons.person_outline, Icons.people_alt_outlined];
+
+  /// Your dock (or sidebar), in your order.
+  List<_MainTab> _dock(BuildContext context) =>
+      TabLayout.arrange(context, 'main', [for (final t in _main) if (t.page != 8 || minigamesOn()) t], (t) => TabInfo(t.tool ?? t.name.toLowerCase().replaceAll(' ', ''), t.name, t.icon, extra: t.tool != null));
+
+  /// The first page to open.
+  int _first() {
+    final id = TabLayout.start('main', 'store');
+    final t = _main.where((t) => (t.tool ?? t.name.toLowerCase().replaceAll(' ', '')) == id).firstOrNull;
+    return t == null || (t.page == 8 && !minigamesOn()) ? 0 : t.page;
+  }
+
+  /// Added tabs are only built once you open them.
+  final Set<int> _opened = {};
   List<Widget> get _pages => [
         const StoreTabs(), LiveScreen(visible: index == 1), const BattlePassScreen(), const CollectionScreen(), const DiscoverScreen(),
-        const PlanScreen(), ProfileScreen(visible: index == 6), SocialScreen(visible: index == 7), const MinigamesScreen(embedded: true),
+        const PlanScreen(), ProfileScreen(visible: index == 6), SocialScreen(visible: index == 7), minigamesOn() ? const MinigamesScreen(embedded: true) : const SizedBox.shrink(),
+        for (final (i, t) in kToolPages.indexed) _opened.contains(9 + i) ? ToolPage(t.$1) : const SizedBox.shrink(),
       ];
 
   void _prefsChanged() {
     if (!mounted) return;
     setState(() {
-      if (index >= _shown.length) index = 0;
+      if (index == 8 && !minigamesOn()) index = _first();
     });
   }
 
   void _go(int i) {
-    CrashLog.instance.setScreen(_shown[i].$2);
+    CrashLog.instance.setScreen(_main[i].name);
     // 10.0: "Playing VALOWISH · In Store" on Discord.
-    DiscordRpc.instance.screen = _shown[i].$2;
+    DiscordRpc.instance.screen = _main[i].name;
     // 24.0.1: Minigames deals new colours each time you open it.
-    if (index != i && _shown[i].$2 == 'Minigames') reshuffleColors();
+    if (index != i && _main[i].name == 'Minigames') reshuffleColors();
+    if (i == 8 && !minigamesOn()) return;
     setState(() {
       index = i;
+      if (i > 8) _opened.add(i);
       dockHidden = false;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncWatch());
@@ -238,6 +270,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def)));
         });
       }
+    }
+    index = _first();
+    if (index > 8) _opened.add(index);
+    // 33.0: ?open=<tab> opens any tab, for a browser tab of its own.
+    final open = kIsWeb ? Uri.base.queryParameters['open'] : null;
+    final to = open == null ? null : _main.where((t) => t.tool == open || t.name.toLowerCase().replaceAll(' ', '') == open).firstOrNull;
+    if (to != null) {
+      index = to.page;
+      if (index > 8) _opened.add(index);
+    }
+    // A new theme draws the app again: back to where you picked it.
+    if (Look.backToSettings) {
+      Look.backToSettings = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen(jump: 'look')));
+      });
     }
     // 32.0: and ?cards=<game> (all, val, tcg:pokemon…) opens those cards.
     final cards = kIsWeb ? Uri.base.queryParameters['cards'] : null;
@@ -289,8 +337,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && shouldWelcome(AppScope.of(context))) showWelcome(context);
     });
-    CrashLog.instance.setScreen(_shown[index.clamp(0, _shown.length - 1)].$2);
-    DiscordRpc.instance.screen = _shown[index.clamp(0, _shown.length - 1)].$2;
+    CrashLog.instance.setScreen(_main[index].name);
+    DiscordRpc.instance.screen = _main[index].name;
     ChatWatch.instance.appVisible = true;
     final crash = CrashLog.instance.lastSessionCrash;
     if (crash != null) {
@@ -355,7 +403,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ? Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
               child: Material(
-                color: const Color(0x22E6A817),
+                color: const VColor(0x22E6A817),
                 shape: cutShape(cut: 8, side: const BorderSide(color: VColors.amber)),
                 child: InkWell(
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
@@ -413,7 +461,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         child: NotificationListener<UserScrollNotification>(
           // The dock hides while you scroll down and comes back when you scroll up.
           onNotification: (n) {
-            if (n.metrics.axis != Axis.vertical) return false;
+            if (n.metrics.axis != Axis.vertical || !StorePrefs.instance.on('tabs.hide')) return false;
             final hide = n.direction == ScrollDirection.reverse ? true : n.direction == ScrollDirection.forward ? false : dockHidden;
             if (hide != dockHidden) setState(() => dockHidden = hide);
             return false;
@@ -443,7 +491,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         backgroundColor: Colors.transparent,
         body: VBackground(
           child: Row(children: [
-            _Rail(index: index, onTap: _go, tabs: _shown),
+            _Rail(index: index, onTap: _go, tabs: _dock(context)),
             Expanded(child: Column(children: [
               header,
               Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
@@ -462,12 +510,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         offset: dockHidden ? const Offset(0, 1.4) : Offset.zero,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // The page's own tabs (and sub-tabs) as icon rows above the dock.
-          ShellTabRows(page: _shown[index.clamp(0, _shown.length - 1)].$2),
-          _Dock(index: index, onTap: _go, tabs: _shown),
+          ShellTabRows(page: _main[index].name),
+          _Dock(index: index, onTap: _go, tabs: _dock(context)),
         ]),
       ),
     );
   }
+}
+
+/// One place the dock can go to.
+class _MainTab {
+  const _MainTab(this.page, this.name, this.icon, {this.glyph, this.tool});
+  final int page;
+  final String name;
+  final IconData icon;
+  final VGlyph? glyph;
+  final String? tool;
 }
 
 /// Floating, icon-only dock. The active tab sits on a cut-corner red block.
@@ -475,7 +533,7 @@ class _Dock extends StatelessWidget {
   const _Dock({required this.index, required this.onTap, required this.tabs});
   final int index;
   final ValueChanged<int> onTap;
-  final List<(VGlyph, String)> tabs;
+  final List<_MainTab> tabs;
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -485,8 +543,8 @@ class _Dock extends StatelessWidget {
         child: DecoratedBox(
           decoration: ShapeDecoration(
             shape: cutShape(cut: 14, side: const BorderSide(color: VColors.lineHi)),
-            color: const Color(0xF20D1218),
-            shadows: const [BoxShadow(color: Color(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
+            color: const VColor(0xF20D1218),
+            shadows: const [BoxShadow(color: VShadow(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
           ),
           child: SizedBox(
             height: 64,
@@ -498,7 +556,7 @@ class _Dock extends StatelessWidget {
                 final per = box.maxWidth / tabs.length;
                 return Row(children: [
                   for (var i = 0; i < tabs.length; i++)
-                    Expanded(child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i), room: per)),
+                    Expanded(child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page), room: per)),
                 ]);
               }
               final key = GlobalKey();
@@ -512,9 +570,9 @@ class _Dock extends StatelessWidget {
                 child: Row(children: [
                   for (var i = 0; i < tabs.length; i++)
                     SizedBox(
-                      key: i == index ? key : null,
+                      key: tabs[i].page == index ? key : null,
                       width: 58,
-                      child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i)),
+                      child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page)),
                     ),
                 ]),
               );
@@ -527,10 +585,10 @@ class _Dock extends StatelessWidget {
 }
 
 class _DockItem extends StatelessWidget {
-  const _DockItem({required this.glyph, required this.label, required this.active, required this.onTap, this.room = 60});
+  const _DockItem({required this.tab, required this.active, required this.onTap, this.room = 60});
   final double room;
-  final VGlyph glyph;
-  final String label;
+  final _MainTab tab;
+  String get label => tab.name;
   final bool active;
   final VoidCallback onTap;
   @override
@@ -542,6 +600,7 @@ class _DockItem extends StatelessWidget {
       onTap();
     }
 
+    final names = StorePrefs.instance.on('tabs.labels');
     return SfxTag('none', child: Semantics(
       button: true,
       selected: active,
@@ -550,20 +609,31 @@ class _DockItem extends StatelessWidget {
         message: label,
         child: InkWell(
           onTap: tap,
-          child: Center(
-            child: AnimatedContainer(
+          // 33.0: hold a tab to arrange them all.
+          onLongPress: () => openTabEditor(context),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               width: math.min(active ? 54 : 44, room - 4),
-              height: 42,
+              height: names ? 34 : 42,
               decoration: ShapeDecoration(
                 shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomLeft: Radius.circular(10))),
                 color: active ? VColors.red : Colors.transparent,
                 shadows: active ? [BoxShadow(color: VColors.red.withValues(alpha: 0.45), blurRadius: 16)] : const [],
               ),
-              child: Center(child: VIcon(glyph, size: math.min(24, room * 0.52), active: active, color: active ? Colors.white : VColors.muted)),
+              child: Center(
+                child: tab.glyph != null
+                    ? VIcon(tab.glyph!, size: math.min(24, room * 0.52), active: active, color: active ? Colors.white : VColors.muted)
+                    : Icon(tab.icon, size: math.min(24, room * 0.52), color: active ? Colors.white : VColors.muted),
+              ),
             ),
-          ),
+            if (names)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 3, 2, 0),
+                child: Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: VText.d(math.min(10, room / 5), weight: FontWeight.w700, spacing: 0.3, color: active ? VColors.text : VColors.muted)),
+              ),
+          ]),
         ),
       ),
     ));
@@ -575,12 +645,12 @@ class _Rail extends StatelessWidget {
   const _Rail({required this.index, required this.onTap, required this.tabs});
   final int index;
   final ValueChanged<int> onTap;
-  final List<(VGlyph, String)> tabs;
+  final List<_MainTab> tabs;
   @override
   Widget build(BuildContext context) {
     return Container(
       width: 84,
-      decoration: const BoxDecoration(color: Color(0xF20B1015), border: Border(right: BorderSide(color: VColors.line))),
+      decoration: const BoxDecoration(color: VColor(0xF20B1015), border: Border(right: BorderSide(color: VColors.line))),
       child: SafeArea(
         right: false,
         child: Column(children: [
@@ -599,7 +669,7 @@ class _Rail extends StatelessWidget {
                 for (var i = 0; i < tabs.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: SizedBox(height: 54, child: _DockItem(glyph: tabs[i].$1, label: tabs[i].$2, active: i == index, onTap: () => onTap(i))),
+                    child: SizedBox(height: 54, child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page))),
                   ),
               ]),
             ),

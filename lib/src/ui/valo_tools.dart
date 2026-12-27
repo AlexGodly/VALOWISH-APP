@@ -35,10 +35,10 @@ class VTool extends StatelessWidget {
                 shadows: on ? [BoxShadow(color: VColors.red.withValues(alpha: 0.45), blurRadius: 14)] : null,
               ),
               child: Stack(children: [
-                Center(child: Icon(icon, size: size * 0.44, color: on ? Colors.white : (off ? VColors.dim : VColors.red))),
+                Center(child: Icon(icon, size: size * 0.44, color: on ? VColors.white : (off ? VColors.dim : VColors.red))),
                 // HUD tick in the uncut corner.
-                Positioned(left: 5, top: 5, child: Container(width: 6, height: 1.5, color: on ? Colors.white70 : edge)),
-                Positioned(left: 5, top: 5, child: Container(width: 1.5, height: 6, color: on ? Colors.white70 : edge)),
+                Positioned(left: 5, top: 5, child: Container(width: 6, height: 1.5, color: on ? VColors.white70 : edge)),
+                Positioned(left: 5, top: 5, child: Container(width: 1.5, height: 6, color: on ? VColors.white70 : edge)),
               ]),
             ),
             const SizedBox(height: 7),

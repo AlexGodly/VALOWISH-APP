@@ -166,7 +166,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
               height: 130,
               child: Stack(fit: StackFit.expand, children: [
                 if (card != null && card.hero.isNotEmpty) webImage(card.hero, fit: BoxFit.cover) else const ColoredBox(color: VColors.panel2),
-                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xEE080B10), Color(0x55080B10)]))),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xEE080B10), VColor(0x55080B10)]))),
                 Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(children: [
@@ -345,16 +345,16 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           clipper: ShapeBorderClipper(shape: cutShape(cut: 12)),
           child: Container(
             height: 190,
-            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.6), const Color(0xFF0B1015)])),
+            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.6), const VColor(0xFF0B1015)])),
             child: Stack(children: [
               if (a != null && a.portrait.isNotEmpty)
                 Positioned(right: -30, top: 0, bottom: 40, width: 190, child: Opacity(opacity: 0.9, child: webImage(a.portrait, fit: BoxFit.cover, alignment: Alignment.topCenter))),
-              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.center, colors: [Color(0xF20B1015), Color(0x000B1015)])))),
+              const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.center, colors: [VColor(0xF20B1015), VColor(0x000B1015)])))),
               Positioned(
                 left: 12,
                 top: 10,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('LEVEL', style: VText.m(8, color: Colors.white70)),
+                  Text('LEVEL', style: VText.m(8, color: VColors.white70)),
                   Text('${m.lifetime}', style: VText.d(40, weight: FontWeight.w900)),
                 ]),
               ),
@@ -368,7 +368,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                   const SizedBox(height: 6),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(value: prog, minHeight: 4, backgroundColor: Colors.white12, valueColor: AlwaysStoppedAnimation(c)),
+                    child: LinearProgressIndicator(value: prog, minHeight: 4, backgroundColor: VColors.white12, valueColor: AlwaysStoppedAnimation(c)),
                   ),
                   const SizedBox(height: 3),
                   Text('Next reward at level $next', style: VText.m(8)),
@@ -448,7 +448,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                   height: 110,
                   child: Stack(fit: StackFit.expand, children: [
                     if (map != null) webImage(map.listImage.isNotEmpty ? map.listImage : map.splash, fit: BoxFit.cover),
-                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xEE080B10)]))),
+                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0x00000000), VColor(0xEE080B10)]))),
                     Positioned(
                       left: 12,
                       right: 12,

@@ -10,6 +10,7 @@ import '../data/json_util.dart';
 import 'profile_tools.dart' show RankPair;
 import 'net_image.dart';
 import '../data/store_prefs.dart';
+import 'riot_link_ui.dart' show RiotLinkBar;
 import 'theme.dart';
 import 'ui_sfx.dart';
 import 'profile_picture.dart' show myPicture, pictureArt, PicArt;
@@ -177,7 +178,7 @@ class _ProfileChipState extends State<ProfileChip> {
                 height: h,
                 decoration: ShapeDecoration(
                   shape: cutShape(cut: 10, side: BorderSide(color: accent.withValues(alpha: 0.85), width: 1.4)),
-                  gradient: LinearGradient(colors: riot ? [const Color(0xFF2A0F14), VColors.panel] : [const Color(0xFF231C0E), VColors.panel]),
+                  gradient: LinearGradient(colors: riot ? [const VColor(0xFF2A0F14), VColors.panel] : [const VColor(0xFF231C0E), VColors.panel]),
                   shadows: [BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 18, spreadRadius: 1)],
                 ),
                 child: ClipPath(
@@ -186,10 +187,10 @@ class _ProfileChipState extends State<ProfileChip> {
                     if (banner.isNotEmpty)
                       Positioned.fill(child: Opacity(opacity: 0.6, child: webImage(banner, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
                     // A soft shine across the top edge.
-                    Positioned(left: 0, right: 0, top: 0, height: h * 0.45, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0)])))),
+                    Positioned(left: 0, right: 0, top: 0, height: h * 0.45, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.white.withValues(alpha: 0.10), VColors.white.withValues(alpha: 0)])))),
                     Positioned.fill(
                       child: DecoratedBox(
-                        decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.black.withValues(alpha: 0.15), Colors.black.withValues(alpha: 0.55), Colors.black.withValues(alpha: 0.75)], stops: const [0, 0.5, 1])),
+                        decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.black.withValues(alpha: 0.15), VColors.black.withValues(alpha: 0.55), VColors.black.withValues(alpha: 0.75)], stops: const [0, 0.5, 1])),
                       ),
                     ),
                     Positioned(left: 0, right: 0, bottom: 0, height: 2.5, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [accent, accent.withValues(alpha: 0.2)])))),
@@ -225,8 +226,8 @@ class _ProfileChipState extends State<ProfileChip> {
                                 alignment: Alignment.centerLeft,
                                 child: Text.rich(
                                   TextSpan(children: [
-                                    TextSpan(text: name.toUpperCase(), style: VText.d(narrow ? 17 : 20, color: Colors.white, weight: FontWeight.w900, spacing: 0.5).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
-                                    if (tag.isNotEmpty) TextSpan(text: ' #$tag', style: VText.b(12, color: Colors.white70, weight: FontWeight.w700).copyWith(shadows: const [Shadow(color: Colors.black, blurRadius: 6)])),
+                                    TextSpan(text: name.toUpperCase(), style: VText.d(narrow ? 17 : 20, color: VColors.white, weight: FontWeight.w900, spacing: 0.5).copyWith(shadows: const [Shadow(color: VColors.black, blurRadius: 6)])),
+                                    if (tag.isNotEmpty) TextSpan(text: ' #$tag', style: VText.b(12, color: VColors.white70, weight: FontWeight.w700).copyWith(shadows: const [Shadow(color: VColors.black, blurRadius: 6)])),
                                   ]),
                                   maxLines: 1,
                                 ),
@@ -239,7 +240,7 @@ class _ProfileChipState extends State<ProfileChip> {
                         Container(
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(color: accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(4)),
-                          child: Icon(count > 1 ? Icons.swap_horiz : Icons.unfold_more, size: 16, color: Colors.white),
+                          child: Icon(count > 1 ? Icons.swap_horiz : Icons.unfold_more, size: 16, color: VColors.white),
                         ),
                       ]),
                     ),
@@ -353,6 +354,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('SWITCH ACCOUNT', style: VText.d(22, weight: FontWeight.w900)),
             const SizedBox(height: 8),
+            if (kIsWeb && s.cloud.user != null) const RiotLinkBar(),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
                 // 9.0: only when switched on in Settings, when you're on it, or with no Riot profile.

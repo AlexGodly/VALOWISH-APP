@@ -176,7 +176,7 @@ class _MatchCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 4)),
-                    child: Text('LIVE', style: VText.m(9, color: Colors.white)),
+                    child: Text('LIVE', style: VText.m(9, color: VColors.white)),
                   )
                 else
                   Text(when, style: VText.m(9)),

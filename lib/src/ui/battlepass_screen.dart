@@ -92,7 +92,7 @@ class PassArt extends StatelessWidget {
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: big ? 22 : 8, vertical: big ? 14 : 8),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF2B3644), Color(0xFF151C24)]),
+            gradient: const LinearGradient(colors: [VColor(0xFF2B3644), VColor(0xFF151C24)]),
             border: Border.all(color: VColors.gold.withValues(alpha: 0.6)),
           ),
           child: Text(r.name.toUpperCase(), textAlign: TextAlign.center, maxLines: big ? 2 : 3, overflow: TextOverflow.ellipsis,
@@ -278,7 +278,7 @@ class _PassChaptersState extends State<_PassChapters> {
         width: w,
         child: Column(children: [
           Material(
-            color: done ? const Color(0x1458C7A7) : VColors.raised,
+            color: done ? const VColor(0x1458C7A7) : VColors.raised,
             shape: cutShape(cut: 6, side: BorderSide(color: sel ? VColors.gold : current ? VColors.red : VColors.line, width: sel ? 2 : 1)),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -451,7 +451,7 @@ class _PassChaptersState extends State<_PassChapters> {
                     alignment: Alignment.center,
                     decoration: sel
                         ? ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: VColors.gold, width: 2)))
-                        : BoxDecoration(shape: BoxShape.circle, color: done ? const Color(0x2258C7A7) : null, border: Border.all(color: done ? VColors.green : VColors.line)),
+                        : BoxDecoration(shape: BoxShape.circle, color: done ? const VColor(0x2258C7A7) : null, border: Border.all(color: done ? VColors.green : VColors.line)),
                     child: Text(epi ? 'E' : '${i + 1}', style: VText.d(15, color: sel ? VColors.gold : VColors.text, weight: FontWeight.w800)),
                   ),
                 );

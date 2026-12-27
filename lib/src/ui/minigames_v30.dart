@@ -74,7 +74,7 @@ class GameTopBar extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: ShapeDecoration(color: color, shape: cutShape(cut: 4)),
-              child: Text(section.toUpperCase(), style: VText.m(8, color: Colors.white)),
+              child: Text(section.toUpperCase(), style: VText.m(8, color: VColors.white)),
             ),
             const SizedBox(width: 8),
             Expanded(child: Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.end, children: chips)),
@@ -86,7 +86,7 @@ class GameTopBar extends StatelessWidget {
               duration: const Duration(milliseconds: 350),
               builder: (context, v, _) => Container(
                 height: 6,
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4)),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: FractionallySizedBox(widthFactor: v.clamp(0.0, 1.0), heightFactor: 1, child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: LinearGradient(colors: [color.withValues(alpha: 0.6), color])))),
@@ -103,7 +103,7 @@ Widget hudChip(IconData icon, String text, Color c, {bool pulse = false}) => Ani
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: ShapeDecoration(
-        color: pulse ? c.withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.35),
+        color: pulse ? c.withValues(alpha: 0.3) : VColors.black.withValues(alpha: 0.35),
         shape: StadiumBorder(side: BorderSide(color: c.withValues(alpha: 0.7))),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -123,7 +123,7 @@ Widget answerBadge(int i, {bool? right, Color color = VColors.red}) => AnimatedC
         color: right == null ? color.withValues(alpha: 0.16) : (right ? VColors.green : VColors.red),
         shape: cutShape(cut: 6, side: BorderSide(color: right == null ? color.withValues(alpha: 0.6) : Colors.transparent)),
       ),
-      child: right == null ? Text(String.fromCharCode(65 + i), style: VText.d(14, weight: FontWeight.w900, color: Colors.white)) : Icon(right ? Icons.check : Icons.close, size: 17, color: Colors.black),
+      child: right == null ? Text(String.fromCharCode(65 + i), style: VText.d(14, weight: FontWeight.w900, color: VColors.white)) : Icon(right ? Icons.check : Icons.close, size: 17, color: VColors.black),
     );
 
 /// A short horizontal shake for a wrong answer.
@@ -183,7 +183,7 @@ class _MarkerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.width / 2;
-    final col = head ? const Color(0xFFFF4655) : Colors.white;
+    final col = head ? const VColor(0xFFFF4655) : VColors.white;
     final p = Paint()
       ..color = col
       ..style = PaintingStyle.stroke
@@ -196,7 +196,7 @@ class _MarkerPainter extends CustomPainter {
       ..lineTo(c.dx, c.dy + r)
       ..lineTo(c.dx - r, c.dy)
       ..close();
-    canvas.drawPath(d, Paint()..color = Colors.black.withValues(alpha: 0.45));
+    canvas.drawPath(d, Paint()..color = VColors.black.withValues(alpha: 0.45));
     canvas.drawPath(d, p);
     if (head) {
       canvas.drawCircle(c + Offset(0, -r * 0.16), r * 0.24, Paint()..color = col);

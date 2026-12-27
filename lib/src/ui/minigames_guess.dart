@@ -105,7 +105,7 @@ MiniQ? qSilhouette(AppScope s, math.Random r) {
     title: 'Whose silhouette is this?',
     prompt: SizedBox(
       height: 190,
-      child: ColorFiltered(colorFilter: const ColorFilter.mode(Colors.black, BlendMode.srcIn), child: webImage(a.portrait, fit: BoxFit.contain)),
+      child: ColorFiltered(colorFilter: const ColorFilter.mode(VColors.black, BlendMode.srcIn), child: webImage(a.portrait, fit: BoxFit.contain)),
     ),
     options: opts,
     answer: i,
@@ -147,7 +147,7 @@ MiniQ? qSkinZoom(AppScope s, math.Random r) {
       child: Container(
         height: 170,
         width: double.infinity,
-        color: Colors.black26,
+        color: VColors.black26,
         child: FittedBox(fit: BoxFit.cover, alignment: Alignment(ax, ay), clipBehavior: Clip.hardEdge, child: SizedBox(width: 1500, height: 520, child: webImage([for (final c in it.chromas.take(1)) c.render, it.icon].firstWhere((u) => u.isNotEmpty), fallbacks: [it.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2048))),
       ),
     ),
@@ -424,7 +424,7 @@ class _AbilityTilesState extends State<AbilityTiles> {
                     width: size,
                     height: size,
                     child: Stack(children: [
-                      Positioned.fill(child: Container(color: Colors.black26, padding: EdgeInsets.all(size * 0.12), child: webImage(ab.icon, fit: BoxFit.contain))),
+                      Positioned.fill(child: Container(color: VColors.black26, padding: EdgeInsets.all(size * 0.12), child: webImage(ab.icon, fit: BoxFit.contain))),
                       for (var k = 0; k < 16; k++)
                         Positioned(
                           left: (k % 4) * size / 4,

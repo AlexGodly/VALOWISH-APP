@@ -60,7 +60,19 @@ class RiotException implements Exception {
 /// One signed-in Riot account on this device.
 class RiotAccount {
   RiotAccount({required this.puuid, required this.gameName, required this.tagLine, required this.region,
-      required this.accessToken, required this.idToken, required this.entitlementsToken, required this.expiresAt, this.cookies = ''});
+      required this.accessToken, required this.idToken, required this.entitlementsToken, required this.expiresAt, this.cookies = '', this.linked = false});
+
+  /// 33.0: an account that's signed in on another of your devices, shown on the
+  /// website through it (riot_link.dart). It has no Riot login of its own.
+  RiotAccount.linkedTo(this.puuid, this.gameName, this.tagLine, this.region)
+      : accessToken = '$kLinked$puuid',
+        idToken = '',
+        entitlementsToken = '',
+        expiresAt = 0,
+        cookies = '',
+        linked = true;
+  static const kLinked = 'linked:';
+  final bool linked;
   final String puuid, region, accessToken, idToken, entitlementsToken;
   final String gameName, tagLine;
   final int expiresAt;
@@ -72,10 +84,10 @@ class RiotAccount {
   String get riotId => tagLine.isEmpty ? gameName : '$gameName#$tagLine';
 
   /// The current access token has run out (or will in the next minute).
-  bool get expired => DateTime.now().millisecondsSinceEpoch > expiresAt - 60000;
+  bool get expired => !linked && DateTime.now().millisecondsSinceEpoch > expiresAt - 60000;
 
   /// VALOWISH can renew this login on its own.
-  bool get staysSignedIn => cookies.contains('ssid=');
+  bool get staysSignedIn => linked || cookies.contains('ssid=');
 
   /// Only a new sign-in helps: the token ran out and there is nothing to renew it with.
   bool get needsSignIn => expired && !staysSignedIn;
@@ -89,12 +101,14 @@ class RiotAccount {
       RiotAccount(puuid: puuid, gameName: gameName ?? this.gameName, tagLine: tagLine ?? this.tagLine, region: region,
           accessToken: accessToken ?? this.accessToken, idToken: idToken ?? this.idToken,
           entitlementsToken: entitlementsToken ?? this.entitlementsToken, expiresAt: expiresAt ?? this.expiresAt,
-          cookies: cookies ?? this.cookies);
+          cookies: cookies ?? this.cookies, linked: linked);
 
   Map<String, dynamic> toJson() => {'puuid': puuid, 'gameName': gameName, 'tagLine': tagLine, 'region': region,
         'accessToken': accessToken, 'idToken': idToken, 'entitlementsToken': entitlementsToken, 'expiresAt': expiresAt,
-        'cookies': cookies};
-  factory RiotAccount.fromJson(Map j) => RiotAccount(puuid: '${j['puuid']}', gameName: '${j['gameName'] ?? ''}',
+        'cookies': cookies, if (linked) 'linked': true};
+  factory RiotAccount.fromJson(Map j) => j['linked'] == true
+      ? RiotAccount.linkedTo('${j['puuid']}', '${j['gameName'] ?? ''}', '${j['tagLine'] ?? ''}', '${j['region'] ?? 'eu'}')
+      : RiotAccount(puuid: '${j['puuid']}', gameName: '${j['gameName'] ?? ''}',
       tagLine: '${j['tagLine'] ?? ''}', region: '${j['region'] ?? 'eu'}', accessToken: '${j['accessToken'] ?? ''}',
       idToken: '${j['idToken'] ?? ''}', entitlementsToken: '${j['entitlementsToken'] ?? ''}',
       expiresAt: (j['expiresAt'] as num?)?.toInt() ?? 0, cookies: '${j['cookies'] ?? ''}');

@@ -37,20 +37,20 @@ String levelTitle(int level) => level >= 100
                         : 'Rookie';
 
 Color levelColor(int level) => level >= 100
-    ? const Color(0xFFFF4D6D)
+    ? const VColor(0xFFFF4D6D)
     : level >= 60
-        ? const Color(0xFFFFC23D)
+        ? const VColor(0xFFFFC23D)
         : level >= 40
-            ? const Color(0xFFB56CFF)
+            ? const VColor(0xFFB56CFF)
             : level >= 25
-                ? const Color(0xFF4FB8E8)
+                ? const VColor(0xFF4FB8E8)
                 : level >= 12
-                    ? const Color(0xFF3DDC97)
-                    : const Color(0xFFC9D1DB);
+                    ? const VColor(0xFF3DDC97)
+                    : const VColor(0xFFC9D1DB);
 
 /// A slow light sweep across its child, every few seconds. Off in Potato mode.
 class Sheen extends StatefulWidget {
-  const Sheen({super.key, required this.child, this.color = Colors.white, this.period = const Duration(milliseconds: 4200), this.strength = 0.16});
+  const Sheen({super.key, required this.child, this.color = VColors.white, this.period = const Duration(milliseconds: 4200), this.strength = 0.16});
   final Widget child;
   final Color color;
   final Duration period;
@@ -136,7 +136,7 @@ class MiniHero extends StatelessWidget {
         curve: Curves.easeOutCubic,
         builder: (context, v, _) => Container(
           height: 10,
-          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(6), border: Border.all(color: VColors.line)),
+          decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(6), border: Border.all(color: VColors.line)),
           child: Align(
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(
@@ -180,10 +180,10 @@ class MiniHero extends StatelessWidget {
       (Icons.copy_all, book.duplicates, 'Duplicates', VColors.amber),
       (Icons.sports_esports, st.count('valorant'), 'VALORANT games', VColors.red),
       (Icons.sell_outlined, st.count('sold'), 'Quick sold', VColors.amber),
-      (Icons.storefront_outlined, st.count('market'), 'Sold to players', const Color(0xFF4FB8E8)),
+      (Icons.storefront_outlined, st.count('market'), 'Sold to players', const VColor(0xFF4FB8E8)),
       (Icons.shopping_bag_outlined, st.count('bought'), 'Bought from players', VColors.violet),
       (Icons.swap_horiz, st.count('trades'), 'Trades', VColors.green),
-      (Icons.casino_outlined, st.count('gamble'), 'Gambling plays', const Color(0xFFFF6FB5)),
+      (Icons.casino_outlined, st.count('gamble'), 'Gambling plays', const VColor(0xFFFF6FB5)),
       (Icons.card_giftcard, st.count('gifts'), 'Gifts sent', VColors.gold),
       (Icons.redeem, st.count('giftsIn'), 'Gifts received', VColors.gold),
     ];
@@ -228,7 +228,7 @@ class _Pill extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.black.withValues(alpha: 0.35),
+        color: VColors.black.withValues(alpha: 0.35),
         shape: StadiumBorder(side: BorderSide(color: color.withValues(alpha: 0.6))),
         child: InkWell(
           customBorder: const StadiumBorder(),
@@ -244,7 +244,7 @@ class _StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
-        decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.28), shape: cutShape(cut: 8, side: BorderSide(color: s.$4.withValues(alpha: 0.35)))),
+        decoration: ShapeDecoration(color: VColors.black.withValues(alpha: 0.28), shape: cutShape(cut: 8, side: BorderSide(color: s.$4.withValues(alpha: 0.35)))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
           Row(children: [
             Container(
@@ -279,7 +279,7 @@ class _LevelRing extends StatelessWidget {
             child: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('LEVEL', style: VText.m(size * 0.07, color: color)),
-                Text('$level', style: VText.d(size * (level >= 100 ? 0.27 : 0.33), weight: FontWeight.w900, color: Colors.white)),
+                Text('$level', style: VText.d(size * (level >= 100 ? 0.27 : 0.33), weight: FontWeight.w900, color: VColors.white)),
                 Text('${(v * 100).round()}%', style: VText.b(size * 0.08, weight: FontWeight.w800, color: VColors.muted)),
               ]),
             ),
@@ -299,10 +299,10 @@ class _RingPainter extends CustomPainter {
     final stroke = r * 0.13;
     final rect = Rect.fromCircle(center: center, radius: r - stroke);
     // Inner disc.
-    canvas.drawCircle(center, r - stroke * 1.6, Paint()..color = Colors.black.withValues(alpha: 0.35));
+    canvas.drawCircle(center, r - stroke * 1.6, Paint()..color = VColors.black.withValues(alpha: 0.35));
     // Ticks round the ring.
     final tick = Paint()
-      ..color = Colors.white.withValues(alpha: 0.12)
+      ..color = VColors.white.withValues(alpha: 0.12)
       ..strokeWidth = 1.5;
     for (var i = 0; i < 40; i++) {
       final a = i / 40 * 2 * math.pi;
@@ -312,7 +312,7 @@ class _RingPainter extends CustomPainter {
     canvas.drawArc(rect, 0, 2 * math.pi, false, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = Colors.white.withValues(alpha: 0.07));
+      ..color = VColors.white.withValues(alpha: 0.07));
     if (v <= 0) return;
     final sweep = 2 * math.pi * v.clamp(0.0, 1.0);
     canvas.drawArc(
@@ -328,13 +328,13 @@ class _RingPainter extends CustomPainter {
           startAngle: 0,
           endAngle: 2 * math.pi,
           transform: const GradientRotation(-math.pi / 2),
-          colors: [c.withValues(alpha: 0.55), c, Colors.white],
+          colors: [c.withValues(alpha: 0.55), c, VColors.white],
           stops: const [0, 0.85, 1],
         ).createShader(rect),
     );
     // A bright dot at the tip.
     final a = -math.pi / 2 + sweep;
-    canvas.drawCircle(center + Offset(math.cos(a), math.sin(a)) * (r - stroke), stroke * 0.42, Paint()..color = Colors.white);
+    canvas.drawCircle(center + Offset(math.cos(a), math.sin(a)) * (r - stroke), stroke * 0.42, Paint()..color = VColors.white);
   }
 
   @override
@@ -363,7 +363,7 @@ class WalletCard extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= 700;
     Widget btn(IconData i, String t, VoidCallback f, {bool primary = false}) => Expanded(
           child: Material(
-            color: primary ? VColors.gold : Colors.black.withValues(alpha: 0.35),
+            color: primary ? VColors.gold : VColors.black.withValues(alpha: 0.35),
             shape: cutShape(cut: 8, side: BorderSide(color: VColors.gold.withValues(alpha: primary ? 1 : 0.55))),
             child: InkWell(
               onTap: () {
@@ -373,9 +373,9 @@ class WalletCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(i, size: 17, color: primary ? Colors.black : VColors.gold),
+                  Icon(i, size: 17, color: primary ? VColors.black : VColors.gold),
                   const SizedBox(width: 6),
-                  Text(t, style: VText.d(14, weight: FontWeight.w900, color: primary ? Colors.black : Colors.white)),
+                  Text(t, style: VText.d(14, weight: FontWeight.w900, color: primary ? VColors.black : VColors.white)),
                 ]),
               ),
             ),
@@ -388,17 +388,17 @@ class WalletCard extends StatelessWidget {
       child: InkWell(
         onTap: onHistory,
         child: Sheen(
-          color: const Color(0xFFFFE6A3),
+          color: const VColor(0xFFFFE6A3),
           strength: 0.14,
           child: Container(
-            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3D2E0D), Color(0xFF1B1609), Color(0xFF2E2310)])),
+            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF3D2E0D), VColor(0xFF1B1609), VColor(0xFF2E2310)])),
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [
                 Text('WISHCOIN BALANCE', style: VText.m(10, color: VColors.gold)),
                 const Spacer(),
-                Text('HISTORY', style: VText.m(9, color: const Color(0xFFD9C79A))),
-                const Icon(Icons.chevron_right, size: 16, color: Color(0xFFD9C79A)),
+                Text('HISTORY', style: VText.m(9, color: const VColor(0xFFD9C79A))),
+                const Icon(Icons.chevron_right, size: 16, color: VColor(0xFFD9C79A)),
               ]),
               const SizedBox(height: 8),
               Row(children: [
@@ -419,7 +419,7 @@ class WalletCard extends StatelessWidget {
                       builder: (context, v, _) => Text(
                         fmt(v.round()),
                         maxLines: 1,
-                        style: VText.d(wide ? 60 : 50, weight: FontWeight.w900, color: const Color(0xFFFFD873)).copyWith(shadows: [Shadow(color: VColors.gold.withValues(alpha: 0.5), blurRadius: 18)]),
+                        style: VText.d(wide ? 60 : 50, weight: FontWeight.w900, color: const VColor(0xFFFFD873)).copyWith(shadows: [Shadow(color: VColors.gold.withValues(alpha: 0.5), blurRadius: 18)]),
                       ),
                     ),
                   ),
@@ -429,7 +429,7 @@ class WalletCard extends StatelessWidget {
               Wrap(spacing: 14, runSpacing: 4, children: [
                 _walletStat(Icons.arrow_upward, '+${fmt(today)}', 'today', VColors.green),
                 if (spentToday > 0) _walletStat(Icons.arrow_downward, '−${fmt(spentToday)}', 'spent today', VColors.red),
-                _walletStat(Icons.savings_outlined, fmt(st.earned), 'earned all time', const Color(0xFFD9C79A)),
+                _walletStat(Icons.savings_outlined, fmt(st.earned), 'earned all time', const VColor(0xFFD9C79A)),
               ]),
               const SizedBox(height: 12),
               Row(children: [
@@ -450,7 +450,7 @@ Widget _walletStat(IconData i, String v, String k, Color c) => Row(mainAxisSize:
       const SizedBox(width: 3),
       Text(v, style: VText.b(13, weight: FontWeight.w900, color: c)),
       const SizedBox(width: 4),
-      Text(k, style: VText.b(12, color: const Color(0xFFBFAE84))),
+      Text(k, style: VText.b(12, color: const VColor(0xFFBFAE84))),
     ]);
 
 // ---------------------------------------------------------------- Daily Five tile
@@ -499,11 +499,11 @@ class DailyFiveTile extends StatelessWidget {
                           decoration: ShapeDecoration(
                             color: done ? (k < score ? VColors.green : VColors.panel2) : Color.alphaBlend(c.withValues(alpha: 0.25 + k * 0.08), VColors.panel2),
                             shape: cutShape(cut: 5, side: BorderSide(color: done ? (k < score ? VColors.green : VColors.line) : c.withValues(alpha: 0.8))),
-                            shadows: const [BoxShadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 2))],
+                            shadows: const [BoxShadow(color: VShadow(0x8A000000), blurRadius: 6, offset: Offset(0, 2))],
                           ),
                           child: done
-                              ? Icon(k < score ? Icons.check : Icons.close, size: 16, color: k < score ? Colors.black : VColors.muted)
-                              : Text('?', style: VText.d(18, weight: FontWeight.w900, color: Colors.white)),
+                              ? Icon(k < score ? Icons.check : Icons.close, size: 16, color: k < score ? VColors.black : VColors.muted)
+                              : Text('?', style: VText.d(18, weight: FontWeight.w900, color: VColors.white)),
                         ),
                       ),
                     ),
@@ -534,8 +534,8 @@ class DailyFiveTile extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: ShapeDecoration(color: c, shape: cutShape(cut: 8)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
-                        Text('PLAY', style: VText.d(16, weight: FontWeight.w900, color: Colors.white)),
+                        const Icon(Icons.play_arrow_rounded, color: VColors.white, size: 20),
+                        Text('PLAY', style: VText.d(16, weight: FontWeight.w900, color: VColors.white)),
                       ]),
                     ),
             ]),
@@ -563,10 +563,10 @@ class RedeemBanner extends StatelessWidget {
             onTap();
           },
           child: Sheen(
-            color: const Color(0xFFFFE6A3),
+            color: const VColor(0xFFFFE6A3),
             strength: 0.2,
             child: Container(
-              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3A2C0E), Color(0xFF1C160B), Color(0xFF2B2210)])),
+              decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFF3A2C0E), VColor(0xFF1C160B), VColor(0xFF2B2210)])),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: Row(children: [
                 // A gift box with a ribbon.
@@ -575,17 +575,17 @@ class RedeemBanner extends StatelessWidget {
                   height: 54,
                   decoration: ShapeDecoration(
                     shape: cutShape(cut: 10),
-                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFD873), VColors.gold, Color(0xFF9C6B12)]),
+                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [VColor(0xFFFFD873), VColors.gold, VColor(0xFF9C6B12)]),
                     shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.45), blurRadius: 16)],
                   ),
-                  child: const Icon(Icons.card_giftcard, color: Colors.black, size: 30),
+                  child: const Icon(Icons.card_giftcard, color: VColors.black, size: 30),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('GOT A GIFT CODE?', style: VText.m(9, color: VColors.gold)),
-                    Text('REDEEM A CODE', style: VText.d(21, weight: FontWeight.w900, color: Colors.white)),
-                    Text('WishCoins, XP, tokens, cards, pictures or badges', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: const Color(0xFFD9C79A))),
+                    Text('REDEEM A CODE', style: VText.d(21, weight: FontWeight.w900, color: VColors.white)),
+                    Text('WishCoins, XP, tokens, cards, pictures or badges', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: const VColor(0xFFD9C79A))),
                   ]),
                 ),
                 const SizedBox(width: 8),
@@ -593,9 +593,9 @@ class RedeemBanner extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   decoration: ShapeDecoration(color: VColors.gold, shape: cutShape(cut: 7)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.redeem, size: 17, color: Colors.black),
+                    const Icon(Icons.redeem, size: 17, color: VColors.black),
                     const SizedBox(width: 5),
-                    Text('REDEEM', style: VText.d(14, weight: FontWeight.w900, color: Colors.black)),
+                    Text('REDEEM', style: VText.d(14, weight: FontWeight.w900, color: VColors.black)),
                   ]),
                 ),
               ]),
@@ -628,7 +628,7 @@ class WeekHeader extends StatelessWidget {
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: ShapeDecoration(color: Colors.black.withValues(alpha: 0.35), shape: StadiumBorder(side: BorderSide(color: VColors.gold.withValues(alpha: 0.5)))),
+            decoration: ShapeDecoration(color: VColors.black.withValues(alpha: 0.35), shape: StadiumBorder(side: BorderSide(color: VColors.gold.withValues(alpha: 0.5)))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.timer_outlined, size: 13, color: VColors.gold),
               const SizedBox(width: 4),
@@ -664,7 +664,7 @@ class CupSteps extends StatelessWidget {
                 color: lit ? VColors.gold : (now ? VColors.gold.withValues(alpha: 0.2) : VColors.panel2),
                 border: Border.all(color: lit || now ? VColors.gold : VColors.line, width: 2),
               ),
-              child: Icon(k == 3 ? Icons.emoji_events : (lit ? Icons.check : Icons.circle), size: k == 3 ? 13 : (lit ? 13 : 6), color: lit ? Colors.black : (now ? VColors.gold : VColors.dim)),
+              child: Icon(k == 3 ? Icons.emoji_events : (lit ? Icons.check : Icons.circle), size: k == 3 ? 13 : (lit ? 13 : 6), color: lit ? VColors.black : (now ? VColors.gold : VColors.dim)),
             ),
             const SizedBox(height: 3),
             Text(steps[k].$1, style: VText.m(7, color: lit || now ? VColors.gold : VColors.dim)),
