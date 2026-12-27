@@ -33,7 +33,7 @@ jobs:
           using System; using System.Runtime.InteropServices;
           public class W { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
-            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e); [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint c,uint t); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);
             public struct R { public int L,T,Rr,B; } }
           "@
           $script:n = 0
@@ -49,14 +49,15 @@ jobs:
           Start-Sleep 9; Shot "1-splash"
           Start-Sleep 45; $p.Refresh(); [W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; Start-Sleep 1; Shot "2-app"
           $r = New-Object W+R; [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
-          [System.Windows.Forms.SendKeys]::SendWait("%{ENTER}"); Start-Sleep 4; Shot "3-full"
-          [System.Windows.Forms.SendKeys]::SendWait("%{ENTER}"); Start-Sleep 4; Shot "4-back"
+          function Key($k,[bool]$alt) { if ($alt) { [W]::keybd_event(0x12,0x38,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 120 }
+            [W]::keybd_event($k,[byte]([W]::MapVirtualKey($k,0)),0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 90; [W]::keybd_event($k,[byte]([W]::MapVirtualKey($k,0)),2,[UIntPtr]::Zero)
+            if ($alt) { Start-Sleep -Milliseconds 90; [W]::keybd_event(0x12,0x38,2,[UIntPtr]::Zero) }; Start-Sleep 4 }
+          Click ($r.Rr - 164) ($r.T + 20); Start-Sleep 3; Shot "3-button-full"
+          Key 0x7A $false; Shot "4-f11-back"
+          Click 200 600; Key 0x0D $true; Shot "5-alt-enter"
+          Key 0x0D $true; Shot "6-alt-enter-back"
           [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
-          Click ($r.Rr - 72) ($r.T + 20); Shot "5-max"
-          [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
-          Click ($r.Rr - 80) ($r.T + 24); Shot "6-restore"
-          [W]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
-          Click ($r.Rr - 118) ($r.T + 20); Shot "7-min"
+          Click ($r.Rr - 72) ($r.T + 20); Shot "7-max"
           if (-not $p.HasExited) { $p.Kill() }
           exit 0
       - shell: bash
