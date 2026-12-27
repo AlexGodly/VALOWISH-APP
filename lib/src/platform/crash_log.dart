@@ -115,9 +115,20 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
   static String _time(DateTime t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
 
+  bool _updating = false;
+
+  /// 30.0.1: an update is being installed, which closes the app on purpose:
+  /// don't report it as "closed unexpectedly".
+  void updating() {
+    breadcrumb('installing an update');
+    _updating = true;
+    _prefs?.remove(_openKey);
+  }
+
   void _markOpen(bool open) {
     final p = _prefs;
     if (p == null) return;
+    if (_updating && open) return;
     if (open) {
       p.setString(_openKey, jsonEncode({'at': DateTime.now().toIso8601String(), 'screen': screen, 'trail': _trail,
           'version': kAppVersionLabel, 'platform': _platform}));
