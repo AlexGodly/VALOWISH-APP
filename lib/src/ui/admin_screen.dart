@@ -23,6 +23,7 @@ import 'pack_rip.dart' show sfxPlay, PackCardFace, TiltCard, showTiltCard;
 import '../data/monthly_packs.dart' show PackRarity;
 import '../data/tcg_book.dart' show cardItem, kTcgGames, tcgGame, tcgGameOf, TcgBook;
 import 'wheel_reel.dart' show TokenIcon, tokenName;
+import 'admin_badges.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -396,28 +397,99 @@ class AdminScreen extends StatefulWidget {
 class _AdminScreenState extends State<AdminScreen> {
   String tab = 'home';
 
+  static const _tabs = [
+    ('home', 'Overview', Icons.dashboard_outlined, 'Users, codes, badges and the market at a glance'),
+    ('users', 'Users', Icons.people_outline, 'Find anyone, change passwords and usernames, give badges'),
+    ('codes', 'Gift codes', Icons.redeem, 'Make codes with WishCoins, XP, tokens, cards and badges'),
+    ('badges', 'Badges', Icons.military_tech_outlined, 'Design badges and edit Owner and OG'),
+    ('app', 'App settings', Icons.tune, 'Settings every app reads'),
+  ];
+
+  // 27.7: a premium console: a header, a side menu on wide screens and pill
+  // tabs on phones.
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ADMIN')),
-        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-            child: Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final t in const [('home', 'Overview', Icons.dashboard_outlined), ('users', 'Users', Icons.people_outline), ('codes', 'Gift codes', Icons.redeem), ('badges', 'Badges', Icons.military_tech_outlined), ('app', 'App settings', Icons.tune)])
-                ChoiceChip(avatar: Icon(t.$3, size: 16), label: Text(t.$2), selected: tab == t.$1, onSelected: (_) => setState(() => tab = t.$1)),
-            ]),
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final cur = _tabs.firstWhere((t) => t.$1 == tab);
+    final content = switch (tab) {
+      'codes' => const _CodesTab(),
+      'badges' => const BadgesAdminTab(),
+      'users' => const _UsersTab(),
+      'app' => const _AppSettingsTab(),
+      _ => _OverviewTab(go: (t) => setState(() => tab = t)),
+    };
+    final header = Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [VColors.red.withValues(alpha: 0.28), VColors.panel, VColors.bg], stops: const [0, 0.55, 1]),
+        border: const Border(bottom: BorderSide(color: VColors.line)),
+      ),
+      child: Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: ShapeDecoration(gradient: const LinearGradient(colors: [VColors.red, Color(0xFF7A1F2B)]), shape: cutShape(cut: 8)),
+          child: const Icon(Icons.admin_panel_settings, color: Colors.white),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('ADMIN CONSOLE', style: VText.d(22, weight: FontWeight.w900)),
+            Text('${cur.$2} · ${cur.$4}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
+          ]),
+        ),
+        if (s.cloud.username.isNotEmpty) Badge2('@${s.cloud.username}', VColors.gold, small: true),
+      ]),
+    );
+    Widget navItem((String, String, IconData, String) t, {bool rail = false}) {
+      final on = tab == t.$1;
+      return Padding(
+        padding: rail ? const EdgeInsets.only(bottom: 6) : const EdgeInsets.only(right: 6),
+        child: Material(
+          color: on ? VColors.red.withValues(alpha: 0.18) : (rail ? Colors.transparent : VColors.panel),
+          shape: cutShape(cut: 8, side: BorderSide(color: on ? VColors.red : (rail ? Colors.transparent : VColors.line))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() => tab = t.$1),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: rail ? 12 : 9),
+              child: Row(mainAxisSize: rail ? MainAxisSize.max : MainAxisSize.min, children: [
+                Icon(t.$3, size: 19, color: on ? VColors.red : VColors.muted),
+                const SizedBox(width: 10),
+                Text(t.$2, style: VText.b(13, weight: FontWeight.w800, color: on ? Colors.white : VColors.text)),
+              ]),
+            ),
           ),
-          Expanded(
-            child: switch (tab) {
-              'codes' => const _CodesTab(),
-              'badges' => const _BadgesAdminTab(),
-              'users' => const _UsersTab(),
-              'app' => const _AppSettingsTab(),
-              _ => _OverviewTab(go: (t) => setState(() => tab = t)),
-            },
-          ),
-        ]),
+        ),
       );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('ADMIN')),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        header,
+        if (!wide)
+          SizedBox(
+            height: 54,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 9, 12, 7), children: [for (final t in _tabs) navItem(t)]),
+          ),
+        Expanded(
+          child: wide
+              ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Container(
+                    width: 220,
+                    padding: const EdgeInsets.all(12),
+                    decoration: const BoxDecoration(border: Border(right: BorderSide(color: VColors.line))),
+                    child: ListView(children: [for (final t in _tabs) navItem(t, rail: true)]),
+                  ),
+                  Expanded(child: Padding(padding: const EdgeInsets.only(top: 10), child: content)),
+                ])
+              : content,
+        ),
+      ]),
+    );
+  }
 }
 
 class _UsersTab extends StatefulWidget {
@@ -559,9 +631,17 @@ class _UsersTabState extends State<_UsersTab> {
             ? const Center(child: CircularProgressIndicator())
             : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 80), children: [
                 for (final u in l)
-                  Card(
-                    color: VColors.panel,
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: ShapeDecoration(
+                      color: VColors.panel,
+                      shape: cutShape(cut: 10, side: BorderSide(color: u['admin'] == true ? VColors.red.withValues(alpha: 0.6) : VColors.line)),
+                    ),
                     child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: (u['admin'] == true ? VColors.red : VColors.violet).withValues(alpha: 0.25),
+                        child: Text('${u['username']}'.isEmpty ? '?' : '${u['username']}'[0].toUpperCase(), style: VText.d(18, weight: FontWeight.w900)),
+                      ),
                       onTap: () => _user(u),
                       title: Row(children: [
                         Flexible(child: Text('@${u['username']}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
@@ -1096,93 +1176,6 @@ String _kindLabel(String k) => switch (k) {
       'flex' => 'Flex',
       _ => tcgGame(tcgGameOf(k))?.name ?? k,
     };
-
-class _BadgesAdminTab extends StatefulWidget {
-  const _BadgesAdminTab();
-  @override
-  State<_BadgesAdminTab> createState() => _BadgesAdminTabState();
-}
-
-class _BadgesAdminTabState extends State<_BadgesAdminTab> {
-  @override
-  void initState() {
-    super.initState();
-    BadgeDefs.instance.load(force: true);
-  }
-
-  Future<void> _edit([Map? b]) async {
-    final id = TextEditingController(text: '${b?['id'] ?? ''}');
-    final name = TextEditingController(text: '${b?['name'] ?? ''}');
-    final label = TextEditingController(text: '${b?['label'] ?? ''}');
-    final icon = TextEditingController(text: '${b?['icon'] ?? ''}');
-    final color = TextEditingController(text: '${b?['color'] ?? '#FF4655'}');
-    final desc = TextEditingController(text: '${b?['description'] ?? ''}');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(b == null ? 'NEW BADGE' : 'EDIT BADGE'),
-        content: SizedBox(
-          width: 420,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: id, enabled: b == null, decoration: const InputDecoration(labelText: 'Id (a-z, 0-9, - or _)')),
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
-              TextField(controller: label, maxLength: 4, decoration: const InputDecoration(labelText: 'Letters or an emoji (up to 4)')),
-              TextField(controller: icon, decoration: const InputDecoration(labelText: 'Logo picture link (optional, instead of letters)')),
-              TextField(controller: color, decoration: const InputDecoration(labelText: 'Colour (#RRGGBB)')),
-              TextField(controller: desc, maxLength: 200, decoration: const InputDecoration(labelText: 'Description')),
-            ]),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('SAVE')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await _db.rpc('vw_admin_save_badge', params: {
-        'b': {'id': id.text.trim().toLowerCase(), 'name': name.text.trim(), 'label': label.text.trim(), 'icon': icon.text.trim(), 'color': color.text.trim(), 'description': desc.text.trim()},
-      });
-      await BadgeDefs.instance.load(force: true);
-    } catch (e) {
-      if (mounted) toast(context, _err(e));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: BadgeDefs.instance,
-        builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 80), children: [
-          FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('NEW BADGE')),
-          const SizedBox(height: 10),
-          const Muted('Built in: OWNER (alexgodly) and OG. Give badges from a user in the Users tab, or put them in gift codes.', size: 12),
-          const SizedBox(height: 10),
-          for (final b in BadgeDefs.instance.defs.values)
-            Card(
-              color: VColors.panel,
-              child: ListTile(
-                onTap: () => _edit(b),
-                leading: badgeChip('${b['id']}'),
-                title: Text('${b['name']}'),
-                subtitle: Text('${b['description']}'),
-                trailing: IconButton(
-                  tooltip: 'Delete',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () async {
-                    if (!await confirm(context, title: 'DELETE ${b['name']}?', message: 'Everyone who has it loses it.', ok: 'DELETE', danger: true)) return;
-                    try {
-                      await _db.rpc('vw_admin_delete_badge', params: {'badge': '${b['id']}'});
-                    } catch (_) {}
-                    BadgeDefs.instance.load(force: true);
-                  },
-                ),
-              ),
-            ),
-        ]),
-      );
-}
 
 /// Settings › Admin (only shown to admins).
 class AdminSettings extends StatelessWidget {
