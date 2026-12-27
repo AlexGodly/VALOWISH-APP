@@ -20,6 +20,9 @@ class AppWindow extends ChangeNotifier with WindowListener {
     ('borderless', 'Full screen windowed', 'Covers the whole screen and stays there while you use another app or screen.'),
   ];
 
+  /// Shows a short note (set by the app).
+  static void Function(String text)? say;
+
   bool _ready = false, maximized = false, full = false;
   bool? _bar;
   String _mode = 'windowed';
@@ -76,6 +79,9 @@ class AppWindow extends ChangeNotifier with WindowListener {
     if (m != 'windowed') _lastFull = m;
     try {
       await windowManager.setFullScreen(m != 'windowed');
+      // Windows doesn't say when it happened, so it's set here.
+      _set(fs: m != 'windowed');
+      if (m != 'windowed') say?.call('Alt+Enter or F11 leaves full screen');
     } catch (_) {}
   }
 

@@ -132,6 +132,7 @@ Future<void> main() async {
   unawaited(ValSfx.init());
   // 34.0: VALOWISH's own title bar, before the first picture.
   await AppWindow.instance.init();
+  AppWindow.say = showAppToast;
   final launch = StorePrefs.instance.get<String>('launch.loading');
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
   if (launch == 'instant') _bootMs = 0;
