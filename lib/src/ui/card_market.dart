@@ -474,6 +474,7 @@ Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = fals
           book.stats.earn(0, note, xp: 2000 + 500 * ids.length);
           book.stats.bump('trades');
         }
+        if (note.startsWith('Gift from')) book.stats.bump('giftsIn');
         book.addCards(ids);
         got += n;
         cards += ids.length;
