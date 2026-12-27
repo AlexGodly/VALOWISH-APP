@@ -14,7 +14,7 @@ import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
-import 'card_shop.dart' show CollectCard;
+import 'card_shop.dart' show CollectCard, CoinAmount;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
@@ -540,6 +540,73 @@ class _UsersTabState extends State<_UsersTab> {
     }
   }
 
+  /// 28.5: set a user's level and WishCoins.
+  Future<void> _editWallet(String id, String name, int level, int coinsNow) async {
+    final lv = TextEditingController(text: '$level');
+    final co = TextEditingController(text: '$coinsNow');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setD) {
+          final l = int.tryParse(lv.text.trim());
+          final c = int.tryParse(co.text.replaceAll(RegExp(r'[ ,]'), '').trim());
+          final valid = l != null && l >= 1 && l <= 5000 && c != null && c >= 0 && c <= 2000000000;
+          Widget quick(String label, VoidCallback f) => ActionChip(label: Text(label), onPressed: () => setD(f));
+          return AlertDialog(
+            title: Text('LEVEL AND WISHCOINS · @$name'),
+            content: SizedBox(
+              width: 380,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Now level $level with ${fmt(coinsNow)} WishCoins.', style: VText.b(12, color: VColors.muted)),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: lv,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'Level (1 to 5,000)', prefixIcon: Icon(Icons.military_tech_outlined)),
+                  onChanged: (_) => setD(() {}),
+                ),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  quick('−10', () => lv.text = '${math.max(1, (l ?? level) - 10)}'),
+                  quick('−1', () => lv.text = '${math.max(1, (l ?? level) - 1)}'),
+                  quick('+1', () => lv.text = '${(l ?? level) + 1}'),
+                  quick('+10', () => lv.text = '${(l ?? level) + 10}'),
+                ]),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: co,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'WishCoins', prefixIcon: Icon(Icons.toll_outlined)),
+                  onChanged: (_) => setD(() {}),
+                ),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  quick('+1K', () => co.text = '${(c ?? coinsNow) + 1000}'),
+                  quick('+10K', () => co.text = '${(c ?? coinsNow) + 10000}'),
+                  quick('+100K', () => co.text = '${(c ?? coinsNow) + 100000}'),
+                  quick('0', () => co.text = '0'),
+                ]),
+                const SizedBox(height: 12),
+                Text('Their app uses the new values the next time it opens the shop, the market or Minigames.', style: VText.m(9)),
+              ]),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('CANCEL')),
+              FilledButton(onPressed: valid ? () => Navigator.pop(d, true) : null, child: const Text('SAVE')),
+            ],
+          );
+        },
+      ),
+    );
+    final l = int.tryParse(lv.text.trim()), c = int.tryParse(co.text.trim());
+    lv.dispose();
+    co.dispose();
+    if (ok != true || l == null || c == null) return;
+    await _run(() => _db.rpc('vw_admin_set_wallet', params: {'target': id, 'coins_': c, 'level_': l}), '@$name is now level $l with ${fmt(c)} WishCoins');
+  }
+
   void _user(Map u) {
     final id = '${u['id']}', name = '${u['username']}';
     showModalBottomSheet<void>(
@@ -561,6 +628,15 @@ class _UsersTabState extends State<_UsersTab> {
                 final pw = await askText(c, title: 'NEW PASSWORD FOR @$name', hint: 'At least 6 characters');
                 if (pw == null || pw.isEmpty) return;
                 await _run(() => _db.rpc('vw_admin_set_password', params: {'target': id, 'pw': pw}), 'Password changed for @$name');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.account_balance_wallet_outlined),
+              title: const Text('Edit level and WishCoins'),
+              subtitle: Text('Now level ${u['level'] ?? 1} · ${fmt((u['coins'] as num?)?.toInt() ?? 0)} WishCoins'),
+              onTap: () async {
+                Navigator.pop(c);
+                await _editWallet(id, name, (u['level'] as num?)?.toInt() ?? 1, (u['coins'] as num?)?.toInt() ?? 0);
               },
             ),
             ListTile(
@@ -686,6 +762,15 @@ class _UsersTabState extends State<_UsersTab> {
                       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('@${u['username']} · ${u['email']}', style: VText.b(11, color: VColors.muted)),
                         if (asList(u['riot']).isNotEmpty) Text('Riot: ${asList(u['riot']).join(', ')}', style: VText.b(11, color: VColors.text)),
+                        if (u['level'] != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(children: [
+                              Text('LEVEL ${u['level']}', style: VText.b(11, weight: FontWeight.w900, color: VColors.gold)),
+                              const SizedBox(width: 10),
+                              CoinAmount((u['coins'] as num?)?.toInt() ?? 0, size: 12),
+                            ]),
+                          ),
                         Text('Joined ${'${u['joined'] ?? ''}'.split('T').first}${u['lastSeen'] == null ? '' : ' · last sign-in ${'${u['lastSeen']}'.split('T').first}'}', style: VText.m(9)),
                       ]),
                       trailing: IconButton(tooltip: 'Copy email', icon: const Icon(Icons.copy, size: 18), onPressed: () => Clipboard.setData(ClipboardData(text: '${u['email']}'))),
