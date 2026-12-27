@@ -18,4 +18,5 @@
 - On Android, sounds no longer stop each other.
 
 ## Fixes
+- The time bar at the top of the question and weapon minigames fills in again.
 - CS2 cards show their skins on the website instead of a blank card.
