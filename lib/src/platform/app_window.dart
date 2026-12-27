@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../data/store_prefs.dart';
+import 'minimize_web.dart' if (dart.library.ffi) 'minimize_io.dart';
 
 class AppWindow extends ChangeNotifier with WindowListener {
   AppWindow._();
@@ -118,8 +119,11 @@ class AppWindow extends ChangeNotifier with WindowListener {
   }
 
   @override
-  void onWindowBlur() {
-    if (full && _mode == 'full' && Platform.isWindows) windowManager.minimize();
+  void onWindowBlur() async {
+    if (!full || _mode != 'full' || !Platform.isWindows) return;
+    try {
+      minimizeWindow(await windowManager.getId());
+    } catch (_) {}
   }
 
   void _set({bool? max, bool? fs}) {
