@@ -1874,7 +1874,7 @@ class _CardCollectionState extends State<CardCollection> {
       }
 
       // 17.0: 'val' = every VALORANT kind together (skins, buddies, cards…).
-      final refsKey = '$kind|$statsKey';
+      final refsKey = '$kind|${tcg ? game?.length ?? 0 : 0}|$statsKey';
       if (refsKey != _refsKey) {
         _refsKey = refsKey;
         _refs = kind == 'all'
@@ -1896,7 +1896,7 @@ class _CardCollectionState extends State<CardCollection> {
       final all = _refs;
       final weapons = _weapons;
       final filterKey = '$kind|$show|${q.trim()}|${weaponF.join(',')}|${editionF.join(',')}|${setF.join(',')}|${rarityF.join(',')}|${valueF.join(',')}|$trend|$sort';
-      final memoKey = '$filterKey|$statsKey|${CardBook.dayKey()}';
+      final memoKey = '$filterKey|$refsKey|${CardBook.dayKey()}';
       if (memoKey != _memoKey && memoKey != _wantKey && all.isNotEmpty) {
         _wantKey = memoKey;
         _work(s, all, have, sort == 'newest' ? book.gotDates : const {}, memoKey, filterKey);
@@ -2809,7 +2809,7 @@ int rarityColorForTcg(int tier) => switch (tier) { 6 => 0xFFFF3D6E, 5 => 0xFFFFC
 /// each card game you have on.
 List<(String, String)> cardGameEntries(CardBook book) => [('val', 'All VALORANT'), ...book.kinds];
 
-String cardGameName(CardBook book, String k) => k == 'val' ? 'All VALORANT' : (book.kinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k);
+String cardGameName(CardBook book, String k) => k == 'val' ? 'All VALORANT' : (book.kinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? (k.startsWith('tcg:') ? tcgGame(k.substring(4))?.name : null) ?? k);
 
 Color cardGameColor(String k) => k.startsWith('tcg:')
     ? Color(tcgGame(k.substring(4))?.color ?? 0xFF888888)
