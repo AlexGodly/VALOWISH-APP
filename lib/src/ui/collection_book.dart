@@ -124,7 +124,7 @@ class CollectionBookState extends State<CollectionBook> with SingleTickerProvide
   Future<void> _turnTo(int leaf) async {
     final to = leaf.clamp(0, leaves);
     if ((to - pos.value).abs() < 0.001) return;
-    PackSfx.instance.slide();
+    PackSfx.instance.page();
     HapticFeedback.selectionClick();
     // A jump turns just one leaf, however far it goes.
     if ((to - pos.value).abs() > 1.01) pos.value = to > pos.value ? to - 1.0 : to + 1.0;

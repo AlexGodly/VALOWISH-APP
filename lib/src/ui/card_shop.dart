@@ -2066,7 +2066,7 @@ class _CardCollectionState extends State<CardCollection> {
             page: page,
             pages: pages,
             onPage: (p) {
-              PackSfx.instance.slide();
+              PackSfx.instance.page();
               setState(() => _page = p);
             },
           );

@@ -149,6 +149,9 @@ class PackSfx {
 
   /// One of the three card slides, never the same twice in a row.
   String? _lastSlide;
+  /// 32.0: a page of the collection book turning.
+  void page() => play(_r.nextBool() ? 'page-turn-1' : 'page-turn-2', 0.8);
+
   void slide() {
     const all = ['card-slide-4', 'card-slide-5', 'card-slide-6'];
     final pick = ([...all]..remove(_lastSlide))[_r.nextInt(2)];
