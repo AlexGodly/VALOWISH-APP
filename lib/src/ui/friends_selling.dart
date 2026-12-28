@@ -44,8 +44,8 @@ class _FriendsSellingState extends State<FriendsSelling> {
     final l = byPrice(m?.friends ?? const [], down: down);
     final pages = l.isEmpty ? 1 : (l.length / per).ceil(), at = page.clamp(0, pages - 1);
     final shown = l.skip(at * per).take(per).toList();
-    if (shown.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => People.instance.want([for (final x in shown) '${x['seller']}']));
-    final others = m == null ? 0 : m.count - l.length;
+    if (shown.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => People.instance.([for (final x in shown) '${x['seller']}']));
+    final others = m == null ? 0 : m.count - l.length - m.listings.where((x) => x['mine'] == true).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DeckTitle('FRIENDS SELLING IT',
           icon: Icons.group_outlined,

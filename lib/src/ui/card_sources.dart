@@ -239,7 +239,8 @@ class _WhereToGetState extends State<WhereToGet> {
   }
 
   Widget _row(CardSource x) {
-    final (icon, color) = x.look, c = x.closed ? VColors.muted : color;
+    final (icon, color) = x.look;
+    final c = x.closed ? VColors.muted : color;
     return Material(
       color: VColors.panel,
       shape: cutShape(cut: 10, side: BorderSide(color: c.withValues(alpha: 0.45))),
@@ -258,7 +259,7 @@ class _WhereToGetState extends State<WhereToGet> {
               ]),
             ),
             const SizedBox(width: 8),
-            if (x.price != null) CoinAmount(x.price!, size: 16, color: x.closed ? VColors.muted : null),
+            if (x.price != null) CoinAmount(x.price!, size: 16, color: x.closed ? VColors.muted : VColors.gold),
             const Icon(Icons.chevron_right, size: 20, color: VColors.muted),
           ]),
         ),
