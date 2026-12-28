@@ -547,6 +547,8 @@ class PartyMemberCard extends StatelessWidget {
                         child: card != null && card.known && card.small.isNotEmpty ? webImage(card.small, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel, child: Icon(Icons.person, color: VColors.muted)),
                       ),
                     ),
+                    // On the card itself, so the name keeps its room.
+                    if (!me && !m.incognito) Positioned(right: 0, top: 0, child: VwMark(m.puuid, size: 30, pad: EdgeInsets.zero)),
                     if (m.level > 0)
                       Positioned(
                         left: 0,
@@ -577,7 +579,6 @@ class PartyMemberCard extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: 6),
-                if (!me && !m.incognito) VwMark(m.puuid, size: 38),
                 RankPair(puuid: m.puuid, fallbackTier: m.tier, size: 30),
               ]),
             ),
