@@ -99,12 +99,13 @@ class AppNotifications extends ChangeNotifier {
     );
   }
 
-  Future<void> show(String key, String title, String body, {bool force = false}) async {
+  /// [slot]: the Riot account, so one account's alert never replaces another's.
+  Future<void> show(String key, String title, String body, {bool force = false, int slot = 0}) async {
     if (!supported || (!force && !isOn(key))) return;
     await init();
     if (!_ready) return;
     try {
-      await _plugin.show(_ids[key] ?? 0, title, body, _details(key));
+      await _plugin.show((_ids[key] ?? 0) + slot * 1000, title, body, _details(key));
     } catch (_) {}
   }
 

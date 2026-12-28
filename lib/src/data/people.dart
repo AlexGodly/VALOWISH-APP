@@ -27,7 +27,7 @@ class People extends ChangeNotifier {
   People._();
   static final People instance = People._();
 
-  final Map<String, ({String name, String pfp, DateTime at})> _known = {};
+  final Map<String, ({String name, String pfp, String badge, DateTime at})> _known = {};
   final Set<String> _wanted = {}, _asking = {};
   final Map<String, DateTime> _failed = {};
   Timer? _soon;
@@ -61,12 +61,19 @@ class People extends ChangeNotifier {
     return _known[u]?.pfp ?? '';
   }
 
+  /// 39.0: the badge they show next to their name ('' for none).
+  String badge(String username) {
+    final u = cleanUser(username);
+    _need(u);
+    return _known[u]?.badge ?? '';
+  }
+
   /// Something that came with a list (friends, a profile): no need to ask.
-  void learn(String username, {String? name, String? pfp}) {
+  void learn(String username, {String? name, String? pfp, String? badge}) {
     final u = cleanUser(username);
     if (u.isEmpty) return;
     final old = _known[u];
-    _known[u] = (name: name ?? old?.name ?? '', pfp: pfp ?? old?.pfp ?? '', at: DateTime.now());
+    _known[u] = (name: name ?? old?.name ?? '', pfp: pfp ?? old?.pfp ?? '', badge: badge ?? old?.badge ?? '', at: DateTime.now());
   }
 
   void _need(String u) {
@@ -90,7 +97,7 @@ class People extends ChangeNotifier {
       final now = DateTime.now();
       for (final u in l) {
         final x = asMap(r[u]);
-        _known[u] = (name: '${x['n'] ?? ''}', pfp: '${x['p'] ?? ''}', at: now);
+        _known[u] = (name: '${x['n'] ?? ''}', pfp: '${x['p'] ?? ''}', badge: '${x['b'] ?? ''}', at: now);
       }
       notifyListeners();
     } catch (_) {

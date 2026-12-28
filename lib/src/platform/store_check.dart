@@ -5,6 +5,7 @@
 //  * While VALOWISH is open (every platform): a timer at 00:01 UTC.
 //  * Android, in the background: a periodic job (Workmanager) every few hours
 //    that checks once per store day, even when the app is closed.
+//  * 39.0: the open account first, then your other signed-in accounts.
 
 import 'dart:async';
 import 'dart:convert';
@@ -44,6 +45,18 @@ Future<bool> runStoreCheck(AppData data, Catalog catalog, RiotAccounts riot, {bo
     await checkNews();
   } catch (_) {}
   if (riot.accounts.isEmpty) return false;
+  await AccountAlerts.instance.load();
+  var done = false;
+  try {
+    done = await _checkOpen(data, catalog, riot, force);
+  } catch (e) {
+    debugPrint('Store check failed: $e');
+  }
+  return await checkOtherStores(data, catalog, riot) > 0 || done;
+}
+
+/// The account you're using.
+Future<bool> _checkOpen(AppData data, Catalog catalog, RiotAccounts riot, bool force) async {
   final a = riot.byId(data.profileId) ?? riot.active;
   if (a == null || a.needsSignIn) return false;
   if (riot.active?.puuid != a.puuid) await riot.switchTo(a.puuid);
@@ -51,7 +64,6 @@ Future<bool> runStoreCheck(AppData data, Catalog catalog, RiotAccounts riot, {bo
   try {
     await checkMailbox(riot, a);
   } catch (_) {}
-  await AccountAlerts.instance.load();
   await AccountAlerts.instance.remind(riot);
   await ShopHistory.instance.load(a.puuid);
   if (!force && ShopHistory.instance.on(a.puuid, utcDay(DateTime.now())) != null) return false;
@@ -59,6 +71,34 @@ Future<bool> runStoreCheck(AppData data, Catalog catalog, RiotAccounts riot, {bo
   if (err != null) return false;
   await AccountAlerts.instance.afterStore(data, catalog, riot);
   return true;
+}
+
+bool _others = false;
+
+/// 39.0: the stores of your other signed-in accounts, once per store day each,
+/// one at a time with pauses. [only]: that account, now. Answers how many were
+/// read. Riot busy or offline: the rest waits for the next check.
+Future<int> checkOtherStores(AppData data, Catalog catalog, RiotAccounts riot, {String only = '', Duration pause = const Duration(seconds: 4), Future<Storefront> Function(RiotAccount a)? read}) async {
+  if (kIsWeb || _others) return 0;
+  _others = true;
+  var n = 0;
+  try {
+    final al = AccountAlerts.instance;
+    await al.load();
+    final open = (riot.byId(data.profileId) ?? riot.active)?.puuid;
+    for (final a in [...riot.accounts]) {
+      if (only.isNotEmpty ? a.puuid != only : a.puuid == open || a.needsSignIn || !al.enabled(a.puuid) || al.checkedToday(a.puuid)) continue;
+      if (n > 0) await Future<void>.delayed(pause);
+      final st = read != null ? await read(a) : await riot.peek(await riot.fresh(a), catalog);
+      n++;
+      await al.tell(data, catalog, a, st, main: a.puuid == open);
+    }
+  } catch (e) {
+    debugPrint('Other stores: $e');
+  } finally {
+    _others = false;
+  }
+  return n;
 }
 
 /// In the app: check right after each daily reset while VALOWISH is open.

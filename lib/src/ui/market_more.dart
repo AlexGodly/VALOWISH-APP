@@ -2,7 +2,6 @@
 // usual price, just listed, priciest), Top sellers and Top earners (this week
 // or all time), the community Economy (rarest cards, biggest risers and
 // fallers, totals) and 100 more listing slots for 10,000 WishCoins.
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,13 +10,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/people.dart' show nameOf;
 import '../data/card_book.dart';
 import '../data/card_economy.dart';
-import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
-import 'card_market.dart' show listingCard, marketValues;
+import 'card_deck.dart' show DeckTitle;
+import 'card_market.dart' show marketValues;
 import 'card_shop.dart' show CoinAmount, CollectCard, coins, gridCols, openCardViewer;
 import 'collectors.dart' show collectorPic, parseBg, BgImage, bgArt;
+import 'market_cards.dart';
 import 'person.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -106,16 +106,11 @@ class _Spark extends CustomPainter {
 }
 
 Widget _header(String title, String sub, IconData icon, Color c, {Widget? trailing}) => Padding(
-      padding: const EdgeInsets.only(top: 18, bottom: 10),
-      child: Row(children: [
-        Container(padding: const EdgeInsets.all(7), decoration: BoxDecoration(color: c.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)), child: Icon(icon, color: c, size: 20)),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: VText.d(20, weight: FontWeight.w900)), Text(sub, style: VText.b(12, color: VColors.muted))])),
-        if (trailing != null) trailing,
-      ]),
+      padding: const EdgeInsets.only(top: 24, bottom: 2),
+      child: DeckTitle(title, icon: icon, color: c, sub: sub, trailing: trailing),
     );
 
-Widget _row(List<Widget> cards, {double w = 150, double h = 250}) => SizedBox(
+Widget _row(List<Widget> cards, {double w = 176, double h = 176 / 0.72}) => SizedBox(
       height: h,
       child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: cards.length, separatorBuilder: (_, i) => const SizedBox(width: 10), itemBuilder: (_, j) => SizedBox(width: w, child: cards[j])),
     );
@@ -125,8 +120,8 @@ Widget _row(List<Widget> cards, {double w = 150, double h = 250}) => SizedBox(
 class MarketDiscover extends StatefulWidget {
   const MarketDiscover({super.key, required this.onBrowse, required this.changed});
 
-  /// Opens the full market with a search and kinds.
-  final void Function(String q, Set<String> kinds, String sort) onBrowse;
+  /// Opens the full market with these kinds.
+  final void Function(Set<String> kinds, String sort) onBrowse;
   final VoidCallback changed;
   @override
   State<MarketDiscover> createState() => _MarketDiscoverState();
@@ -153,13 +148,19 @@ class _MarketDiscoverState extends State<MarketDiscover> {
     final r = await Future.wait([
       q('vw_market_trending', {'lim': 16}),
       q('vw_market_deals', {'lim': 16}),
-      q('vw_market_search2', {'q': '', 'kinds': <String>[], 'sort': 'new', 'min_price': 0, 'max_price': 1000000, 'lim': 16, 'off': 0}),
-      q('vw_market_search2', {'q': '', 'kinds': <String>[], 'sort': 'expensive', 'min_price': 0, 'max_price': 1000000, 'lim': 16, 'off': 0}),
+      q('vw_market_search4', {'q': '', 'kinds': <String>[], 'sort': 'new', 'opts': <String, dynamic>{}, 'lim': 16, 'off': 0}),
+      q('vw_market_search4', {'q': '', 'kinds': <String>[], 'sort': 'expensive', 'opts': <String, dynamic>{}, 'lim': 16, 'off': 0}),
     ]);
     if (!mounted) return;
     setState(() {
       trending = r[0];
-      deals = r[1];
+      deals = [for (final x in r[1]) if (x['mine'] != true) x];
+      for (final x in r) {
+        for (final y in x) {
+          final id = '${y['card']}';
+          if (id.startsWith('tcg:') && tcgGame(tcgGameOf(id)) != null) TcgBook.instance.ensure(tcgGameOf(id));
+        }
+      }
       fresh = [for (final x in r[2]) if (x['mine'] != true) x];
       top = [for (final x in r[3]) if (x['mine'] != true) x];
     });
@@ -195,7 +196,7 @@ class _MarketDiscoverState extends State<MarketDiscover> {
                     avatar: Icon(c.$3, size: 16, color: _blue),
                     label: Text(c.$1),
                     side: BorderSide(color: _blue.withValues(alpha: 0.4)),
-                    onPressed: () => widget.onBrowse('', c.$4, 'new'),
+                    onPressed: () => widget.onBrowse(c.$4, 'new'),
                   ),
                 ),
             ]),
@@ -210,22 +211,25 @@ class _MarketDiscoverState extends State<MarketDiscover> {
               for (final (i, t) in trending!.indexed)
                 Builder(builder: (context) {
                   final it = cardItem(s.catalog, '${t['card']}');
-                  return CollectCard(
-                    item: it,
-                    big: it.kind.startsWith('tcg:'),
-                    count: CardBook(s.data).count(it.id),
-                    onTap: () => widget.onBrowse(it.name, const {}, 'cheap'),
-                    tag: Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), color: VColors.red, child: Text('#${i + 1}', style: VText.b(9, weight: FontWeight.w900, color: VColors.white))),
-                    footer: Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text('${t['n']} sold · ${t['listed']} listed', style: VText.b(10, color: VColors.muted, weight: FontWeight.w700)),
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [CoinAmount((t['median'] as num?)?.toInt() ?? 0, size: 12), const SizedBox(width: 4), ValueTrend(id: it.id, compact: true)]),
+                  final price = (t['median'] as num?)?.toInt() ?? 0, listed = (t['listed'] as num?)?.toInt() ?? 0;
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(
+                      child: Stack(fit: StackFit.expand, children: [
+                        CollectCard(item: it, big: true, count: CardBook(s.data).count(it.id), onTap: () => openCardViewer(context, [for (final x in trending!) cardItem(s.catalog, '${x['card']}')], i)),
+                        Positioned(
+                          left: 0,
+                          top: 26,
+                          child: IgnorePointer(child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), color: VColors.red, child: Text('${i + 1}', style: VText.d(18, weight: FontWeight.w900, color: Colors.white)))),
+                        ),
                       ]),
                     ),
-                  );
+                    const SizedBox(height: 8),
+                    Row(children: [CoinAmount(price, size: 16), const Spacer(), ValueTrend(id: it.id, compact: true)]),
+                    const SizedBox(height: 2),
+                    Text('${t['n']} sold, ${listed == 0 ? 'none' : listed} for sale', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, color: VColors.muted, weight: FontWeight.w600)),
+                  ]);
                 }),
-            ]),
+            ], h: 176 / 0.72 + 52),
           _header('DEALS', 'Listed for less than they usually sell for', Icons.local_offer, VColors.green),
           if (deals == null)
             loading()
@@ -233,24 +237,12 @@ class _MarketDiscoverState extends State<MarketDiscover> {
             empty('No deals right now: everything is at or above its usual price.')
           else
             _row([
-              for (final d in deals!)
-                Stack(children: [
-                  Positioned.fill(child: listingCard(context, s, d, _changed)),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: VColors.green, borderRadius: BorderRadius.circular(4)),
-                      child: Text('−${(100 - (d['price'] as num) / math.max(1, (d['value'] as num?) ?? 1) * 100).round()}%', style: VText.b(10, weight: FontWeight.w900, color: VColors.black)),
-                    ),
-                  ),
-                ]),
-            ], h: 280),
-          _header('JUST LISTED', 'The newest cards on the market', Icons.fiber_new, _blue, trailing: TextButton(onPressed: () => widget.onBrowse('', const {}, 'new'), child: const Text('SEE ALL'))),
-          if (fresh == null) loading() else if (fresh!.isEmpty) empty('Nobody else is selling right now.') else _row([for (final l in fresh!) listingCard(context, s, l, _changed)], h: 280),
-          _header('TOP OF THE MARKET', 'The priciest cards for sale', Icons.diamond_outlined, VColors.gold, trailing: TextButton(onPressed: () => widget.onBrowse('', const {}, 'expensive'), child: const Text('SEE ALL'))),
-          if (top == null) loading() else if (top!.isEmpty) empty('Nothing for sale yet.') else _row([for (final l in top!) listingCard(context, s, l, _changed)], h: 280),
+              for (final d in deals!) listingCard(context, s, d, _changed),
+            ], h: 176 / 0.72 + kListingExtra),
+          _header('JUST LISTED', 'The newest cards on the market', Icons.fiber_new, _blue, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'new'), child: const Text('SEE ALL'))),
+          if (fresh == null) loading() else if (fresh!.isEmpty) empty('Nobody else is selling right now.') else _row([for (final l in fresh!) listingCard(context, s, l, _changed)], h: 176 / 0.72 + kListingExtra),
+          _header('TOP OF THE MARKET', 'The priciest cards for sale', Icons.diamond_outlined, VColors.gold, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'expensive'), child: const Text('SEE ALL'))),
+          if (top == null) loading() else if (top!.isEmpty) empty('Nothing for sale yet.') else _row([for (final l in top!) listingCard(context, s, l, _changed)], h: 176 / 0.72 + kListingExtra),
           const SizedBox(height: 10),
         ]);
       });
@@ -529,329 +521,4 @@ class _MarketEconomyState extends State<MarketEconomy> {
           const SizedBox(height: 10),
         ]);
       });
-}
-
-/// Today's value for a card page: price, change and its last 14 days.
-class CardValueLine extends StatelessWidget {
-  const CardValueLine({super.key, required this.item});
-  final Item item;
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    return ListenableBuilder(
-      listenable: CardEconomy.instance,
-      builder: (context, _) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text('Value today ', style: VText.b(13, color: VColors.muted)),
-        CoinAmount(cardPrice(s.data, item), size: 15),
-        const SizedBox(width: 8),
-        ValueTrend(id: item.id),
-      ]),
-    );
-  }
-}
-
-
-// ---------------------------------------------------------------- 27.9 history
-
-String _when(Object? iso) {
-  final t = DateTime.tryParse('${iso ?? ''}')?.toLocal();
-  if (t == null) return '';
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
-}
-
-/// What you sold and bought on the market (kept 30 days), and the cards that
-/// made you the most.
-class MarketHistory extends StatefulWidget {
-  const MarketHistory({super.key});
-  @override
-  State<MarketHistory> createState() => _MarketHistoryState();
-}
-
-class _MarketHistoryState extends State<MarketHistory> {
-  String side = 'sold', view = 'list', sort = 'newest', q = '', kind = '';
-  final Map<String, List<Map<String, dynamic>>> rows = {};
-  bool loading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    if (rows.containsKey(side)) return;
-    setState(() => loading = true);
-    try {
-      final r = _list(await _db.rpc('vw_market_history_mine', params: {'kind': side}));
-      if (mounted) setState(() => rows[side] = r);
-    } catch (_) {
-      if (mounted) setState(() => rows[side] = const []);
-    }
-    if (mounted) setState(() => loading = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final all = rows[side];
-    final ql = q.toLowerCase();
-    bool keep(Map x) {
-      final it = cardItem(s.catalog, '${x['card']}');
-      if (kind.isNotEmpty && !(kind == 'tcg' ? it.kind.startsWith('tcg:') : it.kind == kind)) return false;
-      if (ql.isNotEmpty && !('${x['name']} ${x['who']}'.toLowerCase().contains(ql))) return false;
-      return true;
-    }
-
-    final list = [for (final x in all ?? const <Map<String, dynamic>>[]) if (keep(x)) x];
-    final total = list.fold<int>(0, (a, x) => a + ((x['price'] as num?)?.toInt() ?? 0));
-    // Revenue by card (sold) or spend by card (bought).
-    final byCard = <String, (String, int, int)>{};
-    for (final x in list) {
-      final id = '${x['card']}';
-      final p = (x['price'] as num?)?.toInt() ?? 0;
-      final cur = byCard[id];
-      byCard[id] = ('${x['name']}', (cur?.$2 ?? 0) + p, (cur?.$3 ?? 0) + 1);
-    }
-    final ranked = byCard.entries.toList();
-    if (view == 'list') {
-      list.sort((a, b) => switch (sort) {
-            'oldest' => '${a['at']}'.compareTo('${b['at']}'),
-            'high' => ((b['price'] as num?) ?? 0).compareTo((a['price'] as num?) ?? 0),
-            'low' => ((a['price'] as num?) ?? 0).compareTo((b['price'] as num?) ?? 0),
-            _ => '${b['at']}'.compareTo('${a['at']}'),
-          });
-    }
-    ranked.sort((a, b) => switch (sort) {
-          'low' => a.value.$2.compareTo(b.value.$2),
-          'count' => b.value.$3.compareTo(a.value.$3),
-          _ => b.value.$2.compareTo(a.value.$2),
-        });
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        SegmentedButton<String>(
-          segments: const [ButtonSegment(value: 'sold', icon: Icon(Icons.sell_outlined), label: Text('WHAT I SOLD')), ButtonSegment(value: 'bought', icon: Icon(Icons.shopping_bag_outlined), label: Text('WHAT I BOUGHT'))],
-          selected: {side},
-          onSelectionChanged: (v) {
-            setState(() => side = v.first);
-            _load();
-          },
-        ),
-        SegmentedButton<String>(
-          segments: [const ButtonSegment(value: 'list', icon: Icon(Icons.receipt_long_outlined), label: Text('HISTORY')), ButtonSegment(value: 'rank', icon: const Icon(Icons.leaderboard_outlined), label: Text(side == 'sold' ? 'TOP EARNING CARDS' : 'TOP SPENT ON'))],
-          selected: {view},
-          onSelectionChanged: (v) => setState(() {
-            view = v.first;
-            sort = view == 'rank' ? 'high' : 'newest';
-          }),
-        ),
-      ]),
-      const SizedBox(height: 10),
-      // Totals.
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: ShapeDecoration(
-          gradient: LinearGradient(colors: [(side == 'sold' ? VColors.green : _blue).withValues(alpha: 0.18), VColors.panel]),
-          shape: cutShape(cut: 10, side: BorderSide(color: (side == 'sold' ? VColors.green : _blue).withValues(alpha: 0.5))),
-        ),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(side == 'sold' ? 'EARNED IN 30 DAYS' : 'SPENT IN 30 DAYS', style: VText.m(9)),
-              CoinAmount(total, size: 22),
-            ]),
-          ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${list.length}', style: VText.d(22, weight: FontWeight.w900)),
-            Text(side == 'sold' ? 'CARDS SOLD' : 'CARDS BOUGHT', style: VText.m(9)),
-          ]),
-        ]),
-      ),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards or players', isDense: true), onChanged: (v) => setState(() => q = v))),
-        const SizedBox(width: 8),
-        PopupMenuButton<String>(
-          tooltip: 'Sort',
-          icon: const Icon(Icons.sort),
-          initialValue: sort,
-          onSelected: (v) => setState(() => sort = v),
-          itemBuilder: (_) => view == 'list'
-              ? const [
-                  PopupMenuItem(value: 'newest', child: Text('Newest first')),
-                  PopupMenuItem(value: 'oldest', child: Text('Oldest first')),
-                  PopupMenuItem(value: 'high', child: Text('Highest price')),
-                  PopupMenuItem(value: 'low', child: Text('Lowest price')),
-                ]
-              : const [
-                  PopupMenuItem(value: 'high', child: Text('Most WishCoins')),
-                  PopupMenuItem(value: 'low', child: Text('Fewest WishCoins')),
-                  PopupMenuItem(value: 'count', child: Text('Most times')),
-                ],
-        ),
-      ]),
-      const SizedBox(height: 6),
-      SizedBox(
-        height: 40,
-        child: ListView(scrollDirection: Axis.horizontal, children: [
-          for (final k in const [('', 'All'), ('skins', 'Skins'), ('buddies', 'Buddies'), ('playercards', 'Cards'), ('sprays', 'Sprays'), ('playertitles', 'Titles'), ('flex', 'Flex'), ('tcg', 'Card games')])
-            Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(k.$2), selected: kind == k.$1, onSelected: (_) => setState(() => kind = k.$1))),
-        ]),
-      ),
-      const SizedBox(height: 8),
-      const Muted('History is kept for 30 days.', size: 11),
-      const SizedBox(height: 8),
-      if (all == null || loading && all.isEmpty)
-        const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
-      else if (list.isEmpty)
-        Panel(child: Muted(side == 'sold' ? 'Nothing sold in the last 30 days.' : 'Nothing bought in the last 30 days.'))
-      else if (view == 'list')
-        for (final x in list)
-          _historyRow(context, s, x)
-      else
-        for (final (i, e) in ranked.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Material(
-              color: VColors.panel,
-              shape: cutShape(cut: 8, side: BorderSide(color: i < 3 ? const [VColor(0xFFFFC23D), VColor(0xFFC9D3DD), VColor(0xFFD08A4B)][i] : VColors.line)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => openCardViewer(context, [cardItem(s.catalog, e.key)], 0),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Row(children: [
-                    SizedBox(width: 36, child: Text('#${i + 1}', textAlign: TextAlign.center, style: VText.d(16, weight: FontWeight.w900, color: VColors.muted))),
-                    SizedBox(width: 46, height: 64, child: CollectCard(item: cardItem(s.catalog, e.key))),
-                    const SizedBox(width: 10),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(e.value.$1.isEmpty ? cardItem(s.catalog, e.key).name : e.value.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
-                      Text('${e.value.$3} time${e.value.$3 == 1 ? '' : 's'}', style: VText.b(11, color: VColors.muted)),
-                    ])),
-                    CoinAmount(e.value.$2, size: 16),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-    ]);
-  }
-
-  Widget _historyRow(BuildContext context, AppScope s, Map x) {
-    final it = cardItem(s.catalog, '${x['card']}');
-    final who = '${x['who'] ?? ''}';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: VColors.panel,
-        shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => openCardViewer(context, [it], 0),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(children: [
-              SizedBox(width: 46, height: 64, child: CollectCard(item: it)),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${x['name'] ?? ''}'.isEmpty ? it.name : '${x['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
-                InkWell(
-                  onTap: who.isEmpty ? null : () => openPerson(context, who),
-                  child: Text('${side == 'sold' ? 'to' : 'from'} ${nameOf(who)}', style: VText.b(12, color: _blue, weight: FontWeight.w700)),
-                ),
-                Text(_when(x['at']), style: VText.m(9)),
-              ])),
-              CoinAmount((x['price'] as num?)?.toInt() ?? 0, size: 16),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The last sales on the market, live (refreshed every 10 seconds while open;
-/// the feed clears itself after 20 sales).
-class MarketLive extends StatefulWidget {
-  const MarketLive({super.key});
-  @override
-  State<MarketLive> createState() => _MarketLiveState();
-}
-
-class _MarketLiveState extends State<MarketLive> {
-  List<Map<String, dynamic>>? rows;
-  Timer? _t;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    _t = Timer.periodic(const Duration(seconds: 10), (_) => _load());
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    try {
-      final r = _list(await _db.rpc('vw_market_live_feed'));
-      if (mounted) setState(() => rows = r);
-    } catch (_) {
-      if (mounted) setState(() => rows ??= const []);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final l = rows;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: VColors.red, shape: BoxShape.circle, boxShadow: [BoxShadow(color: VColors.red.withValues(alpha: 0.7), blurRadius: 8)])),
-        const SizedBox(width: 8),
-        Text('LIVE SALES', style: VText.d(18, weight: FontWeight.w900)),
-        const Spacer(),
-        Text('${l?.length ?? 0} / 20', style: VText.m(10)),
-      ]),
-      const SizedBox(height: 4),
-      const Muted('Every sale on the market as it happens. The feed starts over after 20 sales.', size: 11),
-      const SizedBox(height: 10),
-      if (l == null)
-        const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
-      else if (l.isEmpty)
-        const Panel(child: Muted('No sales yet in this round. They show here the moment they happen.'))
-      else
-        for (final x in l)
-          Builder(builder: (context) {
-            final it = cardItem(s.catalog, '${x['card']}');
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Material(
-                color: VColors.panel,
-                shape: cutShape(cut: 8, side: BorderSide(color: _blue.withValues(alpha: 0.3))),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => openCardViewer(context, [it], 0),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Row(children: [
-                      SizedBox(width: 46, height: 64, child: CollectCard(item: it)),
-                      const SizedBox(width: 10),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${x['name'] ?? ''}'.isEmpty ? it.name : '${x['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
-                        Text('${nameOf(x['seller'])} → ${nameOf(x['buyer'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: _blue, weight: FontWeight.w700)),
-                        Text(_when(x['at']), style: VText.m(9)),
-                      ])),
-                      CoinAmount((x['price'] as num?)?.toInt() ?? 0, size: 16),
-                    ]),
-                  ),
-                ),
-              ),
-            );
-          }),
-    ]);
-  }
 }

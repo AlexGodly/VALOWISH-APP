@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart' show SharedPreferenc
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show BrowserContextMenu;
 import 'src/data/tab_layout.dart' show TabLayout, TabScope;
 import 'src/riot/riot_client.dart' show RiotClient;
 import 'src/riot/riot_link.dart' show RiotLinkHttp;
@@ -142,6 +143,7 @@ Future<void> main() async {
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
   if (launch == 'instant') _bootMs = 0;
   if (launch != 'instant') unawaited(SplashMusic.start());
+  if (kIsWeb) BrowserContextMenu.disableContextMenu();
   runApp(launch == 'instant' ? const _Blank() : const SplashApp());
   WidgetsBinding.instance.addPostFrameCallback((_) => Timer(const Duration(milliseconds: 300), AppWindow.instance.restore));
   void step(double v, String what) => _boot.value = (v, what);

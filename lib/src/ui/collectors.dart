@@ -18,6 +18,7 @@ import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_deck.dart';
 import 'card_market.dart';
+import 'market_cards.dart' show listingCard;
 import 'card_shop.dart';
 import 'collection_book.dart';
 import 'look.dart' show vivid;
@@ -320,7 +321,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
       count: cards[it.id] ?? 0,
       onTap: () {
         final a = math.max(0, i - 200), b = math.min(l.length, i + 201);
-        openCardViewer(context, l.sublist(a, b), i - a, counts: cards, owner: isMe ? '' : uname);
+        openCardViewer(context, l.sublist(a, b), i - a, counts: cards, owner: isMe ? '' : nameOf(uname), who: isMe ? '' : uname);
       },
     );
   }
@@ -391,7 +392,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
                   for (final (i, id) in recent.indexed)
                     SizedBox(
                       width: 139,
-                      child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0, onTap: () => openCardViewer(context, [for (final x in recent) cardItem(s.catalog, x)], i, counts: cards, owner: isMe ? '' : uname)),
+                      child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0, onTap: () => openCardViewer(context, [for (final x in recent) cardItem(s.catalog, x)], i, counts: cards, owner: isMe ? '' : nameOf(uname), who: isMe ? '' : uname)),
                     ),
                 ],
               ),
@@ -522,11 +523,11 @@ class _CollectorProfileState extends State<CollectorProfile> {
         const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator(minHeight: 2))
       else if (list.isNotEmpty)
         _Strip(
-          height: 268,
+          height: 176 / 0.72 + 112,
           children: [
             for (final x in list)
               SizedBox(
-                width: 164,
+                width: 176,
                 child: listingCard(context, s, x, () => marketOf(widget.username).then((r) {
                       if (mounted) setState(() => listings = r);
                     }), showSeller: false),

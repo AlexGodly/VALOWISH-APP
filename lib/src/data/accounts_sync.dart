@@ -4,6 +4,7 @@
 // counts it as too many requests.
 import 'package:flutter/foundation.dart';
 
+import '../platform/alerts.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
 import '../ui/profile_tools.dart' show weaponNameOf;
@@ -58,6 +59,8 @@ class AccountsSync {
             'store': storeMap(st, s.catalog),
             if (w != null) 'wallet': {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite},
           });
+          // 39.0: a wishlist skin on another account is worth a notification.
+          await AccountAlerts.instance.tell(s.data, s.catalog, a, st, main: false);
           await _rest(1500);
         }
         if (old.stats) await refreshShareRiot(s, account: f, played: open ? null : await _matches(s, f));

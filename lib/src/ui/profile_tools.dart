@@ -1181,17 +1181,17 @@ class RankPair extends StatelessWidget {
               // The full rank name always fits: it scales down instead of being cut.
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(tier < 3 ? 'UNRANKED' : rankName(s, tier).toUpperCase(), maxLines: 1, softWrap: false, style: VText.b(10, weight: FontWeight.w800, color: tier < 3 ? VColors.muted : VColors.text)),
+                child: Text(tier < 3 ? 'Unranked' : rankName(s, tier), maxLines: 1, softWrap: false, style: VText.b(12, weight: FontWeight.w800, color: tier < 3 ? VColors.muted : VColors.text)),
               ),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(rr != null && tier >= 3 ? '$label · $rr RR' : label, maxLines: 1, softWrap: false, style: VText.m(7, color: label == 'PEAK' ? VColors.gold : VColors.muted)),
+                child: Text(rr != null && tier >= 3 ? '$rr RR' : label, maxLines: 1, softWrap: false, style: VText.b(11.5, weight: FontWeight.w600, color: label == 'Peak' ? VColors.gold : VColors.muted)),
               ),
             ],
           ]));
         }
 
-        final kids = [one('NOW', cur, rr: r?.rr), if (this.peak) ...[const SizedBox(width: 4, height: 4), one('PEAK', peak)]];
+        final kids = [one('Now', cur, rr: r?.rr), if (this.peak) ...[const SizedBox(width: 4, height: 4), one('Peak', peak)]];
         return vertical ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: kids) : Row(mainAxisSize: MainAxisSize.min, children: kids);
       },
     );

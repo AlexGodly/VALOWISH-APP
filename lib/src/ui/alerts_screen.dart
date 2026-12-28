@@ -50,14 +50,14 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
           listenable: al,
           builder: (context, _) {
             final master = al.enabled(widget.puuid);
-            final last = al.lastCheck;
-            final next = al.nextCheck(background: backgroundChecksSupported && s.riot.autoLoad);
+            final last = al.lastCheck(widget.puuid);
+            final next = al.nextCheck(widget.puuid, background: backgroundChecksSupported && s.riot.autoLoad);
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
                 child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
                   Text(account?.riotId ?? 'Riot account', style: VText.d(24, weight: FontWeight.w900)),
-                  Muted('${account?.region.toUpperCase() ?? ''}${active ? ' · THE ACCOUNT YOU\'RE USING' : ''}', size: 11),
+                  Muted('${account?.region.toUpperCase() ?? ''}${active ? ', the account you\'re using' : ''}', size: 13),
                   const SizedBox(height: 12),
                   if (!n.supported)
                     const Panel(accent: VColors.gold, child: Muted('Notifications work on Android, iOS and Windows. Your choices are still saved here.', size: 12)),
@@ -88,7 +88,7 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
                             'night' => Icons.nightlight_round,
                             _ => Icons.inventory_2_outlined,
                           }, color: master ? VColors.red : VColors.dim),
-                          value: al.raw(widget.puuid, k.key),
+                          value: al.raw(widget.puuid, k.key, main: active),
                           onChanged: master ? (v) => al.set(widget.puuid, k.key, v) : null,
                           title: Text(k.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(k.detail, style: const TextStyle(fontSize: 11, color: VColors.muted)),
@@ -103,17 +103,21 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
                     const SizedBox(width: 8),
                     Expanded(child: StatTile(s.riot.autoLoad ? _when(next) : 'OFF', 'NEXT CHECK')),
                   ]),
-                  if (al.lastResult.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(al.lastResult, size: 11)),
+                  if (al.lastResult(widget.puuid).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(al.lastResult(widget.puuid), size: 12.5)),
                   if (!s.riot.autoLoad)
                     const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Checks are off: turn on "Load my store automatically" in Riot accounts.', size: 11)),
                   const SizedBox(height: 10),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     FilledButton.icon(
-                      onPressed: checking || !active
+                      onPressed: checking || account == null || account.needsSignIn
                           ? null
                           : () async {
                               setState(() => checking = true);
-                              await runStoreCheck(s.data, s.catalog, s.riot, force: true);
+                              if (active) {
+                                await runStoreCheck(s.data, s.catalog, s.riot, force: true);
+                              } else if (await checkOtherStores(s.data, s.catalog, s.riot, only: widget.puuid) == 0 && context.mounted) {
+                                toast(context, 'Riot didn\'t answer for this account. Try again in a few minutes.');
+                              }
                               if (mounted) setState(() => checking = false);
                             },
                       icon: checking ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, size: 18),
@@ -129,8 +133,8 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
                       label: const Text('SYSTEM NOTIFICATION SETTINGS'),
                     ),
                   ]),
-                  if (!active)
-                    const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Check now works for the Riot account you\'re using. Switch to this account to check it.', size: 11)),
+                  if (account?.needsSignIn == true)
+                    const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Sign in to this account again and its store is checked too.', size: 12.5)),
                   const SizedBox(height: 16),
                   const Eyebrow('how it works'),
                   const SizedBox(height: 6),
@@ -141,7 +145,7 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
                         (Icons.android, 'On Android it checks in the background about every 3 hours, even when the app is closed (Android may delay it to save battery).')
                       else
                         (Icons.desktop_windows_outlined, 'On this device it checks while VALOWISH is open: right after the reset, and each time your store loads.'),
-                      (Icons.person_outline, 'Checks run for the Riot account you\'re using. Each account keeps its own choices.'),
+                      (Icons.person_outline, 'Every signed-in Riot account is checked, one after the other, and each keeps its own choices. An alert says which account has the skin, and it looks at the wishlists of all your accounts.'),
                       (Icons.lock_outline, 'Nothing leaves your device: VALOWISH reads your store with your own Riot sign-in, like the game does.'),
                       (Icons.notifications_paused_outlined, 'No alert? Make sure notifications are allowed for VALOWISH in your system settings and that battery saving doesn\'t block it.'),
                     ])
