@@ -9,16 +9,12 @@ import '../data/identity.dart';
 import '../data/json_util.dart';
 import 'profile_tools.dart' show RankPair;
 import 'net_image.dart';
-import '../data/store_prefs.dart';
 import 'riot_link_ui.dart' show RiotLinkBar;
 import 'theme.dart';
 import 'ui_sfx.dart';
-import 'profile_picture.dart' show myPicture, myBackground, pictureArt, pictureId, PicArt;
-import 'collectors.dart' show parseBg, bgArt;
-import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
 import 'widgets.dart';
 
-/// Switches profile: '' is the VALOWISH profile, otherwise a Riot account's puuid.
+/// Switches to a Riot account (its puuid).
 /// A Riot profile also makes that Riot account the active one and loads its store.
 /// Everything is loaded for the new account (store, wallet, Locker, gear,
 /// rank, level, matches), the same from the top bar, Profile or Settings.
@@ -68,44 +64,17 @@ Future<void> saveAccountOrder(AppScope s, List<String> ids) async {
   await s.riot.applyOrder(ids);
 }
 
-/// Whether the VALOWISH profile is listed in the account switcher (9.0):
-/// off by default, switched on in Settings → VALOWISH account. It always shows
-/// while it's the active profile, and until a Riot account is linked.
-bool showValowishProfile(AppScope s) =>
-    StorePrefs.instance.on('profile.showValowish') || s.data.profileId.isEmpty || s.data.riotProfiles.isEmpty;
-
 /// VALOWISH-only mode: no Riot account is signed in on this device.
 bool valowishOnly(AppScope s) => s.riot.accounts.isEmpty;
 
 /// Whether the active profile is a Riot profile signed in on this device.
 bool riotLive(AppScope s) => s.data.isRiotProfile && s.riot.active?.puuid == s.data.profileId;
 
-/// 27.1.1: the name the VALOWISH profile shows: your display name, else
-/// @username, else VALOWISH when you're not logged in.
-String valowishName(AppScope s) => s.cloud.displayName.isNotEmpty ? s.cloud.displayName : (s.cloud.username.isNotEmpty ? '@${s.cloud.username}' : 'VALOWISH');
+/// Your name, else your username, else VALOWISH when you're not logged in.
+String valowishName(AppScope s) => s.data.name.isNotEmpty ? s.data.name : (s.cloud.username.isNotEmpty ? s.cloud.username : 'VALOWISH');
 
-/// 27.0: the VALOWISH profile's look: your VALOWISH picture (the one you pick
-/// in the VALOWISH tab) and a background: that picture's banner for a player
-/// card, otherwise your collector background, otherwise the picture itself.
-({String thumb, String banner}) valowishLook(AppScope s) {
-  // 35.0: the same background as the VALOWISH section, first.
-  final pfp = myPicture(s), id = pictureId(pfp);
-  final thumb = pictureArt(s, pfp);
-  var banner = '';
-  final bg = parseBg(myBackground(s));
-  if (bg.id.isNotEmpty) {
-    if (bg.id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(bg.id));
-    final it = cardItem(s.catalog, bg.id);
-    if (it.known) banner = bgArt(it);
-  }
-  if (banner.isEmpty && id.isNotEmpty && !id.contains(':')) {
-    final it = s.catalog.item('playercards:$id');
-    if (it.known && it.hero.isNotEmpty) banner = it.hero;
-  }
-  return (thumb: thumb, banner: banner.isEmpty ? thumb : banner);
-}
-
-/// The header chip that shows and switches the active profile.
+/// The header chip that shows and switches the Riot account (36.0: only Riot
+/// accounts; your VALOWISH profile has its own place next to it).
 /// 10.0: the full Riot ID (name and tag), and a swipe left or right on it goes
 /// to the next or previous account, in the switcher's order.
 class ProfileChip extends StatefulWidget {
@@ -119,7 +88,7 @@ class _ProfileChipState extends State<ProfileChip> {
   double _drag = 0;
 
   /// Every profile the switcher lists, in its order.
-  List<String> _order(AppScope s) => [if (showValowishProfile(s)) '', for (final e in orderedRiotProfiles(s)) e.key];
+  List<String> _order(AppScope s) => [for (final e in orderedRiotProfiles(s)) e.key];
 
   Future<void> _step(AppScope s, int by) async {
     final l = _order(s);
@@ -141,9 +110,8 @@ class _ProfileChipState extends State<ProfileChip> {
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
-      final riot = s.data.isRiotProfile;
-      // 27.1.1: the VALOWISH profile shows your name, not "VALOWISH".
-      final full = riot ? s.data.profileName : valowishName(s);
+      if (s.data.riotProfiles.isEmpty) return const _AddChip();
+      final full = s.data.profileName;
       final i = full.lastIndexOf('#');
       final name = i < 0 ? full : full.substring(0, i);
       final tag = i < 0 ? '' : full.substring(i + 1);
@@ -167,18 +135,17 @@ class _ProfileChipState extends State<ProfileChip> {
             // 18.0.1: the Riot account's player card and banner, with the Riot ID on it.
             child: Builder(builder: (context) {
               s.catalog.ensure('playercards');
-              final ident = riot ? Identities.of(s, s.data.profileId) : const Identity('', '', 0);
+              final ident = Identities.of(s, s.data.profileId);
               final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
               final hasCard = card != null && card.known;
-              final vw = riot ? null : valowishLook(s);
-              final banner = vw != null ? vw.banner : hasCard && card.hero.isNotEmpty ? card.hero : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/wideart.png');
-              final thumb = vw != null ? vw.thumb : hasCard && card.small.isNotEmpty ? card.small : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/smallart.png');
-              final accent = riot ? VColors.red : VColors.gold;
+              final banner = hasCard && card.hero.isNotEmpty ? card.hero : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/wideart.png');
+              final thumb = hasCard && card.small.isNotEmpty ? card.small : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/smallart.png');
+              const accent = VColors.red;
               return Container(
                 height: h,
                 decoration: ShapeDecoration(
                   shape: cutShape(cut: 10, side: BorderSide(color: accent.withValues(alpha: 0.85), width: 1.4)),
-                  gradient: LinearGradient(colors: riot ? [const VColor(0xFF2A0F14), VColors.panel] : [const VColor(0xFF231C0E), VColors.panel]),
+                  gradient: const LinearGradient(colors: [VColor(0xFF2A0F14), VColors.panel]),
                   shadows: [BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 18, spreadRadius: 1)],
                 ),
                 child: ClipPath(
@@ -201,13 +168,9 @@ class _ProfileChipState extends State<ProfileChip> {
                           width: h - 8,
                           height: h - 8,
                           decoration: ShapeDecoration(shape: cutShape(cut: 6, side: BorderSide(color: accent.withValues(alpha: 0.9), width: 1.2))),
-                          child: !riot && thumb.isNotEmpty
-                              ? CutClip(cut: 6, child: PicArt(pfp: myPicture(s), fallback: Image.asset('assets/branding/valowish-mark-256.png')))
-                              : thumb.isNotEmpty
-                              ? CutClip(cut: 6, child: webImage(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: riot ? const VIcon(VGlyph.riot, size: 17, color: VColors.red) : Image.asset('assets/branding/valowish-mark-256.png'))))
-                              : riot
-                                  ? const Center(child: VIcon(VGlyph.riot, size: 17, color: VColors.red, active: true))
-                                  : Padding(padding: const EdgeInsets.all(4), child: Image.asset('assets/branding/valowish-mark-256.png', filterQuality: FilterQuality.medium)),
+                          child: thumb.isNotEmpty
+                              ? CutClip(cut: 6, child: webImage(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: VIcon(VGlyph.riot, size: 17, color: VColors.red))))
+                              : const Center(child: VIcon(VGlyph.riot, size: 17, color: VColors.red, active: true)),
                         ),
                         const SizedBox(width: 9),
                         Flexible(
@@ -255,6 +218,24 @@ class _ProfileChipState extends State<ProfileChip> {
   }
 }
 
+/// In the switcher's place while there is no Riot account.
+class _AddChip extends StatelessWidget {
+  const _AddChip();
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 420;
+    return SizedBox(
+      height: narrow ? 44 : 50,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(foregroundColor: VColors.text, side: const BorderSide(color: VColors.red), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomLeft: Radius.circular(10))), padding: const EdgeInsets.symmetric(horizontal: 13)),
+        onPressed: () => riotSignIn(context, newAccount: true),
+        icon: const VIcon(VGlyph.riot, size: 18, color: VColors.red, active: true),
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(narrow ? 'ADD RIOT' : 'ADD RIOT ACCOUNT', maxLines: 1, style: VText.d(16, weight: FontWeight.w900))),
+      ),
+    );
+  }
+}
+
 Future<void> showProfileSwitcher(BuildContext context) {
   return showModalBottomSheet(
     context: context,
@@ -267,13 +248,12 @@ Future<void> showProfileSwitcher(BuildContext context) {
         WidgetsBinding.instance.addPostFrameCallback((_) => Identities.refresh(s));
         s.catalog.ensure('playercards');
         // One compact row: banner, player card, name, level, server, rank and peak.
-        Widget row(String id, String title, String sub, {required bool riot}) {
+        Widget row(String id, String title) {
           final active = d.profileId == id;
           final acc = s.riot.accounts.where((a) => a.puuid == id).firstOrNull;
-          final signedIn = !riot || acc != null;
-          final ident = riot ? Identities.of(s, id) : const Identity('', '', 0);
+          final signedIn = acc != null;
+          final ident = Identities.of(s, id);
           final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
-          final vw = riot ? null : valowishLook(s);
           final level = ident.level;
           final region = (acc?.region ?? '${asMap(d.riotProfiles[id])['region'] ?? ''}').toUpperCase();
           final i = title.lastIndexOf('#');
@@ -287,7 +267,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                 onTap: () async {
                   Navigator.pop(context);
                   // The web app can't sign in to Riot: it shows the profile's synced data.
-                  if (riot && !signedIn && !kIsWeb) {
+                  if (!signedIn && !kIsWeb) {
                     riotSignIn(context, newAccount: true);
                   } else {
                     await activateProfile(s, id);
@@ -296,9 +276,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                 child: SizedBox(
                   height: 58,
                   child: Stack(children: [
-                    if (vw != null && vw.banner.isNotEmpty)
-                      Positioned.fill(child: Opacity(opacity: 0.4, child: webImage(vw.banner, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())))
-                    else if (card != null && card.known && card.hero.isNotEmpty)
+                    if (card != null && card.known && card.hero.isNotEmpty)
                       Positioned.fill(child: Opacity(opacity: 0.35, child: webImage(card.hero, fit: BoxFit.cover))),
                     Positioned.fill(
                       child: DecoratedBox(
@@ -311,11 +289,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                         SizedBox(
                           width: 44,
                           height: 44,
-                          child: !riot
-                              ? (vw != null && vw.thumb.isNotEmpty
-                                  ? CutClip(cut: 6, child: PicArt(pfp: myPicture(s), fallback: Image.asset('assets/branding/valowish-mark-256.png')))
-                                  : Padding(padding: const EdgeInsets.all(6), child: Image.asset('assets/branding/valowish-mark-256.png', filterQuality: FilterQuality.medium)))
-                              : card != null && card.known && card.small.isNotEmpty
+                          child: card != null && card.known && card.small.isNotEmpty
                                   ? CutClip(cut: 6, child: webImage(card.small, fit: BoxFit.cover))
                                   : Center(child: VIcon(VGlyph.riot, size: 22, color: VColors.muted)),
                         ),
@@ -331,14 +305,14 @@ Future<void> showProfileSwitcher(BuildContext context) {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              riot ? [if (level > 0) 'LVL $level', if (region.isNotEmpty) region, if (!signedIn && !kIsWeb) 'TAP TO SIGN IN'].join(' · ') : sub,
+                              [if (level > 0) 'LVL $level', if (region.isNotEmpty) region, if (!signedIn && !kIsWeb) 'TAP TO SIGN IN'].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: VText.m(9, color: signedIn ? VColors.muted : VColors.amber),
                             ),
                           ]),
                         ),
-                        if (riot && signedIn) RankPair(puuid: id, size: 22, names: false),
+                        if (signedIn) RankPair(puuid: id, size: 22, names: false),
                         if (active) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.check, color: VColors.red, size: 18)),
                       ]),
                     ),
@@ -352,17 +326,13 @@ Future<void> showProfileSwitcher(BuildContext context) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('SWITCH ACCOUNT', style: VText.d(22, weight: FontWeight.w900)),
+            Text('RIOT ACCOUNTS', style: VText.d(22, weight: FontWeight.w900)),
             const SizedBox(height: 8),
             if (kIsWeb && s.cloud.user != null) const RiotLinkBar(),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
-                // 9.0: only when switched on in Settings, when you're on it, or with no Riot profile.
-                if (showValowishProfile(s)) row('', valowishName(s), 'VALOWISH · YOUR OWN LISTS', riot: false),
-                for (final e in profiles)
-                  row(e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}',
-                      s.riot.accounts.any((a) => a.puuid == e.key) ? 'RIOT · LOCKER FOLLOWS YOUR ACCOUNT' : 'RIOT · NOT SIGNED IN ON THIS DEVICE',
-                      riot: true),
+                for (final e in profiles) row(e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}'),
+                if (profiles.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Muted('No Riot account yet.')),
               ]),
             ),
             const SizedBox(height: 6),
@@ -379,7 +349,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                         Navigator.pop(context);
                         showAccountOrder(context);
                       }),
-                (Icons.copy_all, 'COPY', 'lists', profiles.isEmpty
+                (Icons.copy_all, 'COPY', 'lists', profiles.length < 2
                     ? null
                     : () {
                         Navigator.pop(context);
@@ -482,7 +452,6 @@ const _parts = [
   ('strategy', 'Store rules (strategy presets)'),
   ('notes', 'Notes and tags'),
   ('prices', 'Custom prices'),
-  ('owned', 'Locker (VALOWISH profile only — Riot Lockers are automatic)'),
 ];
 
 /// Copy wishlists, Priority, plans, rules and more from one profile to another.
@@ -500,13 +469,13 @@ class _CopyProfilesScreenState extends State<CopyProfilesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('COPY BETWEEN PROFILES')),
+      appBar: AppBar(title: const Text('COPY BETWEEN ACCOUNTS')),
       body: Live(builder: (context, s) {
         final d = s.data;
-        final options = <(String, String)>[('', 'VALOWISH'), for (final e in orderedRiotProfiles(s)) (e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}')];
-        from ??= d.profileId;
+        final options = <(String, String)>[for (final e in orderedRiotProfiles(s)) (e.key, '${(e.value as Map)['riotId'] ?? 'Riot account'}')];
+        if (options.length < 2) return const Padding(padding: EdgeInsets.all(24), child: Muted('Copying needs two Riot accounts.'));
+        from ??= options.any((o) => o.$1 == d.profileId) ? d.profileId : options.first.$1;
         to ??= options.firstWhere((o) => o.$1 != from, orElse: () => options.first).$1;
-        final toRiot = to!.isNotEmpty;
         Widget pick(String label, String value, ValueChanged<String> on) => InputDecorator(
               decoration: InputDecoration(labelText: label, isDense: true),
               child: DropdownButtonHideUnderline(child: DropdownButton<String>(
@@ -523,7 +492,6 @@ class _CopyProfilesScreenState extends State<CopyProfilesScreen> {
           const SizedBox(height: 16),
           Text('WHAT TO COPY', style: VText.m(11)),
           for (final p in _parts)
-            if (!(p.$1 == 'owned' && toRiot))
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 activeColor: VColors.red,
@@ -548,10 +516,10 @@ class _CopyProfilesScreenState extends State<CopyProfilesScreen> {
                         message: 'The selected lists in $target are replaced by the ones from ${options.firstWhere((o) => o.$1 == from).$2}.')) {
                       return;
                     }
-                    final n = d.copyBetween(from!, to!, parts.where((p) => !(p == 'owned' && toRiot)).toSet(), replace: replace);
+                    final n = d.copyBetween(from!, to!, parts, replace: replace);
                     if (context.mounted) toast(context, replace ? 'Copied to $target' : 'Added $n item${n == 1 ? '' : 's'} to $target');
                   },
-            child: Text(from == to ? 'PICK TWO DIFFERENT PROFILES' : 'COPY'),
+            child: Text(from == to ? 'PICK TWO DIFFERENT ACCOUNTS' : 'COPY'),
           ),
           if (d.isRiotProfile) ...[
             const SizedBox(height: 28),
@@ -592,7 +560,7 @@ class RiotNeeded extends StatelessWidget {
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(onPressed: () => riotSignIn(context, newAccount: true), icon: const Icon(Icons.person_add_alt_1, size: 18), label: const Text('ADD A RIOT ACCOUNT')),
-          if (!none) OutlinedButton(onPressed: () => showProfileSwitcher(context), child: const Text('SWITCH PROFILE')),
+          if (!none) OutlinedButton(onPressed: () => showProfileSwitcher(context), child: const Text('SWITCH ACCOUNT')),
         ]),
       ]),
     );

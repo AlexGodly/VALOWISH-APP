@@ -423,7 +423,7 @@ class TabsOffSwitch extends StatelessWidget {
             TabLayout.version.value++;
           },
           title: const Text('Turn hidden tabs off completely', style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: const Text('Nothing of a hidden tab runs or stays in memory. Hiding Live stops match detection and Instalocker, hiding Social stops chat while the app is open, hiding Store stops the store loading by itself, hiding Minigames stops coins for playing.',
+          subtitle: const Text('Nothing of a hidden tab runs or stays in memory. Hiding Live stops match detection and Instalocker, hiding Riot stops chat while the app is open, hiding Store stops the store loading by itself, hiding Minigames stops coins for playing.',
               style: TextStyle(fontSize: 11, color: VColors.muted)),
         ),
       );

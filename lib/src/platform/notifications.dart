@@ -139,7 +139,7 @@ class AppNotifications extends ChangeNotifier {
     if (!supported) return;
     await init();
     if (!_ready) return;
-    final name = const {'trade': 'Trade offers', 'gift': 'Gifts from players', 'sold': 'Market sales', 'drop': 'Drops from VALOWISH', 'party': 'Party invites', 'code': 'Gift codes'}[kind] ?? 'Minigames';
+    final name = const {'trade': 'Trade offers', 'gift': 'Gifts from players', 'sold': 'Market sales', 'drop': 'Drops from VALOWISH', 'party': 'Party invites', 'code': 'Gift codes', 'friend': 'Friend requests'}[kind] ?? 'Minigames';
     final high = kind == 'party' || kind == 'trade';
     try {
       await _plugin.show(

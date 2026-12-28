@@ -162,7 +162,10 @@ class _SkinLinesPageState extends State<SkinLinesPage> {
 
 /// One skin line: name, owned / total, a progress bar and its skins.
 class SkinLineCard extends StatelessWidget {
-  const SkinLineCard({super.key, required this.line, required this.owned});
+  const SkinLineCard({super.key, required this.line, required this.owned, this.have});
+
+  /// Someone else's skins (yours when null).
+  final Set<String>? have;
   final SkinLine line;
   final int owned;
   @override
@@ -172,7 +175,7 @@ class SkinLineCard extends StatelessWidget {
     final total = line.items.length;
     num left = 0;
     for (final i in line.items) {
-      if (!d.owns(i.id)) left += priceOf(d, i) ?? 0;
+      if (!(have?.contains(i.id) ?? d.owns(i.id))) left += priceOf(d, i) ?? 0;
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -198,7 +201,7 @@ class SkinLineCard extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (c, i) {
                 final it = line.items[i];
-                final own = d.owns(it.id);
+                final own = have?.contains(it.id) ?? d.owns(it.id);
                 final p = priceOf(d, it);
                 return InkWell(
                   onTap: () => openSkin(context, it.id),

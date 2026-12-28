@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
-import 'card_market.dart' show openCollectorFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
 import 'admin_screen.dart' show AdminState, openAdmin;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
@@ -15,6 +14,9 @@ import '../data/perf.dart';
 import '../data/big_store.dart';
 import '../data/multiplayer.dart' show Mp;
 import '../data/notices.dart';
+import '../data/people.dart';
+import '../data/share_profile.dart' show oneLook, shareAll;
+import '../data/vw_friends.dart';
 import 'multiplayer_screen.dart' show PartyPill;
 import 'notices_screen.dart' show openNotices, showNoticeBanner;
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -39,10 +41,14 @@ import 'discover_screen.dart';
 import 'icons.dart';
 import 'live_screen.dart';
 import 'plan_screen.dart';
-import 'profile_screen.dart';
+import 'page_tabs.dart' show CountMark;
+import 'profile_page.dart' show openProfileFromStartLink;
+import 'profile_screen.dart' show AccountScreen;
 import 'profiles.dart';
 import 'settings_screen.dart';
-import 'social_screen.dart';
+import 'riot_screen.dart';
+import 'share_profile_screen.dart' show askProfileQuestions, oldListsLater;
+import 'valowish_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
@@ -63,7 +69,8 @@ import 'unique_colors.dart' show reshuffleColors;
 import 'welcome_screen.dart';
 import 'widgets.dart';
 
-/// Store · Live · Battle Pass · Collection · Plan · Profile, with Settings top right.
+/// Every main tab, with your VALOWISH profile, the Riot account switcher and
+/// Settings at the top.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
   @override
@@ -147,10 +154,39 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     final s = AppScope.of(context);
     Notices.instance.sync(s.data, uid: s.cloud.user?.id ?? '', username: s.cloud.username.toLowerCase(), front: front);
+    _syncMe();
     if (s.cloud.user == null && Mp.instance.inRoom) Mp.instance.leave();
   }
 
-  Listenable? _cloud;
+  Listenable? _cloud, _me;
+  Timer? _ask;
+
+  /// 36.0: your one name, picture and background, and the questions about them.
+  void _syncMe() {
+    if (!mounted) return;
+    final s = AppScope.of(context), d = s.data;
+    final synced = s.cloud.user != null && s.cloud.status == 'synced';
+    if (synced) {
+      if (d.root['look36'] != true) oneLook(d);
+      // The name you had on your account before, once.
+      if (d.root['name36'] != true) {
+        d.root['name36'] = true;
+        if (d.name.isEmpty && nameProblem(s.cloud.displayName) == null) d.setName(s.cloud.displayName);
+        d.save();
+      }
+    }
+    People.instance.me(s.cloud.username, d.name);
+    if ((_ask?.isActive ?? false) || !(synced && !shareAll(d) || (synced || s.cloud.user == null) && d.oldListsWaiting && !oldListsLater)) return;
+    _ask = Timer(const Duration(seconds: 3), () async {
+      if (!mounted) return;
+      // Not on top of another page, a sheet or the welcome.
+      if (ModalRoute.of(context)?.isCurrent ?? true) {
+        await askProfileQuestions(context);
+      } else {
+        _ask = Timer(const Duration(seconds: 6), _syncMe);
+      }
+    });
+  }
 
   /// 9.0: a tapped message or friend notification opens that account's chat.
   Future<void> _tapped() async {
@@ -159,7 +195,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     AppNotifications.tapped.value = null;
     final parts = t.split(':');
     if (parts[0] == 'mini' && parts.length > 1) {
-      if (minigamesOn()) openNotices(context, parts[1]);
+      if (minigamesOn() || parts[1] == 'friend') openNotices(context, parts[1]);
       return;
     }
     if (parts.length < 3 || (parts[0] != 'chat' && parts[0] != 'friend')) return;
@@ -167,8 +203,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final acc = parts[1], friend = parts[2];
     if (acc.isNotEmpty && s.riot.active?.puuid != acc && s.riot.accounts.any((a) => a.puuid == acc)) await activateProfile(s, acc);
     if (!mounted) return;
-    socialTabGo.value = parts[0] == 'chat' ? 'inbox' : 'friends';
-    _go(_tabs.indexWhere((x) => x.$2 == 'Social'));
+    riotTabGo.value = parts[0] == 'chat' ? 'inbox' : 'friends';
+    _go(6);
     if (parts[0] != 'chat') return;
     // Open the conversation once the chat for that account knows the friend.
     final c = RiotChat.instance;
@@ -212,8 +248,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     (VGlyph.collection, 'Collection'),
     (VGlyph.discover, 'Discover'),
     (VGlyph.plan, 'Plan'),
-    (VGlyph.profile, 'Profile'),
-    (VGlyph.social, 'Social'),
+    (VGlyph.riot, 'Riot'),
+    (null, 'VALOWISH'),
   ];
   static final List<_MainTab> _fixed = [
     for (final (i, t) in _tabs.indexed) _MainTab(i, t.$2, _mainIcons[i], glyph: t.$1),
@@ -224,7 +260,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   ];
   /// 34.0: and the main tabs you made.
   static List<_MainTab> get _main => [..._fixed, for (final (i, c) in TabLayout.customs.indexed) _MainTab(_fixed.length + i, c.name, c.iconData, custom: c.page)];
-  static const _mainIcons = [Icons.storefront, Icons.sensors, Icons.military_tech_outlined, Icons.inventory_2_outlined, Icons.explore_outlined, Icons.event_note_outlined, Icons.person_outline, Icons.people_alt_outlined];
+  static const _mainIcons = [Icons.storefront, Icons.sensors, Icons.military_tech_outlined, Icons.inventory_2_outlined, Icons.explore_outlined, Icons.event_note_outlined, Icons.sports_esports_outlined, Icons.person_outline];
 
   /// Your dock (or sidebar), in your order.
   List<_MainTab> _dock(BuildContext context) =>
@@ -301,8 +337,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       3 => const CollectionScreen(),
       4 => const DiscoverScreen(),
       5 => const PlanScreen(),
-      6 => ProfileScreen(visible: index == 6),
-      7 => SocialScreen(visible: index == 7),
+      6 => RiotScreen(visible: index == 6),
+      7 => const ValowishScreen(),
       8 => minigamesOn() ? const MinigamesScreen(embedded: true) : const SizedBox.shrink(),
       _ => i < _fixed.length ? ToolPage(_fixed[i].tool!) : CustomTabPage(_main[i].custom!, key: ValueKey(_main[i].custom)),
     };
@@ -344,6 +380,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _usage?.cancel();
     _warm?.cancel();
     _cloud?.removeListener(_syncNotices);
+    _me?.removeListener(_syncMe);
+    _ask?.cancel();
     TabLayout.version.removeListener(_layoutChanged);
     WidgetsBinding.instance.removeObserver(this);
     StorePrefs.instance.removeListener(_syncWatch);
@@ -410,6 +448,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _cloud = AppScope.of(context).cloud..addListener(_syncNotices);
+      _me = AppScope.of(context).data..addListener(_syncMe);
       _syncNotices(front: true);
     });
     AppNotifications.tapped.addListener(_tapped);
@@ -425,25 +464,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       openCupFromStartLink(context);
       openPlaybookStartLink(context);
       openTasteFromStartLink(context);
-      openCollectorFromStartLink(context);
+      openProfileFromStartLink(context);
       openShareFromStartLink(context);
     });
     SharedPreferences.getInstance().then((p) {
       final until = p.getInt('valowish_account_note_until') ?? 0;
       if (mounted && until > DateTime.now().millisecondsSinceEpoch) setState(() => accountNoteHidden = true);
     });
-    // 9.0, once: players who were on the VALOWISH profile move to their first Riot
-    // account, since the VALOWISH profile now lives in Settings.
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final p = await SharedPreferences.getInstance();
-      if (!mounted || p.getBool('profile_moved_v9') == true) return;
-      final s = AppScope.of(context);
-      if (s.riot.accounts.isEmpty) return;
-      await p.setBool('profile_moved_v9', true);
-      if (s.data.profileId.isEmpty && !StorePrefs.instance.on('profile.showValowish')) await activateProfile(s, s.riot.accounts.first.puuid);
-    });
     // New players: create an account, log in or continue without one (once).
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A profile link opens the profile, without the welcome in front of it.
+      final q = Uri.base.queryParameters;
+      if (kIsWeb && (q['gamer'] ?? q['collector'] ?? q['share']) != null) return;
       if (mounted && shouldWelcome(AppScope.of(context))) showWelcome(context);
     });
     CrashLog.instance.setScreen(_main[index].name);
@@ -491,9 +523,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               },
             );
           }),
-          if (!wide) const SizedBox(width: 10),
+          if (!wide) const SizedBox(width: 9),
+          // 36.0: you, then the Riot account that is open.
+          ValowishChip(name: wide),
+          const SizedBox(width: 8),
           // The switcher takes the room that's left and shrinks long names.
-          const Expanded(child: Align(alignment: Alignment.centerRight, child: ProfileChip())),
+          Expanded(child: Align(alignment: wide ? Alignment.centerLeft : Alignment.centerRight, child: const ProfileChip())),
           const SizedBox(width: 6),
           // Wide screens: the wallet sits in the top bar. Phones: its own row below.
           if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
@@ -732,11 +767,13 @@ class _DockItem extends StatelessWidget {
                 color: active ? VColors.red : Colors.transparent,
                 shadows: active ? [BoxShadow(color: VColors.red.withValues(alpha: 0.45), blurRadius: 16)] : const [],
               ),
-              child: Center(
-                child: tab.glyph != null
+              child: _Counted(tab.page, active: active, child: Center(
+                child: tab.page == kValowishPage
+                    ? Image.asset('assets/branding/valowish-mark-256.png', width: math.min(24, room * 0.52), height: math.min(24, room * 0.52), color: active ? Colors.white : VColors.muted, colorBlendMode: BlendMode.srcIn, filterQuality: FilterQuality.medium)
+                    : tab.glyph != null
                     ? VIcon(tab.glyph!, size: math.min(24, room * 0.52), active: active, color: active ? Colors.white : VColors.muted)
                     : Icon(tab.icon, size: math.min(24, room * 0.52), color: active ? Colors.white : VColors.muted),
-              ),
+              )),
             ),
             if (names)
               Padding(
@@ -747,6 +784,26 @@ class _DockItem extends StatelessWidget {
         ),
       ),
     ));
+  }
+}
+
+/// What's new on the Riot tab (chats, requests) and the VALOWISH tab
+/// (notifications), on their icons.
+class _Counted extends StatelessWidget {
+  const _Counted(this.page, {required this.active, required this.child});
+  final int page;
+  final bool active;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (page != 6 && page != kValowishPage) return child;
+    return ListenableBuilder(
+      listenable: page == 6 ? RiotChat.instance : Listenable.merge([Notices.instance, VwFriends.instance]),
+      builder: (context, _) {
+        final n = page == 6 ? riotWaiting() : Notices.instance.unread();
+        return Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [child, if (n > 0) Positioned(right: -3, top: -4, child: CountMark(n, onRed: active))]);
+      },
+    );
   }
 }
 

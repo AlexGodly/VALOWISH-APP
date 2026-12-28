@@ -64,11 +64,96 @@ const kShareGroups = [
 
 final kShareSections = [for (final g in kShareGroups) ...g.$2];
 
-/// Everything starts shown except your wallet and purchases.
+/// 36.0: what the Cards tab of your profile shows.
+const kCardSections = [
+  ('colCards', 'Card collection', 'Your cards, the newest ones and what they are worth'),
+  ('colMarket', 'Cards you sell', 'Your listings on the market'),
+  ('colCoins', 'WishCoins', 'Your balance and what you earned'),
+  ('colStats', 'Card stats', 'Packs, streaks, games, trades and gifts'),
+];
+
+/// Links made before 36.0 kept the wallet and purchases out unless switched on.
 final kShareDefaults = {for (final x in kShareSections) x.$1: x.$1 != 'wallet' && x.$1 != 'purchases'};
 
-/// Old links showed loadouts as one switch: current loadout follows it.
-bool shareSection(Map sec, String k) => sec[k] ?? (k == 'gear' ? sec['loadouts'] ?? true : kShareDefaults[k] ?? false) == true;
+/// Whether you have seen the 36.0 notice: from then on everything is shown
+/// unless you hide it.
+bool shareAll(AppData d) => shareOf(d)['all'] == true;
+
+/// Whether a part is shown, for every account or for one of them.
+bool shareSection(AppData d, String k, {String? account}) {
+  final sh = shareOf(d), sec = asMap(sh['sections']);
+  if (account != null && asMap(asMap(sh['accSections'])[account])[k] == false) return false;
+  if (sec[k] is bool) return sec[k] as bool;
+  if (sh['all'] == true) return true;
+  return k == 'gear' ? sec['loadouts'] != false : kShareDefaults[k] ?? true;
+}
+
+/// Shows or hides a part, for every account or for one.
+void setSection(AppScope s, String k, bool on, {String? account}) {
+  final sh = Map<String, dynamic>.from(shareOf(s.data));
+  if (account == null) {
+    sh['sections'] = {...asMap(sh['sections']), k: on};
+  } else {
+    final all = {...asMap(sh['accSections'])};
+    final one = {...asMap(all[account])};
+    on ? one.remove(k) : one[k] = false;
+    one.isEmpty ? all.remove(account) : all[account] = one;
+    sh['accSections'] = all;
+  }
+  s.data.root['share'] = sh;
+  s.data.save();
+}
+
+void showAllSections(AppData d) {
+  final sh = Map<String, dynamic>.from(shareOf(d))
+    ..remove('accSections')
+    ..['sections'] = <String, dynamic>{};
+  d.root['share'] = sh;
+  d.save();
+}
+
+/// The answer to the 36.0 notice. [on] null keeps a profile you turned off
+/// yourself turned off. What you hid before stays hidden.
+void acceptProfile(AppData d, {bool? on}) {
+  final sh = Map<String, dynamic>.from(shareOf(d));
+  final off = sh['on'] == false;
+  final fresh = !sh.containsKey('on');
+  sh['all'] = true;
+  sh['on'] = on ?? !off;
+  if ('${sh['id'] ?? ''}'.isEmpty) sh['id'] = _newId();
+  // Someone who handed out a random link stays out of search.
+  if (fresh || off) sh['byName'] = sh['byName'] != false;
+  d.root['share'] = sh;
+  d.save();
+}
+
+/// 36.0, once: one picture and one background. The VALOWISH ones first, the
+/// collector ones where those are empty.
+void oneLook(AppData d) {
+  final r = d.root;
+  if (r['look36'] == true) return;
+  final follow = r['vwFollow'] == true;
+  String v(String k) => '${r[k] ?? ''}';
+  final pic = follow && v('collectorPfp').isNotEmpty ? v('collectorPfp') : v('pfp').isNotEmpty ? v('pfp') : v('collectorPfp');
+  final bg = follow && v('collectorBg').isNotEmpty ? v('collectorBg') : v('vwBg').isNotEmpty ? v('vwBg') : v('collectorBg');
+  setLook(d, pfp: pic, bg: bg);
+  r.remove('vwFollow');
+  r['look36'] = true;
+  d.save();
+}
+
+/// Kept under the old names too, for a device that still has an older version.
+void setLook(AppData d, {String? pfp, String? bg}) {
+  void put(String k, String v) => v.isEmpty ? d.root.remove(k) : d.root[k] = v;
+  if (pfp != null) {
+    put('pfp', pfp);
+    put('collectorPfp', pfp);
+  }
+  if (bg != null) {
+    put('vwBg', bg);
+    put('collectorBg', bg);
+  }
+}
 
 String shareUrl(String id) => 'https://alexgodly.github.io/VALOWISH/gamer/$id';
 
@@ -92,8 +177,6 @@ void setRiotShare(AppScope s, String puuid, {bool? on, String? show, bool newLin
   if ('${x['id'] ?? ''}'.isEmpty || newLink) x['id'] = _newId();
   all[puuid] = x;
   sh['perRiot'] = all;
-  // The page uses the same "What to show" switches as your profile link.
-  sh['sections'] = {...kShareDefaults, ...asMap(sh['sections'])};
   d.root['share'] = sh;
   d.save();
 }
@@ -121,14 +204,11 @@ String _newId() {
 }
 
 /// Turn sharing on/off and pick sections; rebuilds what the link shows.
-void setShare(AppScope s, {bool? on, String? section, bool? sectionOn, bool newLink = false, String? account, bool? accountOn, bool? byName, List<String>? order, bool? findable}) {
+void setShare(AppScope s, {bool? on, bool newLink = false, String? account, bool? accountOn, bool? byName, List<String>? order, bool? findable}) {
   final d = s.data;
   final sh = Map<String, dynamic>.from(shareOf(d));
   if (on != null) sh['on'] = on;
   if ((sh['id'] ?? '').toString().isEmpty || newLink) sh['id'] = _newId();
-  final sec = {...kShareDefaults, ...asMap(sh['sections'])};
-  if (section != null && sectionOn != null) sec[section] = sectionOn;
-  sh['sections'] = sec;
   if (account != null && accountOn != null) sh['accounts'] = {...asMap(sh['accounts']), account: accountOn};
   if (byName != null) sh['byName'] = byName;
   if (order != null) sh['order'] = order;

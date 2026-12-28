@@ -367,7 +367,7 @@ class _BadgesViewState extends State<BadgesView> {
         return ListenableBuilder(
           listenable: BadgeDefs.instance,
           builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-            const ScreenTitle('Badges', eyebrow: 'yours, across all your Riot profiles'),
+            const ScreenTitle('Badges', eyebrow: 'yours, next to your name'),
             if (s.cloud.user == null)
               const Panel(child: Muted('Log in to your VALOWISH account to get badges.'))
             else if (m == null)

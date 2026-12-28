@@ -9,14 +9,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/notices.dart';
+import '../data/people.dart' show nameOf;
 import '../data/perf.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
+import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
 import 'admin_screen.dart' show applyReward, redeemCode, rewardNotice, showReward;
 import 'card_deck.dart' show DeckPill, DeckTitle;
 import 'card_market.dart' show TradesPanel;
 import 'card_shop.dart' show CoinAmount, CollectCard, openCardViewer, pagePad;
+import 'friends_list.dart' show FriendRow;
 import 'multiplayer_screen.dart' show answerInvite;
 import 'pack_rip.dart' show sfxPlay;
 import 'person.dart';
@@ -32,6 +35,7 @@ import 'widgets.dart';
       'code' => (Icons.redeem, VColors.violet),
       'drop' => (Icons.campaign_outlined, VColors.red),
       'party' => (Icons.groups, const VColor(0xFF4FB8E8)),
+      'friend' => (Icons.person_add_alt_1, const VColor(0xFFFF8A4C)),
       _ => (Icons.notifications_none, VColors.muted),
     };
 
@@ -86,8 +90,11 @@ class NoticeBell extends StatelessWidget {
 }
 
 class NoticesScreen extends StatefulWidget {
-  const NoticesScreen({super.key, this.tab = 'all'});
+  const NoticesScreen({super.key, this.tab = 'all', this.embedded = false});
   final String tab;
+
+  /// Inside the VALOWISH tab, without its own top bar.
+  final bool embedded;
   @override
   State<NoticesScreen> createState() => _NoticesScreenState();
 }
@@ -101,6 +108,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
 
   static const _tabs = [
     ('all', 'All', Icons.all_inbox_outlined),
+    ('friend', 'Friends', Icons.person_add_alt_1),
     ('trade', 'Trades', Icons.swap_horiz),
     ('gift', 'Gifts', Icons.card_giftcard),
     ('drop', 'Drops', Icons.campaign_outlined),
@@ -135,6 +143,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
       for (final d in n.drops) {
         if (n.dropNew(d)) fresh.add('d${d['id']}');
       }
+      for (final f in VwFriends.instance.incoming) {
+        if (n.friendNew(f)) fresh.add('f${f['username']}');
+      }
       n.markRead(tab == 'all' ? null : tab == 'msg' ? 'drop' : tab);
     });
   }
@@ -144,7 +155,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
         final n = Notices.instance;
         final wide = MediaQuery.sizeOf(context).width >= 900;
         return ListenableBuilder(
-          listenable: Listenable.merge([n, TcgBook.instance]),
+          listenable: Listenable.merge([n, TcgBook.instance, VwFriends.instance]),
           builder: (context, _) {
             Widget chip((String, String, IconData) t) {
               final c = t.$1 == 'all' ? VColors.text : t.$1 == 'msg' ? VColors.violet : noticeLook(t.$1).$2;
@@ -155,27 +166,30 @@ class _NoticesScreenState extends State<NoticesScreen> {
                   }));
             }
 
+            final tools = [
+              IconButton(tooltip: 'Notification settings', onPressed: () => showNoticeSettings(context), icon: const Icon(Icons.tune)),
+              PopupMenuButton<String>(
+                onSelected: (v) async {
+                  if (v == 'read') n.markRead();
+                  if (v == 'clear' && await confirm(context, title: 'CLEAR THE HISTORY?', message: 'Removes ${tab == 'all' ? 'every notification' : 'this tab\'s notifications'}. What you received stays yours, and offers and requests waiting for you stay too.', ok: 'CLEAR')) n.clear(tab == 'all' ? null : tab);
+                },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'read', child: Text('Mark all as read')), PopupMenuItem(value: 'clear', child: Text('Clear the history'))],
+              ),
+            ];
             return Scaffold(
-              appBar: AppBar(title: const Text('NOTIFICATIONS'), actions: [
-                IconButton(tooltip: 'Notification settings', onPressed: () => showNoticeSettings(context), icon: const Icon(Icons.tune)),
-                PopupMenuButton<String>(
-                  onSelected: (v) async {
-                    if (v == 'read') n.markRead();
-                    if (v == 'clear' && await confirm(context, title: 'CLEAR THE HISTORY?', message: 'Removes ${tab == 'all' ? 'every notification' : 'this tab\'s notifications'}. What you received stays yours, and offers waiting for you stay too.', ok: 'CLEAR')) n.clear(tab == 'all' ? null : tab);
-                  },
-                  itemBuilder: (_) => const [PopupMenuItem(value: 'read', child: Text('Mark all as read')), PopupMenuItem(value: 'clear', child: Text('Clear the history'))],
-                ),
-              ]),
+              backgroundColor: widget.embedded ? Colors.transparent : null,
+              appBar: widget.embedded ? null : AppBar(title: const Text('NOTIFICATIONS'), actions: tools),
               body: RefreshIndicator(
                 onRefresh: () => n.refresh(force: true),
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: pagePad(context, top: 4, bottom: 60).copyWith(left: wide ? (MediaQuery.sizeOf(context).width - 860) / 2 : 16, right: wide ? (MediaQuery.sizeOf(context).width - 860) / 2 : 16),
+                  padding: pagePad(context, top: widget.embedded ? 10 : 4, bottom: widget.embedded ? 180 : 60).copyWith(left: wide ? (MediaQuery.sizeOf(context).width - 860) / 2 : 16, right: wide ? (MediaQuery.sizeOf(context).width - 860) / 2 : 16),
                   children: [
-                    SizedBox(height: 44, child: ListView(scrollDirection: Axis.horizontal, children: [for (final t in _tabs) Padding(padding: const EdgeInsets.only(right: 7), child: Center(child: chip(t)))])),
+                    if (widget.embedded) Row(children: [Expanded(child: Text('Notifications', style: VText.d(28, weight: FontWeight.w900))), ...tools]),
+                    SizedBox(height: 44, child: ListView(scrollDirection: Axis.horizontal, children: [for (final t in _tabs) if (minigamesOn() || t.$1 == 'all' || t.$1 == 'friend') Padding(padding: const EdgeInsets.only(right: 7), child: Center(child: chip(t)))])),
                     const SizedBox(height: 14),
                     if (s.cloud.user == null)
-                      const _Empty(Icons.lock_outline, 'Log in to receive', 'Gifts, trades and drops are sent to your VALOWISH account.')
+                      const _Empty(Icons.lock_outline, 'Log in to receive', 'Friend requests, gifts, trades and drops are sent to your VALOWISH account.')
                     else
                       ..._body(context, s, n),
                   ],
@@ -216,6 +230,33 @@ class _NoticesScreenState extends State<NoticesScreen> {
             _look();
           })));
     }
+    if (tab == 'friend' || tab == 'all') {
+      // 36.0: who wants to be friends, answered right here.
+      final f = VwFriends.instance;
+      final inc = tab == 'all' ? f.incoming.take(3).toList() : f.incoming;
+      if (inc.isNotEmpty) {
+        out.add(DeckTitle('FRIEND REQUESTS', icon: Icons.person_add_alt_1, color: noticeLook('friend').$2, sub: '${f.incoming.length} waiting for your answer'));
+        out.addAll([for (final x in inc) FriendRow(x, 'incoming', key: ValueKey('in${x['username']}'))]);
+        if (f.incoming.length > inc.length) {
+          out.add(TextButton(
+              onPressed: () => setState(() {
+                    tab = 'friend';
+                    _look();
+                  }),
+              child: Text('SEE ALL ${f.incoming.length} REQUESTS')));
+        }
+        out.add(const SizedBox(height: 10));
+      }
+      if (tab == 'friend') {
+        if (f.sent.isNotEmpty) {
+          out.add(DeckTitle('SENT', icon: Icons.schedule, color: VColors.muted, sub: '${f.sent.length} waiting for their answer'));
+          out.addAll([for (final x in f.sent) FriendRow(x, 'sent', key: ValueKey('out${x['username']}'))]);
+          out.add(const SizedBox(height: 10));
+        }
+        if (rows.isNotEmpty) out.add(const DeckTitle('ACCEPTED', icon: Icons.check, color: VColors.green));
+        if (rows.isEmpty && f.incoming.isEmpty && f.sent.isEmpty) out.add(const _Empty(Icons.person_add_alt_1, 'No friend requests', 'When someone adds you, you can accept or deny it here. Requests you sent wait here too.'));
+      }
+    }
     if (tab == 'code') {
       out.add(Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -236,7 +277,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
       }
       out.add(Padding(padding: const EdgeInsets.only(bottom: 9), child: w));
     }
-    if (rows.isEmpty && tab != 'trade') {
+    if (rows.isEmpty && tab != 'trade' && tab != 'friend' && (tab != 'all' || VwFriends.instance.incoming.isEmpty)) {
       out.add(!n.loaded && tab != 'code'
           ? const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
           : switch (tab) {
@@ -246,7 +287,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
               'code' => const _Empty(Icons.redeem, 'No codes redeemed yet', 'Every code you redeem from now on is kept here with its prizes.'),
               'msg' => const _Empty(Icons.chat_bubble_outline, 'No messages yet', 'Messages that come with gifts, codes and drops.'),
               'party' => const _Empty(Icons.groups, 'No invites yet', 'Friends can invite you to their party in Multiplayer.'),
-              _ => const _Empty(Icons.notifications_none, 'Nothing here yet', 'Gifts, trades, sales, codes, drops and invites all arrive here.'),
+              _ => const _Empty(Icons.notifications_none, 'Nothing here yet', 'Friend requests, gifts, trades, sales, codes, drops and invites all arrive here.'),
             });
     }
     return out;
@@ -543,6 +584,15 @@ void _closeBanner() {
   _banner = null;
 }
 
+Future<void> _friend(String u, bool yes) async {
+  try {
+    await VwFriends.instance.answer(u, yes);
+    if (yes) showAppToast('You and ${nameOf(u)} are friends now');
+  } catch (_) {
+    showAppToast('That didn\'t go through. Try again in Notifications.');
+  }
+}
+
 /// Slides in at the top wherever you are in the app.
 void showNoticeBanner(Notice n) {
   final overlay = appNavigatorKey.currentState?.overlay;
@@ -552,7 +602,7 @@ void showNoticeBanner(Notice n) {
   final entry = OverlayEntry(builder: (_) => _Banner(n));
   _banner = entry;
   overlay.insert(entry);
-  _bannerOff = Timer(Duration(seconds: n.kind == 'party' ? 25 : 6), _closeBanner);
+  _bannerOff = Timer(Duration(seconds: n.kind == 'party' ? 25 : n.kind == 'friend' ? 12 : 6), _closeBanner);
 }
 
 class _Banner extends StatelessWidget {
@@ -563,6 +613,7 @@ class _Banner extends StatelessWidget {
     final (icon, c) = noticeLook(n.kind);
     final (title, body) = Notices.words(n);
     final party = n.kind == 'party' && n.m['code'] != null;
+    final asks = n.kind == 'friend' && VwFriends.instance.isIncoming(n.from);
     BuildContext nav() => appNavigatorKey.currentContext ?? context;
     return Positioned(
       left: 0,
@@ -608,7 +659,7 @@ class _Banner extends StatelessWidget {
                             ),
                             IconButton(tooltip: 'Close', visualDensity: VisualDensity.compact, onPressed: _closeBanner, icon: const Icon(Icons.close, size: 18, color: VColors.muted)),
                           ]),
-                          if (party)
+                          if (party || asks)
                             Padding(
                               padding: const EdgeInsets.only(top: 10),
                               child: Row(children: [
@@ -617,9 +668,9 @@ class _Banner extends StatelessWidget {
                                     style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black),
                                     onPressed: () {
                                       _closeBanner();
-                                      answerInvite(nav(), n, true);
+                                      asks ? _friend(n.from, true) : answerInvite(nav(), n, true);
                                     },
-                                    icon: const Icon(Icons.login, size: 18),
+                                    icon: Icon(asks ? Icons.check : Icons.login, size: 18),
                                     label: const Text('ACCEPT'),
                                   ),
                                 ),
@@ -628,7 +679,7 @@ class _Banner extends StatelessWidget {
                                   child: OutlinedButton(
                                     onPressed: () {
                                       _closeBanner();
-                                      answerInvite(nav(), n, false);
+                                      asks ? _friend(n.from, false) : answerInvite(nav(), n, false);
                                     },
                                     child: const Text('DENY'),
                                   ),
@@ -682,7 +733,7 @@ class NoticeSettings extends StatelessWidget {
                 subtitle: Text(sub, style: const TextStyle(fontSize: 11, color: VColors.muted)),
               );
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            row('notice.on', Icons.notifications_active_outlined, VColors.red, 'Minigames notifications', 'Off: everything still arrives and is kept in Notifications, without banners or numbers.'),
+            row('notice.on', Icons.notifications_active_outlined, VColors.red, 'VALOWISH notifications', 'Off: everything still arrives and is kept in Notifications, without banners or numbers.'),
             row('notice.system', Icons.phonelink_ring_outlined, VColors.gold, 'Also when VALOWISH isn\'t in front', 'A notification on this device. On Android it also works while VALOWISH is closed, as long as its background service is on.', enabled: on),
             const Divider(height: 18),
             for (final k in kNoticeKinds) row('notice.${k.$1}', noticeLook(k.$1).$1, noticeLook(k.$1).$2, k.$2, k.$3, enabled: on),

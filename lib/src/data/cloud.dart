@@ -305,6 +305,8 @@ class CloudSync extends ChangeNotifier {
   }
 
   static ({int removed, int total}) _loss(Map<String, dynamic> remote, Map<String, dynamic> desired) {
+    // 36.0: you said the lists without a Riot account can go.
+    if (desired['listsGone'] != null && desired['listsGone'] != remote['listsGone']) return (removed: 0, total: 0);
     var removed = 0, total = 0;
     for (final k in ['wishlist', 'owned', 'priority', 'favorites']) {
       final keep = asIds(desired[k]).toSet(), r = asIds(remote[k]);

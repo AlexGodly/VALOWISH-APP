@@ -20,27 +20,33 @@ List<(String, String, String, String)> peekWords(Map r, {Set<String> seen = cons
     if (!seen.contains(id) && !off.contains(kind)) out.add((kind, id, title, body));
   }
 
+  // 36.0: by name, or the username when there is none.
+  String who(Map x) => '${x['name'] ?? ''}'.isNotEmpty ? '${x['name']}' : '${x['from'] ?? ''}';
+
   for (final x in asList(r['inbox'])) {
     if (x is! Map) continue;
-    final t = '${x['t'] ?? ''}', note = '${x['note'] ?? ''}', from = '${x['from'] ?? ''}';
+    final t = '${x['t'] ?? ''}', note = '${x['note'] ?? ''}', from = who(x);
     final coins = (x['coins'] as num?)?.toInt() ?? 0;
     final id = 'i${x['id']}';
     if (t == 'party') {
       // An invite is only worth a sound for ten minutes.
       final at = DateTime.tryParse('${x['at'] ?? ''}');
-      if (at != null && DateTime.now().difference(at).inMinutes < 10) add('party', id, '@$from invites you to play', '${x['title'] ?? ''}');
+      if (at != null && DateTime.now().difference(at).inMinutes < 10) add('party', id, '$from invites you to play', '${x['title'] ?? ''}');
     } else if (t == 'party_no') {
       continue;
     } else if (note.startsWith('Sold')) {
-      add('sold', id, from.isEmpty ? 'Your card was sold' : '@$from bought your card', 'You got $coins WishCoins');
+      add('sold', id, from.isEmpty ? 'Your card was sold' : '$from bought your card', 'You got $coins WishCoins');
     } else if (note.startsWith('Gift from')) {
-      add('gift', id, from.isEmpty ? 'You got a gift' : 'A gift from @$from', coins > 0 ? '$coins WishCoins' : 'Open VALOWISH to see it');
+      add('gift', id, from.isEmpty ? 'You got a gift' : 'A gift from $from', coins > 0 ? '$coins WishCoins' : 'Open VALOWISH to see it');
     } else {
-      add('trade', id, note.contains('accepted') ? 'Your trade was accepted' : 'An answer to your trade', from.isEmpty ? '' : '@$from');
+      add('trade', id, note.contains('accepted') ? 'Your trade was accepted' : 'An answer to your trade', from.isEmpty ? '' : '$from');
     }
   }
   for (final x in asList(r['trades'])) {
-    if (x is Map) add('trade', 't${x['id']}', '@${x['from']} offers you a trade', 'Open VALOWISH to answer');
+    if (x is Map) add('trade', 't${x['id']}', '${who(x)} offers you a trade', 'Open VALOWISH to answer');
+  }
+  for (final x in asList(r['friends'])) {
+    if (x is Map) add('friend', 'f${x['from']}', '${who(x)} wants to be friends', 'Open VALOWISH to answer');
   }
   for (final x in asList(r['casts'])) {
     if (x is Map) add('drop', 'c${x['id']}', '${x['title']}', '${x['body'] ?? ''}');

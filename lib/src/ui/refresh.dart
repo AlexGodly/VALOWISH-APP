@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/account_cards.dart';
 import '../data/ratings.dart';
 import '../data/shop_history.dart';
+import 'profile_page.dart' show profileReload;
 import 'profiles.dart';
 import 'widgets.dart';
 
@@ -31,5 +32,6 @@ Future<void> refreshEverything(BuildContext context, {int page = 0}) async {
     ]);
   }
   await Future.wait(jobs).timeout(const Duration(seconds: 25), onTimeout: () => const []);
+  profileReload.value++;
   showAppToast(a == null ? 'Refreshed' : 'Refreshed from Riot and the cloud');
 }

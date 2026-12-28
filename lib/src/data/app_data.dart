@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'big_store.dart';
+import 'people.dart' show cleanName, kNameLength;
 import '../engine/engine.dart' as eng;
 import '../engine/engine.dart' show FirstOrNone;
 import 'json_util.dart';
@@ -154,8 +155,69 @@ class AppData extends ChangeNotifier {
     onLocalChange?.call();
   }
 
+  /// 36.0: lists belong to Riot accounts. '' (your own lists) is only for
+  /// someone without one.
+  String _pick(String id) {
+    final rp = riotProfiles;
+    if (id.isNotEmpty && rp.containsKey(id)) return id;
+    if (rp.isEmpty) return '';
+    for (final x in asList(root['riotOrder'])) {
+      if (rp.containsKey('$x')) return '$x';
+    }
+    return rp.keys.first;
+  }
+
+  /// Keeps a choice about the old lists: deleted ones that an older device
+  /// brings back go again, until there's no Riot account anymore.
+  void _settle() {
+    profileId = _pick(profileId);
+    if (root['listsGone'] == null) return;
+    if (riotProfiles.isEmpty) {
+      root.remove('listsGone');
+    } else if (ownLists.isNotEmpty) {
+      _blankOwn();
+    }
+  }
+
+  static const kOwnLists = {
+    'wishlist': 'wishlist item', 'owned': 'Locker item', 'priority': 'priority', 'favorites': 'favorite', 'loadouts': 'loadout', 'gearPresets': 'gear preset',
+    'buyingPlans': 'buying plan', 'goals': 'saving goal', 'bundleReserve': 'bundle reserve', 'tierLists': 'tier list', 'customLists': 'list', 'skinCups': 'World Cup', 'storeDraws': 'store draw', 'purchases': 'purchase',
+  };
+
+  /// What your lists without a Riot account hold: kind and how many.
+  Map<String, int> get ownLists => {for (final k in kOwnLists.keys) if (root[k] is List && (root[k] as List).isNotEmpty) k: (root[k] as List).length};
+
+  /// Lists that no account uses: you linked a Riot account after making them.
+  bool get oldListsWaiting => riotProfiles.isNotEmpty && ownLists.isNotEmpty;
+
+  void _blankOwn() {
+    final b = blankData();
+    for (final k in [...kOwnLists.keys, 'prices', 'tiers', 'notes', 'tags', 'acquired', 'priorityViews', 'history', 'strategy', 'gearSnapshot']) {
+      if (b.containsKey(k)) {
+        root[k] = b[k];
+      } else {
+        root.remove(k);
+      }
+    }
+  }
+
+  /// Deletes them everywhere: this device, your account and, when they sync
+  /// next, your other devices.
+  void deleteOwnLists() {
+    _blankOwn();
+    root['listsGone'] = DateTime.now().toUtc().toIso8601String();
+    save();
+  }
+
+  /// Moves them into a Riot account (what it already has stays).
+  void moveOwnLists(String puuid) {
+    if (!riotProfiles.containsKey(puuid)) return;
+    copyBetween('', puuid, {'wishlist', 'priority', 'favorites', 'owned', 'tierLists', 'buyingPlans', 'loadouts', 'customLists', 'skinCups', 'storeDraws', 'goals', 'bundleReserve', 'notes', 'prices', 'gearPresets', 'purchases'});
+    deleteOwnLists();
+  }
+
   void switchProfile(String id) {
-    profileId = id.isEmpty || riotProfiles.containsKey(id) ? id : '';
+    profileId = _pick(id);
     _undo.clear();
     _redo.clear();
     _lastSnap = _snap();
@@ -171,7 +233,7 @@ class AppData extends ChangeNotifier {
     } else {
       root['riotProfiles'] = rp;
     }
-    if (profileId == puuid) switchProfile('');
+    if (profileId == puuid || rp.isEmpty) switchProfile('');
     save();
   }
 
@@ -290,6 +352,10 @@ class AppData extends ChangeNotifier {
           byId('skinCups');
         case 'storeDraws':
           byId('storeDraws');
+        case 'gearPresets':
+          byId('gearPresets');
+        case 'purchases':
+          byId('purchases');
         case 'goals':
           byId('goals');
         case 'bundleReserve':
@@ -357,7 +423,7 @@ class AppData extends ChangeNotifier {
       }
     }
     profileId = _prefs!.getString(profileKey) ?? '';
-    if (!riotProfiles.containsKey(profileId)) profileId = '';
+    _settle();
     lastLocalEdit = _prefs!.getString(editClockKey) ?? '';
     _lastSnap = _snap();
     notifyListeners();
@@ -372,7 +438,7 @@ class AppData extends ChangeNotifier {
   /// Replace everything (cloud restore / merge). Does not count as a local edit.
   void replace(Map<String, dynamic> next) {
     root = ensureShape(next);
-    if (!riotProfiles.containsKey(profileId)) profileId = '';
+    _settle();
     _lastSnap = _snap();
     _persist();
     notifyListeners();
@@ -473,7 +539,8 @@ class AppData extends ChangeNotifier {
   List<String> get priority => ids('priority');
   List<String> get favorites => ids('favorites');
   num get vp => (db['vp'] as num?) ?? 0;
-  String get name => (db['name'] as String?) ?? '';
+  /// 36.0: one name for you, whichever Riot account is open.
+  String get name => '${root['name'] ?? ''}'.trim();
   Map<String, dynamic> get prices => asMap(db['prices']);
   Map<String, dynamic> get rarityPrices => asMap(db['rarityPrices']);
   Map<String, String> get tiers => {for (final e in asMap(db['tiers']).entries) if (e.value is String) e.key: e.value as String};
@@ -582,7 +649,8 @@ class AppData extends ChangeNotifier {
   }
 
   void setName(String v) {
-    db['name'] = v.trim().length > 40 ? v.trim().substring(0, 40) : v.trim();
+    final n = cleanName(v);
+    root['name'] = n.length > kNameLength ? n.substring(0, kNameLength).trim() : n;
     save();
   }
 

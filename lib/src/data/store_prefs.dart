@@ -50,7 +50,6 @@ class StorePrefs extends ChangeNotifier {
     // Live (4.0): turn off everything that acts in your game client (queue,
     // ready, privacy, invites, agent pick and lock, leaving). On by default.
     // 9.0: the VALOWISH profile is reached from Settings, not the switcher.
-    'profile.showValowish': false,
     'risky.off': true,
     // 11.0: the live board and its optional Overwolf add-on are all off until you
     // turn them on (Settings → Live board add-on): the add-on notice, using the
@@ -142,7 +141,7 @@ class StorePrefs extends ChangeNotifier {
     'collection.view': 'scroll',
     // 33.0: the theme, your tabs (order and hidden ones), and the Riot link.
     'look.theme': 'valowish',
-    'tabs.main': '', 'tabs.Store': '', 'tabs.Collection': '', 'tabs.Discover': '', 'tabs.Plan': '', 'tabs.Profile': '', 'tabs.Social': '',
+    'tabs.main': '', 'tabs.Store': '', 'tabs.Collection': '', 'tabs.Discover': '', 'tabs.Plan': '', 'tabs.Profile': '', 'tabs.Social': '', 'tabs.Riot': '', 'tabs.VALOWISH': '', 'tabs.v36': false,
     'tabs.labels': false,
     // 34.0: main tabs you made (JSON), and whether hidden tabs stop completely.
     'tabs.custom': '',
@@ -170,7 +169,7 @@ class StorePrefs extends ChangeNotifier {
     // 35.0: Minigames notifications: all, each kind, and on the phone or
     // computer itself while VALOWISH isn't in front.
     'notice.on': true, 'notice.system': true,
-    'notice.trade': true, 'notice.gift': true, 'notice.sold': true, 'notice.code': true, 'notice.drop': true, 'notice.party': true,
+    'notice.trade': true, 'notice.gift': true, 'notice.sold': true, 'notice.code': true, 'notice.drop': true, 'notice.party': true, 'notice.friend': true,
   };
 
   final Map<String, Object> _v = {};

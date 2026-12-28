@@ -78,7 +78,7 @@ class TabLayout {
   static final ValueNotifier<int> version = ValueNotifier(0);
 
   /// Pages whose tabs can be arranged ('main' is the dock and the sidebar).
-  static const pages = ['main', 'Store', 'Collection', 'Discover', 'Plan', 'Profile', 'Social'];
+  static const pages = ['main', 'Store', 'Collection', 'Discover', 'Plan', 'Riot', 'VALOWISH'];
 
   static const _tools = [
     TabInfo('mygear', 'My Gear', Icons.checkroom),
@@ -99,8 +99,8 @@ class TabLayout {
       const TabInfo('collection', 'Collection', Icons.inventory_2_outlined),
       const TabInfo('discover', 'Discover', Icons.explore_outlined),
       const TabInfo('plan', 'Plan', Icons.event_note_outlined),
-      const TabInfo('profile', 'Profile', Icons.person_outline),
-      const TabInfo('social', 'Social', Icons.people_alt_outlined),
+      const TabInfo('riot', 'Riot', Icons.sports_esports_outlined),
+      const TabInfo('valowish', 'VALOWISH', Icons.person_outline),
       const TabInfo('minigames', 'Minigames', Icons.videogame_asset_outlined),
       for (final t in _tools) TabInfo(t.id, t.label, t.icon, extra: true),
     ],
@@ -152,32 +152,97 @@ class TabLayout {
       TabInfo('purchases', 'Purchases', Icons.receipt_long_outlined),
       TabInfo('insights', 'Insights', Icons.insights_outlined),
     ],
-    'Profile': const [
+    'Riot': const [
       TabInfo('myinfo', 'My info', Icons.person_outline),
-      TabInfo('riot', 'Riot profile', Icons.badge_outlined),
-      TabInfo('badges', 'Badges', Icons.military_tech_outlined),
+      TabInfo('riot', 'Riot page', Icons.badge_outlined),
       TabInfo('stats', 'Statistics', Icons.bar_chart),
       TabInfo('advanced', 'Advanced stats', Icons.insights),
       TabInfo('matches', 'Matches', Icons.sports_esports_outlined),
       TabInfo('tools', 'Rank & tools', Icons.military_tech_outlined),
+      TabInfo('friends', 'Riot friends', Icons.people_alt_outlined),
+      TabInfo('inbox', 'Inbox', Icons.forum_outlined),
+      TabInfo('requests', 'Requests', Icons.person_add_alt_1),
+      TabInfo('find', 'Find a player', Icons.person_search),
+      TabInfo('mail', 'Riot Mail', Icons.mail_outline),
       TabInfo('purchases', 'Purchases', Icons.receipt_long_outlined),
-      TabInfo('collector', 'Collector profile', Icons.style_outlined),
       TabInfo('accounts', 'Riot accounts', Icons.switch_account_outlined),
       TabInfo('servers', 'Server status', Icons.dns_outlined),
     ],
-    'Social': const [
+    'VALOWISH': const [
+      TabInfo('profile', 'My profile', Icons.person_outline),
       TabInfo('friends', 'Friends', Icons.people_alt_outlined),
-      TabInfo('inbox', 'Inbox', Icons.forum_outlined),
-      TabInfo('requests', 'Requests', Icons.person_add_alt_1),
-      TabInfo('find', 'Find', Icons.person_search),
-      TabInfo('mail', 'Riot Mail', Icons.mail_outline),
-      TabInfo('valowish', 'VALOWISH', Icons.favorite_border),
+      TabInfo('notifications', 'Notifications', Icons.notifications_none),
+      TabInfo('party', 'Party', Icons.groups),
+      TabInfo('badges', 'Badges', Icons.military_tech_outlined),
     ],
   };
 
   /// Every tab each page has: the list above, then what the page itself says.
   static final Map<String, List<TabInfo>> known = {...catalog};
   static String _key(String page) => 'tabs.$page';
+
+  // ---- 36.0: Profile and Social became Riot and VALOWISH ----
+
+  static const _moved = {'Profile:collector': 'VALOWISH:profile', 'Profile:badges': 'VALOWISH:badges', 'Social:valowish': 'VALOWISH:friends'};
+
+  static String _to36(String saved, {String page = ''}) {
+    if (saved.isEmpty) return saved;
+    final out = <String>[];
+    for (final x in saved.split(',')) {
+      final off = x.startsWith('-');
+      var id = off ? x.substring(1) : x;
+      if (page == 'main') {
+        id = id == 'profile' ? 'riot' : id == 'social' ? 'valowish' : id;
+      } else {
+        id = _moved[id] ?? (id.startsWith('Profile:') ? 'Riot:${id.substring(8)}' : id.startsWith('Social:') ? 'Riot:${id.substring(7)}' : id);
+      }
+      // The two new main tabs are always there after the update.
+      final hide = off && !(page == 'main' && (id == 'riot' || id == 'valowish'));
+      if (id.isNotEmpty && !out.any((o) => o == id || o == '-$id')) out.add(hide ? '-$id' : id);
+    }
+    return out.join(',');
+  }
+
+  /// A layout (or a saved preset) from before 36.0, in today's words.
+  static Map<String, dynamic> upgrade(Map old) {
+    if (!old.containsKey('Profile') && !old.containsKey('Social')) return Map<String, dynamic>.from(old);
+    final m = <String, dynamic>{for (final e in old.entries) if (e.key != 'Profile' && e.key != 'Social') '${e.key}': e.value};
+    for (final p in const ['main', 'Store', 'Collection', 'Discover', 'Plan']) {
+      m[p] = _to36('${old[p] ?? ''}', page: p);
+    }
+    final gone = {'collector', 'badges', 'valowish'};
+    final a = '${old['Profile'] ?? ''}', b = '${old['Social'] ?? ''}';
+    String keep(String v, String page) => [
+          for (final x in v.split(','))
+            if (x.isNotEmpty && !gone.contains(x.replaceFirst('-', ''))) x.replaceFirst('$page:', 'Riot:'),
+        ].join(',');
+    m['Riot'] = a.isEmpty && b.isEmpty ? '' : _to36([keep(a, 'Profile'), keep(b, 'Social')].where((x) => x.isNotEmpty).join(','));
+    m['VALOWISH'] = '';
+    try {
+      final c = '${old['custom'] ?? ''}';
+      m['custom'] = c.isEmpty ? '' : jsonEncode([for (final x in jsonDecode(c) as List) if (x is Map) {...x, 'tabs': _to36('${x['tabs'] ?? ''}')}]);
+    } catch (_) {
+      m['custom'] = '';
+    }
+    return m;
+  }
+
+  /// This device's own layout, once.
+  static void upgradeSaved() {
+    final s = StorePrefs.instance;
+    if (s.on('tabs.v36')) return;
+    final old = <String, dynamic>{
+      for (final p in const ['main', 'Store', 'Collection', 'Discover', 'Plan', 'Profile', 'Social']) p: s.get<String>(_key(p)),
+      'custom': s.get<String>('tabs.custom'),
+    };
+    final m = upgrade(old);
+    for (final p in pages) {
+      s.put(_key(p), '${m[p] ?? ''}');
+    }
+    s.put('tabs.custom', '${m['custom'] ?? ''}');
+    s.put('tabs.v36', true);
+    version.value++;
+  }
 
   // ---- your own main tabs ----
 
@@ -397,9 +462,13 @@ class TabLayout {
   /// The layout VALOWISH comes with. Always there.
   static Map<String, dynamic> get standard => {for (final p in pages) p: '', 'custom': '', 'labels': false, 'hide': true, 'off': false};
 
-  static bool same(Map a, Map b) => standard.keys.every((k) => '${a[k] ?? standard[k]}' == '${b[k] ?? standard[k]}');
+  static bool same(Map x, Map y) {
+    final a = upgrade(x), b = upgrade(y);
+    return standard.keys.every((k) => '${a[k] ?? standard[k]}' == '${b[k] ?? standard[k]}');
+  }
 
-  static void equip(Map p) {
+  static void equip(Map old) {
+    final p = upgrade(old);
     final s = StorePrefs.instance;
     for (final page in pages) {
       s.put(_key(page), '${p[page] ?? ''}');

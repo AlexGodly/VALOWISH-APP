@@ -121,7 +121,7 @@ void main() {
   });
 
   test('banner words', () {
-    expect(Notices.words(Notice({'k': 'sold', 'from': 'sam', 'name': 'Reaver Vandal', 'coins': 12500})), ('@sam bought Reaver Vandal', 'You got 12,500 WishCoins'));
+    expect(Notices.words(Notice({'k': 'sold', 'from': 'sam', 'name': 'Reaver Vandal', 'coins': 12500})), ('sam bought Reaver Vandal', 'You got 12,500 WishCoins'));
     expect(Notices.words(Notice({'k': 'gift', 'from': 'sam', 'coins': 5, 'body': 'gg'})).$2, '5 WishCoins: "gg"');
   });
 }

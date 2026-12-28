@@ -742,7 +742,7 @@ class _CardViewerState extends State<CardViewer> {
         backgroundColor: VColors.bg,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
-          title: Text(n > 1 ? '${page + 1} / $n' : (widget.owner != null ? '@${widget.owner}' : 'CARD')),
+          title: Text(n > 1 ? '${page + 1} / $n' : (widget.owner?.toUpperCase() ?? 'CARD')),
         ),
         // 17.0: arrow keys and mouse dragging page through the cards on desktop,
         // with buttons on the sides.
@@ -850,7 +850,7 @@ class _CardViewerState extends State<CardViewer> {
                   Text(
                     mine
                         ? (count == 0 ? 'Not in your collection yet' : 'You have $count${got == null ? '' : ' · first collected ${got.day}/${got.month}/${got.year}'}')
-                        : (count > 0 ? '@${widget.owner ?? 'They'} ${count == 1 ? 'has 1' : 'has $count'} · you have ${book.count(it.id)}' : ''),
+                        : (count > 0 ? '${widget.owner ?? 'They'} ${count == 1 ? 'has 1' : 'has $count'} · you have ${book.count(it.id)}' : ''),
                     textAlign: TextAlign.center,
                     style: VText.b(13),
                   ),
@@ -2499,7 +2499,7 @@ Future<void> autoClaimMatches(BuildContext context, AppScope s) {
 Future<(int, String)> claimMatchCoins(AppScope s) async {
   final book = CardBook(s.data);
   final accounts = [for (final a in s.riot.accounts) if (!a.needsSignIn) a];
-  if (accounts.isEmpty) return (0, 'Connect a Riot account in Profile to earn WishCoins from your matches.');
+  if (accounts.isEmpty) return (0, 'Add a Riot account to earn WishCoins from your matches.');
   final since = DateTime.tryParse(book.matchesSince)?.millisecondsSinceEpoch ?? 0;
   final levelsNow = <String, int>{};
   final claimed = book.claimedMatches.toSet();

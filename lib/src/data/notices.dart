@@ -15,9 +15,11 @@ import '../platform/notifications.dart';
 import 'app_data.dart';
 import 'card_book.dart';
 import 'json_util.dart';
+import 'people.dart';
 import 'perf.dart';
 import 'store_prefs.dart';
 import 'tab_layout.dart';
+import 'vw_friends.dart';
 
 /// The kinds: id, name, what it is about.
 const kNoticeKinds = [
@@ -27,6 +29,7 @@ const kNoticeKinds = [
   ('code', 'Gift codes', 'What you got from a code'),
   ('drop', 'Drops from VALOWISH', 'Messages, codes and prizes sent to you'),
   ('party', 'Party invites', 'Someone wants to play with you'),
+  ('friend', 'Friend requests', 'Someone wants to add you, or accepted your request'),
 ];
 
 class Notice {
@@ -82,6 +85,8 @@ class Notices extends ChangeNotifier {
 
   int get _dropSeen => (_data?.root['dropSeen'] as num?)?.toInt() ?? 0;
   Set<String> get _tradeSeen => {for (final x in asList(_data?.root['tradeSeen'])) '$x'};
+  Set<String> get _friendSeen => {for (final x in asList(_data?.root['friendSeen'])) '$x'};
+  bool friendNew(Map f) => !_friendSeen.contains('${f['username']}');
   bool dropNew(Map d) => ((d['id'] as num?)?.toInt() ?? 0) > _dropSeen;
   bool tradeNew(Map t) => t['incoming'] == true && !_tradeSeen.contains('${t['id']}');
   bool claimable(Map d) => asMap(d['reward']).isNotEmpty && d['claimed'] != true && !ended(d);
@@ -96,6 +101,7 @@ class Notices extends ChangeNotifier {
     }
     if ((kind == null || kind == 'trade') && kindOn('trade')) n += trades.where(tradeNew).length;
     if ((kind == null || kind == 'drop') && kindOn('drop')) n += drops.where(dropNew).length;
+    if ((kind == null || kind == 'friend') && kindOn('friend')) n += VwFriends.instance.incoming.where(friendNew).length;
     return n;
   }
 
@@ -151,6 +157,7 @@ class Notices extends ChangeNotifier {
       final top = drops.fold<int>(_dropSeen, (a, x) => math.max(a, (x['id'] as num?)?.toInt() ?? 0));
       d.root['dropSeen'] = top;
     }
+    if (kind == null || kind == 'friend') d.root['friendSeen'] = [for (final f in VwFriends.instance.incoming) '${f['username']}'].take(100).toList();
     if (kind == null || kind == 'trade') d.root['tradeSeen'] = [for (final t in trades) '${t['id']}'].take(100).toList();
     _write([for (final x in all) (kind == null || x.kind == kind) && !x.read ? {...x.m, 'read': true} : x.m]);
   }
@@ -159,6 +166,15 @@ class Notices extends ChangeNotifier {
 
   /// Title and line for a banner or a phone notification.
   static (String, String) words(Notice n) {
+    final (t, b) = _words(n);
+    // 36.0: people by their name.
+    final from = n.from;
+    if (from.isEmpty) return (t, b);
+    final name = nameOf(from);
+    return (t.replaceAll('@$from', name), b.replaceAll('@$from', name));
+  }
+
+  static (String, String) _words(Notice n) {
     final what = [
       if (n.coins > 0) '${_n(n.coins)} WishCoins',
       if (n.cards.isNotEmpty) '${n.cards.length} card${n.cards.length == 1 ? '' : 's'}',
@@ -178,7 +194,8 @@ class Notices extends ChangeNotifier {
 
   // ---------------------------------------------------------------- live
 
-  bool get _want => _uid.isNotEmpty && minigamesOn() && !TabLayout.off('minigames') && (_front || !_phone);
+  bool get _want => _uid.isNotEmpty && (_front || !_phone);
+  bool get _games => minigamesOn() && !TabLayout.off('minigames');
   bool get _phone => kIsWeb || defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
   /// Call when the account, the settings or the app's visibility change.
@@ -199,6 +216,9 @@ class Notices extends ChangeNotifier {
       _drop();
       notifyListeners();
     }
+    VwFriends.instance
+      ..removeListener(_noteSent)
+      ..addListener(_noteSent);
     if (!_want) {
       _drop();
       return;
@@ -235,7 +255,7 @@ class Notices extends ChangeNotifier {
   }
 
   Future<void> refresh({bool force = false}) {
-    if (!ready || !minigamesOn()) return Future.value();
+    if (!ready) return Future.value();
     if (!force && _last != null && DateTime.now().difference(_last!) < const Duration(minutes: 1)) return Future.value();
     return _busy ??= _refresh().whenComplete(() => _busy = null);
   }
@@ -244,6 +264,16 @@ class Notices extends ChangeNotifier {
     _last = DateTime.now();
     final d = _data!, uid = _uid;
     _batch = [];
+    try {
+      await _friends(d);
+      if (uid != _uid) return;
+    } catch (_) {}
+    if (!_games) {
+      loaded = true;
+      notifyListeners();
+      _tellAll();
+      return;
+    }
     try {
       final r = await Future.wait<dynamic>([
         _db.rpc('vw_inbox_take'),
@@ -276,6 +306,39 @@ class Notices extends ChangeNotifier {
       // Offline: it all waits on the server.
     }
     _tellAll();
+  }
+
+  /// Remembers who you asked the moment you ask, so their yes is never missed.
+  void _noteSent() {
+    final d = _data;
+    if (d == null || !ready) return;
+    final was = [for (final x in asList(d.root['friendSent'])) '$x'];
+    final add = [for (final x in VwFriends.instance.sent) if (!was.contains('${x['username']}')) '${x['username']}'];
+    if (add.isEmpty) return;
+    d.root['friendSent'] = [...was, ...add];
+    d.save();
+  }
+
+  /// Friend requests: who asked you since you last looked, and who said yes.
+  Future<void> _friends(AppData d) async {
+    final f = VwFriends.instance;
+    final before = {for (final x in f.incoming) '${x['username']}'};
+    await f.load(force: true);
+    if (f.error != null) return;
+    for (final x in f.incoming) {
+      final u = '${x['username']}';
+      if (friendNew(x) && !before.contains(u) && kindOn('friend')) {
+        _tell(Notice({'id': 'f$u', 'k': 'friend', 'at': DateTime.now().millisecondsSinceEpoch, 'from': u, 'title': '@$u wants to be friends', 'body': 'Tap to answer'}));
+      }
+    }
+    final sent = [for (final x in f.sent) '${x['username']}'], was = [for (final x in asList(d.root['friendSent'])) '$x'];
+    for (final u in was) {
+      if (!sent.contains(u) && f.isFriend(u)) add('friend', {'from': u, 'title': '@$u accepted your friend request', 'body': 'You are friends now.'});
+    }
+    if (sent.length != was.length || !sent.every(was.contains)) {
+      sent.isEmpty ? d.root.remove('friendSent') : d.root['friendSent'] = sent;
+      d.save();
+    }
   }
 
   /// Adds what was waiting to your account and writes it down.

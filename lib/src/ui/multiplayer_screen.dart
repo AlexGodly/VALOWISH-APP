@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/people.dart' show nameOf, People;
 import '../data/card_book.dart';
 import '../data/multiplayer.dart';
 import '../data/notices.dart';
@@ -145,10 +146,10 @@ Future<void> inviteToParty(BuildContext context, String username) async {
   final c = appNavigatorKey.currentContext;
   if (c == null || !c.mounted) return;
   toast(c, switch (r) {
-    'sent' => 'Invite sent to @$u',
+    'sent' => 'Invite sent to ${nameOf(u)}',
     'missing' => 'No VALOWISH user is called @$u.',
     'self' => 'That\'s you.',
-    'busy' => '@$u has a lot of invites right now. Try again in a minute.',
+    'busy' => '${nameOf(u)} has a lot of invites right now. Try again in a minute.',
     'login' => 'Log in to your VALOWISH account first.',
     _ => 'The invite didn\'t go through. Check your connection.',
   });
@@ -185,7 +186,10 @@ Future<int?> _customFee(BuildContext context, int now) async {
 // ---------------------------------------------------------------- the Multiplayer page
 
 class MultiplayerScreen extends StatefulWidget {
-  const MultiplayerScreen({super.key});
+  const MultiplayerScreen({super.key, this.embedded = false});
+
+  /// Inside the VALOWISH tab, without its own top bar.
+  final bool embedded;
   @override
   State<MultiplayerScreen> createState() => _MultiplayerScreenState();
 }
@@ -211,7 +215,7 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
         final coins = CardBook(s.data).coins;
         final accent = uniqueColor('hub:multi');
         return ListenableBuilder(
-          listenable: Listenable.merge([Mp.instance, Notices.instance, VwFriends.instance]),
+          listenable: Listenable.merge([Mp.instance, Notices.instance, VwFriends.instance, People.instance]),
           builder: (context, _) {
             final mp = Mp.instance, inv = Notices.instance.invites;
             final wide = MediaQuery.sizeOf(context).width >= 860;
@@ -250,8 +254,9 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
               ]),
             );
             return Scaffold(
-              appBar: AppBar(title: const Text('MULTIPLAYER'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(coins, size: 17)))]),
-              body: ListView(padding: pagePad(context, bottom: 90), children: [
+              backgroundColor: widget.embedded ? Colors.transparent : null,
+              appBar: widget.embedded ? null : AppBar(title: const Text('MULTIPLAYER'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(coins, size: 17)))]),
+              body: ListView(padding: pagePad(context, top: widget.embedded ? 14 : 4, bottom: widget.embedded ? 180 : 90), children: [
                 if (mp.error != null && !mp.inRoom) _News(mp.error!, VColors.amber, onClose: () {
                   mp.error = null;
                   mp.touch();
@@ -315,7 +320,7 @@ class _InviteCard extends StatelessWidget {
             const SizedBox(width: 12),
             Flexible(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('@${n.from} invites you', style: VText.d(20, weight: FontWeight.w900)),
+                Text('${nameOf(n.from)} invites you', style: VText.d(20, weight: FontWeight.w900)),
                 Text(n.body, style: VText.b(13, color: VColors.muted)),
               ]),
             ),
@@ -377,7 +382,7 @@ class _InviteListState extends State<_InviteList> {
             ]),
             const SizedBox(height: 10),
             if (friends.isEmpty)
-              Muted(q.isNotEmpty ? 'No friend matches. INVITE sends it to @$q.' : 'Your VALOWISH friends show here. Add some in Social.', size: 13)
+              Muted(q.isNotEmpty ? 'No friend matches. INVITE sends it to @$q.' : 'Your VALOWISH friends show here. Add some in Friends.', size: 13)
             else
               LayoutBuilder(builder: (context, box) {
                 final cols = (box.maxWidth / 300).floor().clamp(1, 4);
@@ -396,7 +401,7 @@ class _InviteListState extends State<_InviteList> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('@$u', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w800)),
+                              Text(nameOf(u), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w800)),
                               if (here || no || sent) Text(here ? 'In the party' : no ? 'Can\'t join right now' : 'Invited, waiting…', style: VText.b(12, color: here ? VColors.green : no ? VColors.amber : VColors.muted)),
                             ]),
                           ),
@@ -427,7 +432,7 @@ class _GameGridState extends State<_GameGrid> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Mp.instance,
+        listenable: Listenable.merge([Mp.instance, People.instance]),
         builder: (context, _) {
           final mp = Mp.instance;
           final groups = {for (final c in _choices()) c.group};
@@ -458,7 +463,7 @@ class _GameGridState extends State<_GameGrid> {
                       c,
                       on: mp.inRoom && mp.game == c.key,
                       onTap: () async {
-                        if (mp.inRoom && !mp.isHost) return toast(context, '@${mp.leader} leads the party and picks the games.');
+                        if (mp.inRoom && !mp.isHost) return toast(context, '${nameOf(mp.leader)} leads the party and picks the games.');
                         if (!mp.inRoom && !await startParty(context, open: false)) return;
                         HapticFeedback.selectionClick();
                         sfxPlay('chip', volume: 0.5);
@@ -723,7 +728,7 @@ class _Showcase extends StatelessWidget {
   const _Showcase({this.next = false});
   final bool next;
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => _body(context));
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([Mp.instance, People.instance]), builder: (context, _) => _body(context));
 
   Widget _body(BuildContext context) {
     final mp = Mp.instance;
@@ -742,7 +747,7 @@ class _Showcase extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c == null ? 'Joining…' : next ? 'Next game' : mp.isHost ? 'Your pick' : '@${mp.leader} picked', style: VText.b(14, color: t, weight: FontWeight.w800)),
+              Text(c == null ? 'Joining…' : next ? 'Next game' : mp.isHost ? 'Your pick' : '${nameOf(mp.leader)} picked', style: VText.b(14, color: t, weight: FontWeight.w800)),
               const SizedBox(height: 44),
               Text(mp.gameName.isEmpty ? 'Waiting for the leader' : mp.gameName, style: VText.d(40, weight: FontWeight.w900, color: Colors.white)),
               Text(c == null ? '' : '${c.sub}${c.sub.endsWith('.') || c.sub.endsWith('?') ? '' : '.'} ${_rule(mp.game)}', style: VText.b(14, color: Colors.white70)),
@@ -850,7 +855,7 @@ class _Players extends StatelessWidget {
                   if (p.host) const Positioned(top: -19, child: _Crown(size: 26)),
                 ]),
                 const SizedBox(height: 9),
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(me ? 'You' : '@${p.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900))),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(me ? 'You' : nameOf(p.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900))),
                 const SizedBox(height: 5),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(p.host ? Icons.verified : p.ready ? Icons.check_circle : Icons.hourglass_empty, size: 15, color: c),
@@ -868,7 +873,7 @@ class _Players extends StatelessWidget {
                   icon: const Icon(Icons.more_vert, size: 18, color: VColors.muted),
                   onSelected: (v) async {
                     if (v == 'crown') mp.crown(p.name);
-                    if (v == 'kick' && await confirm(context, title: 'REMOVE @${p.name}?', message: 'They leave your party. You can invite them again.', ok: 'REMOVE', danger: true)) mp.kick(p.name);
+                    if (v == 'kick' && await confirm(context, title: 'REMOVE ${nameOf(p.name)}?', message: 'They leave your party. You can invite them again.', ok: 'REMOVE', danger: true)) mp.kick(p.name);
                   },
                   itemBuilder: (_) => const [PopupMenuItem(value: 'crown', child: Text('Make leader')), PopupMenuItem(value: 'kick', child: Text('Remove from the party'))],
                 ),
@@ -913,7 +918,7 @@ class _CrownPainter extends CustomPainter {
 class _CodeCard extends StatelessWidget {
   const _CodeCard();
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => _body(context));
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([Mp.instance, People.instance]), builder: (context, _) => _body(context));
 
   Widget _body(BuildContext context) => Panel(
         padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
@@ -1042,7 +1047,7 @@ class _Intro extends StatelessWidget {
                         child: Column(children: [
                           PersonPic(p, pfp: mp.players[p]?.pfp ?? '', size: 76, border: p == mp.me ? VColors.gold : t),
                           const SizedBox(height: 6),
-                          Text(p == mp.me ? 'You' : '@$p', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(15, weight: FontWeight.w800, color: Colors.white)),
+                          Text(p == mp.me ? 'You' : nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(15, weight: FontWeight.w800, color: Colors.white)),
                         ]),
                       ),
                   ]),
@@ -1080,7 +1085,7 @@ class _Intro extends StatelessWidget {
 class _LiveMatch extends StatelessWidget {
   const _LiveMatch();
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => _body(context));
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([Mp.instance, People.instance]), builder: (context, _) => _body(context));
 
   Widget _body(BuildContext context) {
     final mp = Mp.instance, t = _tint(mp.game);
@@ -1114,7 +1119,7 @@ class _Standings extends StatelessWidget {
   const _Standings({this.compact = false});
   final bool compact;
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => _body(context));
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([Mp.instance, People.instance]), builder: (context, _) => _body(context));
 
   Widget _body(BuildContext context) {
     final mp = Mp.instance, t = _tint(mp.game);
@@ -1130,7 +1135,7 @@ class _Standings extends StatelessWidget {
             const SizedBox(width: 9),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p == mp.me ? 'You' : '@$p', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(compact ? 13 : 15, weight: FontWeight.w800)),
+                Text(p == mp.me ? 'You' : nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(compact ? 13 : 15, weight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(minHeight: compact ? 4 : 6, value: ((mp.scores[p] ?? 0) / top).clamp(0.0, 1.0), color: p == mp.me ? VColors.gold : t, backgroundColor: VColors.panel2)),
               ]),
@@ -1164,7 +1169,7 @@ class _Results extends StatelessWidget {
           if (w) const Padding(padding: EdgeInsets.only(bottom: 3), child: _Crown(size: 28)),
           PersonPic(p, pfp: mp.players[p]?.pfp ?? '', size: w ? 72 : 56, border: col),
           const SizedBox(height: 5),
-          Text(p == mp.me ? 'You' : '@$p', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w900)),
+          Text(p == mp.me ? 'You' : nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w900)),
           const SizedBox(height: 5),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: liteEffects ? h : 30, end: h),
@@ -1208,7 +1213,7 @@ class _Results extends StatelessWidget {
                 SizedBox(width: 34, child: Text(_place(i), style: VText.d(16, weight: FontWeight.w900, color: VColors.muted))),
                 PersonPic(r.ranking[i], pfp: mp.players[r.ranking[i]]?.pfp ?? '', size: 34),
                 const SizedBox(width: 10),
-                Expanded(child: Text(r.ranking[i] == mp.me ? 'You' : '@${r.ranking[i]}', style: VText.b(14, weight: FontWeight.w800))),
+                Expanded(child: Text(r.ranking[i] == mp.me ? 'You' : nameOf(r.ranking[i]), style: VText.b(14, weight: FontWeight.w800))),
                 Text(fmt(r.scores[r.ranking[i]] ?? 0), style: VText.d(18, weight: FontWeight.w900)),
               ]),
             ),
@@ -1220,7 +1225,7 @@ class _Results extends StatelessWidget {
               ? Text('This one was free: no WishCoins changed hands.', style: VText.b(14))
               : Column(children: [
                   _line('Your entry', '-${fmt(r.fee)}', VColors.text),
-                  _line(nobody ? 'Entry back' : r.winners.length > 1 ? 'Pot of ${fmt(r.pot)}, split ${r.winners.length} ways' : 'Pot', won || nobody ? '+${fmt(r.change + r.fee)}' : 'to @${r.winners.first}', won ? VColors.gold : VColors.muted),
+                  _line(nobody ? 'Entry back' : r.winners.length > 1 ? 'Pot of ${fmt(r.pot)}, split ${r.winners.length} ways' : 'Pot', won || nobody ? '+${fmt(r.change + r.fee)}' : 'to ${nameOf(r.winners.first)}', won ? VColors.gold : VColors.muted),
                   const Divider(height: 16),
                   Row(children: [
                     Expanded(child: Text(r.change > 0 ? 'You earned' : r.change == 0 ? 'Even' : 'You lost', style: VText.b(15, weight: FontWeight.w800))),
@@ -1234,7 +1239,7 @@ class _Results extends StatelessWidget {
             padding: const EdgeInsets.only(top: 12),
             child: Wrap(spacing: 14, runSpacing: 6, children: [
               Text('This party, ${mp.played} games:', style: VText.b(13, color: VColors.muted)),
-              for (final e in (mp.wins.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))) Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.emoji_events, size: 14, color: t), const SizedBox(width: 4), Text('${e.key == mp.me ? 'You' : '@${e.key}'} ${e.value}', style: VText.b(13, weight: FontWeight.w800))]),
+              for (final e in (mp.wins.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))) Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.emoji_events, size: 14, color: t), const SizedBox(width: 4), Text('${e.key == mp.me ? 'You' : nameOf(e.key)} ${e.value}', style: VText.b(13, weight: FontWeight.w800))]),
             ]),
           ),
       ]),

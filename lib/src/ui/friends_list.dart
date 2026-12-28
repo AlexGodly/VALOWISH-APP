@@ -1,0 +1,277 @@
+// VALOWISH friends: your friends, who asked you, who you asked, and the search.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../data/json_util.dart';
+import '../data/people.dart';
+import '../data/share_profile.dart';
+import '../data/vw_friends.dart';
+import 'cosmetics.dart' show TagChip;
+import 'net_image.dart';
+import 'person.dart';
+import 'profile_page.dart' show friendAnswer;
+import 'profile_picture.dart' show PicArt, pictureArt;
+import 'profile_screen.dart' show kMonthShort;
+import 'share_profile_screen.dart' show openWhatPeopleSee;
+import 'shared_profile_view.dart' show openAnyProfileLink, searchValowishUsers;
+import 'theme.dart';
+import 'vw_badges.dart';
+import 'widgets.dart';
+
+/// One person with what you can do: 'friends', 'incoming', 'sent' or 'search'.
+class FriendRow extends StatefulWidget {
+  const FriendRow(this.info, this.kind, {super.key});
+  final Map info;
+  final String kind;
+  @override
+  State<FriendRow> createState() => _FriendRowState();
+}
+
+class _FriendRowState extends State<FriendRow> {
+  bool busy = false;
+  Map get info => widget.info;
+  String get kind => widget.kind;
+
+  Future<void> _act(Future<Object?> Function() f) async {
+    setState(() => busy = true);
+    try {
+      final r = await f();
+      if (r is String && mounted) {
+        final m = friendAnswer(r, '${info['username']}');
+        if (m != null) toast(context, m);
+      }
+    } catch (_) {
+      if (mounted) toast(context, 'That didn\'t go through. Check your connection and try again.');
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  /// One user: their picture (a Valorant player card), card banner behind, name and actions.
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context), vf = VwFriends.instance;
+    final u = '${info['username'] ?? ''}';
+    final pfp = '${info['pfp'] ?? info['card'] ?? ''}'.toLowerCase();
+    final card = pfp.isEmpty || pfp.contains(':') ? null : s.catalog.item('playercards:${pfp.split('@').first}');
+    final art = pictureArt(s, pfp);
+    final name = '${info['name'] ?? ''}'.isNotEmpty ? '${info['name']}' : nameOf(u);
+    final since = DateTime.tryParse('${info['since'] ?? ''}');
+    final working = busy;
+    Widget act(IconData i, String tip, VoidCallback f, {Color? c}) => IconButton(tooltip: tip, onPressed: working ? null : f, icon: Icon(i, size: 20, color: c ?? VColors.muted));
+    final actions = <Widget>[
+      if (working) const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+      if (!working && kind == 'incoming') ...[
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _act(() => vf.answer(u, true).then((_) => null)), child: const Text('ACCEPT')),
+        act(Icons.close, 'Deny', () => _act(() => vf.answer(u, false).then((_) => null))),
+      ],
+      if (!working && kind == 'sent') act(Icons.close, 'Cancel request', () => _act(() => vf.remove(u).then((_) => null))),
+      if (!working && kind == 'friends')
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: VColors.muted),
+          onSelected: (v) async {
+            if (v == 'open') openPerson(context, u);
+            if (v == 'remove' && await confirm(context, title: 'REMOVE $name?', message: 'You stop being VALOWISH friends. You can send a new request any time.', ok: 'REMOVE', danger: true)) {
+              await _act(() => vf.remove(u).then((_) => null));
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'open', child: Text('Open profile')),
+            PopupMenuItem(value: 'remove', child: Text('Remove friend')),
+          ],
+        ),
+      if (!working && kind == 'search' && vf.signedIn && u != s.cloud.username.toLowerCase())
+        if (vf.isFriend(u))
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: TagChip('FRIENDS', color: VColors.green))
+        else if (vf.isSent(u))
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: TagChip('SENT', color: VColors.gold))
+        else if (vf.isIncoming(u))
+          FilledButton(onPressed: () => _act(() => vf.answer(u, true).then((_) => null)), child: const Text('ACCEPT'))
+        else
+          FilledButton.icon(onPressed: () => _act(() => vf.send(u)), icon: const Icon(Icons.person_add_alt_1, size: 16), label: const Text('ADD')),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: VColors.panel,
+        shape: cutShape(cut: 8, side: BorderSide(color: kind == 'incoming' ? VColors.red.withValues(alpha: 0.6) : VColors.line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openPerson(context, u),
+          child: SizedBox(
+            height: 66,
+            child: Stack(children: [
+              if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.32, child: webImage(card.hero, fit: BoxFit.cover))),
+              Positioned.fill(
+                child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.95), VColors.panel.withValues(alpha: 0.35)]))),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+                child: Row(children: [
+                  SizedBox(
+                    width: 50,
+                    height: 50,
+                    child: art.isNotEmpty
+                        ? CutClip(cut: 6, child: PicArt(pfp: pfp))
+                        : Container(color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: VColors.white))),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900))),
+                        if (asList(info['badges']).isNotEmpty) ...[const SizedBox(width: 6), VwBadgeRow(data: {'badges': info['badges']}, compact: true)],
+                      ]),
+                      Text(
+                        [
+                          if (name != u) '@$u',
+                          if (kind == 'incoming') 'wants to be friends',
+                          if (kind == 'sent') 'waiting for an answer',
+                          if (kind == 'friends' && since != null) 'friends since ${since.day} ${kMonthShort[since.month - 1]} ${since.year}',
+                          if (kind == 'search' && (info['accounts'] as num? ?? 0) > 0) '${info['accounts']} Riot account${info['accounts'] == 1 ? '' : 's'}',
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VText.b(12, color: kind == 'incoming' ? VColors.text : VColors.muted),
+                      ),
+                    ]),
+                  ),
+                  ...actions,
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ValowishFriendsView extends StatefulWidget {
+  const ValowishFriendsView({super.key});
+  @override
+  State<ValowishFriendsView> createState() => _ValowishFriendsViewState();
+}
+
+class _ValowishFriendsViewState extends State<ValowishFriendsView> {
+  String q = '';
+  String tab = 'friends';
+  List<Map>? results;
+  bool searching = false;
+  Timer? _deb;
+
+  VwFriends get vf => VwFriends.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) vf.load(migrateFrom: AppScope.of(context).data);
+    });
+  }
+
+  void _search(String v) {
+    q = v.trim().toLowerCase().replaceFirst('@', '');
+    _deb?.cancel();
+    if (q.length < 2) {
+      setState(() => results = null);
+      return;
+    }
+    _deb = Timer(const Duration(milliseconds: 400), () async {
+      final want = q;
+      setState(() => searching = true);
+      List<Map> r = const [];
+      try {
+        r = await searchValowishUsers(want);
+      } catch (_) {}
+      if (!mounted || want != q) return;
+      setState(() {
+        results = r;
+        searching = false;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _deb?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _send(String u) async {
+    try {
+      final m = friendAnswer(await vf.send(u), u);
+      if (mounted && m != null) toast(context, m);
+    } catch (_) {
+      if (mounted) toast(context, 'That didn\'t go through. Check your connection and try again.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: vf,
+        builder: (context, _) {
+          final s = AppScope.of(context), sh = shareOf(s.data);
+          final shown = switch (tab) { 'incoming' => vf.incoming, 'sent' => vf.sent, _ => vf.friends };
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(
+              onChanged: _search,
+              // 12.1: paste a VALOWISH link to open it.
+              onSubmitted: (v) => openAnyProfileLink(context, v.trim()),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.person_search),
+                hintText: 'Search by name or username, or paste a link',
+                suffixIcon: searching ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))) : null,
+              ),
+            ),
+            if (sh['on'] == false || sh['byName'] != true) ...[
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () => openWhatPeopleSee(context),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(sh['on'] == false ? 'Your profile is private, so people can\'t find you in search. Change it' : 'You are hidden from search. Change it', style: VText.b(13, color: VColors.amber, weight: FontWeight.w700))),
+              ),
+            ],
+            if (results != null) ...[
+              const SizedBox(height: 14),
+              Text('Results', style: VText.d(20, weight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              if (results!.isEmpty) Muted('Nobody found for "$q".', size: 13),
+              for (final r in results!) FriendRow(r, 'search', key: ValueKey('r${r['username']}')),
+              if (RegExp(r'^[a-z0-9_.]{3,20}$').hasMatch(q) && !results!.any((r) => r['username'] == q) && !vf.isFriend(q) && !vf.isSent(q))
+                Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _send(q), icon: const Icon(Icons.person_add_alt_1, size: 16), label: Text('SEND A REQUEST TO @$q'))),
+            ],
+            const SizedBox(height: 14),
+            CutTabs(
+              tabs: [
+                ('friends', 'FRIENDS ${vf.friends.length}'),
+                ('incoming', 'INCOMING ${vf.incoming.length}'),
+                ('sent', 'SENT ${vf.sent.length}'),
+              ],
+              value: tab,
+              onChanged: (v) => setState(() => tab = v),
+            ),
+            const SizedBox(height: 10),
+            if (vf.error != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(vf.error!, style: VText.b(13, color: VColors.amber))),
+            if (vf.loading && !vf.loaded) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+            if (vf.loaded && shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 12),
+                child: Text(
+                  switch (tab) {
+                    'incoming' => 'No requests right now. When someone adds you, they show here and in your notifications.',
+                    'sent' => 'Requests you send wait here until they answer.',
+                    _ => 'No friends yet. Search for someone above and add them.',
+                  },
+                  textAlign: TextAlign.center,
+                  style: VText.b(14, color: VColors.muted),
+                ),
+              ),
+            for (final m in shown) FriendRow(m, tab, key: ValueKey('$tab${m['username']}')),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(onPressed: vf.loading ? null : () => vf.load(force: true), icon: const Icon(Icons.refresh, size: 16), label: const Text('REFRESH')),
+            ),
+          ]);
+        },
+      );
+}

@@ -250,7 +250,7 @@ const kGlossary = <GlossaryTerm>[
 
   // ---------------------------------------------------------------- Settings
   GlossaryTerm('Sensitivity', 'Settings', 'How far your aim moves for each mouse movement.',
-      'Players compare sensitivity as eDPI (mouse DPI × in-game sensitivity). You can change it in VALOWISH › Profile › Game settings.',
+      'Players compare sensitivity as eDPI (mouse DPI × in-game sensitivity). You can change it in VALOWISH › Riot › Rank & tools.',
       aka: ['Sens', 'eDPI'], related: ['Crosshair', 'Aim']),
   GlossaryTerm('Crosshair', 'Settings', 'The marker in the middle of your screen.',
       'VALORANT lets you style it fully and share it as a code. VALOWISH has an editor and a library of pro and fun crosshairs.',

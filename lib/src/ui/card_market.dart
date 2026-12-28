@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../config.dart' show kWebsiteUrl;
+import '../data/people.dart' show nameOf;
 import '../data/card_book.dart';
 import '../data/card_economy.dart';
 import '../data/catalog.dart';
@@ -21,14 +21,13 @@ import '../data/perf.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart';
 import 'card_deck.dart';
-import 'collectors.dart' show CollectorProfile, CollectorsScreen, collectorPic;
+import 'collectors.dart' show CollectorsScreen, collectorPic;
 import 'pack_sfx.dart';
-import 'profile_picture.dart' show collectorPicture;
+import 'profile_picture.dart' show myPicture;
 import 'wheel_reel.dart' show TokenIcon, kTokenKinds, tokenName;
 import 'market_more.dart';
 import 'notices_screen.dart' show agoText;
 import 'person.dart';
-import 'minigames_screen.dart' show MinigamesOff;
 import 'reveal_card.dart' show RevealCard;
 import 'pack_rip.dart' show showCard3D;
 import 'purchase_ui.dart';
@@ -417,7 +416,7 @@ Future<bool> buyListing(BuildContext context, AppScope s, Map l) async {
     toast(context, 'You need ${coins(price - book.coins)} more.');
     return false;
   }
-  final ok = await confirm(context, title: 'BUY FROM @${l['seller']}?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left. @${l['seller']} gets the WishCoins.', ok: 'BUY');
+  final ok = await confirm(context, title: 'BUY FROM ${nameOf(l['seller'])}?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left. ${nameOf(l['seller'])} gets the WishCoins.', ok: 'BUY');
   if (!ok || !context.mounted) return false;
   try {
     await _db.rpc('vw_market_buy', params: {'listing': '${l['id']}'});
@@ -488,7 +487,7 @@ Future<bool> sendTrade(BuildContext context, AppScope s, String to, List<String>
       if (e.code != 'PGRST202' || giveCoins + wantCoins > 0) rethrow;
       await _db.rpc('vw_trade_offer', params: {'to_name': to, 'give': give, 'want': want});
     }
-    if (context.mounted) toast(context, 'Trade offer sent to @$to');
+    if (context.mounted) toast(context, 'Trade offer sent to ${nameOf(to)}');
     return true;
   } catch (e) {
     book.addCards(give);
@@ -506,17 +505,17 @@ Future<bool> acceptTrade(BuildContext context, AppScope s, Map t) async {
   final wantCoins = _coinsOf(t, 'want_coins');
   for (final id in want.toSet()) {
     if (book.count(id) < want.where((x) => x == id).length) {
-      toast(context, 'You don\'t have the cards @${t['from']} wants anymore.');
+      toast(context, 'You don\'t have the cards ${nameOf(t['from'])} wants anymore.');
       return false;
     }
   }
   if (wantCoins > book.coins) {
-    toast(context, '@${t['from']} wants ${coins(wantCoins)}; you have ${coins(book.coins)}.');
+    toast(context, '${nameOf(t['from'])} wants ${coins(wantCoins)}; you have ${coins(book.coins)}.');
     return false;
   }
   final ok = await confirm(context,
       title: 'ACCEPT THIS TRADE?',
-      message: 'You give ${want.length} card${want.length == 1 ? '' : 's'}${wantCoins > 0 ? ' and ${coins(wantCoins)}' : ''}, and get ${asList(t['give']).length} card${asList(t['give']).length == 1 ? '' : 's'}${_coinsOf(t, 'give_coins') > 0 ? ' and ${coins(_coinsOf(t, 'give_coins'))}' : ''} from @${t['from']}.',
+      message: 'You give ${want.length} card${want.length == 1 ? '' : 's'}${wantCoins > 0 ? ' and ${coins(wantCoins)}' : ''}, and get ${asList(t['give']).length} card${asList(t['give']).length == 1 ? '' : 's'}${_coinsOf(t, 'give_coins') > 0 ? ' and ${coins(_coinsOf(t, 'give_coins'))}' : ''} from ${nameOf(t['from'])}.',
       ok: 'ACCEPT');
   if (!ok || !context.mounted) return false;
   for (final id in want) {
@@ -717,7 +716,7 @@ class _GiftScreenState extends State<_GiftScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('A gift for', style: VText.b(13, color: VColors.muted)),
-                      Text('@${widget.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
+                      Text(nameOf(widget.username), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
                     ]),
                   ),
                   const Icon(Icons.redeem, size: 44, color: c),
@@ -752,7 +751,7 @@ class _GiftScreenState extends State<_GiftScreen> {
               const SizedBox(height: 22),
               Text('GIFT SENT', style: VText.d(36, weight: FontWeight.w900)),
               const SizedBox(height: 6),
-              Text('@${widget.username} gets it the next time they open Minigames.', textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted)),
+              Text('${nameOf(widget.username)} gets it the next time they open Minigames.', textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted)),
               const SizedBox(height: 22),
               FilledButton(onPressed: () => Navigator.pop(context), child: const Text('DONE')),
             ]),
@@ -816,7 +815,7 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
             ? null
             : (_) => (
                   price: price,
-                  where: 'LISTED BY @${l['seller']}',
+                  where: 'LISTED BY ${nameOf(l['seller'])}',
                   done: false,
                   doneLabel: 'BOUGHT',
                   label: 'BUY',
@@ -833,13 +832,13 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (showSeller)
           InkWell(
-            onTap: mine ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${l['seller']}'))),
+            onTap: mine ? null : () => openPerson(context, '${l['seller']}', tab: 'cards'),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(mine ? Icons.sell_outlined : Icons.person_outline, size: 12, color: mine ? VColors.gold : const VColor(0xFF4FB8E8)),
                 const SizedBox(width: 3),
-                Flexible(child: Text(mine ? 'YOUR LISTING' : 'BY @${l['seller']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w800, color: mine ? VColors.gold : const VColor(0xFF4FB8E8)))),
+                Flexible(child: Text(mine ? 'YOUR LISTING' : 'BY ${nameOf(l['seller'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w800, color: mine ? VColors.gold : const VColor(0xFF4FB8E8)))),
                 if (!mine) const Icon(Icons.chevron_right, size: 12, color: VColor(0xFF4FB8E8)),
               ]),
             ),
@@ -1399,7 +1398,7 @@ class _TradeOfferScreenState extends State<_TradeOfferScreen> {
         );
         final b = side(
           title: 'YOU GET',
-          sub: want.isEmpty ? 'Up to 50 of @${widget.username}\'s cards' : '${want.length} card${want.length == 1 ? '' : 's'} from @${widget.username}',
+          sub: want.isEmpty ? 'Up to 50 of ${nameOf(widget.username)}\'s cards' : '${want.length} card${want.length == 1 ? '' : 's'} from ${nameOf(widget.username)}',
           icon: Icons.south_west,
           c: VColors.green,
           ids: want,
@@ -1417,13 +1416,13 @@ class _TradeOfferScreenState extends State<_TradeOfferScreen> {
             icon: Icons.swap_horiz,
             color: VColors.red,
             busy: busy,
-            note: empty ? 'Pick cards or WishCoins for at least one side.' : 'Your side is held until @${widget.username} answers. You can take it back.',
+            note: empty ? 'Pick cards or WishCoins for at least one side.' : 'Your side is held until ${nameOf(widget.username)} answers. You can take it back.',
             onTap: empty || gc > book.coins ? null : () => _send(s),
           ),
           body: LayoutBuilder(builder: (context, box) {
             final wide = box.maxWidth >= 900;
             return ListView(padding: pagePad(context, top: 8, bottom: 24), children: [
-              _TradeScale(left: gw, right: ww, me: collectorPic(s, collectorPicture(s), size: 56, border: VColors.red), them: collectorPic(s, widget.pfp, size: 56, border: VColors.green), name: widget.username),
+              _TradeScale(left: gw, right: ww, me: collectorPic(s, myPicture(s), size: 56, border: VColors.red), them: collectorPic(s, widget.pfp, size: 56, border: VColors.green), name: widget.username),
               const SizedBox(height: 14),
               if (wide)
                 IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: a), const SizedBox(width: 14), Expanded(child: b)]))
@@ -1464,7 +1463,7 @@ class _TradeScale extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Text('YOU', style: VText.d(18, weight: FontWeight.w900))),
           const Icon(Icons.swap_horiz, color: VColors.gold, size: 30),
-          Expanded(child: Text('@$name', textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900))),
+          Expanded(child: Text(nameOf(name), textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900))),
           const SizedBox(width: 12),
           them,
         ]),
@@ -1738,7 +1737,7 @@ class TradeCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(incoming ? '@$other offers you a trade' : 'Your offer to @$other', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900)),
+                Text(incoming ? '${nameOf(other)} offers you a trade' : 'Your offer to ${nameOf(other)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900)),
                 Text([if (at != null) agoText(at), incoming ? 'waiting for your answer' : 'waiting for their answer, your side is held'].join(' · '), style: VText.b(12, color: VColors.muted)),
               ]),
             ),
@@ -1746,7 +1745,7 @@ class TradeCard extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 12),
-        _TradeScale(left: give, right: get, me: collectorPic(s, collectorPicture(s), size: 40, border: VColors.red), them: PersonPic(other, size: 40, border: VColors.green), name: other),
+        _TradeScale(left: give, right: get, me: collectorPic(s, myPicture(s), size: 40, border: VColors.red), them: PersonPic(other, size: 40, border: VColors.green), name: other),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, box) => box.maxWidth >= 760
@@ -2478,26 +2477,6 @@ class VaultTab extends StatelessWidget {
         ]),
       ),
     );
-  }
-}
-
-// ---------------------------------------------------------------- links
-
-String collectorLink(String username) => '${kWebsiteUrl}collector/$username';
-
-Future<void> shareCollector(BuildContext context, String username) async {
-  await Clipboard.setData(ClipboardData(text: collectorLink(username)));
-  if (context.mounted) toast(context, 'Link copied: ${collectorLink(username)}');
-}
-
-/// Opens a collector link the web app was started with (…/app/?collector=…).
-void openCollectorFromStartLink(BuildContext context) {
-  final u = Uri.base.queryParameters['collector'];
-  if (u != null && RegExp(r'^[A-Za-z0-9_.]{3,20}$').hasMatch(u)) {
-    // Minigames off: the link offers to turn them on first.
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Live(builder: (context, s) => minigamesOn() ? CollectorProfile(username: u.toLowerCase()) : const MinigamesOff()),
-    ));
   }
 }
 

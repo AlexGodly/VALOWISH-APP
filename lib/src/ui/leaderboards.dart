@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/people.dart' show nameOf;
 import '../engine/engine.dart' show fmt;
 import 'collectors.dart' show collectorPic;
 import 'minigames_screen.dart' show kMiniGames;
@@ -279,7 +280,7 @@ class _Podium extends StatelessWidget {
               child: collectorPic(AppScope.of(context), '${r['pfp'] ?? ''}', size: pic, border: c),
             ),
             const SizedBox(height: 8),
-            Text('@${r['username'] ?? '?'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(first ? 17 : 14, weight: FontWeight.w900)),
+            Text(nameOf(r['username']), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(first ? 17 : 14, weight: FontWeight.w900)),
             if ((r['badges'] as List?)?.isNotEmpty ?? false) Padding(padding: const EdgeInsets.only(top: 3), child: RepaintBoundary(child: VwBadgeRow(data: {'badges': r['badges']}, compact: true))),
             const SizedBox(height: 6),
             // The step.
@@ -342,7 +343,7 @@ class _Row extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(you ? 'YOU · @${row['username']}' : '@${row['username'] ?? '?'}', overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
+                  Text(you ? 'YOU · ${nameOf(row['username'])}' : nameOf(row['username']), overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
                   if ((row['badges'] as List?)?.isNotEmpty ?? false) Padding(padding: const EdgeInsets.only(top: 2), child: RepaintBoundary(child: VwBadgeRow(data: {'badges': row['badges']}, compact: true))),
                 ]),
               ),
@@ -372,7 +373,7 @@ Future<void> showCollectorRanks(BuildContext context, String uname) => showModal
               Row(children: [
                 const Icon(Icons.emoji_events, color: _gold, size: 30),
                 const SizedBox(width: 10),
-                Expanded(child: Text('@$uname · RANKS', style: VText.d(22, weight: FontWeight.w900))),
+                Expanded(child: Text('${nameOf(uname)} · RANKS', style: VText.d(22, weight: FontWeight.w900))),
               ]),
               const SizedBox(height: 4),
               const Muted('Their place on every leaderboard they\'re on. Tap one to open the board.', size: 12),

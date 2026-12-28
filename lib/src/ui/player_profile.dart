@@ -15,35 +15,30 @@ import 'friends_screen.dart' show invitePlayer, openChat, AlertBell;
 import '../riot/riot_chat.dart';
 import 'match_details.dart';
 import 'discover_screen.dart' show agentColor, AgentPage;
-import 'shared_profile_view.dart';
+import 'person.dart' show riotOwner;
+import 'profile_page.dart' show openProfile;
+import 'shared_profile_view.dart' show riotBadges;
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
 import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScreen, RankCache;
 import 'vw_badges.dart';
-import 'collectors.dart' show CollectorProfile;
 import 'theme.dart';
 import 'widgets.dart';
 
-Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout, bool page = false}) =>
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => PlayerProfileScreen(puuid: puuid, name: name, tag: tag, level: level, agent: agent, card: card, loadout: loadout, page: page)));
-
-/// "View my page" (8.2): your own player profile, opened on its VALOWISH tab.
-Future<void> openMyProfile(BuildContext context) {
-  final s = AppScope.of(context);
-  final a = s.riot.active;
-  if (a == null || a.puuid.isEmpty) {
-    toast(context, 'Sign in to a Riot account to see your profile.');
-    return Future.value();
+Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout, bool riotPage = false}) async {
+  // 36.0: someone on VALOWISH opens on their one profile. In a live game (and
+  // from that profile) it is the Riot page, with what Riot knows right now.
+  if (!riotPage && loadout == null && puuid.isNotEmpty && puuid != AppScope.of(context).riot.active?.puuid) {
+    final link = await riotOwner(puuid).timeout(const Duration(milliseconds: 900), onTimeout: () => '');
+    if (!context.mounted) return;
+    if (link.isNotEmpty) return openProfile(context, link, tab: 'valorant', focus: puuid);
   }
-  return openPlayerProfile(context, puuid: a.puuid, name: a.gameName, tag: a.tagLine, page: true);
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerProfileScreen(puuid: puuid, name: name, tag: tag, level: level, agent: agent, card: card, loadout: loadout)));
 }
 
 class PlayerProfileScreen extends StatefulWidget {
-  const PlayerProfileScreen({super.key, required this.puuid, this.name = '', this.tag = '', this.level = 0, this.agent = '', this.card = '', this.loadout, this.page = false});
+  const PlayerProfileScreen({super.key, required this.puuid, this.name = '', this.tag = '', this.level = 0, this.agent = '', this.card = '', this.loadout});
   final String puuid, name, tag, agent, card;
-  /// Open on the VALOWISH tab when they have a page.
-  final bool page;
   final int level;
   /// The player's loadout from a live game (weapon id → gun), when known.
   final Map<String, Map>? loadout;
@@ -57,8 +52,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   String tab = 'matches', queue = '';
   String name = '', tag = '';
   bool asked = false;
-  /// Their VALOWISH page, when they share it and use VALOWISH (8.0).
-  Map? _vw;
+  /// Their VALOWISH profile's link, when they show it here ('' otherwise).
+  String _owner = '';
   /// 14.0.1: badges and VALOWISH-since date for a connected Riot account, even when its page is off.
   Map? _vwBadges;
   /// Their Agent Mastery (11.2), loaded when the tab opens.
@@ -70,15 +65,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     asked = true;
     name = widget.name;
     tag = widget.tag;
-    sharedProfileForRiot(widget.puuid, fresh: widget.puuid == s.riot.active?.puuid).then((r) {
-      if (mounted && r != null) {
-        setState(() {
-          _vw = r;
-          if (widget.page) tab = 'valowish';
-        });
-      } else if (mounted && widget.page) {
-        toast(context, 'Your page is off or this account isn\'t on it: turn it on in Share profile.');
-      }
+    riotOwner(widget.puuid).then((r) {
+      if (mounted && r.isNotEmpty) setState(() => _owner = r);
     });
     riotBadges(widget.puuid).then((r) {
       if (mounted && r != null) setState(() => _vwBadges = r);
@@ -185,30 +173,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                         ])),
                         if (level > 0) Text('Level $level', style: VText.b(13, color: VColors.text)),
                         // 13.1: the VALOWISH account behind this Riot account.
-                        if ((_vw ?? _vwBadges) != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: {...?_vwBadges, ...?_vw}, compact: true, onDark: true)),
-                        // 18.0.2: the owner's collector profile.
-                        if ('${_vwBadges?['collector'] ?? ''}'.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              IconButton.outlined(
-                                tooltip: 'Collector profile',
-                                visualDensity: VisualDensity.compact,
-                                style: IconButton.styleFrom(foregroundColor: VColors.gold, side: const BorderSide(color: VColors.gold)),
-                                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${_vwBadges!['collector']}'))),
-                                icon: const Icon(Icons.style_outlined, size: 18),
-                              ),
-                              const SizedBox(width: 6),
-                              // 34.0: and their VALOWISH profile.
-                              IconButton.outlined(
-                                tooltip: 'VALOWISH profile',
-                                visualDensity: VisualDensity.compact,
-                                style: IconButton.styleFrom(side: const BorderSide(color: VColors.red)),
-                                onPressed: () => openProfileLink(context, '${_vwBadges!['collector']}'),
-                                icon: Image.asset('assets/branding/valowish-mark-256.png', width: 18, height: 18, filterQuality: FilterQuality.medium),
-                              ),
-                            ]),
-                          ),
+                        if (_vwBadges != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: _vwBadges!, compact: true, onDark: true)),
                       ]),
                     ),
                   ]),
@@ -216,6 +181,15 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
               ]),
             ),
           ),
+          // 36.0: the person behind this account.
+          if (_owner.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: () => openProfile(context, _owner, tab: 'valorant', focus: widget.puuid),
+              icon: Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: Colors.white, colorBlendMode: BlendMode.srcIn),
+              label: const Text('OPEN THEIR VALOWISH PROFILE'),
+            ),
+          ],
           if (ag != null) ...[
             const SizedBox(height: 14),
             Text('Agent', style: VText.d(20, weight: FontWeight.w900)),
@@ -248,18 +222,15 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           ),
           const SizedBox(height: 14),
           CutTabs(
-            tabs: [if (_vw != null) ('valowish', 'VALOWISH'), if ((_vw ?? _vwBadges) != null) ('badges', 'Badges'), ('matches', 'Matches'), ('mastery', 'Mastery'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
-            assets: const {'valowish': 'assets/branding/valowish-mark-256.png'},
-            icons: const {'valowish': Icons.public, 'badges': Icons.military_tech_outlined, 'matches': Icons.sports_esports_outlined, 'mastery': Icons.person_pin_outlined, 'loadout': Icons.inventory_2_outlined, 'tracker': Icons.query_stats},
+            tabs: [if (_vwBadges != null) ('badges', 'Badges'), ('matches', 'Matches'), ('mastery', 'Mastery'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
+            icons: const {'badges': Icons.military_tech_outlined, 'matches': Icons.sports_esports_outlined, 'mastery': Icons.person_pin_outlined, 'loadout': Icons.inventory_2_outlined, 'tracker': Icons.query_stats},
             value: tab,
             onChanged: (v) => setState(() => tab = v),
           ),
           const SizedBox(height: 10),
-          if (tab == 'valowish' && _vw != null)
-            SharedProfileView(data: _vw!, focus: widget.puuid)
-          else if (tab == 'badges')
+          if (tab == 'badges')
             // 18.0: every badge of the VALOWISH account this Riot profile belongs to.
-            Panel(child: VwBadgeRow(data: {...?_vwBadges, ...?_vw}, all: true))
+            Panel(child: VwBadgeRow(data: _vwBadges ?? const {}, all: true))
           else if (tab == 'tracker')
             ..._tracker(name, tag)
           else if (tab == 'mastery')

@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart' show SharedPreferenc
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
-import 'src/data/tab_layout.dart' show TabScope;
+import 'src/data/tab_layout.dart' show TabLayout, TabScope;
 import 'src/riot/riot_client.dart' show RiotClient;
 import 'src/riot/riot_link.dart' show RiotLinkHttp;
 import 'src/riot/riot_link_setup.dart' show setupRiotLink;
@@ -111,6 +111,7 @@ Future<void> main() async {
   final shown = Stopwatch()..start();
   // Settings → Interface → Loading screen: default, accelerated or instant.
   await StorePrefs.instance.load();
+  TabLayout.upgradeSaved();
   // 35.0: big saved data has its own files (see big_store.dart).
   await BigStore.instance.load();
   // 4.0.1: peak rank shows by default in Live for everyone (once).

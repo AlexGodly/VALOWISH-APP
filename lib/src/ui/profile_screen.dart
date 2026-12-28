@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../data/tab_layout.dart';
 import '../data/bridge.dart' show priceOf;
 import '../data/catalog.dart';
 import '../data/game_content.dart' show ContractDef;
@@ -13,17 +12,11 @@ import 'profile_tools.dart';
 import 'profiles.dart';
 import 'cosmetics.dart';
 import 'riot_screens.dart';
-import 'shell_tabs.dart';
-import '../data/perf.dart' show minigamesOn;
-import 'tab_host.dart';
-import 'collectors.dart' show CollectorProfile, collectorPic, MyCollectorButton;
-import 'person.dart' show bgOf;
-import 'profile_picture.dart' show myBackground, myPicture;
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
-import 'admin_screen.dart' show BadgesView;
 import 'player_profile.dart' show openPlayerProfile, PlayerProfileScreen;
-import 'share_profile_screen.dart';
+import '../data/share_profile.dart' show shareLink;
+import 'share_profile_screen.dart' show saveMyName, shareProfileLink;
 import '../data/identity.dart';
 import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
@@ -33,116 +26,53 @@ import 'net_image.dart';
 import 'server_status_screen.dart';
 import 'stats_screen.dart';
 
-/// Profile: My Info (with the overview) · Purchases · Riot accounts · Server status. On phones the tabs sit
-/// above the dock like the other pages.
-class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, this.visible = true, this.only});
-
-  /// 34.0: just this tab, shown on another page.
-  final String? only;
+/// The account parts of the Riot tab: My info, Riot page, stats, matches,
+/// purchases, Riot accounts and server status.
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen(this.tab, {super.key, this.visible = true, this.onOpenMatches});
+  final String tab;
   final bool visible;
-  @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  late String tab = widget.only ?? TabLayout.start('Profile', 'myinfo');
+  final VoidCallback? onOpenMatches;
 
   @override
-  Widget build(BuildContext context) {
-    return Live(builder: (context, s) {
-      final riot = riotLive(s) ? s.riot.active : null;
-      final tabs = TabLayout.arrange(context, 'Profile', [
-        ('myinfo', 'MY INFO', Icons.person_outline),
-        // 17.0: your own Riot profile, the way others see it.
-        if (riot != null) ('riot', 'RIOT PROFILE', Icons.badge_outlined),
-        // 18.0: your badges, and the one you show.
-        if (s.cloud.user != null) ('badges', 'BADGES', Icons.military_tech_outlined),
-        ('stats', 'STATISTICS', Icons.bar_chart),
-        // 11.0.1: the tracker.gg-style stats, next to Statistics.
-        ('advanced', 'ADVANCED STATS', Icons.insights),
-        ('matches', 'MATCHES', Icons.sports_esports_outlined),
-        ('tools', 'RANK & TOOLS', Icons.military_tech_outlined),
-        ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
-        // 34.0: your collector profile, next to your Riot accounts.
-        if (s.cloud.user != null && minigamesOn()) ('collector', 'COLLECTOR PROFILE', Icons.style_outlined),
-        ('accounts', 'RIOT ACCOUNTS', Icons.switch_account_outlined),
-        ('servers', 'SERVER STATUS', Icons.dns_outlined),
-      ], (t) => TabInfo(t.$1, t.$2, t.$3), make: (t) => (t.id, t.label.toUpperCase(), t.icon));
-      if (tab.contains(':') && !tabs.any((t) => t.$1 == tab)) tab = tabs.first.$1;
-      final Widget body = switch (tab) {
-        _ when tab.contains(':') => TabHost(tab),
-        'collector' when s.cloud.username.isNotEmpty && minigamesOn() => CollectorProfile(key: ValueKey('me ${s.cloud.username}'), username: s.cloud.username, embedded: true),
-        'purchases' => const PurchasesView(),
-        'accounts' => const _AccountsTab(),
-        'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
-        'matches' => const MyInfoTab(matches: true),
-        'stats' => const StatisticsView(),
-        'advanced' => StatsScreen(visible: widget.visible),
-        'tools' => const ProfileToolsView(),
-        'badges' => const BadgesView(),
-        'riot' when riot != null => PlayerProfileScreen(
-            key: ValueKey(riot.puuid),
-            puuid: riot.puuid,
-            name: riot.gameName,
-            tag: riot.tagLine,
-          ),
-        _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: () => setState(() => tab = 'matches')),
-      };
-      if (widget.only != null) return body;
-      if (ShellTabs.bottom(context)) {
-        ShellTabs.publish('Profile', [
-          TabRowSpec([for (final t in tabs) TabEntry(t.$1, t.$1 == 'accounts' ? 'Accounts' : t.$1 == 'collector' ? 'Collector' : t.$1 == 'servers' ? 'Servers' : t.$1 == 'myinfo' ? 'My Info' : t.$1 == 'tools' ? 'Rank' : t.$1 == 'stats' ? 'Stats' : t.$1 == 'advanced' ? 'Advanced' : t.$1 == 'riot' ? 'Riot' : t.$1 == 'badges' ? 'Badges' : t.$2[0] + t.$2.substring(1).toLowerCase(), t.$3)], tab,
-              (id) => setState(() => tab = id)),
-        ]);
-        return body;
-      }
-      ShellTabs.publish('Profile', const []);
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          height: 44,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-            for (final t in tabs)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
-                  showCheckmark: false,
-                  label: Text(t.$2),
-                  selected: tab == t.$1,
-                  onSelected: (_) => setState(() => tab = t.$1),
-                ),
-              ),
-          ]),
-        ),
-        Expanded(child: body),
-      ]);
-    });
-  }
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final riot = riotLive(s) ? s.riot.active : null;
+        return switch (tab) {
+          'purchases' => const PurchasesView(),
+          'accounts' => const _AccountsTab(),
+          'servers' => ServerStatusScreen(embedded: true, region: riot?.region),
+          'matches' => const MyInfoTab(matches: true),
+          'stats' => const StatisticsView(),
+          'advanced' => StatsScreen(visible: visible),
+          'tools' => const ProfileToolsView(),
+          'riot' => riot == null
+              ? ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 150), children: const [RiotNeeded(title: 'Riot page', why: 'This is your account the way VALORANT shows it.')])
+              : PlayerProfileScreen(key: ValueKey(riot.puuid), puuid: riot.puuid, name: riot.gameName, tag: riot.tagLine),
+          _ => MyInfoTab(top: _overview(context, s, riot), onOpenMatches: onOpenMatches),
+        };
+      });
 
   /// The overview part of My Info: your name and your collection counts.
   List<Widget> _overview(BuildContext context, AppScope s, RiotAccount? riot) {
     final d = s.data;
     Widget stat(String label, String value) => Expanded(child: StatTile(value, label));
     return [
-      ScreenTitle(riot?.gameName ?? (d.name.isEmpty ? 'Profile' : d.name), eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'profile',
+      ScreenTitle(riot?.gameName ?? d.profileName.split('#').first, eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'riot',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            const MyCollectorButton(),
-            IconButton(tooltip: 'Share profile', icon: const Icon(Icons.ios_share, color: VColors.muted), onPressed: () => openShareProfile(context)),
+            IconButton(
+              tooltip: 'Share this account',
+              icon: const Icon(Icons.ios_share, color: VColors.muted),
+              onPressed: () => s.cloud.user == null ? toast(context, 'Log in to your VALOWISH account to have a link.') : shareProfileLink(context, '${shareLink(s)}?tab=valorant&riot=${d.profileId}', me: true),
+            ),
             if (riotLive(s))
               IconButton(
                 tooltip: 'My player profile and tracker.gg',
                 icon: const Icon(Icons.person_search_outlined, color: VColors.muted),
                 onPressed: () {
                   final a = s.riot.active!;
-                  final i = a.riotId.lastIndexOf('#');
-                  openPlayerProfile(context, puuid: a.puuid, name: i < 0 ? a.riotId : a.riotId.substring(0, i), tag: i < 0 ? '' : a.riotId.substring(i + 1));
+                  openPlayerProfile(context, puuid: a.puuid, name: a.gameName, tag: a.tagLine);
                 },
               ),
-            IconButton(tooltip: 'Edit VALOWISH name', icon: const Icon(Icons.edit_outlined, color: VColors.muted), onPressed: () async {
-              final v = await askText(context, title: 'YOUR NAME', initial: d.name);
-              if (v != null) d.setName(v);
-            }),
           ])),
       if (riot != null) ...[
         Builder(builder: (context) {
@@ -186,33 +116,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           );
         }),
-        const SizedBox(height: 10),
-      ] else ...[
-        // 35.0: your VALOWISH picture and background.
-        CutClip(
-          cut: 14,
-          child: SizedBox(
-            height: 132,
-            child: Stack(fit: StackFit.expand, children: [
-              const ColoredBox(color: Color(0xFF10151C)),
-              bgOf(context, myBackground(s)),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xE00A0F15), VColor(0x4D0A0F15)]))),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(children: [
-                  collectorPic(s, myPicture(s), size: 88, border: VColors.red),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(valowishName(s), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900, color: Colors.white)),
-                      if (s.cloud.username.isNotEmpty && s.cloud.displayName.isNotEmpty) Text('@${s.cloud.username}', style: VText.b(14, color: Colors.white70)),
-                    ]),
-                  ),
-                ]),
-              ),
-            ]),
-          ),
-        ),
         const SizedBox(height: 10),
       ],
       Row(children: [
@@ -836,8 +739,8 @@ class _CloudCardState extends State<CloudCard> {
         const Eyebrow('valowish cloud'),
         const SizedBox(height: 4),
         if (c.user != null) ...[
-          if (c.displayName.isNotEmpty) ...[
-            Text(c.displayName, style: VText.d(24, weight: FontWeight.w900)),
+          if (s.data.name.isNotEmpty) ...[
+            Text(s.data.name, style: VText.d(24, weight: FontWeight.w900)),
             Text('@${c.username}', style: VText.m(11, color: VColors.text)),
           ] else
             Text(c.username.isEmpty ? 'Signed in' : c.username, style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -864,7 +767,7 @@ class _CloudCardState extends State<CloudCard> {
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final (label, title, hint, initial, fn) in [
-              (c.displayName.isEmpty ? 'SET NAME' : 'CHANGE NAME', 'YOUR NAME', 'Shown above your username, e.g. Alex (empty = none)', c.displayName, c.changeDisplayName),
+              (s.data.name.isEmpty ? 'SET NAME' : 'CHANGE NAME', 'YOUR NAME', 'Everyone sees this instead of your username (empty = your username)', s.data.name, (String v) => saveMyName(s.data, c, v)),
               ('CHANGE USERNAME', 'NEW USERNAME', '3–20 letters, numbers, _ or .', c.username, c.changeUsername),
               (c.contactEmail.isEmpty ? 'ADD EMAIL' : 'CHANGE EMAIL', 'EMAIL (OPTIONAL)', 'Leave empty to remove it', c.contactEmail, c.changeContactEmail),
             ])

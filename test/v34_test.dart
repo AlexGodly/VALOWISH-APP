@@ -56,15 +56,15 @@ void main() {
   });
 
   test('hidden tabs are off only when you ask, and not while shown elsewhere', () {
-    TabLayout.save('main', [for (final (id, on) in TabLayout.of('main')) (id, on && id != 'live' && id != 'social')]);
+    TabLayout.save('main', [for (final (id, on) in TabLayout.of('main')) (id, on && id != 'live' && id != 'riot')]);
     expect(TabLayout.off('live'), isFalse);
     StorePrefs.instance.put('tabs.off', true);
     expect(TabLayout.off('live'), isTrue);
-    expect(TabLayout.off('social'), isTrue);
+    expect(TabLayout.off('riot'), isTrue);
     expect(TabLayout.off('store'), isFalse);
-    TabLayout.addCustom('Mine', 'star', ['Main:live', 'Social:inbox']);
+    TabLayout.addCustom('Mine', 'star', ['Main:live', 'Riot:inbox']);
     expect(TabLayout.off('live'), isFalse);
-    expect(TabLayout.off('social'), isFalse);
+    expect(TabLayout.off('riot'), isFalse);
   });
 
   test('full power follows the memory you give it', () {

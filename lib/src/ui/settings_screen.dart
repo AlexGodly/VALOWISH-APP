@@ -185,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                               child: ListTile(
                                 leading: const Icon(Icons.tune, color: VColors.red),
                                 title: Text(e.$3, style: VText.d(16, weight: FontWeight.w900)),
-                                subtitle: Text([const ['ACCOUNT', 'STORE', 'MINIGAMES', 'LIVE', 'SOCIAL', 'APP', 'ABOUT'][e.$2], _snippet(e.$4)].where((x) => x.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
+                                subtitle: Text([const ['ACCOUNT', 'STORE', 'MINIGAMES', 'LIVE', 'FRIENDS', 'APP', 'ABOUT'][e.$2], _snippet(e.$4)].where((x) => x.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () => _go(e),
                               ),
@@ -216,49 +216,14 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(s.cloud.user == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined, color: s.cloud.user == null ? VColors.amber : VColors.green),
-                      title: Text(s.cloud.user == null ? 'Not logged in' : (s.cloud.displayName.isNotEmpty ? s.cloud.displayName : s.cloud.username), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      title: Text(s.cloud.user == null ? 'Not logged in' : valowishName(s), style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text(s.cloud.user == null
                           ? 'Your data is only on this device. Log in or create a free account to keep it everywhere.'
-                          : '${s.cloud.displayName.isNotEmpty ? '@${s.cloud.username}\n' : ''}Every profile, Riot accounts included, is kept in the cloud.'),
+                          : '${s.data.name.isNotEmpty ? '@${s.cloud.username}\n' : ''}Everything you have, Riot accounts included, is kept in the cloud.'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  ListenableBuilder(
-                    listenable: StorePrefs.instance,
-                    builder: (context, _) => Panel(
-                      child: InfoSwitch(
-                        icon: Icons.switch_account_outlined,
-                        title: 'Show the VALOWISH profile in the account switcher',
-                        info: 'The VALOWISH profile keeps lists that belong to no Riot account. Off (default): the switcher only lists your Riot accounts, and the VALOWISH profile is only used when no Riot account is added. You can still open it here any time.',
-                        value: StorePrefs.instance.on('profile.showValowish'),
-                        onChanged: (v) async {
-                          await StorePrefs.instance.put('profile.showValowish', v);
-                          // Hidden while you're on it: go back to your first Riot account.
-                          if (!v && s.data.profileId.isEmpty && s.riot.accounts.isNotEmpty) await activateProfile(s, s.riot.accounts.first.puuid);
-                        },
-                      ),
-                    ),
-                  ),
-                  if (s.data.profileId.isNotEmpty && !StorePrefs.instance.on('profile.showValowish'))
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.person_outline, size: 18),
-                        label: const Text('OPEN THE VALOWISH PROFILE'),
-                        onPressed: () => activateProfile(s, ''),
-                      ),
-                    ),
-                  if (kIsWeb)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.history, size: 18),
-                        label: const Text('USE THE LEGACY WEBSITE'),
-                        onPressed: () => launchUrl(Uri.parse('https://alexgodly.github.io/VALOWISH/legacy/'), webOnlyWindowName: '_self'),
-                      ),
-                    ),
                   const SizedBox(height: 8),
                   const CloudCard(),
               ]),

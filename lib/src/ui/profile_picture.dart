@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../data/catalog.dart' show Item;
 import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
 import '../data/identity.dart';
+import '../data/share_profile.dart' show setLook;
 import '../data/vw_friends.dart';
 import 'net_image.dart';
 import 'profiles.dart' show orderedRiotProfiles;
-import 'collectors.dart' show parseBg, encodeBg, CollectorBackgroundPicker, CollectorBackgroundAdjust, BgImage, bgArt;
+import 'collectors.dart' show parseBg, encodeBg;
 import 'dart:math' as math;
 import 'theme.dart';
 import 'widgets.dart';
@@ -14,18 +15,17 @@ import 'wishcoin.dart';
 import '../data/card_book.dart';
 import '../engine/engine.dart' show fmt;
 
-/// Your VALOWISH picture (9.0): a Valorant player card id saved in your own
-/// synced data ('pfp'). No image is uploaded: everyone sees the card from the
-/// game's own card art. Empty = your first Riot account's card.
-///
-/// 35.0: everywhere the same order: your VALOWISH picture, else your collector
-/// one, else your first Riot account's card. With "Follow my collector
-/// profile" on, the collector picture goes first.
+/// Your picture (36.0: one for everything): the one you chose, else your first
+/// Riot account's player card. No image is uploaded: everyone sees the card
+/// from the game's own card art.
+String ownPicture(AppScope s) {
+  final own = '${s.data.root['pfp'] ?? ''}'.toLowerCase();
+  return own.isNotEmpty ? own : '${s.data.root['collectorPfp'] ?? ''}'.toLowerCase();
+}
+
 String myPicture(AppScope s) {
-  final own = '${s.data.root['pfp'] ?? ''}'.toLowerCase(), col = '${s.data.root['collectorPfp'] ?? ''}'.toLowerCase();
-  final first = vwFollows(s) ? col : own, second = vwFollows(s) ? own : col;
-  if (first.isNotEmpty) return first;
-  if (second.isNotEmpty) return second;
+  final own = ownPicture(s);
+  if (own.isNotEmpty) return own;
   // 10.0: your first account in your account order gives the automatic picture.
   for (final e in orderedRiotProfiles(s)) {
     final c = Identities.of(s, e.key).card;
@@ -34,24 +34,15 @@ String myPicture(AppScope s) {
   return '';
 }
 
-/// 35.0: your VALOWISH picture and background follow your collector profile
-/// (off until you turn it on in the VALOWISH section).
-bool vwFollows(AppScope s) => s.data.root['vwFollow'] == true;
-
-void setVwFollows(AppScope s, bool on) {
-  if (on) {
-    s.data.root['vwFollow'] = true;
-  } else {
-    s.data.root.remove('vwFollow');
-  }
-  s.data.save();
-  VwFriends.instance.load(force: true);
+/// Your background ("id@x,y,zoom").
+String myBackground(AppScope s) {
+  final own = '${s.data.root['vwBg'] ?? ''}';
+  return own.isNotEmpty ? own : '${s.data.root['collectorBg'] ?? ''}';
 }
 
-/// Your VALOWISH background ("id@x,y,zoom"): its own one, else the collector's.
-String myBackground(AppScope s) {
-  final own = '${s.data.root['vwBg'] ?? ''}', col = '${s.data.root['collectorBg'] ?? ''}';
-  return vwFollows(s) ? (col.isNotEmpty ? col : own) : (own.isNotEmpty ? own : col);
+void setMyBackground(AppScope s, String v) {
+  setLook(s.data, bg: v);
+  s.data.save();
 }
 
 /// 24.0.1: a picture's art. Player cards are a bare uuid (as before); any
@@ -83,104 +74,14 @@ String pictureName(AppScope s, String pfp) {
 }
 
 void setMyPicture(AppScope s, String card) {
-  if (card.isEmpty) {
-    s.data.root.remove('pfp');
-  } else {
-    s.data.root['pfp'] = card.toLowerCase();
-  }
+  setLook(s.data, pfp: card.toLowerCase());
   s.data.save();
   VwFriends.instance.load(force: true);
 }
 
-/// The card at the top of the VALOWISH tab: your picture and a change button.
-class MyPictureCard extends StatelessWidget {
-  const MyPictureCard({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Live(builder: (context, s) {
-      s.catalog.ensure('playercards');
-      final pfp = myPicture(s);
-      final id = pictureId(pfp);
-      final card = id.isEmpty || id.contains(':') ? null : s.catalog.item('playercards:$id');
-      final follow = vwFollows(s);
-      final own = '${s.data.root['pfp'] ?? ''}', col = '${s.data.root['collectorPfp'] ?? ''}';
-      final chosen = own.isNotEmpty && !follow;
-      final name = s.cloud.displayName.isNotEmpty ? s.cloud.displayName : (s.cloud.username.isNotEmpty ? '@${s.cloud.username}' : 'VALOWISH');
-      // 27.2: the collector background behind it (else the card's banner).
-      final bg = parseBg(myBackground(s));
-      final ownBg = '${s.data.root['vwBg'] ?? ''}'.isNotEmpty;
-      final bgItem = bg.id.isEmpty ? null : cardItem(s.catalog, bg.id);
-      final narrow = MediaQuery.sizeOf(context).width < 520;
-      Widget btn(IconData i, String l, VoidCallback f) => OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white30), backgroundColor: VColors.black38, visualDensity: VisualDensity.compact),
-            onPressed: f,
-            icon: Icon(i, size: 16),
-            label: Text(l),
-          );
-      return Material(
-        color: VColors.panel,
-        shape: cutShape(cut: 10, side: const BorderSide(color: VColors.lineHi)),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          if (bgItem != null && bgItem.known && bgArt(bgItem).isNotEmpty)
-            Positioned.fill(child: Opacity(opacity: 0.55, child: BgImage(item: bgItem, url: bgArt(bgItem), bg: bg)))
-          else if (card != null && card.known && card.hero.isNotEmpty)
-            Positioned.fill(child: Opacity(opacity: 0.45, child: webImage(card.hero, fit: BoxFit.cover))),
-          Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.95), VColors.panel.withValues(alpha: 0.3)])))),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Container(
-                  width: 78,
-                  height: 78,
-                  decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2)),
-                  child: PicArt(pfp: pfp, fallback: Padding(padding: const EdgeInsets.all(12), child: Image.asset('assets/branding/valowish-mark-256.png'))),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(24, weight: FontWeight.w900)),
-                    Text('Picture: ${own.isEmpty && col.isEmpty ? 'your Riot card' : pictureName(s, id).isNotEmpty ? pictureName(s, id) : 'your card'}${chosen || (own.isEmpty && col.isEmpty) ? '' : ' (collector profile)'}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
-                    Text(bgItem != null && bgItem.known ? 'Background: ${bgItem.name}${ownBg && !follow ? '' : ' (collector profile)'}' : 'Background: none',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
-                  ]),
-                ),
-                if (!narrow && !follow) FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PicturePicker())), icon: const Icon(Icons.image_outlined, size: 18), label: const Text('CHANGE')),
-              ]),
-              const SizedBox(height: 10),
-              // 27.2: picture and collector background, both with crop & move.
-              if (!follow) Wrap(spacing: 6, runSpacing: 6, children: [
-                if (narrow) btn(Icons.image_outlined, 'PICTURE', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PicturePicker()))),
-                if (chosen) btn(Icons.crop, 'CROP PICTURE', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: pfp, onSave: (v) => setMyPicture(s, v))))),
-                btn(Icons.wallpaper, 'BACKGROUND', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundPicker(vw: true)))),
-                if (ownBg) btn(Icons.crop, 'CROP BACKGROUND', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundAdjust(vw: true)))),
-              ]),
-              const SizedBox(height: 4),
-              // 35.0: one look for both.
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: follow,
-                onChanged: (v) => setVwFollows(s, v),
-                title: Text('Follow my collector profile', style: VText.b(14, weight: FontWeight.w700)),
-                subtitle: Text(follow ? 'Your picture and background are the ones on your collector profile, here, in the account switcher and in My info.' : 'Use the same picture and background as your collector profile.', style: VText.b(12, color: VColors.muted)),
-              ),
-            ]),
-          ),
-        ]),
-      );
-    });
-  }
-}
-
 /// Pick your picture: your accounts' cards first, then every card in the game.
 class PicturePicker extends StatefulWidget {
-  const PicturePicker({super.key, this.collector = false});
-
-  /// 27.2: picking the collector profile's picture instead of your VALOWISH one.
-  final bool collector;
+  const PicturePicker({super.key});
   @override
   State<PicturePicker> createState() => _PicturePickerState();
 }
@@ -190,19 +91,15 @@ class _PicturePickerState extends State<PicturePicker> {
   // 27.2: which kinds of your collected cards to show.
   Set<String> kinds = {};
 
-  String get _current => widget.collector ? '${AppScope.of(context).data.root['collectorPfp'] ?? ''}' : '${AppScope.of(context).data.root['pfp'] ?? ''}';
+  String get _current => ownPicture(AppScope.of(context));
 
   /// Saves the choice, then opens crop & move for it.
   Future<void> _set(AppScope s, String id, String name) async {
-    if (widget.collector) {
-      setCollectorPicture(s, id);
-    } else {
-      setMyPicture(s, id);
-    }
+    setMyPicture(s, id);
     if (!mounted) return;
     toast(context, 'Picture changed to $name.');
     await Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => PictureAdjust(pfp: id, title: 'CROP & MOVE', onSave: (v) => widget.collector ? setCollectorPicture(s, v) : setMyPicture(s, v)),
+      builder: (_) => PictureAdjust(pfp: id, title: 'CROP & MOVE', onSave: (v) => setMyPicture(s, v)),
     ));
   }
 
@@ -361,10 +258,10 @@ class _PicturePickerState extends State<PicturePicker> {
       final w = MediaQuery.sizeOf(context).width;
       final cols = (w.clamp(0, 1100) / 96).floor().clamp(3, 11);
       return Scaffold(
-        appBar: AppBar(title: Text(widget.collector ? 'COLLECTOR PICTURE' : 'YOUR PICTURE', style: VText.d(22, weight: FontWeight.w900)), actions: [
+        appBar: AppBar(title: Text('YOUR PICTURE', style: VText.d(22, weight: FontWeight.w900)), actions: [
           if (_current.isNotEmpty)
             TextButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: _current, onSave: (v) => widget.collector ? setCollectorPicture(s, v) : setMyPicture(s, v)))),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: _current, onSave: (v) => setMyPicture(s, v)))),
               icon: const Icon(Icons.crop, size: 18),
               label: const Text('CROP & MOVE'),
             ),
@@ -376,7 +273,7 @@ class _PicturePickerState extends State<PicturePicker> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 sliver: SliverList.list(children: [
-                  Muted(widget.collector ? 'Your collector profile\'s picture: your VALOWISH picture, one of your Riot accounts\' cards, or any card you collected. After you pick, crop and move it.' : 'Your picture shows to your VALOWISH friends, in search, on leaderboards and on your page. Your Riot accounts\' cards are free, any card you collected in Minigames (every kind and card game) costs 500 WishCoins, and any other player card is unlocked once at its card price. After you pick, crop and move it.', size: 12),
+                  Muted('Your picture shows on your profile and everywhere you do: friends, search, trades, parties and leaderboards. Your Riot accounts\' cards are free, any card you collected in Minigames (every kind and card game) costs 500 WishCoins, and any other player card is unlocked once at its card price. After you pick, crop and move it.', size: 12),
                   const SizedBox(height: 10),
                   // 27.2: one search and the filters for every section.
                   TextField(
@@ -402,15 +299,11 @@ class _PicturePickerState extends State<PicturePicker> {
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () {
-                      if (widget.collector) {
-                        setCollectorPicture(s, '');
-                      } else {
-                        setMyPicture(s, '');
-                      }
+                      setMyPicture(s, '');
                       Navigator.pop(context);
                     },
                     icon: const Icon(Icons.autorenew, size: 18),
-                    label: Text(widget.collector ? 'USE MY VALOWISH PICTURE' : 'USE MY RIOT CARD (AUTOMATIC)'),
+                    label: const Text('USE MY RIOT CARD (AUTOMATIC)'),
                   ),
                   const SizedBox(height: 14),
                   Text('YOUR ACCOUNTS\' CARDS', style: VText.d(18, weight: FontWeight.w900)),
@@ -595,19 +488,3 @@ class _PictureAdjustState extends State<PictureAdjust> {
   }
 }
 
-/// 27.2: what your collector profile shows as its picture: '' follows your
-/// VALOWISH picture, otherwise a card (a Riot account's player card or any
-/// card you collected), with its crop.
-String collectorPicture(AppScope s) {
-  final c = '${s.data.root['collectorPfp'] ?? ''}';
-  return c.isNotEmpty ? c : myPicture(s);
-}
-
-void setCollectorPicture(AppScope s, String v) {
-  if (v.isEmpty) {
-    s.data.root.remove('collectorPfp');
-  } else {
-    s.data.root['collectorPfp'] = v.toLowerCase();
-  }
-  s.data.save();
-}

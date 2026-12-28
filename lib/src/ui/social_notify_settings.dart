@@ -179,7 +179,7 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
         InfoSwitch(
           icon: Icons.visibility_off_outlined,
           title: 'Stay offline on accounts you\'re not using',
-          info: 'Watching an account for messages would show it online (on mobile) to its friends. On: those accounts stay offline to friends. The account you are using in Social still shows online.',
+          info: 'Watching an account for messages would show it online (on mobile) to its friends. On: those accounts stay offline to friends. The account you have open still shows online.',
           value: SocialNotifyPrefs.appearOffline(p),
           onChanged: (v) => _set(SocialNotifyPrefs.kOffline, v),
         ),
@@ -221,7 +221,7 @@ class _ChooseAlertPlayersState extends State<ChooseAlertPlayers> {
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 TextField(onChanged: (v) => setState(() => q = v.trim().toLowerCase()), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search friends', isDense: true)),
                 const SizedBox(height: 8),
-                if (all.isEmpty) const Muted('Your friends show here once Riot chat is connected (open Social, or wait a moment).', size: 12),
+                if (all.isEmpty) const Muted('Your friends show here once Riot chat is connected (open Riot, Friends, or wait a moment).', size: 12),
                 for (final x in all)
                   CheckboxListTile(
                     value: chosen.contains(x.$1.puuid),

@@ -12,6 +12,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'people.dart' show nameOf;
+
 class MpPlayer {
   MpPlayer(this.name, {this.ready = false, this.host = false, this.joined = 0, this.pfp = ''});
   final String name, pfp;
@@ -340,11 +342,11 @@ class Mp extends ChangeNotifier {
     } else if (isHost) {
       isHost = false;
       ready = false;
-      news = '@$to leads the party now';
+      news = '${nameOf(to)} leads the party now';
       _track();
       notifyListeners();
     } else {
-      news = '@$to leads the party now';
+      news = '${nameOf(to)} leads the party now';
       notifyListeners();
     }
   }
