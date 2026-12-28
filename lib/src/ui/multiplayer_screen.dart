@@ -1317,7 +1317,8 @@ class _PartyPillState extends State<PartyPill> {
     final mp = Mp.instance;
     if (hidden || !mp.inRoom) return const SizedBox.shrink();
     final z = MediaQuery.sizeOf(context);
-    final p = at ?? Offset(12, z.height - 150);
+    // Under the title during a match, so it never covers a game's buttons.
+    final p = at ?? (mp.playing ? Offset(12, MediaQuery.paddingOf(context).top + 62) : Offset(12, z.height - 150));
     final c = _tint(mp.game);
     final rank = mp.playing ? mp.ranking.indexOf(mp.me) : 0;
     return Positioned(
