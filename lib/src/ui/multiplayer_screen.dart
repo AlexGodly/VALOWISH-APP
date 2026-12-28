@@ -811,7 +811,7 @@ class _Players extends StatelessWidget {
           for (var i = l.length; i < mp.maxPlayers; i++)
             SizedBox(
               width: w,
-              height: i == l.length || cols > 2 ? 196 : 90,
+              height: i < (l.length / cols).ceil() * cols ? 196 : 90,
               child: Material(
                 color: VColors.panel.withValues(alpha: 0.5),
                 shape: cutShape(cut: 14, side: const BorderSide(color: VColors.lineHi)),

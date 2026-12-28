@@ -355,6 +355,8 @@ class Mp extends ChangeNotifier {
 
   Future<void> setReady(bool v) async {
     ready = v;
+    final p = players[me];
+    if (p != null) players[me] = MpPlayer(me, ready: v, host: p.host, joined: p.joined, pfp: p.pfp);
     if (v) news = null;
     notifyListeners();
     await _track();
