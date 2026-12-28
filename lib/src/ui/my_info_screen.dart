@@ -306,7 +306,7 @@ class _LevelPanelState extends State<LevelPanel> {
       return '${l.day} ${m[l.month - 1]}, ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
     }
 
-    final shown = all ? recent : recent.take(5).toList();
+    final shown = all ? recent : recent.take(3).toList();
     final firstWin = x.nextFirstWin;
     final firstWinReady = firstWin == null || firstWin.isBefore(DateTime.now());
     return Panel(
@@ -417,7 +417,7 @@ class _LevelPanelState extends State<LevelPanel> {
                 ],
               ]),
             ),
-          if (recent.length > 5)
+          if (recent.length > 3)
             Center(
               child: TextButton.icon(
                 onPressed: () => setState(() => all = !all),

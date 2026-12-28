@@ -42,8 +42,8 @@ class VTool extends StatelessWidget {
               ]),
             ),
             const SizedBox(height: 7),
-            Text(label.toUpperCase(),
-                textAlign: TextAlign.center, maxLines: 2, style: VText.m(9.5, color: off ? VColors.dim : (on ? VColors.red : VColors.text), spacing: 1.2)),
+            Text(label,
+                textAlign: TextAlign.center, maxLines: 2, style: VText.b(12, weight: FontWeight.w600, color: off ? VColors.dim : (on ? VColors.red : VColors.text))),
           ]),
         ),
       ),
@@ -70,8 +70,7 @@ class VPanel extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             if (title != null) ...[
               Row(children: [
-                Text('// ', style: VText.m(10, color: accent)),
-                Text(title!.toUpperCase(), style: VText.m(10, color: VColors.text, spacing: 2)),
+                Text(title!, style: VText.d(18, weight: FontWeight.w900)),
                 const SizedBox(width: 8),
                 Expanded(child: Container(height: 1, color: VColors.line)),
               ]),
@@ -104,9 +103,9 @@ class VStat extends StatelessWidget {
           Container(width: 14, height: 2, color: color),
         ]),
         const SizedBox(height: 10),
-        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value.toUpperCase(), style: VText.d(22, weight: FontWeight.w900))),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: VText.d(22, weight: FontWeight.w900))),
         const SizedBox(height: 2),
-        Text(label.toUpperCase(), style: VText.m(9, spacing: 1.2)),
+        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted, weight: FontWeight.w600)),
       ]),
     );
   }
