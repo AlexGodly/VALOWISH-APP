@@ -55,7 +55,8 @@ void main() {
     expect(on('main'), ['store', 'live', 'battlepass', 'riot', 'valowish', 'minigames', 'plan', 'discover', 'collection']);
     expect(isMiddleTab(4, 9), isTrue);
     expect(isMiddleTab(2, 9), isFalse);
-    expect(on('Collection').first, 'mygear');
+    expect(on('Collection').take(3), ['mygear', 'owned', 'wishlist']);
+    expect(on('Collection').last, 'rate');
     // Your own order stays.
     TabLayout.save('main', [for (final x in TabLayout.of('main').reversed) x]);
     expect(on('main').first, 'collection');

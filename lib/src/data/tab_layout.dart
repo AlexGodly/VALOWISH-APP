@@ -94,7 +94,7 @@ class TabLayout {
   /// is in the middle of the dock.
   static const _usual = {
     'main': 'store,live,battlepass,riot,valowish,minigames,plan,discover,collection',
-    'Collection': 'mygear,owned,wishlist,weapons,favorites,priority,browse,extras',
+    'Collection': 'mygear,owned,wishlist,weapons,favorites,priority,browse,extras,tierlists,bundleprog,skinlines,loadouts,lists,rate',
   };
 
   /// Every tab there is, so they can be arranged before their page was opened.
