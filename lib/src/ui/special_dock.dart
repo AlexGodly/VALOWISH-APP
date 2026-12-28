@@ -171,6 +171,16 @@ class SpecialDock extends StatelessWidget {
         return SizedBox(
           height: h,
           child: Stack(clipBehavior: Clip.none, children: [
+            // The page doesn't show through the lines between the panels.
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: BeveledRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(12), bottomRight: Radius.circular(12))),
+                  color: VColor(0xFF070B0F),
+                  shadows: [BoxShadow(color: VShadow(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
+                ),
+              ),
+            ),
             if (left > 0)
               at(0, a + la, () => [const Offset(12, 0), Offset(a - la - gap, 0), Offset(a + la - gap, h), Offset(0, h), const Offset(0, 12)], _side, Padding(padding: EdgeInsets.only(left: part * 0.05), child: row(0, left))),
             if (right > 0)

@@ -394,6 +394,9 @@ class TabLayout {
     return out;
   }
 
+  /// The main tabs of a layout that isn't on now (a preset).
+  static List<(String, bool)> readMain(String saved, List<TabInfo> all) => read(saved.isEmpty ? _usual['main']! : saved, all);
+
   static String _saved(String page) => page.startsWith('custom:') ? custom(page)?.tabs ?? '' : _text(_key(page));
   static String _order(String page) => changed(page) ? _saved(page) : _usual[page] ?? '';
   static List<(String, bool)> of(String page) => read(_order(page), infos(page));

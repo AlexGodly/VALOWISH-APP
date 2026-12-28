@@ -598,7 +598,7 @@ class _TabPresetsState extends State<TabPresets> {
       };
       final infos = [...mainInfos.values, for (final e in custom.entries) TabInfo(e.key, '', e.value)];
       return [
-        for (final (id, on) in TabLayout.read('${layout['main'] ?? ''}', infos))
+        for (final (id, on) in TabLayout.readMain('${layout['main'] ?? ''}', infos))
           if (on) custom[id] ?? mainInfos[id]?.icon ?? TabLayout.find(id)?.icon ?? Icons.tab,
       ];
     } catch (_) {
