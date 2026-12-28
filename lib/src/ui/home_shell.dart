@@ -710,11 +710,11 @@ class _Dock extends StatelessWidget {
               color: const VColor(0xF20D1218),
               shadows: const [BoxShadow(color: VShadow(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
             ),
-            child: SizedBox(height: 64, child: _tabs(context, box.maxWidth, core ? at : -1)),
+            child: SizedBox(height: 64, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _tabs(context, box.maxWidth, core ? at : -1))),
           );
           if (!core) return bar;
           // 38.0: VALOWISH in the middle stands out above the bar.
-          final wide = (per * 1.6).clamp(56.0, 84.0), size = wide.clamp(56.0, 72.0), rest = (box.maxWidth - wide) / (n - 1);
+          final wide = (per * 1.6).clamp(56.0, 84.0), size = wide.clamp(56.0, 72.0), rest = (box.maxWidth - 8 - wide) / (n - 1);
           final names = StorePrefs.instance.on('tabs.labels');
           return SizedBox(
             height: 78,
@@ -722,7 +722,7 @@ class _Dock extends StatelessWidget {
               Positioned(left: 0, right: 0, bottom: 0, child: bar),
               const Positioned(left: 14, right: 14, bottom: 63, child: DockLight()),
               Positioned(
-                left: at * rest + (wide - size) / 2,
+                left: 4 + at * rest + (wide - size) / 2,
                 top: names ? -4 : 0,
                 child: SfxTag('none', child: Semantics(
                   button: true,
@@ -755,7 +755,7 @@ class _Dock extends StatelessWidget {
     final n = tabs.length;
     if (width / n >= 32) {
       final wide = gap < 0 ? 0.0 : (width / n * 1.6).clamp(56.0, 84.0);
-      final per = gap < 0 ? width / n : (width - wide) / (n - 1);
+      final per = gap < 0 ? (width - 8) / n : (width - 8 - wide) / (n - 1);
       return Row(children: [
         for (var i = 0; i < n; i++)
           if (i == gap)
@@ -778,7 +778,6 @@ class _Dock extends StatelessWidget {
     });
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(children: [
         for (var i = 0; i < n; i++)
           SizedBox(
