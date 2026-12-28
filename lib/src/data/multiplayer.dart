@@ -36,9 +36,102 @@ const kMpIntroSeconds = 5;
 /// Someone whose connection drops has this long to come back in a match.
 const kMpGraceSeconds = 12;
 
+/// 41.0: who the party plays with.
+const kMpModes = [
+  ('friends', 'Friends only', 'Your party, nobody else'),
+  ('players', 'Find players', 'Alone or as a party, against whoever is looking'),
+  ('bots', 'Play with bots', 'Start right away, no waiting'),
+];
+
+/// Everyone for themselves, two teams, or your party together against the bots.
+const kMpFormats = [
+  ('ffa', 'Free for all', 'Everyone for themselves'),
+  ('teams', 'Two teams', 'The better average wins'),
+  ('coop', 'Together against bots', 'Your party on one team'),
+];
+
+/// The bots' names: they are always shown as bots.
+const kMpBots = ['Pixel', 'Orbit', 'Rusty', 'Nimbus', 'Cobalt', 'Tango', 'Marble', 'Echo'];
+const kMpBotLevels = ['Easy', 'Normal', 'Hard'];
+bool isBot(String name) => name.startsWith('bot:');
+
+/// Someone looking for a match, as everyone looking sees it.
+class MpTicket {
+  const MpTicket({required this.user, required this.code, required this.game, required this.any, required this.fee, required this.size, required this.n, required this.at, this.format = 'ffa'});
+  factory MpTicket.from(Map j) => MpTicket(
+        user: '${j['u'] ?? ''}',
+        code: '${j['c'] ?? ''}',
+        game: '${j['g'] ?? ''}',
+        any: j['any'] == true,
+        fee: (j['fee'] as num?)?.toInt() ?? 0,
+        size: (j['size'] as num?)?.toInt() ?? 4,
+        n: (j['n'] as num?)?.toInt() ?? 1,
+        at: (j['t'] as num?)?.toInt() ?? 0,
+        format: '${j['f'] ?? 'ffa'}',
+      );
+  final String user, code, game, format;
+  final bool any;
+  final int fee, size, n, at;
+  Map<String, dynamic> toJson() => {'u': user, 'c': code, 'g': game, 'any': any, 'fee': fee, 'size': size, 'n': n, 't': at, 'f': format};
+}
+
+/// What [code] does next, worked out the same way on every device from who is
+/// looking: join someone's party, change to the game they want, or wait.
+({String join, String game}) mpMatch(List<MpTicket> all, String code) {
+  final l = [...all]..sort((a, b) => a.at != b.at ? a.at.compareTo(b.at) : a.code.compareTo(b.code));
+  final taken = <String>{};
+  for (final a in l) {
+    if (taken.contains(a.code)) continue;
+    var room = a.n;
+    // A party open to any game plays the one its first match asked for.
+    var game = a.any ? '' : a.game;
+    for (final b in l) {
+      if (b.code == a.code || taken.contains(b.code) || (b.at != a.at ? b.at < a.at : b.code.compareTo(a.code) < 0)) continue;
+      if (b.fee != a.fee || b.format != a.format || room + b.n > a.size) continue;
+      if (!b.any && game.isNotEmpty && b.game != game) continue;
+      if (!b.any && game.isEmpty) game = b.game;
+      room += b.n;
+      taken.add(b.code);
+      if (b.code == code) return (join: b.any || a.game == b.game ? a.code : '', game: '');
+    }
+    if (a.code == code) return (join: '', game: a.any && game.isNotEmpty && game != a.game ? game : '');
+    taken.add(a.code);
+  }
+  return (join: '', game: '');
+}
+
+/// Two even teams: 0, 1, 1, 0, 0, 1… or people against bots.
+Map<String, int> mpTeams(List<String> names, String format) => switch (format) {
+      'coop' => {for (final n in names) n: isBot(n) ? 1 : 0},
+      'teams' => {for (final (i, n) in names.indexed) n: ((i + 1) ~/ 2).isEven ? 0 : 1},
+      _ => const {},
+    };
+
+/// A bot's score [sec] seconds into a match. Every device works out the same one
+/// from the match's seed, so nothing has to be sent.
+int mpBotScore(String name, {required int seed, required bool gamble, required int base, required int level, required double sec, bool end = false}) {
+  final r = math.Random(seed ^ name.codeUnits.fold(7, (a, c) => (a * 31 + c) & 0x3FFFFFFF));
+  if (gamble) {
+    var chips = kMpChips;
+    final win = const [0.44, 0.47, 0.5][level.clamp(0, 2)];
+    for (var t = 5.0; t <= (end ? kMpGambleSeconds : sec); t += 4 + r.nextInt(5)) {
+      final bet = math.max(100, (chips * (0.05 + r.nextDouble() * 0.2)) ~/ 100 * 100);
+      if (chips < 100) break;
+      chips += r.nextDouble() < win ? bet : -math.min(bet, chips);
+    }
+    return chips;
+  }
+  final top = math.max(1, (base * const [0.55, 0.8, 1.05][level.clamp(0, 2)] * (0.75 + r.nextDouble() * 0.5)).round());
+  final takes = 28 + r.nextDouble() * 45;
+  return end || sec >= takes ? top : (top * math.max(0, sec) / takes).floor();
+}
+
 /// How a match ended.
 class MpResult {
-  const MpResult({required this.game, required this.name, required this.fee, required this.pot, required this.ranking, required this.scores, required this.done, required this.winners, required this.change});
+  const MpResult({required this.game, required this.name, required this.fee, required this.pot, required this.ranking, required this.scores, required this.done, required this.winners, required this.change, this.teams = const {}});
+
+  /// Which team everyone was on (empty: everyone for themselves).
+  final Map<String, int> teams;
   final String game, name;
   final int fee, pot;
   final List<String> ranking, winners;
@@ -75,6 +168,37 @@ class Mp extends ChangeNotifier {
 
   final Map<String, MpPlayer> players = {};
 
+  // 41.0: who the party plays with, and the bots in it.
+  String mode = 'friends', format = 'ffa';
+  int botLevel = 1;
+  List<String> bots = [];
+
+  /// Looking for players: any game is fine, and bots come in when nobody does.
+  bool anyGame = true, fillBots = true;
+  bool searching = false;
+  int searchSince = 0, lookingNow = 0, _arrivedAt = 0, _hadPeople = 1;
+  RealtimeChannel? _queue;
+  Timer? _queueTick;
+  bool _fromQueue = false;
+  Map<String, int> teams = {};
+  int _paid = 0, _botBase = 7;
+
+  /// A game's usual good score for the bots (your best at it, when you have one).
+  int Function(String game)? botBase;
+
+  /// Someone you blocked never ends up in your party through the search.
+  bool Function(String user)? isBlocked;
+
+  /// Every game that can be played, for a party that takes any.
+  List<(String, String)> Function()? allGames;
+
+  /// Alone with bots: no connection at all.
+  bool get local => _offline;
+  List<MpPlayer> get people => [for (final p in byJoin) if (!isBot(p.name)) p];
+
+  /// What a match costs: free with bots, because they don't pay in.
+  int get entry => playing ? _paid : bots.isEmpty ? fee : 0;
+
   /// 'lobby' or 'playing'.
   String state = 'lobby';
 
@@ -105,10 +229,11 @@ class Mp extends ChangeNotifier {
   bool get intro => playing && DateTime.now().millisecondsSinceEpoch < startAt;
   bool get tournament => playing && game.startsWith('gamble:') && !finished.contains(me);
   bool playingMini(String id) => playing && game == 'mini:$id' && !finished.contains(me);
-  int get pot => fee * starters.length;
+  int get pot => _paid * starters.length;
   String get leader => players.values.where((p) => p.host).firstOrNull?.name ?? '';
   List<MpPlayer> get byJoin => players.values.toList()..sort((a, b) => a.joined != b.joined ? a.joined.compareTo(b.joined) : a.name.compareTo(b.name));
-  bool get allReady => players.length >= 2 && players.values.every((p) => p.ready || p.host);
+  bool get allReady => players.length >= 2 && readyAll;
+  bool get readyAll => players.values.every((p) => p.ready || p.host);
   int get secondsLeft {
     final total = game.startsWith('gamble:') ? kMpGambleSeconds : kMpMiniSeconds;
     final left = startAt + total * 1000 - DateTime.now().millisecondsSinceEpoch;
@@ -124,13 +249,14 @@ class Mp extends ChangeNotifier {
   /// The same random numbers for everyone in the match.
   math.Random rng() => playing ? math.Random(seed) : math.Random();
 
-  Future<void> open(String roomCode, String name, {required bool host, String? gameKey, String? title, int? entry, int? size, String picture = ''}) async {
-    await leave();
+  Future<void> open(String roomCode, String name, {required bool host, String? gameKey, String? title, int? entry, int? size, String picture = '', bool local = false, bool queued = false}) async {
+    await leave(quiet: queued);
     code = roomCode.toUpperCase().trim();
     me = name;
     pfp = picture;
     isHost = host;
-    ready = host;
+    ready = host || queued;
+    _fromQueue = queued;
     _seenHost = host;
     error = null;
     if (host) {
@@ -142,6 +268,11 @@ class Mp extends ChangeNotifier {
       game = '';
       gameName = '';
     }
+    if (local) {
+      _offline = connected = true;
+      onPlayers({me: MpPlayer(me, ready: true, host: true, joined: 1, pfp: pfp)});
+      return;
+    }
     final joined = DateTime.now().millisecondsSinceEpoch;
     final ch = Supabase.instance.client.channel('vwmp-$code', opts: const RealtimeChannelConfig(self: true));
     _ch = ch;
@@ -152,6 +283,11 @@ class Mp extends ChangeNotifier {
       ..onBroadcast(event: 'start', callback: (m) => onStart(_body(m)))
       ..onBroadcast(event: 'score', callback: (m) => onScore(_body(m)))
       ..onBroadcast(event: 'crown', callback: (m) => onCrown(_body(m)))
+      ..onBroadcast(event: 'move', callback: (m) {
+        // The leader found a match: the whole party goes there.
+        final to = '${_body(m)['c'] ?? ''}';
+        if (!isHost && to.isNotEmpty && _body(m)['by'] == leader) open(to, me, host: false, picture: pfp, queued: true);
+      })
       ..onBroadcast(event: 'kick', callback: (m) {
         if ('${_body(m)['u']}' == me && !isHost) _out('The leader removed you from the party.');
       })
@@ -233,9 +369,24 @@ class Mp extends ChangeNotifier {
       _gone.remove(p);
       invited.remove(p);
     }
+    final before = {for (final p in players.keys) if (!isBot(p)) p};
     players
       ..clear()
-      ..addAll(next);
+      ..addAll({for (final e in next.entries) if (!isBot(e.key)) e.key: e.value});
+    if (isHost && !playing) {
+      // People come before bots.
+      final room = math.max(0, maxPlayers - players.length);
+      if (bots.length > room) bots = bots.take(room).toList();
+      final came = players.keys.where((p) => !before.contains(p) && p != me);
+      if (came.isNotEmpty) _arrivedAt = DateTime.now().millisecondsSinceEpoch;
+      for (final p in came) {
+        if (_fromQueue || searching) {
+          if (isBlocked?.call(p) ?? false) kick(p);
+        }
+      }
+      if (searching) _trackQueue();
+    }
+    _addBots();
     final hosts = [for (final p in byJoin) if (p.host) p];
     if (hosts.isNotEmpty) {
       _seenHost = true;
@@ -251,18 +402,181 @@ class Mp extends ChangeNotifier {
       // The leader is gone: whoever joined first takes over.
       _hostGone ??= Timer(const Duration(seconds: 5), () {
         _hostGone = null;
-        if (inRoom && leader.isEmpty && byJoin.firstOrNull?.name == me) _lead('The leader left: you lead the party now.');
+        if (inRoom && leader.isEmpty && people.firstOrNull?.name == me) _lead('The leader left: you lead the party now.');
       });
     }
-    if (!isHost && !playing && players.length > maxPlayers && hosts.isNotEmpty && game.isNotEmpty) {
-      final l = [...hosts.take(1), for (final p in byJoin) if (!p.host) p];
+    if (!isHost && !playing && people.length > maxPlayers && hosts.isNotEmpty && game.isNotEmpty) {
+      final l = [...hosts.take(1), for (final p in people) if (!p.host) p];
       if (l.indexWhere((p) => p.name == me) >= maxPlayers) {
-        _out('That party is full.');
+        _out(_fromQueue ? 'That match filled up before you got in. Search again.' : 'That party is full.');
         return;
       }
     }
     if (isHost) _sendCfg();
     _checkDone();
+    notifyListeners();
+  }
+
+  void _addBots() {
+    players.removeWhere((k, _) => isBot(k));
+    for (final (i, b) in bots.indexed) {
+      players[b] = MpPlayer(b, ready: true, joined: 9000000000000000 + i);
+    }
+  }
+
+  /// Leader: how many bots play along.
+  void setBots(int n) {
+    if ((inRoom && !isHost) || playing) return;
+    final room = math.max(0, maxPlayers - math.max(1, people.length));
+    bots = [for (final b in kMpBots.take(n.clamp(0, room))) 'bot:${b.toLowerCase()}'];
+    if (bots.isEmpty && format == 'coop') format = 'ffa';
+    if (inRoom) _addBots();
+    _sendCfg();
+    notifyListeners();
+  }
+
+  void removeBot(String b) {
+    if (!isHost || playing) return;
+    bots = [for (final x in bots) if (x != b) x];
+    if (bots.isEmpty && format == 'coop') format = 'ffa';
+    _addBots();
+    _sendCfg();
+    notifyListeners();
+  }
+
+  void setMode(String m) {
+    if ((inRoom && !isHost) || playing || m == mode) return;
+    stopSearch();
+    mode = m;
+    if (m != 'bots' && format == 'coop') format = 'ffa';
+    setBots(m == 'bots' ? math.max(1, maxPlayers - math.max(1, people.length)) : 0);
+  }
+
+  void setFormat(String f) {
+    if ((inRoom && !isHost) || playing) return;
+    format = f;
+    _sendCfg();
+    notifyListeners();
+  }
+
+  void setBotLevel(int l) {
+    if ((inRoom && !isHost) || playing) return;
+    botLevel = l;
+    _sendCfg();
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- looking for players
+
+  /// Leader: everyone looking shares one presence channel; nothing is stored.
+  /// Returns what's wrong, or null.
+  String? startSearch() {
+    if (!isHost || playing || searching || _offline) return null;
+    if (!readyAll) return 'Wait until everyone in your party is ready.';
+    if (people.length >= maxPlayers) return 'Your party is full: start the game, or make it bigger.';
+    if (anyGame) {
+      final l = allGames?.call() ?? const [];
+      if (l.isNotEmpty) {
+        final g = l[math.Random().nextInt(l.length)];
+        game = g.$1;
+        gameName = g.$2;
+      }
+    }
+    setBots(0);
+    searching = true;
+    searchSince = DateTime.now().millisecondsSinceEpoch;
+    _arrivedAt = 0;
+    _hadPeople = people.length;
+    lookingNow = 0;
+    final q = Supabase.instance.client.channel('vwmp-looking', opts: RealtimeChannelConfig(key: code));
+    _queue = q;
+    q
+      ..onPresenceSync((_) => _lookQueue())
+      ..subscribe((status, _) {
+        if (_queue == q && status == RealtimeSubscribeStatus.subscribed) _trackQueue();
+      });
+    _queueTick = Timer.periodic(const Duration(seconds: 1), (_) => _searchBeat());
+    _sendCfg();
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> _trackQueue() async {
+    try {
+      await _queue?.track(MpTicket(user: me, code: code, game: game, any: anyGame, fee: fee, size: maxPlayers, n: people.length, at: searchSince, format: format).toJson());
+    } catch (_) {}
+  }
+
+  void _lookQueue() {
+    final q = _queue;
+    if (q == null || !searching) return;
+    final l = <String, MpTicket>{};
+    try {
+      for (final st in q.presenceState()) {
+        for (final p in st.presences) {
+          final t = MpTicket.from(p.payload);
+          if (t.code.isNotEmpty && !(isBlocked?.call(t.user) ?? false)) l[t.code] = t;
+        }
+      }
+    } catch (_) {}
+    lookingNow = l.values.fold(0, (a, t) => a + t.n);
+    final next = mpMatch(l.values.toList(), code);
+    if (next.join.isNotEmpty && _arrivedAt == 0) {
+      _send('move', {'c': next.join, 'by': me});
+      final to = next.join;
+      // The others hear about it before the party closes.
+      Future.delayed(const Duration(milliseconds: 350), () {
+        if (searching) open(to, me, host: false, picture: pfp, queued: true);
+      });
+      return;
+    }
+    if (next.game.isNotEmpty) {
+      final g = (allGames?.call() ?? const <(String, String)>[]).where((x) => x.$1 == next.game).firstOrNull;
+      if (g != null) {
+        game = g.$1;
+        gameName = g.$2;
+        _trackQueue();
+        _sendCfg();
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Once a second while looking: starts when it's full, a little after the last
+  /// person came, or with bots when nobody does.
+  void _searchBeat() {
+    if (!searching || !isHost) return;
+    final now = DateTime.now().millisecondsSinceEpoch, n = people.length;
+    final since = _arrivedAt == 0 ? 0 : (now - _arrivedAt) ~/ 1000;
+    if (n >= 2 && readyAll && _arrivedAt > 0 && (n >= maxPlayers ? since >= 2 : since >= 10)) {
+      hostStart();
+    } else if (fillBots && n <= _hadPeople && now - searchSince > 40000) {
+      stopSearch();
+      setBots(maxPlayers - n);
+      news = 'Nobody else was looking, so bots joined. It\'s free.';
+      hostStart();
+    }
+    notifyListeners();
+  }
+
+  void stopSearch() {
+    if (!searching) return;
+    searching = false;
+    _queueTick?.cancel();
+    _queueTick = null;
+    final q = _queue;
+    _queue = null;
+    if (q != null) {
+      () async {
+        try {
+          await q.untrack();
+        } catch (_) {}
+        try {
+          await Supabase.instance.client.removeChannel(q);
+        } catch (_) {}
+      }();
+    }
+    _sendCfg();
     notifyListeners();
   }
 
@@ -280,11 +594,11 @@ class Mp extends ChangeNotifier {
 
   void _sendCfg() {
     if (!isHost) return;
-    _send('cfg', {'game': game, 'name': gameName, 'fee': fee, 'max': maxPlayers, 'state': state, 'by': me});
+    _send('cfg', {'game': game, 'name': gameName, 'fee': fee, 'max': maxPlayers, 'state': state, 'by': me, 'mode': mode, 'bots': bots, 'lv': botLevel, 'fmt': format, 'look': searching});
   }
 
   void setGame(String key, String name) {
-    if (!isHost || playing || key == game) return;
+    if ((inRoom && !isHost) || playing || searching || key == game) return;
     game = key;
     gameName = name;
     _sendCfg();
@@ -292,15 +606,17 @@ class Mp extends ChangeNotifier {
   }
 
   void setFee(int v) {
-    if (!isHost || playing) return;
+    if ((inRoom && !isHost) || playing || searching) return;
     fee = v.clamp(0, 10000000);
     _sendCfg();
     notifyListeners();
   }
 
   void setSize(int v) {
-    if (!isHost || playing) return;
-    maxPlayers = v.clamp(math.max(2, players.length), 8);
+    if ((inRoom && !isHost) || playing || searching) return;
+    maxPlayers = v.clamp(math.max(2, people.length), 8);
+    // With bots, a bigger party means more of them.
+    if (mode == 'bots') setBots(maxPlayers - math.max(1, people.length));
     _sendCfg();
     notifyListeners();
   }
@@ -322,6 +638,12 @@ class Mp extends ChangeNotifier {
     game = g;
     gameName = '${j['name'] ?? ''}';
     fee = f;
+    mode = '${j['mode'] ?? 'friends'}';
+    format = '${j['fmt'] ?? 'ffa'}';
+    botLevel = (j['lv'] as num?)?.toInt() ?? 1;
+    searching = j['look'] == true;
+    bots = [for (final b in (j['bots'] as List? ?? const [])) if (isBot('$b')) '$b'];
+    _addBots();
     maxPlayers = (j['max'] as num?)?.toInt() ?? maxPlayers;
     notifyListeners();
   }
@@ -330,7 +652,8 @@ class Mp extends ChangeNotifier {
 
   /// Leader: hand the crown to someone else.
   void crown(String to) {
-    if (!isHost || !players.containsKey(to) || to == me) return;
+    if (!isHost || !players.containsKey(to) || to == me || isBot(to)) return;
+    stopSearch();
     _send('crown', {'to': to});
     if (_offline) onCrown({'to': to});
   }
@@ -352,6 +675,7 @@ class Mp extends ChangeNotifier {
   }
 
   void kick(String who) {
+    if (isBot(who)) return removeBot(who);
     if (isHost && who != me) _send('kick', {'u': who});
   }
 
@@ -371,7 +695,12 @@ class Mp extends ChangeNotifier {
     final list = byJoin;
     if (list.length < 2) return 'You need at least 2 players.';
     if (!allReady) return 'Wait until everyone is ready.';
-    final m = {'seed': math.Random().nextInt(1 << 31), 'game': game, 'name': gameName, 'fee': fee, 'players': [for (final p in list.take(maxPlayers)) p.name]};
+    final names = [for (final p in list.take(maxPlayers)) p.name];
+    final m = {
+      'seed': math.Random().nextInt(1 << 31), 'game': game, 'name': gameName, 'fee': entry, 'players': names, //
+      'teams': mpTeams(names, format), 'base': math.max(1, botBase?.call(game) ?? 7), 'lv': botLevel,
+    };
+    stopSearch();
     _send('start', m);
     if (_offline) onStart(m);
     return null;
@@ -393,7 +722,12 @@ class Mp extends ChangeNotifier {
       return;
     }
     // What you said ready to is what you play and pay.
-    if (!isHost && (!ready || (j['fee'] as num?)?.toInt() != fee || '${j['game']}' != game)) return;
+    if (!isHost && (!ready || (j['fee'] as num?)?.toInt() != entry || '${j['game']}' != game)) return;
+    _paid = (j['fee'] as num?)?.toInt() ?? 0;
+    _botBase = (j['base'] as num?)?.toInt() ?? 7;
+    botLevel = (j['lv'] as num?)?.toInt() ?? 1;
+    teams = {for (final e in ((j['teams'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
+    searching = false;
     starters = l;
     seed = (j['seed'] as num?)?.toInt() ?? 0;
     // Counted from now on each device, so a clock that is wrong doesn't matter.
@@ -407,10 +741,11 @@ class Mp extends ChangeNotifier {
     state = 'playing';
     news = null;
     last = null;
-    pay?.call(fee);
+    pay?.call(_paid);
     _sendCfg();
     _clock?.cancel();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      _playBots();
       if (secondsLeft <= 0) {
         if (!finished.contains(me)) submit(game.startsWith('gamble:') ? chips : scores[me] ?? 0, final_: true);
         _checkDone(force: true);
@@ -420,6 +755,18 @@ class Mp extends ChangeNotifier {
       notifyListeners();
     });
     notifyListeners();
+  }
+
+  void _playBots({bool end = false}) {
+    if (!playing) return;
+    final sec = (DateTime.now().millisecondsSinceEpoch - startAt) / 1000;
+    for (final b in starters.where(isBot)) {
+      if (finished.contains(b)) continue;
+      final gamble = game.startsWith('gamble:');
+      int at({bool last = false}) => mpBotScore(b, seed: seed, gamble: gamble, base: _botBase, level: botLevel, sec: sec, end: last);
+      scores[b] = at(last: end);
+      if (end || (!gamble && sec > 0 && scores[b] == at(last: true))) finished.add(b);
+    }
   }
 
   /// Your score so far (live) or your final score.
@@ -475,13 +822,16 @@ class Mp extends ChangeNotifier {
   /// Everyone finished (or left, or time ran out): pay the winners.
   void _checkDone({bool force = false}) {
     if (state != 'playing' || intro) return;
+    // Every person is done: the bots don't keep you waiting.
+    if (force || starters.every((p) => isBot(p) || finished.contains(p) || (p != me && _left(p)))) _playBots(end: true);
     final waiting = starters.where((p) => !finished.contains(p) && (p == me || !_left(p)));
     if (waiting.isNotEmpty && !force) return;
     _clock?.cancel();
     final w = winners;
     // Nobody scored: everyone gets their entry back.
+    final fee = _paid;
     final back = w.isEmpty ? fee : (w.contains(me) ? pot ~/ w.length : 0);
-    last = MpResult(game: game, name: gameName, fee: fee, pot: pot, ranking: ranking, scores: {...scores}, done: {...finished}, winners: w, change: back - fee);
+    last = MpResult(game: game, name: gameName, fee: fee, pot: pot, ranking: ranking, scores: {...scores}, done: {...finished}, winners: w, change: back - fee, teams: {...teams});
     played++;
     for (final p in w) {
       wins[p] = (wins[p] ?? 0) + 1;
@@ -498,6 +848,16 @@ class Mp extends ChangeNotifier {
   List<String> get winners {
     if (starters.isEmpty) return const [];
     int s(String p) => finished.contains(p) ? (scores[p] ?? 0) : 0;
+    if (teams.isNotEmpty) {
+      double mean(int t) {
+        final l = [for (final p in starters) if (teams[p] == t) s(p)];
+        return l.isEmpty ? 0 : l.reduce((a, b) => a + b) / l.length;
+      }
+
+      final a = mean(0), b = mean(1), top = math.max(a, b);
+      if (top <= 0) return const [];
+      return [for (final p in starters) if ((teams[p] == 0 ? a : b) == top) p];
+    }
     final best = starters.map(s).reduce(math.max);
     if (best <= 0) return const [];
     return [for (final p in starters) if (s(p) == best) p];
@@ -521,15 +881,17 @@ class Mp extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> leave() async {
+  /// [quiet]: the whole party moves on, so nobody takes over the old one.
+  Future<void> leave({bool quiet = false}) async {
+    stopSearch();
     for (final t in [_clock, _scoreSend, _hostGone, _empty]) {
       t?.cancel();
     }
     _clock = _scoreSend = _hostGone = _empty = null;
     final ch = _ch;
     // The one who joined next leads from here.
-    if (ch != null && isHost) {
-      final next = byJoin.where((p) => p.name != me).firstOrNull;
+    if (ch != null && isHost && !quiet) {
+      final next = byJoin.where((p) => p.name != me && !isBot(p.name)).firstOrNull;
       if (next != null) _send('crown', {'to': next.name});
     }
     _ch = null;
@@ -542,6 +904,9 @@ class Mp extends ChangeNotifier {
     played = 0;
     _joined = 0;
     starters = [];
+    teams = {};
+    _paid = 0;
+    _fromQueue = searching = false;
     for (final m in [players, scores, wins, invited, _gone]) {
       m.clear();
     }
