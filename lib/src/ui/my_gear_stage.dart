@@ -105,10 +105,10 @@ class _GunTileState extends State<_GunTile> {
                 widget.onMenu(box.localToGlobal(box.size.center(Offset.zero)));
               },
               child: LayoutBuilder(builder: (context, box) {
-                final low = box.maxHeight < 84;
+                final low = box.maxHeight < 104;
                 return Stack(fit: StackFit.expand, children: [
                   Padding(
-                    padding: EdgeInsets.fromLTRB(10, 8, buddy != null ? 26 : 10, low ? 18 : 34),
+                    padding: EdgeInsets.fromLTRB(10, 8, buddy != null ? 26 : 10, low ? 25 : 43),
                     child: AnimatedScale(
                       scale: over ? 1.05 : 1,
                       duration: const Duration(milliseconds: 160),
@@ -125,8 +125,8 @@ class _GunTileState extends State<_GunTile> {
                     right: 36,
                     bottom: 7,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      if (!low) Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700)),
-                      Text(low ? '${widget.weapon.name}  $name' : widget.weapon.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w600, color: VColors.muted)),
+                      Text(low && (plain || widget.random) ? '${widget.weapon.name}, ${name.toLowerCase()}' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700)),
+                      if (!low) Text(widget.weapon.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w600, color: VColors.muted)),
                     ]),
                   ),
                   if (widget.onBuddy != null)
@@ -437,7 +437,7 @@ extension _GearBoard on _MyGearScreenState {
         }
         const gap = 10.0, head = 44.0;
         final side = (box.maxWidth * 0.028).clamp(20.0, 90.0);
-        final h = math.max(620.0, math.min(box.maxHeight - 70, box.maxWidth * 0.56));
+        final h = math.max(570.0, math.min(box.maxHeight - 80, box.maxWidth * 0.56));
         Widget column(List<String> cats) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, c) in cats.indexed) ...[
                 SizedBox(height: head, child: Align(alignment: i == 0 ? Alignment.topCenter : Alignment.center, child: _name(_kCategories[c]!))),
@@ -666,7 +666,7 @@ List<Widget> _browser(BuildContext context,
       ),
     ),
     if (count == 0)
-      const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(28), child: Center(child: Muted('Nothing matches.', size: 13))))
+      const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(28), child: Center(child: Muted('Nothing here with that search or those filters.', size: 13))))
     else
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
@@ -838,7 +838,8 @@ class _WeaponPageState extends State<_WeaponPage> {
 
   Widget _skins(BuildContext context, AppScope s) {
     final up = s.riot.ownedUpgrades, d = s.data;
-    bool has(Item x) => widget.any || x.isDefault || d.owns(x.id);
+    // What's on the gun is yours, even before the list of what you own is in.
+    bool has(Item x) => widget.any || x.isDefault || d.owns(x.id) || x.id.toLowerCase() == _is('SkinID');
     final all = [for (final it in s.catalog.kind('skins')) if (it.weapon == widget.weapon.name && it.levels.isNotEmpty) it];
     bool upgraded(Item x) => x.levels.skip(1).any((l) => up.contains(l.toLowerCase())) || x.chromas.skip(1).any((c) => up.contains(c.id.toLowerCase()));
     final now = widget.random() ? '' : _is('SkinID');
@@ -853,8 +854,8 @@ class _WeaponPageState extends State<_WeaponPage> {
     final mine = has(it);
     final ch = it.chromas.where((x) => x.id.toLowerCase() == chroma).firstOrNull ?? it.chromas.firstOrNull;
     final li = math.max(0, it.levels.indexWhere((l) => l.toLowerCase() == level));
-    bool lvHas(int i) => widget.any || (mine && (i == 0 || up.contains(it.levels[i].toLowerCase())));
-    bool chHas(int i) => widget.any || (mine && (i == 0 || up.contains(it.chromas[i].id.toLowerCase())));
+    bool lvHas(int i) => widget.any || (mine && (i == 0 || up.contains(it.levels[i].toLowerCase()) || it.levels[i].toLowerCase() == _is('SkinLevelID')));
+    bool chHas(int i) => widget.any || (mine && (i == 0 || up.contains(it.chromas[i].id.toLowerCase()) || it.chromas[i].id.toLowerCase() == _is('ChromaID')));
     final ci = ch == null ? 0 : it.chromas.indexOf(ch);
     final on = !random && !widget.random() && it.id.toLowerCase() == now && (it.levels.isEmpty || it.levels[li].toLowerCase() == _is('SkinLevelID')) && (ch == null || ch.id.toLowerCase() == _is('ChromaID'));
     final video = ci > 0 && ch!.video.isNotEmpty ? ch.video : li < it.levelInfo.length ? it.levelInfo[li].video : '';
