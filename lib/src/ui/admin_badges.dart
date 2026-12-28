@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -380,8 +381,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
         TextField(controller: desc, maxLength: 200, decoration: const InputDecoration(labelText: 'Description (shown when you hold or hover it)')),
       ]),
       _section('ICON', [
-        SegmentedButton<String>(
-          showSelectedIcon: false,
+        PremiumSwitch<String>(
           segments: const [
             ButtonSegment(value: 'icon', label: Text('ICON')),
             ButtonSegment(value: 'picture', label: Text('PICTURE')),
@@ -452,7 +452,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
       ]),
       _section('ANIMATION', [
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final a in kBadgeAnims) ChoiceChip(label: Text(a.$2), selected: (st['anim'] ?? 'none') == a.$1, onSelected: (_) => setState(() => st['anim'] = a.$1)),
+          for (final a in kBadgeAnims) PremiumChip(label: Text(a.$2), selected: (st['anim'] ?? 'none') == a.$1, onSelected: (_) => setState(() => st['anim'] = a.$1)),
         ]),
       ]),
     ]);

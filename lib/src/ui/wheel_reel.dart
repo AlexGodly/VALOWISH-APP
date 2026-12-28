@@ -13,6 +13,7 @@ import 'pack_rip.dart' show sfxPlay;
 import 'pack_sfx.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// What a paid spin costs once the free ones are used.
 const kWheelSpinCost = 2500;
@@ -293,7 +294,7 @@ class _WheelReelScreenState extends State<WheelReelScreen> {
             preferredSize: const Size.fromHeight(48),
             child: Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: SegmentedButton<String>(
+              child: PremiumSwitch<String>(
                 segments: const [
                   ButtonSegment(value: 'wheel', label: Text('WHEEL'), icon: Icon(Icons.album_outlined)),
                   ButtonSegment(value: 'reel', label: Text('REEL'), icon: Icon(Icons.view_carousel_outlined)),

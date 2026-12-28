@@ -13,6 +13,7 @@ import '../engine/engine.dart' show fmt;
 import 'card_shop.dart';
 import 'theme.dart' hide editionColor;
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 const kDeckSorts = [
   ('rarity', 'Rarest first', Icons.auto_awesome),
@@ -263,7 +264,7 @@ class DeckBar extends StatelessWidget {
             for (final x in quick)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: FilterChip(
+                child: PremiumChip(
                   visualDensity: VisualDensity.compact,
                   avatar: Icon(x.$3, size: 15, color: f.show == x.$1 ? VColors.green : VColors.muted),
                   showCheckmark: false,
@@ -357,7 +358,7 @@ class DeckBar extends StatelessWidget {
             );
         List<Widget> multi(Set<String> on, Iterable<String> all, void Function(Set<String>) put, {Color Function(String)? tint}) => [
               for (final x in all)
-                FilterChip(
+                PremiumChip(
                   showCheckmark: tint == null,
                   avatar: tint == null ? null : CircleAvatar(radius: 5, backgroundColor: tint(x)),
                   label: Text(x),
@@ -387,14 +388,14 @@ class DeckBar extends StatelessWidget {
             Expanded(
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
                 block('Sort', Icons.sort, [
-                  for (final x in [...extraSorts, ...kDeckSorts]) ChoiceChip(label: Text(x.$2), selected: f.sort == x.$1, onSelected: (_) => upd(() => f.sort = x.$1)),
+                  for (final x in [...extraSorts, ...kDeckSorts]) PremiumChip(label: Text(x.$2), selected: f.sort == x.$1, onSelected: (_) => upd(() => f.sort = x.$1)),
                 ]),
                 block('Value', Icons.toll, [
-                  for (final b in kDeckBands) FilterChip(label: Text(b.$2), selected: f.bands.contains(b.$1), onSelected: (v) => upd(() => f.bands = v ? {...f.bands, b.$1} : ({...f.bands}..remove(b.$1)))),
+                  for (final b in kDeckBands) PremiumChip(label: Text(b.$2), selected: f.bands.contains(b.$1), onSelected: (v) => upd(() => f.bands = v ? {...f.bands, b.$1} : ({...f.bands}..remove(b.$1)))),
                 ]),
                 block('Today\'s market', Icons.query_stats, [
-                  ChoiceChip(avatar: const Icon(Icons.trending_up, size: 16, color: VColors.green), label: const Text('Rising'), selected: f.trend == 'up', onSelected: (v) => upd(() => f.trend = v ? 'up' : '')),
-                  ChoiceChip(avatar: const Icon(Icons.trending_down, size: 16, color: VColors.red), label: const Text('Falling'), selected: f.trend == 'down', onSelected: (v) => upd(() => f.trend = v ? 'down' : '')),
+                  PremiumChip(avatar: const Icon(Icons.trending_up, size: 16, color: VColors.green), label: const Text('Rising'), selected: f.trend == 'up', onSelected: (v) => upd(() => f.trend = v ? 'up' : '')),
+                  PremiumChip(avatar: const Icon(Icons.trending_down, size: 16, color: VColors.red), label: const Text('Falling'), selected: f.trend == 'down', onSelected: (v) => upd(() => f.trend = v ? 'down' : '')),
                 ]),
                 if (editions.isNotEmpty) block('Skin edition', Icons.diamond_outlined, multi(f.editions, kPackOdds.keys.where(editions.contains), (x) => f.editions = x, tint: editionColor)),
                 if (weapons.isNotEmpty) block('Weapon', Icons.gps_fixed, multi(f.weapons, sorted(weapons), (x) => f.weapons = x)),
@@ -448,10 +449,9 @@ class DeckViews extends StatelessWidget {
   final String view;
   final ValueChanged<String> onView;
   @override
-  Widget build(BuildContext context) => SegmentedButton<String>(
-        showSelectedIcon: false,
-        style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact, selectedBackgroundColor: VColors.gold.withValues(alpha: 0.24), selectedForegroundColor: VColors.gold)
-            .copyWith(iconColor: WidgetStateProperty.resolveWith((x) => x.contains(WidgetState.selected) ? VColors.gold : VColors.muted)),
+  Widget build(BuildContext context) => PremiumSwitch<String>(
+        color: VColors.gold,
+        compact: true,
         segments: const [
           ButtonSegment(value: 'scroll', icon: Icon(Icons.grid_view, size: 16), label: Text('SCROLL')),
           ButtonSegment(value: 'pages', icon: Icon(Icons.auto_awesome_mosaic_outlined, size: 16), label: Text('PAGES')),

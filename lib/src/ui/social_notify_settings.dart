@@ -10,6 +10,7 @@ import '../platform/desktop_tray.dart';
 import '../riot/riot_chat.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Every friend we know of, from the open chat and every watched account.
 List<(RiotFriend, String)> knownFriends() {
@@ -92,7 +93,7 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
             padding: const EdgeInsets.only(left: 12, bottom: 4),
             child: Wrap(spacing: 6, runSpacing: 6, children: [
               for (final a in s.riot.accounts)
-                FilterChip(
+                PremiumChip(
                   label: Text(a.gameName.isEmpty ? 'Riot account' : a.gameName),
                   selected: !off.contains(a.puuid),
                   onSelected: (v) async {
@@ -122,16 +123,16 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
             padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
             child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text('WHEN', style: VText.m(10, color: VColors.muted, spacing: 1)),
-              ChoiceChip(label: const Text('They open VALORANT'), selected: when == 'valorant', onSelected: (_) => _set(SocialNotifyPrefs.kWhen, 'valorant')),
-              ChoiceChip(label: const Text('They come online'), selected: when == 'online', onSelected: (_) => _set(SocialNotifyPrefs.kWhen, 'online')),
+              PremiumChip(label: const Text('They open VALORANT'), selected: when == 'valorant', onSelected: (_) => _set(SocialNotifyPrefs.kWhen, 'valorant')),
+              PremiumChip(label: const Text('They come online'), selected: when == 'online', onSelected: (_) => _set(SocialNotifyPrefs.kWhen, 'online')),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
             child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text('WHO', style: VText.m(10, color: VColors.muted, spacing: 1)),
-              ChoiceChip(label: Text('Players I choose · ${chosen.length}'), selected: who == 'chosen', onSelected: (_) => _set(SocialNotifyPrefs.kWho, 'chosen')),
-              ChoiceChip(label: const Text('Every friend'), selected: who == 'all', onSelected: (_) => _set(SocialNotifyPrefs.kWho, 'all')),
+              PremiumChip(label: Text('Players I choose · ${chosen.length}'), selected: who == 'chosen', onSelected: (_) => _set(SocialNotifyPrefs.kWho, 'chosen')),
+              PremiumChip(label: const Text('Every friend'), selected: who == 'all', onSelected: (_) => _set(SocialNotifyPrefs.kWho, 'all')),
             ]),
           ),
           if (who == 'chosen')

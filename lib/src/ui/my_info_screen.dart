@@ -22,6 +22,7 @@ import 'theme.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'riot_mark.dart' show VwMark;
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Profile's first tab: your VALOWISH overview and, on a Riot profile, My Info.
 class MyInfoTab extends StatefulWidget {
@@ -159,7 +160,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
               _pick('Agent', agent, {for (final x in all) agentName(x)}.toList()..sort(), (v) => setState(() => agent = v)),
               _pick('Mode', mode, {for (final x in all) x.match.queue}.toList(), (v) => setState(() => mode = v), label: queueName),
               for (final o in const [('win', 'WIN'), ('loss', 'LOSS'), ('draw', 'DRAW')])
-                FilterChip(label: Text(o.$2), selected: result == o.$1, onSelected: (v) => setState(() => result = v ? o.$1 : '')),
+                PremiumChip(label: Text(o.$2), selected: result == o.$1, onSelected: (v) => setState(() => result = v ? o.$1 : '')),
             ]),
             const SizedBox(height: 6),
             Text('${shown.length} of ${all.length} matches', style: VText.b(13, color: VColors.muted)),
@@ -876,8 +877,7 @@ class _EngagementMap extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
+        PremiumSwitch<String>(
           segments: const [ButtonSegment(value: 'all', label: Text('ALL')), ButtonSegment(value: 'attack', label: Text('ATTACK')), ButtonSegment(value: 'defense', label: Text('DEFENSE'))],
           selected: {side},
           onSelectionChanged: (v) => onSide(v.first),
@@ -1060,7 +1060,7 @@ class _DetailsState extends State<_Details> {
         SizedBox(
           height: 34,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            Padding(padding: const EdgeInsets.only(right: 4), child: ChoiceChip(label: const Text('ALL'), selected: round == null, onSelected: (_) => setState(() => round = null))),
+            Padding(padding: const EdgeInsets.only(right: 4), child: PremiumChip(label: const Text('ALL'), selected: round == null, onSelected: (_) => setState(() => round = null))),
             for (final r in rounds)
               Padding(
                 padding: const EdgeInsets.only(right: 3),

@@ -13,6 +13,7 @@ import 'crosshair_editor.dart';
 import 'crosshair_view.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 Future<String?> openCrosshairLibrary(BuildContext context, {bool pick = false, String tab = 'bookmark'}) =>
     Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => CrosshairLibraryScreen(pick: pick, tab: tab)));
@@ -159,7 +160,7 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final (k, l) in [('default', 'Default'), ('name', 'Name: A to Z'), if (tab == 'bookmark') ('recent', 'Recently added'), if (tab == 'pro') ('team', 'Team')])
-                  ChoiceChip(label: Text(l), selected: pick == k, showCheckmark: false, onSelected: (_) => setS(() => pick = k)),
+                  PremiumChip(label: Text(l), selected: pick == k, showCheckmark: false, onSelected: (_) => setS(() => pick = k)),
               ]),
               const SizedBox(height: 16),
               Row(children: [
@@ -308,8 +309,7 @@ class _CrosshairLibraryScreenState extends State<CrosshairLibraryScreen> {
                     ),
                   if (selecting) TextButton(onPressed: () => setState(() => selected.addAll(entries.map((e) => e.key))), child: const Text('ALL')),
                   const Spacer(),
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
+                  PremiumSwitch<bool>(
                     segments: const [ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18)), ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18))],
                     selected: {grid},
                     onSelectionChanged: (v) {

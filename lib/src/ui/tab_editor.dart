@@ -10,6 +10,7 @@ import '../data/store_prefs.dart';
 import '../data/tab_layout.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 void openTabEditor(BuildContext context, [String page = 'main']) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => TabEditor(page: page), settings: const RouteSettings(name: 'Your tabs')));
@@ -136,7 +137,7 @@ class _AddTabsState extends State<_AddTabs> {
                   Builder(builder: (context) {
                     final full = p == 'main' ? 'Main:$id' : '$p:$id';
                     final on = here.contains(full);
-                    return FilterChip(
+                    return PremiumChip(
                       avatar: Icon(t.icon, size: 17, color: on ? VColors.white : VColors.muted),
                       showCheckmark: false,
                       label: Text(t.label.split(' · ').first),
@@ -294,7 +295,7 @@ class _TabEditorState extends State<TabEditor> {
                 for (final p in ['main', for (final c in TabLayout.customs) c.page, ...TabLayout.pages.skip(1)])
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
+                    child: PremiumChip(
                       showCheckmark: false,
                       avatar: p.startsWith('custom:') ? Icon(TabLayout.custom(p)!.iconData, size: 16, color: page == p ? VColors.white : VColors.gold) : null,
                       label: Text(_pageLabel(context, p).toUpperCase()),

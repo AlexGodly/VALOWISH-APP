@@ -12,6 +12,7 @@ import 'net_image.dart';
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Items of a pass that are in the catalog (ones not loaded yet are skipped).
 List<Item> passItems(AppScope s, ContractDef p) => [for (final id in PassBook.instance.itemsOf(p)) if (s.catalog.item(id).known) s.catalog.item(id)];
@@ -102,7 +103,7 @@ class _BattlePassesPageState extends State<BattlePassesPage> {
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, children: [
                     for (final t in const [('all', 'ALL'), ('season', 'BATTLE PASSES'), ('event', 'EVENT PASSES')])
-                      ChoiceChip(label: Text(t.$2), selected: type == t.$1, onSelected: (_) => setState(() => type = t.$1)),
+                      PremiumChip(label: Text(t.$2), selected: type == t.$1, onSelected: (_) => setState(() => type = t.$1)),
                   ]),
                 ]),
               ),

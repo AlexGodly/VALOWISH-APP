@@ -17,6 +17,7 @@ import 'my_gear_screen.dart';
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 final _rng = Random();
 
@@ -432,8 +433,8 @@ class _GearRandomizerState extends State<GearRandomizer> {
         ]),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          FilterChip(label: const Text('OWNED ONLY'), selected: ownedOnly, onSelected: (v) => setState(() => ownedOnly = v)),
-          FilterChip(label: const Text('SAME COLLECTION'), selected: sameCollection, onSelected: (v) => setState(() => sameCollection = v)),
+          PremiumChip(label: const Text('OWNED ONLY'), selected: ownedOnly, onSelected: (v) => setState(() => ownedOnly = v)),
+          PremiumChip(label: const Text('SAME COLLECTION'), selected: sameCollection, onSelected: (v) => setState(() => sameCollection = v)),
           ActionChip(avatar: const Icon(Icons.block, size: 16, color: VColors.red), label: Text('BANNED · ${bans.length}'), onPressed: () => _bansSheet(s)),
         ]),
         const SizedBox(height: 6),
@@ -441,14 +442,14 @@ class _GearRandomizerState extends State<GearRandomizer> {
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final p in const [('card', 'CARD'), ('title', 'TITLE'), ('sprays', 'SPRAYS'), ('flex', 'FLEX IN SLOTS'), ('skins', 'SKINS'), ('variants', 'VARIANTS'), ('buddies', 'BUDDIES')])
-            FilterChip(label: Text(p.$2), selected: parts.contains(p.$1), onSelected: (v) => setState(() => v ? parts.add(p.$1) : parts.remove(p.$1))),
+            PremiumChip(label: Text(p.$2), selected: parts.contains(p.$1), onSelected: (v) => setState(() => v ? parts.add(p.$1) : parts.remove(p.$1))),
         ]),
         const SizedBox(height: 6),
         Text('EDITIONS (SKINS)', style: VText.m(9)),
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final e in editionNames)
-            FilterChip(label: Text(e.toUpperCase()), selected: editions.contains(e), onSelected: (v) => setState(() => v ? editions.add(e) : editions.remove(e))),
+            PremiumChip(label: Text(e.toUpperCase()), selected: editions.contains(e), onSelected: (v) => setState(() => v ? editions.add(e) : editions.remove(e))),
         ]),
         const SizedBox(height: 10),
         SizedBox(

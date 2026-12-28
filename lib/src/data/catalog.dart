@@ -144,11 +144,27 @@ const List<(String, String, List<String>)> kWeaponGroups = [
   ('sidearms', 'SIDEARMS', ['Classic', 'Shorty', 'Frenzy', 'Ghost', 'Bandit', 'Sheriff']),
   ('smgs', 'SMGS', ['Stinger', 'Spectre']),
   ('shotguns', 'SHOTGUNS', ['Bucky', 'Judge']),
-  ('rifles', 'RIFLES', ['Bulldog', 'Guardian', 'Phantom', 'Vandal', 'Warden']),
+  ('rifles', 'RIFLES', ['Bulldog', 'Guardian', 'Warden', 'Phantom', 'Vandal']),
   ('snipers', 'SNIPERS', ['Marshal', 'Outlaw', 'Operator']),
   ('machineguns', 'MACHINE GUNS', ['Ares', 'Odin']),
   ('melee', 'MELEE', ['Melee']),
 ];
+
+/// 42.0: the order of the game's own Collection. A gun newer than this list
+/// goes by its price, after the ones before it.
+List<Weapon> inGameOrder(List<Weapon> l) {
+  final groups = [for (final g in kWeaponGroups) g.$1];
+  final names = [for (final g in kWeaponGroups) ...g.$3];
+  int group(Weapon w) => groups.contains(w.category) ? groups.indexOf(w.category) : groups.length;
+  int place(Weapon w) => names.contains(w.name) ? names.indexOf(w.name) : names.length;
+  final out = [...l]..sort((a, b) {
+      final c = group(a).compareTo(group(b));
+      if (c != 0) return c;
+      final p = place(a).compareTo(place(b));
+      return p != 0 ? p : (a.cost != b.cost ? a.cost.compareTo(b.cost) : a.name.compareTo(b.name));
+    });
+  return [for (final (i, w) in out.indexed) Weapon.fromJson({...w.toJson(), 'order': i})];
+}
 
 /// Weapons from the latest catalog, by lower-case name (filled when the catalog loads).
 final Map<String, Weapon> kKnownWeapons = {};
@@ -314,7 +330,7 @@ class Catalog extends ChangeNotifier {
 
   void _setWeapons(dynamic raw) {
     if (raw is! List || raw.isEmpty) return;
-    _weapons = [for (final w in raw.whereType<Map>()) Weapon.fromJson(w)];
+    _weapons = inGameOrder([for (final w in raw.whereType<Map>()) Weapon.fromJson(w)]);
     kKnownWeapons
       ..clear()
       ..addEntries(_weapons.map((w) => MapEntry(w.name.toLowerCase(), w)));
@@ -354,18 +370,13 @@ class Catalog extends ChangeNotifier {
           tiers['${t['uuid']}'.toLowerCase()] = '${t['displayName'] ?? ''}';
         }
       } catch (_) {}
-      const order = ['sidearms', 'smgs', 'shotguns', 'rifles', 'snipers', 'machineguns', 'melee', 'other'];
       final ws = <Weapon>[];
       for (final w in weapons.whereType<Map>()) {
         final shop = w['shopData'] as Map?;
         ws.add(Weapon(id: '${w['uuid']}', name: '${w['displayName'] ?? ''}', category: _categoryKey('${w['category'] ?? ''}'),
             cost: (shop?['cost'] as num?)?.toInt() ?? 0, icon: '${w['killStreamIcon'] ?? w['displayIcon'] ?? ''}'));
       }
-      ws.sort((a, b) {
-        final c = order.indexOf(a.category).compareTo(order.indexOf(b.category));
-        return c != 0 ? c : (a.cost != b.cost ? a.cost.compareTo(b.cost) : a.name.compareTo(b.name));
-      });
-      _setWeapons([for (var i = 0; i < ws.length; i++) {...ws[i].toJson(), 'order': i}]);
+      _setWeapons([for (final w in ws) w.toJson()]);
       for (final w in weapons.whereType<Map>()) {
         final weapon = '${w['displayName'] ?? ''}', weaponId = '${w['uuid'] ?? ''}';
         final weaponIcon = '${w['displayIcon'] ?? ''}';
@@ -468,4 +479,6 @@ class Catalog extends ChangeNotifier {
 /// website. Null for other kinds; always pass the original as a fallback for
 /// items too new to have one yet.
 const kHdArtBase = 'https://alexgodly.github.io/VALOWISH/data/hd/';
+/// 42.0: gun skins too (Riot's are 512 px wide), by the id of the variant: see
+/// [hdCopy].
 String? hdArt(Item it) => (it.kind == 'buddies' || it.kind == 'flex' || it.kind == 'playercards') && it.id.contains(':') ? '$kHdArtBase${it.kind}/${it.id.split(':').last}.webp' : null;

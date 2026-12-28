@@ -22,6 +22,7 @@ import 'cosmetics.dart';
 import 'profiles.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 bool get _phone => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -164,7 +165,7 @@ class _StoreImageScreenState extends State<StoreImageScreen> {
                     return Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
                       const Padding(padding: EdgeInsets.only(top: 10, right: 4), child: Text('IN THE PICTURE:', style: TextStyle(fontSize: 11, color: VColors.muted))),
                       for (final k in kImageSections)
-                        FilterChip(
+                        PremiumChip(
                           label: Text(k.$2),
                           selected: on.contains(k.$1),
                           onSelected: (v) {
@@ -219,7 +220,7 @@ class ImageOptions extends StatelessWidget {
         listenable: StorePrefs.instance,
         builder: (context, _) {
           final p = StorePrefs.instance;
-          Widget chip(String key, String label) => FilterChip(
+          Widget chip(String key, String label) => PremiumChip(
                 label: Text(label),
                 selected: p.on(key),
                 onSelected: (v) => p.put(key, v),
@@ -233,7 +234,7 @@ class ImageOptions extends StatelessWidget {
             chip('img.badge', 'Strategy badge'),
             chip('img.total', 'Total VP'),
             for (final r in const ['9:16', '4:5', '1:1', '16:9'])
-              ChoiceChip(label: Text(r), selected: p.get<String>('img.ratio') == r, onSelected: (_) => p.put('img.ratio', r)),
+              PremiumChip(label: Text(r), selected: p.get<String>('img.ratio') == r, onSelected: (_) => p.put('img.ratio', r)),
           ]);
         },
       );

@@ -31,6 +31,7 @@ import 'vw_badges.dart' show badgeChip;
 import 'riot_screens.dart' show WebPageGone;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout, bool person = false}) async {
   // 37.0: the Riot page, with what Riot knows right now, from every match. Where
@@ -293,7 +294,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
       const SizedBox(height: 12),
       Wrap(spacing: 6, children: [
         for (final (k, l) in const [('lifetime', 'Lifetime level'), ('act', 'This act'), ('name', 'Name')])
-          ChoiceChip(label: Text(l), selected: masterySort == k, showCheckmark: false, onSelected: (_) => setState(() => masterySort = k)),
+          PremiumChip(label: Text(l), selected: masterySort == k, showCheckmark: false, onSelected: (_) => setState(() => masterySort = k)),
       ]),
       const SizedBox(height: 10),
       LayoutBuilder(builder: (context, box) {

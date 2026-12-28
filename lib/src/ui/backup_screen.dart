@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -302,8 +303,7 @@ class _AutoBackupPanelState extends State<AutoBackupPanel> {
           const SizedBox(height: 12),
           Text('EACH BACKUP', style: VText.m(9)),
           const SizedBox(height: 4),
-          SegmentedButton<String>(
-            showSelectedIcon: false,
+          PremiumSwitch<String>(
             segments: const [
               ButtonSegment(value: 'new', icon: Icon(Icons.library_add_outlined, size: 16), label: Text('New file, dated')),
               ButtonSegment(value: 'overwrite', icon: Icon(Icons.save_as_outlined, size: 16), label: Text('Overwrite one file')),

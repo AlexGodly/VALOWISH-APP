@@ -18,6 +18,7 @@ import 'person.dart' show openPerson;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 String _err(Object e) => e is PostgrestException ? e.message : 'That didn\'t go through. Check your connection and try again.';
@@ -117,7 +118,7 @@ class _UsersAdminTabState extends State<UsersAdminTab> {
           for (final e in _filters.entries)
             Padding(
               padding: const EdgeInsets.only(right: 7),
-              child: ChoiceChip(
+              child: PremiumChip(
                 showCheckmark: false,
                 label: Text(e.value),
                 selected: only == e.key,

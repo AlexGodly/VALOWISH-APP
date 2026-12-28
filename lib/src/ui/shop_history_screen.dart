@@ -17,6 +17,7 @@ import 'profiles.dart';
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 String _howLabel(String how) => switch (how) { 'auto' => 'AUTOMATIC', 'restored' => 'RESTORED', _ => 'OPENED IN THE APP' };
 
@@ -221,11 +222,11 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
           ),
         ];
         final days = a == null ? const <ShopDay>[] : ShopHistory.instance.days(a.puuid);
-        final viewBar = TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
-          Tab(icon: Icon(Icons.calendar_month, size: 18), text: 'CALENDAR'),
-          Tab(icon: Icon(Icons.view_list, size: 18), text: 'LIST'),
-          Tab(icon: Icon(Icons.bar_chart, size: 18), text: 'STATISTICS'),
-          Tab(icon: Icon(Icons.favorite_border, size: 18), text: 'WISH RECORDS'),
+        final viewBar = PremiumTabBar(controller: tabs, tabs: const [
+          ('Calendar', Icons.calendar_month),
+          ('List', Icons.view_list),
+          ('Statistics', Icons.bar_chart),
+          ('Wish records', Icons.favorite_border),
         ]);
         // Everything above the days scrolls away with them, so the page keeps
         // the whole screen for what you scroll through (it comes back when you
@@ -290,14 +291,14 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
             ),
           ),
           const SizedBox(width: 8),
-          FilterChip(avatar: const Icon(Icons.favorite, size: 14, color: VColors.red), label: const Text('WISHES ONLY'), selected: wishesOnly, onSelected: (v) => setState(() => wishesOnly = v)),
+          PremiumChip(avatar: const Icon(Icons.favorite, size: 14, color: VColors.red), label: const Text('WISHES ONLY'), selected: wishesOnly, onSelected: (v) => setState(() => wishesOnly = v)),
         ]),
         const SizedBox(height: 6),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             for (final o in const [('all', 'ALL DAYS'), ('app', 'OPENED IN THE APP'), ('auto', 'AUTOMATIC'), ('restored', 'RESTORED')])
-              Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(o.$2), selected: source == o.$1, onSelected: (_) => setState(() => source = o.$1))),
+              Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(o.$2), selected: source == o.$1, onSelected: (_) => setState(() => source = o.$1))),
             const Tooltip(
               message: 'Store Simulator days arrive with the Store Simulator. Everything here is your real store.',
               child: Chip(avatar: Icon(Icons.verified, size: 14, color: VColors.green), label: Text('REAL STORE')),
@@ -626,9 +627,8 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
       Row(children: [
         Text('RECORDS  ${recs.length}', style: VText.d(18, weight: FontWeight.w900)),
         const Spacer(),
-        SegmentedButton<bool>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        PremiumSwitch<bool>(
+          compact: true,
           segments: const [ButtonSegment(value: true, icon: Icon(Icons.view_agenda_outlined, size: 16)), ButtonSegment(value: false, icon: Icon(Icons.view_headline, size: 16))],
           selected: {bigRecords},
           onSelectionChanged: (v) => setState(() => bigRecords = v.first),
@@ -1012,7 +1012,7 @@ class _ShopStatsViewState extends State<ShopStatsView> {
           const SizedBox(height: 8),
           Wrap(spacing: 6, children: [
             for (final p in const [7, 30, 90, 0])
-              ChoiceChip(label: Text(p == 0 ? 'ALL TIME' : 'LAST $p DAYS'), selected: period == p, onSelected: (_) => setState(() => period = p)),
+              PremiumChip(label: Text(p == 0 ? 'ALL TIME' : 'LAST $p DAYS'), selected: period == p, onSelected: (_) => setState(() => period = p)),
           ]),
           const SizedBox(height: 4),
           Muted(range, size: 11),

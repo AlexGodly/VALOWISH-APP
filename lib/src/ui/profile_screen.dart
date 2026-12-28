@@ -25,6 +25,7 @@ import 'my_info_screen.dart';
 import 'net_image.dart';
 import 'server_status_screen.dart';
 import 'stats_screen.dart';
+import 'premium_tabs.dart';
 
 /// The account parts of the Riot tab: My info, Riot page, stats, matches,
 /// purchases, Riot accounts and server status.
@@ -210,7 +211,7 @@ class _PurchasesViewState extends State<PurchasesView> {
     final filtered = store != 'all' || source != 'all' || period != 'all' || kinds.isNotEmpty || editions.isNotEmpty || q.isNotEmpty;
     Widget chip(String label, bool on, VoidCallback tap) => Padding(
           padding: const EdgeInsets.only(right: 6, bottom: 6),
-          child: FilterChip(label: Text(label), selected: on, showCheckmark: false, onSelected: (_) => setState(tap)),
+          child: PremiumChip(label: Text(label), selected: on, showCheckmark: false, onSelected: (_) => setState(tap)),
         );
     final list = <Widget>[];
     String? month;
@@ -769,8 +770,7 @@ class _CloudCardState extends State<CloudCard> {
               'Uninstall the app or change phones and they\'re gone.', style: TextStyle(color: VColor(0xFFE6A817), fontSize: 12)),
           const Muted('Log in or create a free account here. It\'s the same account as the website.', size: 11),
           const SizedBox(height: 10),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
+          PremiumSwitch<bool>(
             segments: const [ButtonSegment(value: false, label: Text('LOG IN')), ButtonSegment(value: true, label: Text('CREATE ACCOUNT'))],
             selected: {signingUp},
             onSelectionChanged: (v) => setState(() => signingUp = v.first),
@@ -1002,8 +1002,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
         Row(children: [
           Expanded(child: TextField(controller: price, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: kc ? 'Kingdom Credits' : 'VP paid'))),
           const SizedBox(width: 8),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
+          PremiumSwitch<bool>(
             segments: const [ButtonSegment(value: false, label: Text('VP')), ButtonSegment(value: true, label: Text('KC'))],
             selected: {kc},
             onSelectionChanged: (v) => set(() => kc = v.first),
@@ -1023,7 +1022,7 @@ Future<void> logPurchaseDialog(BuildContext context, {Map<String, dynamic>? edit
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final k in kPurchaseStores.skip(1))
-            ChoiceChip(label: Text(k.$2), selected: where == k.$1, showCheckmark: false, onSelected: (_) => set(() => where = k.$1)),
+            PremiumChip(label: Text(k.$2), selected: where == k.$1, showCheckmark: false, onSelected: (_) => set(() => where = k.$1)),
         ]),
         if (edit == null && !bp && !s.data.owns(id!))
           SwitchListTile(contentPadding: EdgeInsets.zero, dense: true, title: const Text('Add it to my Locker'), value: locker, onChanged: (v) => set(() => locker = v)),

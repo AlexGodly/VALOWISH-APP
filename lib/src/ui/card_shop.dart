@@ -45,6 +45,7 @@ import 'ui_sfx.dart';
 import 'limited_packs.dart' show GameCover, LimitedPacksTab;
 import 'market_cards.dart' show showCardMenu;
 import 'notices_screen.dart' show NoticeSettings;
+import 'premium_tabs.dart';
 
 /// The lists cards are drawn from. 40.0: with every card game on, only the ones
 /// you have cards of and the ones your stores deal from; the rest load when you
@@ -1679,10 +1680,9 @@ class _CardCollectionState extends State<CardCollection> {
         ]),
         const SizedBox(height: 8),
         // 32.0: the same cards as one long list, in pages, or as a book.
-        SegmentedButton<String>(
-          showSelectedIcon: false,
-          style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact, selectedBackgroundColor: VColors.gold.withValues(alpha: 0.24), selectedForegroundColor: VColors.gold)
-              .copyWith(iconColor: WidgetStateProperty.resolveWith((x) => x.contains(WidgetState.selected) ? VColors.gold : VColors.muted)),
+        PremiumSwitch<String>(
+          color: VColors.gold,
+          compact: true,
           segments: const [
             ButtonSegment(value: 'scroll', icon: Icon(Icons.grid_view, size: 16), label: Text('SCROLL')),
             ButtonSegment(value: 'pages', icon: Icon(Icons.auto_awesome_mosaic_outlined, size: 16), label: Text('PAGES')),
@@ -1696,9 +1696,8 @@ class _CardCollectionState extends State<CardCollection> {
         // filters in use as chips you can remove one by one.
         Row(children: [
           Expanded(
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact),
+            child: PremiumSwitch<String>(
+              compact: true,
               segments: const [
                 ButtonSegment(value: 'all', label: FittedBox(fit: BoxFit.scaleDown, child: Text('ALL', maxLines: 1, softWrap: false))),
                 ButtonSegment(value: 'collected', label: FittedBox(fit: BoxFit.scaleDown, child: Text('OWNED', maxLines: 1, softWrap: false))),
@@ -1864,7 +1863,7 @@ class _CardCollectionState extends State<CardCollection> {
               );
           Widget multi(Set<String> on, Iterable<String> all, void Function(Set<String>) put, {Color Function(String)? color}) => Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final x in all)
-                  FilterChip(
+                  PremiumChip(
                     label: Text(x),
                     selected: on.contains(x),
                     avatar: color == null ? null : CircleAvatar(radius: 5, backgroundColor: color(x)),
@@ -1891,17 +1890,17 @@ class _CardCollectionState extends State<CardCollection> {
                   title('SORT', Icons.sort),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final (k, l) in const [('rarity', 'Owned, rarest first'), ('newest', 'Newest collected'), ('price', 'Most valuable'), ('cheap', 'Least valuable'), ('copies', 'Most copies'), ('common', 'Most common'), ('name', 'Name')])
-                      ChoiceChip(label: Text(l), selected: sort == k, onSelected: (_) => upd(() => sort = k)),
+                      PremiumChip(label: Text(l), selected: sort == k, onSelected: (_) => upd(() => sort = k)),
                   ]),
                   title("TODAY'S VALUE", Icons.query_stats),
                   Wrap(spacing: 6, runSpacing: 6, children: [
-                    ChoiceChip(avatar: const Icon(Icons.trending_up, size: 16, color: VColors.green), label: const Text('Rising today'), selected: trend == 'up', onSelected: (v) => upd(() => trend = v ? 'up' : '')),
-                    ChoiceChip(avatar: const Icon(Icons.trending_down, size: 16, color: VColors.red), label: const Text('Falling today'), selected: trend == 'down', onSelected: (v) => upd(() => trend = v ? 'down' : '')),
+                    PremiumChip(avatar: const Icon(Icons.trending_up, size: 16, color: VColors.green), label: const Text('Rising today'), selected: trend == 'up', onSelected: (v) => upd(() => trend = v ? 'up' : '')),
+                    PremiumChip(avatar: const Icon(Icons.trending_down, size: 16, color: VColors.red), label: const Text('Falling today'), selected: trend == 'down', onSelected: (v) => upd(() => trend = v ? 'down' : '')),
                   ]),
                   title('VALUE', Icons.toll),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final b in _valueBands)
-                      FilterChip(label: Text(b.$2), selected: valueF.contains(b.$1), onSelected: (v) => upd(() => valueF = v ? {...valueF, b.$1} : ({...valueF}..remove(b.$1)))),
+                      PremiumChip(label: Text(b.$2), selected: valueF.contains(b.$1), onSelected: (v) => upd(() => valueF = v ? {...valueF, b.$1} : ({...valueF}..remove(b.$1)))),
                   ]),
                   if (val) ...[
                     title('SKIN EDITION', Icons.diamond_outlined),

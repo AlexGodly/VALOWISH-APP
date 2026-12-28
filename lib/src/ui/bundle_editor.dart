@@ -12,6 +12,7 @@ import 'collection_actions.dart' show pickItems;
 import 'cosmetics.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 bool bundleEditingOn(AppData d) => asMap(d.db['preferences'])['bundleEditing'] == true;
 
@@ -198,7 +199,7 @@ class _BundleEditorState extends State<BundleEditor> {
           if (edited) ...[
             Wrap(spacing: 6, children: [
               for (final g in const [('all', 'ALL'), ('skins', 'SKINS'), ('acc', 'ACCESSORIES')])
-                ChoiceChip(label: Text(g.$2), selected: group == g.$1, onSelected: (_) => setState(() => group = g.$1)),
+                PremiumChip(label: Text(g.$2), selected: group == g.$1, onSelected: (_) => setState(() => group = g.$1)),
             ]),
             const SizedBox(height: 8),
             ReorderableListView(
@@ -232,7 +233,7 @@ class _BundleEditorState extends State<BundleEditor> {
                               label: Text(free.contains(it.id) ? 'INCLUDED' : priceFor(it.id) == null ? 'SET PRICE' : '${fmt(priceFor(it.id)!)} VP${prices[it.id] is num ? ' · YOURS' : ''}'),
                               onPressed: () => setPrice(it),
                             ),
-                            FilterChip(
+                            PremiumChip(
                               label: const Text('FREE IN BUNDLE'),
                               selected: free.contains(it.id),
                               onSelected: (v) {

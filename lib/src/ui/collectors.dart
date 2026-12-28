@@ -32,6 +32,7 @@ import 'leaderboards.dart' show showCollectorRanks;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 Future<List<Map>> searchCollectors(String q) async {
   try {
@@ -654,7 +655,7 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
                 Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   MultiPickButton(label: 'Kinds', options: [for (final k in present) kindNames[k]!], selected: {for (final k in kinds) kindNames[k] ?? k}, onChanged: (v) => setState(() => kinds = {for (final e in kindNames.entries) if (v.contains(e.value)) e.key})),
                   for (final o in const [('all', 'All'), ('unlocked', 'Unlocked'), ('locked', 'Not unlocked')])
-                    ChoiceChip(visualDensity: VisualDensity.compact, label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
+                    PremiumChip(visualDensity: VisualDensity.compact, label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
                   PopupMenuButton<String>(
                     tooltip: 'Sort',
                     initialValue: sort,

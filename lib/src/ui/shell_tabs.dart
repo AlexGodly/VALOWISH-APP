@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 import 'ui_sfx.dart' show SfxTag;
+import 'premium_tabs.dart';
 
 class TabEntry {
   const TabEntry(this.id, this.label, this.icon, {this.count, this.action = false, this.color, this.asset});
@@ -92,8 +93,8 @@ class _Row extends StatelessWidget {
       height: sub ? 42 : 48,
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       decoration: ShapeDecoration(
-        color: const VColor(0xF0101720),
-        shape: cutShape(cut: 8, side: BorderSide(color: sub ? VColors.line : VColors.lineHi)),
+        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0xF51A232D), VColor(0xF5101720)]),
+        shape: cutShape(cut: 9, side: BorderSide(color: sub ? VColors.line : VColors.lineHi)),
         shadows: const [BoxShadow(color: VShadow(0x99000000), blurRadius: 14, offset: Offset(0, 4))],
       ),
       child: ListView(
@@ -119,22 +120,22 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = entry.color ?? (sub ? VColors.gold : VColors.red);
-    final label = entry.count == null ? entry.label : '${entry.label} · ${entry.count}';
     return SfxTag('tab', child: Tooltip(
-      message: label,
-      child: Material(
-        color: selected ? color.withValues(alpha: 0.22) : Colors.transparent,
-        shape: cutShape(cut: 5, side: selected ? BorderSide(color: color) : BorderSide.none),
+      message: entry.label,
+      child: Stack(children: [
+        if (selected) Positioned.fill(child: TabPlate(sub: sub, color: color, cut: 6)),
+        Material(
+        color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          customBorder: cutShape(cut: 5),
+          customBorder: cutShape(cut: 6),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: selected ? 10 : 9),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (entry.asset != null)
-                Image.asset(entry.asset!, width: sub ? 18 : 21, height: sub ? 18 : 21, color: selected ? color : entry.action ? VColors.text : VColors.muted, colorBlendMode: BlendMode.srcIn)
+                Image.asset(entry.asset!, width: sub ? 18 : 21, height: sub ? 18 : 21, color: selected ? (sub ? color : Colors.white) : entry.action ? VColors.text : VColors.muted, colorBlendMode: BlendMode.srcIn)
               else
-                Icon(entry.icon, size: sub ? 18 : 21, color: selected ? color : entry.action ? VColors.text : VColors.muted),
+                Icon(entry.icon, size: sub ? 18 : 21, color: selected ? (sub ? color : Colors.white) : entry.action ? VColors.text : VColors.muted),
               // Only the open tab spells its name out; the rest are icons.
               if (!selected && (entry.count ?? 0) > 0) ...[
                 const SizedBox(width: 4),
@@ -142,12 +143,14 @@ class _Tab extends StatelessWidget {
               ],
               if (selected) ...[
                 const SizedBox(width: 6),
-                Text(label.toUpperCase(), style: VText.d(sub ? 13 : 14, weight: FontWeight.w800, color: VColors.text)),
+                Text(entry.label, style: VText.d(sub ? 14 : 15, weight: FontWeight.w900, color: sub ? VColors.text : Colors.white)),
+                if ((entry.count ?? 0) > 0) ...[const SizedBox(width: 7), TabCount(entry.count!, on: !sub, quiet: true)],
               ],
             ]),
           ),
         ),
       ),
+      ]),
     ));
   }
 }

@@ -16,6 +16,7 @@ import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
+import 'premium_tabs.dart';
 
 Future<void> openBundle(BuildContext context, String id) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => BundlePage(id: id.startsWith('bundles:') ? id : 'bundles:$id'), settings: const RouteSettings(name: 'Bundle')));
@@ -364,7 +365,7 @@ class _OwnedBundlesPageState extends State<OwnedBundlesPage> {
           const SizedBox(height: 8),
           Wrap(spacing: 6, children: [
             for (final o in const [('started', 'OWNED SOME'), ('missing', 'NOT COMPLETE'), ('complete', 'COMPLETE'), ('all', 'ALL')])
-              ChoiceChip(label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
+              PremiumChip(label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
           ]),
           const SizedBox(height: 10),
           if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('No bundles here.'))),

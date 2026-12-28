@@ -29,6 +29,7 @@ import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'wishcoin.dart';
+import 'premium_tabs.dart';
 export 'leaderboards.dart' show showLeaderboards;
 
 // ---------------------------------------------------------------- leaderboards
@@ -504,7 +505,7 @@ class _QuizShowState extends State<QuizShow> {
           const SizedBox(height: 10),
           Wrap(spacing: 6, children: [
             for (final t in const ['Mix', 'Agent', 'Ability', 'Map', 'Weapon'])
-              ChoiceChip(label: Text(t == 'Mix' ? 'Mix all' : t), selected: topic == t, onSelected: (_) => setState(() {
+              PremiumChip(label: Text(t == 'Mix' ? 'Mix all' : t), selected: topic == t, onSelected: (_) => setState(() {
                     topic = t;
                     q = null;
                   })),
@@ -672,7 +673,7 @@ class _SkinPickerState extends State<SkinPicker> {
           const SizedBox(height: 16),
           Text('EDITIONS', style: VText.m(10)),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final e in eds) FilterChip(label: Text(e.isEmpty ? 'No edition' : e), selected: editions.contains(e), onSelected: (v) => setState(() => v ? editions.add(e) : editions.remove(e))),
+            for (final e in eds) PremiumChip(label: Text(e.isEmpty ? 'No edition' : e), selected: editions.contains(e), onSelected: (v) => setState(() => v ? editions.add(e) : editions.remove(e))),
           ]),
           const SizedBox(height: 10),
           Row(children: [
@@ -683,7 +684,7 @@ class _SkinPickerState extends State<SkinPicker> {
           ]),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final w in allWeapons)
-              FilterChip(label: Text(w), selected: weapons == null || weapons!.contains(w), onSelected: (v) => setState(() {
+              PremiumChip(label: Text(w), selected: weapons == null || weapons!.contains(w), onSelected: (v) => setState(() {
                     weapons ??= {...allWeapons};
                     v ? weapons!.add(w) : weapons!.remove(w);
                   })),
@@ -837,7 +838,7 @@ class _TasteCreateState extends State<TasteCreate> {
         TextField(controller: name, maxLength: 24, decoration: const InputDecoration(labelText: 'Your name')),
         if (widget.kind != 'custom') ...[
           const Text('Number of pairs'),
-          Wrap(spacing: 6, children: [for (final n in const [5, 10, 15]) ChoiceChip(label: Text('$n'), selected: count == n, onSelected: (_) => setState(() => count = n))]),
+          Wrap(spacing: 6, children: [for (final n in const [5, 10, 15]) PremiumChip(label: Text('$n'), selected: count == n, onSelected: (_) => setState(() => count = n))]),
         ] else ...[
           Row(children: [Text('${custom.length} / 15 questions', style: VText.b(14, weight: FontWeight.w800)), const Spacer(), TextButton.icon(onPressed: custom.length >= 15 ? null : _addCustom, icon: const Icon(Icons.add), label: const Text('ADD'))]),
           for (final (i, q) in custom.indexed)

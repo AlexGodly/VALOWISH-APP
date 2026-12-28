@@ -33,6 +33,7 @@ import 'widgets.dart';
 import 'wishcoin.dart' show wishCoins;
 import '../data/card_book.dart' show CardBook;
 import 'net_image.dart';
+import 'premium_tabs.dart';
 
 class StoreTabs extends StatefulWidget {
   const StoreTabs({super.key, this.only});
@@ -105,22 +106,15 @@ class _StoreTabsState extends State<StoreTabs> {
       ];
       final tabs = TabLayout.arrange(context, 'Store', every, (t) => TabInfo(t.$1, t.$2.split(' · ').first, t.$3), make: (t) => (t.id, t.label.toUpperCase(), t.icon));
       if (tab.contains(':') ? !tabs.any((t) => t.$1 == tab) : !every.any((t) => t.$1 == tab)) tab = widget.only == 'night' ? 'night' : 'daily';
-      final bar = SizedBox(
-        height: 44,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-          for (final t in tabs)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
-                showCheckmark: false,
-                label: Text(t.$2),
-                selected: tab == t.$1,
-                selectedColor: t.$1 == 'night' ? VColors.violet.withValues(alpha: 0.35) : null,
-                onSelected: (_) => setState(() => tab = t.$1),
-              ),
-            ),
-        ]),
+      final bar = Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: PremiumTabs(
+          [for (final t in tabs) PTab(t.$1, _tidy(t.$2.split(' · ').first) + (t.$2.contains('ENDED') ? ' (ended)' : ''), t.$3, count: t.$1 == 'bundles' && store != null ? store.bundles.length : 0)],
+          value: tab,
+          counts: true,
+          color: tab == 'night' ? VColors.violet : VColors.red,
+          onChanged: (id) => setState(() => tab = id),
+        ),
       );
       Widget body;
       if (tab.contains(':')) {
@@ -925,9 +919,8 @@ class _ViewSwitch extends StatelessWidget {
         valueListenable: _ViewPref.of(prefKey),
         builder: (context, v, _) {
           final compact = v ?? MediaQuery.sizeOf(context).width < 600;
-          final toggle = SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: viewToggleStyle(),
+          final toggle = PremiumSwitch<bool>(
+            compact: true,
             segments: const [
               ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), tooltip: 'Compact: everything on one screen'),
               ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'Detailed'),
@@ -990,3 +983,6 @@ ButtonStyle viewToggleStyle() => ButtonStyle(
 /// 14.0: the Night Market banner for other screens (Store draws).
 Widget nightBanner({required String title, required String sub, List<(String, String)> stats = const [], Widget? trailing}) =>
     _NightBanner(title: title, sub: sub, stats: stats, trailing: trailing);
+
+/// 'DAILY STORE' as 'Daily store'; a tab you named keeps its own capitals.
+String _tidy(String t) => t == t.toUpperCase() && t.length > 1 ? t[0] + t.substring(1).toLowerCase() : t;

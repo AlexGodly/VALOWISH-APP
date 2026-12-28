@@ -15,6 +15,7 @@ import 'playbook_screen.dart' show openPlan;
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 final _rng = Random();
 
@@ -175,8 +176,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
         Text('PLAYERS', style: VText.m(10)),
         const SizedBox(width: 10),
         Expanded(
-          child: SegmentedButton<int>(
-            showSelectedIcon: false,
+          child: PremiumSwitch<int>(
             segments: [for (var i = 1; i <= 5; i++) ButtonSegment(value: i, label: Text('$i'))],
             selected: {players},
             onSelectionChanged: (v) => setState(() => players = v.first),
@@ -197,7 +197,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
             final ids = all.where((a) => a.role == r).map((a) => a.id).toList();
             final allOn = ids.isNotEmpty && ids.every((id) => !off.contains(id));
             final icon = all.where((a) => a.role == r).firstOrNull?.roleIcon ?? '';
-            return FilterChip(
+            return PremiumChip(
               avatar: icon.isEmpty ? null : SizedBox(width: 16, height: 16, child: webImage(icon)),
               label: Text('${r}s'),
               selected: allOn,
@@ -206,7 +206,7 @@ class _RandomAgentTabState extends State<RandomAgentTab> {
             );
           }),
         if (s.data.isRiotProfile)
-          FilterChip(
+          PremiumChip(
             avatar: const Icon(Icons.lock_open, size: 16),
             label: const Text('Only agents I own'),
             selected: ownedOnly,
@@ -604,14 +604,14 @@ class _RandomLoadoutTabState extends State<RandomLoadoutTab> {
       Slider(value: budget.toDouble(), min: 0, max: 9000, divisions: 90, label: fmt(budget), onChanged: (v) => setState(() => budget = (v / 100).round() * 100)),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final (v, l) in const [(800, 'Pistol round'), (2400, 'Eco'), (3900, 'Full buy'), (9000, 'Anything')])
-          ChoiceChip(label: Text(l), selected: budget == v, showCheckmark: false, onSelected: (_) => setState(() => budget = v)),
+          PremiumChip(label: Text(l), selected: budget == v, showCheckmark: false, onSelected: (_) => setState(() => budget = v)),
       ]),
       const SizedBox(height: 10),
       Text('GUN TYPES', style: VText.m(10)),
       const SizedBox(height: 4),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final t in const ['Sidearm', 'SMG', 'Shotgun', 'Rifle', 'Sniper', 'Heavy'])
-          FilterChip(
+          PremiumChip(
             label: Text(t == 'Heavy' ? 'Machine guns' : '${t}s'),
             selected: types.contains(t),
             onSelected: (v) => setState(() => v ? types.add(t) : types.remove(t)),

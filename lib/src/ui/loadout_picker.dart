@@ -9,6 +9,7 @@ import 'item_sorting.dart';
 import 'net_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// What was picked: the skin, its variant (null = base colour) and level (null = highest).
 typedef SkinChoice = ({String id, String? chroma, int? level});
@@ -79,7 +80,7 @@ class _LoadoutSkinSheetState extends State<_LoadoutSkinSheet> {
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final (i, x) in it.chromas.indexed)
-                ChoiceChip(
+                PremiumChip(
                   avatar: x.swatch.isEmpty ? null : ClipOval(child: webImage(x.swatch, width: 18, height: 18, fit: BoxFit.cover)),
                   label: Text(i == 0 ? 'BASE' : x.name.split('\n').last.replaceAll(RegExp(r'^.*\(|\)$'), '').toUpperCase()),
                   selected: (chroma ?? it.chromas.first.id) == x.id,
@@ -93,7 +94,7 @@ class _LoadoutSkinSheetState extends State<_LoadoutSkinSheet> {
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (var i = 0; i < it.levels.length; i++)
-                ChoiceChip(
+                PremiumChip(
                   label: Text(i == it.levels.length - 1 ? 'LEVEL ${i + 1} · MAX' : 'LEVEL ${i + 1}'),
                   selected: (level ?? it.levels.length) == i + 1,
                   onSelected: (_) => setState(() => level = i == it.levels.length - 1 ? null : i + 1),

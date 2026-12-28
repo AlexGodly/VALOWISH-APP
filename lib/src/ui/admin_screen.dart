@@ -33,6 +33,7 @@ import 'admin_users.dart';
 import 'card_deck.dart' show DeckTitle;
 import 'profile_parts.dart' show ProfileTile, TileGrid;
 import '../data/notices.dart';
+import 'premium_tabs.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -546,7 +547,7 @@ class _CodesTabState extends State<_CodesTab> {
       const SizedBox(height: 10),
       Wrap(spacing: 7, runSpacing: 7, children: [
         for (final (k, t) in const [('all', 'All'), ('open', 'Working'), ('used', 'Used up'), ('over', 'Ended')])
-          ChoiceChip(showCheckmark: false, label: Text(k == 'all' || codes == null ? t : '$t ${n(k)}'), selected: show == k, onSelected: (_) => setState(() => show = k)),
+          PremiumChip(showCheckmark: false, label: Text(k == 'all' || codes == null ? t : '$t ${n(k)}'), selected: show == k, onSelected: (_) => setState(() => show = k)),
       ]),
       const SizedBox(height: 12),
       if (l == null)
@@ -921,7 +922,7 @@ class _CodeEditorState extends State<_CodeEditor> {
             if (BadgeDefs.instance.defs.isEmpty) const Muted('Make badges in the Badges tab to add them to codes.', size: 12),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final b in BadgeDefs.instance.defs.keys)
-                FilterChip(
+                PremiumChip(
                   label: Text(BadgeDefs.instance.nameOf(b)),
                   selected: badges.contains(b),
                   onSelected: (v) => setState(() => v ? badges.add(b) : badges.remove(b)),
@@ -931,8 +932,8 @@ class _CodeEditorState extends State<_CodeEditor> {
             Text('WHO CAN REDEEM IT', style: VText.d(16, weight: FontWeight.w800)),
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 6, children: [
-              ChoiceChip(label: const Text('Anyone (no limit)'), selected: anyone, onSelected: (_) => setState(() => anyone = true)),
-              ChoiceChip(label: const Text('A limited number of people'), selected: !anyone, onSelected: (_) => setState(() => anyone = false)),
+              PremiumChip(label: const Text('Anyone (no limit)'), selected: anyone, onSelected: (_) => setState(() => anyone = true)),
+              PremiumChip(label: const Text('A limited number of people'), selected: !anyone, onSelected: (_) => setState(() => anyone = false)),
             ]),
             if (!anyone) ...[
               const SizedBox(height: 6),
@@ -943,9 +944,9 @@ class _CodeEditorState extends State<_CodeEditor> {
             Text('HOW LONG IT WORKS', style: VText.d(16, weight: FontWeight.w800)),
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              ChoiceChip(label: const Text('Forever'), selected: expires == null, onSelected: (_) => setState(() => expires = null)),
+              PremiumChip(label: const Text('Forever'), selected: expires == null, onSelected: (_) => setState(() => expires = null)),
               for (final d in const [1, 7, 30])
-                ChoiceChip(label: Text('$d day${d == 1 ? '' : 's'}'), selected: false, onSelected: (_) => setState(() => expires = DateTime.now().add(Duration(days: d)))),
+                PremiumChip(label: Text('$d day${d == 1 ? '' : 's'}'), selected: false, onSelected: (_) => setState(() => expires = DateTime.now().add(Duration(days: d)))),
               OutlinedButton.icon(
                 icon: const Icon(Icons.event, size: 18),
                 label: Text(expires == null ? 'PICK AN END DATE' : 'UNTIL ${expires!.toLocal().toString().substring(0, 16)}'),
@@ -1029,7 +1030,7 @@ class _ItemPickerState extends State<_ItemPicker> {
               SizedBox(
                 height: 40,
                 child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-                  for (final k in widget.kinds) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(_kindLabel(k)), selected: kind == k, onSelected: (_) => setState(() => kind = k))),
+                  for (final k in widget.kinds) Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(_kindLabel(k)), selected: kind == k, onSelected: (_) => setState(() => kind = k))),
                 ]),
               ),
             if (loading) const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
@@ -1316,9 +1317,9 @@ class _EventPanelState extends State<_EventPanel> {
             label: const Text('END IT NOW'),
           )
         else ...[
-          Wrap(spacing: 7, runSpacing: 7, children: [for (final v in const [1.5, 2.0, 3.0, 5.0]) ChoiceChip(showCheckmark: false, label: Text('${eventText(v)} coins and XP'), selected: x == v, onSelected: (_) => setState(() => x = v))]),
+          Wrap(spacing: 7, runSpacing: 7, children: [for (final v in const [1.5, 2.0, 3.0, 5.0]) PremiumChip(showCheckmark: false, label: Text('${eventText(v)} coins and XP'), selected: x == v, onSelected: (_) => setState(() => x = v))]),
           const SizedBox(height: 8),
-          Wrap(spacing: 7, runSpacing: 7, children: [for (final d in const [1, 2, 3, 7]) ChoiceChip(showCheckmark: false, label: Text('$d day${d == 1 ? '' : 's'}'), selected: days == d, onSelected: (_) => setState(() => days = d))]),
+          Wrap(spacing: 7, runSpacing: 7, children: [for (final d in const [1, 2, 3, 7]) PremiumChip(showCheckmark: false, label: Text('$d day${d == 1 ? '' : 's'}'), selected: days == d, onSelected: (_) => setState(() => days = d))]),
           const SizedBox(height: 11),
           FilledButton.icon(
             onPressed: () async {

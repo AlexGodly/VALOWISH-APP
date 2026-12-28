@@ -40,6 +40,7 @@ import 'profile_screen.dart' show AccountScreen;
 import 'profiles.dart' show valowishName;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 // ---------------------------------------------------------------- questions
 
@@ -1465,7 +1466,7 @@ class _BountyHunterState extends State<BountyHunter> {
                   final melee = {for (final x in _pricedSkins(s).where((x) => x.weapon.toLowerCase().contains('melee'))) priceOf(s.data, x) ?? 0};
                   return Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
                     for (final p in prices)
-                      ChoiceChip(
+                      PremiumChip(
                         label: Text('${fmt(p)}${melee.contains(p) && !const [875, 1275, 1775, 2175, 2475].contains(p) ? ' · melee' : ''}'),
                         selected: guess.round() == p,
                         onSelected: shown ? null : (_) => setState(() => guess = p.toDouble().clamp(500, 7000)),

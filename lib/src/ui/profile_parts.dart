@@ -13,6 +13,7 @@ import 'notices_screen.dart' show agoText;
 import 'skin_page.dart' show openSkin;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// A number with its name, on a soft color.
 class ProfileTile extends StatelessWidget {
@@ -90,46 +91,7 @@ class ProfileTabs extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 11, side: const BorderSide(color: VColors.line))),
-        child: LayoutBuilder(builder: (context, c) {
-          Widget one((String, String, IconData) t) {
-            final on = value == t.$1;
-            return Builder(builder: (context) => Material(
-              color: Colors.transparent,
-              shape: cutShape(cut: 8),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () {
-                  onChanged(t.$1);
-                  // Only the bar moves, not the page.
-                  final bar = Scrollable.maybeOf(context, axis: Axis.horizontal), box = context.findRenderObject();
-                  if (bar != null && box != null) bar.position.ensureVisible(box, alignment: 0.5, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 13),
-                  decoration: ShapeDecoration(color: on ? VColors.red : Colors.transparent, shape: cutShape(cut: 8)),
-                  child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(t.$3, size: 17, color: on ? Colors.white : VColors.muted),
-                    const SizedBox(width: 7),
-                    Flexible(child: Text(t.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w900, color: on ? Colors.white : VColors.text))),
-                  ]),
-                ),
-              ),
-            ));
-          }
-
-          // Few enough to share the width: no scrolling.
-          if (c.maxWidth / tabs.length >= 128) return Row(children: [for (final t in tabs) Expanded(child: one(t))]);
-          return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-              // The one you pick moves into the middle.
-              for (final t in tabs)
-                one(t),
-            ]));
-        }),
-      );
+  Widget build(BuildContext context) => PremiumTabs([for (final t in tabs) PTab(t.$1, t.$2, t.$3)], value: value, onChanged: onChanged);
 }
 
 /// A cosmetic's picture in its own shape: a title as its words, a player card

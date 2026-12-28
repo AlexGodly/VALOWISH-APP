@@ -9,6 +9,7 @@ import '../data/catalog.dart';
 import 'cosmetics.dart' show itemHas;
 import 'net_image.dart';
 import 'theme.dart';
+import 'premium_tabs.dart';
 
 const List<(String, String)> kItemSorts = [
   ('name', 'NAME A–Z'),
@@ -132,7 +133,7 @@ class ItemFilterBar extends StatelessWidget {
         for (final f in [...flags, 'hideUnknown', 'hideLimited', 'hideBattlepass', 'onlyBattlepass', 'hideAgent', 'onlyAgent'])
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: FilterChip(
+            child: PremiumChip(
               label: Text(_flagNames[f] ?? f.toUpperCase()),
               selected: filter.flags.contains(f),
               onSelected: (v) {
@@ -145,7 +146,7 @@ class ItemFilterBar extends StatelessWidget {
           for (final e in editions)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: FilterChip(
+              child: PremiumChip(
                 avatar: e.icon.isEmpty ? null : webImage(e.icon, width: 16, height: 16),
                 label: Text(e.name.toUpperCase()),
                 selected: filter.editions.contains(e.name),

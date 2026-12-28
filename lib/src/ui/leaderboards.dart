@@ -17,6 +17,7 @@ import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
 import 'wishcoin.dart';
+import 'premium_tabs.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -125,26 +126,16 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: VColors.line))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              height: 40,
-              child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final b in boards)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      avatar: Icon(b.$3, size: 16, color: board == b.$1 ? VColors.black : b.$4),
-                      label: Text(b.$2),
-                      selected: board == b.$1,
-                      selectedColor: b.$4,
-                      labelStyle: TextStyle(color: board == b.$1 ? VColors.black : null, fontWeight: FontWeight.w800),
-                      onSelected: (_) {
-                        board = b.$1;
-                        q.clear();
-                        _load();
-                      },
-                    ),
-                  ),
-              ]),
+            PremiumTabs(
+              [for (final b in boards) PTab(b.$1, b.$2, b.$3)],
+              value: board,
+              sub: true,
+              color: boards.where((b) => b.$1 == board).firstOrNull?.$4 ?? VColors.red,
+              onChanged: (id) {
+                board = id;
+                q.clear();
+                _load();
+              },
             ),
           ]),
         ),

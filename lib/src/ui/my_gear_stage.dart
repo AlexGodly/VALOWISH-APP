@@ -573,27 +573,12 @@ class _StageShell extends StatelessWidget {
           bottom: tabs.length < 2
               ? null
               : PreferredSize(
-                  preferredSize: const Size.fromHeight(44),
+                  preferredSize: const Size.fromHeight(56),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        for (final (i, t) in tabs.indexed)
-                          InkWell(
-                            onTap: () => onTab?.call(i),
-                            child: Container(
-                              height: 44,
-                              padding: const EdgeInsets.symmetric(horizontal: 18),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                gradient: i == tab ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, VColors.white.withValues(alpha: 0.14)]) : null,
-                                border: Border(bottom: BorderSide(color: i == tab ? VColors.white : Colors.transparent, width: 2)),
-                              ),
-                              child: Text(t, style: VText.b(14, weight: FontWeight.w800, color: i == tab ? VColors.text : VColors.muted)),
-                            ),
-                          ),
-                      ]),
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: PremiumTabs([for (final (i, t) in tabs.indexed) PTab('$i', t, i == 0 ? Icons.checkroom : Icons.key_outlined)], value: '$tab', fill: false, onChanged: (v) => onTab?.call(int.parse(v))),
                     ),
                   ),
                 ),

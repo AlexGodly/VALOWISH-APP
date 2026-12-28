@@ -23,6 +23,7 @@ import 'theme.dart';
 import 'wheel_reel.dart' show LuckToggle;
 import 'widgets.dart';
 import 'cases_crates.dart' show boxArt, CaseOpenScreen, CrateOpenScreen, JackpotScreen;
+import 'premium_tabs.dart';
 
 // ---------------------------------------------------------------- sound
 
@@ -909,7 +910,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                     for (final r in const [PackRarity('Mythic & Secret', 0xFFFF3D6E, 4), PackRarity('Legendary & Ultra', 0xFFB36BFF, 3), PackRarity('Rare', 0xFF3FA9FF, 2), PackRarity('Uncommon', 0xFF2FD18B, 1), PackRarity('Common', 0xFF9AA4AE, 0)])
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
+                        child: PremiumChip(
                           visualDensity: VisualDensity.compact,
                           avatar: CircleAvatar(radius: 5, backgroundColor: _c(r.color)),
                           label: Text(r.name),

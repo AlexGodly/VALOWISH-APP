@@ -12,6 +12,7 @@ import 'gambling.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'pack_sfx.dart';
 import 'theme.dart';
+import 'premium_tabs.dart';
 
 final _rng = math.Random();
 
@@ -468,7 +469,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
       title: 'Dice Roll',
       color: VColors.red,
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
-        SegmentedButton<String>(
+        PremiumSwitch<String>(
           segments: const [ButtonSegment(value: 'number', label: Text('NUMBER')), ButtonSegment(value: 'oddeven', label: Text('ODD/EVEN')), ButtonSegment(value: 'highlow', label: Text('HIGH/LOW'))],
           selected: {mode},
           onSelectionChanged: busy
@@ -497,7 +498,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
               )
           else
             for (final o in mode == 'oddeven' ? const ['odd', 'even'] : const ['high', 'low'])
-              ChoiceChip(label: Text(o == 'high' ? 'HIGH (4-6)' : o == 'low' ? 'LOW (1-3)' : o.toUpperCase()), selected: side == o, onSelected: busy ? null : (_) => setState(() => side = o)),
+              PremiumChip(label: Text(o == 'high' ? 'HIGH (4-6)' : o == 'low' ? 'LOW (1-3)' : o.toUpperCase()), selected: side == o, onSelected: busy ? null : (_) => setState(() => side = o)),
         ]),
         const SizedBox(height: 8),
         BetPicker(bet: bet, enabled: !busy, color: VColors.red, onChanged: (v) => setState(() => bet = v)),

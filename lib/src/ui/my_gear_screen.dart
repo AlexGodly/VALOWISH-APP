@@ -32,6 +32,7 @@ import 'profiles.dart' show riotLive;
 import 'rate_queue.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 part 'my_gear_stage.dart';
 
@@ -305,11 +306,11 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
           ],
           bottom: _preset
               ? null
-              : TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, dividerColor: Colors.transparent, labelStyle: VText.b(15, weight: FontWeight.w800), tabs: [
-                  Tab(text: _lo ? 'Loadout' : 'Equipped'),
-                  const Tab(text: 'Presets'),
-                  if (!_lo) const Tab(text: 'Gear info'),
-                  if (!_lo) const Tab(text: 'Rate your items'),
+              : PremiumTabBar(controller: tabs, tabs: [
+                  (_lo ? 'Loadout' : 'Equipped', Icons.view_quilt_outlined),
+                  const ('Presets', Icons.bookmarks_outlined),
+                  if (!_lo) const ('Gear info', Icons.query_stats),
+                  if (!_lo) const ('Rate your items', Icons.star_outline),
                 ]),
         ),
         body: !ready
@@ -1253,7 +1254,7 @@ class _GearInfoState extends State<_GearInfo> {
           const SizedBox(height: 6),
           // 11.2: battle passes in the value (1,000 VP each), or not.
           Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            FilterChip(
+            PremiumChip(
               avatar: const Icon(Icons.military_tech_outlined, size: 16),
               label: Text('Count battle passes (${passes.length})'),
               selected: withPasses,
@@ -1348,8 +1349,8 @@ class _GearInfoState extends State<_GearInfo> {
             ]),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              ChoiceChip(label: Text('With variants: ${fmt(rpLeftAll)}'), selected: book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(true)),
-              ChoiceChip(label: Text('Levels only: ${fmt(rpLeftLevels)}'), selected: !book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(false)),
+              PremiumChip(label: Text('With variants: ${fmt(rpLeftAll)}'), selected: book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(true)),
+              PremiumChip(label: Text('Levels only: ${fmt(rpLeftLevels)}'), selected: !book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(false)),
             ]),
             const SizedBox(height: 8),
             Text('Already spent: ${fmt(rp)} RP on $levels level${levels == 1 ? '' : 's'} and $chromas variant${chromas == 1 ? '' : 's'}', style: VText.b(12, weight: FontWeight.w700)),
@@ -1399,15 +1400,19 @@ class _GearInfoState extends State<_GearInfo> {
     final gear = section(
         'Your items',
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final k in [('skins', 'Skins', skins.length), ('buddies', 'Buddies', count('buddies')), ('playercards', 'Cards', count('playercards')), ('sprays', 'Sprays', count('sprays')), ('playertitles', 'Titles', count('playertitles')), ('flex', 'Flex', count('flex'))])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(label: Text('${k.$2} ${k.$3}'), selected: kind == k.$1, showCheckmark: false, onSelected: (_) => setState(() => kind = k.$1)),
-                ),
-            ]),
+          PremiumTabs(
+            [
+              PTab('skins', 'Skins', Icons.gps_fixed, count: skins.length),
+              PTab('buddies', 'Buddies', Icons.key_outlined, count: count('buddies')),
+              PTab('playercards', 'Cards', Icons.portrait, count: count('playercards')),
+              PTab('sprays', 'Sprays', Icons.brush_outlined, count: count('sprays')),
+              PTab('playertitles', 'Titles', Icons.title, count: count('playertitles')),
+              PTab('flex', 'Flex', Icons.back_hand_outlined, count: count('flex')),
+            ],
+            value: kind,
+            sub: true,
+            counts: true,
+            onChanged: (id) => setState(() => kind = id),
           ),
           const SizedBox(height: 8),
           TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),

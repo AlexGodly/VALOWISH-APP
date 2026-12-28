@@ -27,6 +27,7 @@ import 'profile_tools.dart' show RankBadge, rankName;
 import 'riot_screens.dart' show WebPageGone;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Modes, in tracker.gg's order ('' = every mode).
 const _kModes = [
@@ -186,7 +187,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 for (final m in _kModes)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
+                    child: PremiumChip(
                       label: Text(m.$2),
                       selected: mode == m.$1,
                       showCheckmark: false,
@@ -224,24 +225,13 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
-  Widget _sectionBar() => SizedBox(
-        height: 40,
-        child: ListView(scrollDirection: Axis.horizontal, children: [
-          for (final x in _kSections)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                avatar: Icon(x.$3, size: 16, color: section == x.$1 ? VColors.white : VColors.muted),
-                label: Text(x.$2),
-                selected: section == x.$1,
-                showCheckmark: false,
-                onSelected: (_) {
-                  setState(() => section = x.$1);
-                  _pref('stats.section', x.$1);
-                },
-              ),
-            ),
-        ]),
+  Widget _sectionBar() => PremiumTabs(
+        [for (final x in _kSections) PTab(x.$1, x.$2, x.$3)],
+        value: section,
+        onChanged: (id) {
+          setState(() => section = id);
+          _pref('stats.section', id);
+        },
       );
 
   // ---------------------------------------------------------------- VALOWISH (from Riot)
@@ -400,7 +390,7 @@ class _StatsScreenState extends State<StatsScreen> {
       _Section('Performance over your matches', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final m in metrics)
-            ChoiceChip(label: Text(m.$2), selected: key == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => metric = m.$1)),
+            PremiumChip(label: Text(m.$2), selected: key == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => metric = m.$1)),
         ]),
         const SizedBox(height: 12),
         SizedBox(height: 180, child: CustomPaint(painter: _LineChart(pts, wins: [for (final x in chron) x.won], color: VColors.red))),
@@ -527,7 +517,7 @@ class _StatsScreenState extends State<StatsScreen> {
     return _Section('Activity', trailing: Muted('last 26 weeks', size: 11), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final m in const [('time', 'Playtime'), ('kd', 'K/D'), ('win', 'Win ratio')])
-          ChoiceChip(label: Text(m.$2), selected: activity == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => activity = m.$1)),
+          PremiumChip(label: Text(m.$2), selected: activity == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => activity = m.$1)),
       ]),
       const SizedBox(height: 12),
       LayoutBuilder(builder: (context, box) {
@@ -1176,7 +1166,7 @@ class _StatsScreenState extends State<StatsScreen> {
       _Section('Performance over your matches', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final m in metrics)
-            ChoiceChip(label: Text(m.$2), selected: key == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => metric = m.$1)),
+            PremiumChip(label: Text(m.$2), selected: key == m.$1, showCheckmark: false, visualDensity: VisualDensity.compact, onSelected: (_) => setState(() => metric = m.$1)),
         ]),
         const SizedBox(height: 12),
         SizedBox(height: 180, child: CustomPaint(painter: _LineChart(pts, wins: [for (final m in ms) won(m)], color: VColors.gold))),

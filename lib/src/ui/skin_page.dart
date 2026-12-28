@@ -35,6 +35,7 @@ import 'valo_tools.dart';
 import 'who_buys_panel.dart';
 import 'widgets.dart';
 import 'net_image.dart';
+import 'premium_tabs.dart';
 
 Future<void> openSkin(BuildContext context, String id) {
   final it = AppScope.of(context).catalog.item(id);
@@ -123,7 +124,7 @@ class _SkinPageState extends State<SkinPage> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Wrap(spacing: 6, children: [
                     for (var i = 0; i < views.length; i++)
-                      ChoiceChip(label: Text(views[i].$1.toUpperCase()), selected: i == view, onSelected: (_) => setState(() => view = i)),
+                      PremiumChip(label: Text(views[i].$1.toUpperCase()), selected: i == view, onSelected: (_) => setState(() => view = i)),
                   ]),
                 ),
             ]),

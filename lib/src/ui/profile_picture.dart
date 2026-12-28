@@ -14,6 +14,7 @@ import 'widgets.dart';
 import 'wishcoin.dart';
 import '../data/card_book.dart';
 import '../engine/engine.dart' show fmt;
+import 'premium_tabs.dart';
 
 /// Your picture (36.0: one for everything): the one you chose, else your first
 /// Riot account's player card. No image is uploaded: everyone sees the card
@@ -287,7 +288,7 @@ class _PicturePickerState extends State<PicturePicker> {
                       for (final k in const [('skins', 'Skins', Icons.gps_fixed), ('buddies', 'Buddies', Icons.key), ('sprays', 'Sprays', Icons.format_paint_outlined), ('flex', 'Flex', Icons.auto_awesome), ('tcg', 'Card games', Icons.style)])
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
-                          child: FilterChip(
+                          child: PremiumChip(
                             avatar: Icon(k.$3, size: 16),
                             label: Text(k.$2),
                             selected: kinds.contains(k.$1),
@@ -362,7 +363,7 @@ class _PicturePickerState extends State<PicturePicker> {
                     scrollDirection: Axis.horizontal,
                     child: Row(children: [
                       for (final o in const [('all', 'All'), ('free', 'Free for me'), ('collected', 'My collected cards · 500'), ('locked', 'Locked')])
-                        Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(visualDensity: VisualDensity.compact, label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1))),
+                        Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(visualDensity: VisualDensity.compact, label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1))),
                     ]),
                   ),
                 ]),

@@ -16,6 +16,7 @@ import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
 import 'random_rolls.dart';
+import 'premium_tabs.dart';
 
 class _Roll {
   _Roll(this.strat, this.modifiers, this.squad);
@@ -158,8 +159,7 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
           else ...[
           Text('PARTY SIZE', style: VText.m(10)),
           const SizedBox(height: 6),
-          SegmentedButton<int>(
-            showSelectedIcon: false,
+          PremiumSwitch<int>(
             segments: [for (var i = 1; i <= 5; i++) ButtonSegment(value: i, label: Text('$i'))],
             selected: {party},
             onSelectionChanged: (v) => setState(() => party = v.first),
@@ -167,15 +167,15 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
           const SizedBox(height: 12),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final e in kRoundTypes.entries)
-              ChoiceChip(visualDensity: VisualDensity.compact, label: Text(e.value.toUpperCase()), selected: round == e.key,
+              PremiumChip(visualDensity: VisualDensity.compact, label: Text(e.value.toUpperCase()), selected: round == e.key,
                   onSelected: (_) => setState(() => round = e.key)),
           ]),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final (v, l) in [(2, 'EASY'), (3, 'MEDIUM'), (5, 'ANY DIFFICULTY')])
-              ChoiceChip(visualDensity: VisualDensity.compact, label: Text(l), selected: maxDifficulty == v, onSelected: (_) => setState(() => maxDifficulty = v)),
+              PremiumChip(visualDensity: VisualDensity.compact, label: Text(l), selected: maxDifficulty == v, onSelected: (_) => setState(() => maxDifficulty = v)),
             for (final (v, l) in [(0, 'NO MODIFIERS'), (1, '1 MODIFIER'), (2, '2 MODIFIERS')])
-              ChoiceChip(visualDensity: VisualDensity.compact, label: Text(l), selected: modifierCount == v, onSelected: (_) => setState(() => modifierCount = v)),
+              PremiumChip(visualDensity: VisualDensity.compact, label: Text(l), selected: modifierCount == v, onSelected: (_) => setState(() => modifierCount = v)),
           ]),
           if (s.data.isRiotProfile)
             SwitchListTile(
