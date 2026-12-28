@@ -92,12 +92,20 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     final keys = _keys;
     acc = keys.contains(f) ? f : (keys.isEmpty ? '' : keys.first);
     sub = widget.section;
+    // Asked for one part (matches, rank): go there, past the header.
+    if (sub.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _subsKey.currentContext;
+        if (mounted && c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 320), curve: Curves.easeOut);
+      });
+    }
     SkinLines.instance.ensure().then((_) {
       if (mounted) setState(() {});
     });
   }
 
   ScrollController? _plates;
+  final _subsKey = GlobalKey();
 
   @override
   void dispose() {
@@ -273,6 +281,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     if (!subs.any((x) => x.$1 == sub)) sub = subs.first.$1;
     if (subs.length < 2) return const SizedBox();
     return Padding(
+      key: _subsKey,
       padding: const EdgeInsets.only(bottom: 16),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,

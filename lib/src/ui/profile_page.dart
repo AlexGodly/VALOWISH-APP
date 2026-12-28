@@ -450,6 +450,7 @@ class _ProfilePageState extends State<ProfilePage> {
       tab = 'valorant';
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (section.isNotEmpty) return; // The tab goes to that part itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = _barKey.currentContext;
       if (c != null && c.mounted) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
