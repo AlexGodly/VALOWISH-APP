@@ -14,6 +14,9 @@ class Identity {
 class Identities {
   static final Set<String> _asked = {};
 
+  /// Riot didn't answer for these: asked again after a while, not on every redraw.
+  static final Map<String, DateTime> _failed = {};
+
   /// What we know for [puuid]: Riot's identity, then the My Gear snapshot.
   static Identity of(AppScope s, String puuid) {
     final p = asMap(s.data.riotProfiles[puuid]);
@@ -29,6 +32,8 @@ class Identities {
   /// Reads every signed-in account's card, title and level from Riot (once per launch each).
   static Future<void> refresh(AppScope s) async {
     for (final a in [...s.riot.accounts]) {
+      final f0 = _failed[a.puuid];
+      if (f0 != null && DateTime.now().difference(f0).inMinutes < 10) continue;
       if (a.needsSignIn || !_asked.add(a.puuid)) continue;
       try {
         final f = await s.riot.client.fresh(a);
@@ -56,6 +61,7 @@ class Identities {
           }
         }
       } catch (_) {
+        _failed[a.puuid] = DateTime.now();
         _asked.remove(a.puuid);
       }
     }

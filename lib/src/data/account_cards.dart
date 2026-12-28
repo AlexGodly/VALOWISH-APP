@@ -56,6 +56,10 @@ class AccountCards extends ChangeNotifier {
   AccountCard of(String puuid) => _m[puuid] ?? AccountCard();
   bool busy(String puuid) => _busy.contains(puuid);
 
+  /// Riot didn't answer a moment ago: a screen that redraws doesn't ask again by itself.
+  bool resting(String puuid) => DateTime.now().difference(_failed[puuid] ?? DateTime(2000)).inMinutes < 10;
+  final Map<String, DateTime> _failed = {};
+
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setString(_key, jsonEncode({for (final e in _m.entries) e.key: e.value.toJson()}));
@@ -86,6 +90,7 @@ class AccountCards extends ChangeNotifier {
       await update(a.puuid, (c) => c.copyWith(card: '${id['PlayerCardID'] ?? c.card}', title: '${id['PlayerTitleID'] ?? c.title}', level: (xp != null && xp.level > 0) ? xp.level : (id['AccountLevel'] as num?)?.toInt() ?? c.level, tier: tier ?? c.tier, at: DateTime.now(), xp: xp));
       return null;
     } catch (e) {
+      _failed[a.puuid] = DateTime.now();
       return 'Couldn\'t read ${a.riotId}: $e';
     } finally {
       _busy.remove(a.puuid);

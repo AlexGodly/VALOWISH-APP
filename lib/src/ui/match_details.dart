@@ -251,7 +251,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                       Row(children: [
                         Flexible(child: Text(p.name.isEmpty ? 'Player' : p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
                         if (pc != null) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.group, size: 14, color: pc)),
-                        if (p.puuid == me)
+                        if (p.puuid == me && s.data.riotProfiles.containsKey(me))
                           Container(
                             margin: const EdgeInsets.only(left: 4),
                             padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -263,7 +263,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                     ]),
                   ),
                 ),
-                if (p.puuid != me && p.name.isNotEmpty) Center(child: VwMark(p.puuid, size: 28, pad: const EdgeInsets.only(right: 4))),
+                if (!s.data.riotProfiles.containsKey(p.puuid) && p.name.isNotEmpty) Center(child: VwMark(p.puuid, size: 28, pad: const EdgeInsets.only(right: 4))),
                 _num('${p.acs.round()}', 'ACS'),
                 _num('${p.kills}/${p.deaths}/${p.assists}', 'K/D/A', w: 64),
                 _num(r.hs == null ? '—' : '${(r.hs! * 100).round()}%', 'HS'),

@@ -223,7 +223,7 @@ class _ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final c = AccountCards.instance.of(account.puuid);
-    if ((c.at == null || (c.xp == null && _askedXp.add(account.puuid))) && !AccountCards.instance.busy(account.puuid)) {
+    if ((c.at == null || (c.xp == null && _askedXp.add(account.puuid))) && !AccountCards.instance.busy(account.puuid) && !AccountCards.instance.resting(account.puuid)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => AccountCards.instance.refresh(s.riot.client, account));
     }
     final tier = rank == null ? null : s.content.rank(rank!.tier);
@@ -1483,7 +1483,7 @@ class _Team extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Wrap(spacing: 4, runSpacing: 2, children: [
-                            if (p.puuid == x.me) const Badge2('YOU', VColors.red, small: true),
+                            if (p.puuid == x.me && AppScope.of(context).data.riotProfiles.containsKey(x.me)) const Badge2('YOU', VColors.red, small: true),
                             if (partyColor[p.party] != null) Badge2(stackName(x.match.parties[p.party]!.length), partyColor[p.party]!, small: true),
                             if (p.puuid == x.matchMvp) const Badge2('MATCH MVP', VColors.gold, small: true)
                             else if (p.puuid == x.teamMvp && mine) const Badge2('TEAM MVP', VColors.gold, small: true),
