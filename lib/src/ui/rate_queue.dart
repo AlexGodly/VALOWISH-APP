@@ -95,7 +95,7 @@ class _RateQueueState extends State<RateQueue> {
         final queue = unrated.where((x) => !skipped.contains(x.id)).toList();
         final total = pool.length, ratedCount = total - unrated.length;
         Widget progress() => Row(children: [
-              Text('$ratedCount / $total RATED', style: VText.d(16, weight: FontWeight.w900, color: VColors.red)),
+              Text.rich(TextSpan(children: [TextSpan(text: '$ratedCount', style: VText.d(26, weight: FontWeight.w900, color: VColors.red)), TextSpan(text: '/$total rated', style: VText.b(14, weight: FontWeight.w700, color: VColors.muted))])),
               const SizedBox(width: 10),
               Expanded(
                 child: ClipRRect(
@@ -103,13 +103,13 @@ class _RateQueueState extends State<RateQueue> {
                   child: LinearProgressIndicator(value: total == 0 ? 0 : ratedCount / total, minHeight: 6, backgroundColor: VColors.line, color: VColors.red),
                 ),
               ),
-              if (skipped.isNotEmpty) TextButton(onPressed: () => setState(skipped.clear), child: Text('${skipped.length} SKIPPED · BRING BACK')),
+              if (skipped.isNotEmpty) TextButton(onPressed: () => setState(skipped.clear), child: Text('Bring back ${skipped.length} skipped')),
             ]);
         final ratedItems = pool.where((x) => Ratings.instance.rated(x.id)).toList();
         Widget modes() => SegmentedButton<bool>(
               segments: [
-                ButtonSegment(value: false, icon: const Icon(Icons.star_half, size: 16), label: Text('TO RATE · ${unrated.length}')),
-                ButtonSegment(value: true, icon: const Icon(Icons.edit_note, size: 16), label: Text('MY RATINGS · ${ratedItems.length}')),
+                ButtonSegment(value: false, icon: const Icon(Icons.star_half, size: 16), label: Text('To rate ${unrated.length}')),
+                ButtonSegment(value: true, icon: const Icon(Icons.edit_note, size: 16), label: Text('My ratings ${ratedItems.length}')),
               ],
               selected: {showRated},
               onSelectionChanged: (v) => setState(() {
@@ -144,8 +144,8 @@ class _RateQueueState extends State<RateQueue> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(r.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w800)),
-                            Text((kKindNames[r.kind] ?? r.kind).toUpperCase(), style: VText.m(9)),
+                            Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w800)),
+                            Text(kKindNames[r.kind] ?? r.kind, style: VText.b(12, color: VColors.muted)),
                           ]),
                         ),
                         Stars(Ratings.instance.mine[r.id] ?? 0, size: 16),
@@ -163,12 +163,12 @@ class _RateQueueState extends State<RateQueue> {
             progress(),
             const SizedBox(height: 10),
             modes(),
-            if (history.isNotEmpty) Center(child: TextButton.icon(onPressed: _back, icon: const Icon(Icons.undo), label: const Text('BACK TO THE LAST ONE'))),
+            if (history.isNotEmpty) Center(child: TextButton.icon(onPressed: _back, icon: const Icon(Icons.undo), label: const Text('Back to the last one'))),
             const SizedBox(height: 30),
             const Icon(Icons.emoji_events_outlined, size: 48, color: VColors.gold),
             const SizedBox(height: 8),
-            Text(unrated.isEmpty ? 'EVERYTHING HERE IS RATED' : 'ALL DONE · ${skipped.length} SKIPPED', textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),
-            if (skipped.isNotEmpty) Center(child: TextButton(onPressed: () => setState(skipped.clear), child: const Text('RATE THE SKIPPED ONES'))),
+            Text(unrated.isEmpty ? 'EVERYTHING HERE IS RATED' : 'ALL DONE, ${skipped.length} SKIPPED', textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),
+            if (skipped.isNotEmpty) Center(child: TextButton(onPressed: () => setState(skipped.clear), child: const Text('Rate the skipped ones'))),
           ]);
         }
         final it = current != null ? s.catalog.item(current!) : queue.first;
@@ -196,11 +196,22 @@ class _RateQueueState extends State<RateQueue> {
           }
         }
 
-        return ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, 60 + MediaQuery.paddingOf(context).bottom), children: [
-          progress(),
-          const SizedBox(height: 10),
-          modes(),
-          const SizedBox(height: 12),
+        // The item on a stage in its own colour, the stars next to it on a computer.
+        final stage = Container(
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 16, side: BorderSide(color: itemColor(it).withValues(alpha: 0.7), width: 1.4)),
+            gradient: RadialGradient(radius: 0.9, colors: [Color.alphaBlend(itemColor(it).withValues(alpha: 0.34), VColors.panel), VColors.panel2]),
+          ),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+          child: Column(children: [
+            Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 220), child: SizedBox.expand(key: ValueKey(it.id), child: Art(it, height: 300)))),
+            const SizedBox(height: 10),
+            Text(it.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(26, weight: FontWeight.w900)),
+            Text(it.weapon.isNotEmpty ? it.weapon : kKindNames[it.kind] ?? it.kind, style: VText.b(13, weight: FontWeight.w700, color: VColors.muted)),
+            if (sum != null) Text('${sum.average.toStringAsFixed(1)} stars from ${sum.count} rating${sum.count == 1 ? '' : 's'}', style: VText.b(13, weight: FontWeight.w700, color: VColors.gold)),
+          ]),
+        );
+        final controls = <Widget>[
           if (changing)
             Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -209,21 +220,12 @@ class _RateQueueState extends State<RateQueue> {
               child: Row(children: [
                 const Icon(Icons.edit_note, size: 18, color: VColors.gold),
                 const SizedBox(width: 6),
-                Expanded(child: Text('YOU RATED THIS ${fmtStars(Ratings.instance.mine[it.id] ?? 0)} ★ · PICK NEW STARS TO CHANGE IT', style: VText.m(10, color: VColors.gold))),
+                Expanded(child: Text('You gave this ${fmtStars(Ratings.instance.mine[it.id] ?? 0)} stars. Pick new ones to change it.', style: VText.b(13, weight: FontWeight.w700, color: VColors.gold))),
               ]),
             ),
-          Container(
-            height: 180,
-            decoration: ShapeDecoration(shape: cutShape(cut: 14, side: BorderSide(color: itemColor(it).withValues(alpha: 0.6))), color: VColors.panel2),
-            child: Center(child: Art(it, height: 140)),
-          ),
-          const SizedBox(height: 8),
-          Text(it.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),
-          Text([kKindNames[it.kind] ?? it.kind, if (it.weapon.isNotEmpty) it.weapon, if (sum != null) 'COMMUNITY ${sum.average.toStringAsFixed(1)} ★ · ${sum.count}'].join(' · ').toUpperCase(),
-              textAlign: TextAlign.center, style: VText.m(10)),
           const SizedBox(height: 10),
-          Center(child: Stars(stars, size: 40, onTap: (v) => setState(() => stars = v))),
-          Center(child: Text(stars == 0 ? 'TAP A STAR · LEFT HALF FOR ½' : '${fmtStars(stars)} ★', style: VText.m(10, color: VColors.gold))),
+          Center(child: Stars(stars, size: 46, onTap: (v) => setState(() => stars = v))),
+          Center(child: Text(stars == 0 ? 'Tap a star, or its left side for a half' : '${fmtStars(stars)} stars', style: VText.b(13, weight: FontWeight.w700, color: VColors.gold))),
           const SizedBox(height: 10),
           // Right under the stars, so you never have to scroll to them.
           Row(children: [
@@ -247,7 +249,7 @@ class _RateQueueState extends State<RateQueue> {
                   _reset();
                 }),
                 icon: Icon(changing ? Icons.close : Icons.skip_next),
-                label: Text(changing ? 'KEEP' : 'SKIP'),
+                label: Text(changing ? 'Keep' : 'Skip'),
               ),
             ),
             const SizedBox(width: 8),
@@ -256,21 +258,38 @@ class _RateQueueState extends State<RateQueue> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                 onPressed: stars == 0 || sending || !signedIn ? null : send,
                 icon: sending ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
-                label: Text(stars == 0 ? 'PICK STARS' : changing ? 'CHANGE TO ${fmtStars(stars)} ★' : 'RATE ${fmtStars(stars)} ★'),
+                label: Text(stars == 0 ? 'Pick stars' : changing ? 'Change to ${fmtStars(stars)}' : 'Rate ${fmtStars(stars)}'),
               ),
             ),
           ]),
-          if (!signedIn) const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Log in to your VALOWISH account (Settings → Account) to send ratings.', size: 11)),
+          if (!signedIn) const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Log in to your VALOWISH account (Settings → Account) to send ratings.', size: 12)),
           const SizedBox(height: 14),
-          Text('TAGS AND REVIEW (OPTIONAL)', style: VText.m(10)),
+          Text('Tags and review, if you want', style: VText.d(18, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final t in kTags) FilterChip(label: Text(t), selected: tags.contains(t), onSelected: (v) => setState(() => v ? tags.add(t) : tags.remove(t))),
           ]),
           const SizedBox(height: 10),
           TextField(controller: review, maxLines: 3, maxLength: 280, decoration: const InputDecoration(hintText: 'Your review (optional)')),
-          const Muted('One vote per VALOWISH account and per Riot account. Rating an item again changes your vote.', size: 10),
-        ]);
+          const Muted('One vote per VALOWISH account and per Riot account. Rating an item again changes your vote.', size: 12),
+        ];
+        return LayoutBuilder(builder: (context, box) {
+          final wide = box.maxWidth >= 900;
+          final side = wide ? ((box.maxWidth - 1180) / 2).clamp(24.0, 600.0) : 16.0;
+          return ListView(padding: EdgeInsets.fromLTRB(side, 16, side, 60 + MediaQuery.paddingOf(context).bottom), children: [
+            progress(),
+            const SizedBox(height: 12),
+            modes(),
+            const SizedBox(height: 14),
+            if (wide)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 11, child: SizedBox(height: 460, child: stage)),
+                const SizedBox(width: 24),
+                Expanded(flex: 9, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: controls)),
+              ])
+            else ...[SizedBox(height: 280, child: stage), ...controls],
+          ]);
+        });
       },
     );
   }

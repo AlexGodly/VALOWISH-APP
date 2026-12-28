@@ -37,6 +37,7 @@ import 'backup_screen.dart';
 import 'live_agents.dart' show InstalockerSettings;
 import '../riot/riot_chat.dart';
 import 'card_shop.dart' show MinigameSettings;
+import 'app_icon_settings.dart' show AppIconPicker;
 import 'look_settings.dart' show LookPicker;
 import 'riot_link_ui.dart' show RiotLinkSwitch;
 import 'tab_editor.dart' show openTabEditor, openTabPresets, SpecialDockSwitch, TabsOffSwitches;
@@ -659,6 +660,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             page([
               // 33.0: themes and your own tabs.
               SettingsSection(id: 'look', title: 'THEME', icon: Icons.palette_outlined, initiallyOpen: true, children: const [LookPicker()]),
+              SettingsSection(id: 'icon', title: 'APP ICON', icon: Icons.apps_outlined, initiallyOpen: true, children: const [AppIconPicker()]),
               SettingsSection(id: 'tabs', title: 'YOUR TABS', icon: Icons.view_carousel_outlined, initiallyOpen: true, children: [
                 Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

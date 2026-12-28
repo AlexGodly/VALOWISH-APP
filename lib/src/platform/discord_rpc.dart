@@ -22,6 +22,7 @@ import '../data/queues.dart';
 import '../riot/live_match.dart';
 import '../riot/riot_accounts.dart';
 import '../riot/riot_chat.dart';
+import '../ui/app_icon.dart' show AppIcons;
 import 'chat_watch.dart';
 
 /// The two Discord applications: their names are what Discord shows after "Playing".
@@ -29,7 +30,11 @@ const kDiscordValowishApp = '1585024799388864735';
 const kDiscordValorantApp = '1585026767326941316';
 /// VALORANT's own Discord application (the one Discord detects the game as).
 const kDiscordOfficialValorant = '700136079562375258';
-const _kValowishLogo = 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png';
+/// 41.0: the picked icon (Settings › App icon), else VALOWISH's own.
+String get _kValowishLogo => switch (AppIcons.nameFor('discord')) {
+      '' => 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png',
+      final n => 'https://alexgodly.github.io/VALOWISH/assets/icons/$n.png?v=1',
+    };
 /// 11.0.2: VALORANT's official mark at 1024 px on a dark VALOWISH tile (hosted on the website).
 const _kValorantEmblem = 'https://alexgodly.github.io/VALOWISH/assets/discord/valorant.png?v=1';
 const _kSite = 'https://alexgodly.github.io/VALOWISH/';

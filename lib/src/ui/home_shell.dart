@@ -58,6 +58,7 @@ import 'special_dock.dart';
 import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
+import 'app_icon.dart' show AppMark;
 import 'look.dart' show Look;
 import 'tab_editor.dart' show openTabEditor;
 import 'tab_host.dart' show CustomTabPage;
@@ -560,7 +561,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       // 27.1.1: just the logo (no wordmark); admins tap it.
-                      child: Image.asset('assets/branding/valowish-mark-256.png', height: 26, filterQuality: FilterQuality.medium),
+                      child: const AppMark(place: 'top', size: 26),
                     ),
                   ),
                 );
@@ -781,7 +782,7 @@ class _Dock extends StatelessWidget {
 }
 
 Widget _dockIcon(_MainTab tab, double size, Color color, bool active) => tab.page == kValowishPage
-    ? Image.asset('assets/branding/valowish-mark-256.png', width: size, height: size, color: color, colorBlendMode: BlendMode.srcIn, filterQuality: FilterQuality.medium)
+    ? AppMark(place: 'dock', size: size, color: color)
     : tab.glyph != null
         ? VIcon(tab.glyph!, size: size, active: active, color: color)
         : Icon(tab.icon, size: size, color: color);
@@ -868,7 +869,7 @@ class _RailLogo extends StatelessWidget {
         listenable: AdminState.instance,
         builder: (context, _) => InkWell(
           onTap: AdminState.instance.shown ? () => openAdmin(context) : null,
-          child: Tooltip(message: AdminState.instance.shown ? 'Admin' : 'VALOWISH', child: Image.asset('assets/branding/valowish-mark-256.png', height: 30)),
+          child: Tooltip(message: AdminState.instance.shown ? 'Admin' : 'VALOWISH', child: const AppMark(place: 'top', size: 30)),
         ),
       );
 }

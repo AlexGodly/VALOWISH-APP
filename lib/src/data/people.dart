@@ -118,4 +118,9 @@ class People extends ChangeNotifier {
 
 
 /// The name to show for a username.
-String nameOf(Object? username) => People.instance.name('${username ?? ''}');
+String nameOf(Object? username) {
+  final u = '${username ?? ''}';
+  // 41.0: a bot in Multiplayer always says so.
+  if (u.startsWith('bot:') && u.length > 4) return '${u[4].toUpperCase()}${u.substring(5)} (bot)';
+  return People.instance.name(u);
+}

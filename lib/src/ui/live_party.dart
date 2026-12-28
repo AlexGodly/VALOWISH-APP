@@ -17,8 +17,11 @@ import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'riot_mark.dart' show VwMark;
 import 'profile_tools.dart' show RankPair;
+import 'lobby_look.dart';
 import 'theme.dart';
 import 'widgets.dart';
+
+part 'live_lobby.dart';
 
 
 class LivePartyView extends StatefulWidget {
@@ -134,6 +137,21 @@ class _LivePartyViewState extends State<LivePartyView> {
         if (error != null) Padding(padding: const EdgeInsets.all(12), child: Text(error!, style: VText.b(12, color: VColors.amber))),
       ]);
     }
+    // 41.0: the new lobby, or the one before it.
+    final neu = StorePrefs.instance.on('live.party.new');
+    final look = Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: SwitchListTile(
+          title: Text('VALORANT lobby look', style: VText.b(14, weight: FontWeight.w700)),
+          subtitle: Text(neu ? 'Turn it off to go back to the old party.' : 'Your party as banners, with the play menu.', style: VText.b(12, color: VColors.muted)),
+          value: neu,
+          onChanged: (v) => setState(() => StorePrefs.instance.put('live.party.new', v)),
+        ),
+      ),
+    );
+    if (neu) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_lobby(context, p), look]);
     final me = s.riot.active!.puuid;
     final mine = p.members.where((m) => m.puuid == me).firstOrNull;
     final owner = mine?.owner ?? false;
@@ -346,6 +364,7 @@ class _LivePartyViewState extends State<LivePartyView> {
           ),
         ]),
       ),
+      look,
     ]);
   }
 
@@ -398,6 +417,7 @@ class _LivePartyViewState extends State<LivePartyView> {
     final console = StorePrefs.instance.on('platform.console');
     final ids = {...all, ...p.eligibleQueues, if (p.queue.isNotEmpty) p.queue}.where((q) => q.startsWith('console_') == console && q != 'custom' && q != 'console_custom').toList();
     if (!mounted) return;
+    if (StorePrefs.instance.on('live.party.new')) return _playMenu(p, ids);
     const order = ['CORE', 'LIMITED TIME', 'WARM UP', 'ARCADE'];
     final pick = await showModalBottomSheet<String>(
       context: context,

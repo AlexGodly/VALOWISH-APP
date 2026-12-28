@@ -3,11 +3,20 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/multiplayer.dart' show isBot, kMpBots;
 import '../data/people.dart';
 import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
 import 'collectors.dart' show collectorPic, BgImage, bgArt, parseBg;
 import 'profile_page.dart' show openProfile;
+import 'theme.dart';
 import 'widgets.dart';
+
+/// 41.0: each bot in Multiplayer has its own colour.
+Color botColor(String name) {
+  const all = [0xFF3E8E7E, 0xFFB4553F, 0xFF4F5FB0, 0xFF9A7B2E, 0xFF7B4FA3, 0xFF3B83A8, 0xFFA34A72, 0xFF5F8A3C];
+  final i = kMpBots.indexWhere((b) => 'bot:${b.toLowerCase()}' == name);
+  return Color(all[i < 0 ? 0 : i % all.length]);
+}
 
 /// Someone's picture by username.
 class PersonPic extends StatelessWidget {
@@ -16,7 +25,14 @@ class PersonPic extends StatelessWidget {
   final double size;
   final Color? border;
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => isBot(username)
+      ? Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(color: botColor(username), border: Border.all(color: border ?? VColors.lineHi, width: 1.5)),
+          child: Icon(Icons.smart_toy, size: size * 0.6, color: Colors.white),
+        )
+      : ListenableBuilder(
         listenable: People.instance,
         builder: (context, _) => collectorPic(AppScope.of(context), pfp.isNotEmpty ? pfp : People.instance.pfp(username), size: size, border: border),
       );
@@ -33,7 +49,7 @@ Widget bgOf(BuildContext context, String raw) {
 }
 
 /// Opens someone's profile, on a tab when you came from there.
-Future<void> openPerson(BuildContext context, String username, {String tab = ''}) => openProfile(context, cleanUser(username), tab: tab);
+Future<void> openPerson(BuildContext context, String username, {String tab = ''}) async => isBot(username) ? null : openProfile(context, cleanUser(username), tab: tab);
 
 /// Whose profile a Riot account opens ('' when they aren't on VALOWISH or keep
 /// it to themselves). Asked once per account.

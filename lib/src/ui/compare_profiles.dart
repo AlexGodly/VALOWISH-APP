@@ -151,7 +151,7 @@ class _CompareProfilesState extends State<CompareProfiles> {
           VersusRow('Every copy', fmt(a.copies), fmt(b.copies), a.copies, b.copies),
           if (ca + cb > 0) VersusRow('Cards worth, in WishCoins', fmt(ca), fmt(cb), ca, cb),
         ],
-        if (a.cardLevel > 0 && b.cardLevel > 0) VersusRow('Minigames level', '${a.cardLevel}', '${b.cardLevel}', a.cardLevel, b.cardLevel),
+        if (a.cardLevel > 0 && b.cardLevel > 0) VersusRow('VALOWISH level', '${a.cardLevel}', '${b.cardLevel}', a.cardLevel, b.cardLevel),
       ]),
     ]..removeWhere((r) => r.$2.isEmpty);
     List<String> bySkin(Iterable<String> l) => l.toList()..sort((x, y) => price(y).compareTo(price(x)));
