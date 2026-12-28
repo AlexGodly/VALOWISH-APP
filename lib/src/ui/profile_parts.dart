@@ -108,7 +108,7 @@ class ProfileTabs extends StatelessWidget {
                   child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                     Icon(t.$3, size: 17, color: on ? Colors.white : VColors.muted),
                     const SizedBox(width: 7),
-                    Text(t.$2, style: VText.d(16, weight: FontWeight.w900, color: on ? Colors.white : VColors.text)),
+                    Flexible(child: Text(t.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w900, color: on ? Colors.white : VColors.text))),
                   ]),
                 ),
               ),
@@ -301,10 +301,13 @@ class MatchTile extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: 8),
-              Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('${m['k'] ?? 0} / ${m['d'] ?? 0} / ${m['a'] ?? 0}', style: VText.d(18, weight: FontWeight.w900, color: Colors.white)),
-                Text('${m['acs'] ?? 0} ACS', style: VText.b(12, color: Colors.white70)),
-              ]),
+              SizedBox(
+                width: 86,
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  FittedBox(fit: BoxFit.scaleDown, child: Text('${m['k'] ?? 0} / ${m['d'] ?? 0} / ${m['a'] ?? 0}', style: VText.d(18, weight: FontWeight.w900, color: Colors.white))),
+                  Text('${m['acs'] ?? 0} ACS', maxLines: 1, style: VText.b(12, color: Colors.white70)),
+                ]),
+              ),
               if (rr != null)
                 SizedBox(
                   width: 58,
