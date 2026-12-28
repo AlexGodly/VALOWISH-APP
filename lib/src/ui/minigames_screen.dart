@@ -26,13 +26,16 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'minigames_guess.dart';
 import 'unique_colors.dart';
 import 'multiplayer_screen.dart' show MultiplayerScreen;
+import 'notices_screen.dart' show NoticeBell;
 import '../data/card_book.dart';
+import '../data/tcg_book.dart' show cardItem;
 import '../data/perf.dart';
 import 'admin_screen.dart' show redeemCode;
 import 'card_shop.dart';
 import 'collectors.dart';
 import 'wishcoin.dart';
 import 'net_image.dart';
+import 'profile_picture.dart' show collectorPicture;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -432,6 +435,9 @@ class MinigamesScreen extends StatelessWidget {
 
 
       final body = ListView(padding: pagePad(context, top: 8), children: [
+        // 35.0: your collector profile and what you received, always at the top.
+        const HubTop(),
+        const SizedBox(height: 10),
         hero,
         const SizedBox(height: 12),
         wallet,
@@ -466,15 +472,6 @@ class MinigamesScreen extends StatelessWidget {
         const SizedBox(height: 10),
         // 18.0: gift codes.
         RedeemBanner(onTap: () => redeemCode(context)),
-        if (s.cloud.user != null && s.cloud.username.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black),
-            onPressed: () => _push(context, CollectorProfile(username: s.cloud.username)),
-            icon: const Icon(Icons.badge_outlined),
-            label: const Text('MY COLLECTOR PROFILE'),
-          ),
-        ],
         WeekHeader(week: weekKey()),
         WeeklyCards(stats: st),
         section('Agents', 'Abilities, kits and faces', uniqueColor('section:Agents')),
@@ -545,6 +542,18 @@ class MinigamesOff extends StatelessWidget {
     if (embedded) return body;
     return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
   }
+}
+
+/// 35.0: a game's picture for the Multiplayer showcase, skins and ranks included.
+String miniArt(AppScope s, MiniGameDef def, int i) {
+  ensureMiniData(s);
+  if (def.section == 'Skins') {
+    final l = _skins(s).where((x) => x.edition == 'Ultra' || x.edition == 'Exclusive').toList();
+    if (l.isEmpty) return '';
+    final it = l[(def.id.hashCode.abs() + i * 11) % l.length];
+    return it.icon;
+  }
+  return _tileArt(def, i);
 }
 
 /// The art behind a game tile, picked from the game's own subject.
@@ -673,12 +682,60 @@ class _ExtraTile extends StatelessWidget {
 Future<bool> confirmLeaveRun(BuildContext context) =>
     confirm(context, title: 'LEAVE THIS RUN?', message: 'You\'ll lose this run and its score.', ok: 'LEAVE', danger: true);
 
+/// The top of Minigames: your collector profile, and the bell.
+class HubTop extends StatelessWidget {
+  const HubTop({super.key});
+  @override
+  Widget build(BuildContext context) => Live(builder: (context, s) {
+        final u = s.cloud.username;
+        final on = s.cloud.user != null && u.isNotEmpty;
+        final bg = parseBg('${s.data.root['collectorBg'] ?? ''}');
+        final it = bg.id.isEmpty ? null : cardItem(s.catalog, bg.id);
+        final art = it != null && it.known ? bgArt(it) : '';
+        return Row(children: [
+          Expanded(
+            child: Material(
+              color: const Color(0xFF14181F),
+              shape: cutShape(cut: 11, side: BorderSide(color: VColors.gold.withValues(alpha: 0.75), width: 1.3)),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => on ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: u))) : toast(context, 'Log in to your VALOWISH account to have a collector profile.'),
+                child: SizedBox(
+                  height: 60,
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (art.isNotEmpty) BgImage(item: it!, url: art, bg: bg),
+                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xE60C1016), Color(0x800C1016)]))),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+                      child: Row(children: [
+                        collectorPic(s, on ? collectorPicture(s) : '', size: 46, border: VColors.gold),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(on ? '@$u' : 'Collector profile', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(19, weight: FontWeight.w900, color: Colors.white)),
+                            Text(on ? 'My collector profile' : 'Log in to have one', style: VText.b(12, color: Colors.white70)),
+                          ]),
+                        ),
+                        const Icon(Icons.chevron_right, color: VColors.gold),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const NoticeBell(size: 60),
+        ]);
+      });
+}
+
 /// The end of a run: score, best, what it earned, play again.
 Future<void> showRunResult(BuildContext context, {required String game, required String title, required int score, int right = 0, int total = 0, String unit = 'points', VoidCallback? again}) async {
   // 23.0: in a multiplayer match the score goes to the room instead.
   if (Mp.instance.playingMini(game)) {
     Mp.instance.submit(score, final_: true);
-    Navigator.of(context).popUntil((r) => r.settings.name == 'mp-lobby' || r.isFirst);
+    if (context.mounted) Navigator.of(context).popUntil((r) => r.settings.name == 'mp-lobby' || r.isFirst);
     return;
   }
   final s = AppScope.of(context);
@@ -866,6 +923,8 @@ class _QuestionGameState extends State<QuestionGame> {
       round++;
       if (!ok && def.mode == 'lives') lives--;
     });
+    // 35.0: your party sees the score as it goes.
+    if (Mp.instance.playingMini(def.id)) Mp.instance.submit(right);
     final end = switch (def.mode) {
       'streak' => !ok,
       'lives' => lives <= 0,

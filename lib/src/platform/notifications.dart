@@ -133,6 +133,31 @@ class AppNotifications extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// 35.0: Minigames notifications (gifts, trades, sales, drops, invites), a
+  /// channel for each kind so the phone's own settings can mute them too.
+  Future<void> showMini(String kind, int id, String title, String body) async {
+    if (!supported) return;
+    await init();
+    if (!_ready) return;
+    final name = const {'trade': 'Trade offers', 'gift': 'Gifts from players', 'sold': 'Market sales', 'drop': 'Drops from VALOWISH', 'party': 'Party invites', 'code': 'Gift codes'}[kind] ?? 'Minigames';
+    final high = kind == 'party' || kind == 'trade';
+    try {
+      await _plugin.show(
+        200000 + id,
+        title,
+        body.isEmpty ? null : body,
+        NotificationDetails(
+          android: AndroidNotificationDetails('mini.$kind', name, channelDescription: name, importance: high ? Importance.high : Importance.defaultImportance, priority: high ? Priority.high : Priority.defaultPriority, groupKey: 'mini'),
+          iOS: const DarwinNotificationDetails(threadIdentifier: 'mini'),
+          macOS: const DarwinNotificationDetails(threadIdentifier: 'mini'),
+          linux: const LinuxNotificationDetails(),
+          windows: const WindowsNotificationDetails(),
+        ),
+        payload: 'mini:$kind',
+      );
+    } catch (_) {}
+  }
+
   final Map<String, Timer> _desktopLater = {};
 
   /// 25.0: one notification at [when] (local time), replacing the last one for

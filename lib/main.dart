@@ -41,6 +41,7 @@ import 'src/data/game_content.dart';
 import 'src/data/pass_book.dart';
 import 'src/data/prices.dart';
 import 'src/data/store_prefs.dart';
+import 'src/data/big_store.dart';
 import 'src/ui/ui_scale.dart';
 import 'src/platform/alerts.dart';
 import 'src/platform/crash_log.dart';
@@ -110,6 +111,8 @@ Future<void> main() async {
   final shown = Stopwatch()..start();
   // Settings → Interface → Loading screen: default, accelerated or instant.
   await StorePrefs.instance.load();
+  // 35.0: big saved data has its own files (see big_store.dart).
+  await BigStore.instance.load();
   // 4.0.1: peak rank shows by default in Live for everyone (once).
   if (!StorePrefs.instance.on('live.peakRank401')) {
     await StorePrefs.instance.put('live.peakRank', true);

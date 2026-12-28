@@ -23,7 +23,8 @@ import 'net_image.dart';
 import 'share_profile_screen.dart' show openShareProfile;
 import 'profiles.dart' show RiotNeeded;
 import 'find_player.dart' show FindPlayerScreen;
-import 'profile_picture.dart' show MyPictureCard, pictureArt;
+import 'profile_picture.dart' show MyPictureCard, PicArt, pictureArt;
+import 'person.dart';
 import 'cosmetics.dart' show TagChip;
 import 'profile_screen.dart' show kMonthShort;
 import '../data/vw_friends.dart';
@@ -259,7 +260,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
   Widget _userRow(AppScope s, Map info, String kind) {
     final u = '${info['username'] ?? ''}';
     final pfp = '${info['pfp'] ?? info['card'] ?? ''}'.toLowerCase();
-    final card = pfp.isEmpty || pfp.contains(':') ? null : s.catalog.item('playercards:$pfp');
+    final card = pfp.isEmpty || pfp.contains(':') ? null : s.catalog.item('playercards:${pfp.split('@').first}');
     final art = pictureArt(s, pfp);
     final name = '${info['name'] ?? ''}';
     final since = DateTime.tryParse('${info['since'] ?? ''}');
@@ -276,13 +277,13 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_vert, color: VColors.muted),
           onSelected: (v) async {
-            if (v == 'open') openProfileLink(context, u);
+            if (v == 'open') openPerson(context, u);
             if (v == 'remove' && await confirm(context, title: 'REMOVE @$u?', message: 'You stop being VALOWISH friends. You can send a new request any time.', ok: 'REMOVE', danger: true)) {
               await _act(u, () => vf.remove(u));
             }
           },
           itemBuilder: (_) => const [
-            PopupMenuItem(value: 'open', child: Text('Open their page')),
+            PopupMenuItem(value: 'open', child: Text('Open profiles')),
             PopupMenuItem(value: 'remove', child: Text('Remove friend')),
           ],
         ),
@@ -303,7 +304,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
         shape: cutShape(cut: 8, side: BorderSide(color: kind == 'incoming' ? VColors.red.withValues(alpha: 0.6) : VColors.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => openProfileLink(context, u),
+          onTap: () => openPerson(context, u),
           child: SizedBox(
             height: 66,
             child: Stack(children: [
@@ -318,7 +319,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
                     width: 50,
                     height: 50,
                     child: art.isNotEmpty
-                        ? CutClip(cut: 6, child: webImage(art, fit: BoxFit.cover))
+                        ? CutClip(cut: 6, child: PicArt(pfp: pfp))
                         : Container(color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: VColors.white))),
                   ),
                   const SizedBox(width: 10),

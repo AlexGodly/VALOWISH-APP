@@ -13,9 +13,9 @@ import '../data/store_prefs.dart';
 import 'riot_link_ui.dart' show RiotLinkBar;
 import 'theme.dart';
 import 'ui_sfx.dart';
-import 'profile_picture.dart' show myPicture, pictureArt, PicArt;
+import 'profile_picture.dart' show myPicture, myBackground, pictureArt, pictureId, PicArt;
 import 'collectors.dart' show parseBg, bgArt;
-import '../data/tcg_book.dart' show cardItem;
+import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
 import 'widgets.dart';
 
 /// Switches profile: '' is the VALOWISH profile, otherwise a Riot account's puuid.
@@ -70,7 +70,7 @@ Future<void> saveAccountOrder(AppScope s, List<String> ids) async {
 
 /// Whether the VALOWISH profile is listed in the account switcher (9.0):
 /// off by default, switched on in Settings → VALOWISH account. It always shows
-/// while it's the active profile or when there's no Riot profile at all.
+/// while it's the active profile, and until a Riot account is linked.
 bool showValowishProfile(AppScope s) =>
     StorePrefs.instance.on('profile.showValowish') || s.data.profileId.isEmpty || s.data.riotProfiles.isEmpty;
 
@@ -88,19 +88,19 @@ String valowishName(AppScope s) => s.cloud.displayName.isNotEmpty ? s.cloud.disp
 /// in the VALOWISH tab) and a background: that picture's banner for a player
 /// card, otherwise your collector background, otherwise the picture itself.
 ({String thumb, String banner}) valowishLook(AppScope s) {
-  final pfp = myPicture(s);
+  // 35.0: the same background as the VALOWISH section, first.
+  final pfp = myPicture(s), id = pictureId(pfp);
   final thumb = pictureArt(s, pfp);
   var banner = '';
-  if (pfp.isNotEmpty && !pfp.contains(':')) {
-    final it = s.catalog.item('playercards:$pfp');
-    if (it.known && it.hero.isNotEmpty) banner = it.hero;
+  final bg = parseBg(myBackground(s));
+  if (bg.id.isNotEmpty) {
+    if (bg.id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(bg.id));
+    final it = cardItem(s.catalog, bg.id);
+    if (it.known) banner = bgArt(it);
   }
-  if (banner.isEmpty) {
-    final bg = parseBg('${s.data.root['collectorBg'] ?? ''}');
-    if (bg.id.isNotEmpty) {
-      final it = cardItem(s.catalog, bg.id);
-      if (it.known) banner = bgArt(it);
-    }
+  if (banner.isEmpty && id.isNotEmpty && !id.contains(':')) {
+    final it = s.catalog.item('playercards:$id');
+    if (it.known && it.hero.isNotEmpty) banner = it.hero;
   }
   return (thumb: thumb, banner: banner.isEmpty ? thumb : banner);
 }

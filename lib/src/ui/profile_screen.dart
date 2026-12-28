@@ -16,7 +16,9 @@ import 'riot_screens.dart';
 import 'shell_tabs.dart';
 import '../data/perf.dart' show minigamesOn;
 import 'tab_host.dart';
-import 'collectors.dart' show CollectorProfile, MyCollectorButton;
+import 'collectors.dart' show CollectorProfile, collectorPic, MyCollectorButton;
+import 'person.dart' show bgOf;
+import 'profile_picture.dart' show myBackground, myPicture;
 import '../riot/riot_client.dart' show RiotAccount;
 import 'skin_sheets.dart';
 import 'admin_screen.dart' show BadgesView;
@@ -184,6 +186,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           );
         }),
+        const SizedBox(height: 10),
+      ] else ...[
+        // 35.0: your VALOWISH picture and background.
+        CutClip(
+          cut: 14,
+          child: SizedBox(
+            height: 132,
+            child: Stack(fit: StackFit.expand, children: [
+              const ColoredBox(color: Color(0xFF10151C)),
+              bgOf(context, myBackground(s)),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xE00A0F15), VColor(0x4D0A0F15)]))),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  collectorPic(s, myPicture(s), size: 88, border: VColors.red),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(valowishName(s), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900, color: Colors.white)),
+                      if (s.cloud.username.isNotEmpty && s.cloud.displayName.isNotEmpty) Text('@${s.cloud.username}', style: VText.b(14, color: Colors.white70)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
         const SizedBox(height: 10),
       ],
       Row(children: [

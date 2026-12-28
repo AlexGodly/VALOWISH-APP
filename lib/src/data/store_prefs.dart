@@ -167,6 +167,10 @@ class StorePrefs extends ChangeNotifier {
     'get.kind': '', 'get.sort': 'rarity', 'get.show': '',
     'collector.view': 'scroll',
     'perf.mode': 'auto',
+    // 35.0: Minigames notifications: all, each kind, and on the phone or
+    // computer itself while VALOWISH isn't in front.
+    'notice.on': true, 'notice.system': true,
+    'notice.trade': true, 'notice.gift': true, 'notice.sold': true, 'notice.code': true, 'notice.drop': true, 'notice.party': true,
   };
 
   final Map<String, Object> _v = {};

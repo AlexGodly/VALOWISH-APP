@@ -9,8 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../engine/engine.dart' show fmt;
-import 'collectors.dart' show CollectorProfile, collectorPic;
+import 'collectors.dart' show collectorPic;
 import 'minigames_screen.dart' show kMiniGames;
+import 'person.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
@@ -249,7 +250,7 @@ String _score(String board, Object? v) => board == 'level' ? 'LV ${v ?? 0}' : fm
 
 void _open(BuildContext context, Map row) {
   final u = '${row['username'] ?? ''}';
-  if (u.isNotEmpty) Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: u)));
+  if (u.isNotEmpty) openPerson(context, u);
 }
 
 /// The top 3: 2nd, 1st (crowned, raised) and 3rd.

@@ -5,8 +5,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/big_store.dart';
 import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
@@ -33,9 +33,8 @@ class SkinLines {
   Future<void> ensure() async {
     if (_loading || names.isNotEmpty) return;
     _loading = true;
-    final p = await SharedPreferences.getInstance();
     try {
-      final c = jsonDecode(p.getString('skin_lines_v1') ?? '{}') as Map;
+      final c = jsonDecode(BigStore.instance.getString('skin_lines_v1') ?? '{}') as Map;
       for (final e in c.entries) {
         names['${e.key}'] = '${e.value}';
       }
@@ -45,7 +44,7 @@ class SkinLines {
       for (final t in ((jsonDecode(r.body) as Map)['data'] as List? ?? const []).whereType<Map>()) {
         names['${t['uuid']}'.toLowerCase()] = '${t['displayName'] ?? ''}';
       }
-      await p.setString('skin_lines_v1', jsonEncode(names));
+      await BigStore.instance.setString('skin_lines_v1', jsonEncode(names));
     } catch (_) {}
     _loading = false;
   }

@@ -16,7 +16,8 @@ import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_market.dart' show listingCard, marketValues;
 import 'card_shop.dart' show CoinAmount, CollectCard, coins, gridCols, openCardViewer;
-import 'collectors.dart' show CollectorProfile, collectorPic, parseBg, BgImage, bgArt;
+import 'collectors.dart' show collectorPic, parseBg, BgImage, bgArt;
+import 'person.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -320,7 +321,7 @@ class _MarketTopState extends State<MarketTop> {
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: '${r['u']}'))),
+                onTap: () => openPerson(context, '${r['u']}'),
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
@@ -754,7 +755,7 @@ class _MarketHistoryState extends State<MarketHistory> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${x['name'] ?? ''}'.isEmpty ? it.name : '${x['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
                 InkWell(
-                  onTap: who.isEmpty ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: who))),
+                  onTap: who.isEmpty ? null : () => openPerson(context, who),
                   child: Text('${side == 'sold' ? 'to' : 'from'} @$who', style: VText.b(12, color: _blue, weight: FontWeight.w700)),
                 ),
                 Text(_when(x['at']), style: VText.m(9)),

@@ -9,9 +9,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io' show File;
 
+import 'big_store.dart';
 import 'catalog.dart';
 
 const kTcgBase = 'https://alexgodly.github.io/VALOWISH/data/tcg';
@@ -199,8 +199,7 @@ class TcgBook extends ChangeNotifier {
   Future<void> loadIndex() async {
     _indexStarted = true;
     try {
-      final p = await SharedPreferences.getInstance();
-      final saved = p.getString('tcg.index');
+      final saved = BigStore.instance.getString('tcg.index');
       if (saved != null) {
         final j = jsonDecode(saved);
         if (j is Map) _readIndex(j);
@@ -213,7 +212,7 @@ class TcgBook extends ChangeNotifier {
         final j = jsonDecode(body);
         if (j is Map) {
           _readIndex(j);
-          await p.setString('tcg.index', body);
+          await BigStore.instance.setString('tcg.index', body);
         }
       }
     } catch (_) {}

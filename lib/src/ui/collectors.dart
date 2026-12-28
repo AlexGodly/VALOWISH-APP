@@ -782,12 +782,16 @@ const kBackgroundPrice = 500;
 /// 18.0.1: pick one of your collected cards as your collector profile's
 /// background. Each new one costs 500 WishCoins once; switching back is free.
 class CollectorBackgroundPicker extends StatefulWidget {
-  const CollectorBackgroundPicker({super.key});
+  const CollectorBackgroundPicker({super.key, this.vw = false});
+
+  /// 35.0: for your VALOWISH profile instead of the collector one.
+  final bool vw;
   @override
   State<CollectorBackgroundPicker> createState() => _CollectorBackgroundPickerState();
 }
 
 class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
+  String get _field => widget.vw ? 'vwBg' : 'collectorBg';
   String q = '', sort = 'rarity', show = 'all';
   Set<String> kinds = {};
 
@@ -801,16 +805,16 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
         toast(context, 'A background costs ${fmt(kBackgroundPrice)} WishCoins. You have ${fmt(book.coins)}.');
         return;
       }
-      final ok = await confirm(context, title: 'USE AS BACKGROUND?', message: '${it.name} as your collector profile background for ${fmt(kBackgroundPrice)} WishCoins. It stays unlocked, so you can switch back to it for free.', ok: 'UNLOCK');
+      final ok = await confirm(context, title: 'USE AS BACKGROUND?', message: '${it.name} as your ${widget.vw ? 'VALOWISH' : 'collector profile'} background for ${fmt(kBackgroundPrice)} WishCoins. It stays unlocked, so you can switch back to it for free.', ok: 'UNLOCK');
       if (!ok || !mounted) return;
       if (!book.stats.spend(kBackgroundPrice, 'Collector background: ${it.name}')) return;
       s.data.root['collectorBgs'] = [...have, it.id];
     }
-    s.data.root['collectorBg'] = it.id;
+    s.data.root[_field] = it.id;
     s.data.save();
     if (!mounted) return;
     // 24.0.1: then crop and move it.
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundAdjust()));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorBackgroundAdjust(vw: widget.vw)));
     if (!mounted) return;
     toast(context, 'Background changed to ${it.name}');
     Navigator.pop(context);
@@ -820,7 +824,7 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
         final have = _unlocked(s).toSet();
-        final cur = parseBg('${s.data.root['collectorBg'] ?? ''}').id;
+        final cur = parseBg('${s.data.root[_field] ?? ''}').id;
         String kindOf(String id) => id.startsWith('tcg:') ? 'tcg' : (id.contains(':') ? id.split(':').first : 'skins');
         final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
         final all = <Item>[];
@@ -847,14 +851,14 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
           appBar: AppBar(title: const Text('PROFILE BACKGROUND'), actions: [
             if (cur.isNotEmpty)
               TextButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundAdjust())),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorBackgroundAdjust(vw: widget.vw))),
                 icon: const Icon(Icons.crop, size: 18),
                 label: const Text('CROP & MOVE'),
               ),
             if (cur.isNotEmpty)
               TextButton(
                 onPressed: () {
-                  s.data.root.remove('collectorBg');
+                  s.data.root.remove(_field);
                   s.data.save();
                   Navigator.pop(context);
                 },
@@ -865,7 +869,7 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
             SliverPadding(
               padding: pagePad(context, top: 12, bottom: 0),
               sliver: SliverList.list(children: [
-                Muted('Use any card you collected as the background of your collector profile. Each new background costs ${fmt(kBackgroundPrice)} WishCoins once; switching back to one you unlocked is free.', size: 12),
+                Muted('Use any card you collected as the background of your ${widget.vw ? 'VALOWISH' : 'collector'} profile. Each new background costs ${fmt(kBackgroundPrice)} WishCoins once; switching back to one you unlocked is free.', size: 12),
                 const SizedBox(height: 10),
                 TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your cards', isDense: true), onChanged: (v) => setState(() => q = v)),
                 const SizedBox(height: 8),
@@ -951,6 +955,10 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
 String encodeBg(String id, double x, double y, double z) =>
     (x == 0 && y == 0 && z == 1) ? id : '$id@${x.toStringAsFixed(2)},${y.toStringAsFixed(2)},${z.toStringAsFixed(2)}';
 
+/// 35.0: the large copy of a background (2560 wide), made on GitHub within the
+/// hour after someone picks it. Until then the picture is sharpened here.
+String hdBackground(String id) => 'https://alexgodly.github.io/VALOWISH/data/hd/bg/${id.replaceAll(':', '_').toLowerCase()}.webp';
+
 /// 34.0: a collector background, sharp at any size. The picture is asked for at
 /// the size of the box in real pixels (enlarged with a clean filter and
 /// sharpened when the original is smaller), and pictures that were never made
@@ -979,7 +987,7 @@ class BgImage extends StatelessWidget {
           final a = Alignment(bg.x, bg.y);
           return Transform.scale(scale: bg.z, alignment: a, child: SizedBox(width: w, height: h, child: webImage(url, fit: BoxFit.cover, alignment: a, errorBuilder: _none)));
         }
-        if (item.kind == 'playercards' || moved || live) return SharpCover(url: url, x: bg.x, y: bg.y, z: bg.z, live: live);
+        if (item.kind == 'playercards' || moved || live) return SharpCover(url: url, hd: hdBackground(item.id), x: bg.x, y: bg.y, z: bg.z, live: live);
         final card = item.kind.startsWith('tcg:');
         final narrow = w <= 560;
         final artH = h * (card ? (narrow ? 0.64 : 0.92) : 0.8);
@@ -1008,19 +1016,21 @@ class BgImage extends StatelessWidget {
 }
 
 class CollectorBackgroundAdjust extends StatefulWidget {
-  const CollectorBackgroundAdjust({super.key});
+  const CollectorBackgroundAdjust({super.key, this.vw = false});
+  final bool vw;
   @override
   State<CollectorBackgroundAdjust> createState() => _CollectorBackgroundAdjustState();
 }
 
 class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
+  String get _field => widget.vw ? 'vwBg' : 'collectorBg';
   double x = 0, y = 0, z = 1, startZ = 1;
   String id = '';
   bool ready = false, moving = false;
 
   void _load(AppScope s) {
     if (ready) return;
-    final b = parseBg('${s.data.root['collectorBg'] ?? ''}');
+    final b = parseBg('${s.data.root[_field] ?? ''}');
     id = b.id;
     x = b.x;
     y = b.y;
@@ -1045,7 +1055,7 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
         }), child: const Text('RESET')),
         TextButton(
           onPressed: () {
-            s.data.root['collectorBg'] = encodeBg(id, x, y, z);
+            s.data.root[_field] = encodeBg(id, x, y, z);
             s.data.save();
             Navigator.pop(context);
           },

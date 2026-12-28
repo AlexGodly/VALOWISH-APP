@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/big_store.dart';
 import '../data/app_data.dart';
 import '../data/catalog.dart';
 import '../data/game_content.dart';
@@ -267,8 +268,8 @@ class RiotAccounts extends ChangeNotifier {
     _snaps = {};
     _detected = {};
     try {
-      (jsonDecode(_prefs?.getString(_snapKey) ?? '{}') as Map).forEach((k, v) => _snaps!['$k'] = [for (final x in (v as List)) '$x']);
-      (jsonDecode(_prefs?.getString(_detectedKey) ?? '{}') as Map)
+      (jsonDecode(BigStore.instance.getString(_snapKey) ?? '{}') as Map).forEach((k, v) => _snaps!['$k'] = [for (final x in (v as List)) '$x']);
+      (jsonDecode(BigStore.instance.getString(_detectedKey) ?? '{}') as Map)
           .forEach((k, v) => _detected!['$k'] = [for (final x in (v as List).whereType<Map>()) Map<String, dynamic>.from(x)]);
     } catch (_) {}
   }
@@ -363,11 +364,11 @@ class RiotAccounts extends ChangeNotifier {
           list.insert(0, {'itemId': id, 'date': now.toIso8601String(), 'price': price, 'currency': currency, 'from': from});
         }
         if (list.length > 400) list.removeRange(400, list.length);
-        await _prefs!.setString(_detectedKey, jsonEncode(_detected));
+        await BigStore.instance.setString(_detectedKey, jsonEncode(_detected));
         notifyListeners();
       }
     }
-    await _prefs!.setString(_snapKey, jsonEncode(_snaps));
+    await BigStore.instance.setString(_snapKey, jsonEncode(_snaps));
   }
 
   Future<void> remove(String puuid) async {

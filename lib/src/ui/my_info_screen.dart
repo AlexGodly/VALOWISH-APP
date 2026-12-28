@@ -15,7 +15,8 @@ import '../data/game_content.dart' show RankTier;
 import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
-import 'profile_picture.dart' show myPicture, pictureArt;
+import 'profile_picture.dart' show myPicture, PicArt;
+import 'profiles.dart' show valowishLook;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -234,8 +235,9 @@ class _ProfileCard extends StatelessWidget {
     // peak rank sit in their own section right under it.
     final vw = s.cloud.user != null && s.cloud.username.isNotEmpty;
     final pic = vw ? myPicture(s) : '';
-    final picUrl = pic.isEmpty ? c.smallArt : pic.contains(':') ? pictureArt(s, pic) : 'https://media.valorant-api.com/playercards/$pic/smallart.png';
-    final banner = pic.isEmpty ? c.wideArt : pic.contains(':') ? pictureArt(s, pic) : 'https://media.valorant-api.com/playercards/$pic/wideart.png';
+    // 35.0: the picture (with its crop) and background of your VALOWISH section.
+    final look = vw ? valowishLook(s) : (thumb: '', banner: '');
+    final banner = look.banner.isEmpty ? c.wideArt : look.banner;
     return ClipPath(
       clipper: ShapeBorderClipper(shape: cutShape(cut: 16)),
       child: Container(
@@ -257,7 +259,11 @@ class _ProfileCard extends StatelessWidget {
                 width: 74,
                 height: 74,
                 decoration: BoxDecoration(border: Border.all(color: color, width: 2), color: VColors.panel),
-                child: picUrl.isEmpty ? Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/branding/valowish-mark-256.png')) : webImage(picUrl, fit: BoxFit.cover),
+                child: pic.isNotEmpty
+                    ? PicArt(pfp: pic, fallback: Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/branding/valowish-mark-256.png')))
+                    : c.smallArt.isEmpty
+                        ? Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/branding/valowish-mark-256.png'))
+                        : webImage(c.smallArt, fit: BoxFit.cover),
               ),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'big_store.dart';
+
 class CardEconomy extends ChangeNotifier {
   CardEconomy._();
   static final CardEconomy instance = CardEconomy._();
@@ -82,13 +84,13 @@ class CardEconomy extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       final today = _day(DateTime.now());
       if (!force && p.getInt('eco.day') == today) {
-        _set(p.getString('eco.demand'));
+        _set(BigStore.instance.getString('eco.demand'));
         return;
       }
-      if (_demand.isEmpty) _set(p.getString('eco.demand'));
+      if (_demand.isEmpty) _set(BigStore.instance.getString('eco.demand'));
       final r = await Supabase.instance.client.rpc('vw_economy_demand');
       final s = jsonEncode(r is Map ? r : const {});
-      await p.setString('eco.demand', s);
+      await BigStore.instance.setString('eco.demand', s);
       await p.setInt('eco.day', today);
       _set(s);
     } catch (_) {
