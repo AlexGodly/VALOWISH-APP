@@ -35,7 +35,7 @@ class CollectionScreen extends StatefulWidget {
 }
 
 class _CollectionScreenState extends State<CollectionScreen> {
-  late String tab = widget.only ?? TabLayout.start('Collection', 'wishlist');
+  late String tab = widget.only ?? TabLayout.start('Collection', 'mygear');
   String q = '';
   final Map<String, BrowserPrefs> _prefs = {};
 

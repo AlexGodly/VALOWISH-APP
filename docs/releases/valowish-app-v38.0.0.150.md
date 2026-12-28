@@ -31,6 +31,12 @@
 - Each purchase says what it is and which store it came from. Search uses the real names.
 - Titles and player cards also look right in the stores and lists of a profile.
 
+## The dock
+- New usual order: Store, Live, Battle Pass, Riot, VALOWISH, Minigames, Plan, Discover, Collection.
+- With VALOWISH in the middle, it becomes a big emblem that stands out above the dock, with light running around it. The sidebar on computers has it too.
+- My Gear is the first tab in Collection.
+- If you arranged your own tabs, they stay the way they are. The VALOWISH preset in the tab editor gives you the new order.
+
 ## Also
 - The question about your older lists only comes up when you made lists first and add your first Riot account later. Lists nobody uses are in Edit profile, Privacy.
 - Your card collection is always in Collectors. To keep it out, hide your Cards tab.

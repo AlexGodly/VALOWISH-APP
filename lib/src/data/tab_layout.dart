@@ -90,6 +90,13 @@ class TabLayout {
     TabInfo('rate', 'Rate everything', Icons.star_rate_outlined),
   ];
 
+  /// 38.0: the order VALOWISH comes with, where it isn't the one below. VALOWISH
+  /// is in the middle of the dock.
+  static const _usual = {
+    'main': 'store,live,battlepass,riot,valowish,minigames,plan,discover,collection',
+    'Collection': 'mygear,owned,wishlist,weapons,favorites,priority,browse,extras',
+  };
+
   /// Every tab there is, so they can be arranged before their page was opened.
   static final Map<String, List<TabInfo>> catalog = {
     'main': [
@@ -337,7 +344,8 @@ class TabLayout {
   }
 
   static String _saved(String page) => page.startsWith('custom:') ? custom(page)?.tabs ?? '' : StorePrefs.instance.get<String>(_key(page));
-  static List<(String, bool)> of(String page) => read(_saved(page), infos(page));
+  static String _order(String page) => changed(page) ? _saved(page) : _usual[page] ?? '';
+  static List<(String, bool)> of(String page) => read(_order(page), infos(page));
   static void save(String page, List<(String, bool)> l) => _put(page, [for (final x in l) '${x.$2 ? '' : '-'}${x.$1}'].join(','));
   static void reset(String page) => _put(page, '');
   static void _put(String page, String v) {
@@ -398,10 +406,10 @@ class TabLayout {
         known[page] = l;
       }
     }
-    if (!changed(page) && !all.any((t) => t.extra)) return tabs;
+    if (!changed(page) && !_usual.containsKey(page) && !all.any((t) => t.extra)) return tabs;
     final by = {for (var i = 0; i < tabs.length; i++) all[i].id: tabs[i]};
     final out = <T>[];
-    for (final (id, on) in read(_saved(page), all)) {
+    for (final (id, on) in read(_order(page), all)) {
       if (!on) continue;
       if (by.containsKey(id)) {
         out.add(by[id] as T);
