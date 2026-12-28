@@ -376,8 +376,11 @@ class ProfileEmpty extends StatelessWidget {
 
 /// A Riot account's player card, banner, name and rank.
 class AccountPlate extends StatelessWidget {
-  const AccountPlate(this.a, {super.key, this.on = false, this.onTap, this.height = 96, this.ranks = true, this.name = ''});
+  const AccountPlate(this.a, {super.key, this.on = false, this.onTap, this.height = 96, this.ranks = true, this.name = '', this.foot});
   final Map a;
+
+  /// Buttons under the plate.
+  final Widget? foot;
   final bool on, ranks;
   final VoidCallback? onTap;
   final double height;
@@ -403,7 +406,8 @@ class AccountPlate extends StatelessWidget {
       color: const Color(0xFF10161D),
       shape: cutShape(cut: 13, side: BorderSide(color: on ? VColors.red : VColors.lineHi, width: on ? 1.8 : 1)),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
         onTap: onTap,
         child: SizedBox(
           height: height,
@@ -436,7 +440,9 @@ class AccountPlate extends StatelessWidget {
             if (on && !liteEffects) const Positioned(left: 0, right: 0, bottom: 0, height: 3, child: ColoredBox(color: VColors.red)),
           ]),
         ),
-      ),
+        ),
+        if (foot != null) foot!,
+      ]),
     );
   }
 }

@@ -28,6 +28,7 @@ Map<String, dynamic> storeMap(Storefront st, Catalog catalog) {
           for (final o in st.nightMarket)
             if (skin(o.itemId) != null) {'id': skin(o.itemId), 'price': o.discountedCost ?? o.cost, 'base': o.cost, 'off': o.discountPercent ?? 0},
         ],
+        if ((st.nightMarketSecondsLeft ?? 0) > 0) 'nightEnds': st.fetchedAt.toUtc().add(Duration(seconds: st.nightMarketSecondsLeft!)).toIso8601String(),
         'accessories': [
           for (final o in st.accessories)
             if (catalog.idForRiot(o.kind, o.item) != null) {'id': catalog.idForRiot(o.kind, o.item), 'price': o.cost},
