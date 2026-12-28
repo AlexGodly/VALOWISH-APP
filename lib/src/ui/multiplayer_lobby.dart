@@ -18,7 +18,6 @@ class _LobbyStage extends StatelessWidget {
       mp.gameName = c.name;
     }
     final c = _choice(mp.game);
-    final t = _tint(mp.game);
     final edit = !mp.inRoom || (mp.isHost && !mp.searching);
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 860;
@@ -30,7 +29,7 @@ class _LobbyStage extends StatelessWidget {
           height: wide ? 116 : 96,
           onTap: edit ? () => _playMenu(context) : null,
         ),
-        if (wide) ..._rows(context, s, edit) else _Fold(children: _rows(context, s, edit)),
+        ..._rows(context, s, edit),
       ]);
       final banners = LobbyBanners(height: wide ? 390 : 262, children: _people(context, s));
       final center = Column(mainAxisSize: MainAxisSize.min, children: [
@@ -41,7 +40,6 @@ class _LobbyStage extends StatelessWidget {
         const SizedBox(height: 8),
       ]);
       return LobbyBackdrop(
-        tint: t,
         child: Padding(
           padding: EdgeInsets.all(wide ? 22 : 12),
           child: wide
@@ -266,14 +264,6 @@ class _LobbyStage extends StatelessWidget {
   }
 }
 
-/// Nothing hidden on a phone: the menu's rows under each other.
-class _Fold extends StatelessWidget {
-  const _Fold({required this.children});
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
-}
-
 /// Someone's picture filling their banner: the tall card when it is one.
 Widget _bannerArt(AppScope s, String pfp) {
   final id = pictureId(pfp);
@@ -285,7 +275,9 @@ Widget _bannerArt(AppScope s, String pfp) {
   }
   return Stack(fit: StackFit.expand, children: [
     const ColoredBox(color: Color(0xFF1A2530)),
-    Align(alignment: const Alignment(0, -0.75), child: AspectRatio(aspectRatio: 1, child: PicArt(pfp: pfp))),
+    // A square picture: itself, large and dim, fills what it doesn't reach.
+    Opacity(opacity: 0.35, child: PicArt(pfp: pfp)),
+    Align(alignment: Alignment.topCenter, child: AspectRatio(aspectRatio: 1, child: PicArt(pfp: pfp))),
   ]);
 }
 

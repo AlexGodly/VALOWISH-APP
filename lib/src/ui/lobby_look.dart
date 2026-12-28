@@ -36,7 +36,7 @@ class _Bands extends CustomPainter {
   const _Bands();
   @override
   void paint(Canvas canvas, Size z) {
-    final s = math.min(z.height, 620.0);
+    final s = math.min(math.min(z.height, 620.0), z.width * 0.62);
     final dark = Paint()..color = const Color(0xD90A0D12), gold = Paint()..color = const Color(0xFFC9A866);
     final line = Paint()
       ..color = const Color(0xFFC9A866)
