@@ -46,11 +46,11 @@ import 'market_cards.dart' show showCardMenu;
 import 'notices_screen.dart' show NoticeSettings;
 
 /// The lists cards are drawn from. 40.0: with every card game on, only the ones
-/// you have cards of and the ones your stores deal from; [all] for a page that
-/// lists every card there is.
-void ensureCardData(AppScope s, {bool all = false}) {
+/// you have cards of and the ones your stores deal from; the rest load when you
+/// open them.
+void ensureCardData(AppScope s) {
   final book = CardBook(s.data);
-  final own = all ? book.activeGames : {...book.dealGames, for (final id in book.cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)};
+  final own = {...book.dealGames, for (final id in book.cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)};
   for (final g in own) {
     TcgBook.instance.ensure(g);
   }
@@ -1506,7 +1506,7 @@ class _CardCollectionState extends State<CardCollection> {
       if (widget.fixedKind != null && widget.fixedKind!.startsWith('tcg:')) {
         TcgBook.instance.ensure(tcgGameOf(widget.fixedKind!));
       } else {
-        ensureCardData(s, all: true);
+        ensureCardData(s);
       }
       final book = CardBook(s.data);
       final have = book.cards;
@@ -1518,7 +1518,8 @@ class _CardCollectionState extends State<CardCollection> {
       final game = tcg ? TcgBook.instance.games[kind.substring(4)] : null;
       // Counts per tab and the All cards list, worked out again only when the
       // collection, the games or the catalog change (not on every redraw).
-      final statsKey = '${kinds.map((k) => '${k.$1}:${k.$1.startsWith('tcg:') ? kindCount(s, k.$1) : s.catalog.kind(k.$1).length}').join(',')}|${have.length}|${book.unique}|${book.duplicates}';
+      final ready = kinds.where((k) => k.$1.startsWith('tcg:') && TcgBook.instance.loaded(k.$1.substring(4))).length;
+      final statsKey = '$ready|${kinds.map((k) => '${k.$1}:${k.$1.startsWith('tcg:') ? kindCount(s, k.$1) : s.catalog.kind(k.$1).length}').join(',')}|${have.length}|${book.unique}|${book.duplicates}';
       if (statsKey != _statsKey) {
         _statsKey = statsKey;
         _perKind = {};
@@ -1547,7 +1548,9 @@ class _CardCollectionState extends State<CardCollection> {
       if (refsKey != _refsKey) {
         _refsKey = refsKey;
         _refs = kind == 'all'
-            ? [for (final k in kinds) ...refsOf(k.$1)]
+            // 40.0: VALORANT and the card games you have cards of; every other
+            // game opens from its pack (all of them are over 300,000 cards).
+            ? [for (final k in kinds) if (!k.$1.startsWith('tcg:') || (_perKind[k.$1]?.$2 ?? 0) > 0) ...refsOf(k.$1)]
             : kind == 'val'
                 ? [for (final k in kinds.where((k) => !k.$1.startsWith('tcg:'))) ...refsOf(k.$1)]
                 : refsOf(kind);
@@ -1623,7 +1626,12 @@ class _CardCollectionState extends State<CardCollection> {
         const SizedBox(height: 12),
         // 27.5: every card game as a pack: tap one for its own page.
         Row(children: [
-          Expanded(child: Text('CARD GAMES', style: VText.d(20, weight: FontWeight.w900))),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('CARD GAMES', style: VText.d(20, weight: FontWeight.w900)),
+              const Muted('Open any of them to see all its cards', size: 13),
+            ]),
+          ),
           TextButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CardGamesPage())),
             icon: const Icon(Icons.grid_view, size: 18),

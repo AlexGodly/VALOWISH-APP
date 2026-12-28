@@ -1339,7 +1339,9 @@ class _EventPanelState extends State<_EventPanel> {
 class EventBanner extends StatelessWidget {
   const EventBanner({super.key});
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: AppSettings.instance, builder: (context, _) => _banner());
+
+  Widget _banner() {
     final x = MiniStats.eventNow, t = MiniStats.eventUntil?.toLocal();
     if (x <= 1 || t == null) return const SizedBox.shrink();
     final left = t.difference(DateTime.now());

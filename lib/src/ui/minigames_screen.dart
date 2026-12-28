@@ -29,7 +29,7 @@ import 'multiplayer_screen.dart' show MultiplayerScreen;
 import 'notices_screen.dart' show NoticeBell;
 import '../data/card_book.dart';
 import '../data/tcg_book.dart' show cardItem;
-import 'admin_screen.dart' show AppSettings, EventBanner, redeemCode;
+import 'admin_screen.dart' show EventBanner, redeemCode;
 import 'card_shop.dart';
 import 'collectors.dart';
 import 'wishcoin.dart';
@@ -440,7 +440,7 @@ class MinigamesScreen extends StatelessWidget {
         const HubTop(),
         const SizedBox(height: 10),
         // 40.0: a WishCoin event an admin started.
-        ListenableBuilder(listenable: AppSettings.instance, builder: (context, _) => const EventBanner()),
+        const EventBanner(),
         hero,
         const SizedBox(height: 12),
         wallet,
