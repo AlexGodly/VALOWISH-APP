@@ -11,7 +11,6 @@ import 'package:flutter/services.dart';
 import '../data/card_book.dart';
 import '../data/card_economy.dart';
 import '../data/catalog.dart' show Item;
-import '../data/people.dart' show nameOf;
 import '../data/perf.dart' show liteEffects;
 import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;

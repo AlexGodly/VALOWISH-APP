@@ -38,15 +38,14 @@ DateTime _at(Map x) => DateTime.tryParse('${x['at'] ?? ''}')?.toLocal() ?? DateT
 
 /// A person in a sale: picture, name, and what they did.
 class _Side extends StatelessWidget {
-  const _Side(this.username, this.did, {this.size = 60, required this.color});
+  const _Side(this.username, this.did, {required this.color});
   final String username, did;
-  final double size;
   final Color color;
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: () => openPerson(context, username),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          PersonPic(username, size: size, border: color, tap: false),
+          PersonPic(username, size: 60, border: color, tap: false),
           const SizedBox(height: 6),
           ListenableBuilder(
             listenable: People.instance,

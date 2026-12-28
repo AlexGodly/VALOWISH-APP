@@ -18,6 +18,7 @@ import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_deck.dart';
 import 'card_market.dart';
+import 'market_cards.dart' show listingCard;
 import 'card_shop.dart';
 import 'collection_book.dart';
 import 'look.dart' show vivid;
@@ -522,11 +523,11 @@ class _CollectorProfileState extends State<CollectorProfile> {
         const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator(minHeight: 2))
       else if (list.isNotEmpty)
         _Strip(
-          height: 268,
+          height: 176 / 0.72 + 112,
           children: [
             for (final x in list)
               SizedBox(
-                width: 164,
+                width: 176,
                 child: listingCard(context, s, x, () => marketOf(widget.username).then((r) {
                       if (mounted) setState(() => listings = r);
                     }), showSeller: false),

@@ -57,7 +57,9 @@ class CardMarket {
       return m;
     }();
     _known[id] = (f, DateTime.now());
-    f.then((_) {}, onError: (_) => _known.remove(id));
+    f.then((_) {}, onError: (_) {
+      _known.remove(id);
+    });
     return f;
   }
 }
