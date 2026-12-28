@@ -436,12 +436,11 @@ class _GameGridState extends State<_GameGrid> {
             TextField(onChanged: (v) => setState(() => q = v.trim().toLowerCase()), decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 19), hintText: 'Find a game')),
             const SizedBox(height: 10),
             Wrap(spacing: 7, runSpacing: 7, children: [
-              DeckPill(icon: Icons.apps, label: 'All', compact: true, on: group.isEmpty, onTap: () => setState(() => group = '')),
+              DeckPill(icon: Icons.apps, label: 'All', on: group.isEmpty, onTap: () => setState(() => group = '')),
               for (final g in groups)
                 DeckPill(
                   icon: switch (g) { 'Agents' => Icons.person_outline, 'Maps' => Icons.map_outlined, 'Skins' => Icons.auto_awesome, 'Weapons' => Icons.gps_fixed, 'Ranks' => Icons.military_tech_outlined, _ => Icons.casino_outlined },
                   label: g,
-                  compact: true,
                   on: group == g,
                   onTap: () => setState(() => group = group == g ? '' : g),
                 ),
@@ -729,7 +728,7 @@ class _Showcase extends StatelessWidget {
     final c = _choice(mp.game);
     final t = _tint(mp.game);
     final pot = mp.fee * mp.players.length;
-    Widget fact(String k, Widget v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(k, style: VText.b(12, color: Colors.white70)), const SizedBox(height: 2), SizedBox(height: 26, child: Align(alignment: Alignment.centerLeft, child: v))]);
+    Widget fact(String k, Widget v) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(k, style: VText.b(12, color: Colors.white70)), const SizedBox(height: 2), SizedBox(height: 26, child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: v))]);
     TextStyle big() => VText.d(20, weight: FontWeight.w900, color: Colors.white);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
@@ -1295,11 +1294,13 @@ class _PartyPillState extends State<PartyPill> {
   void _look() {
     if (!mounted) return;
     var top = '';
+    var popup = false;
     appNavigatorKey.currentState?.popUntil((r) {
       top = r.settings.name ?? '';
+      popup = r is PopupRoute;
       return true;
     });
-    final h = top == 'mp-lobby';
+    final h = top == 'mp-lobby' || (popup && _lobbyUp > 0 && !Mp.instance.playing);
     if (h != hidden || !h) setState(() => hidden = h);
   }
 

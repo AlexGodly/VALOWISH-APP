@@ -115,7 +115,23 @@ class Notices extends ChangeNotifier {
     return n;
   }
 
+  /// Several things at once (you were away) become one banner; an invite comes first.
+  List<Notice>? _batch;
+
+  void _tellAll() {
+    final l = _batch ?? const <Notice>[];
+    _batch = null;
+    if (l.isEmpty) return;
+    final party = l.where((n) => n.kind == 'party').firstOrNull;
+    if (l.length == 1 || party != null) return _tell(party ?? l.first);
+    _tell(Notice({'id': 'all${DateTime.now().millisecondsSinceEpoch}', 'k': 'all', 'at': DateTime.now().millisecondsSinceEpoch, 'title': '${l.length} new notifications', 'body': [for (final n in l.take(3)) words(n).$1].join(', ')}));
+  }
+
   void _tell(Notice n) {
+    if (_batch != null) {
+      _batch!.add(n);
+      return;
+    }
     if (_front) {
       onNew?.call(n);
     } else if (StorePrefs.instance.on('notice.system')) {
@@ -227,6 +243,7 @@ class Notices extends ChangeNotifier {
   Future<void> _refresh() async {
     _last = DateTime.now();
     final d = _data!, uid = _uid;
+    _batch = [];
     try {
       final r = await Future.wait<dynamic>([
         _db.rpc('vw_inbox_take'),
@@ -258,6 +275,7 @@ class Notices extends ChangeNotifier {
     } catch (_) {
       // Offline: it all waits on the server.
     }
+    _tellAll();
   }
 
   /// Adds what was waiting to your account and writes it down.

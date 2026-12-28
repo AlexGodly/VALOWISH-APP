@@ -393,7 +393,7 @@ class NoticeTile extends StatelessWidget {
                 else if (n.body.isNotEmpty)
                   Text(n.body, style: VText.b(13, color: VColors.muted)),
                 if (n.kind == 'party' && n.m['code'] != null && !live) Text(n.m['answer'] == 'yes' ? 'You joined' : n.m['answer'] == 'no' ? 'You said no' : 'This invite has ended', style: VText.b(13, color: VColors.muted)),
-                Text(agoText(n.at), style: VText.b(12, color: VColors.dim)),
+                Text(agoText(n.at), style: VText.b(12, color: VColors.muted)),
               ]),
             ),
             if (fresh) Container(width: 9, height: 9, margin: const EdgeInsets.only(top: 6, left: 6), decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
