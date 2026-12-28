@@ -12,10 +12,12 @@ import '../data/json_util.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart' show bundleContents, openBundle;
+import 'card_deck.dart' show DeckPill, DeckTitle;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'profile_page.dart' show openProfile;
+import 'profile_parts.dart';
 import 'skin_lines.dart' show SkinLineCard, SkinLines;
 import 'skin_page.dart' show openSkin;
 import 'vw_badges.dart';
@@ -42,7 +44,10 @@ Future<List<Map>> searchValowishUsers(String q) async {
 
 /// The page itself (no scroll of its own: put it in a list).
 class SharedProfileView extends StatefulWidget {
-  const SharedProfileView({super.key, required this.data, this.focus, this.inProfile = false});
+  const SharedProfileView({super.key, required this.data, this.focus, this.inProfile = false, this.section = ''});
+
+  /// Opens on this part ('matches').
+  final String section;
 
   /// Under the header of a profile, which already has the badges.
   final bool inProfile;
@@ -54,15 +59,17 @@ class SharedProfileView extends StatefulWidget {
 }
 
 const _kinds = [
-  ('skins', 'Skins', ['skins']),
-  ('buddies', 'Buddies', ['buddies']),
-  ('sprays', 'Sprays', ['sprays']),
-  ('cards', 'Cards', ['playercards']),
-  ('titles', 'Titles', ['playertitles', 'titles']),
-  ('flex', 'Flex', ['flex', 'flexes']),
-  ('agents', 'Agents', ['agents']),
-  ('bundles', 'Bundles', ['bundles']),
+  ('skins', 'Skins', ['skins'], Icons.gps_fixed),
+  ('buddies', 'Buddies', ['buddies'], Icons.key_outlined),
+  ('sprays', 'Sprays', ['sprays'], Icons.brush_outlined),
+  ('cards', 'Player cards', ['playercards'], Icons.portrait),
+  ('titles', 'Titles', ['playertitles', 'titles'], Icons.title),
+  ('flex', 'Flex', ['flex', 'flexes'], Icons.back_hand_outlined),
+  ('agents', 'Agents', ['agents'], Icons.groups_2_outlined),
+  ('bundles', 'Bundles', ['bundles'], Icons.inventory_2_outlined),
 ];
+const _blue = VColor(0xFF4FB8E8);
+const _teal = VColor(0xFF7FE0D0);
 
 class _SharedProfileViewState extends State<SharedProfileView> {
   String acc = '', tab = 'overview', sub = '', q = '', sort = 'edition';
@@ -83,6 +90,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     final f = widget.focus ?? '${widget.data['focus'] ?? ''}';
     final keys = _keys;
     acc = keys.contains(f) ? f : (keys.isEmpty ? '' : keys.first);
+    sub = widget.section;
     SkinLines.instance.ensure().then((_) {
       if (mounted) setState(() {});
     });
@@ -101,313 +109,177 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       final a = asMap(accs[acc]);
       final owned = [for (final x in asList(a['owned'])) '$x'];
       String kindOf(String id) => id.contains(':') ? id.split(':').first : 'skins';
-      final tabs = <(String, String)>[
-        ('overview', 'Home'),
-        if (a['store'] is Map && (asMap(a['store']).keys.any((k) => ['daily', 'night', 'accessories', 'bundles'].contains(k))) || a['calendar'] != null) ('store', 'Store'),
-        if (asList(asMap(a['gearSnapshot'])['guns']).isNotEmpty || asList(a['gearPresets']).isNotEmpty || asList(a['loadouts']).isNotEmpty) ('loadout', 'Loadout'),
+      final tabs = <(String, String, IconData)>[
+        ('overview', 'Home', Icons.home_outlined),
+        if (a['store'] is Map && (asMap(a['store']).keys.any((k) => ['daily', 'night', 'accessories', 'bundles'].contains(k))) || a['calendar'] != null) ('store', 'Store', Icons.storefront_outlined),
+        if (asList(asMap(a['gearSnapshot'])['guns']).isNotEmpty || asList(a['gearPresets']).isNotEmpty || asList(a['loadouts']).isNotEmpty) ('loadout', 'Loadout', Icons.view_quilt_outlined),
         for (final k in _kinds)
-          if (k.$1 == 'bundles' ? _bundles(s, a, owned).isNotEmpty : owned.any((id) => k.$3.contains(kindOf(id)))) (k.$1, k.$2),
-        if (owned.any((id) => !id.contains(':'))) ('lines', 'Skin lines'),
-        if (['wishlist', 'priority', 'plans', 'favorites', 'tierLists', 'customLists'].any((k) => a[k] != null) || asMap(d['ratings']).isNotEmpty) ('lists', 'Lists'),
-        if (a['purchases'] != null) ('purchases', 'Purchases'),
+          if (k.$1 == 'bundles' ? _bundles(s, a, owned).isNotEmpty : owned.any((id) => k.$3.contains(kindOf(id)))) (k.$1, k.$2, k.$4),
+        if (owned.any((id) => !id.contains(':'))) ('lines', 'Skin lines', Icons.collections_bookmark_outlined),
+        if (['wishlist', 'priority', 'plans', 'favorites', 'tierLists', 'customLists'].any((k) => a[k] != null) || asMap(d['ratings']).isNotEmpty) ('lists', 'Lists', Icons.format_list_numbered),
+        if (a['purchases'] != null) ('purchases', 'Purchases', Icons.receipt_long_outlined),
       ];
       if (!tabs.any((t) => t.$1 == tab)) tab = 'overview';
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (keys.length > 1)
+        if (keys.length > 1) ...[
           SizedBox(
-            height: 58,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final k in keys) Padding(padding: const EdgeInsets.only(right: 6), child: _accChip(s, k, asMap(accs[k]), k == acc)),
-            ]),
-          ),
-        const SizedBox(height: 8),
-        if (!widget.inProfile && (asList(d['badges']).isNotEmpty || d['joined'] != null)) Padding(padding: const EdgeInsets.only(bottom: 8), child: VwBadgeRow(data: d)),
-        if (!(widget.inProfile && acc.isEmpty)) _hero(s, a, owned),
-        _statsGrid(asMap(asMap(a['stats'])['combat'])),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (final t in tabs)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: CutChip(
-                    label: t.$2.toUpperCase(),
-                    selected: tab == t.$1,
-                    onTap: () => setState(() {
-                          tab = t.$1;
-                          sub = '';
-                          q = '';
-                          editions.clear();
-                          weapons.clear();
-                        })),
+            height: 88,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: keys.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 9),
+              itemBuilder: (_, n) => SizedBox(
+                width: 268,
+                child: AccountPlate(asMap(accs[keys[n]]), name: keys[n].isEmpty ? '${d['name'] ?? 'VALOWISH'}' : '', height: 88, ranks: false, on: keys[n] == acc, onTap: () => _pick(keys[n])),
               ),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        ..._body(s, a, owned, kindOf),
-        if (d['updated_at'] != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Center(child: Text('UPDATED ${DateTime.tryParse('${d['updated_at']}')?.toLocal().toString().substring(0, 16) ?? ''}', style: VText.m(8))),
+            ),
           ),
+          const SizedBox(height: 14),
+        ],
+        if (!widget.inProfile && (asList(d['badges']).isNotEmpty || d['joined'] != null)) Padding(padding: const EdgeInsets.only(bottom: 10), child: VwBadgeRow(data: d)),
+        if (!(widget.inProfile && acc.isEmpty)) ..._hero(s, a, owned),
+        ProfileTabs(tabs, value: tab, onChanged: (v) => setState(() => _tab(v))),
+        const SizedBox(height: 16),
+        KeyedSubtree(key: ValueKey('$acc $tab $sub'), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _body(s, a, owned, kindOf))),
       ]);
     });
   }
+
+  void _tab(String v) {
+    tab = v;
+    sub = '';
+    q = '';
+    _lines = 20;
+    editions.clear();
+    weapons.clear();
+  }
+
+  void _pick(String k) => setState(() {
+        acc = k;
+        _tab('overview');
+      });
 
   Item _card(AppScope s, Map a) {
     final g = asMap(a['gear']);
     return s.catalog.item('playercards:${'${g['card'] ?? ''}'.toLowerCase()}');
   }
 
-  Widget _accChip(AppScope s, String k, Map a, bool on) {
-    final c = _card(s, a);
+  /// The account on top: its banner, ranks, balances and numbers.
+  List<Widget> _hero(AppScope s, Map a, List<String> owned) {
     final g = asMap(a['gear']);
-    final r = asMap(asMap(a['stats'])['rank']);
-    return Material(
-      color: on ? VColors.red.withValues(alpha: 0.18) : VColors.panel,
-      shape: cutShape(cut: 8, side: BorderSide(color: on ? VColors.red : VColors.line)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => setState(() {
-          acc = k;
-          tab = 'overview';
-          sub = '';
-        }),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
-          child: Row(children: [
-            SizedBox(width: 40, height: 40, child: c.known && c.small.isNotEmpty ? webImage(c.small, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel2, child: Icon(Icons.person, color: VColors.muted))),
-            const SizedBox(width: 8),
-            Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(k.isEmpty ? '${widget.data['name'] ?? 'VALOWISH'}' : '${a['riotId'] ?? 'Riot account'}', style: VText.b(13, weight: FontWeight.w800)),
-              Text([if (g['level'] != null) 'LV ${g['level']}', if (a['region'] != null) '${a['region']}'.toUpperCase()].join(' · ').ifEmpty(k.isEmpty ? 'LISTS' : 'RIOT ACCOUNT'), style: VText.m(8)),
+    final card = _card(s, a);
+    final title = '${g['title'] ?? ''}'.isEmpty ? null : s.catalog.item('playertitles:${'${g['title']}'.toLowerCase()}');
+    final r = asMap(asMap(a['stats'])['rank']), w = asMap(a['wallet']), c = asMap(asMap(a['stats'])['combat']);
+    final id = '${a['riotId'] ?? (acc.isEmpty ? widget.data['name'] ?? 'VALOWISH' : 'VALORANT player')}';
+    final i = id.lastIndexOf('#');
+    final level = g['level'] is num && (g['level'] as num) > 0 ? g['level'] : null;
+    var vp = 0, skins = 0;
+    for (final x in owned.where((x) => !x.contains(':'))) {
+      if (s.catalog.item(x).isDefault) continue;
+      skins++;
+      vp += (PriceBook.instance.price(x) ?? 0).round();
+    }
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    ProfileTile tile(String l, String v, IconData? icon, Color c, {String image = '', String sub = '', VoidCallback? onTap}) => ProfileTile(l, ProfileTile.number(v, size: 21), icon: icon, image: image, color: c, sub: sub, small: true, onTap: onTap);
+    final ranks = [
+      if (r.isNotEmpty) RankPlate('Current rank', icon: '${r['icon'] ?? ''}', name: '${r['name'] ?? 'Unranked'}', sub: (r['tier'] as num? ?? 0) >= 3 ? '${r['rr'] ?? 0} RR' : ''),
+      if (r.isNotEmpty) RankPlate('Peak rank', icon: '${r['peakIcon'] ?? ''}', name: '${r['peakName'] ?? 'None'}', sub: '${r['peakSeason'] ?? ''}', color: VColors.gold),
+    ];
+    return [
+      Container(
+        height: wide ? 190 : 148,
+        decoration: ShapeDecoration(color: const Color(0xFF10161D), shape: cutShape(cut: 15, side: BorderSide(color: VColors.red.withValues(alpha: 0.55)))),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(fit: StackFit.expand, children: [
+          if (card.known && card.hero.isNotEmpty) webImage(card.hero, fit: BoxFit.cover),
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xE60A0F15)]))),
+          Positioned(
+            left: 15,
+            right: 15,
+            bottom: 14,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (card.known && card.small.isNotEmpty) ...[
+                Container(width: wide ? 92 : 72, height: wide ? 92 : 72, decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2)), child: webImage(card.small, fit: BoxFit.cover)),
+                const SizedBox(width: 13),
+              ],
+              Expanded(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text.rich(TextSpan(children: [
+                      TextSpan(text: i < 0 ? id : id.substring(0, i), style: VText.d(wide ? 36 : 28, weight: FontWeight.w900, color: Colors.white)),
+                      if (i >= 0) TextSpan(text: '  ${id.substring(i)}', style: VText.b(14, color: Colors.white70)),
+                    ])),
+                  ),
+                  if (title != null && title.known) Text(title.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w700, color: VColors.gold)),
+                  Text([if (level != null) 'Level $level', if (a['region'] != null) '${a['region']}'.toUpperCase()].join('  '), style: VText.b(13, color: Colors.white70)),
+                ]),
+              ),
+              if (acc.length == 36 && a['noMatches'] != true)
+                FilledButton.icon(
+                  onPressed: () => openLatestMatches(context, acc, id, saved: () => setState(() {
+                        _tab('overview');
+                        sub = 'matches';
+                      })),
+                  icon: const Icon(Icons.sports_esports_outlined, size: 18),
+                  label: Text(wide ? 'LATEST MATCHES' : 'MATCHES'),
+                ),
             ]),
-            if ('${r['icon'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 8), child: SizedBox(width: 26, height: 26, child: webImage('${r['icon']}'))),
-          ]),
-        ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 9),
+      if (ranks.isNotEmpty) ...[IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: ranks[0]), const SizedBox(width: 9), Expanded(child: ranks[1])])), const SizedBox(height: 9)],
+      TileGrid([
+        if (w['vp'] != null) tile('VP', fmt(w['vp'] ?? 0), null, VColors.red, image: kVpIcon),
+        if (w['rad'] != null) tile('Radianite', fmt(w['rad'] ?? 0), null, _teal, image: kRadIcon),
+        if (w['kc'] != null) tile('Credits', fmt(w['kc'] ?? 0), null, VColors.gold, image: kKcIcon),
+        if (skins > 0) tile('Skins', fmt(skins), Icons.gps_fixed, VColors.red, onTap: () => setState(() => _tab('skins'))),
+        if (a['value'] == true && skins > 0) tile('Collection', '${fmt(vp)} VP', Icons.diamond_outlined, _blue),
+        if (asList(a['favorites']).isNotEmpty) tile('Favorites', fmt(asList(a['favorites']).length), Icons.star_border, VColors.gold, onTap: () => setState(() {
+              _tab('lists');
+              sub = 'favorites';
+            })),
+        if (c.isNotEmpty) ...[
+          tile('K/D', '${c['kd']}', Icons.my_location, VColors.green),
+          tile('KDA', '${c['kda']}', Icons.handshake_outlined, VColors.green),
+          tile('Headshots', '${c['hs']}%', Icons.adjust, VColors.violet),
+          tile('Win rate', '${c['winrate']}%', Icons.emoji_events_outlined, VColors.amber),
+          tile('Combat score', '${c['acs']}', Icons.bolt, VColors.amber),
+          if ((c['adr'] as num? ?? 0) > 0) tile('Damage / round', '${c['adr']}', Icons.local_fire_department_outlined, VColors.red),
+        ],
+      ], phone: 3, tablet: 4, wide: 6),
+      if (c.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text('Numbers from the last ${c['matches']} matches', style: VText.b(12, color: VColors.muted))),
+      const SizedBox(height: 16),
+    ];
+  }
+
+  Widget _subTabs(List<(String, String, IconData)> subs) {
+    if (subs.isEmpty) return const SizedBox();
+    if (!subs.any((x) => x.$1 == sub)) sub = subs.first.$1;
+    if (subs.length < 2) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [for (final t in subs) Padding(padding: const EdgeInsets.only(right: 8), child: DeckPill(icon: t.$3, label: t.$2, on: sub == t.$1, onTap: () => setState(() => sub = t.$1)))]),
       ),
     );
   }
 
-  Widget _hero(AppScope s, Map a, List<String> owned) {
-    final g = asMap(a['gear']);
-    final card = _card(s, a);
-    final title = '${g['title'] ?? ''}'.isEmpty ? null : s.catalog.item('playertitles:${'${g['title']}'.toLowerCase()}');
-    final r = asMap(asMap(a['stats'])['rank']);
-    final id = '${a['riotId'] ?? (acc.isEmpty ? widget.data['name'] ?? 'VALOWISH' : 'VALORANT player')}';
-    final i = id.lastIndexOf('#');
-    var vp = 0, skins = 0;
-    for (final x in owned.where((x) => !x.contains(':'))) {
-      final it = s.catalog.item(x);
-      if (it.isDefault) continue;
-      skins++;
-      vp += (PriceBook.instance.price(x) ?? 0).round();
-    }
-    final chips = [
-      if (a['value'] == true && skins > 0) ('COLLECTION', '◈ ${fmt(vp)}', '≈ \$${fmt((vp * 0.00909).round())}'),
-      if (skins > 0) ('SKINS', fmt(skins), 'OWNED'),
-      if (owned.isNotEmpty) ('ITEMS', fmt(owned.length), 'ALL KINDS'),
-      if (asList(a['favorites']).isNotEmpty) ('FAVORITES', '${asList(a['favorites']).length}', ''),
-    ];
-    final w = asMap(a['wallet']);
-    return CutClip(
-      cut: 14,
-      child: Stack(children: [
-        Positioned.fill(child: card.known && card.hero.isNotEmpty ? webImage(card.hero, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel2)),
-        const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF20A0F15), VColor(0x990A0F15)])))),
-        Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (card.known && card.small.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(right: 12, bottom: 8),
-                  child: SizedBox(
-                    width: 80,
-                    height: 80,
-                    child: Stack(clipBehavior: Clip.none, children: [
-                      Positioned.fill(child: Container(decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2)), child: webImage(card.small, fit: BoxFit.cover))),
-                      if (g['level'] != null)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: -9,
-                          child: Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 7), color: const VColor(0xF0000000), child: Text('${g['level']}', style: VText.m(10, color: VColors.text)))),
-                        ),
-                    ]),
-                  ),
-                ),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: (i < 0 ? id : id.substring(0, i)).toUpperCase(), style: VText.d(26, weight: FontWeight.w900)),
-                    if (i >= 0) TextSpan(text: ' #${id.substring(i + 1)}', style: VText.b(12, color: VColors.muted)),
-                  ])),
-                  Text([if (a['region'] != null) '${a['region']}'.toUpperCase(), if (title != null && title.known) title.name].join(' · '), style: VText.m(10)),
-                ]),
-              ),
-            ]),
-            if (r.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(children: [
-                  for (final x in [('RANK', '${r['icon'] ?? ''}', '${r['name'] ?? 'Unranked'}', (r['tier'] as num? ?? 0) >= 3 ? '${r['rr'] ?? 0} RR' : ''), ('PEAK', '${r['peakIcon'] ?? ''}', '${r['peakName'] ?? '—'}', '${r['peakSeason'] ?? ''}')])
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.only(right: 6),
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: const VColor(0xB30A0F15), border: Border.all(color: VColors.white12)),
-                        child: Row(children: [
-                          SizedBox(width: 38, height: 38, child: x.$2.isEmpty ? const Icon(Icons.help_outline, color: VColors.muted) : webImage(x.$2)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(x.$1, style: VText.m(8, color: x.$1 == 'PEAK' ? VColors.gold : VColors.muted)),
-                              Text(x.$3.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
-                              if (x.$4.isNotEmpty) Text(x.$4, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8)),
-                            ]),
-                          ),
-                        ]),
-                      ),
-                    ),
-                ]),
-              ),
-            if (w.isNotEmpty)
-              Padding(padding: const EdgeInsets.only(top: 8), child: _wallet(w)),
-            // 36.0: what Riot knows right now, when you have a Riot account here.
-            if (widget.inProfile && acc.length == 36 && s.riot.active != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), backgroundColor: Colors.black38),
-                    onPressed: () => openPlayerProfile(context, puuid: acc, name: i < 0 ? id : id.substring(0, i), tag: i < 0 ? '' : id.substring(i + 1), riotPage: true),
-                    icon: const Icon(Icons.bolt, size: 17),
-                    label: const Text('LIVE RIOT PAGE'),
-                  ),
-                ),
-              ),
-            if (chips.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final c in chips)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(color: const VColor(0xB30A0F15), border: Border.all(color: VColors.white12)),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(c.$1, style: VText.m(7)),
-                        Text(c.$2, style: VText.d(17, weight: FontWeight.w900)),
-                        if (c.$3.isNotEmpty) Text(c.$3, style: VText.m(8, color: VColors.green)),
-                      ]),
-                    ),
-                ]),
-              ),
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  Widget _statsGrid(Map c) {
-    if (c.isEmpty) return const SizedBox();
-    final x = [('K/D', '${c['kd']}'), ('KDA', '${c['kda']}'), ('HS%', '${c['hs']}%'), ('ACS', '${c['acs']}'), ('ADR', '${c['adr']}'), ('WIN RATE', '${c['winrate']}%'), ('MATCHES', '${c['matches']}')];
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: LayoutBuilder(builder: (context, box) {
-        final cols = box.maxWidth > 600 ? 7 : 4;
-        final w = (box.maxWidth - (cols - 1) * 4) / cols;
-        return Wrap(spacing: 4, runSpacing: 4, children: [
-          for (final e in x)
-            Container(
-              width: w,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(color: VColors.panel, border: Border.all(color: VColors.line)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(e.$1, style: VText.m(8)),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(e.$2, style: VText.d(20, weight: FontWeight.w900))),
-              ]),
-            ),
-        ]);
-      }),
-    );
-  }
-
-  Widget _subTabs(List<(String, String)> subs) {
-    if (subs.isEmpty) return const SizedBox();
-    if (!subs.any((x) => x.$1 == sub)) sub = subs.first.$1;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: CutTabs(tabs: subs, value: sub, onChanged: (v) => setState(() => sub = v)),
-    );
-  }
-
-  Widget _block(String title, String count, Widget child) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Panel(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Text(title.toUpperCase(), style: VText.d(18, weight: FontWeight.w900))),
-              if (count.isNotEmpty) Text(count, style: VText.m(10)),
-            ]),
-            const SizedBox(height: 8),
-            child,
-          ]),
-        ),
+  Widget _block(String title, String count, Widget child, {IconData icon = Icons.auto_awesome_outlined, Color color = VColors.red}) => Padding(
+        padding: const EdgeInsets.only(bottom: 22),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [DeckTitle(title.toUpperCase(), icon: icon, color: color, sub: count), child]),
       );
 
   Widget _grid(AppScope s, List ids, {String Function(String id)? sub, bool big = false, bool numbered = false, bool tall = false}) {
     final l = [for (final x in ids) '$x'].where((x) => x.isNotEmpty).toList();
-    if (l.isEmpty) return const Muted('Nothing here.', size: 12);
-    return LayoutBuilder(builder: (context, box) {
-      final cols = (box.maxWidth / (big ? 170 : tall ? 100 : 120)).floor().clamp(2, 8);
-      return GridView.count(
-        crossAxisCount: cols,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-        childAspectRatio: tall ? 0.62 : (big ? 1.1 : 0.95),
-        children: [
-          for (var i = 0; i < l.length; i++)
-            Builder(builder: (context) {
-              final it = s.catalog.item(l[i]);
-              final c = itemColor(it);
-              // Tap any item for its page (videos, variants, levels, price).
-              return GestureDetector(onTap: it.known ? () => openSkin(context, l[i]) : null, child: Container(
-                decoration: ShapeDecoration(
-                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.18), VColors.panel2]),
-                  shape: cutShape(cut: 8, side: BorderSide(color: c.withValues(alpha: 0.35))),
-                ),
-                child: Stack(children: [
-                  Positioned(left: 0, right: 0, bottom: 0, child: Container(height: 3, color: c)),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Expanded(child: Center(child: it.icon.isEmpty ? const SizedBox() : webImage(tall && it.icon.isNotEmpty ? it.icon : it.icon, fit: tall ? BoxFit.cover : BoxFit.contain))),
-                      const SizedBox(height: 4),
-                      Text(it.known ? it.name : 'Loading…', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, weight: FontWeight.w700)),
-                      if (sub != null) Text(sub(l[i]), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.gold)) else if (it.weapon.isNotEmpty && !l[i].contains(':')) Text(it.weapon, style: VText.m(8)),
-                    ]),
-                  ),
-                  if (numbered)
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        color: i < 3 ? VColors.red : const VColor(0xE6000000),
-                        child: Text('#${i + 1}', style: VText.d(14, weight: FontWeight.w900, color: VColors.white)),
-                      ),
-                    ),
-                ]),
-              ));
-            }),
-        ],
-      );
-    });
+    if (l.isEmpty) return const ProfileEmpty(Icons.inbox_outlined, 'Nothing here', 'There is nothing in this list yet.');
+    return ItemGrid(l.length, (i) {
+      final t = sub?.call(l[i]) ?? '';
+      return ItemCard(l[i], line: t.isEmpty ? null : t, number: numbered ? i + 1 : null, tall: tall);
+    }, tall: tall, big: big);
   }
 
   /// Search, sort, and edition and weapon filters (pick several) for item tabs.
@@ -415,41 +287,35 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     final eds = <String>{for (final x in ids) s.catalog.item(x).edition}..remove('');
     final guns = <String>{for (final x in ids) s.catalog.item(x).weapon}..remove('');
     final gunList = guns.toList()..sort();
-    Widget chip(String label, bool on, VoidCallback tap) => Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: label, selected: on, onTap: tap));
     void flip(Set<String> set, String v) => setState(() => set.contains(v) ? set.remove(v) : set.add(v));
+    const sorts = [('edition', 'Edition'), ('price', 'Most expensive'), ('cheap', 'Cheapest'), ('name', 'A to Z'), ('weapon', 'Weapon')];
+    Widget menu<T>(IconData icon, String label, bool on, List<PopupMenuEntry<T>> items, void Function(T v) pick) => PopupMenuButton<T>(
+          onSelected: pick,
+          itemBuilder: (_) => items,
+          tooltip: label,
+          child: IgnorePointer(child: DeckPill(icon: icon, label: label, on: on, onTap: () {})),
+        );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search skins, weapons and editions', isDense: true)),
-        const SizedBox(height: 6),
+        TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search by name, weapon or edition')),
+        const SizedBox(height: 9),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-            for (final o in const [('edition', 'EDITION'), ('price', 'PRICE'), ('cheap', 'CHEAPEST'), ('name', 'A–Z'), ('weapon', 'WEAPON')])
-              if (o.$1 != 'weapon' || editions) chip('SORT ${o.$2}', sort == o.$1, () => setState(() => sort = o.$1)),
+            menu<String>(Icons.sort, sorts.firstWhere((x) => x.$1 == sort, orElse: () => sorts.first).$2, sort != 'edition', [for (final o in sorts) if (o.$1 != 'weapon' || editions) CheckedPopupMenuItem(value: o.$1, checked: sort == o.$1, child: Text(o.$2))], (v) => setState(() => sort = v)),
+            if (editions && gunList.length > 1) ...[
+              const SizedBox(width: 8),
+              menu<String>(Icons.gps_fixed, weapons.isEmpty ? 'All weapons' : weapons.length == 1 ? weapons.first : '${weapons.length} weapons', weapons.isNotEmpty, [
+                const PopupMenuItem(value: '', child: Text('All weapons')),
+                for (final g in gunList) CheckedPopupMenuItem(value: g, checked: weapons.contains(g), child: Text(g)),
+              ], (v) => v.isEmpty ? setState(weapons.clear) : flip(weapons, v)),
+            ],
+            if (editions && eds.length > 1)
+              for (final e in const ['Ultra', 'Exclusive', 'Premium', 'Deluxe', 'Select'])
+                if (eds.contains(e)) Padding(padding: const EdgeInsets.only(left: 8), child: DeckPill(icon: Icons.diamond_outlined, label: e, on: this.editions.contains(e), onTap: () => flip(this.editions, e))),
           ]),
         ),
-        if (editions && eds.length > 1) ...[
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              chip('ALL TIERS', this.editions.isEmpty, () => setState(this.editions.clear)),
-              for (final e in const ['Ultra', 'Exclusive', 'Premium', 'Deluxe', 'Select'])
-                if (eds.contains(e)) chip(e.toUpperCase(), this.editions.contains(e), () => flip(this.editions, e)),
-            ]),
-          ),
-        ],
-        if (editions && gunList.length > 1) ...[
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              chip('ALL WEAPONS', weapons.isEmpty, () => setState(weapons.clear)),
-              for (final g in gunList) chip(g.toUpperCase(), weapons.contains(g), () => flip(weapons, g)),
-            ]),
-          ),
-        ],
       ]),
     );
   }
@@ -481,65 +347,64 @@ class _SharedProfileViewState extends State<SharedProfileView> {
 
   String _price(String id) {
     final p = PriceBook.instance.price(id);
-    return p == null ? '' : '◈ ${fmt(p.round())}';
+    return p == null ? '' : vpLine(p);
   }
 
   List<Widget> _body(AppScope s, Map a, List<String> owned, String Function(String) kindOf) {
     final out = <Widget>[];
     final st = asMap(a['store']);
     final stats = asMap(a['stats']);
+    TextField search(String hint) => TextField(onChanged: (v) => setState(() => q = v), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint));
     switch (tab) {
       case 'store':
         final subs = [
-          if (st['daily'] != null) ('daily', 'Daily'),
-          if (st['night'] != null) ('night', 'Night Market'),
-          if (st['bundles'] != null) ('bundles', 'Bundles'),
-          if (st['accessories'] != null) ('acc', 'Accessories'),
-          if (a['calendar'] != null) ('cal', 'Calendar'),
+          if (st['daily'] != null) ('daily', 'Daily', Icons.storefront_outlined),
+          if (asList(st['night']).isNotEmpty) ('night', 'Night Market', Icons.nightlight_round),
+          if (st['bundles'] != null) ('bundles', 'Bundles', Icons.inventory_2_outlined),
+          if (st['accessories'] != null) ('acc', 'Accessories', Icons.style_outlined),
+          if (a['calendar'] != null) ('cal', 'Calendar', Icons.calendar_month),
         ];
         out.add(_subTabs(subs));
-        List<Map> rows(String k) => asList(st[k]).map(asMap).toList();
-        String subOf(List<Map> l, String id, {String cur = 'VP'}) {
-          Map x = const {};
-          for (final y in l) {
-            if ('${y['id']}' == id) {
-              x = y;
-              break;
-            }
-          }
-          return x.isEmpty ? '' : '${cur == 'VP' ? '◈ ' : ''}${fmt((x['price'] as num?) ?? 0)}${cur == 'KC' ? ' KC' : ''}${x['off'] != null ? '  −${x['off']}%' : ''}';
+        Widget offers(String k, {String cur = 'VP', bool big = true}) {
+          final l = asList(st[k]).map(asMap).toList();
+          if (l.isEmpty) return const ProfileEmpty(Icons.storefront_outlined, 'No offers saved', 'They show here after this account\'s store was opened in VALOWISH.');
+          return ItemGrid(l.length, (i) {
+            final x = l[i];
+            final off = (x['off'] as num? ?? 0) > 0;
+            return ItemCard('${x['id']}', line: '${fmt((x['price'] as num?) ?? 0)} $cur', was: off && x['base'] != null ? fmt(x['base'] as num) : null, off: off ? '-${x['off']}%' : null);
+          }, big: big);
         }
+
         switch (sub) {
           case 'daily':
-            final left = DateTime.tryParse('${st['dailyEnds'] ?? ''}')?.difference(DateTime.now());
-            out.add(_block('Daily Store', left != null && !left.isNegative ? 'RESETS IN ${left.inHours}H ${left.inMinutes % 60}M' : '${st['day'] ?? ''}',
-                _grid(s, [for (final x in rows('daily')) x['id']], big: true, sub: (id) => subOf(rows('daily'), id))));
+            out.add(_block('Daily store', _left(st), offers('daily'), icon: Icons.storefront_outlined));
           case 'night':
-            out.add(_block('Night Market', '', _grid(s, [for (final x in rows('night')) x['id']], big: true, sub: (id) => subOf(rows('night'), id))));
+            out.add(_block('Night Market', 'Six skins at a discount', offers('night'), icon: Icons.nightlight_round, color: VColors.violet));
           case 'bundles':
-            out.add(_block('Featured bundles', '', _grid(s, [for (final x in rows('bundles')) x['id']], big: true, sub: (id) => subOf(rows('bundles'), id))));
+            out.add(_block('Featured bundles', 'In the store now', offers('bundles'), icon: Icons.inventory_2_outlined, color: _blue));
           case 'acc':
-            out.add(_block('Accessories', '', _grid(s, [for (final x in rows('accessories')) x['id']], sub: (id) => subOf(rows('accessories'), id, cur: 'KC'))));
+            out.add(_block('Accessories', 'This week, for Kingdom Credits', offers('accessories', cur: 'KC', big: false), icon: Icons.style_outlined, color: VColors.gold));
           case 'cal':
-            out.add(_block('Store calendar', '${asList(a['calendar']).length} DAYS', _calendar(s, asList(a['calendar']).map(asMap).toList())));
+            out.add(_block('Store calendar', '${asList(a['calendar']).length} days saved', _calendar(s, asList(a['calendar']).map(asMap).toList()), icon: Icons.calendar_month, color: _teal));
         }
       case 'loadout':
         final gs = asMap(a['gearSnapshot']);
-        final subs = [
-          if (asList(gs['guns']).isNotEmpty) ('now', 'Current'),
-          if (asList(a['gearPresets']).isNotEmpty) ('presets', 'My Gear presets'),
-          if (asList(a['loadouts']).isNotEmpty) ('saved', 'Saved loadouts'),
-        ];
-        out.add(_subTabs(subs));
-        if (sub == 'now') out.add(_block('Current loadout', '', _guns(s, asList(gs['guns']).map(asMap).toList())));
+        out.add(_subTabs([
+          if (asList(gs['guns']).isNotEmpty) ('now', 'Equipped now', Icons.check_circle_outline),
+          if (asList(a['gearPresets']).isNotEmpty) ('presets', 'Presets', Icons.bookmarks_outlined),
+          if (asList(a['loadouts']).isNotEmpty) ('saved', 'Saved loadouts', Icons.view_quilt_outlined),
+        ]));
+        if (sub == 'now') out.add(_guns(s, asList(gs['guns']).map(asMap).toList()));
         if (sub == 'presets') {
           for (final p in asList(a['gearPresets']).map(asMap)) {
-            out.add(_block(p['name'] == null ? 'Preset' : '${p['name']}', '', _guns(s, [for (final e in asMap(p['guns']).entries) {'weapon': asMap(e.value)['weapon'] ?? e.key, ...asMap(e.value)}])));
+            final l = [for (final e in asMap(p['guns']).entries) {'weapon': asMap(e.value)['weapon'] ?? e.key, ...asMap(e.value)}];
+            out.add(_block(p['name'] == null ? 'Preset' : '${p['name']}', '${l.length} weapons', _guns(s, l, grouped: false), icon: Icons.bookmarks_outlined, color: _blue));
           }
         }
         if (sub == 'saved') {
           for (final l in asList(a['loadouts']).map(asMap)) {
-            out.add(_block('${l['name'] ?? 'Loadout'}', '', _grid(s, [for (final v in asMap(l['slots'] ?? l['items']).values) ...(v is List ? v : [v])].whereType<String>().toList())));
+            final ids = [for (final v in asMap(l['slots'] ?? l['items']).values) ...(v is List ? v : [v])].whereType<String>().toList();
+            out.add(_block('${l['name'] ?? 'Loadout'}', '${ids.length} items', _grid(s, ids), icon: Icons.view_quilt_outlined, color: _blue));
           }
         }
       case 'lines':
@@ -547,92 +412,111 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         final all = [for (final l in SkinLines.instance.lines(s.catalog)) (l, l.items.where((x) => have.contains(x.id)).length)];
         final started = [for (final x in all) if (x.$2 > 0) x]..sort((x, y) => (y.$2 / y.$1.items.length).compareTo(x.$2 / x.$1.items.length));
         final done = started.where((x) => x.$2 == x.$1.items.length).length;
-        out.add(TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search skin lines', isDense: true)));
-        out.add(const SizedBox(height: 8));
-        out.add(Row(children: [Expanded(child: StatTile('${started.length} of ${all.length}', 'STARTED')), const SizedBox(width: 8), Expanded(child: StatTile('$done', 'COMPLETE'))]));
-        out.add(const SizedBox(height: 10));
+        out.addAll([
+          TileGrid([
+            ProfileTile('Started', ProfileTile.number('${started.length} of ${all.length}'), icon: Icons.collections_bookmark_outlined, color: VColors.red),
+            ProfileTile('Complete', ProfileTile.number('$done'), icon: Icons.verified_outlined, color: VColors.green),
+          ], phone: 2, tablet: 2, wide: 2),
+          const SizedBox(height: 12),
+          search('Search skin lines'),
+          const SizedBox(height: 12),
+        ]);
         final hits = [for (final x in started) if (q.isEmpty || x.$1.name.toLowerCase().contains(q.toLowerCase())) x];
+        if (hits.isEmpty) out.add(ProfileEmpty(Icons.collections_bookmark_outlined, all.isEmpty ? 'Loading skin lines' : 'No skin lines', q.isEmpty ? 'A skin line shows here once this account owns a skin of it.' : 'Nothing matches "$q".'));
         for (final x in hits.take(_lines)) {
           out.add(SkinLineCard(line: x.$1, owned: x.$2, have: have));
         }
-        if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW ${hits.length - _lines} MORE')));
+        if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${hits.length - _lines}')));
       case 'lists':
         final ratings = asMap(widget.data['ratings']);
-        final subs = [
-          if (a['priority'] != null) ('priority', 'Priority'),
-          if (a['wishlist'] != null) ('wishlist', 'Wishlist'),
-          if (a['plans'] != null) ('plans', 'Plans'),
-          if (a['favorites'] != null) ('favorites', 'Favorites'),
-          if (a['tierLists'] != null) ('tiers', 'Tier lists'),
-          if (a['customLists'] != null) ('lists', 'My lists'),
-          if (ratings.isNotEmpty) ('ratings', 'Ratings'),
-        ];
-        out.add(_subTabs(subs));
+        out.add(_subTabs([
+          if (a['priority'] != null) ('priority', 'Priority', Icons.format_list_numbered),
+          if (a['wishlist'] != null) ('wishlist', 'Wishlist', Icons.favorite_border),
+          if (a['plans'] != null) ('plans', 'Plans', Icons.savings_outlined),
+          if (a['favorites'] != null) ('favorites', 'Favorites', Icons.star_border),
+          if (a['tierLists'] != null) ('tiers', 'Tier lists', Icons.leaderboard_outlined),
+          if (a['customLists'] != null) ('lists', 'My lists', Icons.playlist_add_check),
+          if (ratings.isNotEmpty) ('ratings', 'Ratings', Icons.star_rate_outlined),
+        ]));
+        num worth(List<String> l) => l.fold<num>(0, (t, x) => t + (PriceBook.instance.price(x) ?? 0));
+        List<String> ids(Object? v) => [for (final x in asList(v)) '$x'];
+        String many(int n, String what) => '$n $what${n == 1 ? '' : 's'}';
         switch (sub) {
           case 'priority':
-            final l = [for (final x in asList(a['priority'])) '$x'];
-            var total = 0;
-            for (final x in l) {
-              total += (PriceBook.instance.price(x) ?? 0).round();
-            }
-            out.add(_block('Priority list', '${l.length} · ◈ ${fmt(total)}', _grid(s, l, numbered: true, sub: _price)));
+            final l = ids(a['priority']);
+            out.add(_block('Priority list', '${many(l.length, 'item')}, ${vpLine(worth(l))}', _grid(s, l, numbered: true, sub: _price), icon: Icons.format_list_numbered));
           case 'wishlist':
-            final l = [for (final x in asList(a['wishlist'])) '$x'];
+            final l = ids(a['wishlist']);
             out.add(_tools(s, l));
-            out.add(_block('Wishlist', '${l.length}', _grid(s, _apply(s, l), sub: _price)));
+            out.add(_block('Wishlist', '${many(l.length, 'item')}, ${vpLine(worth(l))}', _grid(s, _apply(s, l), sub: _price), icon: Icons.favorite_border, color: const VColor(0xFFFF6FB5)));
           case 'favorites':
-            final l = [for (final x in asList(a['favorites'])) '$x'];
+            final l = ids(a['favorites']);
             out.add(_tools(s, l));
-            out.add(_block('Favorites', '${l.length}', _grid(s, _apply(s, l))));
+            out.add(_block('Favorites', many(l.length, 'item'), _grid(s, _apply(s, l)), icon: Icons.star_border, color: VColors.gold));
           case 'plans':
             for (final p in asList(a['plans']).map(asMap)) {
-              out.add(_block('${p['name'] ?? 'Plan'}', '', _grid(s, asList(p['items'] ?? p['ids']), numbered: true, sub: _price)));
+              final l = ids(p['items'] ?? p['ids']);
+              out.add(_block('${p['name'] ?? 'Plan'}', '${many(l.length, 'item')}, ${vpLine(worth(l))}', _grid(s, l, numbered: true, sub: _price), icon: Icons.savings_outlined, color: VColors.green));
             }
           case 'tiers':
             for (final t in asList(a['tierLists']).map(asMap)) {
               out.add(_block('${t['name'] ?? 'Tier list'}', '', Column(children: [
                 for (final r in asList(t['tiers']).map(asMap))
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Container(
-                        width: 44,
-                        constraints: const BoxConstraints(minHeight: 44),
-                        alignment: Alignment.center,
-                        color: _hex('${r['color'] ?? ''}') ?? VColors.red,
-                        child: Text('${r['label'] ?? r['name'] ?? ''}', style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Wrap(spacing: 4, runSpacing: 4, children: [
-                          for (final id in asList(r['items'])) SizedBox(width: 56, height: 40, child: webImage(s.catalog.item('$id').icon)),
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Material(
+                      color: VColors.panel,
+                      shape: cutShape(cut: 9, side: const BorderSide(color: VColors.line)),
+                      clipBehavior: Clip.antiAlias,
+                      child: IntrinsicHeight(
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Container(width: 54, constraints: const BoxConstraints(minHeight: 62), alignment: Alignment.center, color: _hex('${r['color'] ?? ''}') ?? VColors.red, child: FittedBox(child: Padding(padding: const EdgeInsets.all(6), child: Text('${r['label'] ?? r['name'] ?? ''}', style: VText.d(22, weight: FontWeight.w900, color: Colors.black))))),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                                for (final id in asList(r['items']))
+                                  Tooltip(message: s.catalog.item('$id').name, child: InkWell(onTap: () => openSkin(context, '$id'), child: SizedBox(width: 82, height: 46, child: webImage(s.catalog.item('$id').icon, fit: BoxFit.contain)))),
+                              ]),
+                            ),
+                          ),
                         ]),
                       ),
-                    ]),
+                    ),
                   ),
-              ])));
+              ]), icon: Icons.leaderboard_outlined, color: VColors.amber));
             }
           case 'lists':
             for (final l in asList(a['customLists']).map(asMap)) {
-              out.add(_block('${l['name'] ?? 'List'}', '${asList(l['items'] ?? l['ids']).length}', _grid(s, asList(l['items'] ?? l['ids']))));
+              final x = ids(l['items'] ?? l['ids']);
+              out.add(_block('${l['name'] ?? 'List'}', many(x.length, 'item'), _grid(s, x), icon: Icons.playlist_add_check, color: _teal));
             }
           case 'ratings':
             final r = ratings.entries.toList()..sort((x, y) => ((y.value as num?) ?? 0).compareTo((x.value as num?) ?? 0));
-            out.add(_block('Ratings', '${r.length}', _grid(s, [for (final e in r.take(120)) e.key], sub: (id) => '${'★' * ((ratings[id] as num?) ?? 0).round()} ${ratings[id]}')));
+            out.add(_block('Ratings', many(r.length, 'rating'), _grid(s, [for (final e in r) e.key], sub: (id) => '${'★' * ((ratings[id] as num?) ?? 0).round()} ${ratings[id]}'), icon: Icons.star_rate_outlined, color: VColors.gold));
         }
       case 'purchases':
         var ps = asList(a['purchases']).map(asMap).toList();
-        out.add(TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search purchases', isDense: true)));
-        out.add(const SizedBox(height: 6));
-        out.add(SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (final o in const [('date', 'NEWEST'), ('price', 'PRICE'), ('name', 'A–Z')])
-              Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: o.$2, selected: (sort == 'edition' ? 'date' : sort) == o.$1, onTap: () => setState(() => sort = o.$1))),
-          ]),
-        ));
-        out.add(const SizedBox(height: 8));
         String nameOf(Map p) => '${p['name'] ?? s.catalog.item('${p['itemId']}').name}';
+        num sum(String cur) => ps.where((p) => (p['currency'] == 'kc') == (cur == 'kc')).fold<num>(0, (t, p) => t + ((p['price'] as num?) ?? 0));
+        out.addAll([
+          TileGrid([
+            ProfileTile('Purchases', ProfileTile.number(fmt(ps.length)), icon: Icons.receipt_long_outlined, color: _blue),
+            ProfileTile('VP spent', ProfileTile.number(fmt(sum('vp').round())), image: kVpIcon, color: VColors.red),
+            if (sum('kc') > 0) ProfileTile('Credits spent', ProfileTile.number(fmt(sum('kc').round())), image: kKcIcon, color: VColors.gold),
+          ], phone: 2, tablet: 3, wide: 3),
+          const SizedBox(height: 12),
+          search('Search purchases'),
+          const SizedBox(height: 9),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final o in const [('date', 'Newest', Icons.schedule), ('price', 'Most expensive', Icons.trending_up), ('name', 'A to Z', Icons.sort_by_alpha)])
+                Padding(padding: const EdgeInsets.only(right: 8), child: DeckPill(icon: o.$3, label: o.$2, on: (sort == 'price' || sort == 'name' ? sort : 'date') == o.$1, onTap: () => setState(() => sort = o.$1))),
+            ]),
+          ),
+          const SizedBox(height: 12),
+        ]);
         if (q.isNotEmpty) ps = ps.where((p) => nameOf(p).toLowerCase().contains(q.toLowerCase())).toList();
         switch (sort) {
           case 'price':
@@ -642,198 +526,205 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           default:
             ps.sort((x, y) => '${y['date']}'.compareTo('${x['date']}'));
         }
-        final total = ps.where((p) => p['currency'] != 'kc').fold<num>(0, (t, p) => t + ((p['price'] as num?) ?? 0));
-        out.add(_block('Purchases', '${ps.length} · ◈ ${fmt(total.round())}', Column(children: [
-          for (final p in ps.take(150))
-            Builder(builder: (context) {
-              final it = s.catalog.item('${p['itemId']}');
-              final card = it.kind == 'playercards';
-              return Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: VColors.panel2, border: Border(left: BorderSide(color: itemColor(it), width: 3))),
-                child: Row(children: [
-                  SizedBox(width: card ? 40 : 76, height: card ? 60 : 40, child: it.icon.isEmpty ? const SizedBox() : webImage(card && it.icon.isNotEmpty ? it.icon : it.icon, fit: card ? BoxFit.cover : BoxFit.contain)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(nameOf(p), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700)),
-                      Text('${'${p['date']}'.split('T').first}${p['source'] != null ? ' · ${'${p['source']}'.toUpperCase()}' : ''}', style: VText.m(9)),
-                    ]),
-                  ),
-                  Text('${fmt((p['price'] as num?) ?? 0)} ${p['currency'] == 'kc' ? 'KC' : 'VP'}', style: VText.m(11, color: VColors.gold)),
-                ]),
-              );
-            }),
-        ])));
+        if (ps.isEmpty) {
+          out.add(const ProfileEmpty(Icons.receipt_long_outlined, 'No purchases', 'Nothing matches, or nothing was bought yet.'));
+        } else {
+          out.add(ProfileRows([
+            for (final p in ps.take(_lines * 2))
+              Builder(builder: (context) {
+                final it = s.catalog.item('${p['itemId']}');
+                final src = '${p['source'] ?? p['from'] ?? ''}';
+                return InkWell(
+                  onTap: it.known ? () => openSkin(context, it.id) : null,
+                  child: Row(children: [
+                    Container(
+                      width: 92,
+                      height: 54,
+                      padding: const EdgeInsets.all(5),
+                      decoration: ShapeDecoration(gradient: LinearGradient(colors: [itemColor(it).withValues(alpha: 0.32), VColors.panel2]), shape: cutShape(cut: 7, side: BorderSide(color: itemColor(it).withValues(alpha: 0.5)))),
+                      child: it.icon.isEmpty ? const Icon(Icons.shopping_bag_outlined, color: VColors.muted) : webImage(it.icon, fit: BoxFit.contain),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(nameOf(p), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
+                        Text(['${p['date']}'.split('T').first, if (src.isNotEmpty) src[0].toUpperCase() + src.substring(1)].join(', '), style: VText.b(12.5, color: VColors.muted)),
+                      ]),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('${fmt((p['price'] as num?) ?? 0)} ${p['currency'] == 'kc' ? 'KC' : 'VP'}', style: VText.d(18, weight: FontWeight.w900, color: VColors.gold)),
+                  ]),
+                );
+              }),
+          ]));
+          if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${ps.length - _lines * 2}'))));
+        }
       case 'overview':
+        final combat = asMap(stats['combat']);
         final subs = [
-          if (stats['rank'] != null || stats['rrHistory'] != null || stats['acts'] != null) ('ranked', 'Ranked'),
-          if (stats['matches'] != null) ('matches', 'Matches'),
-          if (asMap(stats['combat']).isNotEmpty || stats['premier'] != null) ('agents', 'Agents & maps'),
-          if (a['wallet'] != null || a['passes'] != null || a['missions'] != null) ('progress', 'Progress'),
+          if (stats['matches'] != null) ('matches', 'Matches', Icons.sports_esports_outlined),
+          if (asList(stats['rrHistory']).isNotEmpty || asList(stats['acts']).isNotEmpty) ('ranked', 'Ranked', Icons.military_tech_outlined),
+          if (asList(combat['agents']).isNotEmpty || asList(combat['maps']).isNotEmpty || stats['premier'] != null) ('agents', 'Agents and maps', Icons.groups_2_outlined),
+          if (a['passes'] != null || asList(a['missions']).isNotEmpty) ('progress', 'Progress', Icons.trending_up),
         ];
         out.add(_subTabs(subs));
         switch (sub) {
           case 'ranked':
             final h = asList(stats['rrHistory']).map(asMap).toList();
             if (h.isNotEmpty) {
-              out.add(_block('RR history', 'LAST ${h.length} MATCHES', Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final x in h)
-                  Container(
-                    width: 66,
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(color: VColors.panel2, border: Border(top: BorderSide(color: ((x['earned'] as num?) ?? 0) >= 0 ? VColors.green : VColors.red, width: 3))),
-                    child: Column(children: [
-                      if ('${x['icon'] ?? ''}'.isNotEmpty) SizedBox(width: 26, height: 26, child: webImage('${x['icon']}')),
-                      Text('${((x['earned'] as num?) ?? 0) >= 0 ? '+' : ''}${x['earned'] ?? 0}', style: VText.d(17, weight: FontWeight.w900, color: ((x['earned'] as num?) ?? 0) >= 0 ? VColors.green : VColors.red)),
-                      Text('${x['map'] ?? ''}'.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(7)),
-                    ]),
-                  ),
-              ])));
+              final net = h.fold<num>(0, (t, x) => t + ((x['earned'] as num?) ?? 0));
+              out.add(_block('Rank rating', '${net >= 0 ? '+' : ''}$net RR over the last ${h.length} ranked matches', SizedBox(
+                height: 116,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: h.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final x = h[i], e = (x['earned'] as num?) ?? 0, c = e >= 0 ? VColors.green : VColors.red;
+                    return Container(
+                      width: 92,
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                      decoration: ShapeDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.withValues(alpha: 0.26), VColors.panel]), shape: cutShape(cut: 9, side: BorderSide(color: c.withValues(alpha: 0.5)))),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        SizedBox(width: 34, height: 34, child: '${x['icon'] ?? ''}'.isEmpty ? const Icon(Icons.help_outline, color: VColors.muted) : webImage('${x['icon']}')),
+                        Text('${e >= 0 ? '+' : ''}$e', style: VText.d(22, weight: FontWeight.w900, color: c)),
+                        Text('${x['map'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
+                      ]),
+                    );
+                  },
+                ),
+              ), icon: Icons.show_chart, color: VColors.green));
             }
             final acts = asList(stats['acts']).map(asMap).toList();
             if (acts.isNotEmpty) {
-              out.add(_block('Act history', '', Column(children: [
+              out.add(_block('Acts', 'Rank, wins and losses in every act', ProfileRows([
                 for (final x in acts)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: SizedBox(width: 34, height: 34, child: '${x['icon'] ?? ''}'.isEmpty ? const Icon(Icons.help_outline) : webImage('${x['icon']}')),
-                    title: Text('${x['name']}', style: VText.b(13, weight: FontWeight.w700)),
-                    subtitle: Text('${x['tierName'] ?? 'Unranked'}${x['peakName'] != null && x['peakName'] != x['tierName'] ? ' · peak ${x['peakName']}' : ''}', style: VText.m(9)),
-                    trailing: Text('${x['wins']}W ${((x['games'] as num?) ?? 0) - ((x['wins'] as num?) ?? 0)}L${(x['games'] as num? ?? 0) > 0 ? ' · ${(((x['wins'] as num? ?? 0) * 100) / (x['games'] as num)).round()}%' : ''}', style: VText.m(10)),
-                  ),
-              ])));
+                  Builder(builder: (_) {
+                    final n = (x['games'] as num?) ?? 0, w = (x['wins'] as num?) ?? 0;
+                    return _statRow('${x['icon'] ?? ''}', '${x['tierName'] ?? 'Unranked'}', '${x['name']}${x['peakName'] != null && x['peakName'] != x['tierName'] ? ', peak ${x['peakName']}' : ''}', '$w W  ${n - w} L', n == 0 ? null : w / n);
+                  }),
+              ]), icon: Icons.military_tech_outlined, color: VColors.gold));
             }
           case 'matches':
-            for (final m in asList(stats['matches']).map(asMap)) {
-              final won = m['won'];
-              out.add(Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Container(
-                  decoration: BoxDecoration(border: Border(left: BorderSide(color: won == true ? VColors.green : won == false ? VColors.red : VColors.muted, width: 4))),
-                  child: Stack(children: [
-                    if ('${m['mapArt'] ?? ''}'.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.35, child: webImage('${m['mapArt']}', fit: BoxFit.cover))),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      color: VColors.panel.withValues(alpha: 0.75),
-                      child: Row(children: [
-                        if ('${m['agentIcon'] ?? ''}'.isNotEmpty) SizedBox(width: 40, height: 40, child: webImage('${m['agentIcon']}')),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('${m['map'] ?? 'Match'}', style: VText.b(14, weight: FontWeight.w800)),
-                            Text('${m['queue'] ?? ''} · ${'${m['date'] ?? ''}'.split('T').first}'.toUpperCase(), style: VText.m(8)),
-                          ]),
-                        ),
-                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text('${m['score'] ?? ''}', style: VText.b(14, weight: FontWeight.w800)),
-                          Text('${m['k']}/${m['d']}/${m['a']} · ${m['acs']} ACS', style: VText.m(9)),
-                        ]),
-                        if (m['rr'] != null) ...[
-                          const SizedBox(width: 8),
-                          if ('${m['tierIcon'] ?? ''}'.isNotEmpty) SizedBox(width: 24, height: 24, child: webImage('${m['tierIcon']}')),
-                          Text(' ${(m['rr'] as num) >= 0 ? '+' : ''}${m['rr']}', style: VText.d(16, weight: FontWeight.w900, color: (m['rr'] as num) >= 0 ? VColors.green : VColors.red)),
-                        ],
-                      ]),
-                    ),
-                  ]),
-                ),
-              ));
+            final l = asList(stats['matches']).map(asMap).toList();
+            if (l.isEmpty) out.add(const ProfileEmpty(Icons.sports_esports_outlined, 'No matches saved', 'They show here after this account played and was opened in VALOWISH.'));
+            if (l.isNotEmpty) {
+              final id = '${a['riotId'] ?? ''}';
+              out.add(_block('Latest matches', '${l.where((m) => m['won'] == true).length} won, ${l.where((m) => m['won'] == false).length} lost', Column(children: [
+                for (final m in l) Padding(padding: const EdgeInsets.only(bottom: 8), child: MatchTile(m, onTap: s.riot.active == null || acc.length != 36 ? null : () => openLatestMatches(context, acc, id, saved: () {}))),
+              ]), icon: Icons.sports_esports_outlined));
             }
           case 'agents':
-            final c = asMap(stats['combat']);
-            for (final k in const [('agents', 'Top agents'), ('maps', 'Maps')]) {
-              final l = asList(c[k.$1]).map(asMap).toList();
+            for (final k in const [('agents', 'Agents', Icons.groups_2_outlined, VColors.violet), ('maps', 'Maps', Icons.map_outlined, _teal)]) {
+              final l = asList(combat[k.$1]).map(asMap).toList();
               if (l.isEmpty) continue;
-              out.add(_block(k.$2, '', Column(children: [
-                for (final x in l)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: '${x['icon'] ?? ''}'.isEmpty ? null : SizedBox(width: 34, height: 34, child: webImage('${x['icon']}')),
-                    title: Text('${x['name']}', style: VText.b(13, weight: FontWeight.w700)),
-                    subtitle: Text('${x['games']} MATCHES', style: VText.m(8)),
-                    trailing: Text('${x['winrate']}% WR · ${x['kd']} K/D', style: VText.m(10)),
-                  ),
-              ])));
+              out.add(_block(k.$2, 'Most played in the last ${combat['matches']} matches', ProfileRows([
+                for (final x in l) _statRow('${x['icon'] ?? ''}', '${x['name']}', '${x['games']} match${x['games'] == 1 ? '' : 'es'}, ${x['kd']} K/D', '${x['winrate']}%', ((x['winrate'] as num?) ?? 0) / 100, blank: k.$1 == 'maps' ? Icons.map_outlined : Icons.person_outline),
+              ]), icon: k.$3, color: k.$4));
             }
             final p = asMap(stats['premier']);
-            if (p.isNotEmpty) out.add(_block('Premier', '${p['name'] ?? ''}', Text('Division ${p['division'] ?? '—'} · ${p['points'] ?? 0} points · ${p['wins'] ?? 0}W–${((p['games'] as num?) ?? 0) - ((p['wins'] as num?) ?? 0)}L', style: VText.b(13))));
-          case 'progress':
-            final w = asMap(a['wallet']);
-            if (w.isNotEmpty) {
-              out.add(_block('Wallet', '', _wallet(w, big: true)));
+            if (p.isNotEmpty) {
+              out.add(_block('Premier', '${p['name'] ?? ''}${'${p['tag'] ?? ''}'.isEmpty ? '' : ' #${p['tag']}'}', TileGrid([
+                ProfileTile('Division', ProfileTile.number('${p['division'] ?? ''}'.isEmpty ? 'None' : '${p['division']}'), icon: Icons.shield_outlined, color: VColors.gold),
+                ProfileTile('Points', ProfileTile.number('${p['points'] ?? 0}'), icon: Icons.bolt, color: VColors.amber),
+                ProfileTile('Record', ProfileTile.number('${p['wins'] ?? 0} W  ${((p['games'] as num?) ?? 0) - ((p['wins'] as num?) ?? 0)} L'), icon: Icons.emoji_events_outlined, color: VColors.green),
+              ], phone: 3, tablet: 3, wide: 3), icon: Icons.emoji_events_outlined, color: VColors.gold));
             }
+          case 'progress':
             for (final p in asList(a['passes']).map(asMap)) {
               final lv = (p['level'] as num? ?? 0), max = (p['levels'] as num? ?? 0);
-              out.add(_block('${p['name'] ?? 'Battle pass'}', 'LEVEL $lv${max > 0 ? ' / $max' : ''}', LinearProgressIndicator(value: max == 0 ? 0 : (lv / max).clamp(0, 1).toDouble(), minHeight: 6, color: VColors.red, backgroundColor: VColors.panel2)));
+              out.add(_block('${p['name'] ?? 'Battle Pass'}', 'Level $lv${max > 0 ? ' of $max' : ''}', ProgressLine(max == 0 ? 0 : lv / max, height: 11), icon: Icons.military_tech_outlined, color: VColors.violet));
             }
             final ms = asList(a['missions']).map(asMap).toList();
             if (ms.isNotEmpty) {
-              out.add(_block('Missions', '${ms.where((m) => m['done'] == true).length}/${ms.length} DONE', Column(children: [
+              out.add(_block('Missions', '${ms.where((m) => m['done'] == true).length} of ${ms.length} done', ProfileRows([
                 for (final m in ms)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Row(children: [
-                        Expanded(child: Text('${m['title']}', style: VText.b(12, weight: FontWeight.w700))),
-                        Text(m['done'] == true ? '✓ DONE' : '${m['progress']}/${m['target']}', style: VText.m(9)),
-                      ]),
-                      const SizedBox(height: 3),
-                      LinearProgressIndicator(
-                          value: m['done'] == true ? 1 : ((m['target'] as num? ?? 0) == 0 ? 0 : ((m['progress'] as num? ?? 0) / (m['target'] as num)).clamp(0, 1).toDouble()),
-                          minHeight: 4,
-                          color: m['done'] == true ? VColors.green : VColors.red,
-                          backgroundColor: VColors.panel2),
+                  Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Expanded(child: Text('${m['title']}', style: VText.b(14, weight: FontWeight.w700))),
+                      const SizedBox(width: 8),
+                      Text(m['done'] == true ? 'Done' : '${m['progress']} of ${m['target']}', style: VText.b(13, weight: FontWeight.w700, color: m['done'] == true ? VColors.green : VColors.muted)),
                     ]),
-                  ),
-              ])));
+                    const SizedBox(height: 7),
+                    ProgressLine(m['done'] == true ? 1 : (m['target'] as num? ?? 0) == 0 ? 0 : (m['progress'] as num? ?? 0) / (m['target'] as num), color: m['done'] == true ? VColors.green : VColors.red),
+                  ]),
+              ]), icon: Icons.flag_outlined, color: VColors.amber));
             }
         }
-        if (subs.isEmpty) out.add(const Padding(padding: EdgeInsets.all(30), child: Center(child: Muted('Nothing shared on Home. Try another tab.'))));
+        if (subs.isEmpty) out.add(const ProfileEmpty(Icons.query_stats, 'No stats yet', 'Rank, matches and agents show here after this account was opened in VALOWISH. Its other tabs may have more.'));
       case 'bundles':
         final all = _bundles(s, a, owned);
-        final subs = [('some', 'Owned some'), ('complete', 'Complete'), ('bought', 'Bought')].where((x) => all.any((b) => _bundleIn(b, x.$1))).toList();
-        out.add(_subTabs(subs));
+        out.add(_subTabs([('some', 'Started', Icons.hourglass_bottom), ('complete', 'Complete', Icons.verified_outlined), ('bought', 'Bought', Icons.shopping_bag_outlined)].where((x) => all.any((b) => _bundleIn(b, x.$1))).toList()));
+        out.addAll([search('Search bundles'), const SizedBox(height: 14)]);
         final l = all.where((b) => _bundleIn(b, sub) && (q.isEmpty || b.$1.name.toLowerCase().contains(q.toLowerCase()))).toList();
-        out.add(TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search bundles', isDense: true)));
-        out.add(const SizedBox(height: 8));
-        out.add(_block('Bundles', '${l.length}', Column(children: [
-          for (final b in l)
-            InkWell(
-              onTap: () => openBundle(context, b.$1.id),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: b.$2 == b.$3 && b.$3 > 0 ? VColors.green : VColors.line)),
-                child: Row(children: [
-                  SizedBox(width: 130, height: 64, child: b.$1.icon.isEmpty ? const SizedBox() : webImage(b.$1.hero.isNotEmpty ? b.$1.hero : b.$1.icon, fit: BoxFit.cover)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(b.$1.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
-                      const SizedBox(height: 4),
-                      if (b.$3 > 0)
-                        LinearProgressIndicator(value: b.$2 / b.$3, minHeight: 4, color: b.$2 == b.$3 ? VColors.green : VColors.red, backgroundColor: VColors.panel),
-                      const SizedBox(height: 2),
-                      Text([if (b.$3 > 0) '${b.$2}/${b.$3} SKINS OWNED', if (b.$4) 'BOUGHT'].join(' · '), style: VText.m(8, color: b.$4 ? VColors.gold : VColors.muted)),
-                    ]),
+        out.add(_block('Bundles', '${l.length} bundle${l.length == 1 ? '' : 's'}', LayoutBuilder(builder: (context, c) {
+          final per = c.maxWidth >= 1000 ? 3 : c.maxWidth >= 640 ? 2 : 1;
+          final w = (c.maxWidth - (per - 1) * 9) / per - 0.01;
+          return Wrap(spacing: 9, runSpacing: 9, children: [
+            for (final b in l.take(_lines * 2))
+              SizedBox(
+                width: w,
+                child: Material(
+                  color: const Color(0xFF10161D),
+                  shape: cutShape(cut: 12, side: BorderSide(color: b.$2 == b.$3 && b.$3 > 0 ? VColors.green : VColors.lineHi)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => openBundle(context, b.$1.id),
+                    child: SizedBox(
+                      height: 104,
+                      child: Stack(fit: StackFit.expand, children: [
+                        if (b.$1.icon.isNotEmpty) webImage(b.$1.hero.isNotEmpty ? b.$1.hero : b.$1.icon, fit: BoxFit.cover),
+                        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xEB0A0F15)]))),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              Expanded(child: Text(b.$1.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(21, weight: FontWeight.w900, color: Colors.white))),
+                              Text([if (b.$3 > 0) '${b.$2} of ${b.$3} skins', if (b.$4) 'bought'].join(', '), style: VText.b(12.5, weight: FontWeight.w700, color: Colors.white70)),
+                            ]),
+                            if (b.$3 > 0) ...[const SizedBox(height: 7), ProgressLine(b.$2 / b.$3, height: 6, color: b.$2 == b.$3 ? VColors.green : VColors.red)],
+                          ]),
+                        ),
+                      ]),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                ]),
+                ),
               ),
-            ),
-        ])));
+          ]);
+        }), icon: Icons.inventory_2_outlined, color: _blue));
+        if (l.length > _lines * 2) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${l.length - _lines * 2}')));
       default:
         final k = _kinds.firstWhere((k) => k.$1 == tab);
         final all = owned.where((id) => k.$3.contains(kindOf(id)) && !s.catalog.item(id).isDefault).toList();
         out.add(_tools(s, all, editions: k.$1 == 'skins'));
         final l = _apply(s, all);
-        out.add(_block(k.$2, '${l.length}${l.length != all.length ? ' OF ${all.length}' : ''}', _grid(s, l, tall: k.$1 == 'cards', sub: k.$1 == 'skins' ? _price : null)));
+        out.add(_block(k.$2, l.length == all.length ? '${fmt(all.length)} owned' : '${fmt(l.length)} of ${fmt(all.length)}', KeyedSubtree(key: ValueKey('$q $sort $editions $weapons'), child: _grid(s, l, tall: k.$1 == 'cards', sub: k.$1 == 'skins' ? _price : null)), icon: k.$4));
     }
     return out;
   }
+
+  String _left(Map st) {
+    final left = DateTime.tryParse('${st['dailyEnds'] ?? ''}')?.difference(DateTime.now());
+    if (left != null && !left.isNegative) return 'New skins in ${left.inHours} h ${left.inMinutes % 60} min';
+    return '${st['day'] ?? ''}'.isEmpty ? 'The last store saved' : 'The last store saved, ${st['day']}';
+  }
+
+  /// An icon, a name, a number and how good it is.
+  Widget _statRow(String icon, String title, String sub, String value, double? part, {IconData blank = Icons.help_outline}) => Row(children: [
+        SizedBox(width: 44, height: 44, child: icon.isEmpty ? Icon(blank, color: VColors.muted) : webImage(icon)),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(19, weight: FontWeight.w900))),
+              const SizedBox(width: 8),
+              Text(value, style: VText.d(18, weight: FontWeight.w900, color: part == null ? VColors.muted : part >= 0.5 ? VColors.green : VColors.red)),
+            ]),
+            Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.muted)),
+            if (part != null) Padding(padding: const EdgeInsets.only(top: 6), child: ProgressLine(part, height: 5, color: part >= 0.5 ? VColors.green : VColors.red)),
+          ]),
+        ),
+      ]);
 
   /// The bundles they own skins from (from Riot's real contents), plus bundles they bought.
   /// (bundle, skins owned, skins in it, bought)
@@ -863,116 +754,139 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         _ => b.$2 > 0,
       };
 
-  Widget _wallet(Map w, {bool big = false}) {
-    Widget one(String icon, String value, String label, Color color) => Container(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: big ? 10 : 6),
-          decoration: BoxDecoration(color: const VColor(0xB30A0F15), border: Border.all(color: color.withValues(alpha: 0.4))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(width: big ? 26 : 18, height: big ? 26 : 18, child: webImage(icon)),
-            const SizedBox(width: 6),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(value, style: VText.d(big ? 20 : 15, weight: FontWeight.w900)),
-              Text(label, style: VText.m(7, color: color)),
-            ]),
-          ]),
-        );
-    return Wrap(spacing: 6, runSpacing: 6, children: [
-      if (w['vp'] != null) one(kVpIcon, fmt(w['vp'] ?? 0), 'VALORANT POINTS', VColors.red),
-      if (w['rad'] != null) one(kRadIcon, fmt(w['rad'] ?? 0), 'RADIANITE', const VColor(0xFF7FE0D0)),
-      if (w['kc'] != null) one(kKcIcon, fmt(w['kc'] ?? 0), 'KINGDOM CREDITS', VColors.gold),
-    ]);
-  }
+  static const _types = [
+    ('Sidearms', ['Classic', 'Shorty', 'Frenzy', 'Ghost', 'Bandit', 'Sheriff']),
+    ('SMGs and shotguns', ['Stinger', 'Spectre', 'Bucky', 'Judge']),
+    ('Rifles', ['Bulldog', 'Guardian', 'Phantom', 'Vandal']),
+    ('Snipers and machine guns', ['Marshal', 'Outlaw', 'Operator', 'Ares', 'Odin']),
+    ('Melee', ['Melee']),
+  ];
 
-  Widget _guns(AppScope s, List<Map> guns) {
-    if (guns.isEmpty) return const Muted('Empty.', size: 12);
-    return Column(children: [
-      for (final g in guns)
-        Builder(builder: (context) {
-          final it = s.catalog.item('${g['skin'] ?? ''}'.toLowerCase());
-          final ci = it.chromas.indexWhere((c) => c.id.toLowerCase() == '${g['chroma'] ?? ''}'.toLowerCase());
-          final art = ci > 0 && it.chromas[ci].render.isNotEmpty ? it.chromas[ci].render : it.icon;
-          final b = '${g['buddy'] ?? ''}'.isEmpty ? null : s.catalog.item('${g['buddy']}'.contains(':') ? '${g['buddy']}' : 'buddies:${g['buddy']}');
-          return Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: VColors.panel2, border: Border(bottom: BorderSide(color: itemColor(it), width: 3))),
-            child: Row(children: [
-              SizedBox(width: 120, height: 44, child: art.isEmpty ? const Icon(Icons.gps_fixed, color: VColors.muted) : webImage(art)),
-              const SizedBox(width: 10),
-              Expanded(
+  /// Weapons with their skin and buddy, by type.
+  Widget _guns(AppScope s, List<Map> guns, {bool grouped = true}) {
+    if (guns.isEmpty) return const ProfileEmpty(Icons.gps_fixed, 'Nothing equipped', 'This loadout is empty.');
+    String weapon(Map g) {
+      final it = s.catalog.item('${g['skin'] ?? ''}'.toLowerCase());
+      if (it.weapon.isNotEmpty) return it.weapon;
+      final w = '${g['weapon'] ?? ''}';
+      return s.catalog.weaponList.where((x) => x.id.toLowerCase() == w.toLowerCase()).firstOrNull?.name ?? (w.length > 20 ? 'Weapon' : w);
+    }
+
+    Widget one(Map g) {
+      final it = s.catalog.item('${g['skin'] ?? ''}'.toLowerCase());
+      final ci = it.chromas.indexWhere((c) => c.id.toLowerCase() == '${g['chroma'] ?? ''}'.toLowerCase());
+      final art = ci > 0 && it.chromas[ci].render.isNotEmpty ? it.chromas[ci].render : it.icon;
+      final b = '${g['buddy'] ?? ''}'.isEmpty ? null : s.catalog.item('${g['buddy']}'.contains(':') ? '${g['buddy']}' : 'buddies:${g['buddy']}');
+      final c = itemColor(it);
+      return Material(
+        color: Colors.transparent,
+        shape: cutShape(cut: 11, side: BorderSide(color: c.withValues(alpha: 0.6))),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.28), VColors.panel2])),
+          child: InkWell(
+            onTap: it.known ? () => openSkin(context, it.id) : null,
+            child: Stack(fit: StackFit.expand, children: [
+              Padding(
+                padding: const EdgeInsets.all(11),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(it.known && !it.isDefault ? it.name : 'Standard', style: VText.b(13, weight: FontWeight.w700)),
-                  Text('${it.weapon.isNotEmpty ? it.weapon : g['weapon'] ?? ''}${ci > 0 ? ' · variant ${ci + 1}' : ''}'.toUpperCase(), style: VText.m(8)),
+                  Expanded(child: Center(child: art.isEmpty ? const Icon(Icons.gps_fixed, color: VColors.muted) : webImage(art, fit: BoxFit.contain))),
+                  const SizedBox(height: 6),
+                  Text(it.known && !it.isDefault ? it.name : 'Standard ${weapon(g)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
+                  Text('${weapon(g)}${ci > 0 ? ', variant ${ci + 1}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700, color: VColors.muted)),
                 ]),
               ),
-              if (b != null && b.icon.isNotEmpty) SizedBox(width: 28, height: 28, child: webImage(b.icon)),
+              if (b != null && b.icon.isNotEmpty) Positioned(right: 7, top: 7, child: Tooltip(message: b.name, child: SizedBox(width: 34, height: 34, child: webImage(b.icon)))),
             ]),
-          );
-        }),
-    ]);
+          ),
+        ),
+      );
+    }
+
+    Widget grid(List<Map> l) => ItemGrid(l.length, (i) => one(l[i]));
+    if (!grouped) return grid(guns);
+    final left = [...guns], parts = <Widget>[];
+    for (final t in _types) {
+      final l = [for (final w in t.$2) ...left.where((g) => weapon(g).toLowerCase() == w.toLowerCase())];
+      if (l.isEmpty) continue;
+      left.removeWhere(l.contains);
+      parts.add(_block(t.$1, '${l.length} weapon${l.length == 1 ? '' : 's'}', grid(l), icon: t.$1 == 'Melee' ? Icons.colorize : Icons.gps_fixed, color: t.$1 == 'Rifles' ? VColors.red : t.$1 == 'Melee' ? VColors.gold : _blue));
+    }
+    if (left.isNotEmpty) parts.add(_block('Other', '', grid(left), icon: Icons.gps_fixed, color: _blue));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: parts);
   }
 
   Widget _calendar(AppScope s, List<Map> cal) {
-    if (cal.isEmpty) return const Muted('No days yet.', size: 12);
+    if (cal.isEmpty) return const ProfileEmpty(Icons.calendar_month, 'No days saved', 'Every day this account\'s store was seen shows here.');
     final byDay = {for (final d in cal) '${d['day']}'.substring(0, 10): d};
     final months = {for (final d in cal) '${d['day']}'.substring(0, 7)}.toList()..sort((a, b) => b.compareTo(a));
     final m = calMonth != null && months.contains(calMonth) ? calMonth! : months.first;
     final y = int.parse(m.substring(0, 4)), mo = int.parse(m.substring(5, 7));
     final first = DateTime.utc(y, mo, 1), days = DateTime.utc(y, mo + 1, 0).day, lead = (first.weekday + 6) % 7;
     final mi = months.indexOf(m);
-    final sel = calDay != null ? byDay[calDay] : null;
-    const names = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        IconButton(onPressed: mi + 1 < months.length ? () => setState(() => calMonth = months[mi + 1]) : null, icon: const Icon(Icons.chevron_left)),
-        Expanded(child: Center(child: Text('${names[mo - 1]} $y', style: VText.d(18, weight: FontWeight.w900)))),
-        IconButton(onPressed: mi > 0 ? () => setState(() => calMonth = months[mi - 1]) : null, icon: const Icon(Icons.chevron_right)),
-      ]),
-      GridView.count(
-        crossAxisCount: 7,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 3,
-        crossAxisSpacing: 3,
-        childAspectRatio: 0.8,
-        children: [
-          for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Center(child: Text(d, style: VText.m(9))),
-          for (var i = 0; i < lead; i++) const SizedBox(),
-          for (var day = 1; day <= days; day++)
-            Builder(builder: (context) {
-              final key = '$m-${day.toString().padLeft(2, '0')}';
-              final o = byDay[key];
-              return InkWell(
-                onTap: o == null ? null : () => setState(() => calDay = calDay == key ? null : key),
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(color: calDay == key ? VColors.red.withValues(alpha: 0.2) : VColors.panel2, border: Border.all(color: calDay == key ? VColors.red : VColors.line)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('$day', style: VText.m(8, color: o == null ? VColors.dim : VColors.text)),
-                    if (o != null)
-                      Expanded(
-                        child: GridView.count(
-                          crossAxisCount: 2,
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: EdgeInsets.zero,
-                          children: [for (final id in asList(o['daily']).take(4)) webImage(s.catalog.item('$id').icon)],
-                        ),
+    // The newest day of the month is open until you pick one.
+    final newest = (byDay.keys.where((k) => k.startsWith(m)).toList()..sort()).last;
+    final day = calDay != null && calDay!.startsWith(m) && byDay.containsKey(calDay) ? calDay! : newest;
+    final sel = byDay[day]!;
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return LayoutBuilder(builder: (context, box) {
+      final wide = box.maxWidth >= 700;
+      final grid = Panel(
+        padding: const EdgeInsets.all(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            IconButton(tooltip: 'Month before', onPressed: mi + 1 < months.length ? () => setState(() => calMonth = months[mi + 1]) : null, icon: const Icon(Icons.chevron_left)),
+            Expanded(child: Center(child: Text('${names[mo - 1]} $y', style: VText.d(21, weight: FontWeight.w900)))),
+            IconButton(tooltip: 'Month after', onPressed: mi > 0 ? () => setState(() => calMonth = months[mi - 1]) : null, icon: const Icon(Icons.chevron_right)),
+          ]),
+          GridView.count(
+            crossAxisCount: 7,
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 5,
+            crossAxisSpacing: 5,
+            childAspectRatio: wide ? 1.15 : 0.82,
+            children: [
+              for (final d in const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']) Center(child: Text(d, style: VText.b(12, weight: FontWeight.w700, color: VColors.muted))),
+              for (var i = 0; i < lead; i++) const SizedBox(),
+              for (var n = 1; n <= days; n++)
+                Builder(builder: (context) {
+                  final key = '$m-${n.toString().padLeft(2, '0')}';
+                  final o = byDay[key], on = day == key;
+                  return Material(
+                    color: o == null ? Colors.transparent : on ? VColors.red.withValues(alpha: 0.28) : VColors.panel2,
+                    shape: cutShape(cut: 6, side: BorderSide(color: on ? VColors.red : o == null ? VColors.line.withValues(alpha: 0.5) : VColors.lineHi)),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: o == null ? null : () => setState(() => calDay = key),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Expanded(child: Text('$n', style: VText.b(12, weight: FontWeight.w800, color: o == null ? VColors.dim : VColors.text))),
+                            if (o != null && asList(o['night']).isNotEmpty) const Icon(Icons.nightlight_round, size: 11, color: VColors.violet),
+                          ]),
+                          if (o != null)
+                            Expanded(
+                              child: GridView.count(crossAxisCount: 2, physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.zero, childAspectRatio: 1.35, children: [for (final id in asList(o['daily']).take(4)) webImage(s.catalog.item('$id').icon)]),
+                            ),
+                        ]),
                       ),
-                  ]),
-                ),
-              );
-            }),
-        ],
-      ),
-      const SizedBox(height: 10),
-      if (sel != null) ...[
-        Text(calDay!, style: VText.m(10)),
-        const SizedBox(height: 6),
-        _grid(s, asList(sel['daily']), big: true, sub: _price),
-        if (sel['night'] != null) ...[const SizedBox(height: 8), Text('NIGHT MARKET', style: VText.m(10)), const SizedBox(height: 6), _grid(s, asList(sel['night']))],
-      ] else
-        const Muted('Tap a day to see its store.', size: 11),
-    ]);
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ]),
+      );
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: grid)),
+        const SizedBox(height: 18),
+        _block('${int.parse(day.substring(8, 10))} ${names[int.parse(day.substring(5, 7)) - 1]}', 'That day\'s store', _grid(s, asList(sel['daily']), big: true, sub: _price), icon: Icons.storefront_outlined),
+        if (asList(sel['night']).isNotEmpty) _block('Night Market', 'That day', _grid(s, asList(sel['night'])), icon: Icons.nightlight_round, color: VColors.violet),
+      ]);
+    });
   }
 
   Color? _hex(String h) {
@@ -981,6 +895,11 @@ class _SharedProfileViewState extends State<SharedProfileView> {
   }
 }
 
-extension on String {
-  String ifEmpty(String other) => isEmpty ? other : this;
+/// An account's Riot page on its matches. Without a Riot account of your own (or
+/// on the website without your phone), Riot can't be asked: [saved] shows the
+/// ones on the profile.
+void openLatestMatches(BuildContext context, String puuid, String riotId, {required VoidCallback saved}) {
+  if (AppScope.of(context).riot.active == null) return saved();
+  final i = riotId.lastIndexOf('#');
+  openPlayerProfile(context, puuid: puuid, name: i < 0 ? riotId : riotId.substring(0, i), tag: i < 0 ? '' : riotId.substring(i + 1));
 }
