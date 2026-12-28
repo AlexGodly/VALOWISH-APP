@@ -714,7 +714,7 @@ class _Dock extends StatelessWidget {
           );
           if (!core) return bar;
           // 38.0: VALOWISH in the middle stands out above the bar.
-          final wide = (per * 1.6).clamp(56.0, 84.0), size = wide.clamp(56.0, 72.0), rest = (box.maxWidth - 8 - wide) / (n - 1);
+          final wide = (per * 2.05).clamp(64.0, 96.0), size = wide - 6, rest = (box.maxWidth - 8 - wide) / (n - 1);
           final names = StorePrefs.instance.on('tabs.labels');
           return SizedBox(
             height: 78,
@@ -723,7 +723,7 @@ class _Dock extends StatelessWidget {
               const Positioned(left: 14, right: 14, bottom: 63, child: DockLight()),
               Positioned(
                 left: 4 + at * rest + (wide - size) / 2,
-                top: names ? -4 : 0,
+                top: names ? -2 : (78 - size * kMarkHeight) / 2 - 3,
                 child: SfxTag('none', child: Semantics(
                   button: true,
                   selected: index == kValowishPage,
@@ -732,7 +732,7 @@ class _Dock extends StatelessWidget {
                     message: 'VALOWISH',
                     child: ValowishCore(
                       active: index == kValowishPage,
-                      size: names ? size - 6 : size,
+                      size: size,
                       mark: const _News(),
                       onTap: () {
                         UiSfx.instance.play('dock');
@@ -754,7 +754,7 @@ class _Dock extends StatelessWidget {
   Widget _tabs(BuildContext context, double width, int gap) {
     final n = tabs.length;
     if (width / n >= 32) {
-      final wide = gap < 0 ? 0.0 : (width / n * 1.6).clamp(56.0, 84.0);
+      final wide = gap < 0 ? 0.0 : (width / n * 2.05).clamp(64.0, 96.0);
       final per = gap < 0 ? (width - 8) / n : (width - 8 - wide) / (n - 1);
       return Row(children: [
         for (var i = 0; i < n; i++)
@@ -921,7 +921,7 @@ class _Rail extends StatelessWidget {
                                 message: 'VALOWISH',
                                 child: ValowishCore(
                                   active: index == kValowishPage,
-                                  size: 68,
+                                  size: 62,
                                   mark: const _News(),
                                   onTap: () {
                                     UiSfx.instance.play('dock');

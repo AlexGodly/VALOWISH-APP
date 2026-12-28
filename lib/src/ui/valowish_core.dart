@@ -1,6 +1,6 @@
-// VALOWISH 38.0: the VALOWISH tab when it sits in the middle of the dock: a big
-// emblem that stands out above the bar, with a ring of light around it. The light
-// only runs now and then (and when you tap it), never all the time, so it costs
+// VALOWISH 38.0: the VALOWISH tab when it sits in the middle of the dock: the W
+// itself, big, standing out above the bar, white while it is open. The light that
+// crosses it only runs now and then (and when you tap it), never all the time, so it costs
 // next to nothing; the lightest performance mode keeps it still.
 import 'dart:async';
 import 'dart:math' as math;
@@ -10,9 +10,11 @@ import 'package:flutter/material.dart';
 import '../data/perf.dart';
 
 class ValowishCore extends StatefulWidget {
-  const ValowishCore({super.key, required this.active, required this.onTap, required this.onHold, this.size = 66, this.mark});
+  const ValowishCore({super.key, required this.active, required this.onTap, required this.onHold, this.size = 84, this.mark});
   final bool active;
   final VoidCallback onTap, onHold;
+
+  /// How wide the W is; it is three quarters as high.
   final double size;
 
   /// What's new, on its corner.
@@ -25,6 +27,7 @@ class _ValowishCoreState extends State<ValowishCore> with TickerProviderStateMix
   late final AnimationController light = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700));
   late final AnimationController pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 620));
   Timer? _again;
+  bool over = false;
 
   @override
   void initState() {
@@ -61,159 +64,178 @@ class _ValowishCoreState extends State<ValowishCore> with TickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final z = widget.size;
+    final w = widget.size, h = w * kMarkHeight;
     return RepaintBoundary(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          _burst();
-          widget.onTap();
-        },
-        onLongPress: widget.onHold,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([light, pop]),
-          builder: (context, child) {
-            // Down, up past its size, and back.
-            final p = pop.isAnimating ? pop.value : 1.0;
-            final scale = 1 + math.sin(p * math.pi * 3) * 0.16 * (1 - p) * -1;
-            return Transform.scale(
-              scale: scale,
-              child: CustomPaint(
-                painter: _CorePainter(light: light.isAnimating ? light.value : -1, burst: pop.isAnimating ? pop.value : -1, active: widget.active),
-                child: SizedBox(width: z, height: z, child: child),
-              ),
-            );
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => over = true),
+        onExit: (_) => setState(() => over = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            _burst();
+            widget.onTap();
           },
-          child: Stack(clipBehavior: Clip.none, children: [
-            Center(child: Image.asset('assets/branding/valowish-mark-256.png', width: z * 0.5, height: z * 0.5, color: Colors.white, colorBlendMode: BlendMode.srcIn, filterQuality: FilterQuality.medium)),
-            if (widget.mark != null) Positioned(right: z * 0.06, top: z * 0.06, child: widget.mark!),
-          ]),
+          onLongPress: widget.onHold,
+          child: AnimatedScale(
+            scale: over ? 1.06 : 1,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: widget.active ? 1 : 0),
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOut,
+              builder: (context, on, _) => AnimatedBuilder(
+                animation: Listenable.merge([light, pop]),
+                builder: (context, child) {
+                  // Down a little, past its size, and back.
+                  final p = pop.isAnimating ? pop.value : 1.0;
+                  return Transform.scale(
+                    scale: 1 - math.sin(p * math.pi * 2) * 0.1 * (1 - p),
+                    child: CustomPaint(
+                      painter: _CorePainter(light: light.isAnimating ? light.value : -1, burst: pop.isAnimating ? pop.value : -1, on: on, over: over),
+                      child: SizedBox(width: w, height: h, child: child),
+                    ),
+                  );
+                },
+                child: widget.mark == null ? null : Stack(clipBehavior: Clip.none, children: [Positioned(right: -3, top: -5, child: widget.mark!)]),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// The emblem's body: a cut diamond with a lit rim.
-class _CorePainter extends CustomPainter {
-  _CorePainter({required this.light, required this.burst, required this.active});
+/// The height of the W for a width of 1.
+const kMarkHeight = 332 / 440;
 
-  /// 0 to 1 while the light goes round, 0 to 1 while it pops; -1 at rest.
-  final double light, burst;
-  final bool active;
-
-  static Path _shape(Rect r) {
-    final c = r.width * 0.29;
-    return Path()
-      ..moveTo(r.left + c, r.top)
-      ..lineTo(r.right - c, r.top)
-      ..lineTo(r.right, r.top + c)
-      ..lineTo(r.right, r.bottom - c)
-      ..lineTo(r.right - c, r.bottom)
-      ..lineTo(r.left + c, r.bottom)
-      ..lineTo(r.left, r.bottom - c)
-      ..lineTo(r.left, r.top + c)
-      ..close();
+/// The W, from the same corners as the logo, so it is sharp at every size.
+Path markPath(Size z) {
+  const blades = [
+    [36, 92, 128, 92, 204, 372, 160, 424],
+    [176, 168, 232, 168, 266, 316, 236, 396],
+    [280, 168, 336, 168, 276, 396, 246, 316],
+    [384, 92, 476, 92, 352, 424, 308, 372],
+  ];
+  final k = z.width / 440;
+  final path = Path();
+  for (final b in blades) {
+    path.addPolygon([for (var i = 0; i < b.length; i += 2) Offset((b[i] - 36) * k, (b[i + 1] - 92) * k)], true);
   }
+  return path;
+}
+
+class _CorePainter extends CustomPainter {
+  _CorePainter({required this.light, required this.burst, required this.on, required this.over});
+
+  /// 0 to 1 while the light crosses it, 0 to 1 while it pops; -1 at rest.
+  final double light, burst;
+
+  /// 1 while its page is open: from red to white.
+  final double on;
+  final bool over;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final all = Offset.zero & size, mid = all.center;
-    final outer = _shape(all.deflate(2)), inner = _shape(all.deflate(6.5));
-    const red = Color(0xFFFF4655), gold = Color(0xFFFFD79A), deep = Color(0xFF7A0F1D);
-    // The glow behind it.
+    final all = Offset.zero & size, w = markPath(size);
+    const red = Color(0xFFFF4655);
+    // The glow behind it: a wide soft one and a tight one.
     if (!liteEffects) {
-      canvas.drawPath(
-        outer,
-        Paint()
-          ..color = red.withValues(alpha: active ? 0.75 : 0.45)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, active ? 13 : 9),
-      );
+      canvas
+        ..drawPath(
+          w,
+          Paint()
+            ..color = red.withValues(alpha: 0.38 + 0.3 * on + (over ? 0.14 : 0))
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.15),
+        )
+        ..drawPath(
+          w,
+          Paint()
+            ..color = red.withValues(alpha: 0.3 + 0.35 * on)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.05),
+        );
     }
-    // Sparks that fly off when it is tapped.
+    // One wave of its own shape when it is tapped.
     if (burst >= 0) {
-      final t = Curves.easeOut.transform(burst);
-      final spark = Paint()..strokeCap = StrokeCap.round;
-      for (var i = 0; i < 12; i++) {
-        final a = i * math.pi / 6 + 0.26, dir = Offset(math.cos(a), math.sin(a));
-        final from = size.width * (0.42 + t * 0.32), long = size.width * 0.13 * (1 - t);
-        spark
-          ..color = (i.isEven ? red : gold).withValues(alpha: 1 - t)
-          ..strokeWidth = 2.6 * (1 - t) + 0.4;
-        canvas.drawLine(mid + dir * from, mid + dir * (from + long), spark);
-      }
-      canvas.drawPath(
-        _shape(all.inflate(size.width * 0.2 * t)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4 * (1 - t)
-          ..color = red.withValues(alpha: 0.8 * (1 - t)),
-      );
+      final t = Curves.easeOutCubic.transform(burst), k = 1 + t * 0.55;
+      canvas
+        ..save()
+        ..translate(all.center.dx, all.center.dy)
+        ..scale(k)
+        ..translate(-all.center.dx, -all.center.dy)
+        ..drawPath(
+          w,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6 / k
+            ..color = red.withValues(alpha: 0.7 * (1 - t)),
+        )
+        ..restore();
     }
-    // The rim.
-    canvas.drawPath(outer, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [gold, red, deep, red]).createShader(all));
-    // A light that runs around it.
-    if (light >= 0) {
-      final fade = math.sin(light * math.pi);
-      canvas.drawPath(
-        outer,
-        Paint()
-          ..shader = SweepGradient(
-            colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: fade), Colors.white.withValues(alpha: 0)],
-            stops: const [0, 0.68, 0.94, 1],
-            transform: GradientRotation(Curves.easeInOut.transform(light) * math.pi * 4 - math.pi / 2),
-          ).createShader(all),
-      );
-    }
-    // The dark cut between the rim and the heart.
-    canvas.drawPath(_shape(all.deflate(4.5)), Paint()..color = const Color(0xFF0B0F15));
+    // A dark edge that lifts it off the bar.
     canvas.drawPath(
-      inner,
-      Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: active ? const [Color(0xFFFF6B76), red, Color(0xFFB5162A)] : const [Color(0xFFE23847), Color(0xFFA21426), deep]).createShader(all),
+      w,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width * 0.06
+        ..strokeJoin = StrokeJoin.miter
+        ..color = const Color(0xFF080B11),
     );
-    // Glass on its upper half, and a glint that crosses it with the light.
+    Color mix(int a, int b) => Color.lerp(Color(a), Color(b), on)!;
+    canvas.drawPath(
+      w,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [mix(0xFFFF7C86, 0xFFFFFFFF), mix(0xFFFF4655, 0xFFFFF1F2), mix(0xFFC0142A, 0xFFFFB3BA)],
+          stops: const [0, 0.5, 1],
+        ).createShader(all),
+    );
     canvas
       ..save()
-      ..clipPath(inner)
-      ..drawPath(
-        Path()
-          ..moveTo(all.left, all.top)
-          ..lineTo(all.right, all.top)
-          ..lineTo(all.right, all.height * 0.34)
-          ..lineTo(all.left, all.height * 0.58)
-          ..close(),
-        Paint()..color = Colors.white.withValues(alpha: 0.13),
-      );
+      ..clipPath(w);
+    // A fine line of light along its top edges.
+    canvas.drawPath(
+      w,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white.withValues(alpha: 0.75), Colors.white.withValues(alpha: 0)], stops: const [0, 0.55]).createShader(all),
+    );
     if (light >= 0) {
-      final x = (light * 2.2 - 0.6) * size.width;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x, 0)
-          ..lineTo(x + size.width * 0.2, 0)
-          ..lineTo(x - size.width * 0.1, size.height)
-          ..lineTo(x - size.width * 0.3, size.height)
-          ..close(),
-        Paint()..color = Colors.white.withValues(alpha: 0.28),
+      final x = (Curves.easeInOut.transform(light) * 1.9 - 0.45) * size.width, band = size.width * 0.34;
+      canvas.drawRect(
+        all,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: on > 0.5 ? const [Color(0x00FF4655), Color(0x99FF4655), Color(0x00FF4655)] : const [Color(0x00FFFFFF), Color(0xB3FFFFFF), Color(0x00FFFFFF)],
+            transform: const GradientRotation(0.35),
+          ).createShader(Rect.fromLTWH(x - band / 2, 0, band, size.height)),
       );
     }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_CorePainter old) => old.light != light || old.burst != burst || old.active != active;
+  bool shouldRepaint(_CorePainter old) => old.light != light || old.burst != burst || old.on != on || old.over != over;
 }
 
 /// Whether tab [i] of [n] is the middle one (either of the two with an even number).
 bool isMiddleTab(int i, int n) => n >= 5 && (i - (n - 1) / 2).abs() <= 0.5;
 
-/// The line of light that leaves the emblem along the top of the dock.
+/// The line of light on both sides of the W, along the top of the dock.
 class DockLight extends StatelessWidget {
   const DockLight({super.key});
   @override
   Widget build(BuildContext context) => const IgnorePointer(
         child: SizedBox(
           height: 1.6,
-          child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00FF4655), Color(0xCCFF4655), Color(0xFFFFD79A), Color(0xCCFF4655), Color(0x00FF4655)], stops: [0.06, 0.38, 0.5, 0.62, 0.94]))),
+          child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00FF4655), Color(0xCCFF4655), Color(0x00FF4655), Color(0x00FF4655), Color(0xCCFF4655), Color(0x00FF4655)], stops: [0.05, 0.36, 0.41, 0.59, 0.64, 0.95]))),
         ),
       );
 }
