@@ -364,6 +364,13 @@ class AdminScreen extends StatefulWidget {
 
 class _AdminScreenState extends State<AdminScreen> {
   String tab = 'home', only = '';
+  final _here = GlobalKey();
+
+  /// Phones: the open section's tab scrolls into view.
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _here.currentContext;
+        if (c != null) Scrollable.ensureVisible(c, alignment: 0.5, duration: const Duration(milliseconds: 250));
+      });
 
   static const _tabs = [
     ('home', 'Overview', Icons.dashboard_outlined, 'Everything at a glance'),
@@ -389,10 +396,13 @@ class _AdminScreenState extends State<AdminScreen> {
       'users' => UsersAdminTab(key: ValueKey('users $only'), only: only),
       'shop' => const LimitedDropAdmin(),
       'app' => const _AppSettingsTab(),
-      _ => _OverviewTab(go: (t, [o = '']) => setState(() {
+      _ => _OverviewTab(go: (t, [o = '']) {
+          setState(() {
             tab = t;
             only = o;
-          })),
+          });
+          _show();
+        }),
     };
     final header = Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
@@ -420,16 +430,20 @@ class _AdminScreenState extends State<AdminScreen> {
     Widget navItem((String, String, IconData, String) t, {bool rail = false}) {
       final on = tab == t.$1;
       return Padding(
+        key: on ? _here : null,
         padding: rail ? const EdgeInsets.only(bottom: 6) : const EdgeInsets.only(right: 6),
         child: Material(
           color: on ? VColors.red.withValues(alpha: 0.18) : (rail ? Colors.transparent : VColors.panel),
           shape: cutShape(cut: 8, side: BorderSide(color: on ? VColors.red : (rail ? Colors.transparent : VColors.line))),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => setState(() {
-              tab = t.$1;
-              only = '';
-            }),
+            onTap: () {
+              setState(() {
+                tab = t.$1;
+                only = '';
+              });
+              _show();
+            },
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: rail ? 12 : 9),
               child: Row(mainAxisSize: rail ? MainAxisSize.max : MainAxisSize.min, children: [
@@ -450,7 +464,7 @@ class _AdminScreenState extends State<AdminScreen> {
         if (!wide)
           SizedBox(
             height: 54,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 9, 12, 7), children: [for (final t in _tabs) navItem(t)]),
+            child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 9, 12, 7), child: Row(children: [for (final t in _tabs) navItem(t)])),
           ),
         Expanded(
           child: wide
@@ -747,8 +761,8 @@ class _RedeemersState extends State<_Redeemers> {
 String rewardText(Map r) => [
       if ((r['coins'] as num? ?? 0) > 0) '${fmt((r['coins'] as num).toInt())} WishCoins',
       if ((r['xp'] as num? ?? 0) > 0) '${fmt((r['xp'] as num).toInt())} XP',
-      if ((r['luck'] as num? ?? 0) > 0) '${r['luck']} Luck tokens',
-      if ((r['pirate'] as num? ?? 0) > 0) '${r['pirate']} Pirate tokens',
+      if ((r['luck'] as num? ?? 0) > 0) '${r['luck']} ${tokenName('luck', (r['luck'] as num).toInt())}',
+      if ((r['pirate'] as num? ?? 0) > 0) '${r['pirate']} ${tokenName('pirate', (r['pirate'] as num).toInt())}',
       for (final k in const ['rare', 'free', 'keys', 'tickets'])
         if ((r[k] as num? ?? 0) > 0) '${r[k]} ${tokenName(k, (r[k] as num).toInt())}',
       if (asList(r['cards']).isNotEmpty) '${asList(r['cards']).length} cards',
