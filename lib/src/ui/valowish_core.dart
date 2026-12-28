@@ -8,7 +8,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/perf.dart';
-import 'theme.dart';
 
 class ValowishCore extends StatefulWidget {
   const ValowishCore({super.key, required this.active, required this.onTap, required this.onHold, this.size = 66, this.mark});

@@ -1,3 +1,5 @@
+import 'dart:math' show Random;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +14,7 @@ import 'package:valowish/src/platform/updater.dart';
 import 'package:valowish/src/riot/riot_accounts.dart';
 import 'package:valowish/src/ui/edit_profile.dart';
 import 'package:valowish/src/ui/profile_screen.dart' show purchaseName;
+import 'package:valowish/src/ui/splash_lines.dart';
 import 'package:valowish/src/ui/valowish_core.dart' show isMiddleTab;
 import 'package:valowish/src/ui/widgets.dart';
 
@@ -57,6 +60,17 @@ void main() {
     TabLayout.save('main', [for (final x in TabLayout.of('main').reversed) x]);
     expect(on('main').first, 'collection');
     TabLayout.equip(TabLayout.standard);
+  });
+
+  test('every start has its own lines, several of them', () {
+    expect(kSplashLines.toSet().length, kSplashLines.length);
+    expect(kSplashLines.every((x) => x.length <= 38), isTrue);
+    for (final ms in [1200, 4000, 15000]) {
+      final f = SplashFeed(ms, Random(ms));
+      expect(f.index(0), 0);
+      expect(f.index(ms), greaterThanOrEqualTo(2));
+    }
+    expect(SplashFeed(4000, Random(1)).lines.first, isNot(SplashFeed(4000, Random(2)).lines.first));
   });
 
   test('older lists are only asked about when you start without a Riot account', () {

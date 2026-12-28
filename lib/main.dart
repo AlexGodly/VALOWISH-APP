@@ -54,6 +54,7 @@ import 'src/riot/riot_web_auth.dart';
 import 'src/ui/backup_screen.dart' show autoBackup;
 import 'src/ui/home_shell.dart';
 import 'src/ui/settings_screen.dart' show SettingsSection;
+import 'src/ui/splash_lines.dart';
 import 'src/ui/theme.dart';
 import 'src/ui/widgets.dart';
 import 'src/ui/wordmark.dart';
@@ -335,7 +336,7 @@ Future<void> main() async {
 
 /// The loading screen, VALORANT style: the mark cuts in, the wordmark is
 /// scanned in letter by letter, "ALEX GODLY" opens up, and an angular progress
-/// bar fills with a bright head while what's loading shows underneath.
+/// bar fills with a bright head while random lines from a match go by.
 /// Instant mode: no loading screen, just the app's background until it opens.
 class _Blank extends StatelessWidget {
   const _Blank();
@@ -378,6 +379,9 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
   Duration _last = Duration.zero;
   final Stopwatch _clock = Stopwatch()..start();
 
+  /// 38.0: random lines from a match instead of what is being loaded.
+  late final SplashFeed feed = SplashFeed(_bootMs);
+
   @override
   void initState() {
     super.initState();
@@ -419,8 +423,8 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
           final word = Curves.easeOutCubic.transform(_seg(t, 0.3, 0.8));
           final name = Curves.easeOut.transform(_seg(t, 0.65, 1));
           final bar = _seg(t, 0.55, 0.85);
-          final v = _boot.value;
           final done = shown >= 1;
+          final at = feed.index(_clock.elapsedMilliseconds), line = done ? feed.done : feed.lines[at];
           final pct = done ? 100 : math.min(99, (shown * 100).floor());
           return Stack(fit: StackFit.expand, children: [
             CustomPaint(painter: _SplashBg(loop.value, t)),
@@ -467,7 +471,7 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
                             child: AnimatedSwitcher(
                               duration: const Duration(milliseconds: 250),
                               transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a), child: c)),
-                              child: Text(v.$2.toUpperCase(), key: ValueKey(v.$2), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: done ? VColors.green : VColors.text)),
+                              child: Text(line.toUpperCase(), key: ValueKey(line), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: done ? VColors.green : VColors.text)),
                             ),
                           ),
                           Text('${pct.toString().padLeft(3, '0')}%', style: VText.d(24, color: done ? VColors.green : VColors.red, weight: FontWeight.w900)),
@@ -475,32 +479,25 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
                         const SizedBox(height: 8),
                         SizedBox(height: 26, child: CustomPaint(painter: _Bar(shown, loop.value, done: done, marks: [for (final st in _kStages.take(_kStages.length - 1)) st.$2]))),
                         const SizedBox(height: 14),
-                        // Every stage: done, working on it, or waiting.
-                        for (final (i, st) in _kStages.indexed)
-                          Builder(builder: (context) {
-                            final start = i == 0 ? 0.0 : _kStages[i - 1].$2;
-                            // Stages follow the bar, so they turn green as it passes them.
-                            final finished = st.$2 >= 1 ? done : shown >= st.$2 - 1e-6;
-                            final running = !finished && shown >= start - 1e-6;
-                            final color = finished ? VColors.green : running ? VColors.text : VColors.dim;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: Row(children: [
-                                SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: finished
-                                      ? const Icon(Icons.check, size: 13, color: VColors.green)
-                                      : running
-                                          ? const CircularProgressIndicator(strokeWidth: 1.6, color: VColors.red)
-                                          : const Icon(Icons.circle_outlined, size: 9, color: VColors.dim),
+                        // What happened just before, fading out.
+                        SizedBox(
+                          height: 58,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            for (final (i, x) in [for (var k = done ? at : at - 1; k >= 0 && k > (done ? at : at - 1) - 3; k--) feed.lines[k]].indexed)
+                              Padding(
+                                key: ValueKey(x),
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Opacity(
+                                  opacity: const [0.8, 0.45, 0.2][i],
+                                  child: Row(children: [
+                                    const Icon(Icons.check, size: 13, color: VColors.green),
+                                    const SizedBox(width: 9),
+                                    Expanded(child: Text(x, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, weight: FontWeight.w600, color: VColors.muted))),
+                                  ]),
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(child: Text(st.$1, style: VText.m(9, color: color, spacing: 2))),
-                                if (running) Text('${((shown - start) / (st.$2 - start) * 100).clamp(0, 99).floor()}%', style: VText.m(9, color: VColors.muted)),
-                              ]),
-                            );
-                          }),
+                              ),
+                          ]),
+                        ),
                       ]),
                     ),
                   ),

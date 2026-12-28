@@ -21,6 +21,10 @@ Future<AppData> _pump(WidgetTester tester) async {
     data.toggle('priority', id);
   }
   expect(data.priority, ['a', 'b', 'c']);
+  // Wide enough for every tab of Collection.
+  tester.view.physicalSize = const Size(1600, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(AppScope(
     data: data,
     catalog: Catalog(),

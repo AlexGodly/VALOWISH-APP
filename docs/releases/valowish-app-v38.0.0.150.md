@@ -37,6 +37,9 @@
 - My Gear is the first tab in Collection.
 - If you arranged your own tabs, they stay the way they are. The VALOWISH preset in the tab editor gives you the new order.
 
+## Loading screen
+- Random lines from a match go by while VALOWISH starts, a few each time and different at every start, instead of what is being loaded.
+
 ## Also
 - The question about your older lists only comes up when you made lists first and add your first Riot account later. Lists nobody uses are in Edit profile, Privacy.
 - Your card collection is always in Collectors. To keep it out, hide your Cards tab.
