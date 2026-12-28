@@ -500,10 +500,28 @@ String _monthName(DateTime d) {
 }
 
 bool _passesAsked = false;
-void _loadPasses(AppScope s) {
+void loadPasses(AppScope s) {
   if (_passesAsked) return;
   _passesAsked = true;
   s.content.ensurePasses().then((_) => PassBook.instance.set(s.content.contracts, s.catalog, agents: s.content.agentNames));
+}
+
+/// One of a battle pass's own skins, to show it by (its last one is usually the
+/// headline). Empty until the passes are loaded.
+String passArtOf(AppScope s, String itemId) {
+  final uuid = itemId.split(':').elementAtOrNull(1) ?? '';
+  final pass = PassBook.instance.passes.where((p) => p.uuid == uuid).firstOrNull;
+  if (pass == null) return '';
+  return [for (final i in PassBook.instance.itemsOf(pass)) s.catalog.item(i)].where((x) => x.kind == 'skins' && x.icon.isNotEmpty).map((x) => x.icon).lastOrNull ?? '';
+}
+
+/// A purchase's real name: what the item is called now, never the placeholder
+/// that was saved while the catalog was still loading.
+String purchaseName(AppScope s, Map r) {
+  final id = '${r['itemId'] ?? ''}', raw = '${r['name'] ?? ''}', it = s.catalog.item(id);
+  if (id.startsWith('battlepass:')) return raw.isEmpty ? 'Battle Pass' : raw;
+  if (it.known) return it.name;
+  return raw.isEmpty || raw.startsWith('Saved cosmetic') ? kKindNames[it.kind] ?? 'Item' : raw;
 }
 
 class _PurchaseRow extends StatelessWidget {
@@ -521,18 +539,9 @@ class _PurchaseRow extends StatelessWidget {
     final bp = '${r['itemId']}'.startsWith('battlepass:');
     // Accessories need their kind loaded to show their real name and picture.
     if (!it.known && it.kind.isNotEmpty) s.catalog.ensure(it.kind);
-    if (bp && !PassBook.instance.loaded) _loadPasses(s);
+    if (bp && !PassBook.instance.loaded) loadPasses(s);
     // A battle pass shows one of its skins (8.0), not just a badge.
-    String passArt = '';
-    if (bp) {
-      final uuid = '${r['itemId']}'.split(':').elementAtOrNull(1) ?? '';
-      final pass = PassBook.instance.passes.where((p) => p.uuid == uuid).firstOrNull;
-      if (pass != null) {
-        final items = [for (final i in PassBook.instance.itemsOf(pass)) s.catalog.item(i)];
-        // The last skin is usually the pass's headline (final tier) skin.
-        passArt = items.where((x) => x.kind == 'skins' && x.icon.isNotEmpty).map((x) => x.icon).lastOrNull ?? '';
-      }
-    }
+    final passArt = bp ? passArtOf(s, '${r['itemId']}') : '';
     final art = InkWell(
       onTap: bp ? null : () => showSkin(context, '${r['itemId']}'),
       child: bp

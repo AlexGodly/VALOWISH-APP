@@ -16,7 +16,7 @@ import '../data/big_store.dart';
 import '../data/multiplayer.dart' show Mp;
 import '../data/notices.dart';
 import '../data/people.dart';
-import '../data/share_profile.dart' show oneLook, shareAll;
+import '../data/share_profile.dart' show acceptProfile, oneLook, shareAll;
 import '../data/vw_friends.dart';
 import 'multiplayer_screen.dart' show PartyPill;
 import 'notices_screen.dart' show openNotices, showNoticeBanner;
@@ -48,7 +48,7 @@ import 'profile_screen.dart' show AccountScreen;
 import 'profiles.dart';
 import 'settings_screen.dart';
 import 'riot_screen.dart';
-import 'share_profile_screen.dart' show askProfileQuestions, oldListsLater;
+import 'share_profile_screen.dart' show askOldLists, oldListsLater;
 import 'valowish_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
@@ -162,7 +162,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Listenable? _cloud, _me;
   Timer? _ask;
 
-  /// 36.0: your one name, picture and background, and the questions about them.
+  /// 36.0: your one name, picture and background.
   void _syncMe() {
     if (!mounted) return;
     final s = AppScope.of(context), d = s.data;
@@ -175,14 +175,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (d.name.isEmpty && nameProblem(s.cloud.displayName) == null) d.setName(s.cloud.displayName);
         d.save();
       }
+      // 38.0: profiles show everything from the start. What was hidden or turned
+      // off before stays that way.
+      if (!shareAll(d)) acceptProfile(d);
     }
+    d.noteOwnLists();
     People.instance.me(s.cloud.username, d.name);
-    if ((_ask?.isActive ?? false) || !(synced && !shareAll(d) || (synced || s.cloud.user == null) && d.oldListsWaiting && !oldListsLater)) return;
+    if ((_ask?.isActive ?? false) || !((synced || s.cloud.user == null) && d.askOldLists && !oldListsLater)) return;
     _ask = Timer(const Duration(seconds: 3), () async {
       if (!mounted) return;
       // Not on top of another page, a sheet or the welcome.
       if (ModalRoute.of(context)?.isCurrent ?? true) {
-        await askProfileQuestions(context);
+        await askOldLists(context);
       } else {
         _ask = Timer(const Duration(seconds: 6), _syncMe);
       }

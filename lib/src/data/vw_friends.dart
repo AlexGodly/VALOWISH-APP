@@ -12,7 +12,7 @@ class VwFriends extends ChangeNotifier {
   VwFriends._();
   static final VwFriends instance = VwFriends._();
 
-  List<Map> friends = const [], incoming = const [], sent = const [];
+  List<Map> friends = const [], incoming = const [], sent = const [], blocked = const [];
   bool loading = false, loaded = false;
   String? error;
   DateTime? _at;
@@ -30,11 +30,12 @@ class VwFriends extends ChangeNotifier {
   bool isFriend(String u) => friends.any((m) => _u(m) == u);
   bool isIncoming(String u) => incoming.any((m) => _u(m) == u);
   bool isSent(String u) => sent.any((m) => _u(m) == u);
+  bool isBlocked(String u) => blocked.any((m) => _u(m) == u);
 
   /// Loads the three lists (at most every 20 s unless forced).
   Future<void> load({bool force = false, AppData? migrateFrom}) async {
     if (!signedIn) {
-      friends = incoming = sent = const [];
+      friends = incoming = sent = blocked = const [];
       loaded = true;
       notifyListeners();
       return;
@@ -48,8 +49,9 @@ class VwFriends extends ChangeNotifier {
       friends = [for (final x in asList(r['friends'])) if (x is Map) x];
       incoming = [for (final x in asList(r['incoming'])) if (x is Map) x];
       sent = [for (final x in asList(r['sent'])) if (x is Map) x];
+      blocked = [for (final x in asList(r['blocked'])) if (x is Map) x];
       error = null;
-      for (final x in [...friends, ...incoming, ...sent]) {
+      for (final x in [...friends, ...incoming, ...sent, ...blocked]) {
         People.instance.learn('${x['username']}', name: '${x['name'] ?? ''}', pfp: '${x['pfp'] ?? ''}');
       }
       _at = DateTime.now();
@@ -76,7 +78,7 @@ class VwFriends extends ChangeNotifier {
     d.save();
   }
 
-  /// 'sent', 'accepted', 'missing', 'self', 'limit' or 'login'.
+  /// 'sent', 'accepted', 'missing', 'self', 'limit', 'blocked' or 'login'.
   Future<String> send(String username) async {
     final r = '${await _db.rpc('vw_friend_send', params: {'username': username.trim().toLowerCase().replaceFirst('@', '')})}';
     await load(force: true);
@@ -91,5 +93,13 @@ class VwFriends extends ChangeNotifier {
   Future<void> remove(String username) async {
     await _db.rpc('vw_friend_remove', params: {'username': username});
     await load(force: true);
+  }
+
+  /// 38.0: blocks or unblocks. Blocking also ends the friendship, open trades and
+  /// invites. 'ok', 'missing', 'self', 'limit' or 'login'.
+  Future<String> block(String username, bool on) async {
+    final r = '${await _db.rpc('vw_block', params: {'username': username.toLowerCase(), 'block': on})}';
+    await load(force: true);
+    return r;
   }
 }

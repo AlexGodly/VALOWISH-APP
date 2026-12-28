@@ -105,15 +105,111 @@ void setSection(AppScope s, String k, bool on, {String? account}) {
   s.data.save();
 }
 
-void showAllSections(AppData d) {
-  final sh = Map<String, dynamic>.from(shareOf(d))
-    ..remove('accSections')
-    ..['sections'] = <String, dynamic>{};
+// ---------------------------------------------------------------- 38.0: the layout
+
+/// The tabs of a profile, in the usual order.
+const kProfileTabs = [
+  ('overview', 'Overview', 'Everything at a glance'),
+  ('valorant', 'VALORANT', 'Stores, loadout, collection, lists, rank and matches'),
+  ('cards', 'Cards', 'Your card collection, what you sell and your card stats'),
+];
+
+/// The sections of the Overview tab, in the usual order.
+const kOverviewBlocks = [
+  ('totals', 'Totals', 'VP, Radianite, Credits, skins and cards'),
+  ('ranks', 'Ranks', 'Your highest rank and highest peak'),
+  ('accounts', 'Riot accounts', 'Each account with its matches and page'),
+  ('stores', 'Daily stores', 'Today\'s store and the Night Market of each account'),
+  ('matches', 'Latest matches', 'From every account together'),
+  ('favorites', 'Favorite skins', 'The skins you marked as favorites'),
+  ('skins', 'Best skins', 'Your most expensive skins'),
+  ('cards', 'Best cards', 'Your cards worth the most WishCoins'),
+];
+
+/// What someone's profile shows and in which order: root['share'] has yours,
+/// and the server sends everyone else's with their profile.
+class ProfileLayout {
+  ProfileLayout(Map j)
+      : tabs = _order(j['tabs'], [for (final t in kProfileTabs) t.$1]),
+        blocks = _order(j['blocks'], [for (final b in kOverviewBlocks) b.$1]),
+        tabsOff = _set(j['tabsOff']),
+        blocksOff = _set(j['blocksOff']),
+        fold = _set(j['fold']),
+        _home = '${j['home'] ?? ''}';
+
+  /// Yours. Hiding the Cards tab is the switch that keeps you out of Collectors.
+  factory ProfileLayout.mine(AppData d) {
+    final sh = shareOf(d), off = asMap(d.root['cardBook'])['private'] == true;
+    return ProfileLayout({...sh, 'tabsOff': [...asList(sh['tabsOff']).where((x) => x != 'cards'), if (off) 'cards']});
+  }
+
+  final List<String> tabs, blocks;
+  final Set<String> tabsOff, blocksOff, fold;
+  final String _home;
+
+  List<String> get shownTabs => [for (final t in tabs) if (!tabsOff.contains(t)) t];
+  List<String> get shownBlocks => [for (final b in blocks) if (!blocksOff.contains(b)) b];
+
+  /// The tab it opens on.
+  String get home => shownTabs.contains(_home) ? _home : shownTabs.firstOrNull ?? '';
+
+  static Set<String> _set(Object? v) => {for (final x in asList(v)) '$x'};
+
+  /// The saved order; anything it doesn't know yet goes where it usually is.
+  static List<String> _order(Object? v, List<String> all) {
+    final out = <String>[for (final x in asList(v)) if (all.contains('$x')) '$x'];
+    for (final (i, x) in all.indexed) {
+      if (!out.contains(x)) out.insert(i.clamp(0, out.length), x);
+    }
+    return out.toSet().toList();
+  }
+}
+
+/// Changes your layout: only what is given.
+void setLayout(AppData d, {List<String>? tabs, List<String>? blocks, String? home, (String, bool)? tab, (String, bool)? block, (String, bool)? fold}) {
+  final sh = Map<String, dynamic>.from(shareOf(d)), now = ProfileLayout.mine(d);
+  List<String> flip(Set<String> s, (String, bool) x, {required bool addWhen}) => (x.$2 == addWhen ? {...s, x.$1} : ({...s}..remove(x.$1))).toList()..sort();
+  if (tabs != null) sh['tabs'] = tabs;
+  if (blocks != null) sh['blocks'] = blocks;
+  if (home != null) sh['home'] = home;
+  if (block != null) sh['blocksOff'] = flip(now.blocksOff, block, addWhen: false);
+  if (fold != null) sh['fold'] = flip(now.fold, fold, addWhen: true);
+  if (tab != null) {
+    if (tab.$1 == 'cards') d.root['cardBook'] = {...asMap(d.root['cardBook']), 'private': !tab.$2};
+    sh['tabsOff'] = flip(now.tabsOff, tab, addWhen: false)..remove('cards');
+  }
   d.root['share'] = sh;
   d.save();
 }
 
-/// The answer to the 36.0 notice. [on] null keeps a profile you turned off
+/// Everything about money, hidden or shown together.
+const kMoneySections = ['wallet', 'purchases', 'value', 'colCoins'];
+bool moneyHidden(AppData d) => kMoneySections.every((k) => !shareSection(d, k));
+
+/// How many parts, tabs, sections and accounts of your profile are hidden.
+int hiddenParts(AppData d) {
+  final l = ProfileLayout.mine(d), sh = shareOf(d);
+  return [for (final x in kShareSections) x.$1, for (final x in kCardSections) x.$1].where((k) => !shareSection(d, k)).length +
+      l.tabsOff.length +
+      l.blocksOff.length +
+      asMap(sh['accounts']).entries.where((e) => e.value == false && d.riotProfiles.containsKey(e.key)).length +
+      [for (final e in asMap(sh['accSections']).entries) if (d.riotProfiles.containsKey(e.key)) asMap(e.value).length].fold(0, (a, b) => a + b);
+}
+
+/// Back to a profile that shows everything, in the usual order kept as it is.
+void showEverything(AppData d) {
+  final sh = Map<String, dynamic>.from(shareOf(d))
+    ..remove('accSections')
+    ..remove('tabsOff')
+    ..remove('blocksOff')
+    ..remove('accounts')
+    ..['sections'] = <String, dynamic>{};
+  d.root['share'] = sh;
+  if (d.root['cardBook'] is Map) d.root['cardBook'] = {...asMap(d.root['cardBook']), 'private': false};
+  d.save();
+}
+
+/// 38.0: turns the profile on without asking. [on] null keeps a profile you turned off
 /// yourself turned off. What you hid before stays hidden.
 void acceptProfile(AppData d, {bool? on}) {
   final sh = Map<String, dynamic>.from(shareOf(d));

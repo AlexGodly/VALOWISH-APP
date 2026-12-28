@@ -17,6 +17,13 @@ import 'share_profile.dart';
 class AccountsSync {
   AccountsSync._();
   static bool _busy = false;
+
+  /// 38.0: "Refresh all accounts": which one is being read, out of how many.
+  static final ValueNotifier<(int, int, String)?> progress = ValueNotifier(null);
+  static DateTime? _asked;
+
+  /// How long until all accounts can be read again by hand.
+  static Duration get wait => _asked == null ? Duration.zero : const Duration(minutes: 10) - DateTime.now().difference(_asked!);
   static DateTime? _pause;
 
   /// What is old for an account: its store (every store day) and its stats.
@@ -27,16 +34,20 @@ class AccountsSync {
     return (store: ends == null || !ends.isAfter(now), stats: at == null || now.difference(at).inHours >= 12);
   }
 
-  static Future<void> run(AppScope s) async {
-    if (kIsWeb || _busy || s.cloud.user == null) return;
-    if (_pause != null && DateTime.now().isBefore(_pause!)) return;
+  /// [all]: everything, also what isn't old yet, because you asked. Answers what
+  /// went wrong, or null.
+  static Future<String?> run(AppScope s, {bool all = false}) async {
+    if (kIsWeb || _busy || s.cloud.user == null) return all && _busy ? 'Your accounts are being read right now.' : null;
+    if (_pause != null && DateTime.now().isBefore(_pause!)) return 'Riot is busy. Try again in a few minutes.';
     _busy = true;
+    if (all) _asked = DateTime.now();
     try {
       await Identities.refresh(s);
-      for (final a in [...s.riot.accounts]) {
-        if (a.needsSignIn || !shareLiveFor(s.data, a.puuid)) continue;
+      final todo = [for (final a in s.riot.accounts) if (!a.needsSignIn && shareLiveFor(s.data, a.puuid)) a];
+      for (final (i, a) in todo.indexed) {
+        if (all) progress.value = (i + 1, todo.length, a.riotId);
         final open = s.riot.active?.puuid == a.puuid;
-        final old = stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now());
+        final old = all ? (store: true, stats: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now());
         // The open account's store is written as it loads.
         if (!(old.store && !open) && !old.stats) continue;
         final f = open ? a : await s.riot.fresh(a);
@@ -52,11 +63,14 @@ class AccountsSync {
         if (old.stats) await refreshShareRiot(s, account: f, played: open ? null : await _matches(s, f));
         await _rest(4000);
       }
+      return null;
     } catch (e) {
       // Riot is busy or offline: leave it alone for a while.
       debugPrint('VALOWISH accounts: $e');
       _pause = DateTime.now().add(const Duration(minutes: 20));
+      return 'Riot didn\'t answer. The accounts before it are up to date; try again in a while.';
     } finally {
+      progress.value = null;
       _busy = false;
     }
   }
