@@ -407,8 +407,9 @@ Future<void> askProfileQuestions(BuildContext context) async {
   _asking = true;
   try {
     final s = AppScope.of(context);
+    final synced = s.cloud.user == null || s.cloud.status == 'synced';
     if (s.cloud.user != null && !shareAll(s.data)) await _publicNotice(context, s);
-    if (context.mounted && s.data.oldListsWaiting && !oldListsLater && (s.cloud.user == null || s.cloud.status == 'synced')) await _oldLists(context, s);
+    if (context.mounted && s.data.oldListsWaiting && !oldListsLater && synced) await _oldLists(context, s);
   } finally {
     _asking = false;
   }
