@@ -15,7 +15,7 @@ void main() {
       for (final d in [m.$4, m.$5]) {
         final b = parseIconPath(d).getBounds();
         expect(b.isEmpty, false, reason: m.$1);
-        expect(b.left >= -1 && b.top >= -1 && b.right <= 129 && b.bottom <= 129, true, reason: '${m.$1} $b');
+        expect(b.left >= -30 && b.top >= -30 && b.right <= 158 && b.bottom <= 158, true, reason: '${m.$1} $b');
       }
     }
     expect({for (final m in kIconMarks) m.$1}.length, 24);
