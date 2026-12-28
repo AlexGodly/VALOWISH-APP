@@ -127,9 +127,7 @@ class _BadgeTile extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         badgeChip(id),
-        const SizedBox(height: 11),
-        Text(BadgeDefs.instance.nameOf(id), style: VText.d(20, weight: FontWeight.w900)),
-        if (text.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(text, style: VText.b(14, color: VColors.muted, weight: FontWeight.w600))),
+        if (text.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(text, style: VText.b(15, weight: FontWeight.w600))),
       ]),
     );
   }
