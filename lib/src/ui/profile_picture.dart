@@ -17,15 +17,41 @@ import '../engine/engine.dart' show fmt;
 /// Your VALOWISH picture (9.0): a Valorant player card id saved in your own
 /// synced data ('pfp'). No image is uploaded: everyone sees the card from the
 /// game's own card art. Empty = your first Riot account's card.
+///
+/// 35.0: everywhere the same order: your VALOWISH picture, else your collector
+/// one, else your first Riot account's card. With "Follow my collector
+/// profile" on, the collector picture goes first.
 String myPicture(AppScope s) {
-  final own = '${s.data.root['pfp'] ?? ''}'.toLowerCase();
-  if (own.isNotEmpty) return own;
+  final own = '${s.data.root['pfp'] ?? ''}'.toLowerCase(), col = '${s.data.root['collectorPfp'] ?? ''}'.toLowerCase();
+  final first = vwFollows(s) ? col : own, second = vwFollows(s) ? own : col;
+  if (first.isNotEmpty) return first;
+  if (second.isNotEmpty) return second;
   // 10.0: your first account in your account order gives the automatic picture.
   for (final e in orderedRiotProfiles(s)) {
     final c = Identities.of(s, e.key).card;
     if (c.isNotEmpty) return c;
   }
   return '';
+}
+
+/// 35.0: your VALOWISH picture and background follow your collector profile
+/// (off until you turn it on in the VALOWISH section).
+bool vwFollows(AppScope s) => s.data.root['vwFollow'] == true;
+
+void setVwFollows(AppScope s, bool on) {
+  if (on) {
+    s.data.root['vwFollow'] = true;
+  } else {
+    s.data.root.remove('vwFollow');
+  }
+  s.data.save();
+  VwFriends.instance.load(force: true);
+}
+
+/// Your VALOWISH background ("id@x,y,zoom"): its own one, else the collector's.
+String myBackground(AppScope s) {
+  final own = '${s.data.root['vwBg'] ?? ''}', col = '${s.data.root['collectorBg'] ?? ''}';
+  return vwFollows(s) ? (col.isNotEmpty ? col : own) : (own.isNotEmpty ? own : col);
 }
 
 /// 24.0.1: a picture's art. Player cards are a bare uuid (as before); any
@@ -76,10 +102,13 @@ class MyPictureCard extends StatelessWidget {
       final pfp = myPicture(s);
       final id = pictureId(pfp);
       final card = id.isEmpty || id.contains(':') ? null : s.catalog.item('playercards:$id');
-      final chosen = '${s.data.root['pfp'] ?? ''}'.isNotEmpty;
+      final follow = vwFollows(s);
+      final own = '${s.data.root['pfp'] ?? ''}', col = '${s.data.root['collectorPfp'] ?? ''}';
+      final chosen = own.isNotEmpty && !follow;
       final name = s.cloud.displayName.isNotEmpty ? s.cloud.displayName : (s.cloud.username.isNotEmpty ? '@${s.cloud.username}' : 'VALOWISH');
       // 27.2: the collector background behind it (else the card's banner).
-      final bg = parseBg('${s.data.root['collectorBg'] ?? ''}');
+      final bg = parseBg(myBackground(s));
+      final ownBg = '${s.data.root['vwBg'] ?? ''}'.isNotEmpty;
       final bgItem = bg.id.isEmpty ? null : cardItem(s.catalog, bg.id);
       final narrow = MediaQuery.sizeOf(context).width < 520;
       Widget btn(IconData i, String l, VoidCallback f) => OutlinedButton.icon(
@@ -112,22 +141,32 @@ class MyPictureCard extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(24, weight: FontWeight.w900)),
-                    Text(chosen ? 'PICTURE: ${pictureName(s, id).isNotEmpty ? pictureName(s, id).toUpperCase() : 'CHOSEN CARD'}' : 'PICTURE: YOUR RIOT CARD (AUTOMATIC)',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.muted, spacing: 1)),
-                    Text(bgItem != null && bgItem.known ? 'BACKGROUND: ${bgItem.name.toUpperCase()}' : 'BACKGROUND: NONE',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.muted, spacing: 1)),
+                    Text('Picture: ${own.isEmpty && col.isEmpty ? 'your Riot card' : pictureName(s, id).isNotEmpty ? pictureName(s, id) : 'your card'}${chosen || (own.isEmpty && col.isEmpty) ? '' : ' (collector profile)'}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
+                    Text(bgItem != null && bgItem.known ? 'Background: ${bgItem.name}${ownBg && !follow ? '' : ' (collector profile)'}' : 'Background: none',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
                   ]),
                 ),
-                if (!narrow) FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PicturePicker())), icon: const Icon(Icons.image_outlined, size: 18), label: const Text('CHANGE')),
+                if (!narrow && !follow) FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PicturePicker())), icon: const Icon(Icons.image_outlined, size: 18), label: const Text('CHANGE')),
               ]),
               const SizedBox(height: 10),
               // 27.2: picture and collector background, both with crop & move.
-              Wrap(spacing: 6, runSpacing: 6, children: [
+              if (!follow) Wrap(spacing: 6, runSpacing: 6, children: [
                 if (narrow) btn(Icons.image_outlined, 'PICTURE', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PicturePicker()))),
                 if (chosen) btn(Icons.crop, 'CROP PICTURE', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: pfp, onSave: (v) => setMyPicture(s, v))))),
-                btn(Icons.wallpaper, 'BACKGROUND', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundPicker()))),
-                if (bg.id.isNotEmpty) btn(Icons.crop, 'CROP BACKGROUND', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundAdjust()))),
+                btn(Icons.wallpaper, 'BACKGROUND', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundPicker(vw: true)))),
+                if (ownBg) btn(Icons.crop, 'CROP BACKGROUND', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundAdjust(vw: true)))),
               ]),
+              const SizedBox(height: 4),
+              // 35.0: one look for both.
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: follow,
+                onChanged: (v) => setVwFollows(s, v),
+                title: Text('Follow my collector profile', style: VText.b(14, weight: FontWeight.w700)),
+                subtitle: Text(follow ? 'Your picture and background are the ones on your collector profile, here, in the account switcher and in My info.' : 'Use the same picture and background as your collector profile.', style: VText.b(12, color: VColors.muted)),
+              ),
             ]),
           ),
         ]),

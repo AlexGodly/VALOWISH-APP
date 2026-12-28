@@ -24,6 +24,8 @@ import '../data/monthly_packs.dart' show PackRarity;
 import '../data/tcg_book.dart' show cardItem, kTcgGames, tcgGame, tcgGameOf, TcgBook;
 import 'wheel_reel.dart' show TokenIcon, tokenName;
 import 'admin_badges.dart';
+import 'admin_drops.dart';
+import '../data/notices.dart';
 import 'collectors.dart' show collectorPic, parseBg, BgImage, bgArt;
 
 SupabaseClient get _db => Supabase.instance.client;
@@ -67,41 +69,63 @@ class AdminState extends ChangeNotifier {
 
 // ---------------------------------------------------------------- redeem
 
+/// 35.0: adds a prize (a gift code's or a drop's) to your account.
+/// Badges are given by the server.
+Map<String, dynamic> applyReward(AppScope s, Map reward, String why) {
+  final r = asMap(reward);
+  final book = CardBook(s.data);
+  int n(String k) => (r[k] as num?)?.toInt() ?? 0;
+  book.addTokens(luck: n('luck'), pirate: n('pirate'), rare: n('rare'), keys: n('keys'), tickets: n('tickets'), free: n('free'));
+  if (n('coins') > 0) book.stats.transfer(n('coins'), why);
+  if (n('xp') > 0) book.stats.earn(0, why, xp: n('xp'), boost: false);
+  book.addCards([for (final x in asList(r['cards'])) '$x']);
+  for (final p in asList(r['pictures'])) {
+    book.unlockPicture('$p'.toLowerCase(), 0, why);
+  }
+  if (asList(r['badges']).isNotEmpty) BadgeDefs.instance.load(force: true);
+  return r;
+}
+
+/// What a prize holds, for the notifications.
+Map<String, dynamic> rewardNotice(Map r) => {
+      'coins': r['coins'],
+      'xp': r['xp'],
+      'cards': asList(r['cards']),
+      'pictures': asList(r['pictures']),
+      'badges': asList(r['badges']),
+      'tokens': {for (final k in const ['luck', 'pirate', 'rare', 'free', 'keys', 'tickets']) if ((r[k] as num? ?? 0) > 0) k: r[k]},
+    };
+
+Future<void> showReward(BuildContext context, Map r, {required String heading, required String code}) {
+  int n(String k) => (r[k] as num?)?.toInt() ?? 0;
+  List<String> l(String k) => [for (final x in asList(r[k])) '$x'];
+  sfxPlay('hit_3');
+  return showDialog<void>(
+    context: context,
+    barrierColor: VColors.black.withValues(alpha: 0.85),
+    builder: (_) => _RewardReveal(
+      heading: heading, code: code, coinsN: n('coins'), xp: n('xp'), cards: l('cards'), pics: l('pictures'), badges: l('badges'), luck: n('luck'), pirate: n('pirate'),
+      more: {for (final k in const ['rare', 'keys', 'tickets', 'free']) k: n(k)}, message: '${r['message'] ?? ''}'.trim()),
+  );
+}
+
 /// Redeems a gift code: WishCoins, XP, cards, VALOWISH pictures and badges.
-/// 19.1: a premium code box, then a reward reveal.
-Future<void> redeemCode(BuildContext context) async {
+/// 19.1: a premium code box, then a reward reveal. 35.0: a drop's code goes
+/// straight in with [known].
+Future<void> redeemCode(BuildContext context, {String? known}) async {
   final s = AppScope.of(context);
   if (s.cloud.user == null) {
     toast(context, 'Log in to your VALOWISH account to redeem codes.');
     return;
   }
-  final code = await showDialog<String>(context: context, barrierColor: VColors.black.withValues(alpha: 0.8), builder: (_) => const _RedeemBox());
-  if (code == null || code.trim().isEmpty || !context.mounted) return;
+  final typed = known ?? await showDialog<String>(context: context, barrierColor: VColors.black.withValues(alpha: 0.8), builder: (_) => const _RedeemBox());
+  if (typed == null || typed.trim().isEmpty || !context.mounted) return;
+  final code = typed.trim().toUpperCase();
   try {
-    final r = asMap(await _db.rpc('vw_redeem', params: {'code': code.trim()}));
-    final book = CardBook(s.data);
-    final c = (r['coins'] as num?)?.toInt() ?? 0, xp = (r['xp'] as num?)?.toInt() ?? 0;
-    final cards = [for (final x in asList(r['cards'])) '$x'];
-    final pics = [for (final x in asList(r['pictures'])) '$x'];
-    final badges = [for (final x in asList(r['badges'])) '$x'];
-    final luck = (r['luck'] as num?)?.toInt() ?? 0, pirate = (r['pirate'] as num?)?.toInt() ?? 0;
-    // 27.4: Rare Pirate tokens, keys, tickets and Free Tokens.
-    final more = {for (final k in const ['rare', 'keys', 'tickets', 'free']) k: (r[k] as num?)?.toInt() ?? 0};
-    book.addTokens(luck: luck, pirate: pirate, rare: more['rare']!, keys: more['keys']!, tickets: more['tickets']!, free: more['free']!);
-    if (c > 0) book.stats.transfer(c, 'Gift code ${code.trim().toUpperCase()}');
-    if (xp > 0) book.stats.earn(0, 'Gift code ${code.trim().toUpperCase()}', xp: xp, boost: false);
-    book.addCards(cards);
-    for (final p in pics) {
-      book.unlockPicture(p.toLowerCase(), 0, 'Gift code');
-    }
-    if (badges.isNotEmpty) BadgeDefs.instance.load(force: true);
-    if (!context.mounted) return;
-    sfxPlay('hit_3');
-    await showDialog<void>(
-      context: context,
-      barrierColor: VColors.black.withValues(alpha: 0.85),
-      builder: (c2) => _RewardReveal(code: code.trim().toUpperCase(), coinsN: c, xp: xp, cards: cards, pics: pics, badges: badges, luck: luck, pirate: pirate, more: more, message: '${r['message'] ?? ''}'.trim()),
-    );
+    final r = applyReward(s, asMap(await _db.rpc('vw_redeem', params: {'code': code})), 'Gift code $code');
+    // 35.0: kept in Notifications, so you can look back at what you got.
+    Notices.instance.add('code', {'title': code, 'body': '${r['message'] ?? ''}'.trim(), 'read': true, ...rewardNotice(r)}, quiet: true);
+    if (context.mounted) await showReward(context, r, heading: 'CODE REDEEMED', code: code);
   } catch (e) {
     if (context.mounted) toast(context, _err(e));
   }
@@ -208,9 +232,9 @@ class _RedeemBoxState extends State<_RedeemBox> with SingleTickerProviderStateMi
 }
 
 class _RewardReveal extends StatelessWidget {
-  const _RewardReveal({required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges, this.luck = 0, this.pirate = 0, this.more = const {}, this.message = ''});
+  const _RewardReveal({this.heading = 'CODE REDEEMED', required this.code, required this.coinsN, required this.xp, required this.cards, required this.pics, required this.badges, this.luck = 0, this.pirate = 0, this.more = const {}, this.message = ''});
   final Map<String, int> more;
-  final String code;
+  final String heading, code;
 
   /// 27.2.1: the message the admin wrote for whoever claims the code.
   final String message;
@@ -245,7 +269,7 @@ class _RewardReveal extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.auto_awesome, color: VColors.gold, size: 40),
               const SizedBox(height: 6),
-              Text('CODE REDEEMED', style: VText.d(30, weight: FontWeight.w900, spacing: 2, color: VColors.gold)),
+              Text(heading, textAlign: TextAlign.center, style: VText.d(30, weight: FontWeight.w900, spacing: 2, color: VColors.gold)),
               Text(code, style: VText.m(11)),
               if (message.isNotEmpty) ...[
                 const SizedBox(height: 14),
@@ -290,7 +314,7 @@ class _RewardReveal extends StatelessWidget {
                   ]),
                 ),
               ],
-              if (empty) const Muted('This code had nothing in it.'),
+              if (empty) const Muted('There was nothing in it.'),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -401,6 +425,7 @@ class _AdminScreenState extends State<AdminScreen> {
   static const _tabs = [
     ('home', 'Overview', Icons.dashboard_outlined, 'Users, codes, badges and the market at a glance'),
     ('users', 'Users', Icons.people_outline, 'Find anyone, change passwords and usernames, give badges'),
+    ('drops', 'Drops', Icons.campaign_outlined, 'Send messages, codes and prizes to everyone, some users or a badge'),
     ('codes', 'Gift codes', Icons.redeem, 'Make codes with WishCoins, XP, tokens, cards and badges'),
     ('badges', 'Badges', Icons.military_tech_outlined, 'Design badges and edit Owner and OG'),
     ('app', 'App settings', Icons.tune, 'Settings every app reads'),
@@ -414,6 +439,7 @@ class _AdminScreenState extends State<AdminScreen> {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final cur = _tabs.firstWhere((t) => t.$1 == tab);
     final content = switch (tab) {
+      'drops' => const DropsAdminTab(),
       'codes' => const _CodesTab(),
       'badges' => const BadgesAdminTab(),
       'users' => const _UsersTab(),
@@ -841,7 +867,7 @@ class _CodesTabState extends State<_CodesTab> {
               onTap: () => _edit(c),
               title: SelectableText('${c['code']}', style: VText.d(18, weight: FontWeight.w900)),
               subtitle: Text([
-                _rewardText(asMap(c['reward'])),
+                rewardText(asMap(c['reward'])),
                 (c['max_uses'] as num? ?? 1) == 0 ? '${c['uses']} redeemed · anyone can redeem' : '${c['uses']} of ${c['max_uses']} used',
                 c['expires'] == null ? 'never ends' : (DateTime.tryParse('${c['expires']}')?.isBefore(DateTime.now()) ?? false) ? 'ENDED ${'${c['expires']}'.split('T').first}' : 'until ${'${c['expires']}'.split('T').first}',
                 if ('${c['note'] ?? ''}'.isNotEmpty) '${c['note']}',
@@ -1002,7 +1028,7 @@ class _RedeemersState extends State<_Redeemers> {
   }
 }
 
-String _rewardText(Map r) => [
+String rewardText(Map r) => [
       if ((r['coins'] as num? ?? 0) > 0) '${fmt((r['coins'] as num).toInt())} WishCoins',
       if ((r['xp'] as num? ?? 0) > 0) '${fmt((r['xp'] as num).toInt())} XP',
       if ((r['luck'] as num? ?? 0) > 0) '${r['luck']} Luck tokens',
@@ -1210,6 +1236,15 @@ class _CodeEditorState extends State<_CodeEditor> {
           ]),
         ),
       );
+}
+
+/// 35.0: the same picker for drops.
+Future<List<String>?> pickPrizeItems(BuildContext context, String title, List<String> kinds, List<String> start) {
+  final s = AppScope.of(context);
+  for (final k in kinds) {
+    if (!k.startsWith('tcg:')) s.catalog.ensure(k);
+  }
+  return Navigator.of(context).push<List<String>>(MaterialPageRoute(builder: (_) => _ItemPicker(title: title, kinds: kinds, start: start)));
 }
 
 /// Pick any VALORANT or card-game cards for a gift code. 21.0: card games are

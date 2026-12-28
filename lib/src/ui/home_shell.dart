@@ -12,6 +12,11 @@ import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../data/perf.dart';
+import '../data/big_store.dart';
+import '../data/multiplayer.dart' show Mp;
+import '../data/notices.dart';
+import 'multiplayer_screen.dart' show PartyPill;
+import 'notices_screen.dart' show openNotices, showNoticeBanner;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../platform/background_service.dart';
@@ -104,7 +109,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _fg = state == AppLifecycleState.resumed;
     // 28.5.1: a save waiting to be written is written before the app sleeps.
-    if (!_fg && mounted) AppScope.of(context).data.flushSave();
+    if (!_fg && mounted) {
+      AppScope.of(context).data.flushSave();
+      BigStore.instance.flush();
+    }
+    // 35.0: what arrived while you were away.
+    _syncNotices(front: _fg);
     // 31.0: no media players held while VALOWISH is in the background.
     if (state == AppLifecycleState.paused) {
       PackSfx.instance.releaseAll();
@@ -131,12 +141,27 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
   bool accountNoteHidden = false;
 
+  /// 35.0: the live line for gifts, trades, sales, drops and invites follows
+  /// your account and your settings.
+  void _syncNotices({bool? front}) {
+    if (!mounted) return;
+    final s = AppScope.of(context);
+    Notices.instance.sync(s.data, uid: s.cloud.user?.id ?? '', username: s.cloud.username.toLowerCase(), front: front);
+    if (s.cloud.user == null && Mp.instance.inRoom) Mp.instance.leave();
+  }
+
+  Listenable? _cloud;
+
   /// 9.0: a tapped message or friend notification opens that account's chat.
   Future<void> _tapped() async {
     final t = AppNotifications.tapped.value;
     if (t == null || !mounted) return;
     AppNotifications.tapped.value = null;
     final parts = t.split(':');
+    if (parts[0] == 'mini' && parts.length > 1) {
+      if (minigamesOn()) openNotices(context, parts[1]);
+      return;
+    }
     if (parts.length < 3 || (parts[0] != 'chat' && parts[0] != 'friend')) return;
     final s = AppScope.of(context);
     final acc = parts[1], friend = parts[2];
@@ -253,6 +278,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _layoutChanged() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _syncNotices();
       setState(() {
         _tidy();
         // The open tab was hidden: go to the first one.
@@ -286,6 +312,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _prefsChanged() {
     if (!mounted) return;
+    _syncNotices();
     setState(() {
       if (index == 8 && !minigamesOn()) index = _first();
       _tidy();
@@ -316,6 +343,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void dispose() {
     _usage?.cancel();
     _warm?.cancel();
+    _cloud?.removeListener(_syncNotices);
     TabLayout.version.removeListener(_layoutChanged);
     WidgetsBinding.instance.removeObserver(this);
     StorePrefs.instance.removeListener(_syncWatch);
@@ -375,6 +403,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       try {
         MiniStats(AppScope.of(context).data).usageMinute();
       } catch (_) {}
+    });
+    // 35.0: Minigames notifications and your party, on every page.
+    Notices.instance.onNew = showNoticeBanner;
+    PartyPill.attach();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _cloud = AppScope.of(context).cloud..addListener(_syncNotices);
+      _syncNotices(front: true);
     });
     AppNotifications.tapped.addListener(_tapped);
     StorePrefs.instance.addListener(_prefsChanged);

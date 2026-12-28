@@ -14,17 +14,20 @@ import '../data/card_book.dart';
 import '../data/card_economy.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
+import '../data/notices.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
 import '../data/perf.dart';
 import '../data/tcg_book.dart';
 import 'card_shop.dart';
 import 'card_deck.dart';
-import 'collectors.dart' show CollectorProfile, collectorPic;
+import 'collectors.dart' show CollectorProfile, CollectorsScreen, collectorPic;
 import 'pack_sfx.dart';
 import 'profile_picture.dart' show collectorPicture;
 import 'wheel_reel.dart' show TokenIcon, kTokenKinds, tokenName;
 import 'market_more.dart';
+import 'notices_screen.dart' show agoText;
+import 'person.dart';
 import 'minigames_screen.dart' show MinigamesOff;
 import 'reveal_card.dart' show RevealCard;
 import 'pack_rip.dart' show showCard3D;
@@ -447,69 +450,10 @@ Future<bool> cancelListing(BuildContext context, AppScope s, Map l) async {
 
 // ---------------------------------------------------------------- deliveries
 
-DateTime? _lastTake;
-Future<void>? _taking;
-
-/// Hands over what other players sent you (market sales, trades). Called when
-/// the shop, the market or Minigames opens, at most once a minute; no polling.
-Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = false}) {
-  if (!marketReady(s)) return Future.value();
-  if (!force && _lastTake != null && DateTime.now().difference(_lastTake!) < const Duration(minutes: 1)) return Future.value();
-  return _taking ??= () async {
-    try {
-      _lastTake = DateTime.now();
-      final r = _rows(await _db.rpc('vw_inbox_take'));
-      if (r.isEmpty) return;
-      final book = CardBook(s.data);
-      var got = 0, cards = 0, toks = 0;
-      for (final x in r) {
-        final n = (x['coins'] as num?)?.toInt() ?? 0;
-        final ids = [for (final c in asList(x['cards'])) '$c'];
-        final note = '${x['note']}';
-        // 28.5: an admin set your level and WishCoins.
-        if (note.startsWith('@admin:set ')) {
-          final c = int.tryParse(RegExp(r'coins=(\d+)').firstMatch(note)?.group(1) ?? '');
-          final l = int.tryParse(RegExp(r'level=(\d+)').firstMatch(note)?.group(1) ?? '');
-          if (c != null && l != null) {
-            book.stats.adminSet(c, l);
-            if (context.mounted) toast(context, 'An admin set you to level $l with ${coins(c)}');
-          }
-          continue;
-        }
-        if (n > 0 && note.startsWith('Sold')) {
-          // A card you sold to a player: WishCoins and XP.
-          book.stats.earn(n, note, xp: 1500 + n * 2, boost: false);
-          book.stats.bump('market');
-        } else if (n > 0) {
-          // Gifts, trades and returned offers: just the WishCoins.
-          book.stats.transfer(n, note);
-        }
-        if (ids.isNotEmpty && note.contains('accepted')) {
-          book.stats.earn(0, note, xp: 2000 + 500 * ids.length);
-          book.stats.bump('trades');
-        }
-        if (note.startsWith('Gift from')) book.stats.bump('giftsIn');
-        // 34.0: tokens in a gift. The server writes this part, right after the name.
-        final tk = RegExp(r'^Gift from @[a-z0-9_.\-]+ \[tokens ([a-z:0-9,]+)\]').firstMatch(note)?.group(1);
-        if (tk != null) {
-          final t = {for (final x in tk.split(',')) if (x.contains(':')) x.split(':').first: int.tryParse(x.split(':').last) ?? 0};
-          book.takeTokens(t);
-          toks += t.values.fold(0, (a, b) => a + b);
-        }
-        book.addCards(ids);
-        got += n;
-        cards += ids.length;
-      }
-      if (context.mounted) {
-        toast(context, [if (got > 0) '+${coins(got)} from the market', if (cards > 0) '$cards card${cards == 1 ? '' : 's'} from trades', if (toks > 0) '$toks token${toks == 1 ? '' : 's'} from a gift'].join(' · '));
-      }
-    } catch (_) {
-      // Tried again next time.
-    } finally {
-      _taking = null;
-    }
-  }();
-}
+/// Hands over what other players sent you (market sales, trades, gifts).
+/// 35.0: it arrives by itself while VALOWISH is open; this looks right now.
+Future<void> takeDeliveries(BuildContext context, AppScope s, {bool force = false}) =>
+    marketReady(s) ? Notices.instance.refresh(force: force) : Future.value();
 
 // ---------------------------------------------------------------- trades
 
@@ -1588,109 +1532,248 @@ class _SendBar extends StatelessWidget {
       );
 }
 
-/// Your waiting trades: offers to you and offers you sent.
+/// Your waiting trades: offers to you and offers you sent. 35.0: big cards,
+/// what each side is worth, and the whole trade on a page of its own.
 class TradesPanel extends StatefulWidget {
-  const TradesPanel({super.key});
+  const TradesPanel({super.key, this.header = true});
+  final bool header;
   @override
   State<TradesPanel> createState() => _TradesPanelState();
 }
 
 class _TradesPanelState extends State<TradesPanel> {
-  List<Map<String, dynamic>>? trades;
+  String show = '';
 
   @override
   void initState() {
     super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final r = await tradeList();
-      if (mounted) setState(() => trades = r);
-    } catch (_) {
-      if (mounted) setState(() => trades = const []);
-    }
+    Notices.instance.refresh(force: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final t = trades;
     return ListenableBuilder(
-      listenable: Listenable.merge([s.catalog, TcgBook.instance]),
-      builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _sectionTitle('TRADES', 'Offer any cards to a collector from their profile', trailing: IconButton(tooltip: 'Refresh', onPressed: _load, icon: const Icon(Icons.refresh))),
-        if (t == null)
-          const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
-        else if (t.isEmpty)
-          const Muted('No trades waiting. Open a collector\'s profile and tap OFFER A TRADE.')
-        else
-          for (final x in t) _trade(context, s, x),
-      ]),
-    );
-  }
-
-  Widget _trade(BuildContext context, AppScope s, Map x) {
-    final incoming = x['incoming'] == true;
-    final give = [for (final c in asList(x['give'])) '$c'], want = [for (final c in asList(x['want'])) '$c'];
-    Widget strip(String label, List<String> ids) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: VText.m(8)),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 110,
-            child: ids.isEmpty
-                ? const Align(alignment: Alignment.centerLeft, child: Muted('Nothing'))
-                : ListView(scrollDirection: Axis.horizontal, children: [
-                    for (final (i, id) in ids.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: SizedBox(width: 78, child: CollectCard(item: cardItem(s.catalog, id), onTap: () => openCardViewer(context, [for (final y in ids) cardItem(s.catalog, y)], i))),
-                      ),
-                  ]),
-          ),
-        ]);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Panel(
-        accent: incoming ? VColors.green : VColors.line,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(incoming ? '@${x['from']} OFFERS YOU A TRADE' : 'YOUR OFFER TO @${x['to']}', style: VText.d(16, weight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          strip(incoming ? 'YOU GET' : 'YOU GIVE', give),
-          if (_coinsOf(x, 'give_coins') > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [Text('+ ', style: VText.b(12)), CoinAmount(_coinsOf(x, 'give_coins'), size: 13)])),
-          const SizedBox(height: 6),
-          strip(incoming ? 'YOU GIVE' : 'YOU GET', want),
-          if (_coinsOf(x, 'want_coins') > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [Text('+ ', style: VText.b(12)), CoinAmount(_coinsOf(x, 'want_coins'), size: 13)])),
-          const SizedBox(height: 8),
+      listenable: Listenable.merge([s.catalog, TcgBook.instance, Notices.instance]),
+      builder: (context, _) {
+        final t = Notices.instance.trades;
+        ensureTradeCards(t);
+        final mine = [for (final x in t) if (x['incoming'] == true) x], sent = [for (final x in t) if (x['incoming'] != true) x];
+        final l = show == 'in' ? mine : show == 'out' ? sent : [...mine, ...sent];
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.header)
+            DeckTitle('TRADES', icon: Icons.swap_horiz, color: VColors.green, sub: 'Offer any cards to a collector from their profile', trailing: DeckPill(icon: Icons.refresh, label: 'Refresh', compact: true, onTap: () => Notices.instance.refresh(force: true))),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            if (incoming) ...[
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: VColors.green),
-                onPressed: () async {
-                  if (await acceptTrade(context, s, x)) _load();
-                },
-                child: const Text('ACCEPT'),
-              ),
-              OutlinedButton(
-                onPressed: () async {
-                  if (await declineTrade(context, x)) _load();
-                },
-                child: const Text('DECLINE'),
-              ),
-            ] else
-              OutlinedButton(
-                onPressed: () async {
-                  if (await cancelTrade(context, s, x)) _load();
-                },
-                child: const Text('TAKE BACK OFFER'),
-              ),
+            DeckPill(icon: Icons.all_inbox_outlined, label: 'All ${t.length}', on: show.isEmpty, color: VColors.gold, onTap: () => setState(() => show = '')),
+            DeckPill(icon: Icons.south_west, label: 'For you ${mine.length}', on: show == 'in', color: VColors.green, onTap: () => setState(() => show = 'in')),
+            DeckPill(icon: Icons.north_east, label: 'Sent ${sent.length}', on: show == 'out', color: VColors.red, onTap: () => setState(() => show = 'out')),
           ]),
-        ]),
-      ),
+          const SizedBox(height: 12),
+          if (!Notices.instance.loaded && t.isEmpty)
+            const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+          else if (l.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(26),
+              decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 14, side: const BorderSide(color: VColors.line))),
+              child: Column(children: [
+                const Icon(Icons.handshake_outlined, size: 40, color: VColors.muted),
+                const SizedBox(height: 10),
+                Text(show == 'in' ? 'No offers for you' : show == 'out' ? 'No offers sent' : 'No trades waiting', style: VText.d(20, weight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                const Muted('Open a collector\'s profile and tap OFFER A TRADE.'),
+                const SizedBox(height: 12),
+                FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorsScreen())), icon: const Icon(Icons.people_alt_outlined, size: 18), label: const Text('FIND A COLLECTOR')),
+              ]),
+            )
+          else
+            for (final x in l) Padding(padding: const EdgeInsets.only(bottom: 14), child: TradeCard(x)),
+        ]);
+      },
     );
   }
 }
+
+void ensureTradeCards(List<Map> trades) => _ensureGames([for (final t in trades) ...asList(t['give']).map((x) => '$x'), for (final t in trades) ...asList(t['want']).map((x) => '$x')]);
+
+int _worthOf(AppScope s, List<String> ids) => ids.fold(0, (a, id) => a + cardPrice(s.data, cardItem(s.catalog, id)));
+
+/// Accept, decline, or take back; used by the card and by its page.
+class _TradeActions extends StatefulWidget {
+  const _TradeActions(this.t, {this.onDone});
+  final Map t;
+  final VoidCallback? onDone;
+  @override
+  State<_TradeActions> createState() => _TradeActionsState();
+}
+
+class _TradeActionsState extends State<_TradeActions> {
+  bool busy = false;
+
+  Future<void> _do(Future<bool> Function(AppScope s) f) async {
+    setState(() => busy = true);
+    final ok = await f(AppScope.of(context));
+    if (ok) await Notices.instance.refresh(force: true);
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ok) widget.onDone?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t, incoming = t['incoming'] == true;
+    ButtonStyle st(Color c, Color on) => FilledButton.styleFrom(backgroundColor: c, foregroundColor: on, padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12));
+    if (busy) return const Padding(padding: EdgeInsets.all(12), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))));
+    if (!incoming) {
+      return SizedBox(width: double.infinity, child: OutlinedButton.icon(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => _do((s) => cancelTrade(context, s, t)), icon: const Icon(Icons.undo, size: 18), label: const Text('TAKE BACK OFFER')));
+    }
+    return Row(children: [
+      Expanded(flex: 3, child: FilledButton.icon(style: st(VColors.green, Colors.black), onPressed: () => _do((s) => acceptTrade(context, s, t)), icon: const Icon(Icons.check, size: 19), label: const Text('ACCEPT'))),
+      const SizedBox(width: 8),
+      Expanded(flex: 2, child: OutlinedButton.icon(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => _do((s) => declineTrade(context, t)), icon: const Icon(Icons.close, size: 18), label: const Text('DECLINE'))),
+    ]);
+  }
+}
+
+/// One trade, from your point of view: what you get is always first.
+class TradeCard extends StatelessWidget {
+  const TradeCard(this.t, {super.key, this.full = false});
+  final Map t;
+
+  /// On its own page: every card, large.
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final book = CardBook(s.data);
+    final incoming = t['incoming'] == true;
+    final other = '${incoming ? t['from'] : t['to']}';
+    final theirs = [for (final c in asList(t[incoming ? 'give' : 'want'])) '$c'], yours = [for (final c in asList(t[incoming ? 'want' : 'give'])) '$c'];
+    final theirCoins = _coinsOf(t, incoming ? 'give_coins' : 'want_coins'), yourCoins = _coinsOf(t, incoming ? 'want_coins' : 'give_coins');
+    final get = _worthOf(s, theirs) + theirCoins, give = _worthOf(s, yours) + yourCoins;
+    final missing = incoming && [for (final id in yours.toSet()) if (book.count(id) < yours.where((x) => x == id).length) id].isNotEmpty;
+    final at = DateTime.tryParse('${t['at'] ?? ''}');
+
+    Widget side(String title, IconData icon, Color c, List<String> ids, int coinsN, int worth, {required bool getting}) => Container(
+          padding: const EdgeInsets.all(12),
+          decoration: ShapeDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.17), VColors.panel2, VColors.panel2], stops: const [0, 0.5, 1]),
+            shape: cutShape(cut: 12, side: BorderSide(color: c.withValues(alpha: 0.5))),
+          ),
+          child: LayoutBuilder(builder: (context, box) {
+            final n = <String, int>{};
+            for (final id in ids) {
+              n[id] = (n[id] ?? 0) + 1;
+            }
+            final list = [for (final id in n.keys) cardItem(s.catalog, id)];
+            // Large on purpose: two in a row on phones, more only with the room for it.
+            final cols = (box.maxWidth / (full ? 190 : 170)).floor().clamp(2, full ? 8 : 4);
+            final w = (box.maxWidth - (cols - 1) * 8) / cols;
+            final fit = full ? list.length : cols == 2 ? 4 : cols;
+            final shown = list.length > fit ? fit - 1 : list.length;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Icon(icon, size: 20, color: c),
+                const SizedBox(width: 8),
+                Expanded(child: Text(title, style: VText.d(19, weight: FontWeight.w900))),
+                Text('worth ', style: VText.b(11, color: VColors.muted)),
+                CoinAmount(worth, size: 14),
+              ]),
+              const SizedBox(height: 10),
+              if (coinsN > 0)
+                Container(
+                  margin: EdgeInsets.only(bottom: list.isEmpty ? 0 : 10),
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                  decoration: ShapeDecoration(color: VColors.gold.withValues(alpha: 0.13), shape: cutShape(cut: 9, side: BorderSide(color: VColors.gold.withValues(alpha: 0.6)))),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [CoinAmount(coinsN, size: 26), const SizedBox(width: 8), Text('WishCoins', style: VText.b(13, weight: FontWeight.w700))]),
+                ),
+              if (list.isEmpty && coinsN == 0) const Padding(padding: EdgeInsets.symmetric(vertical: 26), child: Center(child: Muted('Nothing'))),
+              if (list.isNotEmpty)
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (var i = 0; i < shown; i++)
+                    SizedBox(
+                      width: w,
+                      height: w / 0.72,
+                      child: Stack(fit: StackFit.expand, children: [
+                        CollectCard(item: list[i], big: true, count: n[list[i].id]!, onTap: () => openCardViewer(context, list, i)),
+                        if (getting && !book.has(list[i].id)) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('NEW FOR YOU', VColors.green))),
+                        if (!getting && incoming && book.count(list[i].id) < n[list[i].id]!) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('YOU DON\'T HAVE IT', VColors.red))),
+                        if (!getting && incoming && book.count(list[i].id) == n[list[i].id]!) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('YOUR LAST ONE', VColors.amber))),
+                      ]),
+                    ),
+                  if (shown < list.length)
+                    SizedBox(
+                      width: w,
+                      height: w / 0.72,
+                      child: Material(
+                        color: c.withValues(alpha: 0.09),
+                        shape: cutShape(cut: 10, side: BorderSide(color: c.withValues(alpha: 0.5))),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => openTrade(context, t),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text('+${list.length - shown}', style: VText.d(34, weight: FontWeight.w900, color: c)), const SizedBox(height: 4), Text('SEE THEM ALL', style: VText.d(13, weight: FontWeight.w800))]),
+                        ),
+                      ),
+                    ),
+                ]),
+            ]);
+          }),
+        );
+
+    final a = side('YOU GET', Icons.south_west, VColors.green, theirs, theirCoins, get, getting: true);
+    final b = side('YOU GIVE', Icons.north_east, VColors.red, yours, yourCoins, give, getting: false);
+    return Container(
+      decoration: ShapeDecoration(
+        color: VColors.panel,
+        shape: cutShape(cut: 16, side: BorderSide(color: incoming ? VColors.green.withValues(alpha: 0.7) : VColors.lineHi, width: incoming ? 1.5 : 1)),
+        shadows: [if (incoming && !liteEffects) BoxShadow(color: VColors.green.withValues(alpha: 0.12), blurRadius: 24)],
+      ),
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => openPerson(context, other),
+          child: Row(children: [
+            PersonPic(other, size: 52, border: incoming ? VColors.green : VColors.lineHi),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(incoming ? '@$other offers you a trade' : 'Your offer to @$other', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900)),
+                Text([if (at != null) agoText(at), incoming ? 'waiting for your answer' : 'waiting for their answer, your side is held'].join(' · '), style: VText.b(12, color: VColors.muted)),
+              ]),
+            ),
+            if (!full) IconButton(tooltip: 'Open the whole trade', onPressed: () => openTrade(context, t), icon: const Icon(Icons.open_in_full, size: 20, color: VColors.muted)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        _TradeScale(left: give, right: get, me: collectorPic(s, collectorPicture(s), size: 40, border: VColors.red), them: PersonPic(other, size: 40, border: VColors.green), name: other),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= 760
+              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 10), b]),
+        ),
+        if (missing) const Padding(padding: EdgeInsets.only(top: 10), child: Muted('You don\'t have every card they want anymore, so this can\'t be accepted.', size: 12)),
+        if (!full) ...[const SizedBox(height: 12), _TradeActions(t)],
+      ]),
+    );
+  }
+}
+
+/// The whole trade on its own page, every card large.
+Future<void> openTrade(BuildContext context, Map t) => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Builder(builder: (context) {
+        final s = AppScope.of(context);
+        return Scaffold(
+          appBar: AppBar(title: const Text('TRADE')),
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(color: VColors.panel, border: Border(top: BorderSide(color: VColors.lineHi))),
+            child: SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: _TradeActions(t, onDone: () => Navigator.of(context).pop()))))),
+          ),
+          body: ListenableBuilder(listenable: Listenable.merge([s.catalog, TcgBook.instance]), builder: (context, _) => ListView(padding: pagePad(context, top: 8, bottom: 24), children: [TradeCard(t, full: true)])),
+        );
+      }),
+    ));
 
 /// Store › Player Market: search what players sell, sell your own cards.
 class MarketTab extends StatefulWidget {

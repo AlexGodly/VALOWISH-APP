@@ -10,11 +10,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/bundle_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
+import '../data/perf.dart' show minigamesOn;
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart' show bundleContents, openBundle;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
+import 'collectors.dart' show CollectorProfile;
+import 'person.dart';
 import 'skin_page.dart' show openSkin;
 import 'vw_badges.dart';
 import 'theme.dart';
@@ -105,6 +108,15 @@ class _ProfileLinkScreenState extends State<ProfileLinkScreen> {
   Future<void> _load() async {
     try {
       final r = widget.riot ? await loadRiotPage(widget.link) : await loadSharedProfile(widget.link);
+      // 35.0: no page, but a collector profile: that one opens instead.
+      if (r == null && !widget.riot && minigamesOn()) {
+        final p = await personOf(widget.link);
+        if (p != null && p['collector'] == true && mounted) {
+          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => CollectorProfile(username: widget.link.toLowerCase())));
+          return;
+        }
+      }
+      if (!mounted) return;
       setState(() => r == null
           ? error = widget.riot ? 'This page isn\'t shared anymore, or the link was replaced.' : 'This profile isn\'t shared, or this username doesn\'t use its name as a link.'
           : data = r);
@@ -330,12 +342,16 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       cut: 14,
       child: Stack(children: [
         Positioned.fill(child: card.known && card.hero.isNotEmpty ? webImage(card.hero, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel2)),
+        // 35.0: the VALOWISH profile has its own background.
+        if (acc.isEmpty && '${widget.data['username'] ?? ''}'.isNotEmpty) Positioned.fill(child: PersonBg('${widget.data['username']}')),
         const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF20A0F15), VColor(0x990A0F15)])))),
         Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (card.known && card.small.isNotEmpty)
+              if (acc.isEmpty && '${widget.data['username'] ?? ''}'.isNotEmpty)
+                Padding(padding: const EdgeInsets.only(right: 12, bottom: 8), child: PersonPic('${widget.data['username']}', size: 80, border: VColors.red))
+              else if (card.known && card.small.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(right: 12, bottom: 8),
                   child: SizedBox(

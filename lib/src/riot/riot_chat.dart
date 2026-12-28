@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xml/xml.dart';
 
+import '../data/big_store.dart';
 import '../data/queues.dart';
 import 'live_match.dart' show RiotLive;
 import 'riot_client.dart';
@@ -578,7 +579,7 @@ class RiotChat extends ChangeNotifier {
   Future<void> _loadCards() async {
     if (_cards != null) return;
     try {
-      final raw = (await SharedPreferences.getInstance()).getString('friend_cards_v1');
+      final raw = BigStore.instance.getString('friend_cards_v1');
       _cards = raw == null ? {} : {for (final e in (jsonDecode(raw) as Map).entries) '${e.key}': e.value as List};
     } catch (_) {
       _cards = {};
@@ -608,7 +609,7 @@ class RiotChat extends ChangeNotifier {
     _cardT?.cancel();
     _cardT = Timer(const Duration(seconds: 3), () async {
       try {
-        await (await SharedPreferences.getInstance()).setString('friend_cards_v1', jsonEncode(m));
+        await BigStore.instance.setString('friend_cards_v1', jsonEncode(m));
       } catch (_) {}
     });
   }
@@ -662,7 +663,7 @@ class RiotChat extends ChangeNotifier {
   Future<void> _loadLocal() async {
     try {
       if (!await keepChats()) return;
-      final raw = (await SharedPreferences.getInstance()).getString(_key);
+      final raw = BigStore.instance.getString(_key);
       if (raw == null) return;
       final j = jsonDecode(raw) as Map;
       for (final e in j.entries) {
@@ -691,7 +692,7 @@ class RiotChat extends ChangeNotifier {
                 for (final m in e.value.length > 500 ? e.value.sublist(e.value.length - 500) : e.value) {'b': m.body, 't': m.at.millisecondsSinceEpoch, 'm': m.mine, 'i': m.id}
               ]
         };
-        await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(out));
+        await BigStore.instance.setString(_key, jsonEncode(out));
       } catch (_) {}
     });
   }

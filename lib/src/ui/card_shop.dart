@@ -43,6 +43,7 @@ import 'widgets.dart';
 import 'streak_alert_switches.dart';
 import 'ui_sfx.dart';
 import 'market_more.dart' show CardValueLine;
+import 'notices_screen.dart' show NoticeSettings;
 
 void ensureCardData(AppScope s) {
   for (final g in CardBook(s.data).activeGames) {
@@ -1041,6 +1042,18 @@ class MinigameSettings extends StatelessWidget {
         final book = CardBook(s.data);
         return Column(children: [
           master,
+          // 35.0: what you're told about, and how.
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.notifications_active_outlined, color: VColors.red),
+              title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Trade offers, gifts, market sales, codes, drops and party invites', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              children: const [NoticeSettings()],
+            ),
+          ),
           const Divider(height: 18),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

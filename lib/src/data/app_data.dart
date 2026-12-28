@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'big_store.dart';
 import '../engine/engine.dart' as eng;
 import '../engine/engine.dart' show FirstOrNone;
 import 'json_util.dart';
@@ -345,12 +346,13 @@ class AppData extends ChangeNotifier {
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
-    final raw = _prefs!.getString(storageKey);
+    await BigStore.instance.load();
+    final raw = BigStore.instance.getString(storageKey);
     if (raw != null) {
       try {
         root = ensureShape(jsonDecode(raw));
       } catch (_) {
-        await _prefs!.setString('${storageKey}_unreadable_${DateTime.now().millisecondsSinceEpoch}', raw);
+        await BigStore.instance.setString('${storageKey}_unreadable_${DateTime.now().millisecondsSinceEpoch}', raw);
         root = ensureShape(null);
       }
     }
@@ -364,9 +366,7 @@ class AppData extends ChangeNotifier {
   SharedPreferences? get prefs => _prefs;
 
   Future<void> _persist() async {
-    final p = _prefs ?? await SharedPreferences.getInstance();
-    _prefs = p;
-    await p.setString(storageKey, jsonEncode(root));
+    await BigStore.instance.setString(storageKey, jsonEncode(root));
   }
 
   /// Replace everything (cloud restore / merge). Does not count as a local edit.

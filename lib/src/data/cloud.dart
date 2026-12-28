@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'big_store.dart';
 import '../config.dart';
 import 'app_data.dart';
 import 'json_util.dart';
@@ -207,8 +208,8 @@ class CloudSync extends ChangeNotifier {
     if (p == null) return;
     final previous = p.getString(_activeAccountKey);
     if (previous != null && previous != u.id) {
-      p.setString('$_accountPrefix$previous', jsonEncode(data.root));
-      final saved = p.getString('$_accountPrefix${u.id}');
+      BigStore.instance.setString('$_accountPrefix$previous', jsonEncode(data.root));
+      final saved = BigStore.instance.getString('$_accountPrefix${u.id}');
       data.replace(saved != null ? jsonDecode(saved) as Map<String, dynamic> : blankData());
     }
     p.setString(_activeAccountKey, u.id);
@@ -256,7 +257,7 @@ class CloudSync extends ChangeNotifier {
   }
 
   Map<String, dynamic>? _baseline(String uid) {
-    final raw = data.prefs?.getString('$_metaPrefix$uid');
+    final raw = BigStore.instance.getString('$_metaPrefix$uid');
     if (raw == null) return null;
     try {
       return jsonDecode(raw) as Map<String, dynamic>;
@@ -267,7 +268,7 @@ class CloudSync extends ChangeNotifier {
 
   void _saveBaseline(String uid, Map<String, dynamic> d, String stamp) {
     lastSync = DateTime.now().toUtc().toIso8601String();
-    data.prefs?.setString('$_metaPrefix$uid', jsonEncode({'data': payloadOf(d), 'updated_at': stamp, 'confirmed_at': lastSync}));
+    BigStore.instance.setString('$_metaPrefix$uid', jsonEncode({'data': payloadOf(d), 'updated_at': stamp, 'confirmed_at': lastSync}));
   }
 
   Future<Map<String, dynamic>?> _readRow(String uid) async {

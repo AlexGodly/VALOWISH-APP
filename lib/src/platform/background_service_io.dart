@@ -16,6 +16,7 @@ import '../data/game_content.dart';
 import '../riot/riot_link_setup.dart' show hostRiotLinkHere;
 import 'chat_watch.dart';
 import 'discord_mobile.dart';
+import 'notice_peek.dart';
 
 @pragma('vm:entry-point')
 void valowishServiceStart() {
@@ -53,6 +54,7 @@ class _WatchHandler extends TaskHandler {
     ChatWatch.instance.sync();
     final riot = ChatWatch.instance.accounts;
     if (riot != null) unawaited(hostRiotLinkHere(riot));
+    unawaited(peekNotices());
   }
 
   @override
@@ -137,7 +139,9 @@ class BackgroundService {
       // 11.0: a linked Discord status also needs the background service.
       final asked = DateTime.now().millisecondsSinceEpoch - (p.getInt('discord.linkRequest') ?? 0) < 600000;
       final discord = asked || ((p.getString('discord.mobile.refresh') ?? '').isNotEmpty && (p.getBool('discord.on') ?? true));
-      final want = hasAccounts && SocialNotifyPrefs.background(p) && (SocialNotifyPrefs.chat(p) || SocialNotifyPrefs.friends(p) || discord);
+      // 35.0: Minigames notifications while closed, with or without a Riot account.
+      final mini = (p.getString('notice.peek') ?? '').isNotEmpty;
+      final want = SocialNotifyPrefs.background(p) && ((hasAccounts && (SocialNotifyPrefs.chat(p) || SocialNotifyPrefs.friends(p) || discord)) || mini);
       var running = await FlutterForegroundTask.isRunningService;
       // 11.0: restart once so a service from an older version uses the hidden channel.
       if (running && p.getString('bg.channel') != kQuietChannel) {

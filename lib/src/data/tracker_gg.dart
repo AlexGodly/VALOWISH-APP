@@ -6,7 +6,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'big_store.dart';
 
 /// One tracker.gg number: "K/D Ratio" "1.12", top 34%.
 class TrackerStat {
@@ -133,8 +134,7 @@ class TrackerGg extends ChangeNotifier {
   Future<void> restore(String puuid, String riotId) async {
     if (_profiles.keys.any((k) => k.startsWith('$puuid|'))) return;
     try {
-      final p = await SharedPreferences.getInstance();
-      final raw = p.getString('tracker.profiles.$puuid');
+      final raw = BigStore.instance.getString('tracker.profiles.$puuid');
       if (raw == null) return;
       final all = jsonDecode(raw) as Map;
       for (final e in all.entries) {
@@ -176,13 +176,12 @@ class TrackerGg extends ChangeNotifier {
     if (p.segments.isEmpty && p.matches.isEmpty) return 'tracker.gg has no stats for $riotId in this mode and act.';
     _profiles[key(puuid, mode, act)] = p;
     try {
-      final sp = await SharedPreferences.getInstance();
       final all = <String, dynamic>{};
       for (final e in _profiles.entries) {
         if (!e.key.startsWith('$puuid|')) continue;
         all[e.key.substring(puuid.length + 1)] = {'at': e.value.at.millisecondsSinceEpoch, 'j': e.value.raw};
       }
-      await sp.setString('tracker.profiles.$puuid', jsonEncode(all));
+      await sBigStore.instance.setString('tracker.profiles.$puuid', jsonEncode(all));
     } catch (_) {}
     notifyListeners();
     return null;
@@ -190,8 +189,7 @@ class TrackerGg extends ChangeNotifier {
 
   Future<void> forget(String puuid) async {
     _profiles.removeWhere((k, _) => k.startsWith('$puuid|'));
-    final p = await SharedPreferences.getInstance();
-    await p.remove('tracker.profiles.$puuid');
+    await BigStore.instance.remove('tracker.profiles.$puuid');
     notifyListeners();
   }
 }

@@ -16,6 +16,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/big_store.dart';
 import '../config.dart';
 import 'alerts.dart';
 
@@ -72,7 +73,7 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     try {
-      entries = [for (final j in (jsonDecode(_prefs!.getString(_key) ?? '[]') as List).whereType<Map>()) CrashEntry.fromJson(j)];
+      entries = [for (final j in (jsonDecode(BigStore.instance.getString(_key) ?? '[]') as List).whereType<Map>()) CrashEntry.fromJson(j)];
     } catch (_) {
       entries = [];
     }
@@ -178,14 +179,14 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
     // The same error over and over (e.g. every frame) is kept once.
     if (entries.isNotEmpty && entries.first.message == e.message && e.at.difference(entries.first.at).inSeconds.abs() < 30) return;
     entries = [e, ...entries].take(_max).toList();
-    _prefs?.setString(_key, jsonEncode([for (final x in entries) x.toJson()]));
+    BigStore.instance.setString(_key, jsonEncode([for (final x in entries) x.toJson()]));
     notifyListeners();
   }
 
   void clear() {
     entries = [];
     lastSessionCrash = null;
-    _prefs?.remove(_key);
+    BigStore.instance.remove(_key);
     notifyListeners();
   }
 

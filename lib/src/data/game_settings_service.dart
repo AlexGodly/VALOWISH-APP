@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'big_store.dart';
 import '../riot/riot_client.dart';
 import 'crosshair.dart';
 import 'crosshair_library.dart';
@@ -77,16 +78,14 @@ class GameSettingsStore extends ChangeNotifier {
     if (_backupsLoaded) return;
     _backupsLoaded = true;
     try {
-      final p = await SharedPreferences.getInstance();
-      final list = jsonDecode(p.getString(_backupsKey) ?? '[]') as List;
+      final list = jsonDecode(BigStore.instance.getString(_backupsKey) ?? '[]') as List;
       backups = [for (final j in list.whereType<Map>()) SettingsBackup.fromJson(j)].whereType<SettingsBackup>().toList()..sort((a, b) => b.at.compareTo(a.at));
     } catch (_) {}
     notifyListeners();
   }
 
   Future<void> _saveBackups() async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_backupsKey, jsonEncode([for (final b in backups) b.toJson()]));
+    await BigStore.instance.setString(_backupsKey, jsonEncode([for (final b in backups) b.toJson()]));
     notifyListeners();
   }
 

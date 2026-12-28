@@ -17,8 +17,11 @@ Rect coverRect(Size image, Size box, double x, double y, double z) {
 }
 
 class SharpCover extends StatefulWidget {
-  const SharpCover({super.key, required this.url, this.x = 0, this.y = 0, this.z = 1, this.soft = false, this.live = false});
+  const SharpCover({super.key, required this.url, this.x = 0, this.y = 0, this.z = 1, this.soft = false, this.live = false, this.hd = ''});
   final String url;
+
+  /// A larger copy to try first ('' = none).
+  final String hd;
   final double x, y, z;
 
   /// Blurred, as a backdrop.
@@ -32,6 +35,9 @@ class SharpCover extends StatefulWidget {
 
 class _SharpCoverState extends State<SharpCover> {
   static Future<ui.FragmentProgram>? _program;
+
+  /// Large copies that aren't made yet: not asked for again this session.
+  static final Set<String> _missing = {};
   ImageStream? _stream;
   late final ImageStreamListener _listener = ImageStreamListener(_got, onError: (_, __) => _next());
   late List<String> _urls = _list();
@@ -44,7 +50,7 @@ class _SharpCoverState extends State<SharpCover> {
   List<String> _list() {
     final u = widget.url.split('#').first;
     final hd = hdCopy(u);
-    return [if (hd != null) hd, u];
+    return [if (widget.hd.isNotEmpty && !_missing.contains(widget.hd)) widget.hd, if (hd != null) hd, u];
   }
 
   @override
@@ -70,6 +76,7 @@ class _SharpCoverState extends State<SharpCover> {
   }
 
   void _next() {
+    if (_urls[_at] == widget.hd) _missing.add(widget.hd);
     if (!mounted) return;
     if (_at + 1 < _urls.length) {
       _at++;

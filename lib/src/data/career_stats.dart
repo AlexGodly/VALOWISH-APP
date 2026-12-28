@@ -5,8 +5,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'big_store.dart';
 import '../riot/riot_accounts.dart';
 import '../riot/riot_client.dart';
 import 'match_stats.dart';
@@ -284,8 +284,7 @@ class CareerStats extends ChangeNotifier {
   Future<void> _restore(String puuid) async {
     if (_lines.containsKey(puuid)) return;
     try {
-      final p = await SharedPreferences.getInstance();
-      final raw = p.getString('stats.lines2.$puuid');
+      final raw = BigStore.instance.getString('stats.lines2.$puuid');
       _lines[puuid] = raw == null ? [] : [for (final j in (jsonDecode(raw) as List).whereType<Map>()) MatchLine.fromJson(j)];
     } catch (_) {
       _lines[puuid] = [];
@@ -297,8 +296,7 @@ class CareerStats extends ChangeNotifier {
       final l = [..._lines[puuid]!]..sort((a, b) => b.start.compareTo(a.start));
       if (l.length > _kMax) l.removeRange(_kMax, l.length);
       _lines[puuid] = l;
-      final p = await SharedPreferences.getInstance();
-      await p.setString('stats.lines2.$puuid', jsonEncode([for (final x in l) x.toJson()]));
+      await BigStore.instance.setString('stats.lines2.$puuid', jsonEncode([for (final x in l) x.toJson()]));
     } catch (_) {}
   }
 
