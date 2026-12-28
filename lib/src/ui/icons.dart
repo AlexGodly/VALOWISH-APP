@@ -12,10 +12,18 @@ class VIcon extends StatelessWidget {
   final Color? color;
   final bool active;
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        size: Size.square(size),
-        painter: _GlyphPainter(glyph, color ?? IconTheme.of(context).color ?? VColors.white, active),
-      );
+  Widget build(BuildContext context) {
+    // The Riot icon comes from assets/riot, drawn as the files are: grey while
+    // its tab is closed, white on the open tab, red anywhere else.
+    if (glyph == VGlyph.riot) {
+      final file = color == VColors.red ? 'riot_red' : active ? 'riot_open' : 'riot_closed';
+      return SizedBox.square(dimension: size, child: Transform.scale(scale: 1.14, child: Image.asset('assets/riot/$file.png', filterQuality: FilterQuality.medium)));
+    }
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _GlyphPainter(glyph, color ?? IconTheme.of(context).color ?? VColors.white, active),
+    );
+  }
 }
 
 class _GlyphPainter extends CustomPainter {
@@ -159,9 +167,7 @@ class _GlyphPainter extends CustomPainter {
         final needle = poly([15.5, 8.5, 13.2, 13.2, 8.5, 15.5, 10.8, 10.8]);
         canvas.drawPath(needle, active ? fill : stroke);
       case VGlyph.riot:
-        final fist = poly([5, 6, 18, 3, 20, 16, 7, 20]);
-        canvas.drawPath(fist, active ? fill : stroke);
-        canvas.drawLine(const Offset(9, 9), const Offset(16, 7.5), stroke..color = active ? const VColor(0xFF080B10) : color);
+        break; // Image files, see VIcon.
     }
   }
 
