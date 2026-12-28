@@ -136,6 +136,10 @@ class _Tab extends StatelessWidget {
               else
                 Icon(entry.icon, size: sub ? 18 : 21, color: selected ? color : entry.action ? VColors.text : VColors.muted),
               // Only the open tab spells its name out; the rest are icons.
+              if (!selected && (entry.count ?? 0) > 0) ...[
+                const SizedBox(width: 4),
+                Text('${entry.count}', style: VText.d(13, weight: FontWeight.w900, color: VColors.red)),
+              ],
               if (selected) ...[
                 const SizedBox(width: 6),
                 Text(label.toUpperCase(), style: VText.d(sub ? 13 : 14, weight: FontWeight.w800, color: VColors.text)),

@@ -623,7 +623,7 @@ class _FriendButtonState extends State<FriendButton> {
           if (f.isSent(u)) {
             return OutlinedButton.icon(
               onPressed: () async {
-                if (await confirm(context, title: 'CANCEL THE REQUEST?', message: '$n won\'t see your friend request anymore.', ok: 'CANCEL REQUEST')) await _do(() => f.remove(u).then((_) => null), 'Request cancelled');
+                if (await confirm(context, title: 'TAKE BACK THE REQUEST?', message: '$n won\'t see your friend request anymore.', ok: 'TAKE IT BACK')) await _do(() => f.remove(u).then((_) => null), 'Request taken back');
               },
               icon: const Icon(Icons.schedule, size: 18),
               label: const Text('REQUEST SENT'),
