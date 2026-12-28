@@ -41,7 +41,7 @@ import 'wishcoin.dart';
 import 'widgets.dart';
 import 'streak_alert_switches.dart';
 import 'ui_sfx.dart';
-import 'limited_packs.dart' show LimitedPacksTab;
+import 'limited_packs.dart' show GameCover, LimitedPacksTab;
 import 'market_cards.dart' show showCardMenu;
 import 'notices_screen.dart' show NoticeSettings;
 
@@ -2632,8 +2632,14 @@ class CardGamePack extends StatelessWidget {
                     child: Transform.rotate(angle: -0.06, child: AspectRatio(aspectRatio: 0.72, child: IgnorePointer(child: CollectCard(item: front)))),
                   ),
                 )
+              else if (kindKey.startsWith('tcg:'))
+                // 40.0: a card of the game on its wrapper, also before you have one.
+                Align(
+                  alignment: const Alignment(0, -0.15),
+                  child: FractionallySizedBox(widthFactor: 0.6, child: Transform.rotate(angle: -0.06, child: AspectRatio(aspectRatio: 0.72, child: GameCover(kindKey.substring(4))))),
+                )
               else
-                Align(alignment: const Alignment(0, -0.2), child: Icon(kindKey.startsWith('tcg:') ? Icons.style : Icons.gps_fixed, size: compact ? 30 : 40, color: VColors.white70)),
+                Align(alignment: const Alignment(0, -0.2), child: Icon(Icons.gps_fixed, size: compact ? 30 : 40, color: VColors.white70)),
               // Name band and progress.
               Positioned(
                 left: 0,

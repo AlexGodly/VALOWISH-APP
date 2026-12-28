@@ -12,6 +12,7 @@ import '../data/monthly_packs.dart';
 import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart';
+import 'net_image.dart';
 import 'pack_rip.dart' show PackLook, PackWrapper;
 import 'theme.dart' hide editionColor;
 import 'widgets.dart';
@@ -24,6 +25,33 @@ Future<void> _loadCovers() async {
   try {
     _covers = {for (final e in (jsonDecode(await rootBundle.loadString('assets/data/tcg_covers.json')) as Map).entries) '${e.key}': '${e.value}'};
   } catch (_) {}
+}
+
+/// A card of a game on its wrapper, for games you have nothing of yet.
+class GameCover extends StatefulWidget {
+  const GameCover(this.game, {super.key});
+  final String game;
+  @override
+  State<GameCover> createState() => _GameCoverState();
+}
+
+class _GameCoverState extends State<GameCover> {
+  @override
+  void initState() {
+    super.initState();
+    if (_covers.isEmpty) {
+      _loadCovers().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = _covers[widget.game] ?? '';
+    const none = Center(child: Icon(Icons.style, size: 40, color: VColors.white70));
+    return url.isEmpty ? none : webImage(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => none);
+  }
 }
 
 (int, int, int) _palette(Color c) {
