@@ -377,6 +377,22 @@ extension _GearBoard on _MyGearScreenState {
     );
   }
 
+  /// A random card, title or set of expressions.
+  Widget _dices(AppScope s, List<_Expr> exprs) => PopupMenuButton<int>(
+        tooltip: 'Random card, title or expressions',
+        enabled: !busy,
+        onSelected: (i) => switch (i) { 0 => _rerollCard(s, 'card'), 1 => _rerollCard(s, 'title'), _ => _rerollSpray(s, exprs[i - 2]) },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 0, child: Text('Random player card')),
+          const PopupMenuItem(value: 1, child: Text('Random title')),
+          for (var i = 0; i < math.min(4, exprs.length); i++) PopupMenuItem(value: i + 2, child: Text('Random expression, ${const ['top', 'right', 'bottom', 'left'][i]}')),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.casino_outlined, size: 18, color: VColors.muted), const SizedBox(width: 6), Text('Random', style: VText.b(13, weight: FontWeight.w700, color: VColors.muted))]),
+        ),
+      );
+
   Widget _name(String t, {TextAlign align = TextAlign.center}) => Text(t.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: align, style: VText.d(20, weight: FontWeight.w900));
 
   Widget _board(BuildContext context, AppScope s, Map lo) => LayoutBuilder(builder: (context, box) {
@@ -399,11 +415,7 @@ extension _GearBoard on _MyGearScreenState {
                   const SizedBox(height: 10),
                   LayoutBuilder(builder: (context, b) => _Wheel(exprs: exprs, size: math.min(b.maxWidth, 250), onTap: (i) => _openItems(context, s, 'sprays', slot: i))),
                   const SizedBox(height: 12),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    _dice(() => _rerollCard(s, 'card'), tip: 'Random player card'),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text('Random card', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted))),
-                  ]),
+                  _dices(s, exprs),
                 ]),
               ),
             ]),
@@ -447,7 +459,9 @@ extension _GearBoard on _MyGearScreenState {
                     SizedBox(height: head + 8, child: Align(alignment: Alignment.topCenter, child: _name('Player card'))),
                     Expanded(child: _stand(context, s, lo)),
                     SizedBox(height: head + 4, child: Center(child: _name('Expressions'))),
-                    _Wheel(exprs: exprs, size: h * 0.3, onTap: (i) => _openItems(context, s, 'sprays', slot: i)),
+                    _Wheel(exprs: exprs, size: h * 0.29, onTap: (i) => _openItems(context, s, 'sprays', slot: i)),
+                    const SizedBox(height: 8),
+                    _dices(s, exprs),
                   ]),
                 ),
               ]),
@@ -540,13 +554,12 @@ extension _GearBoard on _MyGearScreenState {
 // ---------------------------------------------------------------- a page: browse on the left, look at it on the right
 
 class _StageShell extends StatelessWidget {
-  const _StageShell({required this.title, required this.stage, required this.bar, required this.browser, this.tabs = const [], this.tab = 0, this.onTab, this.glow, this.phoneStage = 300});
+  const _StageShell({required this.title, required this.stage, required this.bar, required this.browser, this.tabs = const [], this.tab = 0, this.onTab, this.glow});
   final String title;
   final List<String> tabs;
   final int tab;
   final ValueChanged<int>? onTab;
   final Widget stage, bar;
-  final double phoneStage;
 
   /// The slivers of the browser: search, filters, tiles.
   final List<Widget> Function(BuildContext context, double width) browser;
@@ -592,7 +605,7 @@ class _StageShell extends StatelessWidget {
               return Column(children: [
                 Expanded(
                   child: CustomScrollView(slivers: [
-                    SliverToBoxAdapter(child: ConstrainedBox(constraints: BoxConstraints(minHeight: phoneStage), child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: stage))),
+                    SliverToBoxAdapter(child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 300), child: Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: stage))),
                     ...browser(context, box.maxWidth),
                   ]),
                 ),
@@ -706,12 +719,11 @@ class _PickTile extends StatelessWidget {
 
 /// EQUIP as the game has it, with the star next to it.
 class _EquipBar extends StatelessWidget {
-  const _EquipBar({required this.label, required this.onEquip, this.starred, this.onStar, this.note = '', this.busy = false, this.more = const []});
+  const _EquipBar({required this.label, required this.onEquip, this.starred, this.onStar, this.note = '', this.busy = false});
   final String label, note;
   final VoidCallback? onEquip, onStar;
   final bool? starred;
   final bool busy;
-  final List<Widget> more;
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 860;
@@ -748,7 +760,7 @@ class _EquipBar extends StatelessWidget {
           );
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
       if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(note, style: VText.b(13, weight: FontWeight.w700))),
-      Row(children: [...more, if (!phone) const Spacer(), if (star != null) star, phone ? Expanded(child: button) : button]),
+      Row(children: [if (!phone) const Spacer(), if (star != null) star, phone ? Expanded(child: button) : button]),
     ]);
   }
 }
