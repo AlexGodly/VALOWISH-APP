@@ -21,6 +21,7 @@ import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
 import 'cases_crates.dart' show BoxesTab, JackpotTab;
+import 'shop_news.dart';
 import 'wheel_reel.dart' show TokenBar, WheelReelTab;
 import 'unique_colors.dart';
 import '../engine/engine.dart' show fmt, uid;
@@ -335,6 +336,15 @@ class _CollectCardState extends State<CollectCard> {
           ? DrawnCard(item)
           : cos.isNotEmpty
           ? cosmeticArt(item, cos)
+          : item.kind == 'tcg:marvelsnap'
+          ? Stack(fit: StackFit.expand, children: [
+              webImage(snapGlow(orig), fit: BoxFit.cover, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => const SizedBox()),
+              const ColoredBox(color: Color(0x59000000)),
+              Align(
+                alignment: const Alignment(0, -0.55),
+                child: AspectRatio(aspectRatio: 0.75, child: cardPic(orig, fallbacks: [item.small], missing: DrawnCard(item))),
+              ),
+            ])
           : cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter, missing: tcg ? DrawnCard(item) : null);
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
@@ -498,7 +508,7 @@ class _CardShopScreenState extends State<CardShopScreen> {
         ),
         body: Column(children: [
           // 19.0: the shop's tabs as icon tiles, each in its own colour.
-          _ShopTabs(value: tab, onChanged: (k) => setState(() => tab = k)),
+          _ShopTabs(value: tab, book: book, onChanged: (k) => setState(() => tab = k)),
           // 21.0: Luck and Pirate tokens, switched on here.
           const TokenBar(),
           Expanded(
@@ -2345,41 +2355,47 @@ class _PlayStreakPanel extends StatelessWidget {
 final kShopTabIds = [for (final t in _ShopTabs.tabs) t.$1];
 
 class _ShopTabs extends StatelessWidget {
-  const _ShopTabs({required this.value, required this.onChanged});
+  const _ShopTabs({required this.value, required this.book, required this.onChanged});
+  final CardBook book;
   final String value;
   final ValueChanged<String> onChanged;
 
   // Shops, then openings, then trading, your cards and earning.
   static const tabs = [
-    ('store', 'Store', Icons.storefront_outlined, VColors.red, false),
-    ('night', 'Night Market', Icons.nightlight_outlined, VColors.violet, false),
-    ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold, false),
-    ('rip', 'Packs', Icons.inventory_2, VColors.red, false),
-    ('singles', 'Singles', Icons.style, VColors.gold, false),
-    ('cases', 'Cases', Icons.work, VColors.amber, false),
-    ('crates', 'Crates', Icons.inventory, VColor(0xFF9BA57A), false),
-    ('packages', 'Spin', Icons.redeem, VColors.violet, false),
-    ('jackpot', 'Jackpot', Icons.casino, VColors.gold, false),
-    ('wheel', 'Wheel', Icons.album, VColors.gold, true),
-    ('reel', 'Reel', Icons.view_carousel, VColor(0xFF4FB8E8), true),
-    ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber, false),
-    ('market', 'Player Market', Icons.groups_outlined, VColor(0xFF4FB8E8), false),
-    ('collection', 'Collection', Icons.collections_bookmark_outlined, VColors.green, false),
-    ('earn', 'Earn WishCoins', Icons.savings_outlined, VColors.amber, false),
+    ('store', 'Store', Icons.storefront_outlined, VColors.red),
+    ('night', 'Night Market', Icons.nightlight_outlined, VColors.violet),
+    ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold),
+    ('rip', 'Packs', Icons.inventory_2, VColors.red),
+    ('singles', 'Singles', Icons.style, VColors.gold),
+    ('cases', 'Cases', Icons.work, VColors.amber),
+    ('crates', 'Crates', Icons.inventory, VColor(0xFF9BA57A)),
+    ('packages', 'Spin', Icons.redeem, VColors.violet),
+    ('jackpot', 'Jackpot', Icons.casino, VColors.gold),
+    ('wheel', 'Wheel', Icons.album, VColors.gold),
+    ('reel', 'Reel', Icons.view_carousel, VColor(0xFF4FB8E8)),
+    ('packs', 'Limited packs', Icons.inventory_2_outlined, VColors.amber),
+    ('market', 'Player Market', Icons.groups_outlined, VColor(0xFF4FB8E8)),
+    ('collection', 'Collection', Icons.collections_bookmark_outlined, VColors.green),
+    ('earn', 'Earn WishCoins', Icons.savings_outlined, VColors.amber),
   ];
 
   @override
-  Widget build(BuildContext context) => SfxTag('tab', child: _build(context));
+  Widget build(BuildContext context) {
+    // 41.0: what you look at stops being new.
+    WidgetsBinding.instance.addPostFrameCallback((_) => ShopNews.seen(book, value));
+    return SfxTag('tab', child: ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => _build(context)));
+  }
 
   Widget _build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     final wide = w >= 1000;
-    Widget tile((String, String, IconData, Color, bool) t) {
-      final on = value == t.$1;
+    final tags = ShopNews.tags(book, [for (final t in tabs) t.$1]);
+    Widget tile((String, String, IconData, Color) t) {
+      final on = value == t.$1, tag = tags[t.$1] ?? '';
       final c = uniqueColor('shop:${t.$1}');
       return Padding(
         padding: const EdgeInsets.only(right: 8, bottom: 8),
-        child: Material(
+        child: Stack(clipBehavior: Clip.none, children: [Material(
           color: on ? c : VColors.panel,
           shape: cutShape(cut: 8, side: BorderSide(color: on ? c : c.withValues(alpha: 0.35))),
           clipBehavior: Clip.antiAlias,
@@ -2394,12 +2410,11 @@ class _ShopTabs extends StatelessWidget {
                       Icon(t.$3, size: 18, color: on ? VColors.white : c),
                       const SizedBox(width: 8),
                       Text(t.$2.toUpperCase(), style: VText.d(15, weight: FontWeight.w900, color: on ? VColors.white : VColors.text)),
-                      if (t.$5) ...[const SizedBox(width: 6), _newTag(on)],
+                      if (tag.isNotEmpty) ...[const SizedBox(width: 6), _newTag(tag, on)],
                     ])
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       Stack(clipBehavior: Clip.none, children: [
                         Icon(t.$3, size: 22, color: on ? VColors.white : c),
-                        if (t.$5) Positioned(right: -26, top: -4, child: _newTag(on)),
                       ]),
                       const SizedBox(height: 4),
                       Text(t.$2.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.d(11, weight: FontWeight.w900, color: on ? VColors.white : VColors.text)),
@@ -2407,6 +2422,8 @@ class _ShopTabs extends StatelessWidget {
             ),
           ),
         ),
+          if (!wide && tag.isNotEmpty) Positioned(right: 4, top: -6, child: IgnorePointer(child: _newTag(tag, on))),
+        ]),
       );
     }
 
@@ -2414,14 +2431,14 @@ class _ShopTabs extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 2),
       child: wide
           ? Wrap(children: [for (final t in tabs) tile(t)])
-          : SizedBox(height: 74, child: ListView(scrollDirection: Axis.horizontal, children: [for (final t in tabs) tile(t)])),
+          : SizedBox(height: 80, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.only(top: 6), children: [for (final t in tabs) tile(t)])),
     );
   }
 
-  Widget _newTag(bool on) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-        decoration: BoxDecoration(color: on ? VColors.white : VColors.green, borderRadius: BorderRadius.circular(3)),
-        child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: on ? VColors.red : VColors.black)),
+  Widget _newTag(String tag, bool on) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: BoxDecoration(color: on ? VColors.white : tag == 'NEW' ? VColors.green : VColors.gold, borderRadius: BorderRadius.circular(3)),
+        child: Text(tag, maxLines: 1, style: VText.b(10, weight: FontWeight.w900, color: on ? VColors.red : VColors.black)),
       );
 }
 

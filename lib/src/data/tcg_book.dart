@@ -167,10 +167,12 @@ class TcgGame {
       final code = _c.ids[i], own = _c.own[i];
       // 34.0: a print with no picture anywhere: the app draws the card itself.
       final none = own == 'none';
-      final big = none ? '' : own.isNotEmpty ? own : _c.img.replaceAll('{id}', code);
+      // 41.0: Marvel Snap's pictures have wide empty margins: only the card itself.
+      final snap = own.contains('marvelsnapzone.com');
+      final big = none ? '' : snap ? snapPicture(own) : own.isNotEmpty ? own : _c.img.replaceAll('{id}', code);
       // Cards with their own picture (Legends of Runeterra) are big files: grids
       // use a 400px copy from the free wsrv.nl image service.
-      final small = none ? '' : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (_c.thumb.isEmpty ? big : _c.thumb.replaceAll('{id}', code));
+      final small = none ? '' : snap ? snapPicture(own, width: 400) : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (_c.thumb.isEmpty ? big : _c.thumb.replaceAll('{id}', code));
       return Item(
         id: id,
         kind: 'tcg:${info.id}',
@@ -419,3 +421,12 @@ Item cardItem(Catalog c, String id) {
   }
   return c.item(id);
 }
+
+/// 41.0: a Marvel Snap card cut out of its 1024 px picture (every card sits in the
+/// same place on it), enlarged sharply so it stays crisp on big screens.
+String snapPicture(String url, {int width = 1080}) =>
+    'https://wsrv.nl/?url=${Uri.encodeComponent(url.split('#').first)}&cx=153&cy=22&cw=720&ch=960&precrop&w=$width&output=webp&q=90';
+
+/// The card's own colours as a 16 px picture: stretched, it is a soft backdrop
+/// that costs nothing to draw.
+String snapGlow(String picture) => picture.replaceFirst(RegExp(r'&cx=.*$'), '&cx=250&cy=250&cw=500&ch=500&precrop&w=16&output=webp');

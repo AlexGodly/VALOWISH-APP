@@ -296,11 +296,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (lvl > 0) ...[
                     const SizedBox(width: 10),
                     Tooltip(
-                      message: 'Minigames level',
+                      message: 'VALOWISH level',
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                         decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [Color(0xFFE6C599), Color(0xFF9C6B12)])),
-                        child: Text('LV $lvl', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)),
+                        child: Text('VALOWISH level $lvl', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)),
                       ),
                     ),
                   ],
@@ -426,8 +426,32 @@ class _ProfilePageState extends State<ProfilePage> {
   List<Widget> _hidden(AppScope s) {
     if (!_isMe(s)) return const [];
     final off = shareOf(s.data)['on'] == false, n = hiddenParts(s.data);
-    if (!off && n == 0) return const [];
+    // 41.0, once: what everyone sees on it.
+    final note = !off && !StorePrefs.instance.on('profile.note41') && s.riot.accounts.isNotEmpty;
+    if (!off && n == 0 && !note) return const [];
     return [
+      if (note) ...[
+        const SizedBox(height: 10),
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Everyone can see your VALORANT tab', style: VText.d(19, weight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            const Muted('Your stores, collection, rank and matches show on your profile, like the rest of it. Hide any part, an account or the whole profile whenever you want.', size: 13),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton(onPressed: () => setState(() => StorePrefs.instance.put('profile.note41', true)), child: const Text('OK')),
+              OutlinedButton(
+                onPressed: () {
+                  StorePrefs.instance.put('profile.note41', true);
+                  _edit(s, 'show');
+                },
+                child: const Text('Choose what shows'),
+              ),
+            ]),
+          ]),
+        ),
+      ],
+      if (off || n > 0) ...[
       const SizedBox(height: 10),
       InkWell(
         onTap: () => _edit(s, off ? 'privacy' : 'show'),
@@ -438,6 +462,7 @@ class _ProfilePageState extends State<ProfilePage> {
           Text('Change', style: VText.b(13, weight: FontWeight.w800, color: VColors.red)),
         ]),
       ),
+      ],
     ];
   }
 

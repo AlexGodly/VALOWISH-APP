@@ -212,7 +212,9 @@ DISCORD_PERMISSIONS_REMOVED = ("RECORD_AUDIO", "FOREGROUND_SERVICE_MICROPHONE", 
 MAIN_ACTIVITY = """package com.alexgodly.valowish
 
 import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -236,8 +238,37 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "renderer" -> result.success(if (classicRenderer) "classic" else "new")
                 "lastExit" -> result.success(lastExit())
+                "icon" -> result.success(setIcon(call.arguments as? String ?: ""))
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    /** 41.0: the icon on the home screen. Each one is an alias of this screen in the
+     *  manifest; the picked one is turned on first, then the others off. */
+    private fun setIcon(name: String): Boolean {
+        return try {
+            val pm = packageManager
+            val all = pm.getPackageInfo(packageName, PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS)
+                .activities.orEmpty().map { it.name }.filter { it == "$packageName.MainActivity" || it.startsWith("$packageName.Icon_") }
+            val want = if (name.isEmpty()) "$packageName.MainActivity" else "$packageName.Icon_$name"
+            if (want !in all) return false
+            fun put(cls: String, on: Boolean) {
+                val c = ComponentName(packageName, cls)
+                val now = pm.getComponentEnabledSetting(c)
+                val isOn = now == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                    (now == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && cls.endsWith(".MainActivity"))
+                if (isOn != on) pm.setComponentEnabledSetting(
+                    c,
+                    if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+            put(want, true)
+            all.filter { it != want }.forEach { put(it, false) }
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -330,6 +361,82 @@ def discord_android():
         kt.write_text(MAIN_ACTIVITY, encoding="utf-8")
         (kt.parent / "ValowishApplication.kt").write_text(VALOWISH_APPLICATION, encoding="utf-8")
     print("Discord SDK wired into Android")
+
+
+def android_icons():
+    """41.0: the icons to pick for the home screen (tool/app_icons.py), as light
+    vector drawings. The launcher entry stays named .MainActivity, so icons people
+    already have on their home screen keep working; the screen itself becomes
+    .VwActivity and each icon is an alias of it."""
+    import app_icons
+    res = ROOT / "android/app/src/main/res"
+    path = ROOT / "android/app/src/main/AndroidManifest.xml"
+    text = path.read_text(encoding="utf-8")
+    if ".VwActivity" in text:
+        return
+    launcher = re.search(r"\s*<intent-filter>\s*<action android:name=\"android.intent.action.MAIN\"\s*/>\s*<category android:name=\"android.intent.category.LAUNCHER\"\s*/>\s*</intent-filter>", text)
+    if not launcher or 'android:name=".MainActivity"' not in text:
+        sys.exit("AndroidManifest.xml: no launcher entry to make icons for")
+    for kt in (ROOT / "android/app/src/main").rglob("MainActivity.kt"):
+        code = kt.read_text(encoding="utf-8")
+        (kt.parent / "VwActivity.kt").write_text(code.replace("class MainActivity", "class VwActivity", 1), encoding="utf-8")
+        kt.unlink()
+    text = text.replace(launcher.group(0), "", 1).replace('android:name=".MainActivity"', 'android:name=".VwActivity"', 1)
+    open_it = ('\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n'
+               '                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>')
+    alias = ('\n        <activity-alias android:name=".{}" android:targetActivity=".VwActivity" android:exported="true" '
+             'android:enabled="{}" android:icon="{}" android:label="' + NAME + '">' + open_it + "\n        </activity-alias>")
+    out = alias.format("MainActivity", "true", "@mipmap/ic_launcher")
+
+    ns = 'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"'
+    def fill(pair):
+        return ('<aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="128" '
+                f'android:startColor="{pair[0]}" android:endColor="{pair[1]}"/></aapt:attr>')
+    def vector(m, v, scale, tile=""):
+        off = round(128 * (1 - scale) / 2, 3)
+        layers = "".join(f'<path android:fillType="evenOdd" android:pathData="{d}">{fill(c)}</path>' for d, c in ((m[4], v[3]), (m[3], v[2])))
+        return (f'<vector {ns} android:width="108dp" android:height="108dp" android:viewportWidth="128" android:viewportHeight="128">{tile}'
+                f'<group android:scaleX="{scale}" android:scaleY="{scale}" android:translateX="{off}" android:translateY="{off}">{layers}</group></vector>\n')
+    plain, round_ = res / "drawable", res / "drawable-anydpi-v26"
+    plain.mkdir(parents=True, exist_ok=True)
+    round_.mkdir(parents=True, exist_ok=True)
+    for v in app_icons.VARIANTS:
+        (plain / f"vwbg_{v[0]}.xml").write_text(
+            f'<shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:angle="270" android:startColor="{v[4][0]}" android:endColor="{v[4][1]}"/></shape>\n', encoding="utf-8")
+    for m, v in app_icons.every():
+        n = f"{m[0]}_{v[0]}"
+        (plain / f"vwfg_{n}.xml").write_text(vector(m, v, 0.42), encoding="utf-8")
+        tile = f'<path android:pathData="M28 0 H100 A28 28 0 0 1 128 28 V100 A28 28 0 0 1 100 128 H28 A28 28 0 0 1 0 100 V28 A28 28 0 0 1 28 0 Z">{fill(v[4])}</path>'
+        (plain / f"vwicon_{n}.xml").write_text(vector(m, v, 0.62, tile), encoding="utf-8")
+        (round_ / f"vwicon_{n}.xml").write_text(
+            f'<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/vwbg_{v[0]}"/>'
+            f'<foreground android:drawable="@drawable/vwfg_{n}"/><monochrome android:drawable="@drawable/vwfg_{n}"/></adaptive-icon>\n', encoding="utf-8")
+        out += alias.format(f"Icon_{n}", "false", f"@drawable/vwicon_{n}")
+    path.write_text(text.replace("</application>", out + "\n    </application>", 1), encoding="utf-8")
+    print("Android icons to pick:", len(app_icons.every()))
+
+
+# iPhones follow the picked theme with two pictures, not four: each one is a full 1024 px file.
+IOS_VARIANTS = {"theme", "classic", "coral", "inverse", "gold", "violet", "ocean", "mono", "theme_light"}
+
+
+def ios_icons():
+    """41.0: the same icons for iPhone, as alternate icons of the app."""
+    import app_icons
+    sets = ROOT / "ios/Runner/Assets.xcassets"
+    for m, v in app_icons.every(IOS_VARIANTS):
+        d = sets / f"vw-{m[0]}-{v[0]}.appiconset"
+        d.mkdir(parents=True, exist_ok=True)
+        app_icons.picture(m, v, 1024).convert("RGB").quantize(128).convert("RGB").save(d / "icon.png", optimize=True)
+        (d / "Contents.json").write_text('{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}\n', encoding="utf-8")
+    def project(text):
+        if "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS" in text:
+            return text
+        text, n = re.subn(r"(\n\s*)(ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;)", r"\1\2\1ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;", text)
+        if n < 1:
+            sys.exit("ios project has no AppIcon setting")
+        return text
+    edit("ios/Runner.xcodeproj/project.pbxproj", project)
 
 
 def patch_plugins_for_agp():
@@ -646,10 +753,12 @@ def main():
         (xml / "ota_filepaths.xml").write_text(OTA_PATHS)
         edit("android/app/build.gradle.kts", android_gradle)
         discord_android()
+        android_icons()
     if "ios" in platforms:
         edit("ios/Runner/Info.plist", ios_plist)
         edit("ios/Runner/Info.plist", ios_discord_scheme)
         ios_min_target()
+        ios_icons()
     if "windows" in platforms:
         edit("windows/CMakeLists.txt", windows_cmake)
         edit("windows/runner/main.cpp", windows_main)

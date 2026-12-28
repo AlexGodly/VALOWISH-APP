@@ -15,6 +15,7 @@ const kSettingsIndex = <(String, int, String, String)>[
   ('safety', 4, 'SAFETY', 'safety | disable risky features | riot does not officially support controlling the game from another device. use these at your own risk | platform | which queues and modes live shows: pc or console | console | block | report | privacy'),
   ('admin', 0, 'ADMIN', 'admin | admin | users | gift codes | badges'),
   ('look', 5, 'THEME', 'theme | themes | light mode | dark mode | valorant theme | colours | colors | appearance | match my device'),
+  ('icon', 5, 'APP ICON', 'app icon | icon | logo | launcher icon | home screen icon | taskbar | desktop shortcut | dock icon | discord icon | favicon'),
   ('tabs', 5, 'YOUR TABS', 'your tabs | dock | deck | sidebar | order | hide tabs | rearrange | names under the icons | presets | tab presets | new main tab | custom tab | move tabs | turn hidden tabs off | hide the dock while scrolling'),
   ('sounds', 5, 'SOUNDS', 'sounds | click sounds | tab sounds | main tabs | account switcher | openings and reveals | start-up music | volume | mute | '),
   ('performance', 5, 'PERFORMANCE', 'performance | performance mode | how much of your device valowish may use | applies right away. minigames can be turned off below to use even less | potato | nasa | full power | ram | memory | gb | graphics card | gpu | nvidia | amd | integrated | turn hidden tabs off completely | speed | lag | animations | fps'),

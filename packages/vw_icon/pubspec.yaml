@@ -1,0 +1,20 @@
+name: vw_icon
+description: The picked VALOWISH icon on the iPhone home screen and in the Mac Dock.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: VwIconPlugin
+      macos:
+        pluginClass: VwIconPlugin

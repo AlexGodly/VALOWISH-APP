@@ -446,8 +446,15 @@ class LevelPlaceChip extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(p.rank <= 3 ? Icons.workspace_premium : Icons.leaderboard_outlined, size: 16, color: c),
                 const SizedBox(width: 6),
-                Text('Number ${fmt(p.rank)} by level', style: VText.b(12.5, weight: FontWeight.w800, color: onDark ? Colors.white : VColors.text)),
-                Text(' of ${fmt(p.total)}', style: VText.b(12.5, color: onDark ? Colors.white70 : VColors.muted)),
+                // 41.0: #1/3, the place bigger than how many there are.
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: '#', style: VText.b(13, weight: FontWeight.w800, color: c)),
+                    TextSpan(text: fmt(p.rank), style: VText.d(21, weight: FontWeight.w900, color: onDark ? Colors.white : VColors.text)),
+                    TextSpan(text: '/${fmt(p.total)}', style: VText.b(12, weight: FontWeight.w700, color: onDark ? Colors.white70 : VColors.muted)),
+                  ]),
+                  semanticsLabel: 'Number ${fmt(p.rank)} of ${fmt(p.total)} by VALOWISH level',
+                ),
               ]),
             ),
           ),

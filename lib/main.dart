@@ -11,6 +11,8 @@ import 'src/data/tab_layout.dart' show TabLayout, TabScope;
 import 'src/riot/riot_client.dart' show RiotClient;
 import 'src/riot/riot_link.dart' show RiotLinkHttp;
 import 'src/riot/riot_link_setup.dart' show setupRiotLink;
+import 'src/platform/icon_apply.dart' show IconApply;
+import 'src/ui/app_icon.dart' show AppMark;
 import 'src/ui/look.dart' show Look;
 import 'src/ui/look_settings.dart' show LookGate;
 import 'src/ui/ui_sfx.dart';
@@ -138,6 +140,8 @@ Future<void> main() async {
   unawaited(ValSfx.init());
   // 34.0: VALOWISH's own title bar, before the first picture.
   await AppWindow.instance.init();
+  // 41.0: the picked icon on the window, shortcuts, the phone and the browser tab.
+  IconApply.start();
   AppWindow.say = showAppToast;
   final launch = StorePrefs.instance.get<String>('launch.loading');
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
@@ -441,7 +445,7 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
                       opacity: mark.clamp(0.0, 1.0),
                       child: ClipRect(
                         clipper: _Slice(_seg(t, 0, 0.35)),
-                        child: Image.asset('assets/branding/valowish-mark-256.png', height: 104, filterQuality: FilterQuality.medium),
+                        child: const AppMark(place: 'start', size: 104),
                       ),
                     ),
                   ),

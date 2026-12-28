@@ -47,6 +47,23 @@ class StorePrefs extends ChangeNotifier {
     // 28.4.1: the start-up music is turned off once for everyone.
     'sound.splashOff2841': false,
     'welcome.done': false,
+    // 41.0: what each shop section had when you last looked, and the one-time
+    // note about your profile's VALORANT tab.
+    'shop.seen': '{}',
+    'profile.note41': false,
+    // 41.0: the app's icon (Settings › App icon) and each place it is used.
+    'icon.mark': 'insignia',
+    'icon.color': 'coral',
+    'icon.on.top': true,
+    'icon.on.dock': true,
+    'icon.on.start': true,
+    'icon.on.window': true,
+    'icon.on.shortcut': true,
+    'icon.on.phone': true,
+    'icon.on.discord': true,
+    'icon.on.browser': true,
+    // 41.0: Live's party in the new look (off: the old one).
+    'live.party.new': true,
     // Live (4.0): turn off everything that acts in your game client (queue,
     // ready, privacy, invites, agent pick and lock, leaving). On by default.
     // 9.0: the VALOWISH profile is reached from Settings, not the switcher.

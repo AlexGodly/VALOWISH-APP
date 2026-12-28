@@ -41,6 +41,8 @@ dependencies:
   file_picker: ^10.3.3
   discord_social:
     path: packages/discord_social
+  vw_icon:
+    path: packages/vw_icon
 
 # image 4.6+ needs a newer archive than the other packages allow.
 dependency_overrides:

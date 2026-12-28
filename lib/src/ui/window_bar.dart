@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart' show DragToMoveArea, DragToResizeArea;
 
 import '../platform/app_window.dart';
+import 'app_icon.dart' show AppMark;
 import 'theme.dart';
 
 const kWindowBarHeight = 34.0;
@@ -56,7 +57,7 @@ class WindowBar extends StatelessWidget {
                 height: kWindowBarHeight,
                 child: Row(textDirection: TextDirection.ltr, children: [
                   const SizedBox(width: 12),
-                  Image.asset('assets/branding/valowish-mark-256.png', height: 17, filterQuality: FilterQuality.medium),
+                  const AppMark(place: 'window', size: 17),
                   const SizedBox(width: 9),
                   Text('VALOWISH', textDirection: TextDirection.ltr, style: VText.d(16, weight: FontWeight.w900, spacing: 1.4)),
                   const SizedBox(width: 10),
