@@ -427,7 +427,7 @@ class Mp extends ChangeNotifier {
   /// Leader: how many bots play along.
   void setBots(int n) {
     if ((inRoom && !isHost) || playing) return;
-    final room = math.max(0, maxPlayers - math.max(1, people.length));
+    final int room = math.max<int>(0, maxPlayers - math.max<int>(1, people.length));
     bots = [for (final b in kMpBots.take(n.clamp(0, room))) 'bot:${b.toLowerCase()}'];
     if (bots.isEmpty && format == 'coop') format = 'ffa';
     if (inRoom) _addBots();
