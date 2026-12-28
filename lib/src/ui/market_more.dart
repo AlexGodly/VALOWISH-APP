@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/people.dart' show nameOf;
 import '../data/card_book.dart';
 import '../data/card_economy.dart';
 import '../data/catalog.dart' show Item;
@@ -356,8 +357,8 @@ class _MarketTopState extends State<MarketTop> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${r['name'] ?? ''}'.isNotEmpty ? '${r['name']}' : '@${r['u']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
-                        if ('${r['name'] ?? ''}'.isNotEmpty) Text('@${r['u']}', style: VText.b(11, color: VColors.muted)),
+                        Text(nameOf(r['u']), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
+                        if (nameOf(r['u']) != '${r['u']}') Text('@${r['u']}', style: VText.b(11, color: VColors.muted)),
                         Text('${fmt((r['listings'] as num?)?.toInt() ?? 0)} on the market now', style: VText.b(11, color: VColors.muted)),
                       ]),
                     ),
@@ -756,7 +757,7 @@ class _MarketHistoryState extends State<MarketHistory> {
                 Text('${x['name'] ?? ''}'.isEmpty ? it.name : '${x['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
                 InkWell(
                   onTap: who.isEmpty ? null : () => openPerson(context, who),
-                  child: Text('${side == 'sold' ? 'to' : 'from'} @$who', style: VText.b(12, color: _blue, weight: FontWeight.w700)),
+                  child: Text('${side == 'sold' ? 'to' : 'from'} ${nameOf(who)}', style: VText.b(12, color: _blue, weight: FontWeight.w700)),
                 ),
                 Text(_when(x['at']), style: VText.m(9)),
               ])),
@@ -841,7 +842,7 @@ class _MarketLiveState extends State<MarketLive> {
                       const SizedBox(width: 10),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${x['name'] ?? ''}'.isEmpty ? it.name : '${x['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
-                        Text('@${x['seller']} → @${x['buyer']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: _blue, weight: FontWeight.w700)),
+                        Text('${nameOf(x['seller'])} → ${nameOf(x['buyer'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: _blue, weight: FontWeight.w700)),
                         Text(_when(x['at']), style: VText.m(9)),
                       ])),
                       CoinAmount((x['price'] as num?)?.toInt() ?? 0, size: 16),

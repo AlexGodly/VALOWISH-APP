@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_data.dart';
 import 'json_util.dart';
+import 'people.dart';
 
 /// VALOWISH friends with requests (9.0): Friends, Incoming and Sent.
 /// One tiny row per request on the server; names and pictures are read live
@@ -48,6 +49,9 @@ class VwFriends extends ChangeNotifier {
       incoming = [for (final x in asList(r['incoming'])) if (x is Map) x];
       sent = [for (final x in asList(r['sent'])) if (x is Map) x];
       error = null;
+      for (final x in [...friends, ...incoming, ...sent]) {
+        People.instance.learn('${x['username']}', name: '${x['name'] ?? ''}', pfp: '${x['pfp'] ?? ''}');
+      }
       _at = DateTime.now();
     } catch (e) {
       error = 'Friends couldn\'t be loaded. Check your connection.';

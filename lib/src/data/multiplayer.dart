@@ -340,11 +340,11 @@ class Mp extends ChangeNotifier {
     } else if (isHost) {
       isHost = false;
       ready = false;
-      news = '@$to leads the party now';
+      news = '${nameOf(to)} leads the party now';
       _track();
       notifyListeners();
     } else {
-      news = '@$to leads the party now';
+      news = '${nameOf(to)} leads the party now';
       notifyListeners();
     }
   }

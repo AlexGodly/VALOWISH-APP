@@ -86,7 +86,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   const SizedBox(height: 26),
                   choice(Icons.person_add_alt_1, 'CREATE AN ACCOUNT', 'Free. Keeps your lists and plans on every device and on the website.', VColors.red, () => setState(() => mode = 'signup'), filled: true),
                   choice(Icons.login, 'LOG IN', 'Already have a VALOWISH account? Pick up where you left off.', VColors.gold, () => setState(() => mode = 'login')),
-                  choice(Icons.phone_android, 'CONTINUE WITHOUT AN ACCOUNT', 'Everything stays on this device. You can create an account later in Profile.', VColors.muted, _done),
+                  choice(Icons.phone_android, 'CONTINUE WITHOUT AN ACCOUNT', 'Everything stays on this device. You can create an account later in the VALOWISH tab.', VColors.muted, _done),
                   const SizedBox(height: 8),
                   const Muted('Your Riot account is separate: sign in with Riot later to load your store, Locker and matches.', size: 11),
                 ] else ...[

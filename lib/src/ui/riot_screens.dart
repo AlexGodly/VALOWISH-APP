@@ -451,7 +451,7 @@ class RiotStorePanel extends StatelessWidget {
       return bar(Icons.login, VColors.red, '${s.data.profileName} isn\'t signed in on this device.', 'SIGN IN', () => riotSignIn(context, newAccount: true));
     }
     if (a == null && r.accounts.isNotEmpty) {
-      return bar(Icons.person_outline, VColors.muted, 'VALOWISH profile: store entered by hand. Switch to a Riot profile for your real store.', 'SWITCH', () => showProfileSwitcher(context));
+      return bar(Icons.person_outline, VColors.muted, 'Open one of your Riot accounts for its real store.', 'OPEN', () => showProfileSwitcher(context));
     }
     if (a == null) {
       return bar(Icons.bolt, VColors.red, 'Optional: sign in with Riot to fill in your store automatically.', 'SET UP', accounts);

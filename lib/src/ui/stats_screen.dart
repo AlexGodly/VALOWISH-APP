@@ -142,7 +142,7 @@ class _StatsScreenState extends State<StatsScreen> {
             const ScreenTitle('ADVANCED STATS', eyebrow: 'LIKE TRACKER.GG'),
             Panel(
               accent: VColors.red,
-              child: Text(a == null ? 'Add a Riot account (Profile → Accounts) to see your stats.' : 'Switch to a Riot account to see its stats.', style: VText.b(13)),
+              child: Text(a == null ? 'Add a Riot account (Riot → Accounts) to see your stats.' : 'Switch to a Riot account to see its stats.', style: VText.b(13)),
             ),
           ]);
         }

@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart' show kWebsiteUrl;
+import '../data/people.dart' show nameOf;
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import 'net_image.dart';
@@ -162,7 +163,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
                   const SizedBox(width: 4),
                   Text('${riot['name']}', style: VText.b(13, weight: FontWeight.w800)),
                 ]),
-              Text('@${r['owner']}', style: VText.m(12)),
+              Text(nameOf(r['owner']), style: VText.m(12)),
               VwBadgeRow(data: {'badges': asList(r['badges'])}, compact: true),
             ]),
             const SizedBox(height: 6),

@@ -15,8 +15,6 @@ import '../data/game_content.dart' show RankTier;
 import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
-import 'profile_picture.dart' show myPicture, PicArt;
-import 'profiles.dart' show valowishLook;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -63,7 +61,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 const Icon(Icons.insights_outlined, color: VColors.red),
                 const SizedBox(width: 12),
                 Expanded(child: Text(a == null
-                    ? 'Sign in with a Riot account (Profile → Accounts) to see your level, XP, rank, matches and insights here.'
+                    ? 'Sign in with a Riot account (Riot → Accounts) to see your level, XP, rank, matches and insights here.'
                     : widget.matches
                         ? 'Your matches come from your Riot account. Switch to a Riot profile to see them.'
                         : 'Your level, XP, rank, matches and insights come from your Riot account. Switch to a Riot profile to see them.', style: VText.b(13))),
@@ -230,14 +228,7 @@ class _ProfileCard extends StatelessWidget {
     final peak = rank == null ? null : s.content.rank(rank!.peakTier);
     final color = tier == null ? VColors.red : Color(tier.color);
     final title = c.title.isEmpty ? '' : s.catalog.item('playertitles:${c.title}').name;
-    // 17.0: the first section is your VALOWISH one: your VALOWISH name and
-    // picture when you're signed in, your Riot account's otherwise. Current and
-    // peak rank sit in their own section right under it.
-    final vw = s.cloud.user != null && s.cloud.username.isNotEmpty;
-    final pic = vw ? myPicture(s) : '';
-    // 35.0: the picture (with its crop) and background of your VALOWISH section.
-    final look = vw ? valowishLook(s) : (thumb: '', banner: '');
-    final banner = look.banner.isEmpty ? c.wideArt : look.banner;
+    final banner = c.wideArt;
     return ClipPath(
       clipper: ShapeBorderClipper(shape: cutShape(cut: 16)),
       child: Container(
@@ -259,17 +250,14 @@ class _ProfileCard extends StatelessWidget {
                 width: 74,
                 height: 74,
                 decoration: BoxDecoration(border: Border.all(color: color, width: 2), color: VColors.panel),
-                child: pic.isNotEmpty
-                    ? PicArt(pfp: pic, fallback: Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/branding/valowish-mark-256.png')))
-                    : c.smallArt.isEmpty
+                child: c.smallArt.isEmpty
                         ? Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/branding/valowish-mark-256.png'))
                         : webImage(c.smallArt, fit: BoxFit.cover),
               ),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (vw) Text('VALOWISH', style: VText.m(9, color: VColors.red)),
-                Text(vw ? '@${s.cloud.username}'.toUpperCase() : account.gameName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
-                Text(vw ? '${account.gameName}#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}' : '#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}', style: VText.m(11, color: VColors.text)),
+                Text(account.gameName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
+                Text('#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}', style: VText.m(11, color: VColors.text)),
                 const SizedBox(height: 8),
                 Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   _kv('LEVEL', c.level == null ? (AccountCards.instance.busy(account.puuid) ? '…' : '—') : '${c.level}'),

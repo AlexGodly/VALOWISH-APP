@@ -2212,7 +2212,7 @@ mixin _SpentExtras on State<_MoneySpentTab> {
       if (money > 0 || vp > 0) rows.add((name, money, vp));
     }
     final root = Map<String, dynamic>.from(d.root)..remove('riotProfiles');
-    add('VALOWISH profile', root);
+    if (d.riotProfiles.isEmpty) add('Your lists', root);
     for (final e in d.riotProfiles.entries) {
       add('${asMap(e.value)['riotId'] ?? 'Riot account'}', asMap(e.value)['data']);
     }

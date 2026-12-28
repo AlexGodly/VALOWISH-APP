@@ -10,13 +10,13 @@ import 'discover_screen.dart';
 import 'live_screen.dart';
 import 'minigames_screen.dart' show MinigamesScreen;
 import 'plan_screen.dart';
-import 'profile_screen.dart';
+import 'riot_screen.dart';
 import 'shell_tabs.dart';
-import 'social_screen.dart';
 import 'store_tabs.dart';
 import 'tab_editor.dart' show addTabsTo;
 import 'theme.dart';
 import 'tool_pages.dart';
+import 'valowish_screen.dart';
 import 'widgets.dart';
 
 /// One tab ('Store:bundles', 'Main:live'…) on its own, without its page's bar.
@@ -34,8 +34,8 @@ class TabHost extends StatelessWidget {
       'Collection' => CollectionScreen(only: tab),
       'Discover' => DiscoverScreen(only: tab),
       'Plan' => PlanScreen(only: tab),
-      'Profile' => ProfileScreen(only: tab, visible: visible),
-      'Social' => SocialScreen(only: tab, visible: visible),
+      'Riot' => RiotScreen(only: tab, visible: visible),
+      'VALOWISH' => ValowishScreen(only: tab),
       'Main' => switch (tab) {
           'live' => LiveScreen(visible: visible),
           'battlepass' => const BattlePassScreen(),

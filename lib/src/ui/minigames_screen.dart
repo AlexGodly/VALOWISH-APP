@@ -35,7 +35,10 @@ import 'card_shop.dart';
 import 'collectors.dart';
 import 'wishcoin.dart';
 import 'net_image.dart';
-import 'profile_picture.dart' show collectorPicture;
+import 'person.dart' show openPerson;
+import 'profile_picture.dart' show myBackground, myPicture;
+import 'profile_screen.dart' show AccountScreen;
+import 'profiles.dart' show valowishName;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -689,7 +692,7 @@ class HubTop extends StatelessWidget {
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final u = s.cloud.username;
         final on = s.cloud.user != null && u.isNotEmpty;
-        final bg = parseBg('${s.data.root['collectorBg'] ?? ''}');
+        final bg = parseBg(on ? myBackground(s) : '');
         final it = bg.id.isEmpty ? null : cardItem(s.catalog, bg.id);
         final art = it != null && it.known ? bgArt(it) : '';
         return Row(children: [
@@ -699,7 +702,7 @@ class HubTop extends StatelessWidget {
               shape: cutShape(cut: 11, side: BorderSide(color: VColors.gold.withValues(alpha: 0.75), width: 1.3)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () => on ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: u))) : toast(context, 'Log in to your VALOWISH account to have a collector profile.'),
+                onTap: () => on ? openPerson(context, u, tab: 'cards') : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
                 child: SizedBox(
                   height: 60,
                   child: Stack(fit: StackFit.expand, children: [
@@ -708,12 +711,12 @@ class HubTop extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
                       child: Row(children: [
-                        collectorPic(s, on ? collectorPicture(s) : '', size: 46, border: VColors.gold),
+                        collectorPic(s, on ? myPicture(s) : '', size: 46, border: VColors.gold),
                         const SizedBox(width: 11),
                         Expanded(
                           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(on ? '@$u' : 'Collector profile', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(19, weight: FontWeight.w900, color: Colors.white)),
-                            Text(on ? 'My collector profile' : 'Log in to have one', style: VText.b(12, color: Colors.white70)),
+                            Text(on ? valowishName(s) : 'Your profile', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(19, weight: FontWeight.w900, color: Colors.white)),
+                            Text(on ? 'My profile and cards' : 'Log in to have one', style: VText.b(12, color: Colors.white70)),
                           ]),
                         ),
                         const Icon(Icons.chevron_right, color: VColors.gold),

@@ -4,20 +4,19 @@
 // one tab per item kind with search, sorters and edition filters, and Lists with
 // sub tabs (priority list numbered). Only what its owner chose to share.
 import 'package:flutter/material.dart';
-import '../data/vw_friends.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/bundle_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
-import '../data/perf.dart' show minigamesOn;
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart' show bundleContents, openBundle;
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
-import 'collectors.dart' show CollectorProfile;
-import 'person.dart';
+import 'player_profile.dart' show openPlayerProfile;
+import 'profile_page.dart' show openProfile;
+import 'skin_lines.dart' show SkinLineCard, SkinLines;
 import 'skin_page.dart' show openSkin;
 import 'vw_badges.dart';
 import 'theme.dart';
@@ -27,44 +26,13 @@ const kVpIcon = 'https://media.valorant-api.com/currencies/85ad13f7-3d1b-5128-9e
 const kKcIcon = 'https://media.valorant-api.com/currencies/85ca954a-41f2-ce94-9b45-8ca3dd39a00d/displayicon.png';
 const kRadIcon = 'https://media.valorant-api.com/currencies/e59aa87c-4cbf-517a-5983-6e81511be9b7/displayicon.png';
 
-/// Opens a page by its link (username or random code).
-void openProfileLink(BuildContext context, String link) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileLinkScreen(link: link)));
-
-/// 12.1: one Riot account's own page, by its own link (/riot/<code>).
-void openRiotPageLink(BuildContext context, String code) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileLinkScreen(link: code, riot: true)));
-
-Future<Map?> loadRiotPage(String code) async {
-  final r = await Supabase.instance.client.rpc('shared_riot_page', params: {'share_id': code});
-  return r is Map && r['accounts'] is Map ? r : null;
-}
-
-/// Opens any VALOWISH link: /gamer/<name or code> or /riot/<code>.
+/// Opens any VALOWISH link, the ones made before 36.0 too.
 bool openAnyProfileLink(BuildContext context, String text) {
-  final m = RegExp(r'/(gamer|riot)/([^/?#\s]+)').firstMatch(text);
+  final m = RegExp(r'/(gamer|riot|collector)/([^/?#\s]+)').firstMatch(text);
   if (m == null) return false;
   final id = Uri.decodeComponent(m.group(2)!);
-  m.group(1) == 'riot' ? openRiotPageLink(context, id) : openProfileLink(context, id);
+  openProfile(context, id, tab: m.group(1) == 'collector' ? 'cards' : '');
   return true;
-}
-
-Future<Map?> loadSharedProfile(String link) async {
-  final r = await Supabase.instance.client.rpc('shared_profile', params: {'share_id': link});
-  return r is Map && r['accounts'] is Map ? r : null;
-}
-
-/// The page of the VALOWISH user who owns this Riot account, if they share it.
-final Map<String, Future<Map?>> _byRiot = {};
-Future<Map?> sharedProfileForRiot(String puuid, {bool fresh = false}) {
-  if (fresh) _byRiot.remove(puuid);
-  return _byRiot.putIfAbsent(puuid, () async {
-      try {
-        final r = await Supabase.instance.client.rpc('shared_profile_for_riot', params: {'riot_puuid': puuid});
-        return r is Map && r['accounts'] is Map ? r : null;
-      } catch (_) {
-        _byRiot.remove(puuid);
-        return null;
-      }
-    });
 }
 
 final Map<String, Future<Map?>> _badgesByRiot = {};
@@ -85,99 +53,12 @@ Future<List<Map>> searchValowishUsers(String q) async {
   return [for (final x in (r as List? ?? const [])) if (x is Map) x];
 }
 
-class ProfileLinkScreen extends StatefulWidget {
-  const ProfileLinkScreen({super.key, required this.link, this.riot = false});
-  final String link;
-  /// A Riot account's own page (/riot/<code>) instead of a VALOWISH profile.
-  final bool riot;
-  @override
-  State<ProfileLinkScreen> createState() => _ProfileLinkScreenState();
-}
-
-class _ProfileLinkScreenState extends State<ProfileLinkScreen> {
-  Map? data;
-  String? error;
-
-  @override
-  void initState() {
-    super.initState();
-    VwFriends.instance.load();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final r = widget.riot ? await loadRiotPage(widget.link) : await loadSharedProfile(widget.link);
-      // 35.0: no page, but a collector profile: that one opens instead.
-      if (r == null && !widget.riot && minigamesOn()) {
-        final p = await personOf(widget.link);
-        if (p != null && p['collector'] == true && mounted) {
-          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => CollectorProfile(username: widget.link.toLowerCase())));
-          return;
-        }
-      }
-      if (!mounted) return;
-      setState(() => r == null
-          ? error = widget.riot ? 'This page isn\'t shared anymore, or the link was replaced.' : 'This profile isn\'t shared, or this username doesn\'t use its name as a link.'
-          : data = r);
-    } catch (e) {
-      setState(() => error = 'Couldn\'t load this profile. Check your connection.');
-    }
-  }
-
-  String _riotTitle() {
-    final acc = asMap(data?['accounts']);
-    final a = acc.isEmpty ? const {} : asMap(acc.values.first);
-    return '${a['riotId'] ?? 'Riot account'}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final mine = !widget.riot && s.cloud.username.isNotEmpty && s.cloud.username.toLowerCase() == widget.link.toLowerCase();
-    final vf = VwFriends.instance;
-    final u = '${data?['username'] ?? widget.link}'.toLowerCase();
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.riot ? _riotTitle() : '@${data?['username'] ?? widget.link}'), actions: [
-        if (!mine && data?['username'] != null && vf.signedIn)
-          ListenableBuilder(
-            listenable: vf,
-            builder: (context, _) {
-              final state = vf.isFriend(u) ? 'friends' : vf.isSent(u) ? 'sent' : vf.isIncoming(u) ? 'incoming' : '';
-              return TextButton.icon(
-              onPressed: () async {
-                try {
-                  if (state == 'friends' || state == 'sent') {
-                    if (!await confirm(context, title: state == 'friends' ? 'REMOVE @$u?' : 'CANCEL REQUEST?', message: state == 'friends' ? 'You stop being VALOWISH friends.' : 'Your request to @$u is withdrawn.', ok: 'YES', danger: true)) return;
-                    await vf.remove(u);
-                  } else if (state == 'incoming') {
-                    await vf.answer(u, true);
-                  } else {
-                    await vf.send(u);
-                  }
-                } catch (_) {
-                  if (context.mounted) toast(context, 'That didn\'t go through. Try again.');
-                }
-                if (mounted) setState(() {});
-              },
-              icon: Icon(switch (state) { 'friends' => Icons.check, 'sent' => Icons.schedule, 'incoming' => Icons.check_circle_outline, _ => Icons.person_add_alt_1 }, size: 18),
-              label: Text(switch (state) { 'friends' => 'FRIENDS', 'sent' => 'REQUEST SENT', 'incoming' => 'ACCEPT', _ => 'ADD FRIEND' }),
-            );
-            },
-          ),
-      ]),
-      body: error != null
-          ? Center(child: Padding(padding: const EdgeInsets.all(30), child: Muted(error!)))
-          : data == null
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [SharedProfileView(data: data!)]),
-    );
-  }
-}
-
 /// The page itself (no scroll of its own: put it in a list).
 class SharedProfileView extends StatefulWidget {
-  const SharedProfileView({super.key, required this.data, this.focus});
+  const SharedProfileView({super.key, required this.data, this.focus, this.inProfile = false});
+
+  /// Under the header of a profile, which already has the badges.
+  final bool inProfile;
   final Map data;
   /// Opens on this Riot account (from a player profile).
   final String? focus;
@@ -201,6 +82,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
   // 18.0: pick several editions and weapons at once.
   final Set<String> editions = {}, weapons = {};
   String? calMonth, calDay;
+  int _lines = 20;
 
   List<String> get _keys {
     final accs = asMap(widget.data['accounts']);
@@ -214,6 +96,9 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     final f = widget.focus ?? '${widget.data['focus'] ?? ''}';
     final keys = _keys;
     acc = keys.contains(f) ? f : (keys.isEmpty ? '' : keys.first);
+    SkinLines.instance.ensure().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -235,6 +120,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         if (asList(asMap(a['gearSnapshot'])['guns']).isNotEmpty || asList(a['gearPresets']).isNotEmpty || asList(a['loadouts']).isNotEmpty) ('loadout', 'Loadout'),
         for (final k in _kinds)
           if (k.$1 == 'bundles' ? _bundles(s, a, owned).isNotEmpty : owned.any((id) => k.$3.contains(kindOf(id)))) (k.$1, k.$2),
+        if (owned.any((id) => !id.contains(':'))) ('lines', 'Skin lines'),
         if (['wishlist', 'priority', 'plans', 'favorites', 'tierLists', 'customLists'].any((k) => a[k] != null) || asMap(d['ratings']).isNotEmpty) ('lists', 'Lists'),
         if (a['purchases'] != null) ('purchases', 'Purchases'),
       ];
@@ -248,8 +134,8 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             ]),
           ),
         const SizedBox(height: 8),
-        if (asList(d['badges']).isNotEmpty || d['joined'] != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: VwBadgeRow(data: d)),
-        _hero(s, a, owned),
+        if (!widget.inProfile && (asList(d['badges']).isNotEmpty || d['joined'] != null)) Padding(padding: const EdgeInsets.only(bottom: 8), child: VwBadgeRow(data: d)),
+        if (!(widget.inProfile && acc.isEmpty)) _hero(s, a, owned),
         _statsGrid(asMap(asMap(a['stats'])['combat'])),
         const SizedBox(height: 10),
         SingleChildScrollView(
@@ -308,7 +194,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             const SizedBox(width: 8),
             Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(k.isEmpty ? '${widget.data['name'] ?? 'VALOWISH'}' : '${a['riotId'] ?? 'Riot account'}', style: VText.b(13, weight: FontWeight.w800)),
-              Text([if (g['level'] != null) 'LV ${g['level']}', if (a['region'] != null) '${a['region']}'.toUpperCase()].join(' · ').ifEmpty(k.isEmpty ? 'VALOWISH PROFILE' : 'RIOT ACCOUNT'), style: VText.m(8)),
+              Text([if (g['level'] != null) 'LV ${g['level']}', if (a['region'] != null) '${a['region']}'.toUpperCase()].join(' · ').ifEmpty(k.isEmpty ? 'LISTS' : 'RIOT ACCOUNT'), style: VText.m(8)),
             ]),
             if ('${r['icon'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 8), child: SizedBox(width: 26, height: 26, child: webImage('${r['icon']}'))),
           ]),
@@ -342,16 +228,12 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       cut: 14,
       child: Stack(children: [
         Positioned.fill(child: card.known && card.hero.isNotEmpty ? webImage(card.hero, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel2)),
-        // 35.0: the VALOWISH profile has its own background.
-        if (acc.isEmpty && '${widget.data['username'] ?? ''}'.isNotEmpty) Positioned.fill(child: PersonBg('${widget.data['username']}')),
         const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF20A0F15), VColor(0x990A0F15)])))),
         Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (acc.isEmpty && '${widget.data['username'] ?? ''}'.isNotEmpty)
-                Padding(padding: const EdgeInsets.only(right: 12, bottom: 8), child: PersonPic('${widget.data['username']}', size: 80, border: VColors.red))
-              else if (card.known && card.small.isNotEmpty)
+              if (card.known && card.small.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(right: 12, bottom: 8),
                   child: SizedBox(
@@ -406,6 +288,20 @@ class _SharedProfileViewState extends State<SharedProfileView> {
               ),
             if (w.isNotEmpty)
               Padding(padding: const EdgeInsets.only(top: 8), child: _wallet(w)),
+            // 36.0: what Riot knows right now, when you have a Riot account here.
+            if (widget.inProfile && acc.length == 36 && s.riot.active != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), backgroundColor: Colors.black38),
+                    onPressed: () => openPlayerProfile(context, puuid: acc, name: i < 0 ? id : id.substring(0, i), tag: i < 0 ? '' : id.substring(i + 1), riotPage: true),
+                    icon: const Icon(Icons.bolt, size: 17),
+                    label: const Text('LIVE RIOT PAGE'),
+                  ),
+                ),
+              ),
             if (chips.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -659,6 +555,20 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             out.add(_block('${l['name'] ?? 'Loadout'}', '', _grid(s, [for (final v in asMap(l['slots'] ?? l['items']).values) ...(v is List ? v : [v])].whereType<String>().toList())));
           }
         }
+      case 'lines':
+        final have = {for (final x in owned) if (!x.contains(':')) x};
+        final all = [for (final l in SkinLines.instance.lines(s.catalog)) (l, l.items.where((x) => have.contains(x.id)).length)];
+        final started = [for (final x in all) if (x.$2 > 0) x]..sort((x, y) => (y.$2 / y.$1.items.length).compareTo(x.$2 / x.$1.items.length));
+        final done = started.where((x) => x.$2 == x.$1.items.length).length;
+        out.add(TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search skin lines', isDense: true)));
+        out.add(const SizedBox(height: 8));
+        out.add(Row(children: [Expanded(child: StatTile('${started.length} of ${all.length}', 'STARTED')), const SizedBox(width: 8), Expanded(child: StatTile('$done', 'COMPLETE'))]));
+        out.add(const SizedBox(height: 10));
+        final hits = [for (final x in started) if (q.isEmpty || x.$1.name.toLowerCase().contains(q.toLowerCase())) x];
+        for (final x in hits.take(_lines)) {
+          out.add(SkinLineCard(line: x.$1, owned: x.$2, have: have));
+        }
+        if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW ${hits.length - _lines} MORE')));
       case 'lists':
         final ratings = asMap(widget.data['ratings']);
         final subs = [

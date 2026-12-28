@@ -11,7 +11,8 @@ import '../data/card_book.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/minigames.dart';
-import '../data/perf.dart' show minigamesOn, potatoMode;
+import '../data/people.dart' show nameOf;
+import '../data/perf.dart' show potatoMode;
 import '../data/store_prefs.dart';
 import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
@@ -19,18 +20,14 @@ import 'card_deck.dart';
 import 'card_market.dart';
 import 'card_shop.dart';
 import 'collection_book.dart';
-import 'icons.dart';
 import 'look.dart' show vivid;
 import 'pack_sfx.dart';
-import 'player_profile.dart' show openPlayerProfile;
-import 'shared_profile_view.dart' show openProfileLink;
+import 'person.dart' show openPerson;
 import '../data/tcg_book.dart';
 import 'net_image.dart';
 import 'sharp_image.dart';
-import 'profile_picture.dart' show PicArt, collectorPicture, setCollectorPicture, myPicture, PicturePicker, PictureAdjust;
-import 'profiles.dart' show orderedRiotProfiles;
+import 'profile_picture.dart' show PicArt, myBackground, setMyBackground;
 import 'leaderboards.dart' show showCollectorRanks;
-import '../data/identity.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
@@ -41,15 +38,6 @@ Future<List<Map>> searchCollectors(String q) async {
     return [for (final x in (r as List? ?? const [])) if (x is Map) x];
   } catch (_) {
     return const [];
-  }
-}
-
-Future<Map?> loadCollector(String username) async {
-  try {
-    final r = await Supabase.instance.client.rpc('vw_collector', params: {'uname': username});
-    return r is Map ? r : null;
-  } catch (_) {
-    return null;
   }
 }
 
@@ -121,7 +109,7 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
                 color: VColors.panel,
                 shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line)),
                 child: InkWell(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: u))),
+                  onTap: () => openPerson(context, u, tab: 'cards'),
                   child: Padding(
                     padding: const EdgeInsets.all(8),
                     child: Row(children: [
@@ -129,7 +117,7 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
                       const SizedBox(width: 10),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
-                          Flexible(child: Text('@$u', overflow: TextOverflow.ellipsis, style: VText.b(15, weight: FontWeight.w800))),
+                          Flexible(child: Text(nameOf(u), overflow: TextOverflow.ellipsis, style: VText.b(15, weight: FontWeight.w800))),
                           if (asList(x['badges']).isNotEmpty) ...[const SizedBox(width: 6), VwBadgeRow(data: {'badges': x['badges']}, compact: true)],
                         ]),
                         Text(sub.isNotEmpty ? sub : 'Level ${MiniStats.levelFor(xp)} · ${fmt((x['unique'] as num?) ?? 0)} cards', style: VText.b(12, color: VColors.muted)),
@@ -151,17 +139,17 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
                 shape: cutShape(cut: 10, side: const BorderSide(color: VColors.gold, width: 1.2)),
                 child: ListTile(
                   leading: const Icon(Icons.badge_outlined, color: VColors.gold),
-                  title: Text('MY COLLECTOR PROFILE', style: VText.d(17, weight: FontWeight.w900)),
-                  subtitle: Text('See it the way others do · @$me', style: VText.b(12, color: VColors.muted)),
-                  trailing: IconButton(tooltip: 'Copy my link', icon: const Icon(Icons.link), onPressed: () => shareCollector(context, me)),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: me))),
+                  title: Text('MY CARDS', style: VText.d(17, weight: FontWeight.w900)),
+                  subtitle: Text('Your card collection, the way it looks on your profile', style: VText.b(12, color: VColors.muted)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openPerson(context, me, tab: 'cards'),
                 ),
               ),
               const SizedBox(height: 12),
             ],
             TextField(
               autofocus: false,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search VALOWISH users by username'),
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search by name or username'),
               onChanged: _search,
             ),
             const SizedBox(height: 12),
@@ -180,7 +168,7 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
             if (!vf.signedIn)
               const Muted('Log in to your VALOWISH account to see your friends here.')
             else if (vf.loaded && vf.friends.isEmpty)
-              const Muted('No VALOWISH friends yet. Add some in Social, or search above.')
+              const Muted('No VALOWISH friends yet. Add some in the VALOWISH tab, or search above.')
             else
               for (final x in vf.friends) row(x, sub: 'Friend · tap to see their collection'),
           ]);
@@ -190,18 +178,20 @@ class _CollectorsScreenState extends State<CollectorsScreen> {
   }
 }
 
-/// A collector's profile. [embedded]: inside a tab, without its own top bar.
+/// The Cards tab of a profile: stats, what they sell, their newest cards and the
+/// whole collection. The page above it comes in as [header].
 class CollectorProfile extends StatefulWidget {
-  const CollectorProfile({super.key, required this.username, this.embedded = false});
-  final String username;
-  final bool embedded;
+  const CollectorProfile({super.key, required this.username, required this.name, required this.data, required this.header, required this.isMe, required this.onReload});
+  final String username, name;
+  final Map data;
+  final Widget header;
+  final bool isMe;
+  final VoidCallback onReload;
   @override
   State<CollectorProfile> createState() => _CollectorProfileState();
 }
 
 class _CollectorProfileState extends State<CollectorProfile> {
-  Map? data;
-  bool loaded = false;
   final f = DeckFilter();
   String market = 'new';
   List<Map<String, dynamic>>? listings;
@@ -221,19 +211,23 @@ class _CollectorProfileState extends State<CollectorProfile> {
   @override
   void initState() {
     super.initState();
+    _take();
     _load();
   }
 
+  @override
+  void didUpdateWidget(CollectorProfile old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.data, widget.data)) _take();
+  }
+
+  void _take() {
+    cards = {for (final e in asMap(widget.data['cards']).entries) e.key: (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
+    _sig = '';
+  }
+
   void _load() {
-    loadCollector(widget.username).then((r) {
-      if (!mounted) return;
-      setState(() {
-        data = r;
-        loaded = true;
-        cards = {for (final e in asMap(r?['cards']).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
-        _sig = '';
-      });
-    });
+    if (widget.username.isEmpty || widget.data['noMarket'] == true) return;
     marketOf(widget.username).then((r) {
       if (mounted) setState(() => listings = r);
     }).catchError((_) {
@@ -276,133 +270,14 @@ class _CollectorProfileState extends State<CollectorProfile> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     ensureCardData(s);
-    final d = data;
-    final body = !loaded
-        ? const Center(child: CircularProgressIndicator())
-        : d == null
-            ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Muted('This collection is hidden, or this user hasn\'t started collecting yet.')))
-            : ListenableBuilder(
-                listenable: Listenable.merge([s.catalog, TcgBook.instance]),
-                builder: (context, _) {
-                  _compute(s);
-                  return _profile(context, s, d);
-                },
-              );
-    if (widget.embedded) return body;
-    return Scaffold(
-      appBar: AppBar(title: Text('@${widget.username}'), actions: [
-        IconButton(tooltip: 'Copy link', icon: const Icon(Icons.link), onPressed: () => shareCollector(context, widget.username)),
-      ]),
-      body: body,
+    return ListenableBuilder(
+      listenable: Listenable.merge([s.catalog, TcgBook.instance]),
+      builder: (context, _) {
+        _compute(s);
+        return _profile(context, s, widget.data);
+      },
     );
   }
-
-  /// 18.0.1: the collector's chosen card behind their header.
-  Widget _hero(BuildContext context, AppScope s, Map d, String bg, {required String uname, required int lvl, required bool isMe}) {
-    final b = parseBg(bg);
-    final it = b.id.isEmpty ? null : cardItem(s.catalog, b.id);
-    final url = it == null ? '' : bgArt(it);
-    final narrow = MediaQuery.sizeOf(context).width < 560;
-    return Container(
-      height: narrow ? 230 : 300,
-      decoration: ShapeDecoration(
-        shape: cutShape(cut: 18, side: BorderSide(color: VColors.gold.withValues(alpha: 0.6), width: 1.4)),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2210), Color(0xFF10161D), Color(0xFF15110A)]),
-        shadows: [BoxShadow(color: VColors.gold.withValues(alpha: 0.15), blurRadius: 30)],
-      ),
-      clipBehavior: Clip.antiAlias,
-      // The words sit on a picture, so this header stays dark on every theme.
-      child: Stack(children: [
-        if (url.isNotEmpty) Positioned.fill(child: BgImage(item: it!, url: url, bg: b)),
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x40000000), Color(0x33000000), Color(0xE60A0D12)], stops: [0, 0.45, 1]),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 18,
-          right: 18,
-          bottom: 16,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Container(
-              decoration: BoxDecoration(boxShadow: [BoxShadow(color: VColors.gold.withValues(alpha: 0.45), blurRadius: 18)]),
-              // 27.2: the collector picture (yours can be changed from here).
-              child: Stack(clipBehavior: Clip.none, children: [
-                collectorPic(s, isMe ? collectorPicture(s) : '${d['cpfp'] ?? d['pfp'] ?? ''}', size: narrow ? 76 : 104, border: VColors.gold),
-                if (isMe)
-                  Positioned(
-                    right: -8,
-                    bottom: -8,
-                    child: Material(
-                      color: VColors.red,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => showCollectorPictureChoice(context),
-                        child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.edit, size: 15, color: Colors.white)),
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Flexible(child: Text('@$uname', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 28 : 40, weight: FontWeight.w900, color: Colors.white).copyWith(shadows: const [Shadow(color: Color(0xDD000000), blurRadius: 10)]))),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [Color(0xFFE6C599), Color(0xFF9C6B12)])),
-                    child: Text('LV $lvl', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)),
-                  ),
-                ]),
-                if (asList(d['badges']).isNotEmpty || d['joined'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: VwBadgeRow(data: d, compact: true, onDark: true)),
-              ]),
-            ),
-          ]),
-        ),
-        Positioned(
-          left: 10,
-          top: 10,
-          child: Row(children: [
-            // 27.6: their stats. 27.8: their leaderboard ranks.
-            _heroIcon(const Icon(Icons.query_stats, size: 20, color: _gold), 'Stats', () => showCollectorStats(context, s, d, uname, isMe: isMe)),
-            const SizedBox(width: 8),
-            _heroIcon(const Icon(Icons.emoji_events_outlined, size: 20, color: _gold), 'Ranks', () => showCollectorRanks(context, uname)),
-            const SizedBox(width: 8),
-            // 34.0: their other profiles.
-            _heroIcon(Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, filterQuality: FilterQuality.medium), 'VALOWISH profile', () => openProfileLink(context, uname)),
-            const SizedBox(width: 8),
-            _heroIcon(const VIcon(VGlyph.riot, size: 20, color: _gold), 'Riot profiles', () => showCollectorRiots(context, s, uname, isMe: isMe)),
-          ]),
-        ),
-        if (it != null && it.known && !narrow)
-          Positioned(
-            right: 12,
-            top: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0x73000000), borderRadius: BorderRadius.circular(10)),
-              child: Text(it.name, style: VText.b(11, color: Colors.white70)),
-            ),
-          ),
-      ]),
-    );
-  }
-
-  static const _gold = Color(0xFFE6C599);
-
-  Widget _heroIcon(Widget icon, String tip, VoidCallback onTap) => Tooltip(
-        message: tip,
-        child: Material(
-          color: const Color(0x99000000),
-          shape: CircleBorder(side: BorderSide(color: _gold.withValues(alpha: 0.6))),
-          child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(9), child: SizedBox(width: 20, height: 20, child: Center(child: icon)))),
-        ),
-      );
 
   Widget _tile(String label, Widget value, IconData icon, Color c) => Container(
         padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
@@ -451,11 +326,9 @@ class _CollectorProfileState extends State<CollectorProfile> {
   }
 
   Widget _profile(BuildContext context, AppScope s, Map d) {
-    final xp = (d['xp'] as num?)?.toInt() ?? 0;
-    final lvl = MiniStats.levelFor(xp);
     final cols = gridCols(context, 165, min: 3);
-    final uname = '${d['username'] ?? widget.username}';
-    final isMe = s.cloud.user != null && s.cloud.username == uname;
+    final uname = widget.name, isMe = widget.isMe;
+    final shows = d['cards'] is Map;
     final recent = [for (final x in asList(d['recent'])) '$x'].where(cards.containsKey).where((id) => cardItem(s.catalog, id).known).take(24).toList();
     final games = {for (final id in cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)}.where((g) => tcgGame(g) != null);
     final waiting = games.where((g) => !TcgBook.instance.loaded(g)).toList();
@@ -466,7 +339,6 @@ class _CollectorProfileState extends State<CollectorProfile> {
     final int page = _page.clamp(0, pages - 1);
     final int from = view == 'pages' ? page * perPage : 0;
     final int shown = view == 'pages' ? math.min(perPage, l.length - from) : l.length;
-    final pic = '${d['cpfp'] ?? d['pfp'] ?? ''}';
     Widget pager() => PageBarControl(
           page: page,
           pages: pages,
@@ -477,21 +349,18 @@ class _CollectorProfileState extends State<CollectorProfile> {
         );
     return CustomScrollView(slivers: [
       SliverPadding(
-        padding: pagePad(context, top: widget.embedded ? 8 : 16, bottom: 12),
+        padding: pagePad(context, top: 12, bottom: 12),
         sliver: SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // 24.0.1: a clean, premium header: the background full-bleed, the
-            // picture and name on it, then stat tiles and the actions.
-            _hero(context, s, d, isMe ? '${s.data.root['collectorBg'] ?? d['bg'] ?? ''}' : '${d['bg'] ?? ''}', uname: uname, lvl: lvl, isMe: isMe),
-            const SizedBox(height: 12),
+            widget.header,
             LayoutBuilder(builder: (context, c) {
               final tiles = <Widget>[
-                _tile('WishCoins', CoinAmount((d['coins'] as num?)?.toInt() ?? 0, size: 18), Icons.toll, VColors.amber),
-                _tile('Cards', Text(fmt(cards.length), style: VText.d(22, weight: FontWeight.w900)), Icons.style, VColors.red),
-                _tile('Worth', Text(fmt(value), style: VText.d(22, weight: FontWeight.w900)), Icons.diamond_outlined, const VColor(0xFF4FB8E8)),
-                _tile('Duplicates', Text(fmt(dupes), style: VText.d(22, weight: FontWeight.w900)), Icons.copy_all, VColors.gold),
-                _tile('Packs opened', Text('${d['packs'] ?? 0}', style: VText.d(22, weight: FontWeight.w900)), Icons.inventory_2_outlined, VColors.violet),
-                _tile('Check-in streak', Text('${asMap(d['checkIn'])['n'] ?? 0} days', style: VText.d(22, weight: FontWeight.w900)), Icons.local_fire_department, VColors.green),
+                if (d['coins'] is num) _tile('WishCoins', CoinAmount((d['coins'] as num?)?.toInt() ?? 0, size: 18), Icons.toll, VColors.amber),
+                if (shows) _tile('Cards', Text(fmt(cards.length), style: VText.d(22, weight: FontWeight.w900)), Icons.style, VColors.red),
+                if (shows) _tile('Worth', Text(fmt(value), style: VText.d(22, weight: FontWeight.w900)), Icons.diamond_outlined, const VColor(0xFF4FB8E8)),
+                if (shows) _tile('Duplicates', Text(fmt(dupes), style: VText.d(22, weight: FontWeight.w900)), Icons.copy_all, VColors.gold),
+                if (d['packs'] != null) _tile('Packs opened', Text('${d['packs'] ?? 0}', style: VText.d(22, weight: FontWeight.w900)), Icons.inventory_2_outlined, VColors.violet),
+                if (d['checkIn'] != null) _tile('Check-in streak', Text('${asMap(d['checkIn'])['n'] ?? 0} days', style: VText.d(22, weight: FontWeight.w900)), Icons.local_fire_department, VColors.green),
               ];
               final per = c.maxWidth >= 900 ? 6 : c.maxWidth >= 520 ? 3 : 2;
               final w = (c.maxWidth - (per - 1) * 8) / per - 0.01;
@@ -499,26 +368,20 @@ class _CollectorProfileState extends State<CollectorProfile> {
             }),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              if (isMe)
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black),
-                  onPressed: () async {
-                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundPicker()));
-                    if (mounted) setState(() {});
-                  },
-                  icon: const Icon(Icons.wallpaper, size: 18),
-                  label: const Text('BACKGROUND'),
-                ),
-              if (isMe) OutlinedButton.icon(onPressed: () => showCollectorPictureChoice(context), icon: const Icon(Icons.account_box_outlined, size: 18), label: const Text('PICTURE')),
-              if (!isMe && marketReady(s))
-                FilledButton.icon(onPressed: () => openTradeOffer(context, uname, cards, pfp: pic), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
-              if (!isMe && marketReady(s))
-                OutlinedButton.icon(onPressed: () => openGift(context, uname, pfp: pic), icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
-              OutlinedButton.icon(onPressed: () => shareCollector(context, uname), icon: const Icon(Icons.share_outlined, size: 18), label: const Text('SHARE')),
-              if (widget.embedded) OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 18), label: const Text('REFRESH')),
+              // 27.6: their stats. 27.8: their leaderboard ranks.
+              if (d['counts'] != null || d['games'] != null || isMe) OutlinedButton.icon(onPressed: () => showCollectorStats(context, s, d, uname, isMe: isMe), icon: const Icon(Icons.query_stats, size: 18), label: const Text('STATS')),
+              if (widget.username.isNotEmpty) OutlinedButton.icon(onPressed: () => showCollectorRanks(context, widget.username), icon: const Icon(Icons.emoji_events_outlined, size: 18), label: const Text('RANKS')),
+              OutlinedButton.icon(
+                onPressed: () {
+                  _load();
+                  widget.onReload();
+                },
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('REFRESH'),
+              ),
             ]),
             const SizedBox(height: 22),
-            ..._marketPart(s, isMe, uname),
+            if (widget.username.isNotEmpty && d['noMarket'] != true) ..._marketPart(s, isMe, uname),
             if (recent.isNotEmpty) ...[
               const SizedBox(height: 20),
               DeckTitle('LATEST CARDS', icon: Icons.fiber_new_outlined, color: VColors.red, sub: isMe ? 'The newest cards in your collection' : 'The newest cards in this collection'),
@@ -585,7 +448,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
             child: Column(children: [
               CollectionBook(
                 key: _book,
-                title: '@$uname',
+                title: uname,
                 subtitle: '${fmt(l.length)} cards',
                 color: VColors.gold,
                 count: l.length,
@@ -599,7 +462,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
               PageBarControl(page: _bookPage, pages: bookPages(l.length), label: (p) => bookLabel(p, l.length), onPage: (p) => _book.currentState?.goTo(p)),
               TextButton.icon(
                 onPressed: () async {
-                  final p = await openBookScreen(context, title: '@$uname', subtitle: '${fmt(l.length)} cards', color: VColors.gold, count: l.length, page: _bookPage, card: (c, i) => _card(c, l, i, uname, isMe));
+                  final p = await openBookScreen(context, title: uname, subtitle: '${fmt(l.length)} cards', color: VColors.gold, count: l.length, page: _bookPage, card: (c, i) => _card(c, l, i, uname, isMe));
                   if (!mounted) return;
                   setState(() {
                     _bookPage = p;
@@ -694,86 +557,6 @@ class _Strip extends StatelessWidget {
       );
 }
 
-/// 34.0: the Riot accounts behind a collector profile: pick one to open its
-/// Riot profile. Others' accounts show only if they share them on their page.
-Future<void> showCollectorRiots(BuildContext context, AppScope s, String uname, {required bool isMe}) {
-  final Future<List<(String, String, String)>> list = isMe
-      ? Future.value([for (final e in orderedRiotProfiles(s)) (e.key, '${asMap(e.value)['riotId'] ?? ''}', '${asMap(e.value)['region'] ?? ''}')])
-      : Supabase.instance.client.rpc('vw_collector_riots', params: {'uname': uname}).then((r) => [for (final x in asList(r)) if (x is Map) ('${x['puuid']}', '${x['riotId'] ?? ''}', '${x['region'] ?? ''}')]);
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: VColors.bg,
-    isScrollControlled: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    builder: (c) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          DeckTitle('RIOT PROFILES', icon: Icons.sports_esports_outlined, color: VColors.red, sub: isMe ? 'Your Riot accounts' : 'The Riot accounts @$uname shows'),
-          Flexible(
-            child: FutureBuilder<List<(String, String, String)>>(
-              future: list,
-              builder: (c, snap) {
-                if (snap.hasError) return const Padding(padding: EdgeInsets.all(12), child: Muted('These can\'t be loaded right now. Try again later.'));
-                final l = snap.data;
-                if (l == null) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-                if (l.isEmpty) return Padding(padding: const EdgeInsets.all(12), child: Muted(isMe ? 'No Riot account yet. Add one in Profile, Riot accounts.' : '@$uname doesn\'t show any Riot account.'));
-                return ListView(shrinkWrap: true, children: [
-                  for (final a in l)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Material(
-                        color: VColors.panel,
-                        shape: cutShape(cut: 9, side: const BorderSide(color: VColors.lineHi)),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          leading: const VIcon(VGlyph.riot, size: 24, color: VColors.red),
-                          title: Text(a.$2.isEmpty ? 'Riot account' : a.$2, style: VText.d(18, weight: FontWeight.w900)),
-                          subtitle: a.$3.isEmpty ? null : Text(a.$3.toUpperCase(), style: VText.b(12, color: VColors.muted)),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () {
-                            Navigator.pop(c);
-                            final i = a.$2.lastIndexOf('#');
-                            openPlayerProfile(context, puuid: a.$1, name: i < 0 ? a.$2 : a.$2.substring(0, i), tag: i < 0 ? '' : a.$2.substring(i + 1));
-                          },
-                        ),
-                      ),
-                    ),
-                ]);
-              },
-            ),
-          ),
-        ]),
-      ),
-    ),
-  );
-}
-
-/// 34.0: your collector profile from anywhere: open it, change it, share it.
-class MyCollectorButton extends StatelessWidget {
-  const MyCollectorButton({super.key, this.onDark = false});
-  final bool onDark;
-  @override
-  Widget build(BuildContext context) => Live(builder: (context, s) {
-        if (!minigamesOn() || s.cloud.user == null || s.cloud.username.isEmpty) return const SizedBox.shrink();
-        void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-        return PopupMenuButton<String>(
-          tooltip: 'My collector profile',
-          icon: Icon(Icons.style_outlined, color: onDark ? Colors.white : VColors.gold),
-          onSelected: (v) => switch (v) {
-            'open' => push(CollectorProfile(username: s.cloud.username)),
-            'picture' => showCollectorPictureChoice(context),
-            'background' => push(const CollectorBackgroundPicker()),
-            _ => shareCollector(context, s.cloud.username),
-          },
-          itemBuilder: (_) => [
-            for (final (v, l, i) in const [('open', 'Open my collector profile', Icons.style_outlined), ('picture', 'Edit the picture', Icons.account_box_outlined), ('background', 'Edit the background', Icons.wallpaper), ('share', 'Share it', Icons.share_outlined)])
-              PopupMenuItem(value: v, child: Row(children: [Icon(i, size: 19, color: VColors.gold), const SizedBox(width: 12), Text(l)])),
-          ],
-        );
-      });
-}
-
 /// The art a card shows as a background: the wide banner for player cards.
 String bgArt(Item it) => it.kind == 'playercards' && it.hero.isNotEmpty ? it.hero : it.icon;
 
@@ -782,16 +565,12 @@ const kBackgroundPrice = 500;
 /// 18.0.1: pick one of your collected cards as your collector profile's
 /// background. Each new one costs 500 WishCoins once; switching back is free.
 class CollectorBackgroundPicker extends StatefulWidget {
-  const CollectorBackgroundPicker({super.key, this.vw = false});
-
-  /// 35.0: for your VALOWISH profile instead of the collector one.
-  final bool vw;
+  const CollectorBackgroundPicker({super.key});
   @override
   State<CollectorBackgroundPicker> createState() => _CollectorBackgroundPickerState();
 }
 
 class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
-  String get _field => widget.vw ? 'vwBg' : 'collectorBg';
   String q = '', sort = 'rarity', show = 'all';
   Set<String> kinds = {};
 
@@ -805,16 +584,15 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
         toast(context, 'A background costs ${fmt(kBackgroundPrice)} WishCoins. You have ${fmt(book.coins)}.');
         return;
       }
-      final ok = await confirm(context, title: 'USE AS BACKGROUND?', message: '${it.name} as your ${widget.vw ? 'VALOWISH' : 'collector profile'} background for ${fmt(kBackgroundPrice)} WishCoins. It stays unlocked, so you can switch back to it for free.', ok: 'UNLOCK');
+      final ok = await confirm(context, title: 'USE AS BACKGROUND?', message: '${it.name} as your profile background for ${fmt(kBackgroundPrice)} WishCoins. It stays unlocked, so you can switch back to it for free.', ok: 'UNLOCK');
       if (!ok || !mounted) return;
       if (!book.stats.spend(kBackgroundPrice, 'Collector background: ${it.name}')) return;
       s.data.root['collectorBgs'] = [...have, it.id];
     }
-    s.data.root[_field] = it.id;
-    s.data.save();
+    setMyBackground(s, it.id);
     if (!mounted) return;
     // 24.0.1: then crop and move it.
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorBackgroundAdjust(vw: widget.vw)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundAdjust()));
     if (!mounted) return;
     toast(context, 'Background changed to ${it.name}');
     Navigator.pop(context);
@@ -824,7 +602,7 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
         final have = _unlocked(s).toSet();
-        final cur = parseBg('${s.data.root[_field] ?? ''}').id;
+        final cur = parseBg(myBackground(s)).id;
         String kindOf(String id) => id.startsWith('tcg:') ? 'tcg' : (id.contains(':') ? id.split(':').first : 'skins');
         final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
         final all = <Item>[];
@@ -851,15 +629,14 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
           appBar: AppBar(title: const Text('PROFILE BACKGROUND'), actions: [
             if (cur.isNotEmpty)
               TextButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorBackgroundAdjust(vw: widget.vw))),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorBackgroundAdjust())),
                 icon: const Icon(Icons.crop, size: 18),
                 label: const Text('CROP & MOVE'),
               ),
             if (cur.isNotEmpty)
               TextButton(
                 onPressed: () {
-                  s.data.root.remove(_field);
-                  s.data.save();
+                  setMyBackground(s, '');
                   Navigator.pop(context);
                 },
                 child: const Text('REMOVE'),
@@ -869,7 +646,7 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
             SliverPadding(
               padding: pagePad(context, top: 12, bottom: 0),
               sliver: SliverList.list(children: [
-                Muted('Use any card you collected as the background of your ${widget.vw ? 'VALOWISH' : 'collector'} profile. Each new background costs ${fmt(kBackgroundPrice)} WishCoins once; switching back to one you unlocked is free.', size: 12),
+                Muted('Use any card you collected as the background of your profile. Each new background costs ${fmt(kBackgroundPrice)} WishCoins once; switching back to one you unlocked is free.', size: 12),
                 const SizedBox(height: 10),
                 TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your cards', isDense: true), onChanged: (v) => setState(() => q = v)),
                 const SizedBox(height: 8),
@@ -1016,21 +793,19 @@ class BgImage extends StatelessWidget {
 }
 
 class CollectorBackgroundAdjust extends StatefulWidget {
-  const CollectorBackgroundAdjust({super.key, this.vw = false});
-  final bool vw;
+  const CollectorBackgroundAdjust({super.key});
   @override
   State<CollectorBackgroundAdjust> createState() => _CollectorBackgroundAdjustState();
 }
 
 class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
-  String get _field => widget.vw ? 'vwBg' : 'collectorBg';
   double x = 0, y = 0, z = 1, startZ = 1;
   String id = '';
   bool ready = false, moving = false;
 
   void _load(AppScope s) {
     if (ready) return;
-    final b = parseBg('${s.data.root[_field] ?? ''}');
+    final b = parseBg(myBackground(s));
     id = b.id;
     x = b.x;
     y = b.y;
@@ -1055,8 +830,7 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
         }), child: const Text('RESET')),
         TextButton(
           onPressed: () {
-            s.data.root[_field] = encodeBg(id, x, y, z);
-            s.data.save();
+            setMyBackground(s, encodeBg(id, x, y, z));
             Navigator.pop(context);
           },
           child: const Text('SAVE'),
@@ -1090,7 +864,7 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
                   left: 16,
                   top: 16,
                   child: IgnorePointer(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('@${s.cloud.username}', style: VText.d(22, weight: FontWeight.w900)),
+                    Text(nameOf(s.cloud.username), style: VText.d(22, weight: FontWeight.w900)),
                     Text(it.name, style: VText.b(12, color: VColors.muted)),
                   ])),
                 ),
@@ -1122,84 +896,6 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
 
 
 /// 27.2: choose the collector profile's picture: your VALOWISH picture, one of
-/// your Riot accounts' cards, or any card you collected (with filters), then
-/// crop and move it.
-Future<void> showCollectorPictureChoice(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: VColors.bg,
-      isScrollControlled: true,
-      builder: (c) => Live(builder: (c, s) {
-        final cur = '${s.data.root['collectorPfp'] ?? ''}';
-        final riot = <(String, String)>[];
-        for (final e in orderedRiotProfiles(s)) {
-          final card = Identities.of(s, e.key).card;
-          if (card.isNotEmpty && !riot.any((x) => x.$1 == card)) riot.add((card, '${(e.value as Map?)?['riotId'] ?? 'Riot account'}'));
-        }
-        Widget opt({required Widget pic, required String title, required String sub, required bool on, required VoidCallback tap}) => ListTile(
-              onTap: tap,
-              leading: SizedBox(width: 48, height: 48, child: pic),
-              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text(sub, style: const TextStyle(fontSize: 11, color: VColors.muted)),
-              trailing: on ? const Icon(Icons.check_circle, color: VColors.red) : null,
-            );
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('COLLECTOR PICTURE', style: VText.d(22, weight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              Flexible(
-                child: ListView(shrinkWrap: true, children: [
-                  opt(
-                    pic: PicArt(pfp: myPicture(s), fallback: Image.asset('assets/branding/valowish-mark-256.png')),
-                    title: 'My VALOWISH picture',
-                    sub: 'Follows the picture in your VALOWISH tab',
-                    on: cur.isEmpty,
-                    tap: () {
-                      setCollectorPicture(s, '');
-                      Navigator.pop(c);
-                    },
-                  ),
-                  if (riot.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text('RIOT ACCOUNTS', style: VText.m(10))),
-                  for (final r in riot)
-                    opt(
-                      pic: PicArt(pfp: r.$1),
-                      title: r.$2.split('#').first,
-                      sub: 'The card this Riot account has on',
-                      on: cur.split('@').first == r.$1,
-                      tap: () {
-                        setCollectorPicture(s, r.$1);
-                        Navigator.pop(c);
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: r.$1, onSave: (v) => setCollectorPicture(s, v))));
-                      },
-                    ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(c);
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PicturePicker(collector: true)));
-                    },
-                    icon: const Icon(Icons.collections_bookmark_outlined, size: 18),
-                    label: const Text('A CARD FROM MY COLLECTION'),
-                  ),
-                  if (cur.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: () {
-                        Navigator.pop(c);
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => PictureAdjust(pfp: cur, onSave: (v) => setCollectorPicture(s, v))));
-                      },
-                      icon: const Icon(Icons.crop, size: 18),
-                      label: const Text('CROP & MOVE'),
-                    ),
-                ]),
-              ),
-            ]),
-          ),
-        );
-      }),
-    );
-
-
 /// 27.6: a collector's stats: level, XP, cards, duplicates, streaks, plays
 /// and everything they've traded. Yours come from this device (always up to
 /// date); others' from their profile.
@@ -1295,7 +991,7 @@ Future<void> showCollectorStats(BuildContext context, AppScope s, Map d, String 
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('@$uname', style: VText.d(24, weight: FontWeight.w900)),
+                Text(uname, style: VText.d(24, weight: FontWeight.w900)),
                 Text('${fmt(next - xp)} XP to level ${lvl + 1}', style: VText.b(12, color: VColors.muted)),
               ]),
             ),

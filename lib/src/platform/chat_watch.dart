@@ -152,7 +152,7 @@ class ChatWatch extends ChangeNotifier {
         if (!acc.needsSignIn && ((chatOn && !off.contains(acc.puuid)) || friendsOn || (extraWant?.call(acc.puuid) ?? false))) acc.puuid,
     };
     // 34.0: Social hidden with "Turn hidden tabs off completely".
-    if (!_headless && TabLayout.off('social')) want.clear();
+    if (!_headless && TabLayout.off('riot')) want.clear();
     for (final id in chats.keys.toList()) {
       if (!want.contains(id)) await chats.remove(id)!.disconnect();
     }
