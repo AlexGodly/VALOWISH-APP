@@ -55,6 +55,20 @@ class MyMatch {
 
   double get acs => rounds == 0 ? 0 : score / rounds;
   double get adr => rounds == 0 ? 0 : damage / rounds;
+  /// 37.0: a mode with real rounds. Deathmatch and Team Deathmatch have none (and
+  /// Riot sends no damage for them), so they'd pull the per-round numbers down.
+  bool get hasRounds => match.queue != 'deathmatch' && match.queue != 'hurm' && match.queue != 'ggteam' && roundList.length > 1;
+  static ({int acs, int adr}) perRound(Iterable<MyMatch> l) {
+    var score = 0, damage = 0, rounds = 0;
+    for (final m in l) {
+      if (!m.hasRounds) continue;
+      score += m.score;
+      damage += m.damage;
+      rounds += m.rounds;
+    }
+    return rounds == 0 ? (acs: 0, adr: 0) : (acs: (score / rounds).round(), adr: (damage / rounds).round());
+  }
+
   int get shots => head + body + legs;
   double get hs => shots == 0 ? 0 : head / shots;
   double get kd => deaths == 0 ? kills.toDouble() : kills / deaths;

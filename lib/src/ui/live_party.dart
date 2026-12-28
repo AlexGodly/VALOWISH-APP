@@ -15,6 +15,7 @@ import '../riot/riot_profile.dart';
 import 'friends_screen.dart' show presenceColor;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
+import 'riot_mark.dart' show VwMark;
 import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
@@ -546,6 +547,8 @@ class PartyMemberCard extends StatelessWidget {
                         child: card != null && card.known && card.small.isNotEmpty ? webImage(card.small, fit: BoxFit.cover) : const ColoredBox(color: VColors.panel, child: Icon(Icons.person, color: VColors.muted)),
                       ),
                     ),
+                    // On the card itself, so the name keeps its room.
+                    if (!me && !m.incognito) Positioned(right: 0, top: 0, child: VwMark(m.puuid, size: 30, pad: EdgeInsets.zero)),
                     if (m.level > 0)
                       Positioned(
                         left: 0,

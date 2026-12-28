@@ -7,6 +7,7 @@
 //   and stats — small, overwritten in place, only while the link is on.
 import 'dart:math' as math;
 
+import '../riot/riot_client.dart' show RiotAccount;
 import '../riot/riot_profile.dart';
 import '../ui/widgets.dart' show AppScope;
 import '../ui/profile_tools.dart' show myMatches, rankName;
@@ -185,7 +186,8 @@ void setRiotShare(AppScope s, String puuid, {bool? on, String? show, bool newLin
 bool shareLiveFor(AppData d, String puuid) {
   final sh = shareOf(d);
   final r = riotShareOf(d, puuid);
-  return sh['on'] == true || r['on'] == true || r['show'] == 'own';
+  // 37.0: your own profile shows it too, also while nobody else can see it.
+  return sh['all'] == true || sh['on'] == true || r['on'] == true || r['show'] == 'own';
 }
 
 /// The link you hand out: your username if you chose it, else the random code.
@@ -220,9 +222,10 @@ void setShare(AppScope s, {bool? on, bool newLink = false, String? account, bool
   d.save();
 }
 
-/// Refreshes the Riot part (rank, acts, stats, Premier) from Riot's servers.
-Future<void> refreshShareRiot(AppScope s) async {
-  final a = s.riot.active;
+/// Refreshes the Riot part (rank, acts, stats, Premier) from Riot's servers, for
+/// the open account or for [account] with its latest [played] matches.
+Future<void> refreshShareRiot(AppScope s, {RiotAccount? account, List<MyMatch>? played}) async {
+  final a = account ?? s.riot.active;
   final d = s.data;
   if (a == null || a.needsSignIn) return;
   final api = ProfileApi(s.riot.client);
@@ -259,11 +262,11 @@ Future<void> refreshShareRiot(AppScope s) async {
     }
   } catch (_) {}
   // Combat stats from your recent matches (already loaded in Statistics).
-  if (s.riot.matches.isEmpty) await s.riot.loadProfile(s.content).catchError((_) {});
-  final l = myMatches(s);
+  if (played == null && s.riot.matches.isEmpty) await s.riot.loadProfile(s.content).catchError((_) {});
+  final l = played ?? myMatches(s);
   if (l.isNotEmpty) {
     int sum(int Function(MyMatch) f) => l.fold(0, (x, m) => x + f(m));
-    final k = sum((m) => m.kills), dd = sum((m) => m.deaths), as = sum((m) => m.assists), rounds = sum((m) => m.rounds);
+    final k = sum((m) => m.kills), dd = sum((m) => m.deaths), as = sum((m) => m.assists);
     final wins = l.where((m) => m.won == true).length;
     final shots = sum((m) => m.shots), head = sum((m) => m.head);
     final byAgent = <String, List<MyMatch>>{};
@@ -283,8 +286,8 @@ Future<void> refreshShareRiot(AppScope s) async {
       'kd': dd == 0 ? k.toDouble() : double.parse((k / dd).toStringAsFixed(2)),
       'kda': dd == 0 ? (k + as).toDouble() : double.parse(((k + as) / dd).toStringAsFixed(2)),
       'hs': shots == 0 ? 0 : (head * 100 / shots).round(),
-      'acs': rounds == 0 ? 0 : (sum((m) => m.score) / rounds).round(),
-      'adr': rounds == 0 ? 0 : (sum((m) => m.damage) / rounds).round(),
+      'acs': MyMatch.perRound(l).acs,
+      'adr': MyMatch.perRound(l).adr,
       'agents': [
         for (final e in (byAgent.entries.toList()..sort((x, y) => y.value.length - x.value.length)).take(5))
           {'name': s.content.named('agents', e.key)?.name ?? 'Agent', 'icon': s.content.named('agents', e.key)?.icon ?? '', ...group(e.value)},

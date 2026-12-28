@@ -6,12 +6,38 @@
 import 'dart:convert';
 
 import '../riot/riot_accounts.dart';
+import '../riot/riot_client.dart' show Storefront;
 import 'app_data.dart';
 import 'catalog.dart';
 import 'game_content.dart';
 import 'json_util.dart';
 import 'share_profile.dart' show shareLiveFor;
 import 'shop_history.dart';
+
+/// A store the way your profile keeps it.
+Map<String, dynamic> storeMap(Storefront st, Catalog catalog) {
+  String? skin(String level) => catalog.skinForLevel(level);
+  return {
+        'day': DateTime.now().toUtc().toIso8601String().substring(0, 10),
+        'daily': [
+          for (final o in st.daily)
+            if (skin(o.itemId) != null) {'id': skin(o.itemId), 'price': o.cost},
+        ],
+        'dailyEnds': DateTime.now().toUtc().add(Duration(seconds: st.left(st.dailySecondsLeft))).toIso8601String(),
+        'night': [
+          for (final o in st.nightMarket)
+            if (skin(o.itemId) != null) {'id': skin(o.itemId), 'price': o.discountedCost ?? o.cost, 'base': o.cost, 'off': o.discountPercent ?? 0},
+        ],
+        if ((st.nightMarketSecondsLeft ?? 0) > 0) 'nightEnds': st.fetchedAt.toUtc().add(Duration(seconds: st.nightMarketSecondsLeft!)).toIso8601String(),
+        'accessories': [
+          for (final o in st.accessories)
+            if (catalog.idForRiot(o.kind, o.item) != null) {'id': catalog.idForRiot(o.kind, o.item), 'price': o.cost},
+        ],
+        'bundles': [
+          for (final b in st.bundles) {'id': 'bundles:${b.id.toLowerCase()}', 'price': b.price, 'base': b.baseTotal, 'off': b.discount},
+        ],
+      };
+}
 
 class RiotLiveWriter {
   RiotLiveWriter(this.data, this.catalog, this.riot, this.content);
@@ -30,28 +56,7 @@ class RiotLiveWriter {
     final live = Map<String, dynamic>.from(asMap(asMap(data.root['riotLive'])[a.puuid]));
     final next = <String, dynamic>{...live, 'riotId': a.riotId, 'region': a.region};
     final st = riot.storeFor == a.puuid ? riot.store : null;
-    if (st != null) {
-      String? skin(String level) => catalog.skinForLevel(level);
-      next['store'] = {
-        'day': DateTime.now().toUtc().toIso8601String().substring(0, 10),
-        'daily': [
-          for (final o in st.daily)
-            if (skin(o.itemId) != null) {'id': skin(o.itemId), 'price': o.cost},
-        ],
-        'dailyEnds': DateTime.now().toUtc().add(Duration(seconds: st.left(st.dailySecondsLeft))).toIso8601String(),
-        'night': [
-          for (final o in st.nightMarket)
-            if (skin(o.itemId) != null) {'id': skin(o.itemId), 'price': o.discountedCost ?? o.cost, 'base': o.cost, 'off': o.discountPercent ?? 0},
-        ],
-        'accessories': [
-          for (final o in st.accessories)
-            if (catalog.idForRiot(o.kind, o.item) != null) {'id': catalog.idForRiot(o.kind, o.item), 'price': o.cost},
-        ],
-        'bundles': [
-          for (final b in st.bundles) {'id': 'bundles:${b.id.toLowerCase()}', 'price': b.price, 'base': b.baseTotal, 'off': b.discount},
-        ],
-      };
-    }
+    if (st != null) next['store'] = storeMap(st, catalog);
     final w = riot.walletFor(a.puuid) ?? riot.wallet;
     if (w != null) next['wallet'] = {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite};
     final cs = riot.contractsState;
@@ -82,7 +87,7 @@ class RiotLiveWriter {
       ];
     }
     final gear = asMap(data.profileData(a.puuid)['gearSnapshot']);
-    if (gear.isNotEmpty) next['gear'] = {'level': gear['level'], 'card': gear['card'], 'title': gear['title']};
+    if (gear.isNotEmpty) next['gear'] = {if (gear['level'] is num && (gear['level'] as num) > 0) 'level': gear['level'], 'card': gear['card'], 'title': gear['title']};
     final sig = jsonEncode({...next}..remove('at'));
     if (_last[a.puuid] == sig || jsonEncode({...live}..remove('at')) == sig) {
       _last[a.puuid] = sig;

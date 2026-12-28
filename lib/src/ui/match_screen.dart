@@ -5,6 +5,8 @@ import '../data/queues.dart';
 import '../riot/riot_client.dart';
 import 'battlepass_screen.dart' show Bar;
 import 'theme.dart';
+import 'player_profile.dart' show openPlayerProfile;
+import 'riot_mark.dart' show VwLobby, VwMark;
 import 'widgets.dart';
 import 'net_image.dart';
 
@@ -186,6 +188,7 @@ class MatchScreen extends StatelessWidget {
         const SizedBox(height: 6),
         if (parties.isEmpty) const Muted('Everyone queued solo.') else Text('${parties.length} PART${parties.length == 1 ? 'Y' : 'IES'} IN THIS MATCH', style: VText.d(16, weight: FontWeight.w800)),
         const SizedBox(height: 12),
+        VwLobby([for (final x in match.players) if (x.puuid != me && x.name.isNotEmpty) x.puuid]),
         for (final t in teams) ...[
           _TeamBlock(match: match, team: t, me: me, partyColor: partyColor, mine: t == p?.team),
           const SizedBox(height: 14),
@@ -219,7 +222,7 @@ class _TeamBlock extends StatelessWidget {
         const SizedBox(height: 6),
         for (final pl in players)
           InkWell(
-            onTap: pl.name.isEmpty || pl.puuid == me ? null : () => openTracker(pl.name, pl.tag),
+            onTap: pl.name.isEmpty || pl.puuid == me ? null : () => openPlayerProfile(context, puuid: pl.puuid, name: pl.name, tag: pl.tag, agent: pl.agent),
             child: Container(
             margin: const EdgeInsets.only(bottom: 4),
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
@@ -237,6 +240,7 @@ class _TeamBlock extends StatelessWidget {
                 if (partyColor[pl.party] != null)
                   Text('PARTY · ${stackName(match.parties[pl.party]!.length)}', style: VText.m(9, color: partyColor[pl.party]!)),
               ])),
+              if (pl.puuid != me && pl.name.isNotEmpty) VwMark(pl.puuid, size: 28),
               if (pl.tier > 2)
                 SizedBox(width: 24, height: 24, child: Builder(builder: (_) {
                   final rk = s.content.rank(pl.tier);

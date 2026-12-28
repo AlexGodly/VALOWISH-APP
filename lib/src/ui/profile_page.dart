@@ -22,17 +22,16 @@ import 'card_deck.dart' show DeckTitle;
 import 'card_market.dart' show marketReady, openGift, openTradeOffer;
 import 'card_shop.dart' show CoinAmount, CollectCard, ensureCardData, openCardViewer, pagePad;
 import 'collectors.dart';
-import 'cosmetics.dart' show itemColor;
-import 'icons.dart';
 import 'multiplayer_screen.dart' show inviteToParty;
 import 'net_image.dart';
 import 'notices_screen.dart' show agoText;
 import 'person.dart' show bgOf;
+import 'profile_parts.dart';
 import 'profile_picture.dart';
 import 'profiles.dart' show valowishName;
+import 'riot_screens.dart' show riotSignIn;
 import 'share_profile_screen.dart';
 import 'shared_profile_view.dart';
-import 'skin_page.dart' show openSkin;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
@@ -100,6 +99,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     profileReload.removeListener(_load);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -186,7 +186,7 @@ class _ProfilePageState extends State<ProfilePage> {
           if (tab == 'cards' && cards != null) {
             return CollectorProfile(username: '${d['username'] ?? ''}', name: _name(s, d), data: cards, header: head, isMe: _isMe(s), onReload: _load);
           }
-          return ListView(padding: pagePad(context, top: 12, bottom: widget.embedded ? 180 : 80), children: [
+          return ListView(controller: _scroll, padding: pagePad(context, top: 12, bottom: widget.embedded ? 180 : 80), children: [
             head,
             ...switch (tab) {
               'valorant' => _valorant(s, d),
@@ -275,22 +275,38 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// The buttons under the header. On a phone the first two and a menu, in one row.
   Widget _actions(AppScope s, Map d) {
     final u = '${d['username'] ?? ''}'.toLowerCase();
+    final narrow = MediaQuery.sizeOf(context).width < 560;
+    Widget label(String t) => FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1));
     if (_isMe(s)) {
       final off = shareAll(s.data) && shareOf(s.data)['on'] == false;
+      Future<void> see() async {
+        await openWhatPeopleSee(context);
+        _load();
+      }
+
+      void preview() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfilePage(link: widget.link, preview: true)));
+      final edit = FilledButton.icon(onPressed: () => showEditProfile(context), icon: const Icon(Icons.edit_outlined, size: 18), label: label('EDIT PROFILE'));
+      final share = OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: label('SHARE'));
+      if (narrow) {
+        return Row(children: [
+          Expanded(child: edit),
+          const SizedBox(width: 8),
+          Expanded(child: share),
+          const SizedBox(width: 8),
+          _menu([
+            (off ? Icons.lock_outline : Icons.visibility_outlined, off ? 'What people see (private now)' : 'What people see', see),
+            (Icons.preview_outlined, 'Preview', preview),
+          ]),
+        ]);
+      }
       return Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.icon(onPressed: () => showEditProfile(context), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('EDIT PROFILE')),
-        OutlinedButton.icon(
-          onPressed: () async {
-            await openWhatPeopleSee(context);
-            _load();
-          },
-          icon: Icon(off ? Icons.lock_outline : Icons.visibility_outlined, size: 18),
-          label: Text(off ? 'PRIVATE' : 'WHAT PEOPLE SEE'),
-        ),
-        OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfilePage(link: widget.link, preview: true))), icon: const Icon(Icons.preview_outlined, size: 18), label: const Text('PREVIEW')),
-        OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: const Text('SHARE')),
+        edit,
+        OutlinedButton.icon(onPressed: see, icon: Icon(off ? Icons.lock_outline : Icons.visibility_outlined, size: 18), label: Text(off ? 'PRIVATE' : 'WHAT PEOPLE SEE')),
+        OutlinedButton.icon(onPressed: preview, icon: const Icon(Icons.preview_outlined, size: 18), label: const Text('PREVIEW')),
+        share,
       ]);
     }
     if (u.isEmpty || widget.preview || u == s.cloud.username.toLowerCase()) return const SizedBox.shrink();
@@ -298,14 +314,57 @@ class _ProfilePageState extends State<ProfilePage> {
     final pfp = '${d['pfp'] ?? ''}';
     final have = {for (final e in asMap(cards['cards']).entries) e.key: (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
     final games = minigamesOn() && marketReady(s) && d['cards'] is Map;
+    final party = minigamesOn() && s.cloud.user != null;
+    void offer() => openTradeOffer(context, u, have, pfp: pfp);
+    void gift() => openGift(context, u, pfp: pfp);
+    void invite() => inviteToParty(context, u);
+    final gold = FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black);
+    if (narrow) {
+      // Accept and Deny need the room.
+      final asked = VwFriends.instance.isIncoming(u);
+      return Row(children: [
+        Expanded(child: FriendButton(u)),
+        const SizedBox(width: 8),
+        if (!asked) ...[
+          Expanded(
+            child: games
+                ? FilledButton.icon(style: gold, onPressed: offer, icon: const Icon(Icons.swap_horiz, size: 18), label: label('TRADE'))
+                : OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: label('SHARE')),
+          ),
+          if (games || party) const SizedBox(width: 8),
+        ],
+        if (asked || games || party)
+          _menu([
+            if (asked && games) (Icons.swap_horiz, 'Offer a trade', offer),
+            if (games) (Icons.card_giftcard, 'Send a gift', gift),
+            if (party) (Icons.groups, 'Invite to party', invite),
+            if (asked || games) (Icons.ios_share, 'Share', _share),
+          ]),
+      ]);
+    }
     return Wrap(spacing: 8, runSpacing: 8, children: [
       FriendButton(u),
-      if (games) FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black), onPressed: () => openTradeOffer(context, u, have, pfp: pfp), icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
-      if (games) OutlinedButton.icon(onPressed: () => openGift(context, u, pfp: pfp), icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
-      if (minigamesOn() && s.cloud.user != null) OutlinedButton.icon(onPressed: () => inviteToParty(context, u), icon: const Icon(Icons.groups, size: 18), label: const Text('INVITE TO PARTY')),
+      if (games) FilledButton.icon(style: gold, onPressed: offer, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
+      if (games) OutlinedButton.icon(onPressed: gift, icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
+      if (party) OutlinedButton.icon(onPressed: invite, icon: const Icon(Icons.groups, size: 18), label: const Text('INVITE TO PARTY')),
       OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: const Text('SHARE')),
     ]);
   }
+
+  Widget _menu(List<(IconData, String, VoidCallback)> items) => PopupMenuButton<int>(
+        tooltip: 'More',
+        onSelected: (i) => items[i].$3(),
+        itemBuilder: (_) => [
+          for (final (i, x) in items.indexed)
+            PopupMenuItem(value: i, child: Row(children: [Icon(x.$1, size: 20, color: VColors.red), const SizedBox(width: 12), Text(x.$2, style: VText.b(15, weight: FontWeight.w700))])),
+        ],
+        child: Container(
+          width: 46,
+          height: 44,
+          decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 9, side: const BorderSide(color: VColors.lineHi))),
+          child: const Icon(Icons.more_horiz, size: 22),
+        ),
+      );
 
   void _share({bool copy = false}) {
     final s = AppScope.of(context);
@@ -313,7 +372,11 @@ class _ProfilePageState extends State<ProfilePage> {
     shareProfileLink(context, tab == 'overview' ? base : '$base?tab=$tab', name: _name(s, data ?? const {}), copy: copy, me: _isMe(s));
   }
 
+  final _barKey = GlobalKey();
+  final _scroll = ScrollController();
+
   Widget _bar() => Container(
+        key: _barKey,
         padding: const EdgeInsets.all(4),
         decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 11, side: const BorderSide(color: VColors.line))),
         child: Row(children: [
@@ -362,114 +425,147 @@ class _ProfilePageState extends State<ProfilePage> {
     final at = DateTime.tryParse('${d['updated_at'] ?? ''}');
     return [
       if (at != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Muted('${me ? 'Saved' : 'Updated'} ${agoText(at)}. Stores and ranks change when ${me ? 'you open' : 'they open'} VALOWISH.', size: 12)),
-      SharedProfileView(key: ValueKey('v${widget.link}$_focus'), data: share, focus: _focus.isNotEmpty ? _focus : widget.focus.isNotEmpty ? widget.focus : d['focus'] == null ? null : '${d['focus']}', inProfile: true),
+      SharedProfileView(key: ValueKey('v${widget.link}$_focus$_opens'), section: _section, data: share, focus: _focus.isNotEmpty ? _focus : widget.focus.isNotEmpty ? widget.focus : d['focus'] == null ? null : '${d['focus']}', inProfile: true),
     ];
   }
 
   // ---------------------------------------------------------------- overview
-
-  Widget _tile(String label, Widget value, IconData icon, Color c, {VoidCallback? onTap}) => Material(
-        color: Colors.transparent,
-        shape: cutShape(cut: 9, side: BorderSide(color: c.withValues(alpha: 0.4))),
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.2), VColors.panel])),
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-              child: Row(children: [
-                Icon(icon, size: 22, color: c),
-                const SizedBox(width: 10),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700, color: VColors.muted)), FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: value)])),
-              ]),
-            ),
-          ),
-        ),
-      );
 
   Widget _strip(double h, double w, List<Widget> l) => SizedBox(
         height: h,
         child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: l.length, separatorBuilder: (_, __) => const SizedBox(width: 9), itemBuilder: (_, i) => SizedBox(width: w, child: l[i])),
       );
 
-  Widget _skin(AppScope s, String id, {String? price}) {
-    final it = s.catalog.item(id);
-    final c = itemColor(it);
+  String _priceOf(String id) {
     final p = PriceBook.instance.price(id);
-    final line = price ?? (p == null ? it.weapon : '${fmt(p.round())} VP');
-    return Material(
-      color: Colors.transparent,
-      shape: cutShape(cut: 11, side: BorderSide(color: c.withValues(alpha: 0.6))),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.28), VColors.panel2])),
-        child: InkWell(
-          onTap: it.known ? () => openSkin(context, id) : null,
-          child: Padding(
-            padding: const EdgeInsets.all(11),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Center(child: it.icon.isEmpty ? const SizedBox() : webImage(it.icon, fit: BoxFit.contain))),
-              const SizedBox(height: 6),
-              Text(it.known ? it.name : 'Loading…', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
-              Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700, color: VColors.gold)),
-            ]),
+    return p == null ? '' : vpLine(p);
+  }
+
+  /// Opens the VALORANT tab on an account, at its top.
+  void _view(String id, {String section = ''}) {
+    setState(() {
+      _focus = id;
+      _section = section;
+      _opens++;
+      tab = 'valorant';
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (section.isNotEmpty) return; // The tab goes to that part itself.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _barKey.currentContext;
+      if (c != null && c.mounted) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+    });
+  }
+
+  void _matches(String id, Map a) => openLatestMatches(context, id, '${a['riotId'] ?? ''}', saved: () => _view(id, section: 'matches'));
+
+  /// One Riot account at a glance, with what you can open.
+  Widget _account(String id, Map a) {
+    Widget b(IconData icon, String t, VoidCallback f, Color c) => Expanded(
+          child: InkWell(
+            onTap: f,
+            child: SizedBox(
+              height: 44,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 18, color: c),
+                const SizedBox(width: 8),
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: VText.d(16, weight: FontWeight.w900, color: Colors.white)))),
+              ]),
+            ),
           ),
-        ),
+        );
+    final matches = id.length == 36 && a['noMatches'] != true;
+    return AccountPlate(
+      a,
+      height: 104,
+      onTap: () => _view(id),
+      foot: DecoratedBox(
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFF2A3441)))),
+        child: Row(children: [
+          if (matches) ...[b(Icons.sports_esports_outlined, 'Latest matches', () => _matches(id, a), VColors.green), const SizedBox(width: 1, height: 26, child: ColoredBox(color: Color(0xFF2A3441)))],
+          b(Icons.person_search_outlined, 'View account', () => _view(id), VColors.red),
+        ]),
       ),
     );
   }
 
-  /// One Riot account at a glance.
-  Widget _account(AppScope s, String id, Map a) {
-    final g = asMap(a['gear']), r = asMap(asMap(a['stats'])['rank']);
-    final card = s.catalog.item('playercards:${'${g['card'] ?? ''}'.toLowerCase()}');
-    final rid = '${a['riotId'] ?? 'Riot account'}', i = rid.lastIndexOf('#');
-    Widget rank(String label, String icon, String name) => Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(width: 42, height: 42, child: icon.isEmpty ? const Icon(Icons.help_outline, color: Colors.white38) : webImage(icon)),
-          const SizedBox(height: 2),
-          Text(label, style: VText.b(11, color: Colors.white60)),
-          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w800, color: Colors.white)),
-        ]);
-    return Material(
-      color: const Color(0xFF10161D),
-      shape: cutShape(cut: 13, side: const BorderSide(color: VColors.lineHi)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => setState(() {
-          _focus = id;
-          tab = 'valorant';
-        }),
-        child: SizedBox(
-          height: 108,
-          child: Stack(fit: StackFit.expand, children: [
-            if (card.known && card.hero.isNotEmpty) webImage(card.hero, fit: BoxFit.cover),
-            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xEB0A0F15), Color(0x990A0F15), Color(0xCC0A0F15)]))),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(children: [
-                Container(width: 62, height: 62, decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2)), child: card.known && card.small.isNotEmpty ? webImage(card.small, fit: BoxFit.cover) : const Center(child: VIcon(VGlyph.riot, size: 26, color: VColors.red))),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(i < 0 ? rid : rid.substring(0, i), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(22, weight: FontWeight.w900, color: Colors.white)),
-                    Text([if (i >= 0) rid.substring(i), if (g['level'] != null) 'Level ${g['level']}', if (a['region'] != null) '${a['region']}'.toUpperCase()].join('  '), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: Colors.white70)),
+  String _section = '';
+  int _opens = 0, _shownMatches = 5;
+
+  String _focus = '';
+
+  /// An account's daily store, and its Night Market while it is open.
+  List<Widget> _store(String id, Map st, String name, double card) {
+    final at = DateTime.now();
+    final ends = DateTime.tryParse('${st['dailyEnds'] ?? ''}');
+    final left = ends?.difference(at);
+    final open = left != null && !left.isNegative;
+    final nEnds = DateTime.tryParse('${st['nightEnds'] ?? ''}');
+    final night = open || nEnds != null && nEnds.isAfter(at) ? asList(st['night']).map(asMap).toList() : const <Map>[];
+    Widget line(IconData icon, Color c, String t, String sub) => InkWell(
+          onTap: () => _view(id),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8, top: 2),
+            child: Row(children: [
+              Icon(icon, size: 17, color: c),
+              const SizedBox(width: 8),
+              Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14.5, weight: FontWeight.w800))),
+              const SizedBox(width: 10),
+              Text(sub, style: VText.b(12.5, weight: FontWeight.w700, color: VColors.muted)),
+            ]),
+          ),
+        );
+    Widget offer(Map x) {
+      final off = (x['off'] as num? ?? 0) > 0;
+      return ItemCard('${x['id']}', line: x['price'] is num ? vpLine(x['price'] as num) : null, was: off && x['base'] is num ? fmt(x['base'] as num) : null, off: off ? '-${x['off']}%' : null);
+    }
+
+    return [
+      line(Icons.schedule, open ? VColors.amber : VColors.muted, name.isEmpty ? 'Today' : name, open ? '${left.inHours} h ${left.inMinutes % 60} min left' : ends == null ? 'saved earlier' : 'ended ${agoText(ends)}'),
+      _strip(158, card, [for (final x in asList(st['daily']).map(asMap)) offer(x)]),
+      if (night.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        line(Icons.nightlight_round, VColors.violet, 'Night Market', name),
+        _strip(158, card, [for (final x in night) offer(x)]),
+      ],
+    ];
+  }
+
+  /// How a total is split over the accounts.
+  void _split(String label, Map<String, num> m, String Function(String) who, {String unit = '', IconData? icon, String image = '', required Color color}) {
+    final l = m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final all = l.fold<num>(0, (t, e) => t + e.value);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            DeckTitle(label.toUpperCase(), icon: icon ?? Icons.account_balance_wallet_outlined, color: color, sub: '${fmt(all.round())}$unit on ${l.length} accounts'),
+            ProfileRows([
+              for (final e in l)
+                InkWell(
+                  onTap: () {
+                    Navigator.pop(c);
+                    _view(e.key);
+                  },
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      if (image.isNotEmpty) ...[SizedBox(width: 20, height: 20, child: webImage(image)), const SizedBox(width: 10)],
+                      Expanded(child: Text(who(e.key), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(15, weight: FontWeight.w800))),
+                      Text('${fmt(e.value.round())}$unit', style: VText.d(20, weight: FontWeight.w900)),
+                    ]),
+                    const SizedBox(height: 7),
+                    ProgressLine(all == 0 ? 0 : e.value / all, color: color, height: 6),
                   ]),
                 ),
-                if (r.isNotEmpty) ...[
-                  rank('Now', '${r['icon'] ?? ''}', '${r['name'] ?? 'Unranked'}'),
-                  const SizedBox(width: 14),
-                  rank('Peak', '${r['peakIcon'] ?? ''}', '${r['peakName'] ?? 'None'}'),
-                ],
-              ]),
-            ),
+            ]),
           ]),
         ),
       ),
     );
   }
-
-  String _focus = '';
 
   List<Widget> _overview(AppScope s, Map d, Map? cards) {
     for (final k in const ['skins', 'playercards', 'sprays', 'buddies']) {
@@ -477,22 +573,49 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     final acc = _accounts(d);
     final order = [for (final x in asList(asMap(d['share'])['order'])) '$x'].where(acc.containsKey).toList();
-    final ids = [...order, ...acc.keys.where((k) => !order.contains(k))];
-    final owned = <String>{}, favs = <String>{};
-    var showValue = false;
-    Map? today;
+    final ids = <String>[...order, for (final k in acc.keys) if (!order.contains(k)) '$k'];
+    final riots = [for (final k in ids) if (k.isNotEmpty) k];
+    final several = riots.length > 1;
+    double price(String x) => PriceBook.instance.price(x)?.toDouble() ?? 0;
+    // Every account counts, not only the first: who owns what, and each one's share.
+    // With its tag when two accounts have the same name.
+    String riotId(String k) => '${asMap(acc[k])['riotId'] ?? _name(s, d)}';
+    final names = [for (final k in ids) riotId(k).split('#').first.toLowerCase()];
+    String who(String k) {
+      final n = riotId(k).split('#').first;
+      return names.where((x) => x == n.toLowerCase()).length > 1 ? riotId(k) : n;
+    }
+
+    final owners = <String, List<String>>{}, favs = <String>{};
+    final skins = <String, num>{}, worth = <String, num>{}, vp = <String, num>{}, rad = <String, num>{}, kc = <String, num>{};
+    final played = <(DateTime, String, Map)>[];
+    (String, Map)? now, peak;
     for (final k in ids) {
       final a = asMap(acc[k]);
-      owned.addAll([for (final x in asList(a['owned'])) '$x'].where((x) => !x.contains(':') && !s.catalog.item(x).isDefault));
+      final own = {for (final x in asList(a['owned'])) '$x'}.where((x) => !x.contains(':') && !s.catalog.item(x).isDefault).toList();
+      for (final x in own) {
+        (owners[x] ??= []).add(who(k));
+      }
+      if (own.isNotEmpty) skins[k] = own.length;
+      if (own.isNotEmpty && a['value'] == true) worth[k] = own.fold<double>(0, (t, x) => t + price(x));
       favs.addAll([for (final x in asList(a['favorites'])) '$x'].where((x) => !x.contains(':')));
-      if (a['value'] == true) showValue = true;
-      final st = asMap(a['store']);
-      final ends = DateTime.tryParse('${st['dailyEnds'] ?? ''}');
-      if (today == null && asList(st['daily']).isNotEmpty && ends != null && ends.isAfter(DateTime.now())) today = {'who': a['riotId'], 'l': st['daily']};
+      final w = asMap(a['wallet']);
+      if (w['vp'] is num) vp[k] = w['vp'] as num;
+      if (w['rad'] is num) rad[k] = w['rad'] as num;
+      if (w['kc'] is num) kc[k] = w['kc'] as num;
+      final stats = asMap(a['stats']), r = asMap(stats['rank']);
+      num n(Map m, String x) => m[x] as num? ?? 0;
+      if (n(r, 'tier') >= 3 && (now == null || n(r, 'tier') > n(now.$2, 'tier') || n(r, 'tier') == n(now.$2, 'tier') && n(r, 'rr') > n(now.$2, 'rr'))) now = (k, r);
+      if (n(r, 'peakTier') >= 3 && (peak == null || n(r, 'peakTier') > n(peak.$2, 'peakTier'))) peak = (k, r);
+      if (a['noMatches'] != true) {
+        for (final m in asList(stats['matches']).map(asMap)) {
+          final at = DateTime.tryParse('${m['date'] ?? ''}');
+          if (at != null) played.add((at, k, m));
+        }
+      }
     }
-    double price(String x) => PriceBook.instance.price(x)?.toDouble() ?? 0;
-    final worth = owned.fold<double>(0, (a, x) => a + price(x));
-    final best = owned.toList()..sort((a, b) => price(b).compareTo(price(a)));
+    played.sort((a, b) => b.$1.compareTo(a.$1));
+    final best = owners.keys.toList()..sort((a, b) => price(b).compareTo(price(a)));
     final have = {for (final e in asMap(cards?['cards']).entries) e.key: (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
     final top = [
       for (final id in have.keys)
@@ -502,51 +625,113 @@ class _ProfilePageState extends State<ProfilePage> {
     for (final x in top) {
       cardsWorth += x.$2 * have[x.$1]!;
     }
-    final big = VText.d(23, weight: FontWeight.w900);
     void to(String t) => setState(() => tab = t);
+    num total(Map<String, num> m) => m.values.fold<num>(0, (a, b) => a + b);
+    // A number for all accounts; a tap shows each account's part.
+    Widget sum(String label, Map<String, num> m, Color c, {IconData? icon, String image = '', String unit = ''}) => ProfileTile(
+          label,
+          ProfileTile.number('${fmt(total(m).round())}$unit'),
+          icon: icon,
+          image: image,
+          color: c,
+          sub: m.length > 1 ? 'on ${m.length} accounts' : several ? who(m.keys.first) : '',
+          onTap: () => m.length > 1 ? _split(label, m, who, unit: unit, icon: icon, image: image, color: c) : _view(m.keys.first),
+        );
+    final streak = asMap(cards?['checkIn'])['n'];
     final tiles = <Widget>[
-      if (owned.isNotEmpty) _tile('Skins', Text(fmt(owned.length), style: big), Icons.gps_fixed, VColors.red, onTap: () => to('valorant')),
-      if (owned.isNotEmpty && showValue && worth > 0) _tile('Skin collection', Text('${fmt(worth.round())} VP', style: big), Icons.diamond_outlined, const VColor(0xFF4FB8E8), onTap: () => to('valorant')),
-      if (have.isNotEmpty) _tile('Cards', Text(fmt(have.length), style: big), Icons.style, VColors.violet, onTap: () => to('cards')),
-      if (cardsWorth > 0) _tile('Cards worth', CoinAmount(cardsWorth, size: 19), Icons.savings_outlined, VColors.green, onTap: () => to('cards')),
-      if (cards?['coins'] is num) _tile('WishCoins', CoinAmount((cards!['coins'] as num).toInt(), size: 19), Icons.toll, VColors.gold, onTap: () => to('cards')),
-      if (asMap(cards?['checkIn'])['n'] is num) _tile('Check-in streak', Text('${asMap(cards!['checkIn'])['n']} days', style: big), Icons.local_fire_department, VColors.amber, onTap: () => to('cards')),
+      if (vp.isNotEmpty) sum('VP', vp, VColors.red, image: kVpIcon),
+      if (rad.isNotEmpty) sum('Radianite', rad, const VColor(0xFF7FE0D0), image: kRadIcon),
+      if (kc.isNotEmpty) sum('Credits', kc, VColors.gold, image: kKcIcon),
+      if (skins.isNotEmpty) sum('Skins', skins, VColors.red, icon: Icons.gps_fixed),
+      if (total(worth) > 0) sum('Skin collection', worth, const VColor(0xFF4FB8E8), icon: Icons.diamond_outlined, unit: ' VP'),
+      if (have.isNotEmpty) ProfileTile('Cards', ProfileTile.number(fmt(have.length)), icon: Icons.style, color: VColors.violet, onTap: () => to('cards')),
+      if (cardsWorth > 0) ProfileTile('Cards worth', CoinAmount(cardsWorth, size: 19), icon: Icons.savings_outlined, color: VColors.green, onTap: () => to('cards')),
+      if (cards?['coins'] is num) ProfileTile('WishCoins', CoinAmount((cards!['coins'] as num).toInt(), size: 19), icon: Icons.toll, color: VColors.gold, onTap: () => to('cards')),
+      if (streak is num) ProfileTile('Check-in streak', ProfileTile.number('$streak day${streak == 1 ? '' : 's'}'), icon: Icons.local_fire_department, color: VColors.amber, onTap: () => to('cards')),
     ];
-    final riots = [for (final k in ids) if (k.isNotEmpty) k];
     if (tiles.isEmpty && riots.isEmpty && favs.isEmpty) {
       return [_Message(icon: Icons.auto_awesome_outlined, title: 'Nothing here yet', text: _isMe(s) ? 'Add a Riot account or open a pack in Minigames, and your profile fills up.' : 'They haven\'t added anything yet, or keep it hidden.')];
     }
+    final ended = _isMe(s) ? [for (final a in s.riot.accounts) if (a.needsSignIn && acc.containsKey(a.puuid)) a] : const [];
+    // Today's stores first, then the ones that were saved earlier.
+    bool today(String k) => DateTime.tryParse('${asMap(asMap(acc[k])['store'])['dailyEnds'] ?? ''}')?.isAfter(DateTime.now()) == true;
+    final saved = <String>[for (final k in ids) if (asList(asMap(asMap(acc[k])['store'])['daily']).isNotEmpty) k];
+    final stores = <String>[...saved.where(today), ...saved.where((k) => !today(k))];
     final fav = favs.toList()..sort((a, b) => price(b).compareTo(price(a)));
     final topCards = [for (final x in top.take(12)) cardItem(s.catalog, x.$1)];
     return [
-      LayoutBuilder(builder: (context, c) {
-        final per = c.maxWidth >= 900 ? tiles.length.clamp(1, 6) : c.maxWidth >= 520 ? 3 : 2;
-        final w = (c.maxWidth - (per - 1) * 8) / per - 0.01;
-        return Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
-      }),
+      for (final a in ended)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Material(
+            color: VColors.amber.withValues(alpha: 0.12),
+            shape: cutShape(cut: 10, side: BorderSide(color: VColors.amber.withValues(alpha: 0.6))),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => riotSignIn(context, newAccount: true),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(children: [
+                  const Icon(Icons.lock_clock_outlined, color: VColors.amber),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('${a.riotId} needs you to sign in again. Until then it shows what was saved last.', style: VText.b(14, weight: FontWeight.w700))),
+                  const Icon(Icons.chevron_right, color: VColors.amber),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      TileGrid(tiles, tablet: 3, wide: tiles.length > 6 ? 5 : tiles.length.clamp(1, 6)),
+      if (now != null || peak != null) ...[
+        const SizedBox(height: 9),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (now case final x?) Expanded(child: RankPlate(several ? 'Highest rank' : 'Current rank', icon: '${x.$2['icon'] ?? ''}', name: '${x.$2['name'] ?? ''}', sub: [if (several) who(x.$1), '${x.$2['rr'] ?? 0} RR'].join(', '), onTap: () => _view(x.$1, section: 'ranked'))),
+            if (now != null && peak != null) const SizedBox(width: 9),
+            if (peak case final x?) Expanded(child: RankPlate(several ? 'Highest peak' : 'Peak rank', icon: '${x.$2['peakIcon'] ?? ''}', name: '${x.$2['peakName'] ?? ''}', sub: several ? who(x.$1) : '${x.$2['peakSeason'] ?? ''}', color: VColors.gold, onTap: () => _view(x.$1, section: 'ranked'))),
+          ]),
+        ),
+      ],
       if (riots.isNotEmpty) ...[
         const SizedBox(height: 20),
-        DeckTitle(riots.length == 1 ? 'RIOT ACCOUNT' : 'RIOT ACCOUNTS', icon: Icons.sports_esports_outlined, color: VColors.red, sub: 'Tap one for its stores, collection and matches'),
+        DeckTitle(several ? 'RIOT ACCOUNTS' : 'RIOT ACCOUNT', icon: Icons.sports_esports_outlined, color: VColors.red, sub: 'Their matches, or everything else about them'),
         LayoutBuilder(builder: (context, c) {
-          final per = c.maxWidth >= 860 && riots.length > 1 ? 2 : 1;
+          final per = c.maxWidth >= 860 && several ? 2 : 1;
           final w = (c.maxWidth - (per - 1) * 10) / per - 0.01;
-          return Wrap(spacing: 10, runSpacing: 10, children: [for (final k in riots) SizedBox(width: w, child: _account(s, k, asMap(acc[k])))]);
+          return Wrap(spacing: 10, runSpacing: 10, children: [for (final k in riots) SizedBox(width: w, child: _account(k, asMap(acc[k])))]);
         }),
       ],
-      if (today != null) ...[
+      if (stores.isNotEmpty) ...[
         const SizedBox(height: 20),
-        DeckTitle('IN THE STORE TODAY', icon: Icons.storefront_outlined, color: VColors.amber, sub: '${today['who'] ?? ''}'),
-        _strip(158, 214, [for (final x in asList(today['l']).map(asMap)) _skin(s, '${x['id']}', price: x['price'] == null ? null : '${fmt((x['price'] as num?) ?? 0)} VP')]),
+        DeckTitle(several && stores.length > 1 ? 'DAILY STORES' : 'DAILY STORE', icon: Icons.storefront_outlined, color: VColors.amber, sub: !stores.every(today) ? 'What each account can buy, and the last ones saved' : stores.length > 1 ? 'What each account can buy today' : 'What this account can buy today'),
+        LayoutBuilder(builder: (context, c) {
+          final two = c.maxWidth >= 1000 && stores.length > 1;
+          final w = two ? (c.maxWidth - 22) / 2 - 0.01 : c.maxWidth;
+          return Wrap(spacing: 22, runSpacing: 16, children: [
+            for (final k in stores) SizedBox(width: w, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _store(k, asMap(asMap(acc[k])['store']), several ? riotId(k) : '', two ? (w - 27) / 4 : 214))),
+          ]);
+        }),
+      ],
+      if (played.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        DeckTitle('LATEST MATCHES', icon: Icons.sports_esports_outlined, color: VColors.green, sub: several ? 'From every account together' : 'Newest first'),
+        LayoutBuilder(builder: (context, c) {
+          final per = c.maxWidth >= 860 ? 2 : 1, w = (c.maxWidth - (per - 1) * 9) / per - 0.01;
+          return Wrap(spacing: 9, runSpacing: 9, children: [
+            for (final x in played.take(per == 2 ? _shownMatches + 1 : _shownMatches)) SizedBox(width: w, child: MatchTile(x.$3, who: several ? who(x.$2) : '', onTap: () => _matches(x.$2, asMap(acc[x.$2])))),
+          ]);
+        }),
+        if (played.length > _shownMatches + 1) Padding(padding: const EdgeInsets.only(top: 10), child: Center(child: OutlinedButton(onPressed: () => setState(() => _shownMatches += 10), child: const Text('SHOW MORE MATCHES')))),
       ],
       if (fav.isNotEmpty) ...[
         const SizedBox(height: 20),
         DeckTitle('FAVORITE SKINS', icon: Icons.star_border, color: VColors.gold, sub: '${fav.length} favorite${fav.length == 1 ? '' : 's'}'),
-        _strip(158, 214, [for (final x in fav.take(14)) _skin(s, x)]),
+        _strip(158, 214, [for (final x in fav.take(14)) ItemCard(x, line: _priceOf(x))]),
       ],
       if (best.isNotEmpty) ...[
         const SizedBox(height: 20),
         const DeckTitle('BEST SKINS', icon: Icons.diamond_outlined, color: VColor(0xFF4FB8E8), sub: 'The most expensive ones'),
-        _strip(158, 214, [for (final x in best.take(14)) _skin(s, x)]),
+        _strip(several ? 174 : 158, 214, [for (final x in best.take(14)) ItemCard(x, line: _priceOf(x), note: several ? 'On ${owners[x]!.join(', ')}' : '')]),
       ],
       if (topCards.isNotEmpty) ...[
         const SizedBox(height: 20),
@@ -617,7 +802,7 @@ class _FriendButtonState extends State<FriendButton> {
                 if (await confirm(context, title: 'REMOVE FRIEND?', message: '$n and you stop being VALOWISH friends. You can send a new request any time.', ok: 'REMOVE', danger: true)) await _do(() => f.remove(u).then((_) => null), 'Friend removed');
               },
               icon: const Icon(Icons.check, size: 18),
-              label: const Text('FRIENDS'),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('FRIENDS', maxLines: 1)),
             );
           }
           if (f.isSent(u)) {
@@ -626,19 +811,19 @@ class _FriendButtonState extends State<FriendButton> {
                 if (await confirm(context, title: 'TAKE BACK THE REQUEST?', message: '$n won\'t see your friend request anymore.', ok: 'TAKE IT BACK')) await _do(() => f.remove(u).then((_) => null), 'Request taken back');
               },
               icon: const Icon(Icons.schedule, size: 18),
-              label: const Text('REQUEST SENT'),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('REQUEST SENT', maxLines: 1)),
             );
           }
           if (f.isIncoming(u)) {
             return Wrap(spacing: 8, children: [
-              FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => _do(() => f.answer(u, true).then((_) => null), 'You and $n are friends now'), icon: const Icon(Icons.check, size: 18), label: const Text('ACCEPT')),
+              FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => _do(() => f.answer(u, true).then((_) => null), 'You and $n are friends now'), icon: const Icon(Icons.check, size: 18), label: const FittedBox(fit: BoxFit.scaleDown, child: Text('ACCEPT', maxLines: 1))),
               OutlinedButton(onPressed: () => _do(() => f.answer(u, false).then((_) => null)), child: const Text('DENY')),
             ]);
           }
           return FilledButton.icon(
             onPressed: () => f.signedIn ? _do(() => f.send(u)) : toast(context, 'Log in to your VALOWISH account to add friends.'),
             icon: const Icon(Icons.person_add_alt_1, size: 18),
-            label: const Text('ADD FRIEND'),
+            label: const FittedBox(fit: BoxFit.scaleDown, child: Text('ADD FRIEND', maxLines: 1)),
           );
         },
       );

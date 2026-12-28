@@ -16,6 +16,8 @@ import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
 import 'theme.dart';
+import 'player_profile.dart' show openPlayerProfile;
+import 'riot_mark.dart' show VwMark;
 import 'widgets.dart';
 
 /// Profile's first tab: your VALOWISH overview and, on a Riot profile, My Info.
@@ -221,7 +223,7 @@ class _ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final c = AccountCards.instance.of(account.puuid);
-    if ((c.at == null || (c.xp == null && _askedXp.add(account.puuid))) && !AccountCards.instance.busy(account.puuid)) {
+    if ((c.at == null || (c.xp == null && _askedXp.add(account.puuid))) && !AccountCards.instance.busy(account.puuid) && !AccountCards.instance.resting(account.puuid)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => AccountCards.instance.refresh(s.riot.client, account));
     }
     final tier = rank == null ? null : s.content.rank(rank!.tier);
@@ -1457,7 +1459,7 @@ class _Team extends StatelessWidget {
           ]),
           for (final p in players)
             InkWell(
-              onTap: p.name.isEmpty || p.puuid == x.me ? null : () => openTracker(p.name, p.tag),
+              onTap: p.name.isEmpty || p.puuid == x.me ? null : () => openPlayerProfile(context, puuid: p.puuid, name: p.name, tag: p.tag, agent: p.agent),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
                 color: p.puuid == x.me ? VColors.red.withValues(alpha: 0.12) : null,
@@ -1481,7 +1483,7 @@ class _Team extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Wrap(spacing: 4, runSpacing: 2, children: [
-                            if (p.puuid == x.me) const Badge2('YOU', VColors.red, small: true),
+                            if (p.puuid == x.me && AppScope.of(context).data.riotProfiles.containsKey(x.me)) const Badge2('YOU', VColors.red, small: true),
                             if (partyColor[p.party] != null) Badge2(stackName(x.match.parties[p.party]!.length), partyColor[p.party]!, small: true),
                             if (p.puuid == x.matchMvp) const Badge2('MATCH MVP', VColors.gold, small: true)
                             else if (p.puuid == x.teamMvp && mine) const Badge2('TEAM MVP', VColors.gold, small: true),
@@ -1489,6 +1491,7 @@ class _Team extends StatelessWidget {
                         ),
                     ]),
                   ),
+                  if (p.puuid != x.me && p.name.isNotEmpty) VwMark(p.puuid, size: 26),
                   for (final (i, v) in [p.kills, p.deaths, p.assists].indexed)
                     SizedBox(
                       width: 28,
@@ -1499,7 +1502,7 @@ class _Team extends StatelessWidget {
                 ]),
               ),
             ),
-          const Muted('Tap a player to open their profile on tracker.gg. A coloured bar marks players who queued together.', size: 9),
+          const Muted('Tap a player to open their Riot page. A coloured bar marks players who queued together.', size: 9),
         ]),
       ),
     );

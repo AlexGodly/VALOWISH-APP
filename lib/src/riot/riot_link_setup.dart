@@ -2,7 +2,7 @@
 // your devices) and on phones and computers (answer it).
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
@@ -58,8 +58,9 @@ void setupRiotLink(CloudSync cloud, RiotAccounts riot, {required void Function()
         if (secret.isNotEmpty) await p.setString(RiotLink.kSecret, secret);
       }
       if (secret.isNotEmpty) await link.host(riot, secret);
-    } catch (_) {
+    } catch (e) {
       // Offline: the next check tries again.
+      debugPrint('Riot link: $e');
     } finally {
       busy = false;
     }

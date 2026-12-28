@@ -55,16 +55,16 @@ void main() {
       ));
       await tester.pump(const Duration(milliseconds: 200));
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('STORE'));
+      await tester.tap(find.text('Store'));
       await tester.pump(const Duration(milliseconds: 200));
-      for (final sub in ['DAILY', 'NIGHT MARKET', 'BUNDLES', 'ACCESSORIES']) {
+      for (final sub in ['Daily', 'Night Market', 'Bundles', 'Accessories', 'Calendar']) {
         final f = find.text(sub);
         if (f.evaluate().isEmpty) continue;
         await tester.tap(f.first);
         await tester.pump(const Duration(milliseconds: 200));
         expect(tester.takeException(), isNull, reason: 'store sub tab $sub');
       }
-      for (final tab in ['HOME', 'LOADOUT', 'SKINS', 'BUNDLES', 'LISTS', 'PURCHASES', 'BUDDIES', 'CARDS', 'SPRAYS', 'TITLES']) {
+      for (final tab in ['Home', 'Loadout', 'Skins', 'Bundles', 'Lists', 'Purchases', 'Buddies', 'Player cards', 'Sprays', 'Titles', 'Skin lines']) {
         final f = find.text(tab);
         if (f.evaluate().isEmpty) continue;
         await tester.ensureVisible(f.first);
