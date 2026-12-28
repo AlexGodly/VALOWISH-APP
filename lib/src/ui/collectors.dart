@@ -320,7 +320,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
       count: cards[it.id] ?? 0,
       onTap: () {
         final a = math.max(0, i - 200), b = math.min(l.length, i + 201);
-        openCardViewer(context, l.sublist(a, b), i - a, counts: cards, owner: isMe ? '' : uname);
+        openCardViewer(context, l.sublist(a, b), i - a, counts: cards, owner: isMe ? '' : nameOf(uname), who: isMe ? '' : uname);
       },
     );
   }
@@ -391,7 +391,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
                   for (final (i, id) in recent.indexed)
                     SizedBox(
                       width: 139,
-                      child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0, onTap: () => openCardViewer(context, [for (final x in recent) cardItem(s.catalog, x)], i, counts: cards, owner: isMe ? '' : uname)),
+                      child: CollectCard(item: cardItem(s.catalog, id), count: cards[id] ?? 0, onTap: () => openCardViewer(context, [for (final x in recent) cardItem(s.catalog, x)], i, counts: cards, owner: isMe ? '' : nameOf(uname), who: isMe ? '' : uname)),
                     ),
                 ],
               ),

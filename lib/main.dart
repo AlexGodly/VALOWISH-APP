@@ -142,6 +142,7 @@ Future<void> main() async {
   if (launch == 'fast') _bootMs = 1200 + math.Random().nextInt(801);
   if (launch == 'instant') _bootMs = 0;
   if (launch != 'instant') unawaited(SplashMusic.start());
+  if (kIsWeb) BrowserContextMenu.disableContextMenu();
   runApp(launch == 'instant' ? const _Blank() : const SplashApp());
   WidgetsBinding.instance.addPostFrameCallback((_) => Timer(const Duration(milliseconds: 300), AppWindow.instance.restore));
   void step(double v, String what) => _boot.value = (v, what);

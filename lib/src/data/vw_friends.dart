@@ -52,7 +52,7 @@ class VwFriends extends ChangeNotifier {
       blocked = [for (final x in asList(r['blocked'])) if (x is Map) x];
       error = null;
       for (final x in [...friends, ...incoming, ...sent, ...blocked]) {
-        People.instance.learn('${x['username']}', name: '${x['name'] ?? ''}', pfp: '${x['pfp'] ?? ''}');
+        People.instance.learn('${x['username']}', name: '${x['name'] ?? ''}', pfp: '${x['pfp'] ?? ''}', badge: '${asList(x['badges']).firstOrNull ?? ''}');
       }
       _at = DateTime.now();
     } catch (e) {

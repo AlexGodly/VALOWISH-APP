@@ -55,34 +55,7 @@ void _ensureGames(Iterable<String> ids) {
 
 // ---------------------------------------------------------------- market
 
-Future<List<Map<String, dynamic>>> marketSearch(String q, String kind) async {
-  final r = await _db.rpc('vw_market_search', params: {'q': q.trim(), 'kind': kind});
-  final out = _rows(r);
-  _ensureGames(out.map((x) => '${x['card']}'));
-  return out;
-}
-
-/// 18.0: several kinds at once, a price range and sorting ('new', 'cheap',
-/// 'expensive', 'name'). Kinds: 'skins', 'buddies', …, 'val', 'tcg', 'tcg:<game>'.
-Future<List<Map<String, dynamic>>> marketSearch2(String q, Set<String> kinds, {String sort = 'new', int min = 0, int max = 1000000, int page = 0}) async {
-  final r = await _db.rpc('vw_market_search2', params: {'q': q.trim(), 'kinds': kinds.toList(), 'sort': sort, 'min_price': min, 'max_price': max, 'lim': 60, 'off': page * 60});
-  final out = _rows(r);
-  _ensureGames(out.map((x) => '${x['card']}'));
-  return out;
-}
-
 /// 18.0: sells many cards at once, each at its own price.
-/// 18.0.1: other players' listings only (yours are in Your listings).
-Future<List<Map<String, dynamic>>> marketSearch3(String q, Set<String> kinds, {String sort = 'new', int min = 0, int max = 1000000, int page = 0}) async {
-  try {
-    final r = await _db.rpc('vw_market_search3', params: {'q': q.trim(), 'kinds': kinds.toList(), 'sort': sort, 'min_price': min, 'max_price': max, 'lim': 60, 'off': page * 60});
-    return _rows(r);
-  } on PostgrestException catch (e) {
-    if (e.code != 'PGRST202') rethrow;
-    return [for (final l in await marketSearch2(q, kinds, sort: sort, min: min, max: max, page: page)) if (l['mine'] != true) l];
-  }
-}
-
 Future<void> openMultiSell(BuildContext context, VoidCallback done) async {
   final s = AppScope.of(context);
   if (!marketReady(s)) {
@@ -572,24 +545,25 @@ Future<bool> cancelTrade(BuildContext context, AppScope s, Map t) async {
 
 /// 17.0: gifts to another collector. 34.0: a page of its own, with WishCoins,
 /// cards and the tokens, keys and tickets from the wheel and reel.
-Future<void> openGift(BuildContext context, String username, {String pfp = ''}) async {
+Future<void> openGift(BuildContext context, String username, {String pfp = '', List<String> cards = const []}) async {
   if (!marketReady(AppScope.of(context))) {
     toast(context, 'Log in to your VALOWISH account to send gifts.');
     return;
   }
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _GiftScreen(username: username, pfp: pfp)));
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _GiftScreen(username: username, pfp: pfp, cards: cards)));
 }
 
 class _GiftScreen extends StatefulWidget {
-  const _GiftScreen({required this.username, required this.pfp});
+  const _GiftScreen({required this.username, required this.pfp, this.cards = const []});
   final String username, pfp;
+  final List<String> cards;
   @override
   State<_GiftScreen> createState() => _GiftScreenState();
 }
 
 class _GiftScreenState extends State<_GiftScreen> {
   final ctl = TextEditingController(), note = TextEditingController();
-  List<String> cards = [];
+  late List<String> cards = [...widget.cards];
   final Map<String, int> tokens = {};
   bool busy = false, sent = false;
 
@@ -799,73 +773,6 @@ Widget _sectionTitle(String title, String sub, {Widget? trailing}) => Padding(
         if (trailing != null) trailing,
       ]),
     );
-
-/// One market listing as a card, with buy (or take back for your own).
-Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed, {bool showSeller = true}) {
-  final it = cardItem(s.catalog, '${l['card']}');
-  final book = CardBook(s.data);
-  final price = (l['price'] as num?)?.toInt() ?? 0;
-  final mine = l['mine'] == true;
-  return CollectCard(
-    item: it,
-    big: it.kind.startsWith('tcg:'),
-    count: book.count(it.id),
-    onTap: () => openCardViewer(context, [it], 0,
-        buyOf: mine
-            ? null
-            : (_) => (
-                  price: price,
-                  where: 'LISTED BY ${nameOf(l['seller'])}',
-                  done: false,
-                  doneLabel: 'BOUGHT',
-                  label: 'BUY',
-                  buy: () async {
-                    if (await buyListing(context, s, l)) {
-                      changed();
-                      if (context.mounted) Navigator.of(context).maybePop();
-                    }
-                  },
-                )),
-    tag: book.has(it.id) ? null : Container(margin: const EdgeInsets.only(left: 4), padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: VColors.green, child: Text('NEW', style: VText.b(8, weight: FontWeight.w900, color: VColors.black))),
-    footer: Padding(
-      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (showSeller)
-          InkWell(
-            onTap: mine ? null : () => openPerson(context, '${l['seller']}', tab: 'cards'),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(mine ? Icons.sell_outlined : Icons.person_outline, size: 12, color: mine ? VColors.gold : const VColor(0xFF4FB8E8)),
-                const SizedBox(width: 3),
-                Flexible(child: Text(mine ? 'YOUR LISTING' : 'BY ${nameOf(l['seller'])}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w800, color: mine ? VColors.gold : const VColor(0xFF4FB8E8)))),
-                if (!mine) const Icon(Icons.chevron_right, size: 12, color: VColor(0xFF4FB8E8)),
-              ]),
-            ),
-          ),
-        const SizedBox(height: 3),
-        SizedBox(
-          width: double.infinity,
-          child: mine
-              ? OutlinedButton(
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
-                  onPressed: () async {
-                    if (await cancelListing(context, s, l)) changed();
-                  },
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [CoinAmount(price, size: 11), Text('TAKE BACK', style: VText.b(9, weight: FontWeight.w900))]),
-                )
-              : FilledButton(
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= price ? VColors.red : VColors.line),
-                  onPressed: () async {
-                    if (await buyListing(context, s, l)) changed();
-                  },
-                  child: CoinAmount(price, size: 13, color: VColors.white),
-                ),
-        ),
-      ]),
-    ),
-  );
-}
 
 /// 34.0: what cards are being picked for. Each one remembers its own filters.
 enum PickFor { sell, give, gift, get }
@@ -1159,7 +1066,7 @@ class _CardPickerState extends State<_CardPicker> {
                   customBorder: const CircleBorder(),
                   onTap: () {
                     final a = math.max(0, i - 100), b = math.min(items.length, i + 101);
-                    openCardViewer(context, items.sublist(a, b), i - a, counts: widget.counts);
+                    openCardViewer(context, items.sublist(a, b), i - a, counts: widget.counts, owner: widget.what == PickFor.get ? 'They' : '');
                   },
                   child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.zoom_in, size: 16, color: Colors.white)),
                 ),
@@ -1332,11 +1239,12 @@ class _PickedCards extends StatelessWidget {
 }
 
 /// Makes a trade offer to [username]: cards you give, cards of theirs you want.
-Future<void> openTradeOffer(BuildContext context, String username, Map<String, int> theirs, {String pfp = ''}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TradeOfferScreen(username: username, theirs: theirs, pfp: pfp)));
+Future<void> openTradeOffer(BuildContext context, String username, Map<String, int> theirs, {String pfp = '', List<String> give = const [], List<String> want = const []}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TradeOfferScreen(username: username, theirs: theirs, pfp: pfp, give: give, want: want)));
 
 class _TradeOfferScreen extends StatefulWidget {
-  const _TradeOfferScreen({required this.username, required this.theirs, required this.pfp});
+  const _TradeOfferScreen({required this.username, required this.theirs, required this.pfp, this.give = const [], this.want = const []});
+  final List<String> give, want;
   final String username, pfp;
   final Map<String, int> theirs;
   @override
@@ -1344,7 +1252,7 @@ class _TradeOfferScreen extends StatefulWidget {
 }
 
 class _TradeOfferScreenState extends State<_TradeOfferScreen> {
-  List<String> give = [], want = [];
+  late List<String> give = [...widget.give], want = [...widget.want];
   final giveC = TextEditingController(), wantC = TextEditingController();
   bool busy = false;
 
@@ -1773,390 +1681,6 @@ Future<void> openTrade(BuildContext context, Map t) => Navigator.of(context).pus
         );
       }),
     ));
-
-/// Store › Player Market: search what players sell, sell your own cards.
-class MarketTab extends StatefulWidget {
-  const MarketTab({super.key});
-  @override
-  State<MarketTab> createState() => _MarketTabState();
-}
-
-class _MarketTabState extends State<MarketTab> {
-  final ctl = TextEditingController();
-  String kind = '', sort = 'new', view = 'discover', mineSort = 'new';
-  int cap = 100;
-  Set<String> kinds = {};
-  RangeValues price = const RangeValues(0, 1000000);
-  int page = 0;
-  List<Map<String, dynamic>>? results, mine;
-  Timer? _debounce;
-  bool failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final s = AppScope.of(context);
-      takeDeliveries(context, s);
-      CardEconomy.instance.load();
-      _search();
-      _loadMine(s);
-    });
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    ctl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _search() async {
-    try {
-      final r = await marketSearch3(ctl.text, kinds, sort: sort, min: price.start.round(), max: price.end.round(), page: page);
-      if (mounted) {
-        setState(() {
-          results = r;
-          failed = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          results = const [];
-          failed = true;
-        });
-      }
-    }
-  }
-
-  Future<void> _loadMine(AppScope s) async {
-    if (!marketReady(s)) return;
-    try {
-      final r = await marketOf(s.cloud.username);
-      final c = await marketCap();
-      if (mounted) {
-        setState(() {
-          mine = r;
-          cap = c;
-        });
-      }
-    } catch (_) {}
-  }
-
-  void _changed() {
-    final s = AppScope.of(context);
-    _search();
-    _loadMine(s);
-  }
-
-  /// 18.0.2: how big market cards are (Small, Medium, Large), remembered.
-  double get _card => switch (StorePrefs.instance.get<String>('market.size')) { 's' => 135.0, 'l' => 260.0, _ => 190.0 };
-
-  Widget _sizeMenu() => PopupMenuButton<String>(
-        tooltip: 'Card size',
-        icon: const Icon(Icons.photo_size_select_large),
-        initialValue: StorePrefs.instance.get<String>('market.size'),
-        onSelected: (v) => setState(() => StorePrefs.instance.put('market.size', v)),
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 's', child: Text('Small cards')),
-          PopupMenuItem(value: 'm', child: Text('Medium cards')),
-          PopupMenuItem(value: 'l', child: Text('Large cards')),
-        ],
-      );
-
-  /// 30.0: quick filter: only cards you don't have yet.
-  bool notOwned = false;
-
-  int get _filterCount => kinds.length + (price.start > 0 || price.end < 1000000 ? 1 : 0);
-
-  Future<void> _filters(CardBook book) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: VColors.bg,
-      builder: (c) => StatefulBuilder(builder: (c, set) {
-        void both(VoidCallback f) {
-          setState(f);
-          set(() {});
-        }
-
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text('FILTERS', style: VText.d(22, weight: FontWeight.w900))),
-                TextButton(onPressed: () => both(() {
-                      kinds = {};
-                      price = const RangeValues(0, 1000000);
-                    }), child: const Text('RESET')),
-              ]),
-              const SizedBox(height: 6),
-              Text('KIND', style: VText.m(10)),
-              const SizedBox(height: 4),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final k in [('val', 'All VALORANT'), for (final x in kCardKinds) (x.$1, x.$2), if (book.activeGames.isNotEmpty) ('tcg', 'All card games'), for (final g in book.activeGames) ('tcg:$g', tcgGame(g)!.name)])
-                  FilterChip(label: Text(k.$2), selected: kinds.contains(k.$1), onSelected: (v) => both(() => v ? kinds.add(k.$1) : kinds.remove(k.$1))),
-              ]),
-              const SizedBox(height: 12),
-              Text('PRICE · ${fmt(price.start.round())} TO ${price.end >= 1000000 ? 'ANY' : fmt(price.end.round())}', style: VText.m(10)),
-              RangeSlider(
-                values: RangeValues(math.sqrt(price.start), math.sqrt(price.end)),
-                min: 0,
-                max: 1000,
-                onChanged: (v) => both(() => price = RangeValues((v.start * v.start).roundToDouble(), (v.end * v.end).roundToDouble())),
-              ),
-              const SizedBox(height: 6),
-              FilledButton(onPressed: () => Navigator.pop(c), child: const Text('SHOW RESULTS')),
-            ]),
-          ),
-        );
-      }),
-    );
-    page = 0;
-    _search();
-  }
-
-  List<Widget> _marketView(BuildContext context, AppScope s, CardBook book, List<Map<String, dynamic>>? r) => [
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: ctl,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards or sellers', isDense: true),
-              onChanged: (_) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 450), () {
-                  page = 0;
-                  _search();
-                });
-              },
-            ),
-          ),
-          const SizedBox(width: 6),
-          Badge(
-            backgroundColor: VColors.white,
-            textColor: VColors.red,
-            isLabelVisible: _filterCount > 0,
-            label: Text('$_filterCount'),
-            child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: VColors.red, foregroundColor: Colors.white), tooltip: 'Filters', onPressed: () => _filters(book), icon: const Icon(Icons.tune)),
-          ),
-          const SizedBox(width: 2),
-          PopupMenuButton<String>(
-            tooltip: 'Sort',
-            icon: const Icon(Icons.sort),
-            initialValue: sort,
-            onSelected: (v) {
-              setState(() => sort = v);
-              page = 0;
-              _search();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'new', child: Text('Newest')),
-              PopupMenuItem(value: 'old', child: Text('Oldest')),
-              PopupMenuItem(value: 'cheap', child: Text('Cheapest')),
-              PopupMenuItem(value: 'expensive', child: Text('Most expensive')),
-              PopupMenuItem(value: 'name', child: Text('Name')),
-            ],
-          ),
-          _sizeMenu(),
-        ]),
-        // 30.0: quick filters.
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            FilterChip(
-              avatar: Icon(Icons.new_releases_outlined, size: 16, color: notOwned ? VColors.black : VColors.green),
-              label: const Text('NOT OWNED'),
-              selected: notOwned,
-              showCheckmark: false,
-              selectedColor: VColors.green,
-              labelStyle: VText.b(12, weight: FontWeight.w900, color: notOwned ? VColors.black : VColors.text),
-              side: BorderSide(color: notOwned ? VColors.green : VColors.line),
-              onSelected: (v) => setState(() => notOwned = v),
-            ),
-            const SizedBox(width: 6),
-            for (final q in const [('cheap', 'CHEAPEST', Icons.south), ('expensive', 'PRICIEST', Icons.north), ('new', 'NEWEST', Icons.schedule)])
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  avatar: Icon(q.$3, size: 15, color: sort == q.$1 ? VColors.black : VColors.muted),
-                  label: Text(q.$2),
-                  selected: sort == q.$1,
-                  showCheckmark: false,
-                  selectedColor: VColors.gold,
-                  labelStyle: VText.b(12, weight: FontWeight.w900, color: sort == q.$1 ? VColors.black : VColors.text),
-                  onSelected: (_) {
-                    setState(() => sort = q.$1);
-                    page = 0;
-                    _search();
-                  },
-                ),
-              ),
-          ]),
-        ),
-        if (_filterCount > 0 || sort != 'new') ...[
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            if (sort != 'new') InputChip(label: Text('Sort: ${const {'old': 'Oldest', 'cheap': 'Cheapest', 'expensive': 'Most expensive', 'name': 'Name'}[sort]}'), onDeleted: () {
-              setState(() => sort = 'new');
-              _search();
-            }),
-            for (final k in kinds) InputChip(label: Text(k == 'val' ? 'All VALORANT' : k == 'tcg' ? 'All card games' : k.startsWith('tcg:') ? (tcgGame(k.substring(4))?.name ?? k) : (kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k)), onDeleted: () {
-              setState(() => kinds.remove(k));
-              _search();
-            }),
-            if (price.start > 0 || price.end < 1000000) InputChip(label: Text('${fmt(price.start.round())}–${price.end >= 1000000 ? 'any' : fmt(price.end.round())}'), onDeleted: () {
-              setState(() => price = const RangeValues(0, 1000000));
-              _search();
-            }),
-          ]),
-        ],
-        const SizedBox(height: 8),
-        _sectionTitle(ctl.text.trim().isEmpty && _filterCount == 0 ? 'OTHER PLAYERS\' CARDS' : 'RESULTS', failed ? 'The market didn\'t answer. Pull down to try again.' : 'Page ${page + 1} · tap a seller to see their collector profile',
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(onPressed: page == 0 ? null : () {
-                page--;
-                _search();
-              }, icon: const Icon(Icons.chevron_left)),
-              IconButton(onPressed: (r?.length ?? 0) < 60 ? null : () {
-                page++;
-                _search();
-              }, icon: const Icon(Icons.chevron_right)),
-            ])),
-        if (r == null)
-          const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
-        else if (r.isEmpty)
-          Muted(ctl.text.trim().isEmpty && _filterCount == 0 ? 'Nobody else is selling right now.' : 'No one is selling that right now.')
-        else if (notOwned && r.every((l) => book.has('${l['card']}')))
-          Muted('You already have every card on this page. Try the next page or another filter.')
-        else
-          _grid(context, [for (final l in r) if (!notOwned || !book.has('${l['card']}')) listingCard(context, s, l, _changed)], card: _card),
-      ];
-
-  List<Widget> _mineView(BuildContext context, AppScope s) {
-    final l = [...?mine];
-    int pr(Map x) => (x['price'] as num?)?.toInt() ?? 0;
-    switch (mineSort) {
-      case 'cheap':
-        l.sort((a, b) => pr(a).compareTo(pr(b)));
-      case 'expensive':
-        l.sort((a, b) => pr(b).compareTo(pr(a)));
-      case 'name':
-        l.sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
-      default:
-        l.sort((a, b) => '${b['at']}'.compareTo('${a['at']}'));
-    }
-    final total = l.fold<int>(0, (a, x) => a + pr(x));
-    return [
-      Row(children: [
-        Expanded(child: _sectionTitle('YOUR LISTINGS', '${l.length} of ${fmt(cap)} · worth ${fmt(total)} · take one back any time before it sells')),
-        PopupMenuButton<String>(
-          tooltip: 'Sort',
-          icon: const Icon(Icons.sort),
-          initialValue: mineSort,
-          onSelected: (v) => setState(() => mineSort = v),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'new', child: Text('Newest')),
-            PopupMenuItem(value: 'cheap', child: Text('Cheapest')),
-            PopupMenuItem(value: 'expensive', child: Text('Most expensive')),
-            PopupMenuItem(value: 'name', child: Text('Name')),
-          ],
-        ),
-        _sizeMenu(),
-      ]),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed)),
-        // 27.1: 10 more listing slots for 10,000.
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add_box_outlined, size: 18),
-          label: Row(mainAxisSize: MainAxisSize.min, children: [const Text('+$kSlotPack SLOTS  '), CoinAmount(kSlotPrice, size: 12)]),
-          onPressed: () async {
-            final n = await buyListingSlots(context, s, cap);
-            if (n != null && mounted) setState(() => cap = n);
-          },
-        ),
-      ]),
-      const SizedBox(height: 10),
-      if (mine == null)
-        const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
-      else if (l.isEmpty)
-        const Muted('You\'re not selling anything. Tap Sell cards to put cards on the market at your own prices.')
-      else
-        _grid(context, [for (final x in l) listingCard(context, s, x, _changed, showSeller: false)], card: _card),
-    ];
-  }
-
-  @override
-  Widget build(BuildContext context) => Live(builder: (context, s) {
-        final book = CardBook(s.data);
-        final ready = marketReady(s);
-        final r = results;
-        return ListenableBuilder(
-          listenable: TcgBook.instance,
-          builder: (context, _) => RefreshIndicator(
-            onRefresh: () async {
-              await takeDeliveries(context, s, force: true);
-              _changed();
-            },
-            child: ListView(padding: pagePad(context), children: [
-              PremiumHero(
-                icon: Icons.storefront,
-                title: 'PLAYER MARKET',
-                subtitle: 'Players sell any card at their own price. When yours sells, the WishCoins come to you.',
-                color: const VColor(0xFF4FB8E8),
-                stats: [
-                  ('YOUR WISHCOINS', fmt(book.coins)),
-                  if (mine != null) ('YOUR LISTINGS', '${mine!.length} / ${fmt(cap)}'),
-                  if (r != null && view == 'market') ('ON THIS PAGE', '${r.length}'),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (!ready)
-                const Panel(child: Muted('Log in to your VALOWISH account (Settings › Account) to buy and sell on the player market and trade cards.'))
-              else ...[
-                // 18.0.1: Market (other players), Your listings and Trades.
-                CutTabs(
-                  tabs: [('discover', 'DISCOVER'), ('market', 'BROWSE'), ('live', 'LIVE SALES'), ('top', 'TOP TRADERS'), ('economy', 'ECONOMY'), ('mine', 'YOUR LISTINGS${mine == null ? '' : ' · ${mine!.length}'}'), ('history', 'HISTORY'), ('trades', 'TRADES')],
-                  icons: const {'discover': Icons.explore_outlined, 'market': Icons.storefront, 'live': Icons.sensors, 'top': Icons.emoji_events_outlined, 'economy': Icons.query_stats, 'mine': Icons.sell_outlined, 'history': Icons.receipt_long_outlined, 'trades': Icons.swap_horiz},
-                  value: view,
-                  onChanged: (v) => setState(() => view = v),
-                ),
-                const SizedBox(height: 10),
-                if (view == 'discover')
-                  MarketDiscover(
-                    changed: _changed,
-                    onBrowse: (q, k, so) => setState(() {
-                      ctl.text = q;
-                      kinds = {...k};
-                      sort = so;
-                      page = 0;
-                      view = 'market';
-                      _search();
-                    }),
-                  )
-                else if (view == 'top')
-                  const MarketTop()
-                else if (view == 'live')
-                  const MarketLive()
-                else if (view == 'history')
-                  const MarketHistory()
-                else if (view == 'economy')
-                  const MarketEconomy()
-                else if (view == 'trades')
-                  const TradesPanel()
-                else if (view == 'mine')
-                  ..._mineView(context, s)
-                else
-                  ..._marketView(context, s, book, r),
-              ],
-            ]),
-          ),
-        );
-      });
-}
 
 // ---------------------------------------------------------------- limited drop
 

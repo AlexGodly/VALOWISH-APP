@@ -7,7 +7,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
 import '../riot/riot_client.dart' show RiotGameData;
 import '../data/card_book.dart';
@@ -21,13 +20,15 @@ import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../data/monthly_packs.dart';
-import 'pack_rip.dart' show MonthlyPacksTab, SpinTab, showCard3D;
+import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
 import 'cases_crates.dart' show BoxesTab, JackpotTab;
 import 'wheel_reel.dart' show TokenBar, WheelReelTab;
 import 'unique_colors.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../data/perf.dart';
 import 'card_market.dart';
+import 'market_tab.dart' show MarketTab;
+import 'card_page.dart' show CardPage;
 import 'collection_book.dart';
 import 'cosmetics.dart' show itemColor;
 import 'net_image.dart';
@@ -35,14 +36,13 @@ import 'minigames_extra.dart' show kWeeklyReward;
 import 'pack_sfx.dart';
 import 'purchase_ui.dart';
 import 'reveal_card.dart';
-import 'skin_page.dart' show openSkin;
 import 'store_tabs.dart' show revealAllButton, RevealProgress;
 import 'theme.dart';
 import 'wishcoin.dart';
 import 'widgets.dart';
 import 'streak_alert_switches.dart';
 import 'ui_sfx.dart';
-import 'market_more.dart' show CardValueLine;
+import 'market_cards.dart' show showCardMenu;
 import 'notices_screen.dart' show NoticeSettings;
 
 void ensureCardData(AppScope s) {
@@ -218,7 +218,7 @@ class CoinAmount extends StatelessWidget {
 
 /// A collectible card: rarity frame, art, name, how many you have.
 class CollectCard extends StatefulWidget {
-  const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag, this.big = false});
+  const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag, this.big = false, this.menu, this.seller = ''});
   /// Shown big (store slots, details): card games use their full-size picture.
   final bool big;
   final Item item;
@@ -227,6 +227,13 @@ class CollectCard extends StatefulWidget {
   final VoidCallback? onTap;
   final Widget? footer;
   final Widget? tag;
+
+  /// 39.0: hold or right click for what you can do with it. On by default for
+  /// every card that can be tapped.
+  final bool? menu;
+
+  /// Whose listing it is, for their profile in the menu.
+  final String seller;
 
   @override
   State<CollectCard> createState() => _CollectCardState();
@@ -268,6 +275,16 @@ class _CollectCardState extends State<CollectCard> {
 
   @override
   Widget build(BuildContext context) {
+    final card = _face(context);
+    if (!(widget.menu ?? onTap != null)) return card;
+    return GestureDetector(
+      onLongPress: () => showCardMenu(context, item, seller: widget.seller, open: () => openCardViewer(context, [item], 0)),
+      onSecondaryTapUp: (d) => showCardMenu(context, item, at: d.globalPosition, seller: widget.seller, open: () => openCardViewer(context, [item], 0)),
+      child: card,
+    );
+  }
+
+  Widget _face(BuildContext context) {
     final c = cardColor(item);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final art = item.kind == 'playertitles'
@@ -707,236 +724,13 @@ Future<void> showCardDetail(BuildContext context, Item it) => openCardViewer(con
 typedef ViewerBuy = ({int price, String where, bool done, String doneLabel, String label, Future<void> Function() buy});
 
 /// Cards full page, one per page: swipe left and right to go through them.
-Future<void> openCardViewer(BuildContext context, List<Item> items, int start, {Map<String, int>? counts, String? owner, ViewerBuy? Function(Item it)? buyOf}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardViewer(items: items, start: start < 0 ? 0 : start, counts: counts, owner: owner, buyOf: buyOf)));
-
-class CardViewer extends StatefulWidget {
-  const CardViewer({super.key, required this.items, this.start = 0, this.counts, this.owner, this.buyOf});
-  final ViewerBuy? Function(Item it)? buyOf;
-  final List<Item> items;
-  final int start;
-  /// Another collector's counts (their cards); null = yours.
-  final Map<String, int>? counts;
-  final String? owner;
-  @override
-  State<CardViewer> createState() => _CardViewerState();
-}
-
-class _CardViewerState extends State<CardViewer> {
-  late final PageController pc = PageController(initialPage: widget.start);
-  late int page = widget.start;
-
-  @override
-  void dispose() {
-    pc.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final mine = widget.counts == null;
-    return Live(builder: (context, s) {
-      final book = CardBook(s.data);
-      final n = widget.items.length;
-      return Scaffold(
-        backgroundColor: VColors.bg,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          title: Text(n > 1 ? '${page + 1} / $n' : (widget.owner?.toUpperCase() ?? 'CARD')),
-        ),
-        // 17.0: arrow keys and mouse dragging page through the cards on desktop,
-        // with buttons on the sides.
-        body: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.arrowRight): () => pc.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): () => pc.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
-          },
-          child: Focus(
-            autofocus: true,
-            child: Stack(children: [
-              Positioned.fill(child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(dragDevices: {...PointerDeviceKind.values}),
-                child: PageView.builder(
-          controller: pc,
-          itemCount: n,
-          onPageChanged: (i) => setState(() => page = i),
-          itemBuilder: (context, i) {
-            final it = widget.items[i];
-            final c = cardColor(it);
-            final count = mine ? book.count(it.id) : (widget.counts![it.id] ?? 0);
-            final got = mine ? DateTime.tryParse(book.firstGot(it.id))?.toLocal() : null;
-            final tcg = it.kind.startsWith('tcg:');
-            final sell = sellPrice(s.data, it);
-            final info = tcg
-                ? [tcgGame(tcgGameOf(it.id))?.name ?? '', it.theme, cardRarity(it), if (it.weapon.isNotEmpty) '#${it.weapon}']
-                : [cardRarity(it), if (it.weapon.isNotEmpty) it.weapon];
-            return Container(
-              decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.35), radius: 1.1, colors: [c.withValues(alpha: 0.30), VColors.bg])),
-              child: LayoutBuilder(builder: (context, box) {
-                final cardH = (box.maxHeight * 0.66).clamp(240.0, 640.0);
-                final cardW = math.min(box.maxWidth - 48, cardH * 0.72);
-                return ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 32), children: [
-                  Center(
-                    child: Stack(children: [
-                      SizedBox(
-                        width: cardW,
-                        height: cardW / 0.72,
-                        child: CollectCard(
-                          item: it,
-                          count: count,
-                          locked: count == 0 && mine,
-                          big: true,
-                          // 28.5: tap to see the card full size and zoom in on its text.
-                          onTap: tcg ? () => showCardZoom(context, it) : null,
-                        ),
-                      ),
-                      if (tcg)
-                        Positioned(
-                          right: 8,
-                          bottom: 8,
-                          child: IgnorePointer(
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
-                              child: const Icon(Icons.zoom_in, size: 18, color: VColors.white),
-                            ),
-                          ),
-                        ),
-                    ]),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(it.name, textAlign: TextAlign.center, style: VText.d(26, weight: FontWeight.w900)),
-                  const SizedBox(height: 2),
-                  // 31.0: the card game it comes from, tap to open that collection.
-                  if (tcg && (tcgGame(tcgGameOf(it.id))?.name ?? '').isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Center(
-                        child: Material(
-                          color: cardGameColor('tcg:${tcgGameOf(it.id)}').withValues(alpha: 0.18),
-                          shape: StadiumBorder(side: BorderSide(color: cardGameColor('tcg:${tcgGameOf(it.id)}'))),
-                          child: InkWell(
-                            customBorder: const StadiumBorder(),
-                            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CardCollection(fixedKind: 'tcg:${tcgGameOf(it.id)}'))),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Icon(Icons.style, size: 15, color: cardGameColor('tcg:${tcgGameOf(it.id)}')),
-                                const SizedBox(width: 6),
-                                Text(tcgGame(tcgGameOf(it.id))!.name.toUpperCase(), style: VText.b(12, weight: FontWeight.w900)),
-                                const SizedBox(width: 4),
-                                const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
-                              ]),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Text((tcg ? info.skip(1) : info).where((x) => x.isNotEmpty).join(' · '), textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted)),
-                  const SizedBox(height: 10),
-                  // 26.0: today's value moves; the trend and last 14 days.
-                  CardValueLine(item: it),
-                  // 17.0: what players paid for it lately.
-                  FutureBuilder<Map<String, int>>(
-                    future: marketValues([it.id]),
-                    builder: (context, snap) {
-                      final v = snap.data?[it.id];
-                      return v == null
-                          ? Text('Never sold on the market yet', textAlign: TextAlign.center, style: VText.b(11, color: VColors.muted))
-                          : Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text('Market value ', style: VText.b(13, color: const VColor(0xFF4FB8E8))), CoinAmount(v, size: 15)]);
-                    },
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    mine
-                        ? (count == 0 ? 'Not in your collection yet' : 'You have $count${got == null ? '' : ' · first collected ${got.day}/${got.month}/${got.year}'}')
-                        : (count > 0 ? '${widget.owner ?? 'They'} ${count == 1 ? 'has 1' : 'has $count'} · you have ${book.count(it.id)}' : ''),
-                    textAlign: TextAlign.center,
-                    style: VText.b(13),
-                  ),
-                  if (mine && count > 1) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Duplicates held ${heldText(book.dupeSince(it.id))} sell for ${heldBonus(book.dupeSince(it.id)).toStringAsFixed(2)}× (${fmt(sell)} base, up to 3× after 8 weeks)',
-                      textAlign: TextAlign.center,
-                      style: VText.b(12, color: VColors.gold),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  // 28.4: buy it right here, at the price where you opened it.
-                  if (widget.buyOf?.call(it) case final ViewerBuy b) ...[
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: b.done
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                alignment: Alignment.center,
-                                decoration: ShapeDecoration(color: VColors.green.withValues(alpha: 0.15), shape: cutShape(cut: 10, side: const BorderSide(color: VColors.green))),
-                                child: Text(b.doneLabel, style: VText.d(18, weight: FontWeight.w900, color: VColors.green)),
-                              )
-                            : FilledButton(
-                                style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
-                                onPressed: () async {
-                                  await b.buy();
-                                  if (mounted) setState(() {});
-                                },
-                                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  const Icon(Icons.shopping_bag_outlined),
-                                  const SizedBox(width: 8),
-                                  Text('${b.label}  ', style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
-                                  CoinAmount(b.price, size: 17, color: VColors.black),
-                                ]),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(b.where, textAlign: TextAlign.center, style: VText.m(9)),
-                    const SizedBox(height: 12),
-                  ],
-                  Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                    // 17.0: cards sell on the player market; Quick sell is a 7-day perk.
-                    if (mine && count > 0) FilledButton.icon(onPressed: () => listCard(context, s, it), icon: const Icon(Icons.storefront_outlined, size: 18), label: const Text('SELL ON THE MARKET')),
-                    if (mine && count > 0 && !book.stats.perkOn('quicksell')) OutlinedButton.icon(onPressed: () => buyPerkDialog(context, book, 'quicksell'), icon: const Icon(Icons.bolt, size: 18), label: const Text('UNLOCK QUICK SELL')),
-                    if (mine && count > 0 && book.stats.perkOn('quicksell'))
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          if (count == 1 && !await confirm(context, title: 'SELL YOUR ONLY COPY?', message: '${it.name} leaves your collection for ${coins(book.sellValue(it, 1))}.', ok: 'SELL', danger: true)) return;
-                          if (context.mounted) toast(context, '+${coins(book.sell(it, 1))}');
-                        },
-                        icon: const Icon(Icons.sell_outlined, size: 18),
-                        label: Text('QUICK SELL 1 FOR ${fmt(book.sellValue(it, 1))}'),
-                      ),
-                    if (mine && count > 2 && book.stats.perkOn('quicksell')) OutlinedButton(onPressed: () => toast(context, '+${coins(book.sell(it, count - 1))}'), child: Text('SELL ${count - 1} DUPLICATES FOR ${fmt(book.sellValue(it, count - 1))}')),
-                    // 25.0: the card as a real card, to turn and flip in 3D.
-                    OutlinedButton.icon(
-                      onPressed: () => showCard3D(context, it, PackRarity(cardRarity(it), cardColor(it).toARGB32(), cardRarity(it).toLowerCase().contains('common') ? 0 : 2)),
-                      icon: const Icon(Icons.view_in_ar, size: 18),
-                      label: const Text('VIEW IN 3D'),
-                    ),
-                    if (it.kind == 'skins') OutlinedButton.icon(onPressed: () => openSkin(context, it.id), icon: const Icon(Icons.info_outline, size: 18), label: const Text('SKIN DETAILS')),
-                  ]),
-                  if (n > 1) ...[
-                    const SizedBox(height: 14),
-                    Center(child: Text('Swipe for the ${i == n - 1 ? 'previous' : 'next'} card', style: VText.m(9))),
-                  ],
-                ]);
-              }),
-            );
-          },
-        ),
-              )),
-              if (n > 1 && page > 0)
-                Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: VColors.red, foregroundColor: Colors.white), tooltip: 'Previous (←)', onPressed: () => pc.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_left)))),
-              if (n > 1 && page < n - 1)
-                Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filled(style: IconButton.styleFrom(backgroundColor: VColors.red, foregroundColor: Colors.white), tooltip: 'Next (→)', onPressed: () => pc.nextPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut), icon: const Icon(Icons.chevron_right)))),
-            ]),
-          ),
-        ),
-      );
-    });
-  }
-}
+/// [owner] and [who]: the name and username of whoever has these cards when they
+/// aren't yours. [listing]: the listing it was opened from.
+Future<void> openCardViewer(BuildContext context, List<Item> items, int start, {Map<String, int>? counts, String? owner, String who = '', Map? listing, ViewerBuy? Function(Item it)? buyOf}) =>
+    Navigator.of(context).push(MaterialPageRoute(
+      settings: const RouteSettings(name: 'Card page'),
+      builder: (_) => CardPage(items: items, start: start < 0 ? 0 : start, counts: counts, owner: owner ?? '', who: who, listing: listing, buyOf: buyOf),
+    ));
 
 /// 28.5: a card game card full screen at its full resolution: pinch or
 /// double-tap to zoom in and read it.

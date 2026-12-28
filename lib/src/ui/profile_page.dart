@@ -110,7 +110,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _show(Map? r) {
-    if (r?['username'] != null) People.instance.learn('${r!['username']}', name: '${r['name'] ?? ''}', pfp: '${r['pfp'] ?? ''}');
+    if (r?['username'] != null) People.instance.learn('${r!['username']}', name: '${r['name'] ?? ''}', pfp: '${r['pfp'] ?? ''}', badge: '${asList(r['badges']).firstOrNull ?? ''}');
     data = r;
     loaded = true;
     failed = false;
@@ -816,7 +816,7 @@ class _ProfilePageState extends State<ProfilePage> {
       'cards': [
         if (topCards.isNotEmpty) ...[
           const DeckTitle('BEST CARDS', icon: Icons.style_outlined, color: VColors.violet, sub: 'Worth the most WishCoins'),
-          _strip(204, 146, [for (final (i, it) in topCards.indexed) CollectCard(item: it, count: have[it.id] ?? 0, onTap: () => openCardViewer(context, topCards, i, counts: have, owner: _isMe(s) ? '' : _name(s, d)))]),
+          _strip(204, 146, [for (final (i, it) in topCards.indexed) CollectCard(item: it, count: have[it.id] ?? 0, onTap: () => openCardViewer(context, topCards, i, counts: have, owner: _isMe(s) ? '' : _name(s, d), who: _isMe(s) ? '' : '${d['username'] ?? ''}'))]),
         ],
       ],
     };

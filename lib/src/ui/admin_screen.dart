@@ -1247,7 +1247,7 @@ class _ItemPickerState extends State<_ItemPicker> {
                   final it = l[i];
                   final on = picked.contains(it.id);
                   return Stack(children: [
-                    Positioned.fill(child: CollectCard(item: it, onTap: () => setState(() => on ? picked.remove(it.id) : picked.add(it.id)))),
+                    Positioned.fill(child: CollectCard(item: it, menu: false, onTap: () => setState(() => on ? picked.remove(it.id) : picked.add(it.id)))),
                     if (on) const Positioned(top: 6, right: 6, child: IgnorePointer(child: CircleAvatar(radius: 12, backgroundColor: VColors.green, child: Icon(Icons.check, size: 16, color: VColors.black)))),
                   ]);
                 },
