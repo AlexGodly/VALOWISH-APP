@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/people.dart' show nameOf;
 import '../data/card_book.dart';
+import '../data/drop_plan.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/notices.dart';
@@ -1692,32 +1693,29 @@ class LimitedDrop extends StatefulWidget {
 }
 
 class _LimitedDropState extends State<LimitedDrop> {
-  Map<String, dynamic>? sold;
   late final String day = CardBook.dayKey();
+  final plan = DropPlan.instance;
 
   @override
   void initState() {
     super.initState();
-    if (widget.tcg) {
-      for (final p in tcgDropPlan()) {
-        TcgBook.instance.ensure(p.game);
-      }
-    }
-    _load();
+    _load(force: false);
   }
 
   String get _key => widget.tcg ? 'tcgDropBought' : 'dropBought';
 
-  Future<void> _load() async {
-    try {
-      final r = await _db.rpc('vw_drop_state', params: {'d': day});
-      if (mounted) setState(() => sold = r is Map ? Map<String, dynamic>.from(r) : {});
-    } catch (_) {
-      if (mounted) setState(() => sold = {});
+  Future<void> _load({bool force = true}) async {
+    await plan.load(force: force);
+    // 40.0: an admin can pick the day's cards; without that it's the usual ones.
+    if (mounted && widget.tcg && plan.picked(true) == null) {
+      for (final p in tcgDropPlan()) {
+        TcgBook.instance.ensure(p.game);
+      }
     }
   }
 
-  static int price(AppScope s, Item it) => cardPrice(s.data, it) * 2;
+  /// The admin's price, or twice what the card is worth.
+  int price(AppScope s, Item it) => plan.picked(widget.tcg)?.where((x) => x.id == it.id).firstOrNull?.price ?? cardPrice(s.data, it) * 2;
 
   Future<void> _buy(AppScope s, CardBook book, Item it, int stock) async {
     if (!marketReady(s)) {
@@ -1746,28 +1744,26 @@ class _LimitedDropState extends State<LimitedDrop> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final book = CardBook(s.data);
-    return ListenableBuilder(listenable: TcgBook.instance, builder: (context, _) => _body(context, s, book));
+    return ListenableBuilder(listenable: Listenable.merge([TcgBook.instance, plan]), builder: (context, _) => _body(context, s, book));
   }
 
   Widget _body(BuildContext context, AppScope s, CardBook book) {
-    final items = widget.tcg ? tcgDropItems() : dropItems(s.catalog);
-    final st = sold;
+    final items = plan.loaded ? plan.today(s.catalog, tcg: widget.tcg) : const <DropCardInfo>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionTitle(widget.tcg ? 'CARD GAME DROP' : 'LIMITED DROP', widget.tcg ? '6 cards from the card games, the same for every player. Hurry.' : 'The same for every player, a few of each. Hurry.',
+      _sectionTitle(widget.tcg ? 'CARD GAME DROP' : 'LIMITED DROP', widget.tcg ? 'Card game cards, the same for every player. Hurry.' : 'The same for every player, a few of each. Hurry.',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(tooltip: 'Refresh stock', onPressed: _load, icon: const Icon(Icons.refresh)),
             ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.amber),
           ])),
-      if (items.isEmpty || st == null)
+      if (items.isEmpty)
         const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
       else
         _grid(context, even: items.length, [
           for (final x in items)
             () {
               final it = cardItem(s.catalog, x.id);
-              final info = asMap(st[x.id]);
-              final left = x.stock - ((info['n'] as num?)?.toInt() ?? 0);
-              final got = info['me'] == true || book.boughtFor(_key, x.id, day);
+              final left = x.stock - plan.soldOf(x.id);
+              final got = plan.mine(x.id) || book.boughtFor(_key, x.id, day);
               final p = price(s, it);
               final idx = items.indexOf(x);
               // 17.0: tap to reveal, like the rest of the store.
@@ -1777,9 +1773,8 @@ class _LimitedDropState extends State<LimitedDrop> {
                 onTap: () => openCardViewer(context, [for (final y in items) cardItem(s.catalog, y.id)], idx, buyOf: (c) {
                   final y = items.where((z) => z.id == c.id).firstOrNull;
                   if (y == null) return null;
-                  final inf = asMap(st[y.id]);
-                  final lf = y.stock - ((inf['n'] as num?)?.toInt() ?? 0);
-                  final g = inf['me'] == true || book.boughtFor(_key, y.id, day);
+                  final lf = y.stock - plan.soldOf(y.id);
+                  final g = plan.mine(y.id) || book.boughtFor(_key, y.id, day);
                   return (price: price(s, c), where: 'LIMITED DROP PRICE', done: g || lf <= 0, doneLabel: g ? 'YOU GOT ONE' : 'SOLD OUT', label: 'BUY', buy: () => _buy(s, book, c, y.stock));
                 }),
                 tag: Container(

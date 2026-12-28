@@ -719,7 +719,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         subtitle: Text(o.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
                     if (perfMode() == 'full') const FullPowerRam(),
-                    const Muted('Applies right away. Hiding tabs you don't use, below, uses even less.', size: 10),
+                    const Muted('Applies right away. Turning off the tabs you hide, below, uses even less.', size: 10),
                     const Divider(height: 22),
                     const TabsOffSwitches(),
                   ])),

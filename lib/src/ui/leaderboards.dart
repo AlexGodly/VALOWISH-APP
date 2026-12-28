@@ -8,10 +8,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/level_rank.dart';
 import '../data/people.dart' show nameOf;
 import '../engine/engine.dart' show fmt;
 import 'collectors.dart' show collectorPic;
-import 'minigames_screen.dart' show kMiniGames;
 import 'person.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
@@ -22,11 +22,10 @@ SupabaseClient get _db => Supabase.instance.client;
 
 const _gold = VColor(0xFFFFC94D), _silver = VColor(0xFFC9D1D9), _bronze = VColor(0xFFCD7F32);
 
-/// Every board: (id, title, icon, colour).
+/// Every board: (id, title, icon, colour). 40.0: level and WishCoins only.
 List<(String, String, IconData, Color)> leaderboardList() => [
-      ('wishcoins', 'WishCoins', Icons.toll, _gold),
       ('level', 'Level', Icons.military_tech, const VColor(0xFFB57BFF)),
-      for (final d in kMiniGames) (d.id, d.title, d.icon, d.color),
+      ('wishcoins', 'WishCoins', Icons.toll, _gold),
     ];
 
 String boardName(String id) => leaderboardList().where((b) => b.$1 == id).firstOrNull?.$2 ?? id;
@@ -37,7 +36,7 @@ Future<List<Map>> _top(String board, {bool force = false}) async {
   final c = _cache[board];
   if (!force && c != null && DateTime.now().difference(c.$1) < const Duration(minutes: 1)) return c.$2;
   try {
-    final r = board == 'wishcoins' || board == 'level' ? await _db.rpc('vw_top_stat', params: {'stat': board}) : await _db.rpc('vw_top_scores', params: {'game': board});
+    final r = await _db.rpc('vw_top_stat', params: {'stat': board});
     final l = [for (final x in (r as List? ?? const [])) if (x is Map) x];
     _cache[board] = (DateTime.now(), l);
     return l;
@@ -55,11 +54,11 @@ Future<List<Map>> _find(String board, String q) async {
   }
 }
 
-Future<void> showLeaderboards(BuildContext context, {String? game}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeaderboardsScreen(start: game ?? 'wishcoins')));
+Future<void> showLeaderboards(BuildContext context, {String board = 'level'}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeaderboardsScreen(start: board)));
 
 class LeaderboardsScreen extends StatefulWidget {
-  const LeaderboardsScreen({super.key, this.start = 'wishcoins'});
+  const LeaderboardsScreen({super.key, this.start = 'level'});
   final String start;
   @override
   State<LeaderboardsScreen> createState() => _LeaderboardsScreenState();
@@ -71,7 +70,6 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   List<Map>? found;
   Map? mine;
   final q = TextEditingController();
-  String boardQ = '';
   int _req = 0;
 
   @override
@@ -118,7 +116,6 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
     final boards = leaderboardList();
     final cur = boards.firstWhere((b) => b.$1 == board, orElse: () => boards.first);
     final l = rows;
-    final shownBoards = boards.where((b) => boardQ.isEmpty || b.$2.toLowerCase().contains(boardQ)).toList();
     final signedIn = AppScope.of(context).cloud.user != null;
     return Scaffold(
       appBar: AppBar(title: const Text('LEADERBOARDS'), actions: [IconButton(tooltip: 'Refresh', onPressed: () => _load(force: true), icon: const Icon(Icons.refresh))]),
@@ -128,18 +125,10 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: VColors.line))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (boards.length > 8)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TextField(
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.filter_list), hintText: 'Find a board', isDense: true),
-                  onChanged: (v) => setState(() => boardQ = v.trim().toLowerCase()),
-                ),
-              ),
             SizedBox(
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final b in shownBoards)
+                for (final b in boards)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
@@ -177,7 +166,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(cur.$2.toUpperCase(), style: VText.d(26, weight: FontWeight.w900)),
-                        Text(board == 'wishcoins' ? 'Most WishCoins right now' : board == 'level' ? 'Highest level' : 'Best score', style: VText.b(12, color: VColors.muted)),
+                        Text(board == 'wishcoins' ? 'Most WishCoins right now' : 'Highest level', style: VText.b(12, color: VColors.muted)),
                       ]),
                     ),
                   ]),
@@ -207,12 +196,12 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                     if (found!.isEmpty) const Muted('Searching… (or nobody by that name is on this board)', size: 12),
                     for (final x in found!) _Row(row: x, rank: (x['rank'] as num?)?.toInt() ?? 0, board: board, total: (x['total'] as num?)?.toInt()),
                   ],
-                  if (!signedIn) const Padding(padding: EdgeInsets.only(top: 10), child: Muted('Log in to your VALOWISH account to put your scores on the boards.', size: 12)),
+                  if (!signedIn) const Padding(padding: EdgeInsets.only(top: 10), child: Muted('Log in to your VALOWISH account to be on the boards.', size: 12)),
                   const SizedBox(height: 16),
                   if (l == null)
                     const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
                   else if (l.isEmpty)
-                    const Padding(padding: EdgeInsets.all(40), child: Center(child: Muted('No scores yet. Be the first.')))
+                    const Padding(padding: EdgeInsets.all(40), child: Center(child: Muted('Nobody is on this board yet.')))
                   else
                     _Podium(rows: l.take(3).toList(), board: board),
                   const SizedBox(height: 14),
@@ -335,7 +324,7 @@ class _Row extends StatelessWidget {
                 width: 44,
                 child: Column(children: [
                   Text('#$rank', textAlign: TextAlign.center, style: VText.d(18, weight: FontWeight.w900, color: medal ?? (me ? VColors.red : VColors.muted))),
-                  if (total != null) Text('of ${fmt(total!)}', style: VText.m(7)),
+                  if (total != null) Text('of ${fmt(total!)}', style: VText.b(10, color: VColors.muted)),
                 ]),
               ),
               const SizedBox(width: 8),
@@ -343,7 +332,7 @@ class _Row extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(you ? 'YOU · ${nameOf(row['username'])}' : nameOf(row['username']), overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
+                  Text(you ? 'You, ${nameOf(row['username'])}' : nameOf(row['username']), overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
                   if ((row['badges'] as List?)?.isNotEmpty ?? false) Padding(padding: const EdgeInsets.only(top: 2), child: RepaintBoundary(child: VwBadgeRow(data: {'badges': row['badges']}, compact: true))),
                 ]),
               ),
@@ -367,16 +356,17 @@ Future<void> showCollectorRanks(BuildContext context, String uname) => showModal
         child: FutureBuilder<Object?>(
           future: _db.rpc('vw_collector_ranks', params: {'uname': uname}).catchError((_) => <Object>[]),
           builder: (c, snap) {
-            final l = [for (final x in (snap.data is List ? snap.data as List : const [])) if (x is Map) x];
             final boards = {for (final b in leaderboardList()) b.$1: b};
+            // The server still knows the old game boards: only these two show.
+            final l = [for (final x in (snap.data is List ? snap.data as List : const [])) if (x is Map && boards.containsKey('${x['board']}')) x];
             return ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 30), children: [
               Row(children: [
                 const Icon(Icons.emoji_events, color: _gold, size: 30),
                 const SizedBox(width: 10),
-                Expanded(child: Text('${nameOf(uname)} · RANKS', style: VText.d(22, weight: FontWeight.w900))),
+                Expanded(child: Text('${nameOf(uname)}\'S PLACES', style: VText.d(22, weight: FontWeight.w900))),
               ]),
               const SizedBox(height: 4),
-              const Muted('Their place on every leaderboard they\'re on. Tap one to open the board.', size: 12),
+              const Muted('By level and by WishCoins. Tap one to open the board.', size: 12),
               const SizedBox(height: 14),
               if (snap.connectionState != ConnectionState.done)
                 const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
@@ -398,7 +388,7 @@ Future<void> showCollectorRanks(BuildContext context, String uname) => showModal
                         child: InkWell(
                           onTap: () {
                             Navigator.pop(c);
-                            showLeaderboards(context, game: '${x['board']}');
+                            showLeaderboards(context, board: '${x['board']}');
                           },
                           child: Padding(
                             padding: const EdgeInsets.all(12),
@@ -414,7 +404,7 @@ Future<void> showCollectorRanks(BuildContext context, String uname) => showModal
                               if (rank == 1) const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.workspace_premium, color: _gold)),
                               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                                 Text('#$rank', style: VText.d(22, weight: FontWeight.w900, color: medal ?? VColors.text)),
-                                Text('of ${fmt((x['total'] as num?) ?? 0)}', style: VText.m(8)),
+                                Text('of ${fmt((x['total'] as num?) ?? 0)}', style: VText.b(12, color: VColors.muted)),
                               ]),
                             ]),
                           ),
@@ -427,3 +417,42 @@ Future<void> showCollectorRanks(BuildContext context, String uname) => showModal
         ),
       ),
     );
+
+/// 40.0: someone's place by level: on profiles and at the top of Minigames.
+/// Nothing shows until it's known, or when they aren't ranked.
+class LevelPlaceChip extends StatelessWidget {
+  const LevelPlaceChip(this.username, {super.key, this.onDark = false});
+  final String username;
+
+  /// On a picture, which stays dark on every theme.
+  final bool onDark;
+  @override
+  Widget build(BuildContext context) {
+    if (username.isEmpty) return const SizedBox.shrink();
+    return FutureBuilder<LevelPlace?>(
+      future: LevelRanks.of(username),
+      builder: (context, snap) {
+        final p = snap.data;
+        if (p == null) return const SizedBox.shrink();
+        final c = p.rank == 1 ? _gold : p.rank == 2 ? _silver : p.rank == 3 ? _bronze : const VColor(0xFFB57BFF);
+        return Material(
+          color: onDark ? const Color(0xB3000000) : VColors.black.withValues(alpha: 0.35),
+          shape: cutShape(cut: 6, side: BorderSide(color: c.withValues(alpha: 0.85))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => showLeaderboards(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(p.rank <= 3 ? Icons.workspace_premium : Icons.leaderboard_outlined, size: 16, color: c),
+                const SizedBox(width: 6),
+                Text('Number ${fmt(p.rank)} by level', style: VText.b(12.5, weight: FontWeight.w800, color: onDark ? Colors.white : VColors.text)),
+                Text(' of ${fmt(p.total)}', style: VText.b(12.5, color: onDark ? Colors.white70 : VColors.muted)),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

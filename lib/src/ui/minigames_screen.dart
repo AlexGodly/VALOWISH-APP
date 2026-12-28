@@ -29,7 +29,6 @@ import 'multiplayer_screen.dart' show MultiplayerScreen;
 import 'notices_screen.dart' show NoticeBell;
 import '../data/card_book.dart';
 import '../data/tcg_book.dart' show cardItem;
-import '../data/perf.dart';
 import 'admin_screen.dart' show redeemCode;
 import 'card_shop.dart';
 import 'collectors.dart';
@@ -327,7 +326,7 @@ class MinigamesScreen extends StatelessWidget {
       }
 
       // 29.0: the level showcase.
-      final hero = MiniHero(st: st, book: book, plays: plays.toInt(), onCoins: () => showCoinLog(context, st));
+      final hero = MiniHero(username: s.cloud.username, st: st, book: book, plays: plays.toInt(), onCoins: () => showCoinLog(context, st));
       // 30.0: the WishCoin balance in its own section.
       final wallet = WalletCard(
         st: st,
@@ -394,7 +393,7 @@ class MinigamesScreen extends StatelessWidget {
       final games = bigCard(Icons.style, '${book.kinds.length} CARD GAMES', 'GAME CARDS', 'Every card game with its progress, filters and values', uniqueColor('hub:games'),
           () => _push(context, const CardGamesPage()));
       final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', uniqueColor('hub:collectors'), () => _push(context, const CollectorsScreen()));
-      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', uniqueColor('hub:boards'), () => showLeaderboards(context));
+      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY PLAYER', 'LEADERBOARDS', 'By level and by WishCoins', uniqueColor('hub:boards'), () => showLeaderboards(context));
       // 19.0.2: Spin: 6 collections of 50 cards every week.
       final packages = bigCard(Icons.redeem, 'NEW EVERY MONDAY', 'SPIN', '6 collections of 50 cards: spin 1, or 5 for the price of 3', uniqueColor('hub:packages'),
           () => _push(context, const CardShopScreen(tab: 'packages')));
@@ -703,7 +702,6 @@ Future<void> showRunResult(BuildContext context, {required String game, required
   final s = AppScope.of(context);
   final st = MiniStats(s.data);
   final r = st.record(game, score: score, right: right, total: total, title: title);
-  submitScore(game, score);
   final best = (st.game(game)['best'] as num?)?.toInt() ?? score;
   if (!context.mounted) return;
   // 30.0: a premium result card with its sound.

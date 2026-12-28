@@ -34,14 +34,6 @@ export 'leaderboards.dart' show showLeaderboards;
 
 // ---------------------------------------------------------------- leaderboards
 
-/// Sends a score to the leaderboard (only when signed in to VALOWISH).
-void submitScore(String game, int score) {
-  try {
-    if (Supabase.instance.client.auth.currentUser == null || score <= 0) return;
-    Supabase.instance.client.rpc('vw_submit_score', params: {'game': game, 'score': score}).catchError((_) => null);
-  } catch (_) {}
-}
-
 Future<void> showCoinLog(BuildContext context, MiniStats st) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

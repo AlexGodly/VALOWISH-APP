@@ -16,6 +16,7 @@ import '../engine/engine.dart' show fmt;
 import 'card_shop.dart' show CoinAmount, ShopClock;
 import 'pack_rip.dart' show sfxPlay;
 import 'pack_sfx.dart';
+import 'leaderboards.dart' show LevelPlaceChip;
 import 'theme.dart';
 import 'wishcoin.dart';
 
@@ -110,7 +111,8 @@ class _SheenState extends State<Sheen> with SingleTickerProviderStateMixin {
 // ---------------------------------------------------------------- level showcase
 
 class MiniHero extends StatelessWidget {
-  const MiniHero({super.key, required this.st, required this.book, required this.plays, required this.onCoins});
+  const MiniHero({super.key, required this.username, required this.st, required this.book, required this.plays, required this.onCoins});
+  final String username;
   final MiniStats st;
   final CardBook book;
   final int plays;
@@ -171,6 +173,7 @@ class MiniHero extends StatelessWidget {
             CoinAmount(MiniStats.levelReward(lvl + 1), size: 13),
           ]),
         ),
+        LevelPlaceChip(username),
       ]),
     ]);
 

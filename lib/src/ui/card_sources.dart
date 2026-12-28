@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/card_book.dart';
+import '../data/drop_plan.dart';
 import '../data/catalog.dart';
 import '../data/monthly_packs.dart';
 import '../data/perf.dart' show mgRevealOn;
@@ -107,6 +108,7 @@ class SourcesFound {
       }
     }
 
+    await DropPlan.instance.load();
     final steps = <void Function()>[
       () {
         final st = book.dailyStore(c), any = book.anySlots(c);
@@ -123,8 +125,8 @@ class SourcesFound {
         out.add(CardSource('night', 'Night Market', '${nm.off[i]}% off, ${_left(CardBook.secondsToNightEnd())} left', price: (full * (100 - nm.off[i]) / 100).round()));
       },
       () {
-        final l = tcg ? tcgDropItems() : dropItems(c), i = l.indexWhere((x) => x.id == id);
-        if (i >= 0 && !hidden('${tcg ? 'tcgDropBought' : 'dropBought'}:$day', i)) out.add(CardSource('store', 'Limited drop', 'One each while stock lasts, today only', price: value * 2));
+        final l = DropPlan.instance.today(c, tcg: tcg), i = l.indexWhere((x) => x.id == id);
+        if (i >= 0 && !hidden('${tcg ? 'tcgDropBought' : 'dropBought'}:$day', i)) out.add(CardSource('store', 'Limited drop', 'One each while stock lasts, today only', price: l[i].price ?? value * 2));
       },
       () {
         final l = tcg ? book.tcgVaultItems() : vaultItems(c, d), i = l.indexOf(id);

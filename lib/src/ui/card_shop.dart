@@ -19,7 +19,6 @@ import '../data/slice_sort.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import '../data/monthly_packs.dart';
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
 import 'cases_crates.dart' show BoxesTab, JackpotTab;
 import 'wheel_reel.dart' show TokenBar, WheelReelTab;
