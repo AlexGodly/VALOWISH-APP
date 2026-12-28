@@ -13,11 +13,14 @@ class VIcon extends StatelessWidget {
   final bool active;
   @override
   Widget build(BuildContext context) {
-    // The Riot icon comes from assets/riot, drawn as the files are: grey while
-    // its tab is closed, white on the open tab, red anywhere else.
+    // The Riot icon comes from assets/riot, in the same color as the icons
+    // next to it (red has its own file).
     if (glyph == VGlyph.riot) {
-      final file = color == VColors.red ? 'riot_red' : active ? 'riot_open' : 'riot_closed';
-      return SizedBox.square(dimension: size, child: Transform.scale(scale: 1.14, child: Image.asset('assets/riot/$file.png', filterQuality: FilterQuality.medium)));
+      final red = color == VColors.red;
+      return SizedBox.square(
+        dimension: size,
+        child: Transform.scale(scale: 1.14, child: Image.asset(red ? 'assets/riot/riot_red.png' : 'assets/riot/riot_open.png', color: red ? null : color, colorBlendMode: BlendMode.srcIn, filterQuality: FilterQuality.medium)),
+      );
     }
     return CustomPaint(
       size: Size.square(size),
