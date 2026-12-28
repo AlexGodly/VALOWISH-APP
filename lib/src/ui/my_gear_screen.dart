@@ -290,6 +290,12 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     return Live(builder: (context, s) {
       final ready = _ready(s);
       final rec = _lo ? _record(s) : null;
+      // 41.0: opened before the account was ready: read it as soon as it is.
+      if (ready && loadout == null && !busy && error == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && loadout == null && !busy && error == null) _load();
+        });
+      }
       return Scaffold(
         appBar: AppBar(
           title: Text(_lo ? '${rec?['name'] ?? (_preset ? 'PRESET' : 'LOADOUT')}'.toUpperCase() : 'MY GEAR'),
