@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'dart:io' show File;
+import 'dart:typed_data';
 
 import 'big_store.dart';
 import 'card_book.dart' show collectible;
