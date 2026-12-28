@@ -1,0 +1,35 @@
+restarting adbd as root
+Performing Streamed Install
+Success
+/tmp/seed.xml: 1 file pushed, 0 skipped. 529.6 MB/s (7873825 bytes in 0.014s)
+SELinux: Loaded file_contexts
+== old start: Status: ok TotalTime: 1753 
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+== old prefs: total 7760 drwxrwx--x 2 u0_a146 u0_a146    4096 2026-12-28 02:36 . drwx------ 9 u0_a146 u0_a146    4096 2026-12-28 02:33 .. -rw-rw---- 1 u0_a146 u0_a146 7899189 2026-12-28 02:36 FlutterSharedPreferences.xml -rw-rw---- 1 u0_a146 u0_a146     183 2026-12-28 02:33 flutter_workmanager_plugin.xml -rw-rw---- 1 u0_a146 u0_a146     130 2026-12-28 02:33 notification_plugin_cache.xml -rw-rw---- 1 u0_a146 u0_a146     125 2026-12-28 02:33 scheduled_notifications.xml 
+== old files: ls: /data/data/com.alexgodly.valowish/files/saved: No such file or directory 
+== old ANR: 0  crash: 0  slow prefs: 3  frames skipped: 269
+12-28 02:34:01.253  4413  4447 D SharedPreferencesImpl: Time required to fsync /data/user/0/com.alexgodly.valowish/shared_prefs/FlutterSharedPreferences.xml: [<1: 0, <2: 0, <4: 0, <8: 0, <16: 11, <32: 6, <64: 4, <128: 3, <256: 0, <512: 1, <1024: 0, <2048: 0, <4096: 0, <8192: 0, <16384: 0, >=16384: 0]
+12-28 02:34:49.670  4413  4448 D SharedPreferencesImpl: Time required to fsync /data/user/0/com.alexgodly.valowish/shared_prefs/FlutterSharedPreferences.xml: [<1: 0, <2: 0, <4: 0, <8: 0, <16: 16, <32: 7, <64: 7, <128: 5, <256: 1, <512: 2, <1024: 0, <2048: 0, <4096: 0, <8192: 0, <16384: 0, >=16384: 0]
+12-28 02:35:12.234  4413  4446 D SharedPreferencesImpl: Time required to fsync /data/user/0/com.alexgodly.valowish/shared_prefs/FlutterSharedPreferences.xml: [<1: 0, <2: 0, <4: 0, <8: 0, <16: 19, <32: 7, <64: 7, <128: 6, <256: 2, <512: 3, <1024: 0, <2048: 0, <4096: 0, <8192: 0, <16384: 0, >=16384: 0]
+adbd is already running as root
+Performing Streamed Install
+Success
+/tmp/seed.xml: 1 file pushed, 0 skipped. 739.2 MB/s (7873825 bytes in 0.010s)
+SELinux: Loaded file_contexts
+== new start: Status: ok TotalTime: 1515 
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+Warning: Activity not started, its current task has been brought to the front
+== new prefs: total 48 drwxrwx--x 2 u0_a147 u0_a147 4096 2026-12-28 02:40 . drwx------ 9 u0_a147 u0_a147 4096 2026-12-28 02:37 .. -rw-rw---- 1 u0_a147 u0_a147 2455 2026-12-28 02:40 FlutterSharedPreferences.xml -rw-rw---- 1 u0_a147 u0_a147  183 2026-12-28 02:37 flutter_workmanager_plugin.xml -rw-rw---- 1 u0_a147 u0_a147  130 2026-12-28 02:37 notification_plugin_cache.xml -rw-rw---- 1 u0_a147 u0_a147  125 2026-12-28 02:37 scheduled_notifications.xml 
+== new files: total 6616 drwx------ 2 u0_a147 u0_a147    4096 2026-12-28 02:37 . drwxrwx--x 5 u0_a147 u0_a147    4096 2026-12-28 02:37 .. -rw------- 1 u0_a147 u0_a147    3418 2026-12-28 02:37 eco.demand.json -rw------- 1 u0_a147 u0_a147 1097280 2026-12-28 02:37 stats.lines2.p0.json -rw------- 1 u0_a147 u0_a147 1097265 2026-12-28 02:37 stats.lines2.p1.json -rw------- 1 u0_a147 u0_a147 1097251 2026-12-28 02:37 stats.lines2.p2.json -rw------- 1 u0_a147 u0_a147 1097253 2026-12-28 02:37 stats.lines2.p3.json -rw------- 1 u0_a147 u0_a147   10416 2026-12-28 02:37 tcg.index.json -rw------- 1 u0_a147 u0_a147 1159108 2026-12-28 02:37 valowish_app_data_v1.json -rw------- 1 u0_a147 u0_a147 1159108 2026-12-28 02:37 valowish_app_sync_v1_x.json 
+== new ANR: 0  crash: 0  slow prefs: 0  frames skipped: 0
