@@ -449,7 +449,8 @@ class Mp extends ChangeNotifier {
     stopSearch();
     mode = m;
     if (m != 'bots' && format == 'coop') format = 'ffa';
-    setBots(m == 'bots' ? math.max(1, maxPlayers - math.max(1, people.length)) : 0);
+    final room = maxPlayers - math.max<int>(1, people.length);
+    setBots(m == 'bots' ? math.max<int>(1, room) : 0);
   }
 
   void setFormat(String f) {

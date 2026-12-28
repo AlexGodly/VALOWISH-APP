@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import '../data/perf.dart';
 import 'net_image.dart';
 import 'theme.dart';
-import 'widgets.dart';
 
 /// The lobby's sky, cut by the two gold bands. Always dark, on every theme.
 class LobbyBackdrop extends StatelessWidget {

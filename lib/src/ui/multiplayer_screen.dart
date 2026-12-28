@@ -16,7 +16,6 @@ import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_deck.dart' show DeckPill, DeckTitle;
 import 'card_shop.dart' show CoinAmount, pagePad;
-import 'collectors.dart' show collectorPic;
 import 'gambling.dart' show kGambleGames;
 import 'minigames_screen.dart' show kMiniGames, miniDef, miniArt, QuestionGame;
 import 'net_image.dart';
