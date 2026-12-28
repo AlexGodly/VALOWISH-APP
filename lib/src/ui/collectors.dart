@@ -26,6 +26,7 @@ import 'player_profile.dart' show openPlayerProfile;
 import 'shared_profile_view.dart' show openProfileLink;
 import '../data/tcg_book.dart';
 import 'net_image.dart';
+import 'sharp_image.dart';
 import 'profile_picture.dart' show PicArt, collectorPicture, setCollectorPicture, myPicture, PicturePicker, PictureAdjust;
 import 'profiles.dart' show orderedRiotProfiles;
 import 'leaderboards.dart' show showCollectorRanks;
@@ -956,57 +957,48 @@ String encodeBg(String id, double x, double y, double z) =>
 /// for a wide header (cards, skins, buddies) stand crisp on a soft backdrop of
 /// themselves instead of being stretched across it.
 class BgImage extends StatelessWidget {
-  const BgImage({super.key, required this.item, required this.url, required this.bg});
+  const BgImage({super.key, required this.item, required this.url, required this.bg, this.live = false});
   final Item item;
   final String url;
   final ({String id, double x, double y, double z}) bg;
 
-  static String sharp(String url, double px, {int blur = 0}) {
-    final w = [640, 960, 1280, 1920, 2560, 3200].firstWhere((x) => x >= px, orElse: () => 3840);
-    final src = (hdCopy(url) ?? url).split('#').first;
-    return 'https://wsrv.nl/?url=${Uri.encodeComponent(src)}&w=$w&q=92${blur > 0 ? '&blur=$blur' : '&sharp=1'}&output=webp';
-  }
+  /// While you move it on the crop page.
+  final bool live;
 
   Widget _none(BuildContext _, Object __, StackTrace? ___) => const SizedBox.shrink();
 
   @override
   Widget build(BuildContext context) {
-    final a = Alignment(bg.x, bg.y);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final wideArt = item.kind == 'playercards';
     final moved = bg.z > 1 || bg.x != 0 || bg.y != 0;
     return ClipRect(
       child: LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth.isFinite ? box.maxWidth : 600.0, h = box.maxHeight.isFinite ? box.maxHeight : 250.0;
-        if (wideArt || moved) {
-          final px = potatoMode ? 640.0 : w * dpr * bg.z;
-          return Transform.scale(
-            scale: bg.z,
-            alignment: a,
-            child: SizedBox(
-              width: w,
-              height: h,
-              child: webImage(sharp(url, px), fallbacks: [url], fit: BoxFit.cover, alignment: a, filterQuality: FilterQuality.high, cacheWidth: px.round().clamp(320, 3840), gaplessPlayback: true, errorBuilder: _none),
-            ),
-          );
+        // A faint strip behind a row in a list: the plain picture is enough.
+        if (h < 110 || potatoMode) {
+          final a = Alignment(bg.x, bg.y);
+          return Transform.scale(scale: bg.z, alignment: a, child: SizedBox(width: w, height: h, child: webImage(url, fit: BoxFit.cover, alignment: a, errorBuilder: _none)));
         }
+        if (item.kind == 'playercards' || moved || live) return SharpCover(url: url, x: bg.x, y: bg.y, z: bg.z, live: live);
         final card = item.kind.startsWith('tcg:');
         final narrow = w <= 560;
-        final artW = card ? h * (narrow ? 0.5 : 0.72) : math.min(w * 0.62, h * 1.9);
+        final artH = h * (card ? (narrow ? 0.64 : 0.92) : 0.8);
+        final artW = card ? artH * 0.717 : math.min(w * 0.62, h * 1.9);
         final c = vivid(cardColor(item));
         return Stack(fit: StackFit.expand, children: [
           DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(c, Colors.black, 0.75)!, Color.lerp(c, Colors.black, 0.35)!]))),
-          // The soft backdrop: small and already blurred, so it costs nothing.
-          if (card) Transform.scale(scale: 1.1, child: webImage(sharp(url, 640, blur: 24), fit: BoxFit.cover, cacheWidth: 640, errorBuilder: _none)),
+          if (card) SharpCover(url: url, soft: true),
           if (card) const ColoredBox(color: Color(0x59000000)),
           if (!card)
-            DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(w > 560 ? 0.6 : 0, -0.1), radius: 0.9, colors: [c.withValues(alpha: 0.65), c.withValues(alpha: 0)]))),
+            DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(narrow ? 0 : 0.6, -0.1), radius: 0.9, colors: [c.withValues(alpha: 0.65), c.withValues(alpha: 0)]))),
           Align(
             alignment: Alignment(narrow ? (card ? 0.92 : 0) : 0.82, card ? (narrow ? -0.75 : 0) : -0.25),
-            child: SizedBox(
+            child: Container(
               width: artW,
-              height: h * (card ? (narrow ? 0.64 : 0.92) : 0.8),
-              child: webImage(sharp(url, artW * dpr), fallbacks: [url], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: (artW * dpr).round().clamp(160, 2560), errorBuilder: _none),
+              height: artH,
+              decoration: card ? BoxDecoration(borderRadius: BorderRadius.circular(artW * 0.045), boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 8))]) : null,
+              clipBehavior: card ? Clip.antiAlias : Clip.none,
+              child: webImage(url, fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: (artW * dpr * 1.25).round().clamp(160, 2560), errorBuilder: _none),
             ),
           ),
         ]);
@@ -1024,7 +1016,7 @@ class CollectorBackgroundAdjust extends StatefulWidget {
 class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
   double x = 0, y = 0, z = 1, startZ = 1;
   String id = '';
-  bool ready = false;
+  bool ready = false, moving = false;
 
   void _load(AppScope s) {
     if (ready) return;
@@ -1065,7 +1057,11 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
         const SizedBox(height: 12),
         Center(
           child: GestureDetector(
-            onScaleStart: (_) => startZ = z,
+            onScaleStart: (_) => setState(() {
+              startZ = z;
+              moving = true;
+            }),
+            onScaleEnd: (_) => setState(() => moving = false),
             onScaleUpdate: (d) => setState(() {
               // Moving right shows more of the left side, like dragging a photo.
               x = (x - d.focalPointDelta.dx / (w / 2) / z).clamp(-1.0, 1.0);
@@ -1078,7 +1074,7 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
               decoration: ShapeDecoration(shape: cutShape(cut: 14, side: const BorderSide(color: VColors.gold, width: 1.5)), color: VColors.panel),
               clipBehavior: Clip.antiAlias,
               child: Stack(children: [
-                if (url.isNotEmpty) Positioned.fill(child: BgImage(item: it, url: url, bg: (id: id, x: x, y: y, z: z))),
+                if (url.isNotEmpty) Positioned.fill(child: BgImage(item: it, url: url, bg: (id: id, x: x, y: y, z: z), live: moving)),
                 Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.96), VColors.panel.withValues(alpha: 0.75), VColors.panel.withValues(alpha: 0.35)]))))),
                 Positioned(
                   left: 16,
@@ -1096,17 +1092,17 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
         const SizedBox(height: 16),
         Row(children: [
           const Icon(Icons.zoom_out, color: VColors.muted),
-          Expanded(child: Slider(value: z, min: 1, max: 4, onChanged: (v) => setState(() => z = v))),
+          Expanded(child: Slider(value: z, min: 1, max: 4, onChangeStart: (_) => setState(() => moving = true), onChangeEnd: (_) => setState(() => moving = false), onChanged: (v) => setState(() => z = v))),
           const Icon(Icons.zoom_in, color: VColors.muted),
           SizedBox(width: 48, child: Text('${z.toStringAsFixed(1)}×', style: VText.b(13, weight: FontWeight.w800))),
         ]),
         Row(children: [
           const SizedBox(width: 60, child: Text('Left/right')),
-          Expanded(child: Slider(value: x, min: -1, max: 1, onChanged: (v) => setState(() => x = v))),
+          Expanded(child: Slider(value: x, min: -1, max: 1, onChangeStart: (_) => setState(() => moving = true), onChangeEnd: (_) => setState(() => moving = false), onChanged: (v) => setState(() => x = v))),
         ]),
         Row(children: [
           const SizedBox(width: 60, child: Text('Up/down')),
-          Expanded(child: Slider(value: y, min: -1, max: 1, onChanged: (v) => setState(() => y = v))),
+          Expanded(child: Slider(value: y, min: -1, max: 1, onChangeStart: (_) => setState(() => moving = true), onChangeEnd: (_) => setState(() => moving = false), onChanged: (v) => setState(() => y = v))),
         ]),
       ]),
     );
