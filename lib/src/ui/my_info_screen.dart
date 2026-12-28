@@ -16,6 +16,7 @@ import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
 import 'profile_parts.dart' show MatchTile, ProfileEmpty, ProfileTile, ProgressLine, RankPlate, TileGrid;
+import 'profile_tools.dart' show RankHistoryScreen;
 import 'riot_ui.dart' show matchMap;
 import 'theme.dart';
 import 'player_profile.dart' show openPlayerProfile;
