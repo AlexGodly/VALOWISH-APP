@@ -113,7 +113,7 @@ class _BadgesAdminTabState extends State<BadgesAdminTab> {
                               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), visualDensity: VisualDensity.compact),
                               onPressed: () => _who(b),
                               icon: const Icon(Icons.people_outline, size: 18),
-                              label: Text((given['${b['id']}'] ?? 0) == 0 ? 'NOBODY HAS IT' : 'GIVEN TO ${given['${b['id']}']}'),
+                              label: Text((given['${b['id']}'] ?? 0) == 0 ? 'NOT GIVEN YET' : 'GIVEN TO ${given['${b['id']}']}'),
                             ),
                           ]),
                         ),
