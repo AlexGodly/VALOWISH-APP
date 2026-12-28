@@ -49,7 +49,6 @@ import 'profiles.dart';
 import 'settings_screen.dart';
 import 'riot_screen.dart';
 import 'share_profile_screen.dart' show askOldLists, oldListsLater;
-import 'valowish_core.dart';
 import 'valowish_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
@@ -649,16 +648,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       return Scaffold(
         backgroundColor: Colors.transparent,
         body: VBackground(
-          // 38.0: the sidebar is on top, so the W can come out over its edge.
-          child: Stack(fit: StackFit.expand, children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 84),
-              child: Column(children: [
-                header,
-                Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
-              ]),
-            ),
-            Positioned(left: 0, top: 0, bottom: 0, width: 84, child: _Rail(index: index, onTap: _go, tabs: _dock(context))),
+          child: Row(children: [
+            _Rail(index: index, onTap: _go, tabs: _dock(context)),
+            Expanded(child: Column(children: [
+              header,
+              Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
+            ])),
           ]),
         ),
       );
@@ -704,106 +699,48 @@ class _Dock extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-        child: LayoutBuilder(builder: (context, box) {
-          // 19.1: every tab fits on one line; icons shrink a little on narrow phones.
-          final n = tabs.length, at = tabs.indexWhere((t) => t.page == kValowishPage);
-          final per = box.maxWidth / n, core = at >= 0 && isMiddleTab(at, n) && per >= 32;
-          final bar = DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: cutShape(cut: 14, side: const BorderSide(color: VColors.lineHi)),
-              color: const VColor(0xF20D1218),
-              shadows: const [BoxShadow(color: VShadow(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
-            ),
-            child: SizedBox(height: 64, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _tabs(context, box.maxWidth, core ? at : -1))),
-          );
-          if (!core) return bar;
-          // 38.0: VALOWISH in the middle stands out above the bar.
-          final wide = _middle(per), size = math.min(118.0, wide * 1.28), high = size * kMarkHeight, rest = (box.maxWidth - 8 - wide) / (n - 1);
-          // Taller than the bar: it comes out above it and a little below.
-          return SizedBox(
-            height: math.max(74, high - 5),
-            child: Stack(clipBehavior: Clip.none, children: [
-              Positioned(left: 0, right: 0, bottom: 0, child: bar),
-              const Positioned(left: 14, right: 14, bottom: 63, child: DockLight()),
-              Positioned(
-                left: 4 + at * rest + (wide - size) / 2,
-                bottom: -4,
-                child: SfxTag('none', child: Semantics(
-                  button: true,
-                  selected: index == kValowishPage,
-                  label: 'VALOWISH',
-                  child: Tooltip(
-                    message: 'VALOWISH',
-                    child: ValowishCore(
-                      active: index == kValowishPage,
-                      size: size,
-                      mark: const _News(),
-                      onTap: () {
-                        UiSfx.instance.play('dock');
-                        onTap(kValowishPage);
-                      },
-                      onHold: () => openTabEditor(context),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 14, side: const BorderSide(color: VColors.lineHi)),
+            color: const VColor(0xF20D1218),
+            shadows: const [BoxShadow(color: VShadow(0xAA000000), blurRadius: 24, offset: Offset(0, 8))],
+          ),
+          child: SizedBox(
+            height: 64,
+            // 11.0: ten tabs: on narrow phones the dock scrolls sideways and keeps
+            // the open tab in view.
+            child: LayoutBuilder(builder: (context, box) {
+              // 19.1: every tab fits on one line; icons shrink a little on narrow phones.
+              if (box.maxWidth / tabs.length >= 34) {
+                final per = box.maxWidth / tabs.length;
+                return Row(children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    Expanded(child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page), room: per)),
+                ]);
+              }
+              final key = GlobalKey();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final c = key.currentContext;
+                if (c != null) Scrollable.ensureVisible(c, alignment: 0.5, duration: const Duration(milliseconds: 250));
+              });
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    SizedBox(
+                      key: tabs[i].page == index ? key : null,
+                      width: 58,
+                      child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page)),
                     ),
-                  ),
-                )),
-              ),
-            ]),
-          );
-        }),
+                ]),
+              );
+            }),
+          ),
+        ),
       ),
     );
   }
-
-  /// The room the W takes from the bar, with [per] for each tab. It gets narrow
-  /// further down, so it can be wider than this.
-  static double _middle(double per) => (per * 2.2).clamp(72.0, 100.0);
-
-  /// The tabs on the bar. [gap] is left free for the emblem in the middle.
-  Widget _tabs(BuildContext context, double width, int gap) {
-    final n = tabs.length;
-    if (width / n >= 32) {
-      final wide = gap < 0 ? 0.0 : _middle(width / n);
-      final per = gap < 0 ? (width - 8) / n : (width - 8 - wide) / (n - 1);
-      return Row(children: [
-        for (var i = 0; i < n; i++)
-          if (i == gap)
-            SizedBox(width: wide)
-          else
-            Expanded(child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page), room: per)),
-      ]);
-    }
-    // 11.0: with too many tabs for the screen the dock scrolls sideways and keeps
-    // the open tab in view.
-    final key = GlobalKey();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final c = key.currentContext;
-      if (c != null) Scrollable.ensureVisible(c, alignment: 0.5, duration: const Duration(milliseconds: 250));
-    });
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(children: [
-        for (var i = 0; i < n; i++)
-          SizedBox(
-            key: tabs[i].page == index ? key : null,
-            width: 58,
-            child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page)),
-          ),
-      ]),
-    );
-  }
-}
-
-/// How many VALOWISH notifications are new, on the emblem.
-class _News extends StatelessWidget {
-  const _News();
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([Notices.instance, VwFriends.instance]),
-        builder: (context, _) {
-          final n = Notices.instance.unread();
-          return n > 0 ? CountMark(n, onRed: true) : const SizedBox.shrink();
-        },
-      );
 }
 
 class _DockItem extends StatelessWidget {
@@ -908,37 +845,15 @@ class _Rail extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           Expanded(
-            child: ClipRect(clipper: const RailClip(), child: SingleChildScrollView(
-              clipBehavior: Clip.none,
+            child: SingleChildScrollView(
               child: Column(children: [
                 for (var i = 0; i < tabs.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: tabs[i].page == kValowishPage && isMiddleTab(i, tabs.length)
-                        ? RailCore(
-                            child: SfxTag('none', child: Semantics(
-                              button: true,
-                              selected: index == kValowishPage,
-                              label: 'VALOWISH',
-                              child: Tooltip(
-                                message: 'VALOWISH',
-                                child: ValowishCore(
-                                  active: index == kValowishPage,
-                                  size: 86,
-                                  mark: const _News(),
-                                  onTap: () {
-                                    UiSfx.instance.play('dock');
-                                    onTap(kValowishPage);
-                                  },
-                                  onHold: () => openTabEditor(context),
-                                ),
-                              ),
-                            )),
-                          )
-                        : SizedBox(height: 54, child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page))),
+                    child: SizedBox(height: 54, child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page))),
                   ),
               ]),
-            )),
+            ),
           ),
         ]),
       ),

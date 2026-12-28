@@ -12,10 +12,10 @@ import 'package:valowish/src/data/store_prefs.dart';
 import 'package:valowish/src/data/tab_layout.dart';
 import 'package:valowish/src/platform/updater.dart';
 import 'package:valowish/src/riot/riot_accounts.dart';
+import 'package:valowish/src/ui/badge_sheet.dart';
 import 'package:valowish/src/ui/edit_profile.dart';
 import 'package:valowish/src/ui/profile_screen.dart' show purchaseName;
 import 'package:valowish/src/ui/splash_lines.dart';
-import 'package:valowish/src/ui/valowish_core.dart' show isMiddleTab;
 import 'package:valowish/src/ui/widgets.dart';
 
 // VALOWISH 38.0: one page that edits the whole profile, and blocking.
@@ -53,14 +53,28 @@ void main() {
     TabLayout.equip(TabLayout.standard);
     List<String> on(String p) => [for (final (id, on) in TabLayout.of(p)) if (on) id];
     expect(on('main'), ['store', 'live', 'battlepass', 'riot', 'valowish', 'minigames', 'plan', 'discover', 'collection']);
-    expect(isMiddleTab(4, 9), isTrue);
-    expect(isMiddleTab(2, 9), isFalse);
     expect(on('Collection').take(3), ['mygear', 'owned', 'wishlist']);
     expect(on('Collection').last, 'rate');
     // Your own order stays.
     TabLayout.save('main', [for (final x in TabLayout.of('main').reversed) x]);
     expect(on('main').first, 'collection');
     TabLayout.equip(TabLayout.standard);
+  });
+
+  test('badges: your order, and what nobody sees', () {
+    SharedPreferences.setMockInitialValues({});
+    final d = AppData();
+    const all = ['og', 'owner', 'x'];
+    expect(shownBadges(d, all), all);
+    d.root['badge'] = 'owner';
+    expect(shownBadges(d, all), ['owner', 'og', 'x']);
+    saveBadges(d, ['owner', 'x', 'og'], {'owner'});
+    expect(shownBadges(d, all), ['x', 'og']);
+    expect(d.root['badge'], 'x');
+    expect(orderedBadges(d, all).toSet(), all.toSet());
+    saveBadges(d, orderedBadges(d, all), all.toSet());
+    expect(shownBadges(d, all), isEmpty);
+    expect(d.root['badge'], '');
   });
 
   test('every start has its own lines, several of them', () {

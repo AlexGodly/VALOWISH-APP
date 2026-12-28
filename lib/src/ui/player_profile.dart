@@ -350,6 +350,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     );
   }
 
+  bool _webGone = false;
+
   /// Their tracker.gg page, right inside the profile.
   List<Widget> _tracker(String name, String tag) {
     if (name.isEmpty) return [const Muted('This player hides their name, so tracker.gg can\'t be opened.')];
@@ -365,9 +367,12 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           height: MediaQuery.of(context).size.height * 0.78,
           child: CutClip(
             cut: 10,
-            child: InAppWebView(
+            child: _webGone ? WebPageGone(onRetry: () => setState(() => _webGone = false)) : InAppWebView(
               initialUrlRequest: URLRequest(url: WebUri(url)),
-              initialSettings: InAppWebViewSettings(transparentBackground: true, javaScriptEnabled: true),
+              initialSettings: InAppWebViewSettings(transparentBackground: true, javaScriptEnabled: true, useOnRenderProcessGone: true),
+              onRenderProcessGone: (c, _) {
+                if (mounted) setState(() => _webGone = true);
+              },
               gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
             ),
           ),

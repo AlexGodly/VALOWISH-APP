@@ -15,6 +15,7 @@ import '../data/json_util.dart';
 import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart' show CollectCard, CoinAmount;
+import 'badge_sheet.dart' show BadgeChoice;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
@@ -335,78 +336,15 @@ class _RewardReveal extends StatelessWidget {
 // ---------------------------------------------------------------- badges tab
 
 /// Profile › Badges: every badge you have, and the one you show across the app.
-class BadgesView extends StatefulWidget {
+class BadgesView extends StatelessWidget {
   const BadgesView({super.key});
   @override
-  State<BadgesView> createState() => _BadgesViewState();
-}
-
-class _BadgesViewState extends State<BadgesView> {
-  List<String>? mine;
-
-  @override
-  void initState() {
-    super.initState();
-    BadgeDefs.instance.load();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final r = await _db.rpc('vw_my_badges');
-      if (mounted) setState(() => mine = [for (final x in (r is List ? r : const [])) '$x']);
-    } catch (_) {
-      if (mounted) setState(() => mine = const []);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Live(builder: (context, s) {
-        final shown = '${s.data.root['badge'] ?? ''}';
-        final m = mine;
-        return ListenableBuilder(
-          listenable: BadgeDefs.instance,
-          builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-            const ScreenTitle('Badges', eyebrow: 'yours, next to your name'),
-            if (s.cloud.user == null)
-              const Panel(child: Muted('Log in to your VALOWISH account to get badges.'))
-            else if (m == null)
-              const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
-            else if (m.isEmpty)
-              const Panel(child: Muted('No badges yet. Badges come from VALOWISH events and gift codes.'))
-            else ...[
-              const Muted('Pick the one badge to show next to your name everywhere. Everyone can still see all of them here and on your profile.', size: 12),
-              const SizedBox(height: 10),
-              for (final b in m)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Panel(
-                    accent: (shown.isEmpty ? m.first == b : shown == b) ? VColors.gold : null,
-                    child: Row(children: [
-                      badgeChip(b),
-                      const SizedBox(width: 12),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(BadgeDefs.instance.nameOf(b), style: VText.b(14, weight: FontWeight.w800)),
-                        if (BadgeDefs.instance.descriptionOf(b).isNotEmpty) Muted(BadgeDefs.instance.descriptionOf(b), size: 12),
-                      ])),
-                      if (shown.isEmpty ? m.first == b : shown == b)
-                        const Badge2('SHOWN', VColors.gold, small: true)
-                      else
-                        OutlinedButton(
-                          onPressed: () {
-                            s.data.root['badge'] = b;
-                            s.data.save();
-                            toast(context, '${BadgeDefs.instance.nameOf(b)} shows next to your name now');
-                          },
-                          child: const Text('SHOW THIS ONE'),
-                        ),
-                    ]),
-                  ),
-                ),
-            ],
-          ]),
-        );
-      });
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: const [
+        ScreenTitle('Badges', eyebrow: 'yours, next to your name'),
+        Muted('The first one shows next to your name everywhere. A tap on it on your profile shows the others. What you switch off, nobody sees.', size: 13.5),
+        SizedBox(height: 12),
+        BadgeChoice(title: false),
+      ]);
 }
 
 // ---------------------------------------------------------------- admin

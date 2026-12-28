@@ -105,7 +105,11 @@ Future<({String url, String cookies})?> webReauth(String cookies) async {
     view = HeadlessInAppWebView(
       webViewEnvironment: await riotWebEnvironment(),
       initialUrlRequest: URLRequest(url: WebUri(kRiotLoginUrl)),
-      initialSettings: InAppWebViewSettings(useShouldOverrideUrlLoading: true, javaScriptEnabled: true),
+      initialSettings: InAppWebViewSettings(useShouldOverrideUrlLoading: true, javaScriptEnabled: true, useOnRenderProcessGone: true),
+      // 38.0: Android ends the whole app when a page's process dies and nobody answers this.
+      onRenderProcessGone: (c, _) {
+        if (!done.isCompleted) done.complete(null);
+      },
       shouldOverrideUrlLoading: (c, action) async {
         check(action.request.url);
         return done.isCompleted ? NavigationActionPolicy.CANCEL : NavigationActionPolicy.ALLOW;

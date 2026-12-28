@@ -13,6 +13,7 @@ import '../data/pass_book.dart' show PassBook;
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart' show bundleContents, openBundle;
+import 'badge_sheet.dart' show showBadges;
 import 'card_deck.dart' show DeckPill, DeckTitle;
 import 'cosmetics.dart' show itemColor, kKindNames;
 import 'net_image.dart';
@@ -156,7 +157,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           ),
           const SizedBox(height: 14),
         ],
-        if (!widget.inProfile && (asList(d['badges']).isNotEmpty || d['joined'] != null)) Padding(padding: const EdgeInsets.only(bottom: 10), child: VwBadgeRow(data: d)),
+        if (!widget.inProfile && (asList(d['badges']).isNotEmpty || d['joined'] != null)) Padding(padding: const EdgeInsets.only(bottom: 10), child: VwBadgeRow(data: d, onTap: () => showBadges(context, name: '${d['name'] ?? d['username'] ?? 'VALOWISH'}', badges: [for (final b in asList(d['badges'])) '$b']))),
         if (!(widget.inProfile && acc.isEmpty)) ..._hero(s, a, owned),
         ProfileTabs(tabs, value: tab, onChanged: (v) => setState(() => _tab(v))),
         const SizedBox(height: 16),

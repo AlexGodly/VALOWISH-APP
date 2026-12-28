@@ -18,6 +18,7 @@ import '../data/share_profile.dart';
 import '../data/tcg_book.dart';
 import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
+import 'badge_sheet.dart';
 import 'card_deck.dart' show DeckTitle;
 import 'card_market.dart' show marketReady, openGift, openTradeOffer;
 import 'card_shop.dart' show CoinAmount, CollectCard, ensureCardData, openCardViewer, pagePad;
@@ -250,6 +251,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final cards = asMap(d['cards']);
     final u = '${d['username'] ?? ''}', name = _name(s, d);
     final lvl = cards['xp'] is num ? MiniStats.levelFor((cards['xp'] as num).toInt()) : 0;
+    // Yours follow what you just chose, before the server has it.
+    final all = me ? MyBadges.instance.of(s.cloud.username) : null;
+    final badges = all != null ? shownBadges(s.data, all) : [for (final b in asList(d['badges'])) '$b'];
     final bg = me ? myBackground(s) : '${d['bg'] ?? ''}';
     return Container(
       height: narrow ? 236 : 300,
@@ -299,7 +303,23 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ]),
                 if (u.isNotEmpty && u != name) Text('@$u', style: VText.b(13, weight: FontWeight.w600, color: Colors.white70)),
-                if (asList(d['badges']).isNotEmpty || d['joined'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: VwBadgeRow(data: d, compact: true, onDark: true)),
+                if (badges.isNotEmpty || d['joined'] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: VwBadgeRow(
+                      data: {'badges': badges, 'joined': d['joined']},
+                      compact: true,
+                      onDark: true,
+                      onTap: () => showBadges(
+                        context,
+                        name: name,
+                        badges: badges,
+                        picture: collectorPic(s, me ? myPicture(s) : '${d['pfp'] ?? ''}', size: 54, border: VColors.red),
+                        hidden: all == null ? 0 : all.length - badges.length,
+                        onEdit: me && !widget.preview ? () => _edit(s) : null,
+                      ),
+                    ),
+                  ),
               ]),
             ),
           ]),

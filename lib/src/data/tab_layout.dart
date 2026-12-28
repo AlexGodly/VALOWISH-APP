@@ -90,8 +90,8 @@ class TabLayout {
     TabInfo('rate', 'Rate everything', Icons.star_rate_outlined),
   ];
 
-  /// 38.0: the order VALOWISH comes with, where it isn't the one below. VALOWISH
-  /// is in the middle of the dock.
+  /// 38.0: the order VALOWISH comes with, where it isn't the one below.
+  /// Your own order always wins.
   static const _usual = {
     'main': 'store,live,battlepass,riot,valowish,minigames,plan,discover,collection',
     'Collection': 'mygear,owned,wishlist,weapons,favorites,priority,browse,extras,tierlists,bundleprog,skinlines,loadouts,lists,rate',

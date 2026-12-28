@@ -85,7 +85,8 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
         final e = CrashEntry(
           at: DateTime.tryParse('${j['at']}') ?? DateTime.now(),
           kind: 'closed',
-          message: 'VALOWISH closed while it was open (a crash, or the system ended it).',
+          message: 'VALOWISH closed while it was open (a crash, or the system ended it).'
+              '${j['mem'] is num ? '\nMemory: ${j['mem']} MB' : ''}',
           stack: '',
           screen: '${j['screen'] ?? ''}',
           trail: [for (final t in (j['trail'] as List? ?? const [])) '$t'],
@@ -132,7 +133,7 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
     if (_updating && open) return;
     if (open) {
       p.setString(_openKey, jsonEncode({'at': DateTime.now().toIso8601String(), 'screen': screen, 'trail': _trail,
-          'version': kAppVersionLabel, 'platform': _platform}));
+          'version': kAppVersionLabel, 'platform': _platform, if (!kIsWeb) 'mem': ProcessInfo.currentRss >> 20}));
     } else {
       p.remove(_openKey);
     }
@@ -152,6 +153,10 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
     _markOpen(state == AppLifecycleState.resumed);
     if (state == AppLifecycleState.resumed) AccountAlerts.instance.markOpened();
   }
+
+  /// 38.0: the phone is short on memory, the most common reason it ends an app.
+  @override
+  void didHaveMemoryPressure() => breadcrumb('the phone is low on memory');
 
   void record(Object error, StackTrace? stack, {String? context}) {
     final msg = '$error';

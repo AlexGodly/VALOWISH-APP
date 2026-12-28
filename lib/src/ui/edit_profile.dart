@@ -10,7 +10,7 @@ import '../data/json_util.dart';
 import '../data/people.dart';
 import '../data/share_profile.dart';
 import '../data/vw_friends.dart';
-import 'admin_screen.dart' show BadgesView;
+import 'badge_sheet.dart';
 import 'card_deck.dart' show DeckPill, DeckTitle;
 import 'collectors.dart' show CollectorBackgroundAdjust, CollectorBackgroundPicker, collectorPic, parseBg;
 import 'friends_list.dart' show FriendRow;
@@ -254,8 +254,7 @@ class _EditProfileState extends State<EditProfile> {
         if (bg.id.isNotEmpty) TextButton(onPressed: () => setMyBackground(s, ''), child: const Text('REMOVE')),
       ]),
       const SizedBox(height: 22),
-      DeckTitle('BADGE', icon: Icons.workspace_premium_outlined, color: VColors.gold, sub: 'The one next to your name', trailing: OutlinedButton(onPressed: () => go(Scaffold(appBar: AppBar(title: const Text('BADGES')), body: const BadgesView())), child: const Text('CHOOSE'))),
-      if ('${s.data.root['badge'] ?? ''}'.isNotEmpty) Align(alignment: Alignment.centerLeft, child: badgeChip('${s.data.root['badge']}')),
+      const BadgeChoice(),
     ];
   }
 
