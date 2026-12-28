@@ -446,7 +446,7 @@ Future<void> _publicNotice(BuildContext context, AppScope s) async {
               Text(
                 off
                     ? 'You turned your profile off before, so it stays private until you make it public.'
-                    : 'It is public: anyone can see your Riot accounts with their stores, collection, lists, rank and matches, your VP balance, purchases and money spent, and your cards and WishCoins.',
+                    : 'It will be public: anyone can see your Riot accounts with their stores, collection, lists, rank and matches, your VP balance, purchases and money spent, and your cards and WishCoins.',
                 style: VText.b(15, weight: FontWeight.w700),
               ),
               if (!off && hidden.isNotEmpty) ...[const SizedBox(height: 10), Text('Still hidden, as you had it: ${hidden.join(', ')}.', style: VText.b(14, color: VColors.muted))],
