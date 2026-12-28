@@ -214,19 +214,26 @@ class MultiplayerScreen extends StatefulWidget {
   State<MultiplayerScreen> createState() => _MultiplayerScreenState();
 }
 
+/// Whether the Multiplayer page is what you're looking at: the party is on it.
+bool Function()? _hubShown;
+
 class _MultiplayerScreenState extends State<MultiplayerScreen> {
+  bool _onScreen() => mounted && TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+
   final codeC = TextEditingController();
   final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
+    _hubShown = _onScreen;
     VwFriends.instance.load();
     Notices.instance.refresh(force: true);
   }
 
   @override
   void dispose() {
+    if (_hubShown == _onScreen) _hubShown = null;
     codeC.dispose();
     _scroll.dispose();
     super.dispose();
@@ -947,7 +954,7 @@ class _PartyPillState extends State<PartyPill> {
       popup = r is PopupRoute;
       return true;
     });
-    final h = top == 'mp-lobby' || (popup && _lobbyUp > 0 && !Mp.instance.playing);
+    final h = top == 'mp-lobby' || (!Mp.instance.playing && ((popup && _lobbyUp > 0) || (_hubShown?.call() ?? false)));
     if (h != hidden || !h) setState(() => hidden = h);
   }
 
