@@ -275,7 +275,6 @@ class MinigamesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       // 16.0: off by default; nothing below runs until it's turned on.
-      if (!minigamesOn()) return MinigamesOff(embedded: embedded);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) autoClaimMatches(context, s);
       });
@@ -489,16 +488,6 @@ class MinigamesScreen extends StatelessWidget {
         ], 2),
         const SizedBox(height: 12),
         const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 10),
-        const SizedBox(height: 18),
-        Panel(
-          child: Row(children: [
-            const Icon(Icons.power_settings_new, color: VColors.muted),
-            const SizedBox(width: 10),
-            const Expanded(child: Muted('Turn Minigames off to hide them and stop everything they do in the background. Your WishCoins, XP and cards are kept for when you turn them back on.', size: 12)),
-            const SizedBox(width: 10),
-            OutlinedButton(onPressed: () => setMinigames(false), child: const Text('TURN OFF MINIGAMES')),
-          ]),
-        ),
       ]);
       if (embedded) return body;
       return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
@@ -516,36 +505,6 @@ EdgeInsets gamePad(BuildContext context, {double top = 8, double bottom = 40}) {
   return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
-/// 16.0: what Minigames show while they're off: one option to turn them on.
-class MinigamesOff extends StatelessWidget {
-  const MinigamesOff({super.key, this.embedded = false});
-  final bool embedded;
-  @override
-  Widget build(BuildContext context) {
-    final body = Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Panel(
-            accent: VColors.red,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Icon(Icons.sports_esports_outlined, color: VColors.red, size: 44),
-              const SizedBox(height: 10),
-              Text('MINIGAMES ARE OFF', textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              const Muted('Games, WishCoins, cards, the WishCoin shop, the player market and collectors. While off, none of it runs, so VALOWISH uses less. You can also turn this on in Settings › Minigames.', size: 12),
-              const SizedBox(height: 14),
-              FilledButton.icon(onPressed: () => setMinigames(true), icon: const Icon(Icons.power_settings_new), label: const Text('TURN ON MINIGAMES')),
-            ]),
-          ),
-        ),
-      ),
-    );
-    if (embedded) return body;
-    return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
-  }
-}
 
 /// 35.0: a game's picture for the Multiplayer showcase, skins and ranks included.
 String miniArt(AppScope s, MiniGameDef def, int i) {

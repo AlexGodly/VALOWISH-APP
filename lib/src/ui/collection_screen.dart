@@ -41,7 +41,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   String _first() {
     final t = TabLayout.start('Collection', 'mygear');
     if (t != 'mygear' || context.getInheritedWidgetOfExactType<AppScope>()!.data.isRiotProfile) return t;
-    return TabLayout.of('Collection').any((x) => x.$1 == 'owned' && x.$2) ? 'owned' : t;
+    return TabLayout.real(() => TabLayout.of('Collection')).any((x) => x.$1 == 'owned' && x.$2) ? 'owned' : t;
   }
 
   String q = '';

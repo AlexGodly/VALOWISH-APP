@@ -77,6 +77,58 @@ class TabLayout {
   TabLayout._();
   static final ValueNotifier<int> version = ValueNotifier(0);
 
+  // ---- 40.0: a preset being arranged ----
+
+  /// The layout of a preset you are arranging. While it's there, the editor
+  /// reads and writes it, and your real tabs stay as they are.
+  static Map<String, dynamic>? _draft;
+  static bool get drafting => _draft != null;
+  static void beginDraft(Map layout) => _draft = {...standard, ...upgrade(layout)};
+  static Map<String, dynamic> endDraft() {
+    final d = _draft ?? snapshot();
+    _draft = null;
+    return d;
+  }
+
+  static Map<String, dynamic> get draft => {...?_draft};
+
+  /// Runs [f] on your real tabs, also while a preset is being arranged.
+  static T real<T>(T Function() f) {
+    final d = _draft;
+    _draft = null;
+    try {
+      return f();
+    } finally {
+      _draft = d;
+    }
+  }
+
+  /// Every page and switch a layout is made of, and where it is kept.
+  static const _flags = {'tabs.labels': 'labels', 'tabs.hide': 'hide', 'tabs.off': 'off', 'tabs.offInner': 'offInner'};
+  static String _text(String key) => _draft != null ? '${_draft![key.substring(5)] ?? ''}' : StorePrefs.instance.get<String>(key);
+  static void _keep(String key, String v) {
+    if (_draft != null) {
+      _draft![key.substring(5)] = v;
+      return;
+    }
+    StorePrefs.instance.put(key, v);
+    version.value++;
+  }
+
+  /// The switches of a layout ('tabs.labels', 'tabs.hide', 'tabs.off'…).
+  static bool flag(String key) => _draft != null ? _draft![_flags[key]] == true : StorePrefs.instance.on(key);
+  static void setFlag(String key, bool v) {
+    if (_draft != null) {
+      _draft![_flags[key]!] = v;
+      return;
+    }
+    StorePrefs.instance.put(key, v);
+    version.value++;
+  }
+
+  /// The main tabs on your dock or sidebar now.
+  static Set<String> get shownNow => real(() => {for (final (id, on) in of('main')) if (on) id});
+
   /// Pages whose tabs can be arranged ('main' is the dock and the sidebar).
   static const pages = ['main', 'Store', 'Collection', 'Discover', 'Plan', 'Riot', 'VALOWISH'];
 
@@ -256,7 +308,7 @@ class TabLayout {
   static String _customRaw = '';
   static List<CustomTab> _customs = const [];
   static List<CustomTab> get customs {
-    final raw = StorePrefs.instance.get<String>('tabs.custom');
+    final raw = _text('tabs.custom');
     if (raw != _customRaw) {
       _customRaw = raw;
       try {
@@ -273,8 +325,7 @@ class TabLayout {
 
   static CustomTab? custom(String page) => customs.where((c) => c.page == page).firstOrNull;
   static void _saveCustoms(List<CustomTab> l) {
-    StorePrefs.instance.put('tabs.custom', l.isEmpty ? '' : jsonEncode([for (final c in l) c.toJson()]));
-    version.value++;
+    _keep('tabs.custom', l.isEmpty ? '' : jsonEncode([for (final c in l) c.toJson()]));
   }
 
   /// Makes a main tab; answers its page ('custom:…').
@@ -343,7 +394,7 @@ class TabLayout {
     return out;
   }
 
-  static String _saved(String page) => page.startsWith('custom:') ? custom(page)?.tabs ?? '' : StorePrefs.instance.get<String>(_key(page));
+  static String _saved(String page) => page.startsWith('custom:') ? custom(page)?.tabs ?? '' : _text(_key(page));
   static String _order(String page) => changed(page) ? _saved(page) : _usual[page] ?? '';
   static List<(String, bool)> of(String page) => read(_order(page), infos(page));
   static void save(String page, List<(String, bool)> l) => _put(page, [for (final x in l) '${x.$2 ? '' : '-'}${x.$1}'].join(','));
@@ -353,8 +404,7 @@ class TabLayout {
       _saveCustoms([for (final c in customs) c.page == page ? CustomTab(c.id, c.name, c.icon, v) : c]);
       return;
     }
-    StorePrefs.instance.put(_key(page), v);
-    version.value++;
+    _keep(_key(page), v);
   }
 
   static bool changed(String page) => _saved(page).isNotEmpty;
@@ -390,6 +440,10 @@ class TabLayout {
   /// a tab that came from another page.
   static List<T> arrange<T>(BuildContext context, String page, List<T> tabs, TabInfo Function(T t) info, {T Function(TabInfo t)? make}) {
     context.dependOnInheritedWidgetOfExactType<TabScope>();
+    return real(() => _arrange(page, tabs, info, make));
+  }
+
+  static List<T> _arrange<T>(String page, List<T> tabs, TabInfo Function(T t) info, T Function(TabInfo t)? make) {
     final all = [for (final t in tabs) info(t)];
     // A tab that comes and goes (a Riot profile, badges) keeps its place.
     if (!page.startsWith('custom:')) {
@@ -414,9 +468,6 @@ class TabLayout {
       if (by.containsKey(id)) {
         out.add(by[id] as T);
       } else if (make != null && id.contains(':')) {
-        if (id.endsWith(':minigames') || id == 'Discover:games') {
-          if (!StorePrefs.instance.on('minigames.enabled')) continue;
-        }
         final t = find(id);
         if (t != null) out.add(make(t));
       }
@@ -425,7 +476,8 @@ class TabLayout {
   }
 
   /// The tab a page opens on: your first one, or the usual one.
-  static String start(String page, String usual) {
+  static String start(String page, String usual) => real(() => _start(page, usual));
+  static String _start(String page, String usual) {
     if (!changed(page)) return usual;
     for (final x in _saved(page).split(',')) {
       if (x.isNotEmpty && !x.startsWith('-') && (!x.contains(':') || x.startsWith('custom:') || find(x) != null)) return x;
@@ -439,7 +491,18 @@ class TabLayout {
 
   /// True when nothing of a main tab may run: "Turn hidden tabs off" is on, the
   /// tab is hidden, and none of its tabs is shown on another page.
-  static bool off(String mainId) {
+  static bool off(String mainId) => real(() => _off(mainId));
+
+  /// 40.0: the same for a tab inside a page: its main tab is switched off, or
+  /// "Turn off hidden inner tabs" is on and it isn't shown anywhere.
+  static bool stopped(String page, String id) => real(() {
+        if (_off(page.toLowerCase())) return true;
+        if (!StorePrefs.instance.on('tabs.offInner')) return false;
+        if (of(page).any((x) => x.$1 == id && x.$2)) return false;
+        return !allPages.any((p) => p != page && _saved(p).split(',').contains('$page:$id'));
+      });
+
+  static bool _off(String mainId) {
     if (!StorePrefs.instance.on('tabs.off') || _shownMain(mainId)) return false;
     final page = pages.where((p) => p.toLowerCase() == mainId).firstOrNull;
     for (final p in allPages) {
@@ -465,10 +528,14 @@ class TabLayout {
         'labels': StorePrefs.instance.on('tabs.labels'),
         'hide': StorePrefs.instance.on('tabs.hide'),
         'off': StorePrefs.instance.on('tabs.off'),
+        'offInner': StorePrefs.instance.on('tabs.offInner'),
       };
 
   /// The layout VALOWISH comes with. Always there.
-  static Map<String, dynamic> get standard => {for (final p in pages) p: '', 'custom': '', 'labels': false, 'hide': true, 'off': false};
+  static Map<String, dynamic> get standard => {for (final p in pages) p: '', 'custom': '', 'labels': false, 'hide': true, 'off': false, 'offInner': false};
+
+  /// Only the Store: for a preset you build yourself.
+  static Map<String, dynamic> get bare => {...standard, 'main': [for (final t in catalog['main']!) '${t.id == 'store' ? '' : '-'}${t.id}'].join(',')};
 
   static bool same(Map x, Map y) {
     final a = upgrade(x), b = upgrade(y);
@@ -485,6 +552,7 @@ class TabLayout {
     s.put('tabs.labels', p['labels'] == true);
     s.put('tabs.hide', p['hide'] != false);
     s.put('tabs.off', p['off'] == true);
+    s.put('tabs.offInner', p['offInner'] == true);
     version.value++;
   }
 }

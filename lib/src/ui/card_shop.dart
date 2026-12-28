@@ -42,11 +42,17 @@ import 'wishcoin.dart';
 import 'widgets.dart';
 import 'streak_alert_switches.dart';
 import 'ui_sfx.dart';
+import 'limited_packs.dart' show LimitedPacksTab;
 import 'market_cards.dart' show showCardMenu;
 import 'notices_screen.dart' show NoticeSettings;
 
-void ensureCardData(AppScope s) {
-  for (final g in CardBook(s.data).activeGames) {
+/// The lists cards are drawn from. 40.0: with every card game on, only the ones
+/// you have cards of and the ones your stores deal from; [all] for a page that
+/// lists every card there is.
+void ensureCardData(AppScope s, {bool all = false}) {
+  final book = CardBook(s.data);
+  final own = all ? book.activeGames : {...book.dealGames, for (final id in book.cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)};
+  for (final g in own) {
     TcgBook.instance.ensure(g);
   }
   for (final k in kCardKinds) {
@@ -60,7 +66,7 @@ List<Item> kindItems(AppScope s, String kind) => kind.startsWith('tcg:')
     : s.catalog.kind(kind).where(collectible).toList();
 
 /// How many cards a kind has, without building them.
-int kindCount(AppScope s, String kind) => kind.startsWith('tcg:') ? (TcgBook.instance.games[kind.substring(4)]?.length ?? 0) : kindItems(s, kind).length;
+int kindCount(AppScope s, String kind) => kind.startsWith('tcg:') ? TcgBook.instance.count(kind.substring(4)) : kindItems(s, kind).length;
 
 /// 16.0: one card of a long list without building it: a VALORANT item, or a
 /// row of a card game made only while it's on screen.
@@ -503,7 +509,7 @@ class _CardShopScreenState extends State<CardShopScreen> {
               'vault' => const VaultTab(),
               'rip' => const MonthlyPacksTab(singles: false),
               'singles' => const MonthlyPacksTab(singles: true),
-              'packs' => _PacksTab(book: book),
+              'packs' => LimitedPacksTab(book: book),
               'packages' => const SpinTab(),
               'cases' => const BoxesTab(kind: 'case'),
               'crates' => const BoxesTab(kind: 'crate'),
@@ -675,7 +681,7 @@ class _StoreTab extends StatelessWidget {
 /// The 4 big "any card" slots: any VALORANT cosmetic or a card from your games.
 Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
   final ids = book.anySlots(s.catalog);
-  final waiting = book.activeGames.where((g) => !TcgBook.instance.loaded(g)).toList();
+  final waiting = book.dealGames.where((g) => !TcgBook.instance.loaded(g)).toList();
   final scope = 'coin:$day:any';
   final keys = [for (var i = 0; i < ids.length; i++) '$i'];
   final sp = StorePrefs.instance;
@@ -819,23 +825,8 @@ class MinigameSettings extends StatelessWidget {
   const MinigameSettings({super.key});
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
-        final on = minigamesOn();
-        final master = SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: on,
-          onChanged: (v) => setMinigames(v),
-          title: const Text('Minigames', style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(
-            on
-                ? 'On: games, WishCoins, cards, the shop, the market and collectors. Everything is kept when you turn it off.'
-                : 'Off: the Minigames tab is hidden and nothing of it runs, so VALOWISH uses less. Turn on to get it all back as you left it.',
-            style: const TextStyle(fontSize: 11, color: VColors.muted),
-          ),
-        );
-        if (!on) return master;
         final book = CardBook(s.data);
         return Column(children: [
-          master,
           // 35.0: what you're told about, and how.
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -861,11 +852,6 @@ class MinigameSettings extends StatelessWidget {
             value: book.tcgOn,
             onChanged: (v) {
               book.setTcg(on: v);
-              if (v) {
-                for (final g in book.tcgGames) {
-                  TcgBook.instance.ensure(g);
-                }
-              }
             },
             title: const Text('Collect cards from other card games', style: TextStyle(fontWeight: FontWeight.w700)),
             subtitle: const Text('Pokémon, Magic, Yu-Gi-Oh!, One Piece and more in the WishCoin shop, packs, packages and your collection. Off: VALORANT only', style: TextStyle(fontSize: 11, color: VColors.muted)),
@@ -906,11 +892,6 @@ Future<void> showCardGames(BuildContext context) {
                 value: book.tcgOn,
                 onChanged: (v) {
                   book.setTcg(on: v);
-                  if (v) {
-                    for (final g in book.tcgGames) {
-                      TcgBook.instance.ensure(g);
-                    }
-                  }
                 },
                 title: Text('Collect cards from other card games', style: VText.b(15, weight: FontWeight.w800)),
               ),
@@ -1029,134 +1010,6 @@ class _NightTab extends StatelessWidget {
 
 // ---------------------------------------------------------------- packs
 
-class _PacksTab extends StatelessWidget {
-  const _PacksTab({required this.book});
-  final CardBook book;
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final colors = {'skin': VColors.red, 'mixed': VColors.amber, 'accessory': VColors.green, 'vault': VColors.violet};
-    final left = untilNextMonth();
-    // 27.1: the mixed packs, then one for every card game you have on.
-    final packs = [...kPacks.where((p) => p.tcg == 0 || book.tcgOn), if (book.tcgOn) for (final g in book.readyGames) tcgLimitedPack(g)];
-    final skinTotal = kLimitedSkinOdds.values.fold(0, (a, b) => a + b);
-    final tcgTotal = kLimitedTcgOdds.values.fold(0, (a, b) => a + b);
-    String pct(int v, int t) {
-      final x = v * 100 / t;
-      return x >= 1 ? '${x.toStringAsFixed(x >= 10 ? 0 : 1)}%' : '${x.toStringAsFixed(2)}%';
-    }
-    return ListView(padding: pagePad(context), children: [
-      PremiumHero(
-        icon: Icons.inventory_2_outlined,
-        title: 'LIMITED PACKS',
-        subtitle: 'You can open $kLimitedOpensPerMonth Limited packs a month in all, across every Limited pack, and good cards are extremely rare. Every card game has its own pack too. Packs can hold cards you already have: sell the duplicates in Collection.',
-        color: VColors.amber,
-        stats: [('YOUR WISHCOINS', fmt(book.coins)), ('OPENINGS RESET IN', '${left.inDays}D ${left.inHours % 24}H')],
-      ),
-      const SizedBox(height: 10),
-      GridView.count(
-        crossAxisCount: evenCols(context, 230, packs.length),
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 0.72,
-        children: [
-          for (final p in packs)
-            Builder(builder: (context) {
-              final c = p.game.isNotEmpty ? (tcgGame(p.game) == null ? VColors.violet : Color(tcgGame(p.game)!.color)) : (colors[p.id] ?? VColors.red);
-              return Material(
-                shape: cutShape(cut: 12, side: BorderSide(color: c, width: 1.6)),
-                clipBehavior: Clip.antiAlias,
-                color: VColors.panel,
-                child: InkWell(
-                  onTap: () => _open(context, s, p),
-                  child: Container(
-                    decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.45), VColors.panel])),
-                    padding: const EdgeInsets.all(12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        for (var i = 0; i < p.skins + p.accessories + p.tcg; i++)
-                          Container(
-                            width: 22,
-                            height: 30,
-                            margin: const EdgeInsets.only(right: 3),
-                            decoration: ShapeDecoration(color: c.withValues(alpha: 0.25), shape: cutShape(cut: 4, side: BorderSide(color: c))),
-                            child: Icon(i < p.skins ? Icons.local_fire_department : i < p.skins + p.accessories ? Icons.style : Icons.style_outlined, size: 13, color: c),
-                          ),
-                      ]),
-                      const Spacer(),
-                      Text(p.title.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-                      Text(p.sub, style: VText.b(11, color: VColors.muted)),
-                      const SizedBox(height: 8),
-                      CoinAmount(p.price, size: 16, color: book.coins >= p.price ? VColors.gold : VColors.muted),
-                      Text('${book.limitedLeft(p.id)} of $kLimitedOpensPerMonth Limited left this month', style: VText.m(9, color: book.limitedLeft(p.id) == 0 ? VColors.red : VColors.muted)),
-                    ]),
-                  ),
-                ),
-              );
-            }),
-        ],
-      ),
-      const SizedBox(height: 16),
-      Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('WEAPON SKIN ODDS', style: VText.m(10)),
-          const SizedBox(height: 6),
-          for (final e in kLimitedSkinOdds.entries)
-            Row(children: [
-              SizedBox(width: 90, child: Text(e.key, style: VText.b(13, weight: FontWeight.w700))),
-              Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: e.value / skinTotal, minHeight: 6, backgroundColor: VColors.line, color: editionColor(e.key)))),
-              SizedBox(width: 56, child: Text(pct(e.value, skinTotal), textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
-            ]),
-          const SizedBox(height: 6),
-          const Muted('The Vault pack\'s first skin is always Premium or better.', size: 11),
-          const SizedBox(height: 14),
-          Text('ACCESSORY ODDS', style: VText.m(10)),
-          const SizedBox(height: 4),
-          Muted('Each accessory is a ${kAccessoryKinds.length}-way pick: ${kAccessoryKinds.map((k) => kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k).join(', ')}, ${pct(1000 ~/ kAccessoryKinds.length, 1000)} each.', size: 11),
-          if (book.tcgOn) ...[
-            const SizedBox(height: 14),
-            Text('CARD GAME ODDS', style: VText.m(10)),
-            const SizedBox(height: 6),
-            for (final e in kLimitedTcgOdds.entries)
-              Row(children: [
-                SizedBox(width: 90, child: Text(const {1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Very rare', 5: 'Ultra rare', 6: 'Secret'}[e.key]!, style: VText.b(13, weight: FontWeight.w700))),
-                Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: e.value / tcgTotal, minHeight: 6, backgroundColor: VColors.line, color: Color(rarityColorForTcg(e.key))))),
-                SizedBox(width: 56, child: Text(pct(e.value, tcgTotal), textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
-              ]),
-            const SizedBox(height: 6),
-            const Muted('The rarest tier is the best card of the game. Each card game\'s own pack only holds that game\'s cards.', size: 11),
-          ],
-        ]),
-      ),
-      if (book.packsOpened > 0) Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${book.packsOpened} pack${book.packsOpened == 1 ? '' : 's'} opened', size: 11)),
-    ]);
-  }
-
-  Future<void> _open(BuildContext context, AppScope s, CardPack p) async {
-    final book = CardBook(s.data);
-    if (book.limitedLeft(p.id) <= 0) {
-      final d = untilNextMonth();
-      return toast(context, 'You opened $kLimitedOpensPerMonth Limited packs this month. More in ${d.inDays}d ${d.inHours % 24}h.');
-    }
-    if (book.coins < p.price) return toast(context, 'You need ${coins(p.price - book.coins)} more for the ${p.title}.');
-    final ok = await confirm(context, title: 'OPEN ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'OPEN');
-    if (!ok || !context.mounted) return;
-    final before = book.cards;
-    final luck = book.luckArmed;
-    final got = book.openPack(s.catalog, p, luck: luck);
-    if (got != null) book.countLimited(p.id);
-    if (got != null && luck) book.takeLuck();
-    if (got == null) return toast(context, p.tcg > 0 && book.readyGames.isEmpty ? 'Your card games are still loading, try again in a moment' : 'Still loading the cards, try again in a moment');
-    final fresh = <String>{};
-    final seen = <String>{};
-    for (final id in got) {
-      if (!before.containsKey(id) && seen.add(id)) fresh.add('${got.indexOf(id)}');
-    }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackOpenScreen(title: p.title, paid: p.price, ids: got, fresh: fresh)));
-  }
-}
 
 /// Shared by packs and packages: which positions hold cards new to the collection.
 Set<String> freshPositions(Map<String, int> before, List<String> got) {
@@ -1651,7 +1504,11 @@ class _CardCollectionState extends State<CardCollection> {
 
   Widget _build(BuildContext context) {
     return Live(builder: (context, s) {
-      ensureCardData(s);
+      if (widget.fixedKind != null && widget.fixedKind!.startsWith('tcg:')) {
+        TcgBook.instance.ensure(tcgGameOf(widget.fixedKind!));
+      } else {
+        ensureCardData(s, all: true);
+      }
       final book = CardBook(s.data);
       final have = book.cards;
       final kinds = book.kinds;

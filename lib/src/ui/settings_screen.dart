@@ -39,7 +39,7 @@ import '../riot/riot_chat.dart';
 import 'card_shop.dart' show MinigameSettings;
 import 'look_settings.dart' show LookPicker;
 import 'riot_link_ui.dart' show RiotLinkSwitch;
-import 'tab_editor.dart' show openTabEditor, openTabPresets, TabsOffSwitch;
+import 'tab_editor.dart' show openTabEditor, openTabPresets, SpecialDockSwitch, TabsOffSwitches;
 import '../data/tab_layout.dart' show TabLayout;
 import 'theme.dart';
 import 'ui_scale.dart';
@@ -663,6 +663,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const Muted('Move, add and hide tabs, make main tabs of your own, and switch between layouts with presets.', size: 12),
+                    const SpecialDockSwitch(),
                     const SizedBox(height: 10),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final p in TabLayout.pages)
@@ -718,9 +719,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         subtitle: Text(o.$3, style: const TextStyle(fontSize: 11, color: VColors.muted)),
                       ),
                     if (perfMode() == 'full') const FullPowerRam(),
-                    const Muted('Applies right away. Minigames can be turned off below to use even less.', size: 10),
+                    const Muted('Applies right away. Hiding tabs you don't use, below, uses even less.', size: 10),
                     const Divider(height: 22),
-                    const TabsOffSwitch(),
+                    const TabsOffSwitches(),
                   ])),
                 ),
                 if (GraphicsCard.supported) const Padding(padding: EdgeInsets.only(top: 8), child: GraphicsCardPicker()),

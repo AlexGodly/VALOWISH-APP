@@ -61,13 +61,56 @@ bool _tallArt(Item it) => it.kind == 'playercards' || it.kind.startsWith('tcg:')
 
 /// A pack or single wrapper: crimped foil, the month's colours, the top card's
 /// art, its name and the card count. Every pack looks different.
+/// What a wrapper shows.
+class PackLook {
+  const PackLook({required this.palette, required this.name, required this.kind, required this.line, required this.count, this.art = '', this.tall = true, this.seed = 0, this.ratio = 1.62});
+  final (int, int, int) palette;
+  final String name, kind, line, art;
+  final int count, seed;
+
+  /// The art is a standing card (not a weapon).
+  final bool tall;
+  final double ratio;
+}
+
+PackLook _lookOf(AppScope s, MonthlyPack p) {
+  final best = cardItem(s.catalog, p.best);
+  return PackLook(
+    palette: p.palette,
+    name: p.name,
+    kind: p.spin ? 'SPIN' : p.single ? 'SINGLES' : 'PACKS',
+    line: p.spin ? 'Spin collection' : p.game.isEmpty ? 'VALORANT collection' : p.game == 'all' ? 'VALORANT and card games' : p.game == 'games' ? 'Card games only' : tcgGame(p.game)?.name ?? '',
+    count: p.spin ? 50 : p.single ? 1 : 10,
+    art: _faceArt(best),
+    tall: _tallArt(best),
+    seed: stableHash(p.id),
+    ratio: p.single ? 1.5 : 1.62,
+  );
+}
+
 class PackWrapper extends StatefulWidget {
-  const PackWrapper({super.key, required this.pack, required this.width, this.shine = true});
-  final MonthlyPack pack;
+  const PackWrapper({super.key, this.pack, this.look, required this.width, this.shine = true}) : assert(pack != null || look != null);
+  final MonthlyPack? pack;
+  final PackLook? look;
   final double width;
   final bool shine;
   @override
   State<PackWrapper> createState() => _PackWrapperState();
+}
+
+/// A pack's name on its wrapper: a word a line, three lines at most.
+List<String> _lines(String name) {
+  final words = name.split(' ').where((x) => x.isNotEmpty).toList();
+  if (words.length <= 3) return words;
+  final out = <String>[], most = math.max(words.map((x) => x.length).reduce(math.max), (name.length / 3).ceil() + 1);
+  for (final x in words) {
+    if (out.isNotEmpty && (out.last.length + x.length + 1 <= most || out.length == 3)) {
+      out.last = '${out.last} $x';
+    } else {
+      out.add(x);
+    }
+  }
+  return out;
 }
 
 class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStateMixin {
@@ -87,13 +130,11 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.pack;
-    final w = widget.width, h = w * (p.single ? 1.5 : 1.62);
+    final p = widget.look ?? _lookOf(AppScope.of(context), widget.pack!);
+    final w = widget.width, h = w * p.ratio;
     final (dark, main, accent) = p.palette;
-    final s = AppScope.of(context);
-    final best = cardItem(s.catalog, p.best);
-    final art = _faceArt(best);
-    final words = p.name.toUpperCase().split(' ');
+    final art = p.art;
+    final words = _lines(p.name.toUpperCase());
     return SizedBox(
       width: w,
       height: h,
@@ -106,14 +147,14 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
             ),
           ),
           // Rays behind the art.
-          CustomPaint(painter: _RaysPainter(_c(accent).withValues(alpha: 0.16), stableHash(p.id) % 7 + 9)),
+          CustomPaint(painter: _RaysPainter(_c(accent).withValues(alpha: 0.16), p.seed % 7 + 9)),
           if (art.isNotEmpty)
             Positioned(
               left: -w * 0.12,
               right: -w * 0.12,
               top: h * 0.10,
               height: h * 0.62,
-              child: _tallArt(best)
+              child: p.tall
                   ? Center(child: Transform.rotate(angle: -0.06, child: Container(
                       decoration: BoxDecoration(boxShadow: [BoxShadow(color: const VShadow(0xFF000000).withValues(alpha: 0.5), blurRadius: 18)]),
                       child: webImage(art, height: h * 0.58, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
@@ -138,7 +179,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Image.asset('assets/branding/valowish-mark-256.png', width: w * 0.09, height: w * 0.09),
                 SizedBox(width: w * 0.02),
-                Text(p.spin ? 'SPIN' : p.single ? 'SINGLES' : 'PACKS', style: VText.d(w * 0.07, color: VColors.white, weight: FontWeight.w900, spacing: 1.5)),
+                Text(p.kind, style: VText.d(w * 0.07, color: VColors.white, weight: FontWeight.w900, spacing: 1.5)),
               ]),
               SizedBox(height: h * 0.01),
               for (final word in words)
@@ -146,7 +187,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
                   child: Text(word, style: VText.d(w * 0.16, color: VColors.white, weight: FontWeight.w900, height: 0.92).copyWith(shadows: [Shadow(color: _c(main), blurRadius: 0, offset: Offset(w * 0.012, w * 0.012)), const Shadow(color: VColors.black, blurRadius: 8)])),
                 ),
               SizedBox(height: h * 0.008),
-              Text(p.spin ? 'SPIN COLLECTION' : p.game.isEmpty ? 'VALORANT COLLECTION' : p.game == 'all' ? 'ALL CARDS · VALORANT + CARD GAMES' : p.game == 'games' ? 'CARD GAMES · NO VALORANT' : (tcgGame(p.game)?.name ?? '').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(w * 0.04, color: _c(accent))),
+              FittedBox(child: Text(p.line, style: VText.b(w * 0.065, weight: FontWeight.w700, color: _c(accent)))),
             ]),
           ),
           // Card count badge.
@@ -157,8 +198,8 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
               padding: EdgeInsets.symmetric(horizontal: w * 0.035, vertical: w * 0.015),
               decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(w * 0.02)),
               child: Column(children: [
-                Text(p.spin ? '50' : p.single ? '01' : '10', style: VText.d(w * 0.09, color: VColors.white, weight: FontWeight.w900, height: 1)),
-                Text(p.single ? 'CARD' : 'CARDS', style: VText.m(w * 0.035, color: VColors.white, spacing: 1)),
+                Text('${p.count}', style: VText.d(w * 0.09, color: VColors.white, weight: FontWeight.w900, height: 1)),
+                Text(p.count == 1 ? 'CARD' : 'CARDS', style: VText.d(w * 0.045, color: VColors.white, weight: FontWeight.w800)),
               ]),
             ),
           ),

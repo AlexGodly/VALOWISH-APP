@@ -57,7 +57,8 @@ String chanceText(double c) {
 /// For sale first (the cheapest on top), then the best chance for your
 /// WishCoins, then what is closed.
 List<CardSource> sortSources(List<CardSource> l) {
-  int group(CardSource x) => x.closed ? 3 : x.chance == null && x.price != null ? 0 : x.chance != null ? 1 : 2;
+  // Limited packs can hold anything, so they come after the real places.
+  int group(CardSource x) => x.closed ? 4 : x.tab == 'packs' ? 3 : x.chance == null && x.price != null ? 0 : x.chance != null ? 1 : 2;
   double cost(CardSource x) => x.chance == null || x.chance! <= 0 ? (x.price ?? 0).toDouble() : (x.price ?? 1) / x.chance!;
   return [...l]..sort((a, b) => group(a) != group(b) ? group(a).compareTo(group(b)) : cost(a).compareTo(cost(b)));
 }
@@ -74,7 +75,7 @@ class SourcesFound {
   final Set<String> missing;
 
   static final Map<String, SourcesFound> _known = {};
-  static String _key(AppScope s, String id) => '$id|${CardBook.dayKey()}|${TcgBook.instance.games.length}|${s.catalog.kind('skins').length}|${CardBook(s.data).readyGames.length}';
+  static String _key(AppScope s, String id) => '$id|${CardBook.dayKey()}|${TcgBook.instance.games.length}|${s.catalog.kind('skins').length}|${CardBook(s.data).dealGames.length}';
   static SourcesFound? known(AppScope s, String id) => _known[_key(s, id)];
 
   /// One shop after the other, with a breath in between, so nothing stutters.
@@ -126,7 +127,7 @@ class SourcesFound {
         if (i >= 0 && !hidden('${tcg ? 'tcgDropBought' : 'dropBought'}:$day', i)) out.add(CardSource('store', 'Limited drop', 'One each while stock lasts, today only', price: value * 2));
       },
       () {
-        final l = tcg ? book.tcgVaultItems() : vaultItems(c), i = l.indexOf(id);
+        final l = tcg ? book.tcgVaultItems() : vaultItems(c, d), i = l.indexOf(id);
         if (i >= 0 && !hidden('${tcg ? 'tcgVaultBought' : 'vaultBought'}:${period.id}', i)) out.add(CardSource('vault', 'The Vault', vaultSub, price: vaultPrice(d, it), closed: !period.open));
       },
       if (!tcg) () => bundles(book.valorantBundles(c)),
@@ -156,7 +157,7 @@ class SourcesFound {
       final game = tcgGameOf(id);
       if (!tcg) {
         out.add(CardSource('packs', 'Limited packs', it.kind == 'skins' ? 'Can hold any weapon skin, good ones are very rare' : 'Can hold any accessory', price: [for (final p in kPacks) if (it.kind == 'skins' ? p.skins > 0 : p.accessories > 0) p.price].reduce((a, b) => a < b ? a : b)));
-      } else if (book.readyGames.contains(game)) {
+      } else if (book.activeGames.contains(game)) {
         out.add(CardSource('packs', '${tcgGame(game)?.name ?? 'Card game'} Limited pack', '3 cards of this game, can hold any of them', price: tcgLimitedPack(game).price));
       }
     }

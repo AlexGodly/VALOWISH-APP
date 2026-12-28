@@ -1,7 +1,7 @@
 // 19.0: monthly Packs and Singles. Every month brings 10 new packs (100 cards
 // each, 10 cards per opening) and 10 new singles (40 cards each, 1 card per
-// pull). What's in them is worked out from the month alone, so every player
-// sees the same packs without anything stored online. Each pack has 1 top
+// pull). What's in them is worked out from the month and the player (40.0:
+// everyone has their own packs), without anything stored online. Each pack has 1 top
 // card, then 2 cards a tier lower, then 3, then 4 and so on; the rest are
 // random cards. The rare tiers are very hard to hit.
 import 'dart:collection';
@@ -184,10 +184,14 @@ class MonthlyPack {
   }
 }
 
-/// Builds this month's 10 packs or 10 singles. Card-game packs are left out
+/// 40.0: the 10 card games this player's packs come from this month, so every
+/// player finds other cards, and nobody downloads every game to open a pack.
+List<String> _games(AppData d) => CardBook(d).monthGames;
+
+/// Builds this month's 10 packs or 10 singles. 40.0: every player has their own. Card-game packs are left out
 /// until that game's cards are downloaded.
 List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) {
-  final m = month ?? monthKey();
+  final m = month ?? monthKey(), me = CardBook(d).who, own = _games(d);
   final val = <Item>[
     // Player titles aren't in Packs or Singles.
     for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
@@ -200,7 +204,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
   // packs share a word or a colour.
   List<int> deal(int n, String salt) {
     final l = List<int>.generate(n, (k) => k);
-    final r = math.Random(stableHash('$m:$salt:${singles ? 's' : 'p'}'));
+    final r = math.Random(stableHash('$m:$me:$salt:${singles ? 's' : 'p'}'));
     for (var k = n - 1; k > 0; k--) {
       final j = r.nextInt(k + 1);
       final t = l[k];
@@ -214,7 +218,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
   // 10 regular, 4 All cards (VALORANT mixed with card games) and 4 Card
   // games (card games only, no VALORANT).
   for (var i = 0; i < 18; i++) {
-    final seed = stableHash('$m:${singles ? 's' : 'p'}:$i');
+    final seed = stableHash('$m:$me:${singles ? 's' : 'p'}:$i');
     final r = math.Random(seed);
     // Packs 9 and 10 (and singles 9 and 10) come from a card game.
     var game = '';
@@ -222,8 +226,8 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
     if (i >= 14) {
       // Card games only: three card games picked for the month.
       final ids = <String>[];
-      for (var k = 0; ids.length < 3 && k < 40; k++) {
-        final g = kPackTcgGames[stableHash('$m:only$k:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
+      for (var k = 0; ids.length < math.min(3, own.length) && k < 60; k++) {
+        final g = own[stableHash('$m:$me:only$k:${singles ? 's' : 'p'}:$i') % own.length];
         if (!ids.contains(g)) ids.add(g);
       }
       if (_skip(ids, val: false)) continue;
@@ -238,9 +242,9 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       pool = PackPool(const [], [for (final g in games) g!]);
     } else if (i >= 10) {
       // All cards: VALORANT plus two card games picked for the month.
-      final g1 = kPackTcgGames[stableHash('$m:mix1:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
-      var g2 = kPackTcgGames[stableHash('$m:mix2:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
-      if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
+      final g1 = own[stableHash('$m:$me:mix1:${singles ? 's' : 'p'}:$i') % own.length];
+      var g2 = own[stableHash('$m:$me:mix2:${singles ? 's' : 'p'}:$i') % own.length];
+      if (g2 == g1) g2 = own[(own.indexOf(g1) + 1) % own.length];
       if (_skip([g1, g2])) continue;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
@@ -251,7 +255,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       game = 'all';
       pool = PackPool(val, [a, b]);
     } else if (i >= 8) {
-      game = kPackTcgGames[stableHash('$m:game:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
+      game = own[stableHash('$m:$me:game:${singles ? 's' : 'p'}:$i') % own.length];
       if (_skip([game], val: false)) continue;
       final g = TcgBook.instance.games[game];
       if (g == null) {
@@ -371,7 +375,7 @@ const kSpinNames = ['Blackout', 'Gilded', 'Overclock', 'Wildfire', 'Afterglow', 
 /// titles). 1 top card, then 2, 3… a tier lower, the rest random; each spin
 /// lands 1 card, with the rare ones very hard to hit.
 List<MonthlyPack> _spinCollections(AppData d, Catalog c, {String? week}) {
-  final wk = week ?? weekKey();
+  final wk = week ?? weekKey(), me = CardBook(d).who;
   final pool = <Item>[
     for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
       for (final it in c.kind(k))
@@ -380,12 +384,12 @@ List<MonthlyPack> _spinCollections(AppData d, Catalog c, {String? week}) {
   if (pool.length < 200) return const [];
   final names = List<int>.generate(kSpinNames.length, (k) => k);
   final cols = List<int>.generate(_palettes.length, (k) => k);
-  final rr = math.Random(stableHash('$wk:spin:deal'));
+  final rr = math.Random(stableHash('$wk:$me:spin:deal'));
   names.shuffle(rr);
   cols.shuffle(rr);
   final out = <MonthlyPack>[];
   for (var i = 0; i < 6; i++) {
-    final r = math.Random(stableHash('$wk:spin:$i'));
+    final r = math.Random(stableHash('$wk:$me:spin:$i'));
     final idx = List<int>.generate(pool.length, (k) => k);
     for (var k = 0; k < 50; k++) {
       final j = k + r.nextInt(idx.length - k);
@@ -447,6 +451,7 @@ extension SpinBook on CardBook {
 /// mixes VALORANT with two card games.
 List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, required String who, String? week}) {
   final wk = week ?? weekKey();
+  final own = _games(d);
   final val = <Item>[
     for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
       for (final it in c.kind(k))
@@ -461,9 +466,9 @@ List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, r
     var game = '';
     if (i.isOdd) {
       final gx = i == 1 ? '' : ':$i';
-      final g1 = kPackTcgGames[stableHash('$tag:g1$gx') % kPackTcgGames.length].id;
-      var g2 = kPackTcgGames[stableHash('$tag:g2$gx') % kPackTcgGames.length].id;
-      if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
+      final g1 = own[stableHash('$tag:g1$gx') % own.length];
+      var g2 = own[stableHash('$tag:g2$gx') % own.length];
+      if (g2 == g1) g2 = own[(own.indexOf(g1) + 1) % own.length];
       if (_skip([g1, g2])) continue;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
@@ -574,19 +579,19 @@ MonthlyPack? _box(AppData d, List<Item> pool, String tag, String kind, int index
   );
 }
 
-/// 10 cases or crates for the month, the same for everyone.
+/// 10 cases or crates for the month, only yours.
 List<MonthlyPack> _monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) {
-  final m = month ?? monthKey();
+  final m = month ?? monthKey(), me = CardBook(d).who;
   final pool = _boxPool(c, kind);
   if (pool.length < 200) return const [];
   final names = kind == 'case' ? _caseNames : _crateNames;
   final ni = List<int>.generate(names.length, (k) => k), ci = List<int>.generate(_palettes.length, (k) => k);
-  final rr = math.Random(stableHash('$m:$kind:deal'));
+  final rr = math.Random(stableHash('$m:$me:$kind:deal'));
   ni.shuffle(rr);
   ci.shuffle(rr);
   return [
     for (var i = 0; i < 10; i++)
-      if (_box(d, pool, '$m:$kind:$i', kind, i, '${names[ni[i]]} ${kind == 'case' ? 'Case' : ''}'.trim(), _palettes[ci[i % ci.length]], '') case final b?) b,
+      if (_box(d, pool, '$m:$me:$kind:$i', kind, i, '${names[ni[i]]} ${kind == 'case' ? 'Case' : ''}'.trim(), _palettes[ci[i % ci.length]], '') case final b?) b,
   ];
 }
 
@@ -594,6 +599,7 @@ List<MonthlyPack> _monthlyBoxes(AppData d, Catalog c, String kind, {String? mont
 /// two card games.
 List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required String who, String? week}) {
   final wk = week ?? weekKey();
+  final own = _games(d);
   final val = _boxPool(c, kind);
   if (val.length < 200) return const [];
   final names = kind == 'case' ? _caseNames : _crateNames;
@@ -603,9 +609,9 @@ List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required St
     List<Item> pool = val;
     var game = '';
     if (i >= 4) {
-      final g1 = kPackTcgGames[stableHash('$tag:g1') % kPackTcgGames.length].id;
-      var g2 = kPackTcgGames[stableHash('$tag:g2') % kPackTcgGames.length].id;
-      if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
+      final g1 = own[stableHash('$tag:g1') % own.length];
+      var g2 = own[stableHash('$tag:g2') % own.length];
+      if (g2 == g1) g2 = own[(own.indexOf(g1) + 1) % own.length];
       if (_skip([g1, g2])) continue;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
@@ -698,17 +704,17 @@ List<MonthlyPack> _cached(String key, Catalog c, List<MonthlyPack> Function() ma
 }
 
 List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) =>
-    _cached('mp|$singles|${month ?? monthKey()}', c, () => _monthlyPacks(d, c, singles: singles, month: month));
+    _cached('mp|${CardBook(d).who}|$singles|${month ?? monthKey()}', c, () => _monthlyPacks(d, c, singles: singles, month: month));
 
-List<MonthlyPack> spinCollections(AppData d, Catalog c, {String? week}) => _cached('spin|${week ?? weekKey()}', c, () => _spinCollections(d, c, week: week));
+List<MonthlyPack> spinCollections(AppData d, Catalog c, {String? week}) => _cached('spin|${CardBook(d).who}|${week ?? weekKey()}', c, () => _spinCollections(d, c, week: week));
 
 List<MonthlyPack> personalPacks(AppData d, Catalog c, {required bool singles, required String who, String? week}) =>
-    _cached('pp|$singles|$who|${week ?? weekKey()}', c, () => _personalPacks(d, c, singles: singles, who: who, week: week));
+    _cached('pp|${CardBook(d).who}|$singles|$who|${week ?? weekKey()}', c, () => _personalPacks(d, c, singles: singles, who: who, week: week));
 
-List<MonthlyPack> monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) => _cached('mb|$kind|${month ?? monthKey()}', c, () => _monthlyBoxes(d, c, kind, month: month));
+List<MonthlyPack> monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) => _cached('mb|${CardBook(d).who}|$kind|${month ?? monthKey()}', c, () => _monthlyBoxes(d, c, kind, month: month));
 
 List<MonthlyPack> personalBoxes(AppData d, Catalog c, String kind, {required String who, String? week}) =>
-    _cached('pb|$kind|$who|${week ?? weekKey()}', c, () => _personalBoxes(d, c, kind, who: who, week: week));
+    _cached('pb|${CardBook(d).who}|$kind|$who|${week ?? weekKey()}', c, () => _personalBoxes(d, c, kind, who: who, week: week));
 
 // ---------------------------------------------------------------- 19.1.1: jackpot
 
@@ -766,17 +772,18 @@ MonthlyPack _jackpot(AppData d, List<Item> pool, String tag, String id, String w
 }
 
 List<MonthlyPack> _jackpots(AppData d, Catalog c, {String? week}) {
-  final wk = week ?? weekKey();
+  final wk = week ?? weekKey(), me = CardBook(d).who;
   final pool = _jackpotPool(c);
   if (pool.length < 200) return const [];
   return [
     for (var i = 0; i < 6; i++)
-      _jackpot(d, pool, '$wk:jackpot:$i', '$wk-jackpot$i', wk, i, _jackpotNames[(stableHash('$wk:jn') + i) % _jackpotNames.length], _palettes[(stableHash('$wk:jc') + i * 5) % _palettes.length], ''),
+      _jackpot(d, pool, '$wk:$me:jackpot:$i', '$wk-jackpot$i', wk, i, _jackpotNames[(stableHash('$wk:$me:jn') + i) % _jackpotNames.length], _palettes[(stableHash('$wk:$me:jc') + i * 5) % _palettes.length], ''),
   ];
 }
 
 List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, String? week}) {
   final wk = week ?? weekKey();
+  final own = _games(d);
   final val = _jackpotPool(c);
   if (val.length < 200) return const [];
   final out = <MonthlyPack>[];
@@ -785,9 +792,9 @@ List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, 
     List<Item> pool = val;
     var game = '';
     if (i == 1) {
-      final g1 = kPackTcgGames[stableHash('$tag:g1') % kPackTcgGames.length].id;
-      var g2 = kPackTcgGames[stableHash('$tag:g2') % kPackTcgGames.length].id;
-      if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
+      final g1 = own[stableHash('$tag:g1') % own.length];
+      var g2 = own[stableHash('$tag:g2') % own.length];
+      if (g2 == g1) g2 = own[(own.indexOf(g1) + 1) % own.length];
       if (_skip([g1, g2])) continue;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
@@ -803,6 +810,6 @@ List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, 
   return out;
 }
 
-List<MonthlyPack> jackpots(AppData d, Catalog c, {String? week}) => _cached('jp6|${week ?? weekKey()}', c, () => _jackpots(d, c, week: week));
+List<MonthlyPack> jackpots(AppData d, Catalog c, {String? week}) => _cached('jp6|${CardBook(d).who}|${week ?? weekKey()}', c, () => _jackpots(d, c, week: week));
 List<MonthlyPack> personalJackpots(AppData d, Catalog c, {required String who, String? week}) =>
-    _cached('pjp|$who|${week ?? weekKey()}', c, () => _personalJackpots(d, c, who: who, week: week));
+    _cached('pjp|${CardBook(d).who}|$who|${week ?? weekKey()}', c, () => _personalJackpots(d, c, who: who, week: week));

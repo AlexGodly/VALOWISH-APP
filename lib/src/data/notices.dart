@@ -194,7 +194,7 @@ class Notices extends ChangeNotifier {
 
   // ---------------------------------------------------------------- live
 
-  bool get _want => _uid.isNotEmpty && (_front || !_phone);
+  bool get _want => _uid.isNotEmpty && (_front || !_phone) && !TabLayout.stopped('VALOWISH', 'notifications');
   bool get _games => minigamesOn() && !TabLayout.off('minigames');
   bool get _phone => kIsWeb || defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 

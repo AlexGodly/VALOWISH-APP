@@ -9,8 +9,9 @@ import 'store_prefs.dart';
 
 /// Minigames (WishCoins, cards, the shop, collectors…) are on for everyone
 /// since 34.0. Off means nothing of it runs: no timers, no rewards, no card data.
-bool minigamesOn() => StorePrefs.instance.on('minigames.enabled');
-Future<void> setMinigames(bool on) => StorePrefs.instance.put('minigames.enabled', on);
+/// 40.0: always on. Hide its tab in Your tabs ("Turn off hidden main tabs"
+/// stops what it does).
+bool minigamesOn() => true;
 
 /// 17.0: tap to reveal in the WishCoin shop and packs. Off by default.
 bool mgRevealOn() => StorePrefs.instance.on('minigames.reveal');

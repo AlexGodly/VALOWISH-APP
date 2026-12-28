@@ -1822,7 +1822,7 @@ class VaultTab extends StatelessWidget {
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
         final p = vaultPeriod();
-        final vault = vaultItems(s.catalog);
+        final vault = vaultItems(s.catalog, s.data);
         final vb = book.valorantBundles(s.catalog);
         final cb = book.cardBundles(s.catalog);
         int secs() => vaultPeriod().closes.difference(DateTime.now().toUtc()).inSeconds;
@@ -1852,7 +1852,7 @@ class VaultTab extends StatelessWidget {
             _sectionTitle('VALORANT BUNDLES', 'Whole bundles at once, picked for you · ${kBundleMultiplier}× what is inside'),
             if (vb.isEmpty) const Muted('Loading bundles…') else _bundles(context, [for (final b in vb) _bundle(context, s, book, b, p.open)]),
             const SizedBox(height: 22),
-            _sectionTitle('CARD BUNDLES', book.readyGames.isEmpty ? '8 VALORANT cards each · turn on other card games in Settings to mix them in' : '8 cards each from VALORANT and your card games'),
+            _sectionTitle('CARD BUNDLES', book.dealGames.isEmpty ? '8 VALORANT cards each · turn on other card games in Settings to mix them in' : '8 cards each from VALORANT and your card games'),
             _bundles(context, [for (final b in cb) _bundle(context, s, book, b, p.open)]),
             if (book.tcgOn) ...[
               const SizedBox(height: 22),

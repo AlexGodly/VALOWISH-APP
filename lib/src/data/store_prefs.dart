@@ -126,10 +126,8 @@ class StorePrefs extends ChangeNotifier {
     'ui.scale': 'auto',
     // Launch loading screen: 'default', 'fast' (accelerated) or 'instant' (none).
     'launch.loading': 'default',
-    // 16.0: Minigames are off until turned on (Settings › Minigames), and the
-    // performance mode: 'auto', 'potato' or 'nasa'.
+    // The performance mode: 'auto', 'potato' or 'nasa'.
     // 34.0: on for everyone; turned on once for players who had it off by default.
-    'minigames.enabled': true,
     'minigames.on34': false,
     'minigames.reveal': false,
     'prio.daily': false,
@@ -146,6 +144,9 @@ class StorePrefs extends ChangeNotifier {
     // 34.0: main tabs you made (JSON), and whether hidden tabs stop completely.
     'tabs.custom': '',
     'tabs.off': false,
+    // 40.0: the same for the tabs inside a page, and the slanted dock and sidebar.
+    'tabs.offInner': false,
+    'dock.special': true,
     // 34.0: full power mode's memory (GB, 0 = choose), Windows' graphics card,
     // the window and VALOWISH's own title bar.
     'perf.ram': 8,
