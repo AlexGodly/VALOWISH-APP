@@ -257,7 +257,7 @@ class Notices extends ChangeNotifier {
         trades = [for (final x in r[1] as List) if (x is Map) asMap(x)];
         for (final t in trades) {
           if (tradeNew(t) && !before.contains('${t['id']}') && kindOn('trade')) {
-            _tell(Notice({'id': '${t['id']}', 'k': 'trade', 'at': DateTime.now().millisecondsSinceEpoch, 'title': '@${t['from']} offers you a trade', 'body': 'Tap to see it'}));
+            _tell(Notice({'id': '${t['id']}', 'k': 'trade', 'at': DateTime.now().millisecondsSinceEpoch, 'from': '${t['from']}', 'title': '@${t['from']} offers you a trade', 'body': 'Tap to see it'}));
           }
         }
       }

@@ -205,7 +205,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Expanded(
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(valowishName(s), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900, color: Colors.white)),
-                      if (s.cloud.username.isNotEmpty) Text('@${s.cloud.username}', style: VText.b(14, color: Colors.white70)),
+                      if (s.cloud.username.isNotEmpty && s.cloud.displayName.isNotEmpty) Text('@${s.cloud.username}', style: VText.b(14, color: Colors.white70)),
                     ]),
                   ),
                 ]),
