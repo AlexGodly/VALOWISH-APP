@@ -371,7 +371,7 @@ extension _GearBoard on _MyGearScreenState {
       card: s.catalog.item('playercards:${'${id['PlayerCardID'] ?? ''}'.toLowerCase()}'),
       title: s.catalog.item('playertitles:${'${id['PlayerTitleID'] ?? ''}'.toLowerCase()}'),
       name: a?.gameName ?? '',
-      level: a == null ? 0 : (id['AccountLevel'] as num?)?.toInt() ?? 0,
+      level: a == null ? 0 : AccountCards.instance.of(a.puuid).level ?? (id['AccountLevel'] as num?)?.toInt() ?? 0,
       onCard: () => _openItems(context, s, 'playercards'),
       onTitle: () => _openItems(context, s, 'playertitles'),
     );
@@ -1077,7 +1077,7 @@ class _GunCrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = chroma != null && chroma!.render.isNotEmpty ? chroma!.render : it.chromas.where((c) => c.render.isNotEmpty).map((c) => c.render).firstOrNull ?? '';
-    return r.isEmpty ? Padding(padding: const EdgeInsets.all(6), child: Art(it, height: 80)) : webImage(r, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Art(it, height: 80));
+    return r.isEmpty ? Padding(padding: const EdgeInsets.all(6), child: Art(it, height: 80)) : webImage(r, fit: BoxFit.cover, alignment: const Alignment(0.45, 0), errorBuilder: (_, __, ___) => Art(it, height: 80));
   }
 }
 
