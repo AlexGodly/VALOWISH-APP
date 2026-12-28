@@ -13,6 +13,7 @@ import '../riot/live_match.dart';
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'riot_mark.dart' show VwMark;
+import 'riot_ui.dart';
 import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
@@ -95,40 +96,27 @@ class _LiveScoreBoardState extends State<LiveScoreBoard> {
         }
 
         Widget head() => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: BorderSide(color: has ? VColors.green.withValues(alpha: 0.6) : VColors.line))),
+              padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+              decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 11, side: BorderSide(color: has ? VColors.green.withValues(alpha: 0.6) : VColors.line))),
               child: Row(children: [
-                Icon(has ? Icons.sensors : Icons.sensors_off, size: 18, color: has ? VColors.green : VColors.muted),
-                const SizedBox(width: 8),
+                Icon(has ? Icons.sensors : Icons.sensors_off, size: 21, color: has ? VColors.green : VColors.muted),
+                const SizedBox(width: 11),
                 Expanded(
-                  child: Text(
-                    has
-                        ? 'LIVE BOARD · ${b.source == 'pc' ? 'FROM THIS PC' : 'FROM YOUR PC'}${b.round > 0 ? ' · ROUND ${b.round}' : ''}${b.phase.isNotEmpty ? ' · ${b.phase.toUpperCase()}' : ''}'
-                        : 'BOARD · KDA, CREDITS AND GUNS WHEN THE MATCH ENDS',
-                    style: VText.m(10, color: VColors.text, spacing: 1),
-                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(has ? 'Live from ${b.source == 'pc' ? 'this PC' : 'your PC'}' : 'Kills, credits and guns come when the match ends', style: VText.b(14.5, weight: FontWeight.w800)),
+                    if (has && (b.round > 0 || b.phase.isNotEmpty || b.ping != null))
+                      Text([if (b.round > 0) 'Round ${b.round}', if (b.phase.isNotEmpty) b.phase.toLowerCase(), if (b.ping != null) '${b.ping} ms'].join(', '), style: VText.b(13, color: VColors.muted)),
+                  ]),
                 ),
                 if (has) ...[
-                  Text('${b.won}', style: VText.d(22, weight: FontWeight.w900, color: VColors.green)),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Text('–', style: VText.d(18, color: VColors.muted))),
-                  Text('${b.lost}', style: VText.d(22, weight: FontWeight.w900, color: VColors.red)),
-                  if (b.ping != null) Padding(padding: const EdgeInsets.only(left: 12), child: Text('${b.ping} MS', style: VText.m(10, color: VColors.muted))),
+                  Text('${b.won}', style: VText.d(28, weight: FontWeight.w900, color: VColors.green)),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 7), child: Text('–', style: VText.d(22, color: VColors.muted))),
+                  Text('${b.lost}', style: VText.d(28, weight: FontWeight.w900, color: VColors.red)),
                 ],
               ]),
             );
 
-        Widget columns() => Padding(
-              padding: const EdgeInsets.fromLTRB(60, 4, 10, 2),
-              child: Row(children: [
-                Expanded(child: Text('PLAYER', style: VText.m(8.5, color: VColors.muted, spacing: 1))),
-                SizedBox(width: wide ? 120 : 78, child: Text('K / D / A', textAlign: TextAlign.center, style: VText.m(8.5, color: VColors.muted, spacing: 1))),
-                if (wide) SizedBox(width: 70, child: Text('CREDITS', textAlign: TextAlign.center, style: VText.m(8.5, color: VColors.muted, spacing: 1))),
-                SizedBox(width: wide ? 110 : 64, child: Text('LOADOUT', textAlign: TextAlign.center, style: VText.m(8.5, color: VColors.muted, spacing: 1))),
-                if (wide) SizedBox(width: 56, child: Text('ULT', textAlign: TextAlign.center, style: VText.m(8.5, color: VColors.muted, spacing: 1))),
-              ]),
-            );
-
-        Widget row(LivePlayer p) {
+        Widget row(LivePlayer p, bool ally) {
           final r = b.of(p.puuid);
           final agent = s.content.named('agents', p.agent);
           final me = p.puuid == widget.me;
@@ -137,112 +125,56 @@ class _LiveScoreBoardState extends State<LiveScoreBoard> {
           final dead = r != null && !r.alive;
           final streamer = p.incognito && !widget.own.contains(p.puuid) && !me;
           if (streamer) RiotPeople.instance.hidden.add(p.puuid);
-          final c = widget.colors[p.puuid];
           final w = r == null ? '' : boardWeaponIcon(r.weapon);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Material(
-              color: me ? VColors.gold.withValues(alpha: 0.14) : VColors.panel,
-              shape: cutShape(cut: 7, side: BorderSide(color: c?.withValues(alpha: 0.6) ?? VColors.line)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: hiddenName ? null : () => openPlayerProfile(context, puuid: p.puuid, name: p.name, tag: p.tag, agent: p.agent, level: p.hideLevel ? 0 : p.level),
-                child: Opacity(
-                  opacity: dead ? 0.45 : 1,
-                  child: SizedBox(
-                    height: 50,
-                    child: Row(children: [
-                      Container(width: 3, color: c ?? Colors.transparent),
-                      const SizedBox(width: 6),
-                      SizedBox(width: 40, height: 40, child: agent == null || agent.icon.isEmpty ? const Icon(Icons.help_outline, color: VColors.dim) : webImage(agent.icon)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(name, maxLines: 1, style: VText.b(14, weight: FontWeight.w800, color: me ? VColors.gold : VColors.text)),
-                          ),
-                          Text(
-                            [
-                              if (me) 'YOU',
-                              if (p.incognito && !hiddenName && !me) 'STREAMER MODE',
-                              if (p.level > 0 && !p.hideLevel) 'LVL ${p.level}',
-                              if (r != null && r.spike) 'SPIKE',
-                              if (dead) 'DEAD',
-                            ].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: VText.m(8.5, color: r != null && r.spike ? VColors.red : VColors.muted),
-                          ),
-                        ]),
-                      ),
-                      if (!me && !streamer) VwMark(p.puuid, size: 28),
-                      if (!hiddenName || me) RankPair(puuid: p.puuid, fallbackTier: p.tier, size: 22, names: false, peak: false),
-                      SizedBox(
-                        width: wide ? 120 : 78,
-                        child: Text(r == null ? '— / — / —' : '${r.kills} / ${r.deaths} / ${r.assists}',
-                            textAlign: TextAlign.center, style: VText.d(wide ? 17 : 15, weight: FontWeight.w800, color: r == null ? VColors.dim : VColors.text)),
-                      ),
-                      if (wide)
-                        SizedBox(
-                          width: 70,
-                          child: Text(r?.money == null ? '—' : '¤ ${r!.money}', textAlign: TextAlign.center, style: VText.b(12, weight: FontWeight.w700, color: r?.money == null ? VColors.dim : VColors.green)),
-                        ),
-                      SizedBox(
-                        width: wide ? 110 : 64,
-                        child: r == null
-                            ? Center(child: Text('—', style: VText.b(12, color: VColors.dim)))
-                            : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                if (r.shieldPoints > 0)
-                                  Tooltip(
-                                    message: '${r.shieldLabel} SHIELD',
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(right: 4),
-                                      child: Icon(r.shieldPoints >= 50 ? Icons.shield : Icons.shield_outlined, size: 16, color: r.shield == 4 ? VColors.violet : VColors.text),
-                                    ),
-                                  ),
-                                Flexible(
-                                  child: Tooltip(
-                                    message: boardWeaponName(r.weapon),
-                                    child: w.isEmpty
-                                        ? Text(boardWeaponName(r.weapon), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8.5))
-                                        : SizedBox(height: 18, child: webImage(w, fit: BoxFit.contain)),
-                                  ),
-                                ),
-                              ]),
-                      ),
-                      if (wide)
-                        SizedBox(
-                          width: 56,
-                          child: r == null || r.ultMax == 0
-                              ? Center(child: Text('—', style: VText.b(12, color: VColors.dim)))
-                              : Text(r.ult >= r.ultMax ? 'READY' : '${r.ult}/${r.ultMax}',
-                                  textAlign: TextAlign.center, style: VText.m(10, color: r.ult >= r.ultMax ? VColors.gold : VColors.muted)),
-                        ),
-                      const SizedBox(width: 6),
-                    ]),
-                  ),
+          return PlayerPlate(
+            dense: true,
+            agent: p.agent,
+            name: name,
+            me: me,
+            dim: dead,
+            side: ally ? VColors.green : VColors.red,
+            party: widget.colors[p.puuid],
+            sub: [if (agent != null && !hiddenName) agent.name, if (p.level > 0 && !p.hideLevel) 'level ${p.level}'].join(', '),
+            tags: [
+              if (r != null && r.spike) const PlayerTag('Has the Spike', VColors.red),
+              if (dead) const PlayerTag('Dead', VColors.muted),
+              if (p.incognito && !hiddenName && !me) const PlayerTag('Streamer mode', VColors.muted),
+            ],
+            onTap: hiddenName ? null : () => openPlayerProfile(context, puuid: p.puuid, name: p.name, tag: p.tag, agent: p.agent, level: p.hideLevel ? 0 : p.level),
+            end: [
+              if (!me && !streamer) VwMark(p.puuid, size: 32, pad: const EdgeInsets.only(right: 6)),
+              if (!hiddenName || me) RankPair(puuid: p.puuid, fallbackTier: p.tier, size: 30, names: false, peak: false),
+              if (r != null) ...[
+                PlateNumber('${r.kills}/${r.deaths}/${r.assists}', 'K/D/A', width: wide ? 84 : 66),
+                if (wide) PlateNumber(r.money == null ? '–' : '${r.money}', 'Credits', width: 62, color: VColors.green),
+                SizedBox(
+                  width: wide ? 104 : 58,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Tooltip(
+                      message: boardWeaponName(r.weapon),
+                      child: SizedBox(height: 22, child: w.isEmpty ? Center(child: Text(boardWeaponName(r.weapon), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12))) : webImage(w, fit: BoxFit.contain)),
+                    ),
+                    if (r.shieldPoints > 0) Text('${r.shieldPoints} shield', maxLines: 1, style: VText.b(11.5, color: VColors.muted, weight: FontWeight.w600)),
+                  ]),
                 ),
-              ),
-            ),
+                if (wide && r.ultMax > 0) PlateNumber(r.ult >= r.ultMax ? 'Ready' : '${r.ult}/${r.ultMax}', 'Ultimate', width: 62, color: r.ult >= r.ultMax ? VColors.gold : VColors.text),
+              ],
+            ],
           );
         }
 
-        final out = <Widget>[head(), const SizedBox(height: 8)];
-        for (final team in teams) {
-          final ps = m.players.where((p) => p.team == team).toList()..sort((a, b) => score(b).compareTo(score(a)));
-          out.addAll([
-            Row(children: [
-              Container(width: 4, height: 16, color: team == mine ? VColors.green : VColors.red),
-              const SizedBox(width: 8),
-              Text(team == mine ? 'YOUR TEAM' : 'ENEMY TEAM', style: VText.d(18, weight: FontWeight.w900)),
-            ]),
-            columns(),
-            for (final p in ps) row(p),
-            const SizedBox(height: 10),
-          ]);
-        }
+        final out = <Widget>[
+          head(),
+          const SizedBox(height: 14),
+          TeamsSideBySide(from: 1180, [
+            for (final team in teams)
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                TeamHead(team == mine ? 'YOUR TEAM' : 'ENEMY TEAM', color: team == mine ? VColors.green : VColors.red, tiers: [for (final p in m.players) if (p.team == team) p.tier]),
+                for (final p in m.players.where((p) => p.team == team).toList()..sort((a, b) => score(b).compareTo(score(a)))) row(p, team == mine),
+              ]),
+          ]),
+          const SizedBox(height: 12),
+        ];
         if (!has && StorePrefs.instance.on('addon.notice')) out.add(const OverwolfAddonCard());
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out);
       },

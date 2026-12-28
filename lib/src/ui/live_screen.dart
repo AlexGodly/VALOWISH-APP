@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../data/discover_data.dart';
+import '../data/identity.dart';
+import '../data/json_util.dart';
 import '../data/riot_people.dart' show RiotPeople;
 import '../data/store_prefs.dart';
 import 'live_board_view.dart';
@@ -14,12 +17,14 @@ import 'riot_screens.dart';
 import 'friends_screen.dart';
 import 'live_agents.dart';
 import 'live_party.dart';
+import 'match_details.dart' show openMatchDetails;
+import 'profile_parts.dart' show AccountPlate, ProfileTabs;
 import 'profile_tools.dart' show RankPair;
+import 'riot_ui.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'riot_mark.dart' show VwMark;
 import 'theme.dart';
 import 'widgets.dart';
-import 'net_image.dart';
 
 /// Live tab: who you're playing with and against, and who queued together,
 /// during agent select and in-game. Checks Riot every few seconds while open.
@@ -53,6 +58,7 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     final s = AppScope.of(context);
     _t ??= LiveTracker(s.riot);
     s.content.ensureMatchData();
+    DiscoverData.instance.ensureAgents();
     _sync();
   }
 
@@ -121,32 +127,16 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
           return RefreshIndicator(
             onRefresh: () async => t.refresh(),
             child: ListView(padding: pad, children: [
-              ScreenTitle('Live', eyebrow: 'party detector · ${a.riotId}', trailing: IconButton(
-                tooltip: 'Check now',
-                onPressed: a.needsSignIn ? null : t.refresh,
-                icon: const Icon(Icons.refresh, color: VColors.muted),
-              )),
-              _StatusBar(tracker: t, expired: a.needsSignIn),
-              const SizedBox(height: 10),
-              // You: current and peak rank with their icons.
-              if (!a.needsSignIn)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: const BorderSide(color: VColors.line))),
-                  child: Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('YOU', style: VText.m(9)),
-                        Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
-                      ]),
-                    ),
-                    RankPair(puuid: a.puuid, size: 30),
-                  ]),
-                ),
+              // 39.0: your account the way it looks on your profile, and what VALOWISH sees now.
+              AccountPlate(
+                {...asMap(asMap(s.data.root['riotLive'])[a.puuid])..remove('at'), 'riotId': a.riotId, 'region': a.region, 'gear': {'card': Identities.of(s, a.puuid).card, 'level': Identities.of(s, a.puuid).level}},
+                height: 104,
+                foot: _StatusBar(tracker: t, expired: a.needsSignIn, onCheck: a.needsSignIn ? null : t.refresh),
+              ),
+              const SizedBox(height: 12),
               // Party · Game, like VALORANT's lobby and match.
-              CutTabs(
-                tabs: const [('party', 'Party'), ('game', 'Game'), ('friends', 'Friends')],
+              ProfileTabs(
+                const [('party', 'Party', Icons.groups_outlined), ('game', 'Game', Icons.sports_esports_outlined), ('friends', 'Friends', Icons.chat_bubble_outline)],
                 value: seg ?? (m != null ? 'game' : 'party'),
                 onChanged: (v) => setState(() => seg = v),
               ),
@@ -221,72 +211,64 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       }).catchError((_) {});
     }
     return [
-      _MapBanner(name: map?.name ?? 'Map', image: map?.extra.isNotEmpty == true ? map!.extra : (map?.icon ?? ''), queue: queueName(m.queue), phase: m.phase),
-      const SizedBox(height: 10),
-      // Live round score from your own status in Riot chat (Settings → Live).
-      if (m.phase == LivePhase.ingame && StorePrefs.instance.on('live.score'))
-        ListenableBuilder(
-          listenable: RiotChat.instance,
-          builder: (context, _) {
+      // The round score comes from your own status in Riot chat (Settings → Live).
+      ListenableBuilder(
+        listenable: RiotChat.instance,
+        builder: (context, _) {
+          (int, int)? sc;
+          if (m.phase == LivePhase.ingame && StorePrefs.instance.on('live.score')) {
             final v = RiotChat.instance.selfValorant;
-            final sc = '${presenceField(v, 'sessionLoopState') ?? ''}' == 'INGAME' ? scoreOf(v) : null;
-            if (sc == null) {
-              if (!RiotChat.instance.connected && !RiotChat.instance.connecting) RiotChat.instance.connect(s.riot.client, s.riot.active!);
-              return const SizedBox.shrink();
-            }
-            final ahead = sc.$1 > sc.$2, behind = sc.$1 < sc.$2;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-                decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 10, side: BorderSide(color: ahead ? VColors.green : behind ? VColors.red : VColors.line))),
-                child: Row(children: [
-                  Text('LIVE SCORE', style: VText.m(10)),
-                  const Spacer(),
-                  Text('${sc.$1}', style: VText.d(30, weight: FontWeight.w900, color: VColors.green)),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('–', style: VText.d(26, color: VColors.muted))),
-                  Text('${sc.$2}', style: VText.d(30, weight: FontWeight.w900, color: VColors.red)),
-                  const Spacer(),
-                  Text('ROUND ${sc.$1 + sc.$2 + 1}', style: VText.m(10)),
-                ]),
-              ),
-            );
-          },
-        ),
+            sc = '${presenceField(v, 'sessionLoopState') ?? ''}' == 'INGAME' ? scoreOf(v) : null;
+            if (sc == null && !RiotChat.instance.connected && !RiotChat.instance.connecting) RiotChat.instance.connect(s.riot.client, s.riot.active!);
+          }
+          final pre = m.phase == LivePhase.pregame;
+          return MatchHero(
+            map: map?.name ?? 'Map',
+            image: map?.extra.isNotEmpty == true ? map!.extra : (map?.icon ?? ''),
+            sub: niceQueue(m.queue),
+            resultColor: sc == null || sc.$1 == sc.$2 ? VColors.text : sc.$1 > sc.$2 ? VColors.green : VColors.red,
+            score: sc,
+            scoreNote: sc == null ? '' : 'Round ${sc.$1 + sc.$2 + 1}',
+            badge: PlayerTag(pre ? 'Agent select' : 'Live now', pre ? VColors.amber : VColors.red, icon: pre ? Icons.hourglass_bottom : Icons.sensors),
+          );
+        },
+      ),
+      const SizedBox(height: 14),
       if (t.analysing || t.status != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Row(children: [
             if (t.analysing) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
             if (t.analysing) const SizedBox(width: 10),
-            Expanded(child: Text((t.status ?? '').toUpperCase(), style: VText.m(10, color: VColors.text))),
+            Expanded(child: Text(t.status ?? '', style: VText.b(14, weight: FontWeight.w600))),
           ]),
         ),
       // Agent select: the game's agent grid (tap to hover, hold to lock) or your team.
       if (m.phase == LivePhase.pregame) ...[
-        CutTabs(tabs: const [('agents', 'Agents'), ('team', 'Your team')], value: _preTab, onChanged: (v) => setState(() => _preTab = v)),
+        ProfileTabs(const [('agents', 'Agents', Icons.grid_view), ('team', 'Your team', Icons.groups_outlined)], value: _preTab, onChanged: (v) => setState(() => _preTab = v)),
         const SizedBox(height: 10),
       ],
       if (m.phase == LivePhase.pregame && _preTab == 'agents')
         AgentSelectGrid(matchId: m.id, current: m.player(me)?.agent ?? '', locked: m.player(me)?.locked ?? false),
       if (m.phase == LivePhase.pregame && _preTab == 'agents') const SizedBox(height: 14),
       if (m.phase == LivePhase.ingame && StorePrefs.instance.on('live.board')) ...[
-        CutTabs(tabs: const [('board', 'Board'), ('players', 'Players & parties')], value: _gameTab, onChanged: (v) => setState(() => _gameTab = v)),
+        ProfileTabs(const [('board', 'Board', Icons.leaderboard_outlined), ('players', 'Players and parties', Icons.groups_outlined)], value: _gameTab, onChanged: (v) => setState(() => _gameTab = v)),
         const SizedBox(height: 10),
       ],
       if (m.phase == LivePhase.ingame && _gameTab == 'board' && StorePrefs.instance.on('live.board')) ...[
         LiveScoreBoard(match: m, me: me, own: t.own, colors: colors),
         const SizedBox(height: 12),
       ],
-      for (final team in teams)
-        if (!(m.phase == LivePhase.pregame && _preTab == 'agents') && !(m.phase == LivePhase.ingame && _gameTab == 'board' && StorePrefs.instance.on('live.board'))) ...[
-        _TeamHeader(mine: team == mine, players: m.players.where((p) => p.team == team).length),
-        const SizedBox(height: 6),
-        for (final p in m.players.where((p) => p.team == team)) ...[
-          _PlayerRow(player: p, me: p.puuid == me, color: colors[p.puuid], group: groupOf[p.puuid], ownParty: t.own.contains(p.puuid), loadout: _loadouts[p.puuid.toLowerCase()]),
-          const SizedBox(height: 6),
-        ],
-        const SizedBox(height: 12),
+      if (!(m.phase == LivePhase.pregame && _preTab == 'agents') && !(m.phase == LivePhase.ingame && _gameTab == 'board' && StorePrefs.instance.on('live.board'))) ...[
+        TeamsSideBySide([
+          for (final team in teams)
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              TeamHead(team == mine ? 'YOUR TEAM' : 'ENEMY TEAM', color: team == mine ? VColors.green : VColors.red, tiers: [for (final p in m.players) if (p.team == team) p.tier]),
+              for (final p in m.players.where((p) => p.team == team))
+                _PlayerRow(player: p, me: p.puuid == me, ally: team == mine, color: colors[p.puuid], group: groupOf[p.puuid], ownParty: t.own.contains(p.puuid), loadout: _loadouts[p.puuid.toLowerCase()]),
+            ]),
+        ]),
+        const SizedBox(height: 14),
       ],
       if (m.phase == LivePhase.pregame)
         const Padding(padding: EdgeInsets.only(bottom: 12), child: Muted('Enemies show up when the game loads in.')),
@@ -321,48 +303,69 @@ class _LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
 }
 
 class _StatusBar extends StatelessWidget {
-  const _StatusBar({required this.tracker, required this.expired});
+  const _StatusBar({required this.tracker, required this.expired, required this.onCheck});
   final LiveTracker tracker;
   final bool expired;
+  final VoidCallback? onCheck;
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (tracker.phase) {
-      LivePhase.pregame => ('AGENT SELECT', VColors.amber),
-      LivePhase.ingame => ('IN GAME', VColors.green),
-      LivePhase.idle => ('NOT IN A MATCH', VColors.muted),
+    final (label, color, icon) = switch (tracker.phase) {
+      LivePhase.pregame => ('Agent select', VColors.amber, Icons.hourglass_bottom),
+      LivePhase.ingame => ('In a match', VColors.green, Icons.sports_esports),
+      LivePhase.idle => ('Not in a match', Colors.white60, Icons.nightlight_outlined),
     };
     final at = tracker.checkedAt;
-    return Row(children: [
-      Badge2(expired ? 'PAUSED' : label, expired ? VColors.dim : color),
-      const SizedBox(width: 10),
-      Expanded(child: Text(
-        expired
-            ? 'SIGN IN AGAIN TO KEEP WATCHING'
-            : tracker.running
-                ? 'WATCHING · ${at == null ? 'CHECKING…' : 'CHECKED ${_ago(at)}'}'
-                : 'PAUSED WHILE THE TAB IS CLOSED',
-        style: VText.m(10),
-      )),
-    ]);
+    return Container(
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFF2A3441)))),
+      padding: const EdgeInsets.only(left: 14),
+      height: 46,
+      child: Row(children: [
+        Icon(expired ? Icons.lock_clock : icon, size: 18, color: expired ? VColors.amber : color),
+        const SizedBox(width: 9),
+        Text(expired ? 'Paused' : label, style: VText.b(14.5, weight: FontWeight.w800, color: expired ? VColors.amber : color)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            expired
+                ? 'Sign in again to keep watching'
+                : tracker.running
+                    ? (at == null ? 'Looking…' : 'Checked ${_ago(at)}')
+                    : 'Paused while this tab is closed',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: VText.b(13, color: Colors.white54),
+          ),
+        ),
+        IconButton(tooltip: 'Check now', onPressed: onCheck, icon: const Icon(Icons.refresh, size: 20, color: Colors.white70)),
+      ]),
+    );
   }
 
   static String _ago(DateTime t) {
     final s = DateTime.now().difference(t).inSeconds;
-    return s < 5 ? 'JUST NOW' : '${s}S AGO';
+    return s < 5 ? 'just now' : '$s s ago';
   }
 }
 
 class _Idle extends StatelessWidget {
   const _Idle();
   @override
-  Widget build(BuildContext context) => Panel(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const VIcon(VGlyph.live, size: 34, color: VColors.red, active: true),
-          const SizedBox(height: 10),
-          Text('WAITING FOR YOUR NEXT GAME', style: VText.d(22, weight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          const Muted('Queue up on your PC. As soon as agent select starts, your team shows up here with ranks and parties; the enemy team appears once the game loads. Keep this tab open: it checks every few seconds.'),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 26, 20, 26),
+        decoration: ShapeDecoration(
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.alphaBlend(VColors.red.withValues(alpha: 0.2), VColors.panel), VColors.panel], stops: const [0, 0.7]),
+          shape: cutShape(cut: 18, side: BorderSide(color: VColors.red.withValues(alpha: 0.5))),
+        ),
+        child: Column(children: [
+          const VIcon(VGlyph.live, size: 52, color: VColors.red, active: true),
+          const SizedBox(height: 14),
+          Text('Waiting for your next game', textAlign: TextAlign.center, style: VText.d(27, weight: FontWeight.w900)),
+          const SizedBox(height: 7),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Text('Queue up on your PC. Your team shows here with ranks and parties when agent select starts, and the enemy team once the game loads. Keep this tab open: it looks every few seconds.', textAlign: TextAlign.center, style: VText.b(14.5, color: VColors.muted)),
+          ),
         ]),
       );
 }
@@ -392,7 +395,7 @@ class _FinishedState extends State<_Finished> {
       if (j == null) {
         setState(() => _msg = 'Riot hasn\'t published this match yet. Try again in a minute.');
       } else {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => MatchScreen(match: MatchDetail.fromJson(j), me: widget.me)));
+        openMatchDetails(context, MatchDetail.fromJson(j), me: widget.me);
       }
     } catch (e) {
       if (mounted) setState(() => _msg = '$e');
@@ -406,61 +409,24 @@ class _FinishedState extends State<_Finished> {
         accent: VColors.green,
         child: Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('MATCH OVER', style: VText.d(22, weight: FontWeight.w900)),
-            Muted(_msg ?? 'The match details now show the exact parties.', size: 12),
+            Text('Match over', style: VText.d(23, weight: FontWeight.w900)),
+            Muted(_msg ?? 'Its page now has everyone\'s numbers and the exact parties.', size: 14),
           ])),
           const SizedBox(width: 8),
           FilledButton(
             onPressed: _busy ? null : _open,
-            child: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('EXACT PARTIES'),
+            child: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('OPEN IT'),
           ),
         ]),
       );
 }
 
-class _MapBanner extends StatelessWidget {
-  const _MapBanner({required this.name, required this.image, required this.queue, required this.phase});
-  final String name, image, queue;
-  final LivePhase phase;
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 96,
-        decoration: ShapeDecoration(
-          shape: cutShape(cut: 14, side: const BorderSide(color: VColors.line)),
-          image: image.isEmpty ? null : DecorationImage(image: ResizeImage(NetworkImage(image), width: 900, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, opacity: 0.45),
-          gradient: const LinearGradient(colors: [VColors.panel, VColors.panel2]),
-        ),
-        padding: const EdgeInsets.all(14),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(queue, style: VText.m(10, color: VColors.text)),
-            Text(name.toUpperCase(), style: VText.d(34, weight: FontWeight.w900)),
-          ])),
-          Badge2(phase == LivePhase.pregame ? 'AGENT SELECT' : 'LIVE', phase == LivePhase.pregame ? VColors.amber : VColors.red),
-        ]),
-      );
-}
-
-class _TeamHeader extends StatelessWidget {
-  const _TeamHeader({required this.mine, required this.players});
-  final bool mine;
-  final int players;
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        Container(width: 4, height: 18, color: mine ? VColors.green : VColors.red),
-        const SizedBox(width: 8),
-        Text(mine ? 'YOUR TEAM' : 'ENEMY TEAM', style: VText.d(20, weight: FontWeight.w900)),
-        const SizedBox(width: 8),
-        Text('$players PLAYERS', style: VText.m(10)),
-      ]);
-}
-
 class _PlayerRow extends StatelessWidget {
-  const _PlayerRow({required this.player, required this.me, required this.color, required this.group, required this.ownParty, this.loadout});
+  const _PlayerRow({required this.player, required this.me, required this.ally, required this.color, required this.group, required this.ownParty, this.loadout});
   final LivePlayer player;
   /// Their skins in this game (core-game loadouts), shown on their profile.
   final Map<String, Map>? loadout;
-  final bool me, ownParty;
+  final bool me, ally, ownParty;
   final Color? color;
   final PartyGroup? group;
 
@@ -477,79 +443,38 @@ class _PlayerRow extends StatelessWidget {
         : hidden
             ? (agent?.name ?? 'Hidden player')
             : (player.name.isEmpty ? (agent?.name ?? 'Player') : player.name);
-    final sub = [
-      if (me) 'YOU',
-      if (!me && hidden) 'NAME HIDDEN',
-      if (streamer && !hidden) 'STREAMER MODE',
-      if (!hidden && player.tag.isNotEmpty) '#${player.tag}',
-      if (agent != null && !hidden) agent.name.toUpperCase(),
-      if (agent == null) 'PICKING',
-      if (agent != null && !player.locked) 'HOVERING',
-      if (player.level > 0 && !player.hideLevel) 'LVL ${player.level}',
-    ].join(' · ');
     final g = group;
-    final narrow = MediaQuery.sizeOf(context).width < 600;
     // Tap: their profile (rank, history, and their skins in this game).
     final canOpen = me || !hidden;
     if (streamer) RiotPeople.instance.hidden.add(player.puuid);
-    return InkWell(
+    final tracker = !me && !hidden && player.name.isNotEmpty ? () => openTracker(player.name, player.tag) : null;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    return PlayerPlate(
+      dense: narrow,
+      agent: player.agent,
+      name: name,
+      tag: hidden ? '' : player.tag,
+      me: me,
+      dim: agent != null && !player.locked,
+      side: ally ? VColors.green : VColors.red,
+      party: color,
+      sub: [
+        if (hidden) 'Hides their name' else if (agent == null) 'Picking an agent' else if (!player.locked) 'Hovers ${agent.name}' else agent.name,
+        if (player.level > 0 && !player.hideLevel) 'level ${player.level}',
+      ].join(', '),
+      tags: [
+        if (me) const PlayerTag('You', VColors.gold),
+        if (g != null) PlayerTag(g.exact ? 'Party: ${stackName(g.members.length).toLowerCase()}' : 'Likely ${stackName(g.members.length).toLowerCase()}, ${g.together} of ${g.shared} games', color ?? VColors.amber, icon: Icons.group),
+        if (streamer && !hidden) const PlayerTag('Streamer mode', VColors.muted),
+      ],
       onTap: canOpen ? () => openPlayerProfile(context, puuid: player.puuid, name: player.name, tag: player.tag, level: player.hideLevel ? 0 : player.level, agent: player.agent, loadout: loadout) : null,
-      onLongPress: !me && !hidden && player.name.isNotEmpty ? () => openTracker(player.name, player.tag) : null,
-      onSecondaryTap: !me && !hidden && player.name.isNotEmpty ? () => openTracker(player.name, player.tag) : null,
-      child: Container(
-      constraints: const BoxConstraints(minHeight: 62),
-      decoration: ShapeDecoration(
-        shape: cutShape(cut: 9, side: BorderSide(color: (color ?? VColors.line).withValues(alpha: color == null ? 1 : 0.6))),
-        gradient: LinearGradient(colors: [(color ?? VColors.panel).withValues(alpha: color == null ? 1 : 0.16), VColors.panel2]),
-      ),
-      child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(width: 4, color: color ?? Colors.transparent),
-        const SizedBox(width: 8),
-        Center(child: SizedBox(
-          width: 44,
-          height: 44,
-          child: agent == null || agent.icon.isEmpty
-              ? const Center(child: Icon(Icons.help_outline, color: VColors.dim))
-              : Opacity(opacity: player.locked ? 1 : 0.45, child: webImage(agent.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-        )),
-        const SizedBox(width: 10),
-        Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // The whole name, on two lines if it needs them (never cut off).
-          // The whole name on one line, as written (case kept): it shrinks to fit instead of being cut.
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(name, maxLines: 1, softWrap: false, style: VText.b(16, weight: FontWeight.w800, color: me ? VColors.red : VColors.text)),
-            ),
-          ),
-          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(sub, softWrap: true, style: VText.m(9.5))),
-          // On a phone the party goes under the name, so the name keeps its room.
-          if (g != null && narrow)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: Wrap(spacing: 6, runSpacing: 3, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Badge2(g.exact ? 'PARTY · ${stackName(g.members.length)}' : stackName(g.members.length), color ?? VColors.amber, small: true),
-                Text(g.exact ? 'EXACT' : 'LIKELY · ${g.together}/${g.shared}', style: VText.m(8.5)),
-              ]),
-            ),
-        ])),
-        if (!me && !streamer) Center(child: VwMark(player.puuid)),
-        if (g != null && !narrow)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Badge2(g.exact ? 'PARTY · ${stackName(g.members.length)}' : stackName(g.members.length), color ?? VColors.amber, small: true),
-              const SizedBox(height: 3),
-              Text(g.exact ? 'EXACT' : 'LIKELY · ${g.together}/${g.shared} GAMES', style: VText.m(8.5)),
-            ]),
-          ),
+      onHold: tracker,
+      end: [
+        if (!me && !streamer) VwMark(player.puuid, size: narrow ? 30 : 36, pad: const EdgeInsets.only(right: 5)),
         // Current and peak rank with their icons, always (looked up for everyone).
-        if (!hidden || me) Center(child: RankPair(puuid: player.puuid, fallbackTier: player.tier, size: 26, peak: StorePrefs.instance.on('live.peakRank'))),
-        const SizedBox(width: 6),
-      ])),
-    ));
+        if (!hidden || me) RankPair(puuid: player.puuid, fallbackTier: player.tier, size: narrow ? 25 : 34, peak: StorePrefs.instance.on('live.peakRank')),
+      ],
+    );
   }
 }
 
@@ -559,10 +484,10 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) => Panel(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('HOW PARTIES ARE FOUND', style: VText.m(10, color: VColors.text)),
-          const SizedBox(height: 6),
+          Text('How parties are found', style: VText.d(17, weight: FontWeight.w900)),
+          const SizedBox(height: 5),
           const Muted('Your party is exact. Other parties are estimates: players on the same team who were in the same party in their latest games together. '
-              'The numbers show in how many of those games they were partied. Once the match ends, EXACT PARTIES shows Riot\'s real parties.', size: 11),
+              'The numbers show in how many of those games they were partied. Once the match ends, its page shows Riot\'s real parties.', size: 13.5),
         ]),
       );
 }

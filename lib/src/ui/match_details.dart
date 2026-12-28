@@ -7,7 +7,11 @@ import '../data/discover_data.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
 import 'match_screen.dart' show queueName, kPartyColors;
+import 'card_deck.dart' show DeckTitle;
+import 'card_shop.dart' show pagePad;
 import 'net_image.dart';
+import 'riot_ui.dart';
+import 'profile_parts.dart' show ProfileEmpty, ProfileRows, ProfileTabs, ProfileTile, ProgressLine, TileGrid;
 import 'player_profile.dart';
 import 'riot_mark.dart' show VwLobby, VwMark;
 import 'profile_tools.dart' show RankBadge, RankCache, RankPair, rankName, profileApi;
@@ -157,53 +161,34 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
         final parties = m.parties;
         final partyColor = <String, Color>{for (final (i, k) in parties.keys.indexed) k: kPartyColors[i % kPartyColors.length]};
         final when = m.start.toLocal();
-        final head = CutClip(
-          cut: 14,
-          child: SizedBox(
-            height: 150,
-            child: Stack(fit: StackFit.expand, children: [
-              if (map != null) webImage(map.splash.isNotEmpty ? map.splash : map.listImage, fit: BoxFit.cover),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColor(0x22000000), VColor(0xDD000000)]))),
-              Positioned(
-                left: 14,
-                right: 14,
-                bottom: 12,
-                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(map?.name ?? 'Match', style: VText.d(24, weight: FontWeight.w900)),
-                      Text('${_title(queueName(m.queue))} · ${(m.lengthMs / 60000).round()}min', style: VText.b(12, color: VColors.text)),
-                    ]),
-                  ),
-                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text.rich(TextSpan(children: [
-                      TextSpan(text: '$my - $other ', style: VText.d(22, weight: FontWeight.w900)),
-                      TextSpan(text: won == true ? 'Victory' : won == false ? 'Defeat' : 'Draw', style: VText.b(13, weight: FontWeight.w800, color: won == true ? VColors.green : won == false ? VColors.red : VColors.muted)),
-                    ])),
-                    Text('${when.day}/${when.month}/${when.year}, ${TimeOfDay.fromDateTime(when).format(context)}', style: VText.b(11, color: VColors.text)),
-                  ]),
-                ]),
-              ),
-            ]),
-          ),
+        final res = won == true ? ('Victory', VColors.green) : won == false ? ('Defeat', VColors.red) : ('Draw', VColors.muted);
+        final rounds = m.teamRounds.length > 1;
+        final head = MatchHero(
+          map: map?.name ?? 'Match',
+          image: map == null ? '' : (map.splash.isNotEmpty ? map.splash : map.listImage),
+          sub: '${niceQueue(m.queue)}, ${(m.lengthMs / 60000).round()} minutes\n${when.day}/${when.month}/${when.year}, ${TimeOfDay.fromDateTime(when).format(context)}',
+          result: won == null && !rounds ? '' : res.$1,
+          resultColor: res.$2,
+          score: rounds ? (my, other) : null,
         );
-        final tabs = CutTabs(
-          tabs: const [('teams', 'Teams'), ('scoreboard', 'Scoreboard'), ('rounds', 'Rounds'), ('progress', 'Progress')],
+        final at = rows.indexWhere((r) => r.p.puuid == me);
+        final tabs = ProfileTabs(
+          const [('scoreboard', 'Scoreboard', Icons.leaderboard_outlined), ('teams', 'Teams', Icons.groups_outlined), ('rounds', 'Rounds', Icons.timeline), ('progress', 'Progress', Icons.trending_up)],
           value: tab,
           onChanged: (v) => setState(() => tab = v),
         );
+        Widget team(String title, bool mine) {
+          final l = [for (final r in rows) if ((r.p.team == myTeam) == mine) r];
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TeamHead(title, color: mine ? VColors.green : VColors.red, tiers: [for (final r in l) r.p.tier], sub: rounds ? '${mine ? my : other} rounds won' : ''),
+            for (final r in l) _player(s, r, partyColor, mine),
+          ]);
+        }
+
         Widget body;
         switch (tab) {
           case 'teams':
-            body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Your Team', style: VText.d(20, weight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              for (final r in rows.where((r) => r.p.team == myTeam)) _player(s, r, partyColor, true),
-              const SizedBox(height: 12),
-              Text('Enemy Team', style: VText.d(20, weight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              for (final r in rows.where((r) => r.p.team != myTeam)) _player(s, r, partyColor, false),
-            ]);
+            body = TeamsSideBySide([team('YOUR TEAM', true), team('ENEMY TEAM', false)], from: 1100);
           case 'rounds':
             body = _rounds(s, m, myTeam);
           case 'progress':
@@ -215,135 +200,185 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
           appBar: AppBar(title: const Text('MATCH DETAILS'), actions: [
             IconButton(tooltip: 'Share this match', icon: const Icon(Icons.ios_share), onPressed: () => _share(context, s, m, map, mine, my, other, won)),
           ]),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [head, const SizedBox(height: 12), VwLobby([for (final p in m.players) if (p.puuid != me && p.name.isNotEmpty) p.puuid]), tabs, const SizedBox(height: 12), body]),
+          body: ListView(padding: pagePad(context, top: 8, bottom: 60), children: [head, const SizedBox(height: 12), if (at >= 0) ...[_mine(rows, at), const SizedBox(height: 12)], VwLobby([for (final p in m.players) if (p.puuid != me && p.name.isNotEmpty) p.puuid]), tabs, const SizedBox(height: 12), body]),
         );
       },
     );
   }
 
-  static String _title(String s) => s.isEmpty ? s : s[0] + s.substring(1).toLowerCase();
+  /// Your numbers in this match.
+  Widget _mine(List<BoardRow> rows, int at) {
+    final r = rows[at], p = r.p, kd = p.deaths == 0 ? p.kills.toDouble() : p.kills / p.deaths;
+    return TileGrid([
+      ProfileTile('Kills, deaths, assists', ProfileTile.number('${p.kills} / ${p.deaths} / ${p.assists}'), icon: Icons.gps_fixed, color: VColors.red),
+      ProfileTile('K/D', ProfileTile.number(kd.toStringAsFixed(2)), icon: Icons.balance, color: kd >= 1 ? VColors.green : VColors.amber),
+      ProfileTile('Combat score', ProfileTile.number('${p.acs.round()}'), icon: Icons.bolt, color: VColors.gold),
+      ProfileTile('Headshots', ProfileTile.number(r.hs == null ? '–' : '${(r.hs! * 100).round()}%'), icon: Icons.adjust, color: VColors.violet),
+      ProfileTile('Place', ProfileTile.number('${at + 1} of ${rows.length}'), icon: Icons.emoji_events_outlined, color: const VColor(0xFF4FB8E8)),
+    ], phone: 2, tablet: 5, wide: 5);
+  }
 
   Widget _player(AppScope s, BoardRow r, Map<String, Color> party, bool ally) {
     final p = r.p;
     final ag = DiscoverData.instance.agent(p.agent);
     final isOpen = open.contains(p.puuid);
-    final pc = party[p.party];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Container(
-        decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 8)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          InkWell(
-            onTap: () => setState(() => isOpen ? open.remove(p.puuid) : open.add(p.puuid)),
-            child: IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(width: 4, color: ally ? VColors.green : VColors.red),
-                const SizedBox(width: 8),
-                Center(child: SizedBox(width: 38, height: 38, child: ag == null ? const Icon(Icons.person) : webImage(ag.icon))),
-                const SizedBox(width: 6),
-                // Current and peak rank icons (their rank now; the match's own rank shows below).
-                Center(child: RankPair(puuid: p.puuid, fallbackTier: p.tier, size: 20, names: false)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Row(children: [
-                        Flexible(child: Text(p.name.isEmpty ? 'Player' : p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800))),
-                        if (pc != null) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.group, size: 14, color: pc)),
-                        if (p.puuid == me && s.data.riotProfiles.containsKey(me))
-                          Container(
-                            margin: const EdgeInsets.only(left: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 8)),
-                            child: Text('YOU', style: VText.m(8, color: VColors.white, spacing: 0.5)),
-                          ),
-                      ]),
-                      Text('${ag?.name ?? 'Agent'}${p.tier >= 3 ? ' · ${rankName(s, p.tier)} in this match' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11, color: VColors.muted)),
-                    ]),
-                  ),
-                ),
-                if (!s.data.riotProfiles.containsKey(p.puuid) && p.name.isNotEmpty) Center(child: VwMark(p.puuid, size: 28, pad: const EdgeInsets.only(right: 4))),
-                _num('${p.acs.round()}', 'ACS'),
-                _num('${p.kills}/${p.deaths}/${p.assists}', 'K/D/A', w: 64),
-                _num(r.hs == null ? '—' : '${(r.hs! * 100).round()}%', 'HS'),
-                Icon(isOpen ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
-                const SizedBox(width: 4),
-              ]),
-            ),
-          ),
-          if (isOpen) _PlayerMore(player: p, level: r.level),
-        ]),
-      ),
+    final pc = party[p.party], mine = p.puuid == me, narrow = MediaQuery.sizeOf(context).width < 600;
+    final n = widget.match.parties[p.party]?.length ?? 0;
+    return PlayerPlate(
+      dense: narrow,
+      agent: p.agent,
+      name: p.name.isEmpty ? 'Player' : p.name,
+      tag: narrow ? '' : p.tag,
+      me: mine,
+      side: ally ? VColors.green : VColors.red,
+      party: pc,
+      // Their rank in this match; the icons show their rank now.
+      sub: '${ag?.name ?? 'Agent'}${p.tier >= 3 ? ', ${rankName(s, p.tier)} then' : ''}',
+      tags: [
+        if (mine && s.data.riotProfiles.containsKey(me)) const PlayerTag('You', VColors.gold),
+        if (pc != null && n > 1) PlayerTag(_stack(n), pc, icon: Icons.group),
+      ],
+      onTap: () => setState(() => isOpen ? open.remove(p.puuid) : open.add(p.puuid)),
+      end: [
+        if (!s.data.riotProfiles.containsKey(p.puuid) && p.name.isNotEmpty) VwMark(p.puuid, size: 32, pad: const EdgeInsets.only(right: 5)),
+        RankPair(puuid: p.puuid, fallbackTier: p.tier, size: narrow ? 26 : 32, names: false, peak: !narrow),
+        const SizedBox(width: 4),
+        PlateNumber('${p.acs.round()}', 'ACS', width: narrow ? 42 : 58, color: VColors.gold),
+        PlateNumber('${p.kills}/${p.deaths}/${p.assists}', 'K/D/A', width: narrow ? 62 : 82),
+        if (!narrow) PlateNumber(r.hs == null ? '–' : '${(r.hs! * 100).round()}%', 'Headshots', width: 74),
+        Icon(isOpen ? Icons.expand_less : Icons.expand_more, color: VColors.muted, size: 21),
+      ],
+      below: isOpen ? _PlayerMore(player: p, level: r.level, hs: narrow ? r.hs : null) : null,
     );
   }
 
-  Widget _num(String v, String label, {double w = 44}) => SizedBox(
-        width: w,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          FittedBox(child: Text(v, style: VText.d(14, weight: FontWeight.w900))),
-          Text(label, style: VText.m(7)),
-        ]),
-      );
+  static String _stack(int n) => switch (n) { 2 => 'Duo', 3 => 'Trio', _ => 'Party of $n' };
 
   Widget _rounds(AppScope s, MatchDetail m, String myTeam) {
     final kills = killsOf(m);
     final names = {for (final p in m.players) p.puuid: p};
     final rounds = (m.raw['roundResults'] as List? ?? const []).whereType<Map>().toList();
+    if (rounds.isEmpty) return const ProfileEmpty(Icons.timeline, 'No rounds', 'This mode is played without rounds.');
+    IconData how(String r) => switch (r) { 'Bomb detonated' => Icons.local_fire_department, 'Bomb defused' => Icons.handyman_outlined, 'Round timer expired' => Icons.timer_outlined, _ => Icons.gps_fixed };
+    bool wonBy(Map r) => '${r['winningTeam']}' == myTeam;
+    final first = {for (final k in kills.reversed) k.round: k};
+    final opened = first.values.where((k) => names[k.killer]?.team == myTeam).length;
+    var streak = 0, best = 0;
+    for (final r in rounds) {
+      streak = wonBy(r) ? streak + 1 : 0;
+      if (streak > best) best = streak;
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TileGrid([
+        ProfileTile('First kills', ProfileTile.number('$opened of ${first.length}'), icon: Icons.flash_on, color: VColors.gold, sub: 'rounds your team opened'),
+        ProfileTile('Best run', ProfileTile.number('$best round${best == 1 ? '' : 's'}'), icon: Icons.local_fire_department, color: VColors.red, sub: 'won in a row'),
+      ], phone: 2, tablet: 2, wide: 2),
+      const SizedBox(height: 12),
+      // Every round at a glance: green ones are yours.
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 11, side: const BorderSide(color: VColors.line))),
+        child: Wrap(spacing: 5, runSpacing: 5, children: [
+          for (final r in rounds)
+            Builder(builder: (_) {
+              final n = (r['roundNum'] as num?)?.toInt() ?? 0, c = wonBy(r) ? VColors.green : VColors.red;
+              return Tooltip(
+                message: 'Round ${n + 1}: ${_result('${r['roundResult'] ?? ''}').toLowerCase()}',
+                child: InkWell(
+                  onTap: () => setState(() => openRounds.contains(n) ? openRounds.remove(n) : openRounds.add(n)),
+                  child: Container(
+                    width: 38,
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    decoration: ShapeDecoration(color: c.withValues(alpha: openRounds.contains(n) ? 0.5 : 0.18), shape: cutShape(cut: 5, side: BorderSide(color: c.withValues(alpha: 0.75)))),
+                    child: Column(children: [Icon(how('${r['roundResult'] ?? ''}'), size: 16, color: c), const SizedBox(height: 2), Text('${n + 1}', style: VText.d(14, weight: FontWeight.w900))]),
+                  ),
+                ),
+              );
+            }),
+        ]),
+      ),
+      const SizedBox(height: 14),
       for (final r in rounds)
         Builder(builder: (_) {
-          final n = (r['roundNum'] as num?)?.toInt() ?? 0;
-          final won = '${r['winningTeam']}' == myTeam;
+          final n = (r['roundNum'] as num?)?.toInt() ?? 0, won = wonBy(r), c = won ? VColors.green : VColors.red;
           final ks = kills.where((k) => k.round == n).toList();
           final isOpen = openRounds.contains(n);
+          final me2 = ks.where((k) => k.killer == me).length;
+          Widget who(String id) {
+            final p = names[id], ag = DiscoverData.instance.agent(p?.agent ?? ''), team = p?.team == myTeam ? VColors.green : VColors.red;
+            return Row(children: [
+              Container(width: 4, height: 30, color: team),
+              const SizedBox(width: 7),
+              SizedBox(width: 30, height: 30, child: ag == null ? null : webImage(ag.icon)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(p?.name.isNotEmpty == true ? p!.name : 'Player', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800, color: id == me ? VColors.gold : VColors.text))),
+            ]);
+          }
+
           return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Panel(
-              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                InkWell(
-                  onTap: () => setState(() => isOpen ? openRounds.remove(n) : openRounds.add(n)),
-                  child: Row(children: [
-                    Icon(Icons.circle, size: 10, color: won ? VColors.green : VColors.red),
-                    const SizedBox(width: 8),
-                    Text('Round ${n + 1}', style: VText.b(14, weight: FontWeight.w800)),
-                    const SizedBox(width: 6),
-                    Text(_result('${r['roundResult'] ?? ''}'), style: VText.b(11, color: VColors.muted)),
-                    const Spacer(),
-                    Text('${ks.length} kill${ks.length == 1 ? '' : 's'}', style: VText.b(12, color: VColors.muted)),
-                    Icon(isOpen ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
-                  ]),
-                ),
-                if (isOpen) ...[
-                  for (final k in ks)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Material(
+              color: Colors.transparent,
+              shape: cutShape(cut: 11, side: BorderSide(color: c.withValues(alpha: 0.45))),
+              clipBehavior: Clip.antiAlias,
+              child: Ink(
+                decoration: BoxDecoration(gradient: LinearGradient(colors: [Color.alphaBlend(c.withValues(alpha: 0.18), VColors.panel), VColors.panel], stops: const [0, 0.6])),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  InkWell(
+                    onTap: () => setState(() => isOpen ? openRounds.remove(n) : openRounds.add(n)),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
                       child: Row(children: [
-                        Container(width: 3, height: 22, color: names[k.killer]?.team == myTeam ? VColors.green : VColors.red),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(names[k.killer]?.name ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700))),
-                        SizedBox(
-                          width: 60,
-                          height: 20,
-                          child: weaponIcon(k.weapon).isEmpty ? Center(child: Text(weaponLabel(k.weapon, k.type), style: VText.m(8))) : webImage(weaponIcon(k.weapon), fit: BoxFit.contain),
+                        Icon(how('${r['roundResult'] ?? ''}'), size: 21, color: c),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Round ${n + 1}', style: VText.d(18, weight: FontWeight.w900)),
+                            Text('${won ? 'Won' : 'Lost'}: ${_result('${r['roundResult'] ?? ''}').toLowerCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, color: VColors.muted)),
+                          ]),
                         ),
-                        Container(width: 3, height: 22, margin: const EdgeInsets.only(left: 6), color: names[k.victim]?.team == myTeam ? VColors.green : VColors.red),
-                        const SizedBox(width: 6),
-                        Expanded(child: Text(names[k.victim]?.name ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700))),
+                        if (me2 > 0) PlayerTag('You: $me2', VColors.gold, icon: Icons.gps_fixed),
+                        const SizedBox(width: 10),
+                        Text('${ks.length} kill${ks.length == 1 ? '' : 's'}', style: VText.b(13.5, color: VColors.muted, weight: FontWeight.w700)),
+                        Icon(isOpen ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
                       ]),
                     ),
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: ks.isEmpty ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RoundViewer(match: m, round: n, kills: ks, me: me))),
-                    child: const Text('OPEN ROUND'),
                   ),
-                ],
-              ]),
+                  if (isOpen)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 13),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        for (final k in ks)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 7),
+                            child: Row(children: [
+                              SizedBox(width: 38, child: Text('${k.time ~/ 60000}:${(k.time ~/ 1000 % 60).toString().padLeft(2, '0')}', style: VText.b(12.5, color: VColors.muted))),
+                              Expanded(child: who(k.killer)),
+                              Tooltip(
+                                message: weaponLabel(k.weapon, k.type),
+                                child: Container(
+                                  width: 74,
+                                  height: 26,
+                                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                                  child: weaponIcon(k.weapon).isEmpty ? Center(child: Text(weaponLabel(k.weapon, k.type), style: VText.b(12, weight: FontWeight.w700))) : webImage(weaponIcon(k.weapon), fit: BoxFit.contain),
+                                ),
+                              ),
+                              Expanded(child: who(k.victim)),
+                            ]),
+                          ),
+                        const SizedBox(height: 3),
+                        OutlinedButton.icon(
+                          onPressed: ks.isEmpty ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RoundViewer(match: m, round: n, kills: ks, me: me))),
+                          icon: const Icon(Icons.map_outlined, size: 18),
+                          label: const Text('SEE IT ON THE MAP'),
+                        ),
+                      ]),
+                    ),
+                ]),
+              ),
             ),
           );
         }),
-      if (rounds.isEmpty) const Muted('This mode has no rounds.'),
     ]);
   }
 
@@ -357,7 +392,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
 
   Widget _progress(AppScope s, MatchDetail m) {
     final a = s.riot.active;
-    if (a == null || m.player(a.puuid) == null) return const Panel(child: Muted('Progress is only shown for your own matches.'));
+    if (a == null || m.player(a.puuid) == null) return const ProfileEmpty(Icons.trending_up, 'Only for your own matches', 'Riot shows XP and mastery to the player who earned them.');
     if (!progressAsked) {
       progressAsked = true;
       profileApi(s).matchProgress(a, m.id).then((v) {
@@ -377,37 +412,26 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
     final delta = (mastery['Delta'] as Map?) ?? const {};
     final mp = ((delta['EarningsBreakdown'] as Map?)?['TotalMPGranted'] as num?)?.toInt();
     final ag = DiscoverData.instance.agent('${mastery['PlayedCharacter'] ?? ''}');
-    if (p.isEmpty) return const Panel(child: Muted('Riot has no progress for this match.'));
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$xpTotal XP', style: VText.d(24, weight: FontWeight.w900)), Text('XP earned', style: VText.b(12, color: VColors.muted))])),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text('$kcTotal KC', style: VText.d(20, weight: FontWeight.w900, color: VColors.gold)), Text('Kingdom Credits', style: VText.b(12, color: VColors.muted))]),
-        ]),
-        const Divider(height: 22),
+    if (p.isEmpty) return const ProfileEmpty(Icons.trending_up, 'Nothing here', 'Riot has no progress for this match.');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TileGrid([
+        ProfileTile('XP earned', ProfileTile.number('$xpTotal'), icon: Icons.star_outline, color: VColors.green),
+        ProfileTile('Kingdom Credits', ProfileTile.number('$kcTotal'), icon: Icons.toll, color: VColors.gold),
+        if (mp != null) ProfileTile('${ag?.name ?? 'Agent'} mastery', ProfileTile.number('+$mp'), image: ag?.icon ?? '', icon: Icons.person_pin_outlined, color: VColors.violet, sub: 'mastery points'),
+        if (delta['LongLevelAfter'] != null) ProfileTile('Lifetime level', ProfileTile.number('${delta['LongLevelBefore'] ?? '?'} → ${delta['LongLevelAfter']}'), icon: Icons.trending_up, color: const VColor(0xFF4FB8E8), sub: delta['ShortLevelAfter'] == null ? '' : 'this act ${delta['ShortLevelBefore'] ?? '?'} → ${delta['ShortLevelAfter']}'),
+      ], phone: 2, tablet: 4, wide: 4),
+      const SizedBox(height: 14),
+      const DeckTitle('WHERE THE XP CAME FROM', icon: Icons.star_outline, color: VColors.green),
+      ProfileRows([
         for (final e in [('Match played', n(xp, 'GamePlayed')), ('Match won', n(xp, 'GameWon')), ('Rounds played', n(xp, 'RoundPlayed')), ('Rounds won', n(xp, 'RoundWon'))])
           if (e.$2 > 0)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(children: [Expanded(child: Text(e.$1, style: VText.b(13))), Text('+${e.$2}', style: VText.b(13, weight: FontWeight.w800))]),
-            ),
-        if (mp != null) ...[
-          const Divider(height: 22),
-          Row(children: [
-            if (ag != null) SizedBox(width: 30, height: 30, child: webImage(ag.icon)),
-            const SizedBox(width: 8),
-            Expanded(child: Text('${ag?.name ?? 'Agent'} mastery', style: VText.b(14, weight: FontWeight.w800))),
-            Text('+$mp MP', style: VText.b(14, weight: FontWeight.w800, color: VColors.violet)),
-          ]),
-          if (delta['ShortLevelAfter'] != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('Act level ${delta['ShortLevelBefore'] ?? '?'} → ${delta['ShortLevelAfter']} · Lifetime level ${delta['LongLevelBefore'] ?? '?'} → ${delta['LongLevelAfter']}',
-                  style: VText.b(12, color: VColors.muted)),
-            ),
-        ],
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [Expanded(child: Text(e.$1, style: VText.b(15, weight: FontWeight.w700))), Text('+${e.$2}', style: VText.d(18, weight: FontWeight.w900))]),
+              const SizedBox(height: 7),
+              ProgressLine(xpTotal == 0 ? 0 : e.$2 / xpTotal, color: VColors.green),
+            ]),
       ]),
-    );
+    ]);
   }
 
   Future<void> _share(BuildContext context, AppScope s, MatchDetail m, MapInfo? map, MatchPlayer? me, int my, int other, bool? won) async {
@@ -511,7 +535,10 @@ class MatchShareCard extends StatelessWidget {
 
 /// The expanded player row: rank now and peak, mastery, Open Profile.
 class _PlayerMore extends StatefulWidget {
-  const _PlayerMore({required this.player, required this.level});
+  const _PlayerMore({required this.player, required this.level, this.hs});
+
+  /// Shown here on phones, where the row has no room for it.
+  final double? hs;
   final MatchPlayer player;
   final int level;
   @override
@@ -551,35 +578,36 @@ class _PlayerMoreState extends State<_PlayerMore> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Current Rank', style: VText.b(11, color: VColors.muted)),
+              Text('Rank now', style: VText.b(13, color: VColors.muted)),
               const SizedBox(height: 4),
-              RankBadge(tier: rank?.tier ?? p.tier, rr: rank?.rr, size: 30),
+              RankBadge(tier: rank?.tier ?? p.tier, rr: rank?.rr, size: 34),
             ]),
           ),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Peak Rank', style: VText.b(11, color: VColors.muted)),
+              Text('Peak', style: VText.b(13, color: VColors.muted)),
               const SizedBox(height: 4),
               rank == null ? const SizedBox(height: 30, child: Align(alignment: Alignment.centerLeft, child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))) : RankBadge(tier: rank!.peakTier, size: 30),
             ]),
           ),
         ]),
-        const Divider(height: 20),
-        Text('AGENT MASTERY · ${(dd.agent(p.agent)?.name ?? 'AGENT').toUpperCase()}', style: VText.m(9)),
-        const SizedBox(height: 4),
-        Text(mastery == null ? 'Loading…' : here == null ? 'No Agent Mastery with ${dd.agent(p.agent)?.name ?? 'this agent'} yet' : 'Act level ${here.act} · Lifetime level ${here.lifetime} · ${here.points} MP',
-            style: VText.b(12, color: VColors.muted)),
+        const Divider(height: 24),
+        if (widget.hs != null) Padding(padding: const EdgeInsets.only(bottom: 9), child: Text('${(widget.hs! * 100).round()}% headshots', style: VText.b(14, weight: FontWeight.w700))),
+        Text('${dd.agent(p.agent)?.name ?? 'Agent'} mastery', style: VText.b(14, weight: FontWeight.w800)),
+        const SizedBox(height: 2),
+        Text(mastery == null ? 'Loading…' : here == null ? 'No Agent Mastery with ${dd.agent(p.agent)?.name ?? 'this agent'} yet' : 'Level ${here.lifetime}, this act ${here.act}, ${here.points} points',
+            style: VText.b(13.5, color: VColors.muted)),
         if ((mastery ?? const []).isNotEmpty) ...[
           const SizedBox(height: 10),
-          Text('TOP AGENT MASTERY', style: VText.m(9)),
+          Text('Their best agents', style: VText.b(14, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           Row(children: [
             for (final m in mastery!.take(3))
               Expanded(
                 child: Column(children: [
                   SizedBox(width: 44, height: 44, child: dd.agent(m.agent) == null ? const Icon(Icons.person) : ClipOval(child: webImage(dd.agent(m.agent)!.icon))),
-                  Text(dd.agent(m.agent)?.name ?? 'Agent', style: VText.b(12, weight: FontWeight.w700)),
-                  Text('Mastery ${m.lifetime}', style: VText.b(11, color: VColors.muted)),
+                  Text(dd.agent(m.agent)?.name ?? 'Agent', style: VText.b(13.5, weight: FontWeight.w700)),
+                  Text('Level ${m.lifetime}', style: VText.b(12.5, color: VColors.muted)),
                 ]),
               ),
           ]),
