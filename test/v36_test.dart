@@ -20,7 +20,6 @@ void main() {
     expect(nameProblem('Alex'), isNull);
     expect(nameProblem('Adminton fan'), isNotNull);
     expect(nameProblem('V A L O W I S H'), isNotNull);
-    expect(nameProblem('valowish official', admin: true), isNull);
     expect(nameProblem('x' * 25), isNotNull);
     expect(cleanName(' Al\u200bex\u202e '), 'Alex');
   });

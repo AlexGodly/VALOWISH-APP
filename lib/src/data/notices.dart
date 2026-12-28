@@ -216,6 +216,9 @@ class Notices extends ChangeNotifier {
       _drop();
       notifyListeners();
     }
+    VwFriends.instance
+      ..removeListener(_noteSent)
+      ..addListener(_noteSent);
     if (!_want) {
       _drop();
       return;
@@ -303,6 +306,17 @@ class Notices extends ChangeNotifier {
       // Offline: it all waits on the server.
     }
     _tellAll();
+  }
+
+  /// Remembers who you asked the moment you ask, so their yes is never missed.
+  void _noteSent() {
+    final d = _data;
+    if (d == null || !ready) return;
+    final was = [for (final x in asList(d.root['friendSent'])) '$x'];
+    final add = [for (final x in VwFriends.instance.sent) if (!was.contains('${x['username']}')) '${x['username']}'];
+    if (add.isEmpty) return;
+    d.root['friendSent'] = [...was, ...add];
+    d.save();
   }
 
   /// Friend requests: who asked you since you last looked, and who said yes.

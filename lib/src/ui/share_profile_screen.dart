@@ -1,5 +1,7 @@
 // VALOWISH 36.0: editing your one profile: your name, picture and background,
 // what people see of it (for every Riot account or for one), and its one link.
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,7 +12,6 @@ import '../data/json_util.dart';
 import '../data/people.dart';
 import '../data/share_profile.dart';
 import '../engine/engine.dart' show fmt;
-import 'admin_screen.dart' show AdminState;
 import 'card_deck.dart' show DeckTitle;
 import 'collectors.dart' show CollectorBackgroundAdjust, CollectorBackgroundPicker, collectorPic, parseBg;
 import 'person.dart' show bgOf;
@@ -84,11 +85,12 @@ Future<void> shareProfileLink(BuildContext context, String link, {String name = 
 /// Saves your name everywhere: your profile and your VALOWISH account.
 Future<String?> saveMyName(AppData d, CloudSync cloud, String v) async {
   final n = cleanName(v);
-  final p = nameProblem(n, admin: AdminState.instance.shown);
+  final p = nameProblem(n);
   if (p != null) return p;
   d.setName(n);
   People.instance.me(cloud.username, n);
-  if (cloud.user != null) await cloud.changeDisplayName(n);
+  // Older versions read it from the account; your profile doesn't wait for it.
+  if (cloud.user != null) unawaited(cloud.changeDisplayName(n).then((_) {}, onError: (_) {}));
   return null;
 }
 
@@ -407,7 +409,7 @@ Future<void> askProfileQuestions(BuildContext context) async {
   _asking = true;
   try {
     final s = AppScope.of(context);
-    final synced = s.cloud.user == null || s.cloud.status == 'synced';
+    final synced = s.cloud.user == null || !shareAll(s.data) || s.cloud.status == 'synced';
     if (s.cloud.user != null && !shareAll(s.data)) await _publicNotice(context, s);
     if (context.mounted && s.data.oldListsWaiting && !oldListsLater && synced) await _oldLists(context, s);
   } finally {

@@ -11,11 +11,11 @@ import 'json_util.dart';
 const kNameLength = 24;
 
 /// Why a name can't be used, or null when it can.
-String? nameProblem(String v, {bool admin = false}) {
+String? nameProblem(String v) {
   final n = cleanName(v);
   if (n.length > kNameLength) return 'Up to $kNameLength characters.';
   final plain = n.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
-  if (!admin && RegExp(r'(valowish|^admin|admin$|administrator|moderator|riotgames)').hasMatch(plain)) return 'That name is reserved. Pick another one.';
+  if (RegExp(r'(valowish|^admin|admin$|administrator|moderator|riotgames)').hasMatch(plain)) return 'That name is reserved. Pick another one.';
   return null;
 }
 
