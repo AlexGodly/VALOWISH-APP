@@ -2,6 +2,7 @@
 // and Cards: colored tiles, item cards, tabs with icons, rank plates and matches.
 import 'package:flutter/material.dart';
 
+import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/perf.dart' show liteEffects;
 import '../engine/engine.dart' show fmt;
@@ -131,6 +132,35 @@ class ProfileTabs extends StatelessWidget {
       );
 }
 
+/// A cosmetic's picture in its own shape: a title as its words, a player card
+/// whole on its own banner, anything else as it is.
+class ItemArt extends StatelessWidget {
+  const ItemArt(this.it, {super.key, this.tall = false});
+  final Item it;
+  final bool tall;
+  @override
+  Widget build(BuildContext context) {
+    if (it.kind == 'playertitles' || it.kind == 'titles') {
+      return Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(it.known ? it.name.toUpperCase() : 'TITLE', maxLines: 1, style: VText.d(19, weight: FontWeight.w900, color: VColors.gold))),
+      );
+    }
+    if (it.icon.isEmpty) return Center(child: Icon(Icons.image_outlined, color: itemColor(it).withValues(alpha: 0.5)));
+    if (tall) return Center(child: webImage(it.icon, fit: BoxFit.cover));
+    if (it.kind == 'playercards') {
+      return ClipRect(
+        child: Stack(fit: StackFit.expand, children: [
+          if (it.hero.isNotEmpty) ...[webImage(it.hero, fit: BoxFit.cover), const ColoredBox(color: Color(0x99080C11))],
+          Center(child: webImage(it.icon, fit: BoxFit.contain)),
+        ]),
+      );
+    }
+    return Center(child: webImage(it.icon, fit: BoxFit.contain));
+  }
+}
+
 /// Any cosmetic as a card in its edition color.
 class ItemCard extends StatelessWidget {
   const ItemCard(this.id, {super.key, this.line, this.was, this.off, this.number, this.note = '', this.tall = false});
@@ -159,7 +189,7 @@ class ItemCard extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(tall ? 7 : 11, tall ? 7 : 11, tall ? 7 : 11, 9),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Center(child: it.icon.isEmpty ? Icon(Icons.image_outlined, color: c.withValues(alpha: 0.5)) : webImage(it.icon, fit: tall ? BoxFit.cover : BoxFit.contain))),
+                Expanded(child: ItemArt(it, tall: tall)),
                 const SizedBox(height: 6),
                 Text(it.known ? it.name : 'Loading…', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
                 if (under.isNotEmpty || was != null)
@@ -405,6 +435,7 @@ class AccountPlate extends StatelessWidget {
     final card = s.catalog.item('playercards:${'${g['card'] ?? ''}'.toLowerCase()}');
     final rid = name.isNotEmpty ? name : '${a['riotId'] ?? 'Riot account'}', i = rid.lastIndexOf('#');
     final level = g['level'] is num && (g['level'] as num) > 0 ? g['level'] : null;
+    final at = DateTime.tryParse('${a['at'] ?? ''}');
     final pic = height * 0.6;
     Widget rank(String label, String icon, String name) => SizedBox(
           width: 74,
@@ -441,6 +472,7 @@ class AccountPlate extends StatelessWidget {
                     FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(i < 0 ? rid : rid.substring(0, i), maxLines: 1, style: VText.d(21, weight: FontWeight.w900, color: Colors.white))),
                     Text([if (i >= 0) rid.substring(i), if (a['region'] != null) '${a['region']}'.toUpperCase()].join('  '), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: Colors.white70)),
                     if (level != null) Text('Level $level', maxLines: 1, style: VText.b(12, color: Colors.white70)),
+                    if (at != null && height >= 100) Text('Updated ${agoText(at)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(11.5, color: Colors.white54)),
                   ]),
                 ),
                 if (r.isNotEmpty) ...[

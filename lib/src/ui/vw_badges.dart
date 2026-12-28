@@ -98,22 +98,47 @@ String _since(Object? iso) {
 
 /// Badges and join date from a shared profile or user card ({badges, joined}).
 class VwBadgeRow extends StatelessWidget {
-  const VwBadgeRow({super.key, required this.data, this.compact = false, this.onDark = false, this.all = false});
+  const VwBadgeRow({super.key, required this.data, this.compact = false, this.onDark = false, this.all = false, this.onTap});
   final Map data;
   final bool compact, onDark;
 
   /// 18.0: only the badge the user chose to show (it comes first), unless
   /// [all] (the Badges tab).
   final bool all;
+
+  /// 38.0: a tap on the badge (or on "+2"): all of them.
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final every = [for (final b in asList(data['badges'])) '$b'];
     final badges = all ? every : every.take(1).toList();
     final since = _since(data['joined']);
     if (badges.isEmpty && since.isEmpty) return const SizedBox.shrink();
+    final more = !all && every.length > 1 ? Text('+${every.length - 1}', style: VText.b(compact ? 11 : 12, color: onDark ? Colors.white70 : VColors.muted, weight: FontWeight.w800)) : null;
     return Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      for (final b in badges) badgeChip(b, compact: compact),
-      if (!all && every.length > 1) Text('+${every.length - 1}', style: VText.b(compact ? 10 : 11, color: onDark ? Colors.white70 : VColors.muted, weight: FontWeight.w800)),
+      if (onTap != null && badges.isNotEmpty)
+        Semantics(
+          button: true,
+          label: 'All badges',
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (final b in badges) badgeChip(b, compact: compact),
+                  if (more != null) ...[const SizedBox(width: 6), more],
+                ]),
+              ),
+            ),
+          ),
+        )
+      else ...[
+        for (final b in badges) badgeChip(b, compact: compact),
+        if (more != null) more,
+      ],
       if (since.isNotEmpty)
         Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.event_available_outlined, size: compact ? 12 : 14, color: onDark ? Colors.white70 : VColors.muted),

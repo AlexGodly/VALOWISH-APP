@@ -24,6 +24,7 @@ import 'match_details.dart';
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'profile_tools.dart' show RankBadge, rankName;
+import 'riot_screens.dart' show WebPageGone;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -1565,7 +1566,7 @@ class _TrackerPage extends StatefulWidget {
 
 class _TrackerPageState extends State<_TrackerPage> {
   WebViewEnvironment? _env;
-  bool _ready = false, _reading = false, _done = false;
+  bool _ready = false, _reading = false, _done = false, _gone = false;
   String _note = 'Opening tracker.gg…';
 
   @override
@@ -1623,12 +1624,17 @@ class _TrackerPageState extends State<_TrackerPage> {
         body: Column(children: [
           Container(width: double.infinity, color: VColors.panel2, padding: const EdgeInsets.all(12), child: Text(_note, style: VText.b(12))),
           Expanded(
-            child: !_ready
+            child: _gone
+                ? WebPageGone(onRetry: () => setState(() => _gone = false))
+                : !_ready
                 ? const Center(child: CircularProgressIndicator())
                 : InAppWebView(
                     webViewEnvironment: _env,
                     initialUrlRequest: URLRequest(url: WebUri(TrackerGg.profileUrl(widget.riotId))),
-                    initialSettings: InAppWebViewSettings(javaScriptEnabled: true, useHybridComposition: true, transparentBackground: false),
+                    initialSettings: InAppWebViewSettings(javaScriptEnabled: true, useHybridComposition: true, transparentBackground: false, useOnRenderProcessGone: true),
+                    onRenderProcessGone: (c, _) {
+                      if (mounted) setState(() => _gone = true);
+                    },
                     onLoadStop: (c, u) => _read(c),
                     onUpdateVisitedHistory: (c, u, _) => Future.delayed(const Duration(seconds: 2), () => _read(c)),
                   ),

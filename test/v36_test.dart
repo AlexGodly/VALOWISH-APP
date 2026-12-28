@@ -102,7 +102,7 @@ void main() {
     expect(shareSection(d, 'purchases'), isTrue);
     expect(shareSection(d, 'matches'), isFalse);
     expect(shareOf(d)['byName'], isNot(true));
-    showAllSections(d);
+    showEverything(d);
     expect(shareSection(d, 'matches'), isTrue);
 
     final off = withRiot()..root['share'] = {'on': false, 'id': 'abc'};

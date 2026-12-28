@@ -9,15 +9,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/bundle_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
+import '../data/pass_book.dart' show PassBook;
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart' show bundleContents, openBundle;
+import 'badge_sheet.dart' show showBadges;
 import 'card_deck.dart' show DeckPill, DeckTitle;
-import 'cosmetics.dart' show itemColor;
+import 'cosmetics.dart' show itemColor, kKindNames;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'profile_page.dart' show openProfile;
 import 'profile_parts.dart';
+import 'profile_screen.dart' show kMonthShort, kPurchaseStores, loadPasses, passArtOf, purchaseName, purchaseStoreOf;
 import 'skin_lines.dart' show SkinLineCard, SkinLines;
 import 'skin_page.dart' show openSkin;
 import 'vw_badges.dart';
@@ -154,7 +157,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           ),
           const SizedBox(height: 14),
         ],
-        if (!widget.inProfile && (asList(d['badges']).isNotEmpty || d['joined'] != null)) Padding(padding: const EdgeInsets.only(bottom: 10), child: VwBadgeRow(data: d)),
+        if (!widget.inProfile && (asList(d['badges']).isNotEmpty || d['joined'] != null)) Padding(padding: const EdgeInsets.only(bottom: 10), child: VwBadgeRow(data: d, onTap: () => showBadges(context, name: '${d['name'] ?? d['username'] ?? 'VALOWISH'}', badges: [for (final b in asList(d['badges'])) '$b']))),
         if (!(widget.inProfile && acc.isEmpty)) ..._hero(s, a, owned),
         ProfileTabs(tabs, value: tab, onChanged: (v) => setState(() => _tab(v))),
         const SizedBox(height: 16),
@@ -519,7 +522,12 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         }
       case 'purchases':
         var ps = asList(a['purchases']).map(asMap).toList();
-        String nameOf(Map p) => '${p['name'] ?? s.catalog.item('${p['itemId']}').name}';
+        // Their real names and pictures need their kinds loaded.
+        for (final k in {for (final p in ps) s.catalog.item('${p['itemId']}').kind}) {
+          if (k.isNotEmpty && k != 'battlepass') s.catalog.ensure(k);
+        }
+        if (!PassBook.instance.loaded && ps.any((p) => '${p['itemId']}'.startsWith('battlepass:'))) loadPasses(s);
+        String nameOf(Map p) => purchaseName(s, p);
         num sum(String cur) => ps.where((p) => (p['currency'] == 'kc') == (cur == 'kc')).fold<num>(0, (t, p) => t + ((p['price'] as num?) ?? 0));
         out.addAll([
           TileGrid([
@@ -553,31 +561,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         } else {
           out.add(ProfileRows([
             for (final p in ps.take(_lines * 2))
-              Builder(builder: (context) {
-                final it = s.catalog.item('${p['itemId']}');
-                final src = '${p['source'] ?? p['from'] ?? ''}';
-                return InkWell(
-                  onTap: it.known ? () => openSkin(context, it.id) : null,
-                  child: Row(children: [
-                    Container(
-                      width: 92,
-                      height: 54,
-                      padding: const EdgeInsets.all(5),
-                      decoration: ShapeDecoration(gradient: LinearGradient(colors: [itemColor(it).withValues(alpha: 0.32), VColors.panel2]), shape: cutShape(cut: 7, side: BorderSide(color: itemColor(it).withValues(alpha: 0.5)))),
-                      child: it.icon.isEmpty ? const Icon(Icons.shopping_bag_outlined, color: VColors.muted) : webImage(it.icon, fit: BoxFit.contain),
-                    ),
-                    const SizedBox(width: 13),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(nameOf(p), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
-                        Text(['${p['date']}'.split('T').first, if (src.isNotEmpty) src[0].toUpperCase() + src.substring(1)].join(', '), style: VText.b(12.5, color: VColors.muted)),
-                      ]),
-                    ),
-                    const SizedBox(width: 8),
-                    Text('${fmt((p['price'] as num?) ?? 0)} ${p['currency'] == 'kc' ? 'KC' : 'VP'}', style: VText.d(18, weight: FontWeight.w900, color: VColors.gold)),
-                  ]),
-                );
-              }),
+              _purchase(s, p),
           ]));
           if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${ps.length - _lines * 2}'))));
         }
@@ -727,6 +711,59 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         out.add(_block(k.$2, l.length == all.length ? '${fmt(all.length)} owned' : '${fmt(l.length)} of ${fmt(all.length)}', KeyedSubtree(key: ValueKey('$q $sort $editions $weapons'), child: _grid(s, l, tall: k.$1 == 'cards', sub: k.$1 == 'skins' ? _price : null)), icon: k.$4));
     }
     return out;
+  }
+
+  /// One purchase: what it is, where it came from and what it cost.
+  Widget _purchase(AppScope s, Map p) {
+    final id = '${p['itemId']}', it = s.catalog.item(id), bp = id.startsWith('battlepass:');
+    final st = kPurchaseStores.firstWhere((k) => k.$1 == purchaseStoreOf(p, it), orElse: () => kPurchaseStores.last);
+    final c = bp ? const VColor(0xFF6FD27C) : itemColor(it);
+    final kind = bp ? ('${p['name'] ?? ''}'.toLowerCase().contains('event') ? 'Event Pass' : 'Battle Pass') : it.kind == 'skins' && it.weapon.isNotEmpty ? it.weapon : kKindNames[it.kind] ?? '';
+    final price = p['price'] as num?;
+    final at = DateTime.tryParse('${p['date'] ?? ''}')?.toLocal();
+    final store = st.$1 == 'other' ? '' : st.$2[0] + st.$2.substring(1).toLowerCase();
+    return InkWell(
+      onTap: !bp && it.known ? () => openSkin(context, it.id) : null,
+      child: Row(children: [
+        Container(
+          width: 108,
+          height: it.kind == 'playercards' ? 96 : 62,
+          padding: EdgeInsets.all(it.kind == 'playercards' ? 2 : 5),
+          decoration: ShapeDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.34), VColors.panel2]), shape: cutShape(cut: 7, side: BorderSide(color: c.withValues(alpha: 0.55)))),
+          clipBehavior: Clip.antiAlias,
+          child: bp
+              ? ListenableBuilder(
+                  listenable: PassBook.instance,
+                  builder: (context, _) {
+                    final art = passArtOf(s, id);
+                    return Stack(children: [
+                      Positioned.fill(child: art.isEmpty ? Center(child: Icon(Icons.military_tech, size: 34, color: c)) : webImage(art, fit: BoxFit.contain)),
+                      if (art.isNotEmpty) Positioned(right: 0, bottom: 0, child: Icon(Icons.military_tech, size: 17, color: c)),
+                    ]);
+                  },
+                )
+              : ItemArt(it),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(purchaseName(s, p), maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(15, weight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text.rich(
+              TextSpan(children: [
+                if (kind.isNotEmpty) TextSpan(text: '$kind  ', style: VText.b(12.5, weight: FontWeight.w700, color: c)),
+                if (store.isNotEmpty && store.toLowerCase() != kind.toLowerCase()) TextSpan(text: store, style: VText.b(12.5, weight: FontWeight.w700, color: st.$4)),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (at != null) Text('${at.day} ${kMonthShort[at.month - 1]} ${at.year}', style: VText.b(12.5, color: VColors.muted)),
+          ]),
+        ),
+        // Without a saved price there is nothing to say (passes, gifts, titles).
+        if (price != null && price > 0) ...[const SizedBox(width: 8), Text('${fmt(price)} ${p['currency'] == 'kc' ? 'KC' : 'VP'}', style: VText.d(18, weight: FontWeight.w900, color: VColors.gold))],
+      ]),
+    );
   }
 
   String _left(Map st) {

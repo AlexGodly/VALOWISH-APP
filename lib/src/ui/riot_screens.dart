@@ -8,6 +8,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../data/app_data.dart' show deviceKind;
 import '../data/prices.dart';
 import '../riot/riot_client.dart';
+import '../platform/crash_log.dart';
 import '../platform/store_check.dart';
 import '../riot/riot_web_auth.dart';
 import '../data/account_cards.dart';
@@ -49,7 +50,7 @@ Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
   final s = AppScope.of(context);
   final root = appNavigatorKey.currentContext ?? context;
   if (inAppRiotLogin && await riotWebViewAvailable()) {
-    final url = await Navigator.of(root).push<String>(MaterialPageRoute(builder: (_) => RiotLoginPage(clearCookies: newAccount)));
+    final url = await Navigator.of(root).push<String>(MaterialPageRoute(settings: const RouteSettings(name: 'Riot sign-in page'), builder: (_) => RiotLoginPage(clearCookies: newAccount)));
     if (url == null || url.isEmpty) return;
     if (url != _kSignedIn) {
       showAppToast('Signing in…');
@@ -198,6 +199,27 @@ class _PasteSignInState extends State<_PasteSignIn> {
       );
 }
 
+/// Instead of a page whose process Android ended (mostly for memory).
+class WebPageGone extends StatelessWidget {
+  const WebPageGone({super.key, required this.onRetry});
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.refresh, size: 34, color: VColors.muted),
+            const SizedBox(height: 10),
+            Text('This page stopped', style: VText.d(22, weight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            const Text('Your phone ended it, most likely to free memory. Open it again, and close other apps if it keeps happening.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: VColors.muted)),
+            const SizedBox(height: 14),
+            FilledButton(onPressed: onRetry, child: const Text('OPEN IT AGAIN')),
+          ]),
+        ),
+      );
+}
+
 /// Riot's own login page inside the app. VALOWISH never sees your password:
 /// it only reads the address Riot sends you to afterwards.
 class RiotLoginPage extends StatefulWidget {
@@ -208,7 +230,7 @@ class RiotLoginPage extends StatefulWidget {
 }
 
 class _RiotLoginPageState extends State<RiotLoginPage> {
-  bool _done = false, _loading = true, _ready = false;
+  bool _done = false, _loading = true, _ready = false, _gone = false;
   WebViewEnvironment? _env;
 
   @override
@@ -232,7 +254,10 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
           transparentBackground: false,
           // Android: hybrid composition draws the page reliably (others show black on some phones).
           useHybridComposition: true,
+          useOnRenderProcessGone: true,
         ),
+        // 38.0: Android closed all of VALOWISH when this page ran out of memory.
+        onRenderProcessGone: (c, _) => _died(),
         shouldOverrideUrlLoading: (c, action) async =>
             _check(action.request.url?.toString() ?? '') ? NavigationActionPolicy.CANCEL : NavigationActionPolicy.ALLOW,
         onLoadStart: (c, u) => _check(u?.toString() ?? ''),
@@ -242,6 +267,11 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
           if (mounted) setState(() => _loading = false);
         },
       );
+
+  void _died() {
+    CrashLog.instance.breadcrumb('the Riot page stopped');
+    if (mounted) setState(() => _gone = true);
+  }
 
   bool _check(String url) {
     if (_done || !isRiotRedirect(url)) return false;
@@ -255,7 +285,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('RIOT LOGIN'),
-        bottom: _loading ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2)) : null,
+        bottom: _loading && !_gone ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2)) : null,
       ),
       body: Column(children: [
         Container(
@@ -266,7 +296,10 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
               'Tick STAY SIGNED IN on it and VALOWISH keeps you signed in from now on.',
               style: TextStyle(fontSize: 12, color: VColors.muted)),
         ),
-        Expanded(child: _ready ? _view() : const Center(child: CircularProgressIndicator())),
+        Expanded(child: _gone ? WebPageGone(onRetry: () => setState(() {
+                  _gone = false;
+                  _loading = true;
+                })) : _ready ? _view() : const Center(child: CircularProgressIndicator())),
         SafeArea(
           top: false,
           child: TextButton(

@@ -187,8 +187,21 @@ class AppData extends ChangeNotifier {
   /// What your lists without a Riot account hold: kind and how many.
   Map<String, int> get ownLists => {for (final k in kOwnLists.keys) if (root[k] is List && (root[k] as List).isNotEmpty) k: (root[k] as List).length};
 
-  /// Lists that no account uses: you linked a Riot account after making them.
+  /// Lists that no account uses.
   bool get oldListsWaiting => riotProfiles.isNotEmpty && ownLists.isNotEmpty;
+
+  /// 38.0: only asked about when you make lists first and link your first Riot
+  /// account later. Everyone who already had both finds them in Settings.
+  bool get askOldLists => oldListsWaiting && root['listsFirst'] == true;
+
+  /// Remembers that you started without a Riot account ([listsFirst] true), and
+  /// that you were asked (false).
+  void noteOwnLists() {
+    if (riotProfiles.isEmpty && ownLists.isNotEmpty && root['listsFirst'] == null) {
+      root['listsFirst'] = true;
+      save();
+    }
+  }
 
   void _blankOwn() {
     final b = blankData();
@@ -206,6 +219,7 @@ class AppData extends ChangeNotifier {
   void deleteOwnLists() {
     _blankOwn();
     root['listsGone'] = DateTime.now().toUtc().toIso8601String();
+    root.remove('listsFirst');
     save();
   }
 

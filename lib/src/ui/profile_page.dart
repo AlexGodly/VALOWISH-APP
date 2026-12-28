@@ -18,6 +18,7 @@ import '../data/share_profile.dart';
 import '../data/tcg_book.dart';
 import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
+import 'badge_sheet.dart';
 import 'card_deck.dart' show DeckTitle;
 import 'card_market.dart' show marketReady, openGift, openTradeOffer;
 import 'card_shop.dart' show CoinAmount, CollectCard, ensureCardData, openCardViewer, pagePad;
@@ -30,7 +31,9 @@ import 'profile_parts.dart';
 import 'profile_picture.dart';
 import 'profiles.dart' show valowishName;
 import 'riot_screens.dart' show riotSignIn;
-import 'share_profile_screen.dart';
+import 'edit_profile.dart' show RefreshAccounts, showEditProfile;
+import 'friends_list.dart' show blockPerson;
+import 'share_profile_screen.dart' show shareProfileLink;
 import 'shared_profile_view.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
@@ -57,7 +60,7 @@ Future<Map?> loadProfile(String link, {bool own = false}) async {
   return r;
 }
 
-const _tabs = [('overview', 'Overview', Icons.dashboard_outlined), ('valorant', 'VALORANT', Icons.gps_fixed), ('cards', 'Cards', Icons.style_outlined)];
+const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined};
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.link, this.tab = '', this.focus = '', this.embedded = false, this.preview = false});
@@ -74,8 +77,11 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   Map? data;
-  bool loaded = false, failed = false;
+  bool loaded = false, failed = false, _opened = false;
   late String tab = widget.tab.isEmpty ? 'overview' : widget.tab;
+
+  /// 38.0: the tabs and sections they chose, in their order.
+  ProfileLayout layout = ProfileLayout(const {});
 
   bool _isMe(AppScope s) => !widget.preview && s.cloud.user != null && s.cloud.username.isNotEmpty && s.cloud.username.toLowerCase() == widget.link.toLowerCase();
 
@@ -108,7 +114,14 @@ class _ProfilePageState extends State<ProfilePage> {
     data = r;
     loaded = true;
     failed = false;
-    if (tab == 'overview' && widget.tab.isEmpty && (r?['focus'] != null || r?['riotOnly'] == true)) tab = 'valorant';
+    final first = !_opened;
+    _opened = true;
+    layout = ProfileLayout(asMap(r?['layout'] ?? asMap(r?['share'])['layout']));
+    if (r?['focus'] != null || r?['riotOnly'] == true) {
+      if (first && widget.tab.isEmpty) tab = 'valorant';
+    } else if (first && widget.tab.isEmpty || !layout.shownTabs.contains(tab)) {
+      tab = layout.home;
+    }
   }
 
   @override
@@ -177,18 +190,39 @@ class _ProfilePageState extends State<ProfilePage> {
         );
       }
       if (d['private'] == true) return ListView(padding: pagePad(context, top: 12, bottom: widget.embedded ? 180 : 80), children: [_hero(s, d), const SizedBox(height: 14), _actions(s, d), const _Message(icon: Icons.lock_outline, title: 'This profile is private', text: 'Only its owner can see what\'s on it.')]);
+      if (d['blocked'] == true) {
+        final u = '${d['username'] ?? ''}';
+        return ListView(padding: pagePad(context, top: 12, bottom: widget.embedded ? 180 : 80), children: [
+          _hero(s, d),
+          _Message(
+            icon: Icons.block,
+            title: 'You blocked ${_name(s, d)}',
+            text: 'They can\'t open your profile or send you anything. They weren\'t told.',
+            action: 'UNBLOCK',
+            onTap: () async {
+              try {
+                await VwFriends.instance.block(u, false);
+                await _load();
+              } catch (_) {
+                if (mounted) toast(this.context, 'That didn\'t go through. Check your connection and try again.');
+              }
+            },
+          ),
+        ]);
+      }
       ensureCardData(s);
       return ListenableBuilder(
         listenable: Listenable.merge([s.catalog, TcgBook.instance, VwFriends.instance]),
         builder: (context, _) {
           final cards = d['cards'] is Map && minigamesOn() ? asMap(d['cards']) : null;
-          final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_hero(s, d), const SizedBox(height: 12), _actions(s, d), const SizedBox(height: 12), _bar(), const SizedBox(height: 14)]);
+          final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_hero(s, d), const SizedBox(height: 12), _actions(s, d), ..._hidden(s), const SizedBox(height: 12), if (layout.shownTabs.length > 1 || d['riotOnly'] == true) ...[_bar(), const SizedBox(height: 14)]]);
           if (tab == 'cards' && cards != null) {
             return CollectorProfile(username: '${d['username'] ?? ''}', name: _name(s, d), data: cards, header: head, isMe: _isMe(s), onReload: _load);
           }
           return ListView(controller: _scroll, padding: pagePad(context, top: 12, bottom: widget.embedded ? 180 : 80), children: [
             head,
             ...switch (tab) {
+              '' => [_Message(icon: Icons.person_outline, title: _isMe(s) ? 'Only your name and picture show' : 'Nothing else to see', text: _isMe(s) ? 'You hid every tab. Bring them back in Edit profile.' : 'They keep the rest of their profile to themselves.')],
               'valorant' => _valorant(s, d),
               'cards' => [_Message(icon: Icons.style_outlined, title: minigamesOn() ? 'No cards to show' : 'Minigames are off', text: minigamesOn() ? (_isMe(s) ? 'Open a pack in Minigames and your cards show here.' : 'They keep their cards hidden, or haven\'t started collecting.') : 'Turn Minigames on in Settings to see card collections.')],
               _ => _overview(s, d, cards),
@@ -217,6 +251,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final cards = asMap(d['cards']);
     final u = '${d['username'] ?? ''}', name = _name(s, d);
     final lvl = cards['xp'] is num ? MiniStats.levelFor((cards['xp'] as num).toInt()) : 0;
+    // Yours follow what you just chose, before the server has it.
+    final all = me ? MyBadges.instance.of(s.cloud.username) : null;
+    final badges = all != null ? shownBadges(s.data, all) : [for (final b in asList(d['badges'])) '$b'];
     final bg = me ? myBackground(s) : '${d['bg'] ?? ''}';
     return Container(
       height: narrow ? 236 : 300,
@@ -244,7 +281,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Material(
                     color: VColors.red,
                     shape: const CircleBorder(),
-                    child: InkWell(customBorder: const CircleBorder(), onTap: () => showEditProfile(context), child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.edit, size: 15, color: Colors.white))),
+                    child: InkWell(customBorder: const CircleBorder(), onTap: () => _edit(s), child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.edit, size: 15, color: Colors.white))),
                   ),
                 ),
             ]),
@@ -266,7 +303,23 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ]),
                 if (u.isNotEmpty && u != name) Text('@$u', style: VText.b(13, weight: FontWeight.w600, color: Colors.white70)),
-                if (asList(d['badges']).isNotEmpty || d['joined'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: VwBadgeRow(data: d, compact: true, onDark: true)),
+                if (badges.isNotEmpty || d['joined'] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: VwBadgeRow(
+                      data: {'badges': badges, 'joined': d['joined']},
+                      compact: true,
+                      onDark: true,
+                      onTap: () => showBadges(
+                        context,
+                        name: name,
+                        badges: badges,
+                        picture: collectorPic(s, me ? myPicture(s) : '${d['pfp'] ?? ''}', size: 54, border: VColors.red),
+                        hidden: all == null ? 0 : all.length - badges.length,
+                        onEdit: me && !widget.preview ? () => _edit(s) : null,
+                      ),
+                    ),
+                  ),
               ]),
             ),
           ]),
@@ -281,14 +334,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final narrow = MediaQuery.sizeOf(context).width < 560;
     Widget label(String t) => FittedBox(fit: BoxFit.scaleDown, child: Text(t, maxLines: 1));
     if (_isMe(s)) {
-      final off = shareAll(s.data) && shareOf(s.data)['on'] == false;
-      Future<void> see() async {
-        await openWhatPeopleSee(context);
-        _load();
-      }
-
       void preview() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfilePage(link: widget.link, preview: true)));
-      final edit = FilledButton.icon(onPressed: () => showEditProfile(context), icon: const Icon(Icons.edit_outlined, size: 18), label: label('EDIT PROFILE'));
+      final edit = FilledButton.icon(onPressed: () => _edit(s), icon: const Icon(Icons.edit_outlined, size: 18), label: label('EDIT PROFILE'));
       final share = OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: label('SHARE'));
       if (narrow) {
         return Row(children: [
@@ -297,14 +344,15 @@ class _ProfilePageState extends State<ProfilePage> {
           Expanded(child: share),
           const SizedBox(width: 8),
           _menu([
-            (off ? Icons.lock_outline : Icons.visibility_outlined, off ? 'What people see (private now)' : 'What people see', see),
+            (Icons.visibility_outlined, 'What to show', () => _edit(s, 'show')),
+            (Icons.lock_outline, 'Privacy', () => _edit(s, 'privacy')),
             (Icons.preview_outlined, 'Preview', preview),
           ]),
         ]);
       }
       return Wrap(spacing: 8, runSpacing: 8, children: [
         edit,
-        OutlinedButton.icon(onPressed: see, icon: Icon(off ? Icons.lock_outline : Icons.visibility_outlined, size: 18), label: Text(off ? 'PRIVATE' : 'WHAT PEOPLE SEE')),
+        OutlinedButton.icon(onPressed: () => _edit(s, 'show'), icon: const Icon(Icons.visibility_outlined, size: 18), label: const Text('WHAT TO SHOW')),
         OutlinedButton.icon(onPressed: preview, icon: const Icon(Icons.preview_outlined, size: 18), label: const Text('PREVIEW')),
         share,
       ]);
@@ -331,14 +379,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 ? FilledButton.icon(style: gold, onPressed: offer, icon: const Icon(Icons.swap_horiz, size: 18), label: label('TRADE'))
                 : OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: label('SHARE')),
           ),
-          if (games || party) const SizedBox(width: 8),
+          if (games || party || s.cloud.user != null) const SizedBox(width: 8),
         ],
-        if (asked || games || party)
+        if (asked || games || party || s.cloud.user != null)
           _menu([
             if (asked && games) (Icons.swap_horiz, 'Offer a trade', offer),
             if (games) (Icons.card_giftcard, 'Send a gift', gift),
             if (party) (Icons.groups, 'Invite to party', invite),
             if (asked || games) (Icons.ios_share, 'Share', _share),
+            if (s.cloud.user != null) (Icons.block, 'Block', () => _block(u)),
           ]),
       ]);
     }
@@ -348,7 +397,39 @@ class _ProfilePageState extends State<ProfilePage> {
       if (games) OutlinedButton.icon(onPressed: gift, icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
       if (party) OutlinedButton.icon(onPressed: invite, icon: const Icon(Icons.groups, size: 18), label: const Text('INVITE TO PARTY')),
       OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: const Text('SHARE')),
+      if (s.cloud.user != null) _menu([(Icons.block, 'Block', () => _block(u))]),
     ]);
+  }
+
+  /// Opens Edit profile, then shows the profile the way it is now.
+  Future<void> _edit(AppScope s, [String part = 'look']) async {
+    await showEditProfile(context, tab: part);
+    if (!mounted) return;
+    if (s.cloud.user != null) await s.cloud.syncNow().then((_) {}, onError: (_) {});
+    await _load();
+  }
+
+  Future<void> _block(String u) async {
+    if (await blockPerson(context, u)) await _load();
+  }
+
+  /// On your own profile: that it's private, or how much of it you hide.
+  List<Widget> _hidden(AppScope s) {
+    if (!_isMe(s)) return const [];
+    final off = shareOf(s.data)['on'] == false, n = hiddenParts(s.data);
+    if (!off && n == 0) return const [];
+    return [
+      const SizedBox(height: 10),
+      InkWell(
+        onTap: () => _edit(s, off ? 'privacy' : 'show'),
+        child: Row(children: [
+          Icon(off ? Icons.lock_outline : Icons.visibility_off_outlined, size: 17, color: off ? VColors.amber : VColors.muted),
+          const SizedBox(width: 8),
+          Expanded(child: Text(off ? 'Private: only you can see this' : 'You hide $n thing${n == 1 ? '' : 's'}, here and for everyone', style: VText.b(13, weight: FontWeight.w700, color: off ? VColors.amber : VColors.muted))),
+          Text('Change', style: VText.b(13, weight: FontWeight.w800, color: VColors.red)),
+        ]),
+      ),
+    ];
   }
 
   Widget _menu(List<(IconData, String, VoidCallback)> items) => PopupMenuButton<int>(
@@ -380,7 +461,7 @@ class _ProfilePageState extends State<ProfilePage> {
         padding: const EdgeInsets.all(4),
         decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 11, side: const BorderSide(color: VColors.line))),
         child: Row(children: [
-          for (final t in _tabs)
+          for (final t in [for (final k in layout.shownTabs) (k, kProfileTabs.firstWhere((x) => x.$1 == k).$2, kTabIcons[k]!)])
             Expanded(
               child: Material(
                 color: Colors.transparent,
@@ -491,6 +572,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String _section = '';
   int _opens = 0, _shownMatches = 5;
+  bool _unfold = false;
 
   String _focus = '';
 
@@ -659,6 +741,86 @@ class _ProfilePageState extends State<ProfilePage> {
     final stores = <String>[...saved.where(today), ...saved.where((k) => !today(k))];
     final fav = favs.toList()..sort((a, b) => price(b).compareTo(price(a)));
     final topCards = [for (final x in top.take(12)) cardItem(s.catalog, x.$1)];
+    // Folded accounts wait behind one line, with their stores.
+    final folded = [for (final k in riots) if (several && layout.fold.contains(k)) k], showAll = _unfold || folded.length == riots.length;
+    final front = [for (final k in riots) if (showAll || !folded.contains(k)) k];
+    final storesIn = [for (final k in stores) if (showAll || !folded.contains(k)) k];
+    Widget more(int n, String what) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: OutlinedButton.icon(onPressed: () => setState(() => _unfold = !_unfold), icon: Icon(_unfold ? Icons.unfold_less : Icons.unfold_more, size: 18), label: Text(_unfold ? 'SHOW FEWER' : 'SHOW $n MORE $what${n == 1 ? '' : 'S'}')),
+        );
+    // 38.0: each section by its name, so they can be in any order or left out.
+    final parts = <String, List<Widget>>{
+      'totals': [
+        if (tiles.isNotEmpty) TileGrid(tiles, tablet: 3, wide: tiles.length > 6 ? 5 : tiles.length.clamp(1, 6)),
+      ],
+      'ranks': [
+        if (now != null || peak != null) ...[
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (now case final x?) Expanded(child: RankPlate(several ? 'Highest rank' : 'Current rank', icon: '${x.$2['icon'] ?? ''}', name: '${x.$2['name'] ?? ''}', sub: [if (several) who(x.$1), '${x.$2['rr'] ?? 0} RR'].join(', '), onTap: () => _view(x.$1, section: 'ranked'))),
+              if (now != null && peak != null) const SizedBox(width: 9),
+              if (peak case final x?) Expanded(child: RankPlate(several ? 'Highest peak' : 'Peak rank', icon: '${x.$2['peakIcon'] ?? ''}', name: '${x.$2['peakName'] ?? ''}', sub: several ? who(x.$1) : '${x.$2['peakSeason'] ?? ''}', color: VColors.gold, onTap: () => _view(x.$1, section: 'ranked'))),
+            ]),
+          ),
+        ],
+      ],
+      'accounts': [
+        if (riots.isNotEmpty) ...[
+          DeckTitle(several ? 'RIOT ACCOUNTS' : 'RIOT ACCOUNT', icon: Icons.sports_esports_outlined, color: VColors.red, sub: 'Their matches, or everything else about them'),
+          LayoutBuilder(builder: (context, c) {
+            final per = c.maxWidth >= 860 && several ? 2 : 1;
+            final w = (c.maxWidth - (per - 1) * 10) / per - 0.01;
+            return Wrap(spacing: 10, runSpacing: 10, children: [for (final k in front) SizedBox(width: w, child: _account(k, asMap(acc[k])))]);
+          }),
+          if (folded.isNotEmpty && folded.length < riots.length) more(folded.length, 'ACCOUNT'),
+        ],
+      ],
+      'stores': [
+        if (stores.isNotEmpty) ...[
+          DeckTitle(several && stores.length > 1 ? 'DAILY STORES' : 'DAILY STORE', icon: Icons.storefront_outlined, color: VColors.amber, sub: !stores.every(today) ? 'What each account can buy, and the last ones saved' : stores.length > 1 ? 'What each account can buy today' : 'What this account can buy today'),
+          LayoutBuilder(builder: (context, c) {
+            final two = c.maxWidth >= 1000 && stores.length > 1;
+            final w = two ? (c.maxWidth - 22) / 2 - 0.01 : c.maxWidth;
+            return Wrap(spacing: 22, runSpacing: 16, children: [
+              for (final k in storesIn) SizedBox(width: w, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _store(k, asMap(asMap(acc[k])['store']), several ? riotId(k) : '', two ? (w - 27) / 4 : 214))),
+            ]);
+          }),
+          if (stores.any(folded.contains) && folded.length < riots.length) more(stores.where(folded.contains).length, 'STORE'),
+        ],
+      ],
+      'matches': [
+        if (played.isNotEmpty) ...[
+          DeckTitle('LATEST MATCHES', icon: Icons.sports_esports_outlined, color: VColors.green, sub: several ? 'From every account together' : 'Newest first'),
+          LayoutBuilder(builder: (context, c) {
+            final per = c.maxWidth >= 860 ? 2 : 1, w = (c.maxWidth - (per - 1) * 9) / per - 0.01;
+            return Wrap(spacing: 9, runSpacing: 9, children: [
+              for (final x in played.take(per == 2 ? _shownMatches + 1 : _shownMatches)) SizedBox(width: w, child: MatchTile(x.$3, who: several ? who(x.$2) : '', onTap: () => _matches(x.$2, asMap(acc[x.$2])))),
+            ]);
+          }),
+          if (played.length > _shownMatches + 1) Padding(padding: const EdgeInsets.only(top: 10), child: Center(child: OutlinedButton(onPressed: () => setState(() => _shownMatches += 10), child: const Text('SHOW MORE MATCHES')))),
+        ],
+      ],
+      'favorites': [
+        if (fav.isNotEmpty) ...[
+          DeckTitle('FAVORITE SKINS', icon: Icons.star_border, color: VColors.gold, sub: '${fav.length} favorite${fav.length == 1 ? '' : 's'}'),
+          _strip(158, 214, [for (final x in fav.take(14)) ItemCard(x, line: _priceOf(x))]),
+        ],
+      ],
+      'skins': [
+        if (best.isNotEmpty) ...[
+          const DeckTitle('BEST SKINS', icon: Icons.diamond_outlined, color: VColor(0xFF4FB8E8), sub: 'The most expensive ones'),
+          _strip(several ? 174 : 158, 214, [for (final x in best.take(14)) ItemCard(x, line: _priceOf(x), note: several ? 'On ${owners[x]!.join(', ')}' : '')]),
+        ],
+      ],
+      'cards': [
+        if (topCards.isNotEmpty) ...[
+          const DeckTitle('BEST CARDS', icon: Icons.style_outlined, color: VColors.violet, sub: 'Worth the most WishCoins'),
+          _strip(204, 146, [for (final (i, it) in topCards.indexed) CollectCard(item: it, count: have[it.id] ?? 0, onTap: () => openCardViewer(context, topCards, i, counts: have, owner: _isMe(s) ? '' : _name(s, d)))]),
+        ],
+      ],
+    };
+    final shown = [for (final b in layout.shownBlocks) if (parts[b]?.isNotEmpty ?? false) b];
     return [
       for (final a in ended)
         Padding(
@@ -681,63 +843,9 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
-      TileGrid(tiles, tablet: 3, wide: tiles.length > 6 ? 5 : tiles.length.clamp(1, 6)),
-      if (now != null || peak != null) ...[
-        const SizedBox(height: 9),
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (now case final x?) Expanded(child: RankPlate(several ? 'Highest rank' : 'Current rank', icon: '${x.$2['icon'] ?? ''}', name: '${x.$2['name'] ?? ''}', sub: [if (several) who(x.$1), '${x.$2['rr'] ?? 0} RR'].join(', '), onTap: () => _view(x.$1, section: 'ranked'))),
-            if (now != null && peak != null) const SizedBox(width: 9),
-            if (peak case final x?) Expanded(child: RankPlate(several ? 'Highest peak' : 'Peak rank', icon: '${x.$2['peakIcon'] ?? ''}', name: '${x.$2['peakName'] ?? ''}', sub: several ? who(x.$1) : '${x.$2['peakSeason'] ?? ''}', color: VColors.gold, onTap: () => _view(x.$1, section: 'ranked'))),
-          ]),
-        ),
-      ],
-      if (riots.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        DeckTitle(several ? 'RIOT ACCOUNTS' : 'RIOT ACCOUNT', icon: Icons.sports_esports_outlined, color: VColors.red, sub: 'Their matches, or everything else about them'),
-        LayoutBuilder(builder: (context, c) {
-          final per = c.maxWidth >= 860 && several ? 2 : 1;
-          final w = (c.maxWidth - (per - 1) * 10) / per - 0.01;
-          return Wrap(spacing: 10, runSpacing: 10, children: [for (final k in riots) SizedBox(width: w, child: _account(k, asMap(acc[k])))]);
-        }),
-      ],
-      if (stores.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        DeckTitle(several && stores.length > 1 ? 'DAILY STORES' : 'DAILY STORE', icon: Icons.storefront_outlined, color: VColors.amber, sub: !stores.every(today) ? 'What each account can buy, and the last ones saved' : stores.length > 1 ? 'What each account can buy today' : 'What this account can buy today'),
-        LayoutBuilder(builder: (context, c) {
-          final two = c.maxWidth >= 1000 && stores.length > 1;
-          final w = two ? (c.maxWidth - 22) / 2 - 0.01 : c.maxWidth;
-          return Wrap(spacing: 22, runSpacing: 16, children: [
-            for (final k in stores) SizedBox(width: w, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _store(k, asMap(asMap(acc[k])['store']), several ? riotId(k) : '', two ? (w - 27) / 4 : 214))),
-          ]);
-        }),
-      ],
-      if (played.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        DeckTitle('LATEST MATCHES', icon: Icons.sports_esports_outlined, color: VColors.green, sub: several ? 'From every account together' : 'Newest first'),
-        LayoutBuilder(builder: (context, c) {
-          final per = c.maxWidth >= 860 ? 2 : 1, w = (c.maxWidth - (per - 1) * 9) / per - 0.01;
-          return Wrap(spacing: 9, runSpacing: 9, children: [
-            for (final x in played.take(per == 2 ? _shownMatches + 1 : _shownMatches)) SizedBox(width: w, child: MatchTile(x.$3, who: several ? who(x.$2) : '', onTap: () => _matches(x.$2, asMap(acc[x.$2])))),
-          ]);
-        }),
-        if (played.length > _shownMatches + 1) Padding(padding: const EdgeInsets.only(top: 10), child: Center(child: OutlinedButton(onPressed: () => setState(() => _shownMatches += 10), child: const Text('SHOW MORE MATCHES')))),
-      ],
-      if (fav.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        DeckTitle('FAVORITE SKINS', icon: Icons.star_border, color: VColors.gold, sub: '${fav.length} favorite${fav.length == 1 ? '' : 's'}'),
-        _strip(158, 214, [for (final x in fav.take(14)) ItemCard(x, line: _priceOf(x))]),
-      ],
-      if (best.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        const DeckTitle('BEST SKINS', icon: Icons.diamond_outlined, color: VColor(0xFF4FB8E8), sub: 'The most expensive ones'),
-        _strip(several ? 174 : 158, 214, [for (final x in best.take(14)) ItemCard(x, line: _priceOf(x), note: several ? 'On ${owners[x]!.join(', ')}' : '')]),
-      ],
-      if (topCards.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        const DeckTitle('BEST CARDS', icon: Icons.style_outlined, color: VColors.violet, sub: 'Worth the most WishCoins'),
-        _strip(204, 146, [for (final (i, it) in topCards.indexed) CollectCard(item: it, count: have[it.id] ?? 0, onTap: () => openCardViewer(context, topCards, i, counts: have, owner: _isMe(s) ? '' : _name(s, d)))]),
-      ],
+      if (_isMe(s) && several) RefreshAccounts(onDone: () => s.cloud.syncNow().then((_) => _load(), onError: (_) {})),
+      if (shown.isEmpty) _Message(icon: Icons.view_agenda_outlined, title: 'Nothing on this tab', text: _isMe(s) ? 'Its sections are hidden or still empty. Edit profile brings them back.' : 'Its owner keeps it empty.'),
+      for (final (i, b) in shown.indexed) ...[if (i > 0) SizedBox(height: b == 'ranks' && shown[i - 1] == 'totals' ? 9 : 20), ...parts[b]!],
     ];
   }
 }
@@ -835,6 +943,7 @@ String? friendAnswer(String r, String u) => switch (r) {
       'accepted' => '${nameOf(u)} asked you first: you are friends now',
       'missing' => 'No VALOWISH user is called $u.',
       'self' => 'That\'s you.',
+      'blocked' => '${nameOf(u)} isn\'t taking requests.',
       'limit' => 'You have 200 requests waiting. Cancel some first.',
       'login' => 'Log in to your VALOWISH account first.',
       _ => null,
@@ -847,5 +956,5 @@ void openProfileFromStartLink(BuildContext context) {
   final link = q['gamer'] ?? q['collector'];
   if (link == null || !RegExp(r'^[A-Za-z0-9_.]{3,40}$').hasMatch(link)) return;
   final tab = q['tab'] ?? (q['collector'] != null ? 'cards' : '');
-  openProfile(context, q['collector'] != null ? link.toLowerCase() : link, tab: _tabs.any((t) => t.$1 == tab) ? tab : '', focus: q['riot'] ?? '');
+  openProfile(context, q['collector'] != null ? link.toLowerCase() : link, tab: kTabIcons.containsKey(tab) ? tab : '', focus: q['riot'] ?? '');
 }

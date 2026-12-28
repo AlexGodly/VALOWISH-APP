@@ -8,18 +8,32 @@ import '../data/people.dart';
 import '../data/share_profile.dart';
 import '../data/vw_friends.dart';
 import 'cosmetics.dart' show TagChip;
+import 'edit_profile.dart' show showEditProfile;
 import 'net_image.dart';
 import 'person.dart';
 import 'profile_page.dart' show friendAnswer;
 import 'profile_picture.dart' show PicArt, pictureArt;
 import 'profile_screen.dart' show kMonthShort;
-import 'share_profile_screen.dart' show openWhatPeopleSee;
 import 'shared_profile_view.dart' show openAnyProfileLink, searchValowishUsers;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
 
-/// One person with what you can do: 'friends', 'incoming', 'sent' or 'search'.
+/// Blocks someone after asking. True when they are blocked now.
+Future<bool> blockPerson(BuildContext context, String u) async {
+  final n = nameOf(u);
+  if (!await confirm(context, title: 'BLOCK ${n.toUpperCase()}?', message: 'You stop being friends. They can\'t open your profile or send you requests, gifts, trades or invites, and you don\'t see each other in search, matches, the market and leaderboards. They aren\'t told, and you can unblock them any time.', ok: 'BLOCK', danger: true)) return false;
+  try {
+    final r = await VwFriends.instance.block(u, true);
+    if (context.mounted) toast(context, r == 'ok' ? '$n is blocked' : r == 'limit' ? 'You can block up to 500 people. Unblock some first.' : 'Log in to your VALOWISH account first.');
+    return r == 'ok';
+  } catch (_) {
+    if (context.mounted) toast(context, 'That didn\'t go through. Check your connection and try again.');
+    return false;
+  }
+}
+
+/// One person with what you can do: 'friends', 'incoming', 'sent', 'blocked' or 'search'.
 class FriendRow extends StatefulWidget {
   const FriendRow(this.info, this.kind, {super.key});
   final Map info;
@@ -74,12 +88,16 @@ class _FriendRowState extends State<FriendRow> {
             if (v == 'remove' && await confirm(context, title: 'REMOVE $name?', message: 'You stop being VALOWISH friends. You can send a new request any time.', ok: 'REMOVE', danger: true)) {
               await _act(() => vf.remove(u).then((_) => null));
             }
+            if (v == 'block' && context.mounted) await blockPerson(context, u);
           },
           itemBuilder: (_) => const [
             PopupMenuItem(value: 'open', child: Text('Open profile')),
             PopupMenuItem(value: 'remove', child: Text('Remove friend')),
+            PopupMenuItem(value: 'block', child: Text('Block')),
           ],
         ),
+      if (!working && kind == 'blocked')
+        OutlinedButton(onPressed: () => _act(() => vf.block(u, false).then((_) => null)), child: const Text('UNBLOCK')),
       if (!working && kind == 'search' && vf.signedIn && u != s.cloud.username.toLowerCase())
         if (vf.isFriend(u))
           const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: TagChip('FRIENDS', color: VColors.green))
@@ -127,6 +145,7 @@ class _FriendRowState extends State<FriendRow> {
                           if (name != u) '@$u',
                           if (kind == 'incoming') 'wants to be friends',
                           if (kind == 'sent') 'waiting for an answer',
+                          if (kind == 'blocked') 'blocked',
                           if (kind == 'friends' && since != null) 'friends since ${since.day} ${kMonthShort[since.month - 1]} ${since.year}',
                           if (kind == 'search' && (info['accounts'] as num? ?? 0) > 0) '${info['accounts']} Riot account${info['accounts'] == 1 ? '' : 's'}',
                         ].join(' · '),
@@ -212,7 +231,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
         listenable: vf,
         builder: (context, _) {
           final s = AppScope.of(context), sh = shareOf(s.data);
-          final shown = switch (tab) { 'incoming' => vf.incoming, 'sent' => vf.sent, _ => vf.friends };
+          final shown = switch (tab) { 'incoming' => vf.incoming, 'sent' => vf.sent, 'blocked' => vf.blocked, _ => vf.friends };
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             TextField(
               onChanged: _search,
@@ -227,7 +246,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
             if (sh['on'] == false || sh['byName'] != true) ...[
               const SizedBox(height: 8),
               InkWell(
-                onTap: () => openWhatPeopleSee(context),
+                onTap: () => showEditProfile(context, tab: 'privacy'),
                 child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(sh['on'] == false ? 'Your profile is private, so people can\'t find you in search. Change it' : 'You are hidden from search. Change it', style: VText.b(13, color: VColors.amber, weight: FontWeight.w700))),
               ),
             ],
@@ -246,6 +265,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
                 ('friends', 'FRIENDS ${vf.friends.length}'),
                 ('incoming', 'INCOMING ${vf.incoming.length}'),
                 ('sent', 'SENT ${vf.sent.length}'),
+                if (vf.blocked.isNotEmpty || tab == 'blocked') ('blocked', 'BLOCKED ${vf.blocked.length}'),
               ],
               value: tab,
               onChanged: (v) => setState(() => tab = v),
@@ -260,6 +280,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
                   switch (tab) {
                     'incoming' => 'No requests right now. When someone adds you, they show here and in your notifications.',
                     'sent' => 'Requests you send wait here until they answer.',
+                    'blocked' => 'Nobody is blocked.',
                     _ => 'No friends yet. Search for someone above and add them.',
                   },
                   textAlign: TextAlign.center,

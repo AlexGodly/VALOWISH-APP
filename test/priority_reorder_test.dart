@@ -33,6 +33,13 @@ Future<AppData> _pump(WidgetTester tester) async {
   ));
   await tester.pump(const Duration(milliseconds: 300));
   final chip = find.textContaining('PRIORITY ·');
+  // My Gear comes first now: Priority is further along the row of tabs.
+  if (chip.evaluate().isEmpty) {
+    final row = find.ancestor(of: find.byType(ChoiceChip).first, matching: find.byType(Scrollable)).first;
+    await tester.drag(row, const Offset(-900, 0));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+  expect(chip, findsOneWidget, reason: '${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).toList()}');
   await tester.ensureVisible(chip);
   await tester.pump(const Duration(milliseconds: 300));
   await tester.tap(chip);
