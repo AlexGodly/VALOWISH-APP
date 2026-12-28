@@ -781,6 +781,43 @@ class _Dock extends StatelessWidget {
   }
 }
 
+/// 42.0: a main tab's own icon by its id ('store', 'Main:live'), as the dock
+/// draws it; [icon] for the ones without a drawing of their own.
+Widget mainTabIcon(String id, IconData icon, {double size = 20, required Color color, bool active = false}) {
+  final own = id.startsWith('Main:') ? id.substring(5) : id;
+  final t = _HomeShellState._fixed.where((t) => t.id == own).firstOrNull;
+  return t == null ? Icon(icon, size: size, color: color) : _dockIcon(t, size, color, active);
+}
+
+/// 42.0: the dock (or with [rail] the sidebar) as [ids] would make it, for the
+/// tab editor. [open]: the one that is lit. A tap tells which one.
+class DockPreview extends StatelessWidget {
+  const DockPreview({super.key, required this.ids, required this.open, required this.onTap, this.rail = false});
+  final List<String> ids;
+  final String open;
+  final ValueChanged<String> onTap;
+  final bool rail;
+
+  @override
+  Widget build(BuildContext context) {
+    final fixed = {for (final t in _HomeShellState._fixed) t.id: t};
+    final tabs = <_MainTab>[
+      for (final (i, id) in ids.indexed)
+        if (fixed[id] case final t?) t
+        else if (TabLayout.info('main', id) case final t?) _MainTab(100 + i, t.label, t.icon, custom: id),
+    ];
+    if (tabs.isEmpty) return const SizedBox();
+    final lit = tabs.where((t) => t.id == open).firstOrNull ?? tabs.first;
+    void go(int page) => onTap(tabs.firstWhere((t) => t.page == page).id);
+    List<DockEntry> places() => [
+          for (final t in tabs)
+            DockEntry(label: t.name, center: t.page == kValowishPage, active: t == lit, icon: (size, color) => SizedBox(width: size + 10, height: size + 8, child: Center(child: _dockIcon(t, size, color, t == lit))), onTap: () => go(t.page)),
+        ];
+    if (rail) return specialDock ? SpecialRail(tabs: places(), top: const AppMark(place: 'top', size: 30)) : _Rail(index: lit.page, onTap: go, tabs: tabs);
+    return LayoutBuilder(builder: (context, box) => specialDock && SpecialDock.fits(box.maxWidth, tabs.length) ? SpecialDock(tabs: places()) : _Dock(index: lit.page, onTap: go, tabs: tabs));
+  }
+}
+
 Widget _dockIcon(_MainTab tab, double size, Color color, bool active) => tab.page == kValowishPage
     ? AppMark(place: 'dock', size: size, color: color)
     : tab.glyph != null
@@ -803,7 +840,7 @@ class _DockItem extends StatelessWidget {
       onTap();
     }
 
-    final names = StorePrefs.instance.on('tabs.labels');
+    final names = TabLayout.flag('tabs.labels');
     return SfxTag('none', child: Semantics(
       button: true,
       selected: active,

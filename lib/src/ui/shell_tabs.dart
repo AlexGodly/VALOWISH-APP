@@ -81,6 +81,14 @@ class ShellTabRows extends StatelessWidget {
       );
 }
 
+/// 42.0: a page's row as it looks above the dock, for the tab editor.
+class TabRowLook extends StatelessWidget {
+  const TabRowLook(this.entries, {super.key});
+  final List<TabEntry> entries;
+  @override
+  Widget build(BuildContext context) => _Row(spec: TabRowSpec(entries, entries.firstOrNull?.id ?? '', (_) {}), sub: false, page: ' look', row: 0);
+}
+
 class _Row extends StatelessWidget {
   const _Row({required this.spec, required this.sub, required this.page, required this.row});
   final TabRowSpec spec;
