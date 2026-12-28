@@ -19,7 +19,7 @@ import 'store_image.dart';
 import 'strategy_screen.dart';
 import 'ratings_view.dart';
 import 'reveal_card.dart';
-import 'store_tabs.dart' show RevealProgress, revealAllButton, viewToggleStyle;
+import 'store_tabs.dart' show RevealProgress, revealAllButton;
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';

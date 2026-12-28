@@ -1,7 +1,10 @@
 // Each Riot account's player card, title and level (7.0), read straight from
 // Riot for every signed-in account and kept with that Riot profile, so the
 // account switcher, My Info and profiles always show the right card and banner.
+import 'dart:convert';
+
 import '../riot/riot_client.dart';
+import '../ui/my_gear_screen.dart' show gearSnapshotOf;
 import '../ui/widgets.dart' show AppScope;
 import 'json_util.dart';
 
@@ -58,6 +61,16 @@ class Identities {
           if (old['card'] != next['card'] || old['level'] != next['level'] || old['title'] != next['title']) {
             prof['identity'] = next;
             s.data.save();
+          }
+          // 42.0: what it has equipped too, so its profile shows it without
+          // opening My Gear on that account.
+          await s.catalog.ensure('skins');
+          if (prof['data'] is Map && s.catalog.weaponList.length > 5) {
+            final gear = gearSnapshotOf(s, lo), was = asMap(asMap(prof['data'])['gearSnapshot']);
+            if (jsonEncode({...was}..remove('at')) != jsonEncode({...gear}..remove('at'))) {
+              (prof['data'] as Map)['gearSnapshot'] = gear;
+              s.data.save();
+            }
           }
         }
       } catch (_) {

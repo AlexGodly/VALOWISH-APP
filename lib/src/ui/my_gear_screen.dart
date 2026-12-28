@@ -75,6 +75,28 @@ List<_Expr> _expressions(Map lo) {
   return out;
 }
 
+/// What a loadout from Riot holds, the way a profile keeps it.
+Map<String, dynamic> gearSnapshotOf(AppScope s, Map lo) {
+  final id = (lo['Identity'] as Map?) ?? const {};
+  final byWeapon = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
+  return {
+    'at': DateTime.now().toUtc().toIso8601String(),
+    'card': '${id['PlayerCardID'] ?? ''}',
+    'title': '${id['PlayerTitleID'] ?? ''}',
+    'level': id['AccountLevel'],
+    'sprays': [for (final e in _expressions(lo)) s.catalog.idForRiot(e.kind, e.asset)],
+    'guns': [
+      for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>())
+        {
+          'weapon': byWeapon['${g['ID']}'.toLowerCase()] ?? '',
+          'skin': '${g['SkinID'] ?? ''}'.toLowerCase(),
+          'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase(),
+          'buddy': g['CharmID'] == null ? '' : 'buddies:${'${g['CharmID']}'.toLowerCase()}',
+        },
+    ],
+  };
+}
+
 /// Puts [asset] in the expression slot [slot]: a spray or a flex, in any slot.
 void _setExpression(Map lo, String slot, String asset, {String kind = ''}) {
   final flex = kind == 'flex';
@@ -223,24 +245,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   /// What you have equipped, kept with this profile (synced) so the website can show it.
   void _snapshot(AppScope s, Map lo) {
     if (_lo) return;
-    final id = (lo['Identity'] as Map?) ?? const {};
-    final byWeapon = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
-    s.data.db['gearSnapshot'] = {
-      'at': DateTime.now().toUtc().toIso8601String(),
-      'card': '${id['PlayerCardID'] ?? ''}',
-      'title': '${id['PlayerTitleID'] ?? ''}',
-      'level': id['AccountLevel'],
-      'sprays': [for (final e in _expressions(lo)) s.catalog.idForRiot(e.kind, e.asset)],
-      'guns': [
-        for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>())
-          {
-            'weapon': byWeapon['${g['ID']}'.toLowerCase()] ?? '',
-            'skin': '${g['SkinID'] ?? ''}'.toLowerCase(),
-            'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase(),
-            'buddy': g['CharmID'] == null ? '' : 'buddies:${'${g['CharmID']}'.toLowerCase()}',
-          },
-      ],
-    };
+    s.data.db['gearSnapshot'] = gearSnapshotOf(s, lo);
     s.data.save();
   }
 
@@ -1535,7 +1540,15 @@ Widget gunArt(Item it, Chroma? chroma, {double height = 80}) {
       ? chroma.render
       : it.chromas.where((c) => c.render.isNotEmpty).map((c) => c.render).firstOrNull ?? '';
   if (render.isEmpty) return Art(it, height: height);
-  return webImage(render, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: height));
+  // 42.0: the sharp copy, decoded for the size it's shown at (in steps, so
+  // resizing the window doesn't decode it again and again).
+  return LayoutBuilder(
+    builder: (context, box) {
+      final w = box.maxWidth.isFinite ? box.maxWidth : height * 3.4;
+      final px = ((w * MediaQuery.devicePixelRatioOf(context) * 1.15 / 256).ceil() * 256).clamp(256, 1536);
+      return webImage(render, height: box.hasBoundedHeight ? null : height, fit: BoxFit.contain, cacheWidth: px, filterQuality: FilterQuality.high, errorBuilder: (_, __, ___) => Art(it, height: height));
+    },
+  );
 }
 
 // ---------------------------------------------------------------- loadouts in My Gear's shape

@@ -970,16 +970,6 @@ class RevealProgress extends StatelessWidget {
 }
 
 
-/// The Grid / Detailed switch look: clear on the dark background.
-ButtonStyle viewToggleStyle() => ButtonStyle(
-      visualDensity: VisualDensity.compact,
-      side: WidgetStateProperty.resolveWith((st) => BorderSide(color: st.contains(WidgetState.selected) ? VColors.red : VColors.lineHi, width: st.contains(WidgetState.selected) ? 1.5 : 1)),
-      foregroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.white : VColors.muted),
-      iconColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.white : VColors.muted),
-      backgroundColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.selected) ? VColors.red : VColors.bg),
-      overlayColor: WidgetStatePropertyAll(VColors.red.withValues(alpha: 0.15)),
-    );
-
 /// 14.0: the Night Market banner for other screens (Store draws).
 Widget nightBanner({required String title, required String sub, List<(String, String)> stats = const [], Widget? trailing}) =>
     _NightBanner(title: title, sub: sub, stats: stats, trailing: trailing);

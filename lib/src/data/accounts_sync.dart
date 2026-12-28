@@ -9,6 +9,7 @@ import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
 import '../ui/profile_tools.dart' show weaponNameOf;
 import '../ui/widgets.dart' show AppScope;
+import 'account_progress.dart';
 import 'identity.dart';
 import 'json_util.dart';
 import 'match_stats.dart';
@@ -28,11 +29,18 @@ class AccountsSync {
   static DateTime? _pause;
 
   /// What is old for an account: its store (every store day) and its stats.
-  static ({bool store, bool stats}) stale(Map live, DateTime now) {
+  static ({bool store, bool stats, bool pass, bool extras}) stale(Map live, DateTime now) {
     final st = asMap(live['store']);
     final ends = DateTime.tryParse('${st['dailyEnds'] ?? ''}');
     final at = DateTime.tryParse('${asMap(live['stats'])['at'] ?? ''}');
-    return (store: ends == null || !ends.isAfter(now), stats: at == null || now.difference(at).inHours >= 12);
+    final pass = DateTime.tryParse('${live['progressAt'] ?? ''}'), extras = DateTime.tryParse('${asMap(live['extras'])['at'] ?? ''}');
+    return (
+      store: ends == null || !ends.isAfter(now),
+      stats: at == null || now.difference(at).inHours >= 12,
+      // 42.0: the battle pass and missions twice a day, accessories once a week.
+      pass: pass == null || now.difference(pass).inHours >= 8,
+      extras: extras == null || now.difference(extras).inDays >= 7,
+    );
   }
 
   /// [all]: everything, also what isn't old yet, because you asked. Answers what
@@ -48,9 +56,9 @@ class AccountsSync {
       for (final (i, a) in todo.indexed) {
         if (all) progress.value = (i + 1, todo.length, a.riotId);
         final open = s.riot.active?.puuid == a.puuid;
-        final old = all ? (store: true, stats: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now());
+        final old = all ? (store: true, stats: true, pass: true, extras: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now());
         // The open account's store is written as it loads.
-        if (!(old.store && !open) && !old.stats) continue;
+        if (!(old.store && !open) && !old.stats && !old.pass && !old.extras) continue;
         final f = open ? a : await s.riot.fresh(a);
         if (old.store && !open) {
           final st = await s.riot.peek(f, s.catalog);
@@ -62,6 +70,24 @@ class AccountsSync {
           // 39.0: a wishlist skin on another account is worth a notification.
           await AccountAlerts.instance.tell(s.data, s.catalog, a, st, main: false);
           await _rest(1500);
+        }
+        if (old.pass) {
+          try {
+            await s.content.ensureBattlePassData();
+            await s.riot.currentActId(f);
+            final cs = await s.riot.client.contracts(f);
+            await _rest(700);
+            final t = await s.riot.client.dailyTicket(f).then<List<int>?>((x) => x).catchError((_) => null);
+            if (s.content.contracts.isNotEmpty) _write(s, a, {...progressMap(s.content, cs, t, s.riot.act), 'progressAt': DateTime.now().toUtc().toIso8601String()});
+          } on RiotException {
+            rethrow;
+          } catch (_) {}
+          await _rest(1200);
+        }
+        if (old.extras && s.riot.extrasFor != a.puuid) {
+          final x = await s.riot.readExtras(f, s.catalog);
+          _write(s, a, {'extras': {...packExtras(x), 'at': DateTime.now().toUtc().toIso8601String().substring(0, 10)}});
+          await _rest(1200);
         }
         if (old.stats) await refreshShareRiot(s, account: f, played: open ? null : await _matches(s, f));
         await _rest(4000);

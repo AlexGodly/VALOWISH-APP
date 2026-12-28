@@ -59,8 +59,9 @@ class SpinPrize {
                   : 'Extremely rare';
 }
 
-/// 25.0: 45% of spins win nothing and 1% take 1,500 WishCoins away; the rest
-/// keep their old odds between them. Listed rarest first.
+/// 25.0: nothing is as likely as 3,000, 4,000 and 5,000 WishCoins together
+/// (42.0), and a few spins take 1,500 away; the rest keep their old odds
+/// between them. Listed rarest first.
 const kSpinPrizes = [
   // 27.4: Rare Pirate token, Free Tokens, keys and tickets.
   SpinPrize('rp', 'RARE', 'Rare Pirate token', 0xFF7A1FA2, 0.01, Icons.diamond, rare: 1),
@@ -80,8 +81,12 @@ const kSpinPrizes = [
   SpinPrize('k1', '1', '1 key', 0xFFE0B040, 3, Icons.vpn_key, keys: 1),
   SpinPrize('t1', '1', '1 ticket', 0xFF2EC4B6, 3, Icons.confirmation_number, tickets: 1),
   SpinPrize('l1', '1', '1 Luck token', 0xFF2FD18B, 3.906, Icons.eco, luck: 1),
+  // 42.0: together as likely as nothing at all (45), the bigger the rarer.
+  SpinPrize('c5k', '5,000', 'WishCoins', 0xFFE07A2C, 9, Icons.toll, coins: 5000),
+  SpinPrize('c4k', '4,000', 'WishCoins', 0xFF4BAA6B, 14, Icons.toll, coins: 4000),
   SpinPrize('c2', '1,500', 'WishCoins', 0xFF3FA9E0, 14.11, Icons.toll, coins: 1500),
   SpinPrize('c1', '300', 'A few WishCoins', 0xFF5E8FC7, 20, Icons.toll, coins: 300),
+  SpinPrize('c3k', '3,000', 'WishCoins', 0xFF2C8FD0, 22, Icons.toll, coins: 3000),
   SpinPrize('none', 'NOTHING', 'Nothing this time', 0xFF4A525C, 45, Icons.block),
 ];
 

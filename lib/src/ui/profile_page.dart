@@ -297,11 +297,17 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (lvl > 0) ...[
                     const SizedBox(width: 10),
                     Tooltip(
-                      message: 'VALOWISH level',
+                      message: 'VALOWISH Level',
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        padding: const EdgeInsets.fromLTRB(9, 1, 9, 2),
                         decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [Color(0xFFE6C599), Color(0xFF9C6B12)])),
-                        child: Text('VALOWISH level $lvl', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)),
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: 'Lv. ', style: VText.b(12, weight: FontWeight.w800, color: Colors.black87)),
+                            TextSpan(text: '$lvl', style: VText.d(20, weight: FontWeight.w900, color: Colors.black)),
+                          ]),
+                          semanticsLabel: 'VALOWISH Level $lvl',
+                        ),
                       ),
                     ),
                   ],

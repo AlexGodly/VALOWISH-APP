@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import '../riot/riot_accounts.dart';
 import '../riot/riot_client.dart' show Storefront;
+import 'account_progress.dart';
 import 'app_data.dart';
 import 'catalog.dart';
 import 'game_content.dart';
@@ -39,6 +40,9 @@ Map<String, dynamic> storeMap(Storefront st, Catalog catalog) {
       };
 }
 
+/// To the hour, so the time alone never causes another save.
+String _hour() => '${DateTime.now().toUtc().toIso8601String().substring(0, 13)}:00:00Z';
+
 class RiotLiveWriter {
   RiotLiveWriter(this.data, this.catalog, this.riot, this.content);
   final AppData data;
@@ -60,25 +64,12 @@ class RiotLiveWriter {
     final w = riot.walletFor(a.puuid) ?? riot.wallet;
     if (w != null) next['wallet'] = {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite};
     final cs = riot.contractsState;
-    if (cs != null) {
-      final passes = [
-        for (final c in cs.contracts)
-          if (content.contract(c.contractId) case final def? when def.relationType == 'Season' || def.relationType == 'Event')
-            {'name': def.name, 'level': c.level, 'levels': def.levels.length, 'xp': c.xpTowardNext, 'event': def.relationType == 'Event'},
-      ];
-      if (passes.isNotEmpty) next['passes'] = passes;
-      next['missions'] = [
-        for (final m in cs.missions)
-          {
-            'title': content.missions[m.id.toLowerCase()]?.title ?? 'Mission',
-            'type': content.missions[m.id.toLowerCase()]?.type ?? '',
-            'progress': m.progress,
-            'target': content.missions[m.id.toLowerCase()]?.target ?? 0,
-            'xp': content.missions[m.id.toLowerCase()]?.xp ?? 0,
-            'done': m.complete,
-          },
-      ];
+    if (cs != null && riot.profileFor == a.puuid && content.contracts.isNotEmpty) {
+      next.addAll(progressMap(content, cs, riot.dailyTicket, riot.act));
+      next['progressAt'] = _hour();
     }
+    // 42.0: the accessories the account owns.
+    if (riot.extrasFor == a.puuid && riot.ownedExtras.isNotEmpty) next['extras'] = {...packExtras(riot.ownedExtras), 'at': _hour().substring(0, 10)};
     // Store calendar: the last 45 store days this device saw.
     final days = ShopHistory.instance.days(a.puuid).take(45).toList();
     if (days.isNotEmpty) {
