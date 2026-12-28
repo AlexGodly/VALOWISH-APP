@@ -92,7 +92,7 @@ class SourcesFound {
     final who = s.cloud.user?.id ?? 'this-device';
 
     void packs(String tab, String what, List<MonthlyPack> Function() make, Duration left) {
-      final (l, gaps) = packsOnDevice(make);
+      final (l, gaps) = packsOnDevice(tcgGameOf(id), make);
       missing.addAll(gaps);
       for (final p in l) {
         if (!p.cards.contains(id)) continue;

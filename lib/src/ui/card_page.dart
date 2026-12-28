@@ -96,7 +96,7 @@ class _CardPageState extends State<CardPage> {
         return Scaffold(
           backgroundColor: VColors.bg,
           appBar: AppBar(
-            backgroundColor: Colors.transparent,
+            backgroundColor: VColors.bg,
             title: Text(theirs ? '${widget.owner.trim() == 'They' ? 'THEIR' : '${widget.owner.toUpperCase()}\'S'} CARDS' : 'CARD'),
             actions: [if (n > 1) Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text('${page + 1} of $n', style: VText.b(14, weight: FontWeight.w800, color: VColors.muted))))],
           ),
@@ -166,7 +166,7 @@ class _CardPageState extends State<CardPage> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(
                 width: cardW + 24,
-                child: SingleChildScrollView(padding: const EdgeInsets.only(top: 10, bottom: 30), child: Column(children: [card, const SizedBox(height: 20), _buttons(s, it)])),
+                child: SingleChildScrollView(clipBehavior: Clip.none, padding: const EdgeInsets.only(top: 10, bottom: 30), child: Column(children: [card, const SizedBox(height: 20), _buttons(s, it)])),
               ),
               const SizedBox(width: 40),
               Expanded(child: ListView(padding: const EdgeInsets.only(top: 10, bottom: 50), children: info)),
@@ -262,6 +262,10 @@ class _CardPageState extends State<CardPage> {
         ],
       ], phone: 2, tablet: 4, wide: 4),
       gap,
+      // 39.1: the shop first, then friends; the whole market is one tap away.
+      WhereToGet(key: ValueKey('get:${it.id}'), item: it),
+      if (marketReady(s)) ...[gap, FriendsSelling(key: ValueKey('friends:${it.id}'), item: it, market: m, failed: failed.contains(it.id), again: () => _ask(fresh: true))],
+      gap,
       DeckTitle('VALUE', icon: Icons.show_chart, color: VColors.gold, sub: 'What it was worth each day', trailing: _daysPick()),
       Container(
         height: 190,
@@ -275,10 +279,7 @@ class _CardPageState extends State<CardPage> {
           },
         ),
       ),
-      gap,
-      // 39.1: the shop first, then friends; the whole market is one tap away.
-      WhereToGet(key: ValueKey('get:${it.id}'), item: it),
-      if (marketReady(s)) ...[gap, FriendsSelling(key: ValueKey('friends:${it.id}'), item: it, market: m, failed: failed.contains(it.id), again: () => _ask(fresh: true)), if (m != null && m.sales.isNotEmpty) ...[gap, ..._sales(m)]],
+      if (m != null && m.sales.isNotEmpty) ...[gap, ..._sales(m)],
     ];
   }
 

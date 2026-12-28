@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io' show File;
 
 import 'big_store.dart';
+import 'card_book.dart' show collectible;
 import 'catalog.dart';
 
 const kTcgBase = 'https://alexgodly.github.io/VALOWISH/data/tcg';
@@ -140,6 +141,13 @@ class TcgGame {
   }
 
   int get length => rows.length;
+
+  /// 39.1: the cards packs can hold, as places in [rows], in the order of their
+  /// ids. Worked out once.
+  late final List<int> dealt = () {
+    final ids = [for (final r in rows) cardId(r)];
+    return Uint32List.fromList([for (var i = 0; i < rows.length; i++) if (collectible(make(i))) i]..sort((a, b) => ids[a].compareTo(ids[b])));
+  }();
 
   /// Every card of the game, made fresh (not kept).
   List<Item> get all => [for (var i = 0; i < rows.length; i++) make(i)];

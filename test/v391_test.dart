@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:valowish/src/data/card_book.dart';
+import 'package:valowish/src/data/catalog.dart' show Item;
 import 'package:valowish/src/data/monthly_packs.dart';
+import 'package:valowish/src/data/tcg_book.dart';
 import 'package:valowish/src/platform/crash_log.dart';
 import 'package:valowish/src/ui/card_sources.dart';
 import 'package:valowish/src/ui/compare_profiles.dart';
@@ -11,6 +14,7 @@ MonthlyPack pack({bool single = false}) => MonthlyPack(id: 'x', month: '2026-12'
 
 // VALOWISH 39.1: where to get a card, friends who sell it, and crash reports.
 void main() {
+  poolTests();
   test('the chance of a card in one opening', () {
     expect(pack(single: true).chanceOf('c0'), closeTo(0.01, 1e-9));
     // The top card only comes in the last slot.
@@ -65,3 +69,16 @@ F/DEBUG ( 2):     x0 0000''';
 
   test('icons exist for every shop', () => expect(const CardSource('store', '', '').look.$1, isA<IconData>()));
 }
+
+/// A made-up card game with [n] cards, a few of them without a picture.
+TcgGame game(String id, int n) => TcgGame(TcgGameInfo(id, id, 0xFF000000, cards: n), {
+      'sets': [['s', 'Set']], 'rarities': [['Common', 1]], 'img': 'https://x/{id}.png', 'thumb': '',
+      'cards': [for (var i = 0; i < n; i++) ['c${(i * 7919) % n}', 'Card $i', 0, 0, '$i', if (i % 9 == 0) 'none']],
+    });
+
+void poolTests() => test('packs are dealt from exactly the same cards as before', () {
+      final a = game('zz', 300), b = game('ab', 200), val = [for (var i = 0; i < 50; i++) Item(id: 'a${100 + i}', kind: 'skins', name: 'S$i')];
+      final before = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+      final now = PackPool(val, [a, b]);
+      expect([for (final x in now) x.id], [for (final x in before) x.id]);
+    });
