@@ -649,12 +649,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       return Scaffold(
         backgroundColor: Colors.transparent,
         body: VBackground(
-          child: Row(children: [
-            _Rail(index: index, onTap: _go, tabs: _dock(context)),
-            Expanded(child: Column(children: [
-              header,
-              Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
-            ])),
+          // 38.0: the sidebar is on top, so the W can come out over its edge.
+          child: Stack(fit: StackFit.expand, children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 84),
+              child: Column(children: [
+                header,
+                Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
+              ]),
+            ),
+            Positioned(left: 0, top: 0, bottom: 0, width: 84, child: _Rail(index: index, onTap: _go, tabs: _dock(context))),
           ]),
         ),
       );
@@ -714,16 +718,16 @@ class _Dock extends StatelessWidget {
           );
           if (!core) return bar;
           // 38.0: VALOWISH in the middle stands out above the bar.
-          final wide = (per * 2.05).clamp(64.0, 96.0), size = wide - 6, rest = (box.maxWidth - 8 - wide) / (n - 1);
-          final names = StorePrefs.instance.on('tabs.labels');
+          final wide = _middle(per), size = math.min(118.0, wide * 1.28), high = size * kMarkHeight, rest = (box.maxWidth - 8 - wide) / (n - 1);
+          // Taller than the bar: it comes out above it and a little below.
           return SizedBox(
-            height: 78,
+            height: math.max(74, high - 5),
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned(left: 0, right: 0, bottom: 0, child: bar),
               const Positioned(left: 14, right: 14, bottom: 63, child: DockLight()),
               Positioned(
                 left: 4 + at * rest + (wide - size) / 2,
-                top: names ? -2 : (78 - size * kMarkHeight) / 2 - 3,
+                bottom: -4,
                 child: SfxTag('none', child: Semantics(
                   button: true,
                   selected: index == kValowishPage,
@@ -750,21 +754,20 @@ class _Dock extends StatelessWidget {
     );
   }
 
+  /// The room the W takes from the bar, with [per] for each tab. It gets narrow
+  /// further down, so it can be wider than this.
+  static double _middle(double per) => (per * 2.2).clamp(72.0, 100.0);
+
   /// The tabs on the bar. [gap] is left free for the emblem in the middle.
   Widget _tabs(BuildContext context, double width, int gap) {
     final n = tabs.length;
     if (width / n >= 32) {
-      final wide = gap < 0 ? 0.0 : (width / n * 2.05).clamp(64.0, 96.0);
+      final wide = gap < 0 ? 0.0 : _middle(width / n);
       final per = gap < 0 ? (width - 8) / n : (width - 8 - wide) / (n - 1);
       return Row(children: [
         for (var i = 0; i < n; i++)
           if (i == gap)
-            SizedBox(
-              width: wide,
-              child: StorePrefs.instance.on('tabs.labels')
-                  ? Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('VALOWISH', style: VText.d(10, weight: FontWeight.w800, spacing: 0.3, color: index == kValowishPage ? VColors.text : VColors.muted))))
-                  : null,
-            )
+            SizedBox(width: wide)
           else
             Expanded(child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page), room: per)),
       ]);
@@ -905,14 +908,14 @@ class _Rail extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           Expanded(
-            child: SingleChildScrollView(
+            child: ClipRect(clipper: const RailClip(), child: SingleChildScrollView(
+              clipBehavior: Clip.none,
               child: Column(children: [
                 for (var i = 0; i < tabs.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: tabs[i].page == kValowishPage && isMiddleTab(i, tabs.length)
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 5),
+                        ? RailCore(
                             child: SfxTag('none', child: Semantics(
                               button: true,
                               selected: index == kValowishPage,
@@ -921,7 +924,7 @@ class _Rail extends StatelessWidget {
                                 message: 'VALOWISH',
                                 child: ValowishCore(
                                   active: index == kValowishPage,
-                                  size: 62,
+                                  size: 86,
                                   mark: const _News(),
                                   onTap: () {
                                     UiSfx.instance.play('dock');
@@ -935,7 +938,7 @@ class _Rail extends StatelessWidget {
                         : SizedBox(height: 54, child: _DockItem(tab: tabs[i], active: tabs[i].page == index, onTap: () => onTap(tabs[i].page))),
                   ),
               ]),
-            ),
+            )),
           ),
         ]),
       ),

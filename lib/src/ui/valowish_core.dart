@@ -235,7 +235,74 @@ class DockLight extends StatelessWidget {
   Widget build(BuildContext context) => const IgnorePointer(
         child: SizedBox(
           height: 1.6,
-          child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00FF4655), Color(0xCCFF4655), Color(0x00FF4655), Color(0x00FF4655), Color(0xCCFF4655), Color(0x00FF4655)], stops: [0.05, 0.36, 0.41, 0.59, 0.64, 0.95]))),
+          child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00FF4655), Color(0xCCFF4655), Color(0x00FF4655), Color(0x00FF4655), Color(0xCCFF4655), Color(0x00FF4655)], stops: [0.05, 0.33, 0.37, 0.63, 0.67, 0.95]))),
         ),
       );
+}
+
+/// The W in the sidebar: wider than the sidebar, whose edge opens around it with
+/// a line of light that runs up and down from there.
+class RailCore extends StatelessWidget {
+  const RailCore({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: const _RailEdge(),
+        child: SizedBox(
+          height: 108,
+          width: 84,
+          child: OverflowBox(maxWidth: 104, alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 5), child: Center(widthFactor: 1, child: child))),
+        ),
+      );
+}
+
+class _RailEdge extends CustomPainter {
+  const _RailEdge();
+  @override
+  void paint(Canvas canvas, Size size) {
+    const out = 14.0, cut = 15.0, far = 120.0;
+    final x = size.width - 0.5, h = size.height;
+    canvas.drawPath(
+      Path()
+        ..moveTo(x - 1.5, 0)
+        ..lineTo(x, 0)
+        ..lineTo(x + out, cut)
+        ..lineTo(x + out, h - cut)
+        ..lineTo(x, h)
+        ..lineTo(x - 1.5, h)
+        ..close(),
+      Paint()..color = const Color(0xFF0B1015),
+    );
+    final edge = Path()
+      ..moveTo(x, -far)
+      ..lineTo(x, 0)
+      ..lineTo(x + out, cut)
+      ..lineTo(x + out, h - cut)
+      ..lineTo(x, h)
+      ..lineTo(x, h + far);
+    Paint line(double width, double alpha) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeJoin = StrokeJoin.miter
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [const Color(0x00FF4655), const Color(0xFFFF4655).withValues(alpha: alpha), const Color(0xFFFF4655).withValues(alpha: alpha), const Color(0x00FF4655)],
+        stops: const [0, 0.38, 0.62, 1],
+      ).createShader(Rect.fromLTRB(0, -far, size.width + out, h + far));
+    if (!liteEffects) canvas.drawPath(edge, line(5, 0.35)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+    canvas.drawPath(edge, line(1.6, 0.95));
+  }
+
+  @override
+  bool shouldRepaint(_RailEdge old) => false;
+}
+
+/// The sidebar's list may only stick out to the right.
+class RailClip extends CustomClipper<Rect> {
+  const RailClip();
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, 0, size.width + 40, size.height);
+  @override
+  bool shouldReclip(RailClip old) => false;
 }

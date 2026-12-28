@@ -33,7 +33,7 @@
 
 ## The dock
 - New usual order: Store, Live, Battle Pass, Riot, VALOWISH, Minigames, Plan, Discover, Collection.
-- With VALOWISH in the middle, its W stands out above the dock, big and glowing, and turns white while it is open. The sidebar on computers has it too.
+- With VALOWISH in the middle, its W stands out over the dock, taller than the dock itself, and turns white while it is open. In the sidebar on computers it comes out over the edge, which opens around it.
 - My Gear is the first tab in Collection.
 - If you arranged your own tabs, they stay the way they are. The VALOWISH preset in the tab editor gives you the new order.
 
