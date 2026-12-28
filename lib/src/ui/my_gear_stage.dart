@@ -645,7 +645,8 @@ List<Widget> _browser(BuildContext context,
     List<Widget> chips = const [],
     double tileWidth = 96,
     double aspect = 1,
-    int minCols = 3}) {
+    int minCols = 3,
+    bool none = false}) {
   final cols = math.max(minCols, ((width - 32 + 8) / (tileWidth + 8)).floor());
   return [
     SliverToBoxAdapter(
@@ -666,7 +667,7 @@ List<Widget> _browser(BuildContext context,
       ),
     ),
     if (count == 0)
-      const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(28), child: Center(child: Muted('Nothing here with that search or those filters.', size: 13))))
+      SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(28), child: Center(child: Muted(none ? 'You don\'t have any yet.' : 'Nothing here with that search or those filters.', size: 13))))
     else
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
@@ -1050,6 +1051,7 @@ class _WeaponPageState extends State<_WeaponPage> {
         filter: buddyFilter,
         filterBar: ItemFilterBar(filter: buddyFilter, items: all, onChanged: () => setState(() {}), flags: const ['equipped', 'wishlist', 'favorites']),
         count: list.length,
+        none: all.isEmpty,
         tile: (i) {
           final x = list[i];
           return _PickTile(
@@ -1226,6 +1228,7 @@ class _ItemsPageState extends State<_ItemsPage> {
         ],
         tileWidth: titles ? 260 : 96,
         minCols: titles ? 1 : 3,
+        none: all.isEmpty,
         aspect: titles ? 6 : widget.kind == 'playercards' ? 0.45 : 1,
         count: list.length,
         tile: (i) {

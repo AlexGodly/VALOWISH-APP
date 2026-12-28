@@ -60,7 +60,9 @@ Color _team(int? t) => t == 0 ? VColors.green : VColors.red;
 /// A team's average, as the result counts it.
 String _mean(MpResult r, int t) {
   final l = [for (final p in r.ranking) if (r.teams[p] == t) r.done.contains(p) ? r.scores[p] ?? 0 : 0];
-  return l.isEmpty ? '0' : (l.reduce((a, b) => a + b) / l.length).toStringAsFixed(1);
+  if (l.isEmpty) return '0';
+  final m = l.reduce((a, b) => a + b) / l.length;
+  return m >= 100 || m == m.roundToDouble() ? fmt(m.round()) : m.toStringAsFixed(1);
 }
 
 String _place(int i) => switch (i) { 0 => '1st', 1 => '2nd', 2 => '3rd', _ => '${i + 1}th' };
