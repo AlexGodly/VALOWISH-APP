@@ -264,7 +264,7 @@ class LobbyRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Material(
-        color: const Color(0xCC111922),
+        color: const Color(0xFA111922),
         clipBehavior: Clip.hardEdge,
         shape: const Border.fromBorderSide(BorderSide(color: Colors.white12)),
         child: InkWell(

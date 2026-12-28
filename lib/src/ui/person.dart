@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../data/multiplayer.dart' show isBot;
+import '../data/multiplayer.dart' show isBot, kMpBots;
 import '../data/people.dart';
 import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
 import 'collectors.dart' show collectorPic, BgImage, bgArt, parseBg;
@@ -12,7 +12,11 @@ import 'theme.dart';
 import 'widgets.dart';
 
 /// 41.0: each bot in Multiplayer has its own colour.
-Color botColor(String name) => HSLColor.fromAHSL(1, (name.codeUnits.fold(0, (a, c) => a * 7 + c) % 360).toDouble(), 0.42, 0.42).toColor();
+Color botColor(String name) {
+  const all = [0xFF3E8E7E, 0xFFB4553F, 0xFF4F5FB0, 0xFF9A7B2E, 0xFF7B4FA3, 0xFF3B83A8, 0xFFA34A72, 0xFF5F8A3C];
+  final i = kMpBots.indexWhere((b) => 'bot:${b.toLowerCase()}' == name);
+  return Color(all[i < 0 ? 0 : i % all.length]);
+}
 
 /// Someone's picture by username.
 class PersonPic extends StatelessWidget {

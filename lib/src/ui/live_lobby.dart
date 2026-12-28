@@ -23,10 +23,10 @@ extension _LobbyLook on _LivePartyViewState {
         sub: p.matchmaking ? 'In queue' : owner ? 'Tap to change' : 'The leader picks',
         icon: Queues.instance.icon(q),
         art: banner.isEmpty ? null : webImage(banner, fit: BoxFit.cover, alignment: const Alignment(0, -0.35)),
-        height: wide ? 116 : 92,
+        height: wide ? 104 : 92,
         onTap: busy || !owner || p.matchmaking ? null : () => _pickQueue(p),
       );
-      final banners = LobbyBanners(height: wide ? 390 : 268, children: [
+      final banners = LobbyBanners(height: wide ? (MediaQuery.sizeOf(context).height * 0.4).clamp(300, 420).toDouble() : 268, children: [
         for (final m in members) _member(context, s, p, m, me: m.puuid == me, owner: owner),
         for (var i = members.length; i < 5; i++) LobbyBanner(onTap: busy ? null : () => _inviteWindow(context, p)),
       ]);
@@ -56,7 +56,7 @@ extension _LobbyLook on _LivePartyViewState {
           ),
       ]);
       final rows = _menu(context, p, owner);
-      final center = Column(children: [SizedBox(height: wide ? 26 : 10), banners, SizedBox(height: wide ? 22 : 16), go, const SizedBox(height: 8)]);
+      final center = Column(children: [SizedBox(height: wide ? 12 : 10), banners, SizedBox(height: wide ? 22 : 16), go, const SizedBox(height: 8)]);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (risky)
           Padding(

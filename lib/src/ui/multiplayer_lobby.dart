@@ -31,7 +31,7 @@ class _LobbyStage extends StatelessWidget {
         ),
         ..._rows(context, s, edit),
       ]);
-      final banners = LobbyBanners(height: wide ? 390 : 262, children: _people(context, s));
+      final banners = LobbyBanners(height: wide ? (MediaQuery.sizeOf(context).height * 0.44).clamp(300, 440).toDouble() : 262, children: _people(context, s));
       final center = Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(height: wide ? 26 : 10),
         banners,

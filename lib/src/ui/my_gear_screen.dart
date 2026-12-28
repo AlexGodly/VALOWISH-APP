@@ -1367,8 +1367,8 @@ class _GearInfoState extends State<_GearInfo> {
         'What you own',
         grid([
           owns(Icons.gps_fixed, '${skins.length}', 'Weapon skins'),
-          owns(Icons.auto_awesome, '$levels', 'Skin levels unlocked'),
-          owns(Icons.palette_outlined, '$chromas', 'Variants unlocked'),
+          owns(Icons.auto_awesome, '$levels', 'Skin levels'),
+          owns(Icons.palette_outlined, '$chromas', 'Variants'),
           owns(Icons.toys_outlined, '${count('buddies')}', 'Gun buddies'),
           owns(Icons.style_outlined, '${count('playercards')}', 'Player cards'),
           owns(Icons.format_paint_outlined, '${count('sprays')}', 'Sprays'),
