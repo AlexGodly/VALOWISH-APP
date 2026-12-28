@@ -470,7 +470,7 @@ class _SplashState extends State<_Splash> with TickerProviderStateMixin {
                           Expanded(
                             child: AnimatedSwitcher(
                               duration: const Duration(milliseconds: 250),
-                              layoutBuilder: (now, before) => Stack(alignment: Alignment.centerLeft, children: [...before, ?now]),
+                              layoutBuilder: (now, before) => Stack(alignment: Alignment.centerLeft, children: [...before, if (now != null) now]),
                               transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a), child: c)),
                               child: Text(line.toUpperCase(), key: ValueKey(line), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: done ? VColors.green : VColors.text)),
                             ),
