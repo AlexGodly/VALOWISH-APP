@@ -177,7 +177,7 @@ class _CompareProfilesState extends State<CompareProfiles> {
         if (rows.isNotEmpty) ...[
           if (two) const SizedBox(height: 20),
           ProfileTabs(
-            [('both', 'In common', Icons.join_inner), ('you', 'Only you', Icons.person_outline), ('them', 'Only $_name', Icons.person_search_outlined)],
+            [('both', 'In common', Icons.join_inner), ('you', 'Only you', Icons.person_outline), ('them', 'Only them', Icons.person_search_outlined)],
             value: tab,
             onChanged: (v) => setState(() => tab = v),
           ),

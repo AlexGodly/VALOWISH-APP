@@ -242,7 +242,7 @@ class _CardPageState extends State<CardPage> {
       ),
       if (!theirs && count > 1) ...[
         const SizedBox(height: 4),
-        Text('Your duplicates are ${heldText(book.dupeSince(it.id))} old and sell for ${heldBonus(book.dupeSince(it.id)).toStringAsFixed(2)} times ${fmt(sellPrice(s.data, it))}. That grows to 3 times after 8 weeks.', style: VText.b(13.5, color: VColors.gold)),
+        Text('${heldText(book.dupeSince(it.id)).isEmpty ? 'Your duplicates are new' : 'Your duplicates are ${heldText(book.dupeSince(it.id))} old'} and sell for ${heldBonus(book.dupeSince(it.id)).toStringAsFixed(2)} times ${fmt(sellPrice(s.data, it))}. That grows to 3 times after 8 weeks.', style: VText.b(13.5, color: VColors.gold)),
       ],
       if (buy != null || seller.isNotEmpty) ...[
         const SizedBox(height: 18),

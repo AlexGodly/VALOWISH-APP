@@ -476,6 +476,15 @@ class VpText extends StatelessWidget {
 }
 
 /// A big number with a mono label (stats).
+/// "WIN RATE THIS ACT" as it reads in a sentence; VP, RR and the like stay.
+String softCase(String t) {
+  if (t != t.toUpperCase()) return t;
+  const keep = {'VP', 'RP', 'RR', 'KC', 'XP', 'ACS', 'ADR', 'KDA', 'K/D', 'K/D/A', 'KD', 'HS', 'VALORANT', 'VALOWISH', 'KAST', 'MVP', 'MMR', 'FPS', 'TCG', 'EU', 'NA', 'AP', 'KR', 'BR', 'V25', 'V26', 'V27', 'I', 'II', 'III', 'IV', 'V', 'VI', 'UTC', 'CS2', '3D'};
+  final out = [for (final w in t.split(' ')) keep.contains(w.replaceAll(RegExp('[(),:]'), '')) ? w : w == 'WISHCOINS' ? 'WishCoins' : w == 'WISHCOIN' ? 'WishCoin' : w.toLowerCase()].join(' ');
+  final i = out.indexOf(RegExp('[a-zA-Z]'));
+  return i < 0 ? out : out.replaceRange(i, i + 1, out[i].toUpperCase());
+}
+
 class StatTile extends StatelessWidget {
   const StatTile(this.value, this.label, {super.key, this.color = VColors.text});
   final String value, label;
@@ -487,7 +496,7 @@ class StatTile extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(value, style: VText.d(30, color: color, weight: FontWeight.w900)),
           const SizedBox(height: 2),
-          Text(label.toUpperCase(), style: VText.m(10)),
+          Text(softCase(label), style: VText.b(12.5, color: VColors.muted, weight: FontWeight.w700)),
         ]),
       );
 }
@@ -815,7 +824,7 @@ class PremiumHero extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: ShapeDecoration(color: VColors.black.withValues(alpha: 0.28), shape: cutShape(cut: 7, side: BorderSide(color: color.withValues(alpha: 0.3)))),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(st.$1, style: VText.m(8)),
+                  Text(softCase(st.$1), style: VText.b(12, color: VColors.muted, weight: FontWeight.w700)),
                   Text(st.$2, style: VText.d(18, weight: FontWeight.w900, color: color)),
                 ]),
               ),

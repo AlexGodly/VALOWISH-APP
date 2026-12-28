@@ -11,10 +11,12 @@ import '../data/discover_data.dart';
 import '../data/json_util.dart';
 import '../data/match_stats.dart';
 import '../riot/riot_client.dart';
-import '../data/game_content.dart' show RankTier;
+import 'card_deck.dart' show DeckTitle;
 import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
+import 'profile_parts.dart' show MatchTile, ProfileEmpty, ProfileTile, ProgressLine, RankPlate, TileGrid;
+import 'riot_ui.dart' show matchMap;
 import 'theme.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'riot_mark.dart' show VwMark;
@@ -107,23 +109,21 @@ class _MyInfoTabState extends State<MyInfoTab> {
           if (!widget.matches) ...[
             ...widget.top,
             if (widget.top.isNotEmpty) const SizedBox(height: 12),
-            RepaintBoundary(child: _ProfileCard(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null)),
-            const SizedBox(height: 12),
-            RepaintBoundary(child: _Ranks(rank: r.profileFor == a.puuid ? r.rankInfo : null, loading: r.profileBusy)),
+            RepaintBoundary(child: _Ranks(account: a, rank: r.profileFor == a.puuid ? r.rankInfo : null, loading: r.profileBusy)),
             const SizedBox(height: 12),
             RepaintBoundary(child: LevelPanel(account: a)),
             const SizedBox(height: 14),
           ],
-          Row(children: [
-            Expanded(child: Text(widget.matches ? 'RECENT MATCHES' : 'MY MATCHES', style: VText.d(22, weight: FontWeight.w900))),
-            if (r.profileBusy)
-              const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-            else
-              IconButton(tooltip: 'Reload', onPressed: () => r.loadProfile(s.content, force: true), icon: const Icon(Icons.refresh, color: VColors.muted)),
-          ]),
-          if (all.isEmpty && !r.profileBusy) const Muted('No recent matches.'),
+          DeckTitle(widget.matches ? 'RECENT MATCHES' : 'MY MATCHES',
+              icon: Icons.sports_esports_outlined,
+              color: VColors.green,
+              sub: 'Tap one for everything about it',
+              trailing: r.profileBusy
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : IconButton(tooltip: 'Reload', onPressed: () => r.loadProfile(s.content, force: true), icon: const Icon(Icons.refresh, color: VColors.muted))),
+          if (all.isEmpty && !r.profileBusy) const ProfileEmpty(Icons.sports_esports_outlined, 'No recent matches', 'Play a game and it shows up here.'),
           if (all.isNotEmpty && !widget.matches) ...[
-            RepaintBoundary(child: _LastFive(list: all.take(5).toList())),
+            RepaintBoundary(child: _LastFive(list: all.take(5).toList(), rr: r.rrByMatch, puuid: a.puuid)),
             const SizedBox(height: 14),
             RepaintBoundary(child: _Insights(list: all, rr: r.rrByMatch, mapName: mapName, agentName: agentName)),
             const SizedBox(height: 14),
@@ -148,8 +148,6 @@ class _MyInfoTabState extends State<MyInfoTab> {
             ],
           ],
           if (all.isNotEmpty && widget.matches) ...[
-            Text('Search, filter and tap a match for its rounds, economy, combat and both teams.', style: VText.m(10)),
-            const SizedBox(height: 8),
             TextField(
               decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search map, agent or mode'),
               onChanged: (v) => setState(() => query = v.trim()),
@@ -163,13 +161,12 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 FilterChip(label: Text(o.$2), selected: result == o.$1, onSelected: (v) => setState(() => result = v ? o.$1 : '')),
             ]),
             const SizedBox(height: 6),
-            Text('${shown.length} OF ${all.length} MATCHES', style: VText.m(10)),
+            Text('${shown.length} of ${all.length} matches', style: VText.b(13, color: VColors.muted)),
             const SizedBox(height: 8),
             for (final x in shown) ...[
               _MatchCard(
                 x: x,
-                mapName: mapName(x),
-                agentName: agentName(x),
+                puuid: a.puuid,
                 rr: r.rrByMatch[x.match.id],
                 open: open.contains(x.match.id),
                 onToggle: () => setState(() => open.contains(x.match.id) ? open.remove(x.match.id) : open.add(x.match.id)),
@@ -215,179 +212,40 @@ final Set<String> _askedXp = {};
 /// Accounts whose profile (rank, matches) was asked for this session.
 final Set<String> _askedProfile = {};
 
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.account, required this.rank});
-  final RiotAccount account;
-  final RankInfo? rank;
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final c = AccountCards.instance.of(account.puuid);
-    if ((c.at == null || (c.xp == null && _askedXp.add(account.puuid))) && !AccountCards.instance.busy(account.puuid) && !AccountCards.instance.resting(account.puuid)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => AccountCards.instance.refresh(s.riot.client, account));
-    }
-    final tier = rank == null ? null : s.content.rank(rank!.tier);
-    final peak = rank == null ? null : s.content.rank(rank!.peakTier);
-    final color = tier == null ? VColors.red : Color(tier.color);
-    final title = c.title.isEmpty ? '' : s.catalog.item('playertitles:${c.title}').name;
-    final banner = c.wideArt;
-    return ClipPath(
-      clipper: ShapeBorderClipper(shape: cutShape(cut: 16)),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 170),
-        decoration: BoxDecoration(border: Border.all(color: color.withValues(alpha: 0.5))),
-        child: Stack(children: [
-          if (banner.isNotEmpty) Positioned.fill(child: webImage(banner, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: VColors.panel2))),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [VColors.bg.withValues(alpha: 0.95), VColors.bg.withValues(alpha: 0.55)]),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Container(
-                width: 74,
-                height: 74,
-                decoration: BoxDecoration(border: Border.all(color: color, width: 2), color: VColors.panel),
-                child: c.smallArt.isEmpty
-                        ? Padding(padding: const EdgeInsets.all(10), child: Image.asset('assets/branding/valowish-mark-256.png'))
-                        : webImage(c.smallArt, fit: BoxFit.cover),
-              ),
-              const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(account.gameName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(28, weight: FontWeight.w900)),
-                Text('#${account.tagLine}${title.isEmpty ? '' : ' · ${title.toUpperCase()}'}', style: VText.m(11, color: VColors.text)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 14, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  _kv('LEVEL', c.level == null ? (AccountCards.instance.busy(account.puuid) ? '…' : '—') : '${c.level}'),
-                  _kv('SERVER', account.region.toUpperCase()),
-                ]),
-                if (c.xp != null && c.xp!.level > 0) ...[
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Text('LV ${c.xp!.level}', style: VText.m(10, color: VColors.gold)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(value: c.xp!.progress, minHeight: 8, backgroundColor: VColors.white.withValues(alpha: 0.12), color: VColors.gold),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text('LV ${c.xp!.level + 1}', style: VText.m(10, color: VColors.muted)),
-                  ]),
-                  const SizedBox(height: 3),
-                  Text('${fmtInt(c.xp!.xp)} / ${fmtInt(kXpPerLevel)} XP · ${fmtInt(c.xp!.toNext)} XP TO LEVEL ${c.xp!.level + 1}', style: VText.m(9, color: VColors.text)),
-                ],
-              ])),
-            ]),
-          ),
-        ]),
-      ),
-    ).withMore(context, rank: rank, peak: peak);
-  }
-
-  static Widget _kv(String k, String v, {Color? color}) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(k, style: VText.m(8)),
-        Text(v, style: VText.d(16, weight: FontWeight.w900, color: color ?? VColors.text)),
-      ]);
-}
-
-/// Current and peak rank, each with its logo; the current one with its RR bar.
+/// Your rank now and your peak, then how this act goes.
 class _Ranks extends StatelessWidget {
-  const _Ranks({required this.rank, this.loading = false});
+  const _Ranks({required this.account, required this.rank, this.loading = false});
+  final RiotAccount account;
   final RankInfo? rank;
   final bool loading;
   @override
   Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final r = rank;
-    final cur = r == null ? null : s.content.rank(r.tier);
-    final peak = r == null ? null : s.content.rank(r.peakTier);
-    Widget tile(String label, RankTier? t, {int? rr, String? note}) {
-      final c = t == null ? VColors.muted : Color(t.color);
-      return Expanded(
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 96),
-          padding: const EdgeInsets.all(12),
-          decoration: ShapeDecoration(
-            shape: cutShape(cut: 12, side: BorderSide(color: c.withValues(alpha: 0.55))),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.18), VColors.panel]),
-          ),
-          child: Row(children: [
-            SizedBox(
-              width: 64,
-              height: 64,
-              child: t != null && t.icon.isNotEmpty
-                  ? webImage(t.icon, errorBuilder: (_, __, ___) => const Icon(Icons.shield_outlined, size: 40, color: VColors.muted))
-                  : const Icon(Icons.shield_outlined, size: 40, color: VColors.muted),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(label, style: VText.m(9)),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(t == null ? (loading ? '…' : (r == null ? '—' : 'UNRANKED')) : t.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900, color: t == null ? VColors.text : c)),
-              ),
-              if (note != null) ...[
-                const SizedBox(height: 4),
-                Text(note, style: VText.m(9, color: VColors.text)),
-              ],
-              if (rr != null && t != null && r!.tier > 2) ...[
-                const SizedBox(height: 4),
-                ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: (rr / 100).clamp(0.0, 1.0), minHeight: 6, backgroundColor: VColors.line, color: c)),
-                const SizedBox(height: 2),
-                Text('$rr / 100 RR', style: VText.m(9, color: VColors.text)),
-              ],
-            ])),
-          ]),
-        ),
-      );
+    final s = AppScope.of(context), r = rank, cards = AccountCards.instance;
+    final c = cards.of(account.puuid);
+    if ((c.at == null || (c.xp == null && _askedXp.add(account.puuid))) && !cards.busy(account.puuid) && !cards.resting(account.puuid)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => cards.refresh(s.riot.client, account));
     }
-
-    // Both cards always the same size.
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        tile('CURRENT RANK', cur, rr: r?.rr),
-        const SizedBox(width: 8),
-        tile('PEAK RANK', peak, note: peak == null ? null : 'HIGHEST RANK REACHED'),
-      ]),
-    );
-  }
-}
-
-extension on Widget {
-  /// "More profile details" under the card.
-  Widget withMore(BuildContext context, {RankInfo? rank, RankTier? peak}) {
-    if (rank == null) return this;
-    final losses = rank.games - rank.wins;
+    final cur = r == null ? null : s.content.rank(r.tier), peak = r == null ? null : s.content.rank(r.peakTier);
+    final wait = loading ? 'Looking…' : 'Not known yet';
+    void history() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RankHistoryScreen(puuid: account.puuid, title: account.riotId.toUpperCase())));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      this,
-      Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-          title: Text('MORE PROFILE DETAILS', style: VText.m(10, color: VColors.text)),
-          children: [
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              SizedBox(width: 150, child: StatTile('${rank.wins}', 'WINS THIS ACT')),
-              SizedBox(width: 150, child: StatTile('$losses', 'LOSSES THIS ACT')),
-              SizedBox(width: 150, child: StatTile(rank.games == 0 ? '—' : '${(100 * rank.wins / rank.games).round()}%', 'WIN RATE THIS ACT')),
-              SizedBox(width: 150, child: StatTile(rank.lastChange == null ? '—' : '${rank.lastChange! >= 0 ? '+' : ''}${rank.lastChange} RR', 'LAST RR CHANGE')),
-              SizedBox(width: 150, child: StatTile(peak?.name.toUpperCase() ?? '—', 'PEAK RANK')),
-            ]),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+      TileGrid([
+        RankPlate('Rank now', icon: cur?.icon ?? '', name: r == null ? wait : cur == null || r.tier < 3 ? 'Unranked' : cur.name, sub: r == null || r.tier < 3 ? '' : '${r.rr} RR', color: cur == null ? VColors.muted : Color(cur.color), onTap: history),
+        RankPlate('Peak', icon: peak?.icon ?? '', name: r == null ? wait : peak == null || r.peakTier < 3 ? 'Unranked' : peak.name, color: peak == null ? VColors.muted : Color(peak.color), onTap: history),
+      ], phone: 2, tablet: 2, wide: 2),
+      if (r != null && r.tier > 2) Padding(padding: const EdgeInsets.only(top: 9), child: ProgressLine(r.rr / 100, color: cur == null ? VColors.red : Color(cur.color), height: 8)),
+      if (r != null && r.games > 0) ...[
+        const SizedBox(height: 9),
+        TileGrid([
+          ProfileTile('Wins this act', ProfileTile.number('${r.wins}'), icon: Icons.emoji_events_outlined, color: VColors.green),
+          ProfileTile('Losses this act', ProfileTile.number('${r.games - r.wins}'), icon: Icons.close, color: VColors.red),
+          ProfileTile('Win rate this act', ProfileTile.number('${(100 * r.wins / r.games).round()}%'), icon: Icons.percent, color: VColors.gold),
+          ProfileTile('Last match', ProfileTile.number(r.lastChange == null ? '–' : '${r.lastChange! >= 0 ? '+' : ''}${r.lastChange} RR'), icon: Icons.trending_up, color: VColors.violet),
+        ], phone: 2, tablet: 4, wide: 4),
+      ],
     ]);
   }
 }
-
 
 // ------------------------------------------------------------------ level and XP
 
@@ -443,8 +301,8 @@ class _LevelPanelState extends State<LevelPanel> {
     String day(DateTime? t) {
       if (t == null) return '';
       final l = t.toLocal();
-      const m = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-      return '${l.day} ${m[l.month - 1]} · ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+      const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return '${l.day} ${m[l.month - 1]}, ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
     }
 
     final shown = all ? recent : recent.take(5).toList();
@@ -454,7 +312,7 @@ class _LevelPanelState extends State<LevelPanel> {
       accent: VColors.gold,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('ACCOUNT LEVEL', style: VText.m(10))),
+          Expanded(child: Text('Account level', style: VText.d(19, weight: FontWeight.w900))),
           refresh,
         ]),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -468,9 +326,9 @@ class _LevelPanelState extends State<LevelPanel> {
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Text('LEVEL ${x.level}', style: VText.d(18, weight: FontWeight.w900)),
+              Text('Level ${x.level}', style: VText.d(18, weight: FontWeight.w900)),
               const Spacer(),
-              Text('LEVEL ${x.level + 1}', style: VText.d(14, weight: FontWeight.w800, color: VColors.muted)),
+              Text('Level ${x.level + 1}', style: VText.d(14, weight: FontWeight.w800, color: VColors.muted)),
             ]),
             const SizedBox(height: 6),
             ClipRRect(
@@ -484,9 +342,9 @@ class _LevelPanelState extends State<LevelPanel> {
             ),
             const SizedBox(height: 6),
             Row(children: [
-              Text('${fmtInt(x.xp)} / ${fmtInt(kXpPerLevel)} XP', style: VText.m(10, color: VColors.text)),
+              Text('${fmtInt(x.xp)} of ${fmtInt(kXpPerLevel)} XP', style: VText.b(12.5, color: VColors.text)),
               const Spacer(),
-              Text('${(x.progress * 100).round()}%', style: VText.m(10, color: VColors.gold)),
+              Text('${(x.progress * 100).round()}%', style: VText.b(12.5, color: VColors.gold, weight: FontWeight.w800)),
             ]),
           ])),
         ]),
@@ -501,13 +359,13 @@ class _LevelPanelState extends State<LevelPanel> {
         ]),
         if (sources.isNotEmpty) ...[
           const SizedBox(height: 14),
-          Text('WHERE YOUR XP CAME FROM · LAST ${recent.length} MATCHES', style: VText.m(10)),
+          Text('Where your XP came from, last ${recent.length} matches', style: VText.b(13.5, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           for (final e in sources)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(children: [
-                SizedBox(width: 130, child: Text(xpSourceName(e.key).toUpperCase(), style: VText.d(13, weight: FontWeight.w800))),
+                SizedBox(width: 130, child: Text(xpSourceName(e.key), style: VText.b(13, weight: FontWeight.w700))),
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(2),
@@ -516,14 +374,14 @@ class _LevelPanelState extends State<LevelPanel> {
                 ),
                 SizedBox(
                   width: 110,
-                  child: Text('${fmtInt(e.value)} XP · ${gained == 0 ? 0 : (100 * e.value / gained).round()}%', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text)),
+                  child: Text('${fmtInt(e.value)} XP, ${gained == 0 ? 0 : (100 * e.value / gained).round()}%', textAlign: TextAlign.right, style: VText.b(12.5)),
                 ),
               ]),
             ),
         ],
         if (recent.isNotEmpty) ...[
           const SizedBox(height: 10),
-          Text('XP PER MATCH', style: VText.m(10)),
+          Text('XP of each match', style: VText.b(13.5, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           for (final h in shown)
             Container(
@@ -538,12 +396,12 @@ class _LevelPanelState extends State<LevelPanel> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       color: VColors.gold.withValues(alpha: 0.15),
-                      child: Text('LEVEL UP ${h.fromLevel} → ${h.toLevel}', style: VText.m(9, color: VColors.gold)),
+                      child: Text('Level ${h.toLevel} reached', style: VText.b(12, color: VColors.gold, weight: FontWeight.w800)),
                     )
                   else if (h.toLevel > 0)
-                    Text('LEVEL ${h.toLevel}', style: VText.m(9)),
+                    Text('Level ${h.toLevel}', style: VText.b(12, color: VColors.muted)),
                   const Spacer(),
-                  Text(day(h.at), style: VText.m(9)),
+                  Text(day(h.at), style: VText.b(12, color: VColors.muted)),
                 ]),
                 if (h.sources.isNotEmpty) ...[
                   const SizedBox(height: 6),
@@ -552,7 +410,7 @@ class _LevelPanelState extends State<LevelPanel> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(border: Border.all(color: _sourceColor(e.key).withValues(alpha: 0.5))),
-                        child: Text('${xpSourceName(e.key).toUpperCase()} +${fmtInt(e.value)}', style: VText.m(9, color: VColors.text)),
+                        child: Text('${xpSourceName(e.key)} +${fmtInt(e.value)}', style: VText.b(12)),
                       ),
                   ]),
                 ],
@@ -568,7 +426,7 @@ class _LevelPanelState extends State<LevelPanel> {
             ),
         ],
         const SizedBox(height: 4),
-        Text('Every level costs ${fmtInt(kXpPerLevel)} XP. XP comes from time played, wins and the first win of the day.', style: VText.m(9)),
+        Text('Every level costs ${fmtInt(kXpPerLevel)} XP. XP comes from time played, wins and the first win of the day.', style: VText.b(12.5, color: VColors.muted)),
       ]),
     );
   }
@@ -586,7 +444,7 @@ class _LevelPanelState extends State<LevelPanel> {
         decoration: BoxDecoration(color: VColors.panel2, border: Border.all(color: VColors.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(value, style: VText.d(18, weight: FontWeight.w900, color: color)),
-          Text(label, style: VText.m(8)),
+          Text(softCase(label), style: VText.b(12, color: VColors.muted, weight: FontWeight.w600)),
         ]),
       );
 }
@@ -604,45 +462,39 @@ String fmtInt(int n) {
 // ------------------------------------------------------------------ last 5
 
 class _LastFive extends StatelessWidget {
-  const _LastFive({required this.list});
+  const _LastFive({required this.list, required this.rr, required this.puuid});
   final List<MyMatch> list;
+  final Map<String, int> rr;
+  final String puuid;
   @override
   Widget build(BuildContext context) {
+    final s = AppScope.of(context);
     final w = list.where((x) => x.won == true).length, l = list.where((x) => x.won == false).length;
     double avg(double Function(MyMatch) f) => list.isEmpty ? 0 : list.map(f).reduce((a, b) => a + b) / list.length;
     final shots = list.fold<int>(0, (a, x) => a + x.shots), head = list.fold<int>(0, (a, x) => a + x.head);
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('LAST ${list.length} MATCHES', style: VText.d(16, weight: FontWeight.w900)),
-          const Spacer(),
-          Text('${w}W  ${l}L', style: VText.d(16, weight: FontWeight.w900, color: w >= l ? VColors.green : VColors.red)),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          for (final x in list)
-            Expanded(
-              child: Container(
-                margin: const EdgeInsets.only(right: 4),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                color: (x.won == true ? VColors.green : x.won == false ? VColors.red : VColors.muted).withValues(alpha: 0.2),
-                child: Text(x.won == true ? 'W' : x.won == false ? 'L' : 'D', textAlign: TextAlign.center,
-                    style: VText.d(16, weight: FontWeight.w900, color: x.won == true ? VColors.green : x.won == false ? VColors.red : VColors.muted)),
-              ),
-            ),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: StatTile('${avg((x) => x.acs).round()}', 'AVG ACS')),
-          const SizedBox(width: 6),
-          Expanded(child: StatTile('${avg((x) => x.adr).round()}', 'AVG ADR')),
-          const SizedBox(width: 6),
-          Expanded(child: StatTile(shots == 0 ? '—' : '${(100 * head / shots).round()}%', 'HEADSHOT %')),
-        ]),
-      ]),
-    );
+    final last = 'last ${list.length}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TileGrid([
+        ProfileTile('Won', ProfileTile.number('$w of ${w + l}'), icon: Icons.emoji_events_outlined, color: w >= l ? VColors.green : VColors.red, sub: last),
+        ProfileTile('Combat score', ProfileTile.number('${avg((x) => x.acs).round()}'), icon: Icons.bolt, color: VColors.gold, sub: last),
+        ProfileTile('Damage a round', ProfileTile.number('${avg((x) => x.adr).round()}'), icon: Icons.whatshot_outlined, color: VColors.red, sub: last),
+        ProfileTile('Headshots', ProfileTile.number(shots == 0 ? '–' : '${(100 * head / shots).round()}%'), icon: Icons.adjust, color: VColors.violet, sub: last),
+      ], phone: 2, tablet: 4, wide: 4),
+      const SizedBox(height: 10),
+      LayoutBuilder(builder: (context, box) {
+        final width = box.maxWidth >= 1000 ? (box.maxWidth - 10) / 2 : box.maxWidth;
+        return Wrap(spacing: 10, runSpacing: 9, children: [
+          for (final x in list) SizedBox(width: width, child: MatchTile(_mapOf(s, x, puuid, rr[x.match.id]), onTap: () => openMatchDetails(context, x.match))),
+        ]);
+      }),
+    ]);
   }
 }
+
+Map<String, dynamic> _mapOf(AppScope s, MyMatch x, String puuid, int? rr) => {
+      ...matchMap(s, x.match, puuid),
+      if (rr != null) 'rr': rr,
+    };
 
 // ------------------------------------------------------------------ insights
 
@@ -659,12 +511,12 @@ class _Insights extends StatelessWidget {
     Widget table(String title, Map<String, List<MyMatch>> groups) {
       final rows = groups.entries.toList()..sort((a, b) => b.value.length.compareTo(a.value.length));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title, style: VText.m(10, color: VColors.text)),
+        Text(title, style: VText.b(14, weight: FontWeight.w800)),
         const SizedBox(height: 6),
         Row(children: [
           const Expanded(flex: 3, child: SizedBox()),
-          for (final h in const ['P', 'W', 'L']) SizedBox(width: 28, child: Text(h, textAlign: TextAlign.center, style: VText.m(9))),
-          const Expanded(flex: 3, child: Text('WIN %', textAlign: TextAlign.right, style: TextStyle(fontSize: 9, color: VColors.muted))),
+          for (final h in const ['Played', 'Won', 'Lost']) SizedBox(width: 44, child: Text(h, textAlign: TextAlign.center, style: VText.b(12, color: VColors.muted))),
+          const Expanded(flex: 3, child: Text('Win rate', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: VColors.muted))),
         ]),
         for (final e in rows)
           Builder(builder: (context) {
@@ -673,13 +525,13 @@ class _Insights extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(children: [
-                Expanded(flex: 3, child: Text(e.key.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w800))),
-                for (final v in [e.value.length, ww, ll]) SizedBox(width: 28, child: Text('$v', textAlign: TextAlign.center, style: VText.m(11, color: VColors.text))),
+                Expanded(flex: 3, child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w800))),
+                for (final v in [e.value.length, ww, ll]) SizedBox(width: 44, child: Text('$v', textAlign: TextAlign.center, style: VText.b(13.5, weight: FontWeight.w700))),
                 Expanded(
                   flex: 3,
                   child: Row(children: [
                     Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: rate, minHeight: 7, backgroundColor: VColors.line, color: rate >= 0.5 ? VColors.green : VColors.red))),
-                    SizedBox(width: 38, child: Text('${(rate * 100).round()}%', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
+                    SizedBox(width: 38, child: Text('${(rate * 100).round()}%', textAlign: TextAlign.right, style: VText.b(12.5, weight: FontWeight.w700))),
                   ]),
                 ),
               ]),
@@ -695,17 +547,17 @@ class _Insights extends StatelessWidget {
     }
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('MY PLAY INSIGHTS', style: VText.d(16, weight: FontWeight.w900)),
-        Muted('From the ${list.length} matches loaded here. Draws and unknown results are left out of win rates.', size: 10),
+        Text('How you play', style: VText.d(20, weight: FontWeight.w900)),
+        Muted('From the ${list.length} matches loaded here. Draws and unknown results are left out of win rates.', size: 12.5),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: StatTile(w + l == 0 ? '—' : '${(100 * w / (w + l)).round()}%', 'WIN RATE · ${w}W ${l}L')),
+          Expanded(child: StatTile(w + l == 0 ? '—' : '${(100 * w / (w + l)).round()}%', 'Win rate, $w won, $l lost')),
           const SizedBox(width: 6),
           Expanded(child: StatTile(hasRr ? '${rrTotal >= 0 ? '+' : ''}$rrTotal RR' : '—', 'RR TOTAL (COMPETITIVE)')),
         ]),
         const SizedBox(height: 12),
         LayoutBuilder(builder: (context, box) {
-          final a = table('BY AGENT', byAgent), m = table('BY MAP', byMap);
+          final a = table('By agent', byAgent), m = table('By map', byMap);
           if (box.maxWidth < 620) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 14), m]);
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 20), Expanded(child: m)]);
         }),
@@ -1080,78 +932,24 @@ class _EngagementMap extends StatelessWidget {
 // ------------------------------------------------------------------ match card and details
 
 class _MatchCard extends StatelessWidget {
-  const _MatchCard({required this.x, required this.mapName, required this.agentName, required this.rr, required this.open, required this.onToggle});
+  const _MatchCard({required this.x, required this.puuid, required this.rr, required this.open, required this.onToggle});
   final MyMatch x;
-  final String mapName, agentName;
+  final String puuid;
   final int? rr;
   final bool open;
   final VoidCallback onToggle;
   @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final m = x.match;
-    final mapInfo = DiscoverData.instance.mapByUrl(m.map);
-    final agent = s.content.named('agents', x.agent);
-    final color = x.won == true ? VColors.green : x.won == false ? VColors.red : VColors.muted;
-    final when = m.start.toLocal();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return Container(
-      decoration: ShapeDecoration(shape: cutShape(cut: 12, side: BorderSide(color: color.withValues(alpha: 0.5))), color: VColors.panel2),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        MatchTile(_mapOf(AppScope.of(context), x, puuid, rr), onTap: () => openMatchDetails(context, x.match)),
         InkWell(
           onTap: onToggle,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 96),
-            child: Stack(children: [
-              if (mapInfo != null) Positioned.fill(child: Opacity(opacity: 0.22, child: webImage(mapInfo.listImage.isNotEmpty ? mapInfo.listImage : mapInfo.splash, fit: BoxFit.cover, cacheWidth: 900))),
-              IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(width: 5, color: color),
-                const SizedBox(width: 10),
-                Center(child: SizedBox(width: 52, height: 52, child: agent == null || agent.icon.isEmpty ? const SizedBox.shrink() : webImage(agent.icon))),
-                const SizedBox(width: 10),
-                Expanded(child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      Text(x.result.isEmpty ? queueName(m.queue) : x.result, style: VText.d(18, weight: FontWeight.w900, color: color)),
-                      Text(mapName.toUpperCase(), style: VText.d(18, weight: FontWeight.w800)),
-                    ]),
-                    const SizedBox(height: 2),
-                    Text('${queueName(m.queue)} · ${agentName.toUpperCase()} · ${when.day}/${when.month} ${two(when.hour)}:${two(when.minute)} · ${(m.lengthMs / 60000).round()} MIN',
-                        style: VText.m(10)),
-                    const SizedBox(height: 6),
-                    Wrap(spacing: 6, runSpacing: 4, children: [
-                      for (final t in [
-                        '${x.kills}/${x.deaths}/${x.assists} KDA',
-                        '${x.acs.round()} ACS',
-                        '${x.adr.round()} ADR',
-                        '${(x.hs * 100).round()}% HS',
-                      ])
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: VColors.bg.withValues(alpha: 0.6), border: Border.all(color: VColors.line)),
-                          child: Text(t, style: VText.m(10, color: VColors.text, spacing: 0.8)),
-                        ),
-                    ]),
-                  ]),
-                )),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    if (m.teamRounds.length >= 2) Text('${x.my}-${x.other}', style: VText.d(24, weight: FontWeight.w900, color: color)),
-                    if (rr != null) Text('${rr! >= 0 ? '+' : ''}$rr RR', style: VText.m(10, color: rr! >= 0 ? VColors.green : VColors.red)),
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Match details: teams, scoreboard, rounds, progress and share',
-                        onPressed: () => openMatchDetails(context, m),
-                        icon: const Icon(Icons.open_in_full, size: 18, color: VColors.text),
-                      ),
-                      Icon(open ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
-                    ]),
-                  ]),
-                ),
-              ])),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(children: [
+              Expanded(child: Text('Rounds, buys and hits', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, color: VColors.muted, weight: FontWeight.w600))),
+              Text('${x.adr.round()} ADR, ${(x.hs * 100).round()}% HS', style: VText.b(12.5, color: VColors.muted)),
+              const SizedBox(width: 6),
+              Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: VColors.muted),
             ]),
           ),
         ),
@@ -1159,11 +957,9 @@ class _MatchCard extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
-          child: open ? Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: _Details(x: x)) : const SizedBox(width: double.infinity),
+          child: open ? Panel(padding: const EdgeInsets.all(12), child: _Details(x: x)) : const SizedBox(width: double.infinity),
         ),
-      ]),
-    );
-  }
+      ]);
 }
 
 class _Details extends StatefulWidget {

@@ -18,7 +18,7 @@ import 'player_profile.dart' show openPlayerProfile, PlayerProfileScreen;
 import '../data/share_profile.dart' show shareLink;
 import 'share_profile_screen.dart' show saveMyName, shareProfileLink;
 import '../data/identity.dart';
-import 'profile_tools.dart' show RankPair;
+import 'profile_parts.dart' show AccountPlate, ProfileTile, TileGrid;
 import 'theme.dart';
 import 'widgets.dart';
 import 'my_info_screen.dart';
@@ -55,76 +55,40 @@ class ProfileScreen extends StatelessWidget {
   /// The overview part of My Info: your name and your collection counts.
   List<Widget> _overview(BuildContext context, AppScope s, RiotAccount? riot) {
     final d = s.data;
-    Widget stat(String label, String value) => Expanded(child: StatTile(value, label));
     return [
-      ScreenTitle(riot?.gameName ?? d.profileName.split('#').first, eyebrow: riot != null ? 'riot · ${riot.riotId}' : 'riot',
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-              tooltip: 'Share this account',
-              icon: const Icon(Icons.ios_share, color: VColors.muted),
-              onPressed: () => s.cloud.user == null ? toast(context, 'Log in to your VALOWISH account to have a link.') : shareProfileLink(context, '${shareLink(s)}?tab=valorant&riot=${d.profileId}', me: true),
-            ),
-            if (riotLive(s))
-              IconButton(
-                tooltip: 'My player profile and tracker.gg',
-                icon: const Icon(Icons.person_search_outlined, color: VColors.muted),
-                onPressed: () {
-                  final a = s.riot.active!;
-                  openPlayerProfile(context, puuid: a.puuid, name: a.gameName, tag: a.tagLine);
-                },
-              ),
-          ])),
-      if (riot != null) ...[
-        Builder(builder: (context) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => Identities.refresh(s));
-          s.catalog.ensure('playercards');
-          s.catalog.ensure('playertitles');
-          final ident = Identities.of(s, riot.puuid);
-          final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
-          final title = ident.title.isEmpty ? null : s.catalog.item('playertitles:${ident.title}');
-          return CutClip(
-            cut: 14,
-            child: SizedBox(
-              height: 118,
-              child: Stack(fit: StackFit.expand, children: [
-                if (card != null && card.known && card.hero.isNotEmpty) webImage(card.hero, fit: BoxFit.cover) else const ColoredBox(color: VColors.panel2),
-                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColor(0xF00A0F15), VColor(0x660A0F15)]))),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(children: [
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(border: Border.all(color: VColors.red, width: 2)),
-                      child: card != null && card.known && card.small.isNotEmpty ? webImage(card.small, fit: BoxFit.cover) : const Icon(Icons.person, size: 40, color: VColors.muted),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text.rich(TextSpan(children: [
-                          TextSpan(text: riot.gameName.toUpperCase(), style: VText.d(24, weight: FontWeight.w900)),
-                          TextSpan(text: ' #${riot.riotId.split('#').last}', style: VText.b(13, color: VColors.muted)),
-                        ]), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        if (title != null && title.known) Text(title.name, style: VText.b(12, color: VColors.gold)),
-                        Text([if (ident.level > 0) 'LEVEL ${ident.level}', riot.region.toUpperCase()].join(' · '), style: VText.m(10)),
-                      ]),
-                    ),
-                    RankPair(puuid: riot.puuid, size: 30),
-                  ]),
+      Builder(builder: (context) {
+        void share() => s.cloud.user == null ? toast(context, 'Log in to your VALOWISH account to have a link.') : shareProfileLink(context, '${shareLink(s)}?tab=valorant&riot=${d.profileId}', me: true);
+        if (riot == null) return ScreenTitle(d.profileName.split('#').first, trailing: IconButton(tooltip: 'Share this account', icon: const Icon(Icons.ios_share, color: VColors.muted), onPressed: share));
+        WidgetsBinding.instance.addPostFrameCallback((_) => Identities.refresh(s));
+        s.catalog.ensure('playercards');
+        s.catalog.ensure('playertitles');
+        final ident = Identities.of(s, riot.puuid);
+        Widget act(IconData icon, String t, VoidCallback f, Color c) => Expanded(
+              child: InkWell(
+                onTap: f,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(icon, size: 18, color: c), const SizedBox(width: 8), Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w800)))]),
                 ),
-              ]),
-            ),
-          );
-        }),
-        const SizedBox(height: 10),
-      ],
-      Row(children: [
-        stat('OWNED', fmt(d.owned.length)),
-        const SizedBox(width: 8),
-        stat('WISHLIST', fmt(d.wishlist.length)),
-        const SizedBox(width: 8),
-        stat('FAVORITES', fmt(d.favorites.length)),
-      ]),
+              ),
+            );
+        return AccountPlate(
+          {'riotId': riot.riotId, 'region': riot.region, 'gear': {'level': ident.level, 'card': ident.card, 'title': ident.title}},
+          height: 116,
+          ranks: false,
+          foot: Row(children: [
+            act(Icons.person_search_outlined, 'Riot page', () => openPlayerProfile(context, puuid: riot.puuid, name: riot.gameName, tag: riot.tagLine), VColors.red),
+            Container(width: 1, height: 24, color: VColors.line),
+            act(Icons.ios_share, 'Share', share, VColors.green),
+          ]),
+        );
+      }),
+      const SizedBox(height: 10),
+      TileGrid([
+        ProfileTile('Owned', ProfileTile.number(fmt(d.owned.length)), icon: Icons.inventory_2_outlined, color: VColors.green),
+        ProfileTile('Wishlist', ProfileTile.number(fmt(d.wishlist.length)), icon: Icons.favorite_border, color: VColors.red),
+        ProfileTile('Favorites', ProfileTile.number(fmt(d.favorites.length)), icon: Icons.star_border, color: VColors.gold),
+      ], phone: 3, tablet: 3, wide: 3),
     ];
   }
 }
