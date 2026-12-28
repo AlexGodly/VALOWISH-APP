@@ -499,8 +499,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (mounted) StreakAlerts.instance.attach(AppScope.of(context).data);
       if (minigamesOn() && !TabLayout.off('minigames')) {
         CardEconomy.instance.load();
-        AppSettings.instance.load();
       }
+      // One small answer: events, links and the message on top of the app.
+      if (mounted && AppScope.of(context).cloudAvailable) AppSettings.instance.load();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     // 13.0: a World Cup link (…/app/?cup=…) opens it.
@@ -587,6 +588,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
     final header = Column(mainAxisSize: MainAxisSize.min, children: [
       headerBar,
+      const AppBanner(),
       // Without a VALOWISH account, everything lives only on this device: say so plainly.
       Live(builder: (context, s) => s.cloudAvailable && s.cloud.user == null && !accountNoteHidden
           ? Padding(

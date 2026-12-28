@@ -8,7 +8,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide LaunchMode;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/card_book.dart';
 import '../data/catalog.dart' show Item;
@@ -26,9 +27,11 @@ import 'pack_rip.dart' show sfxPlay, PackCardFace, TiltCard, showTiltCard;
 import '../data/monthly_packs.dart' show PackRarity;
 import '../data/tcg_book.dart' show cardItem, kTcgGames, tcgGame, tcgGameOf, TcgBook;
 import 'wheel_reel.dart' show TokenIcon, tokenName;
+import 'admin_activity.dart';
 import 'admin_badges.dart';
 import 'admin_drops.dart';
 import 'admin_limited.dart';
+import 'admin_sets.dart';
 import 'admin_users.dart';
 import 'card_deck.dart' show DeckTitle;
 import 'profile_parts.dart' show ProfileTile, TileGrid;
@@ -365,22 +368,17 @@ class AdminScreen extends StatefulWidget {
 
 class _AdminScreenState extends State<AdminScreen> {
   String tab = 'home', only = '';
-  final _here = GlobalKey();
-
-  /// Phones: the open section's tab scrolls into view.
-  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        final c = _here.currentContext;
-        if (c != null) Scrollable.ensureVisible(c, alignment: 0.5, duration: const Duration(milliseconds: 250));
-      });
-
   static const _tabs = [
     ('home', 'Overview', Icons.dashboard_outlined, 'Everything at a glance'),
     ('users', 'Users', Icons.people_outline, 'Find anyone, their level, coins and badges'),
+    ('activity', 'Activity', Icons.history, 'What people do, and what admins changed'),
     ('shop', 'Limited drop', Icons.local_fire_department_outlined, 'The cards every player can buy, day by day'),
     ('drops', 'Sent drops', Icons.campaign_outlined, 'Messages, codes and prizes for everyone or a few'),
     ('codes', 'Gift codes', Icons.redeem, 'Codes with WishCoins, XP, tokens, cards and badges'),
+    ('sets', 'Code sets', Icons.confirmation_number_outlined, 'Many different codes at once, with the same prize'),
     ('badges', 'Badges', Icons.military_tech_outlined, 'Design them, and see who has them'),
-    ('app', 'App settings', Icons.tune, 'WishCoin events and links, for everyone'),
+    ('market', 'Market', Icons.storefront, 'Everyone\'s WishCoins, sales and what is for sale'),
+    ('app', 'App settings', Icons.tune, 'A message for everyone, WishCoin events and links'),
   ];
 
   // 27.7: a premium console: a header, a side menu on wide screens and pill
@@ -392,18 +390,18 @@ class _AdminScreenState extends State<AdminScreen> {
     final cur = _tabs.firstWhere((t) => t.$1 == tab);
     final content = switch (tab) {
       'drops' => const DropsAdminTab(),
+      'activity' => const ActivityAdminTab(),
       'codes' => const _CodesTab(),
+      'sets' => const CodeSetsAdminTab(),
+      'market' => const MarketAdminTab(),
       'badges' => const BadgesAdminTab(),
       'users' => UsersAdminTab(key: ValueKey('users $only'), only: only),
       'shop' => const LimitedDropAdmin(),
       'app' => const _AppSettingsTab(),
-      _ => _OverviewTab(go: (t, [o = '']) {
-          setState(() {
+      _ => _OverviewTab(go: (t, [o = '']) => setState(() {
             tab = t;
             only = o;
-          });
-          _show();
-        }),
+          })),
     };
     final header = Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
@@ -428,33 +426,33 @@ class _AdminScreenState extends State<AdminScreen> {
         if (s.cloud.username.isNotEmpty) Badge2('@${s.cloud.username}', VColors.gold, small: true),
       ]),
     );
-    Widget navItem((String, String, IconData, String) t, {bool rail = false}) {
+    void open(String t) => setState(() {
+          tab = t;
+          only = '';
+        });
+    Widget navItem((String, String, IconData, String) t) {
       final on = tab == t.$1;
       return Padding(
-        key: on ? _here : null,
-        padding: rail ? const EdgeInsets.only(bottom: 6) : const EdgeInsets.only(right: 6),
-        child: Material(
-          color: on ? VColors.red.withValues(alpha: 0.18) : (rail ? Colors.transparent : VColors.panel),
-          shape: cutShape(cut: 8, side: BorderSide(color: on ? VColors.red : (rail ? Colors.transparent : VColors.line))),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              setState(() {
-                tab = t.$1;
-                only = '';
-              });
-              _show();
-            },
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: rail ? 12 : 9),
-              child: Row(mainAxisSize: rail ? MainAxisSize.max : MainAxisSize.min, children: [
-                Icon(t.$3, size: 19, color: on ? VColors.red : VColors.muted),
-                const SizedBox(width: 10),
-                Text(t.$2, style: VText.b(14, weight: FontWeight.w800, color: VColors.text)),
-              ]),
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Stack(children: [
+          if (on) const Positioned.fill(child: TabPlate()),
+          Material(
+            color: Colors.transparent,
+            shape: cutShape(cut: 8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => open(t.$1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                child: Row(children: [
+                  Icon(t.$3, size: 20, color: on ? Colors.white : VColors.muted),
+                  const SizedBox(width: 12),
+                  Text(t.$2, style: VText.d(16.5, weight: FontWeight.w800, color: on ? Colors.white : VColors.text)),
+                ]),
+              ),
             ),
           ),
-        ),
+        ]),
       );
     }
 
@@ -463,10 +461,7 @@ class _AdminScreenState extends State<AdminScreen> {
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         header,
         if (!wide)
-          SizedBox(
-            height: 54,
-            child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 9, 12, 7), child: Row(children: [for (final t in _tabs) navItem(t)])),
-          ),
+          Padding(padding: const EdgeInsets.fromLTRB(12, 9, 12, 7), child: PremiumTabs([for (final t in _tabs) PTab(t.$1, t.$2, t.$3)], value: tab, onChanged: open)),
         Expanded(
           child: wide
               ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -474,7 +469,7 @@ class _AdminScreenState extends State<AdminScreen> {
                     width: 220,
                     padding: const EdgeInsets.all(12),
                     decoration: const BoxDecoration(border: Border(right: BorderSide(color: VColors.line))),
-                    child: ListView(children: [for (final t in _tabs) navItem(t, rail: true)]),
+                    child: ListView(children: [for (final t in _tabs) navItem(t)]),
                   ),
                   Expanded(child: Padding(padding: const EdgeInsets.only(top: 10), child: content)),
                 ])
@@ -772,8 +767,16 @@ String rewardText(Map r) => [
       if ('${r['message'] ?? ''}'.isNotEmpty) 'a message',
     ].join(', ');
 
+/// 42.0: a set of codes with the same prize: a new one, or [existing]. Answers
+/// its number, null when nothing was saved.
+Future<int?> openSetEditor(BuildContext context, {Map? existing, bool copy = false}) =>
+    Navigator.of(context).push<int>(MaterialPageRoute(builder: (_) => _CodeEditor(existing: existing, copy: copy, set: true)));
+
 class _CodeEditor extends StatefulWidget {
-  const _CodeEditor({this.existing, this.copy = false});
+  const _CodeEditor({this.existing, this.copy = false, this.set = false});
+
+  /// Many codes at once instead of one.
+  final bool set;
   final Map? existing;
 
   /// 40.0: a new code with the same prizes.
@@ -802,6 +805,11 @@ class _CodeEditorState extends State<_CodeEditor> {
   late Set<String> badges = {for (final x in asList(r['badges'])) '$x'};
   DateTime? expires;
   late bool anyone = (widget.existing?['max_uses'] as num?)?.toInt() == 0;
+  late final title = TextEditingController(text: widget.copy ? '' : '${widget.existing?['name'] ?? ''}');
+  late final prefix = TextEditingController(text: '${widget.existing?['prefix'] ?? ''}');
+  final count = TextEditingController(text: '50');
+  late int each = (widget.existing?['each'] as num?)?.toInt() ?? 1;
+  bool busy = false;
 
   @override
   void initState() {
@@ -821,47 +829,89 @@ class _CodeEditorState extends State<_CodeEditor> {
     if (r != null) setState(() => set(r));
   }
 
+  Map<String, dynamic> get _reward => {
+        if (_n(coinsC) > 0) 'coins': _n(coinsC),
+        if (_n(xpC) > 0) 'xp': _n(xpC),
+        if (_n(luckC) > 0) 'luck': _n(luckC),
+        if (_n(pirateC) > 0) 'pirate': _n(pirateC),
+        if (_n(rareC) > 0) 'rare': _n(rareC),
+        if (_n(keysC) > 0) 'keys': _n(keysC),
+        if (_n(ticketsC) > 0) 'tickets': _n(ticketsC),
+        if (_n(freeC) > 0) 'free': _n(freeC),
+        if (cards.isNotEmpty) 'cards': cards,
+        if (pictures.isNotEmpty) 'pictures': pictures,
+        if (badges.isNotEmpty) 'badges': badges.toList(),
+        if (message.text.trim().isNotEmpty) 'message': message.text.trim(),
+      };
+
   Future<void> _save() async {
-    final k = code.text.trim().toUpperCase();
-    if (!RegExp(r'^[A-Z0-9-]{4,32}$').hasMatch(k)) {
-      toast(context, 'Codes are 4 to 32 letters, numbers or dashes.');
-      return;
+    if (busy) return;
+    final reward = _reward;
+    final k = code.text.trim().toUpperCase(), pre = prefix.text.trim().toUpperCase(), n = _n(count);
+    if (widget.set) {
+      if (title.text.trim().isEmpty) return toast(context, 'Give the set a name, so you know it later.');
+      if (reward.isEmpty) return toast(context, 'Add a prize first.');
+      if (widget.isNew && !RegExp(r'^[A-Z0-9]{0,8}$').hasMatch(pre)) return toast(context, 'The start of the codes is up to 8 letters or numbers.');
+      if (widget.isNew && (n < 1 || n > 1000)) return toast(context, 'A set has 1 to 1,000 codes.');
+    } else if (!RegExp(r'^[A-Z0-9-]{4,32}$').hasMatch(k)) {
+      return toast(context, 'Codes are 4 to 32 letters, numbers or dashes.');
     }
+    setState(() => busy = true);
     try {
-      await _db.rpc('vw_admin_save_code', params: {
-        'c': {
-          'code': k,
-          'reward': {
-            if (_n(coinsC) > 0) 'coins': _n(coinsC),
-            if (_n(xpC) > 0) 'xp': _n(xpC),
-            if (_n(luckC) > 0) 'luck': _n(luckC),
-            if (_n(pirateC) > 0) 'pirate': _n(pirateC),
-            if (_n(rareC) > 0) 'rare': _n(rareC),
-            if (_n(keysC) > 0) 'keys': _n(keysC),
-            if (_n(ticketsC) > 0) 'tickets': _n(ticketsC),
-            if (_n(freeC) > 0) 'free': _n(freeC),
-            if (cards.isNotEmpty) 'cards': cards,
-            if (pictures.isNotEmpty) 'pictures': pictures,
-            if (badges.isNotEmpty) 'badges': badges.toList(),
-            if (message.text.trim().isNotEmpty) 'message': message.text.trim(),
+      final ends = expires?.toUtc().toIso8601String() ?? '';
+      if (widget.set) {
+        final id = await _db.rpc('vw_admin_set_save', params: {
+          'b': {
+            if (!widget.isNew) 'id': widget.existing!['id'],
+            if (widget.isNew) ...{'prefix': pre, 'n': n},
+            'name': title.text.trim(),
+            'reward': reward,
+            'expires': ends,
+            'each': each,
+            'note': note.text.trim(),
+            'off': widget.isNew ? false : widget.existing!['off'] == true,
           },
-          'max_uses': anyone ? 0 : _n(uses).clamp(1, 1000000),
-          'expires': expires?.toUtc().toIso8601String() ?? '',
-          'note': note.text.trim(),
-        },
+        });
+        if (mounted) Navigator.pop(context, (id as num).toInt());
+        return;
+      }
+      await _db.rpc('vw_admin_save_code', params: {
+        'c': {'code': k, 'reward': reward, 'max_uses': anyone ? 0 : _n(uses).clamp(1, 1000000), 'expires': ends, 'note': note.text.trim()},
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) toast(context, _err(e));
+      if (mounted) {
+        setState(() => busy = false);
+        toast(context, _err(e));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.isNew ? 'NEW GIFT CODE' : 'EDIT ${widget.existing!['code']}'), actions: [TextButton(onPressed: _save, child: const Text('SAVE'))]),
+        appBar: AppBar(title: Text(widget.set ? (widget.isNew ? 'NEW CODE SET' : 'EDIT THE SET') : widget.isNew ? 'NEW GIFT CODE' : 'EDIT ${widget.existing!['code']}'), actions: [
+          Padding(padding: const EdgeInsets.only(right: 10), child: FilledButton(onPressed: busy ? null : _save, child: Text(widget.set && widget.isNew ? 'MAKE THEM' : 'SAVE'))),
+        ]),
         body: ListenableBuilder(
           listenable: BadgeDefs.instance,
-          builder: (context, _) => ListView(padding: const EdgeInsets.all(16), children: [
+          builder: (context, _) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: ListView(padding: const EdgeInsets.all(16), children: [
+            if (widget.set) ...[
+              TextField(controller: title, maxLength: 60, decoration: const InputDecoration(labelText: 'Name of the set', hintText: 'New Year giveaway')),
+              if (widget.isNew) ...[
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: TextField(controller: count, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'How many codes', helperText: 'Up to 1,000'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: TextField(controller: prefix, maxLength: 8, textCapitalization: TextCapitalization.characters, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'They start with', hintText: 'Nothing', counterText: ''))),
+                ]),
+                const SizedBox(height: 7),
+                Wrap(spacing: 7, runSpacing: 7, children: [for (final v in const [10, 25, 50, 100, 250, 500, 1000]) PremiumChip(label: Text(fmt(v)), selected: _n(count) == v, onSelected: (_) => setState(() => count.text = '$v'))]),
+                const SizedBox(height: 9),
+                Text('They look like ${prefix.text.trim().isEmpty ? '' : '${prefix.text.trim().toUpperCase()}-'}7KXM-Q2WP. Each one works once.', style: VText.b(13.5, color: VColors.muted)),
+              ],
+              const SizedBox(height: 16),
+              Text('What each code gives', style: VText.d(19, weight: FontWeight.w900)),
+              const SizedBox(height: 9),
+            ] else
             TextField(
               controller: code,
               enabled: widget.isNew,
@@ -929,6 +979,11 @@ class _CodeEditorState extends State<_CodeEditor> {
                 ),
             ]),
             const SizedBox(height: 12),
+            if (widget.set) ...[
+              Text('HOW MANY ONE PERSON CAN REDEEM', style: VText.d(16, weight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 7, runSpacing: 7, children: [for (final v in const [1, 2, 3, 5, 10, 0]) PremiumChip(label: Text(v == 0 ? 'No limit' : '$v'), selected: each == v, onSelected: (_) => setState(() => each = v))]),
+            ] else ...[
             Text('WHO CAN REDEEM IT', style: VText.d(16, weight: FontWeight.w800)),
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 6, children: [
@@ -939,7 +994,8 @@ class _CodeEditorState extends State<_CodeEditor> {
               const SizedBox(height: 6),
               TextField(controller: uses, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'How many people can redeem it')),
             ],
-            const Padding(padding: EdgeInsets.only(top: 4), child: Muted('Each account can redeem a code once.', size: 11)),
+            const Padding(padding: EdgeInsets.only(top: 4), child: Muted('Each account can redeem a code once.', size: 12)),
+            ],
             const SizedBox(height: 12),
             Text('HOW LONG IT WORKS', style: VText.d(16, weight: FontWeight.w800)),
             const SizedBox(height: 4),
@@ -967,8 +1023,8 @@ class _CodeEditorState extends State<_CodeEditor> {
               decoration: const InputDecoration(labelText: 'Message for whoever claims it', hintText: 'Shown when the code is redeemed', prefixIcon: Icon(Icons.chat_bubble_outline)),
             ),
             const SizedBox(height: 10),
-            TextField(controller: note, decoration: const InputDecoration(labelText: 'Note (only admins see it)')),
-          ]),
+            TextField(controller: note, maxLength: 120, decoration: const InputDecoration(labelText: 'Note (only admins see it)')),
+          ]))),
         ),
       );
 }
@@ -1084,7 +1140,7 @@ class AdminSettings extends StatelessWidget {
                 AdminState.instance.ping();
               },
               title: const Text('Admin section', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Users, gift codes, badges and app settings. Tap the VALOWISH logo at the top to open it. Off: hidden on this device.', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              subtitle: const Text('Users, codes, badges, the market and app settings. Tap the VALOWISH logo at the top to open it. Off: hidden on this device.', style: TextStyle(fontSize: 11, color: VColors.muted)),
             ),
             if (on) FilledButton.icon(onPressed: () => openAdmin(context), icon: const Icon(Icons.admin_panel_settings_outlined), label: const Text('OPEN ADMIN')),
           ]);
@@ -1142,32 +1198,53 @@ class _OverviewTabState extends State<_OverviewTab> {
         if (error != null) ...[Panel(accent: VColors.red, child: Row(children: [Expanded(child: Text(error!)), TextButton(onPressed: _load, child: const Text('TRY AGAIN'))])), const SizedBox(height: 12)],
         Wrap(spacing: 8, runSpacing: 8, children: [
           act(Icons.campaign_outlined, 'SEND A DROP', () => openDropEditor(context), main: true),
-          act(Icons.redeem, 'NEW GIFT CODE', () => widget.go('codes')),
+          act(Icons.redeem, 'GIFT CODES', () => widget.go('codes')),
+          act(Icons.confirmation_number_outlined, 'MANY CODES AT ONCE', () => widget.go('sets')),
+          act(Icons.chat_bubble_outline, 'MESSAGE ON TOP OF THE APP', () => widget.go('app')),
           act(Icons.local_fire_department_outlined, 'EDIT TODAY\'S DROP', () => widget.go('shop')),
         ]),
+        if (st != null) ...[
+          const SizedBox(height: 16),
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text('New users in 30 days', style: VText.d(19, weight: FontWeight.w900))),
+                Builder(builder: (_) {
+                  final now = (st['new7'] as num?)?.toInt() ?? 0, was = (st['new7b'] as num?)?.toInt() ?? 0;
+                  return Text(now == was ? 'Same as the week before' : now > was ? '${now - was} more than the week before' : '${was - now} fewer than the week before', style: VText.b(13, weight: FontWeight.w700, color: now >= was ? VColors.green : VColors.amber));
+                }),
+              ]),
+              const SizedBox(height: 12),
+              DayBars([for (final x in asList(st['joins'])) (x as num?)?.toInt() ?? 0], what: 'joined'),
+            ]),
+          ),
+        ],
         const SizedBox(height: 18),
         const DeckTitle('PEOPLE', icon: Icons.people_outline, color: VColors.red),
         TileGrid([
           tile('Users', 'users', Icons.people_outline, VColors.red, tab: 'users'),
           tile('New this week', 'new7', Icons.person_add_alt, VColors.green, tab: 'users', only: 'new'),
           tile('Signed in this week', 'active7', Icons.login, const VColor(0xFF4FB8E8), tab: 'users'),
+          tile('Used it today', 'saved1', Icons.today_outlined, VColors.green, tab: 'activity'),
           tile('Riot accounts', 'riot', Icons.sports_esports_outlined, VColors.red, tab: 'users', only: 'riot'),
           tile('Admins', 'admins', Icons.admin_panel_settings_outlined, VColors.gold, tab: 'users', only: 'admins'),
-        ], phone: 2, tablet: 3, wide: 5),
+        ], phone: 2, tablet: 3, wide: 6),
         const SizedBox(height: 20),
         const DeckTitle('REWARDS', icon: Icons.card_giftcard, color: VColors.violet),
         TileGrid([
           tile('Gift codes', 'codes', Icons.redeem, VColors.violet, tab: 'codes'),
-          tile('Codes redeemed', 'redeems', Icons.card_giftcard, VColors.violet, tab: 'codes'),
+          tile('Code sets', 'sets', Icons.confirmation_number_outlined, VColors.violet, tab: 'sets'),
+          tile('Codes in sets', 'setcodes', Icons.confirmation_number_outlined, VColors.violet, tab: 'sets'),
+          tile('Codes redeemed', 'redeems', Icons.card_giftcard, VColors.violet, tab: 'activity'),
           tile('Badges', 'badges', Icons.military_tech_outlined, VColors.gold, tab: 'badges'),
           tile('Badges given', 'given', Icons.workspace_premium_outlined, VColors.gold, tab: 'badges'),
-        ], phone: 2, tablet: 4, wide: 4),
+        ], phone: 2, tablet: 3, wide: 6),
         const SizedBox(height: 20),
         const DeckTitle('CARDS', icon: Icons.style_outlined, color: VColors.amber),
         TileGrid([
           ProfileTile('Sold from today\'s drop', ProfileTile.number(drop == null ? '…' : fmt(sold)), icon: Icons.local_fire_department_outlined, color: VColors.amber, onTap: () => widget.go('shop')),
           ProfileTile('Today\'s drop', ProfileTile.number(drop == null ? '…' : picked ? 'Edited' : 'Usual', size: 19), icon: Icons.edit_calendar_outlined, color: VColors.amber, onTap: () => widget.go('shop')),
-          tile('Market listings', 'listings', Icons.storefront, const VColor(0xFF4FB8E8)),
+          tile('Market listings', 'listings', Icons.storefront, const VColor(0xFF4FB8E8), tab: 'market'),
           tile('Trades', 'trades', Icons.swap_horiz, const VColor(0xFF4FB8E8)),
           tile('Share links', 'shares', Icons.link, VColors.green),
         ], phone: 2, tablet: 3, wide: 5),
@@ -1186,6 +1263,17 @@ class AppSettings extends ChangeNotifier {
   bool _loaded = false;
 
   String get discord => values['discord'] ?? '';
+
+  /// 42.0: a line on top of the app for everyone: {id, text, color, link,
+  /// until}. Null when there is none or it's over.
+  Map<String, dynamic>? get banner {
+    try {
+      final m = asMap(jsonDecode(values['banner'] ?? '{}')), until = DateTime.tryParse('${m['until'] ?? ''}');
+      return '${m['text'] ?? ''}'.trim().isEmpty || (until != null && until.isBefore(DateTime.now())) ? null : m;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// 40.0: a WishCoin event: everything you earn, times this, until then.
   void _event() {
@@ -1242,6 +1330,8 @@ class _AppSettingsTabState extends State<_AppSettingsTab> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+        ListenableBuilder(listenable: AppSettings.instance, builder: (context, _) => _BannerPanel(key: ValueKey(AppSettings.instance.values['banner']), save: (v) => _save('banner', v))),
+        const SizedBox(height: 12),
         ListenableBuilder(listenable: AppSettings.instance, builder: (context, _) => _EventPanel(save: (v) => _save('event', v))),
         const SizedBox(height: 12),
         Panel(
@@ -1365,4 +1455,126 @@ class EventBanner extends StatelessWidget {
       ]),
     );
   }
+}
+
+const kBannerColors = {'red': VColors.red, 'gold': VColors.gold, 'green': VColors.green, 'violet': VColors.violet, 'blue': VColor(0xFF4FB8E8)};
+
+/// 42.0: write the line on top of the app.
+class _BannerPanel extends StatefulWidget {
+  const _BannerPanel({super.key, required this.save});
+  final Future<void> Function(String value) save;
+  @override
+  State<_BannerPanel> createState() => _BannerPanelState();
+}
+
+class _BannerPanelState extends State<_BannerPanel> {
+  late final Map<String, dynamic> now = AppSettings.instance.banner ?? const {};
+  late final text = TextEditingController(text: '${now['text'] ?? ''}'), link = TextEditingController(text: '${now['link'] ?? ''}');
+  late String color = '${now['color'] ?? 'red'}';
+  int days = 3;
+
+  @override
+  void dispose() {
+    text.dispose();
+    link.dispose();
+    super.dispose();
+  }
+
+  Map<String, dynamic> get _m => {
+        'id': DateTime.now().millisecondsSinceEpoch.toRadixString(36),
+        'text': text.text.trim(),
+        'color': color,
+        if (link.text.trim().isNotEmpty) 'link': link.text.trim(),
+        if (days > 0) 'until': DateTime.now().add(Duration(days: days)).toUtc().toIso8601String(),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final on = now.isNotEmpty, until = DateTime.tryParse('${now['until'] ?? ''}')?.toLocal();
+    return Panel(
+      accent: kBannerColors[color] ?? VColors.red,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.chat_bubble_outline, color: kBannerColors[color]),
+          const SizedBox(width: 9),
+          Expanded(child: Text('MESSAGE ON TOP OF THE APP', style: VText.d(19, weight: FontWeight.w900))),
+          if (on) Badge2('ON NOW', kBannerColors[color] ?? VColors.red, small: true),
+        ]),
+        const SizedBox(height: 5),
+        Text(on ? 'Everyone sees it${until == null ? '' : ' until ${until.day}/${until.month} at ${until.hour}:${until.minute.toString().padLeft(2, '0')}'}, until they close it.' : 'One line everyone sees the next time they open VALOWISH: maintenance, news, a giveaway. They can close it.', style: VText.b(13.5, color: VColors.muted)),
+        const SizedBox(height: 11),
+        TextField(controller: text, maxLength: 160, minLines: 1, maxLines: 3, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Message')),
+        TextField(controller: link, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Link it opens (optional)', hintText: 'https://…')),
+        const SizedBox(height: 11),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (final e in kBannerColors.entries)
+            InkWell(onTap: () => setState(() => color = e.key), child: Container(width: 40, height: 34, decoration: ShapeDecoration(color: e.value, shape: cutShape(cut: 7, side: BorderSide(color: color == e.key ? VColors.text : Colors.transparent, width: 2))))),
+          const SizedBox(width: 8),
+          for (final d in const [1, 3, 7, 0]) PremiumChip(label: Text(d == 0 ? 'Until I stop it' : '$d day${d == 1 ? '' : 's'}'), selected: days == d, onSelected: (_) => setState(() => days = d)),
+        ]),
+        if (text.text.trim().isNotEmpty) ...[const SizedBox(height: 13), AppBannerLine(_m, onClose: () {})],
+        const SizedBox(height: 13),
+        Row(children: [
+          if (on) Expanded(child: OutlinedButton(onPressed: () => widget.save(''), child: const Text('TAKE IT OFF'))),
+          if (on) const SizedBox(width: 9),
+          Expanded(
+            child: FilledButton(
+              onPressed: text.text.trim().isEmpty
+                  ? null
+                  : () async {
+                      final l = link.text.trim();
+                      if (l.isNotEmpty && Uri.tryParse(l)?.scheme != 'https') return toast(context, 'The link starts with https://');
+                      if (await confirm(context, title: 'SHOW IT TO EVERYONE?', message: text.text.trim(), ok: 'SHOW IT')) widget.save(jsonEncode(_m));
+                    },
+              child: Text(on ? 'CHANGE IT' : 'SHOW IT'),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// The line itself.
+class AppBannerLine extends StatelessWidget {
+  const AppBannerLine(this.m, {super.key, required this.onClose});
+  final Map m;
+  final VoidCallback onClose;
+  @override
+  Widget build(BuildContext context) {
+    final c = kBannerColors['${m['color']}'] ?? VColors.red, link = '${m['link'] ?? ''}';
+    return Material(
+      color: Colors.transparent,
+      shape: cutShape(cut: 9, side: BorderSide(color: c)),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(gradient: LinearGradient(colors: [c.withValues(alpha: 0.42), VColors.panel])),
+        child: InkWell(
+          onTap: link.isEmpty ? null : () => launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 5, 4, 5),
+            child: Row(children: [
+              Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Text('${m['text']}', style: VText.b(14, weight: FontWeight.w700)))),
+              if (link.isNotEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.open_in_new, size: 18)),
+              IconButton(tooltip: 'Close', visualDensity: VisualDensity.compact, onPressed: onClose, icon: const Icon(Icons.close, size: 19)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// On top of every page, until it's closed or over.
+class AppBanner extends StatelessWidget {
+  const AppBanner({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([AppSettings.instance, StorePrefs.instance]),
+        builder: (context, _) {
+          final m = AppSettings.instance.banner;
+          if (m == null || StorePrefs.instance.get<String>('banner.closed') == '${m['id']}') return const SizedBox.shrink();
+          return Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 6), child: AppBannerLine(m, onClose: () => StorePrefs.instance.put('banner.closed', '${m['id']}')));
+        },
+      );
 }

@@ -353,6 +353,12 @@ class Notices extends ChangeNotifier {
       final at = DateTime.tryParse('${x['at'] ?? ''}');
       final from = '${info['from'] ?? RegExp(r'@([a-z0-9_.\-]+)').firstMatch(note)?.group(1) ?? ''}';
       // An admin set your level and WishCoins.
+      if (note.startsWith('@admin:set name=')) {
+        final n = note.substring(16);
+        d.setName(n);
+        add('drop', {'title': 'Your name was changed', 'body': n.isEmpty ? 'An admin removed your name. People see your username.' : 'An admin named you $n.'}, at: at);
+        continue;
+      }
       if (note.startsWith('@admin:set ')) {
         final c = int.tryParse(RegExp(r'coins=(\d+)').firstMatch(note)?.group(1) ?? '');
         final l = int.tryParse(RegExp(r'level=(\d+)').firstMatch(note)?.group(1) ?? '');
