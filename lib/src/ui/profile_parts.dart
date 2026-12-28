@@ -43,7 +43,7 @@ class ProfileTile extends StatelessWidget {
             padding: small ? const EdgeInsets.fromLTRB(11, 9, 9, 9) : const EdgeInsets.fromLTRB(12, 11, 12, 11),
             child: small
                 ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [if (mark != null) ...[mark, const SizedBox(width: 6)], Expanded(child: name)]),
+                    Row(children: [if (mark != null) ...[mark, const SizedBox(width: 6)], Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: name))]),
                     const SizedBox(height: 3),
                     v,
                     if (under != null) under,
@@ -297,7 +297,7 @@ class MatchTile extends StatelessWidget {
                     ]),
                     maxLines: 1,
                   ),
-                  Text([if (who.isNotEmpty) who, '${m['map'] ?? ''}', if (q.isNotEmpty) _nice(queueName(q)), if (at != null) agoText(at)].where((x) => x.isNotEmpty).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: Colors.white70)),
+                  Text([if (who.isNotEmpty) who, '${m['map'] ?? ''}', if (at != null) agoText(at), if (q.isNotEmpty) _nice(queueName(q))].where((x) => x.isNotEmpty).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: Colors.white70)),
                 ]),
               ),
               const SizedBox(width: 8),
@@ -401,7 +401,7 @@ class AccountPlate extends StatelessWidget {
           width: 74,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             SizedBox(width: height * 0.38, height: height * 0.38, child: icon.isEmpty ? const Icon(Icons.help_outline, color: Colors.white38) : webImage(icon)),
-            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w800, color: Colors.white)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(name, maxLines: 1, style: VText.b(12, weight: FontWeight.w800, color: Colors.white))),
             Text(label, style: VText.b(11, color: Colors.white60)),
           ]),
         );

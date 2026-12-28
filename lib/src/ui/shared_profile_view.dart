@@ -77,6 +77,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
   final Set<String> editions = {}, weapons = {};
   String? calMonth, calDay;
   int _lines = 20;
+  List<Widget> _numbers = const [];
 
   List<String> get _keys {
     final accs = asMap(widget.data['accounts']);
@@ -94,6 +95,14 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     SkinLines.instance.ensure().then((_) {
       if (mounted) setState(() {});
     });
+  }
+
+  ScrollController? _plates;
+
+  @override
+  void dispose() {
+    _plates?.dispose();
+    super.dispose();
   }
 
   @override
@@ -125,6 +134,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           SizedBox(
             height: 88,
             child: ListView.separated(
+              controller: _plates ??= ScrollController(initialScrollOffset: (keys.indexOf(acc) * 277.0 - 70).clamp(0, double.infinity).toDouble()),
               scrollDirection: Axis.horizontal,
               itemCount: keys.length,
               separatorBuilder: (_, __) => const SizedBox(width: 9),
@@ -181,6 +191,29 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     }
     final wide = MediaQuery.sizeOf(context).width >= 700;
     ProfileTile tile(String l, String v, IconData? icon, Color c, {String image = '', String sub = '', VoidCallback? onTap}) => ProfileTile(l, ProfileTile.number(v, size: 21), icon: icon, image: image, color: c, sub: sub, small: true, onTap: onTap);
+    _numbers = [
+      TileGrid([
+        if (w['vp'] != null) tile('VP', fmt(w['vp'] ?? 0), null, VColors.red, image: kVpIcon),
+        if (w['rad'] != null) tile('Radianite', fmt(w['rad'] ?? 0), null, _teal, image: kRadIcon),
+        if (w['kc'] != null) tile('Credits', fmt(w['kc'] ?? 0), null, VColors.gold, image: kKcIcon),
+        if (skins > 0) tile('Skins', fmt(skins), Icons.gps_fixed, VColors.red, onTap: () => setState(() => _tab('skins'))),
+        if (a['value'] == true && skins > 0) tile('Collection', '${fmt(vp)} VP', Icons.diamond_outlined, _blue),
+        if (asList(a['favorites']).isNotEmpty) tile('Favorites', fmt(asList(a['favorites']).length), Icons.star_border, VColors.gold, onTap: () => setState(() {
+              _tab('lists');
+              sub = 'favorites';
+            })),
+        if (c.isNotEmpty) ...[
+          tile('K/D', '${c['kd']}', Icons.my_location, VColors.green),
+          tile('KDA', '${c['kda']}', Icons.handshake_outlined, VColors.green),
+          tile('Headshots', '${c['hs']}%', Icons.adjust, VColors.violet),
+          tile('Win rate', '${c['winrate']}%', Icons.emoji_events_outlined, VColors.amber),
+          tile('Combat score', '${c['acs']}', Icons.bolt, VColors.amber),
+          if ((c['adr'] as num? ?? 0) > 0) tile('Damage / round', '${c['adr']}', Icons.local_fire_department_outlined, VColors.red),
+        ],
+      ], phone: 3, tablet: 4, wide: 6),
+      if (c.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text('Numbers from the last ${c['matches']} matches', style: VText.b(12, color: VColors.muted))),
+      const SizedBox(height: 16),
+    ];
     final ranks = [
       if (r.isNotEmpty) RankPlate('Current rank', icon: '${r['icon'] ?? ''}', name: '${r['name'] ?? 'Unranked'}', sub: (r['tier'] as num? ?? 0) >= 3 ? '${r['rr'] ?? 0} RR' : ''),
       if (r.isNotEmpty) RankPlate('Peak rank', icon: '${r['peakIcon'] ?? ''}', name: '${r['peakName'] ?? 'None'}', sub: '${r['peakSeason'] ?? ''}', color: VColors.gold),
@@ -231,27 +264,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       ),
       const SizedBox(height: 9),
       if (ranks.isNotEmpty) ...[IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: ranks[0]), const SizedBox(width: 9), Expanded(child: ranks[1])])), const SizedBox(height: 9)],
-      TileGrid([
-        if (w['vp'] != null) tile('VP', fmt(w['vp'] ?? 0), null, VColors.red, image: kVpIcon),
-        if (w['rad'] != null) tile('Radianite', fmt(w['rad'] ?? 0), null, _teal, image: kRadIcon),
-        if (w['kc'] != null) tile('Credits', fmt(w['kc'] ?? 0), null, VColors.gold, image: kKcIcon),
-        if (skins > 0) tile('Skins', fmt(skins), Icons.gps_fixed, VColors.red, onTap: () => setState(() => _tab('skins'))),
-        if (a['value'] == true && skins > 0) tile('Collection', '${fmt(vp)} VP', Icons.diamond_outlined, _blue),
-        if (asList(a['favorites']).isNotEmpty) tile('Favorites', fmt(asList(a['favorites']).length), Icons.star_border, VColors.gold, onTap: () => setState(() {
-              _tab('lists');
-              sub = 'favorites';
-            })),
-        if (c.isNotEmpty) ...[
-          tile('K/D', '${c['kd']}', Icons.my_location, VColors.green),
-          tile('KDA', '${c['kda']}', Icons.handshake_outlined, VColors.green),
-          tile('Headshots', '${c['hs']}%', Icons.adjust, VColors.violet),
-          tile('Win rate', '${c['winrate']}%', Icons.emoji_events_outlined, VColors.amber),
-          tile('Combat score', '${c['acs']}', Icons.bolt, VColors.amber),
-          if ((c['adr'] as num? ?? 0) > 0) tile('Damage / round', '${c['adr']}', Icons.local_fire_department_outlined, VColors.red),
-        ],
-      ], phone: 3, tablet: 4, wide: 6),
-      if (c.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text('Numbers from the last ${c['matches']} matches', style: VText.b(12, color: VColors.muted))),
-      const SizedBox(height: 16),
+      const SizedBox(height: 5),
     ];
   }
 
@@ -360,8 +373,8 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         final subs = [
           if (st['daily'] != null) ('daily', 'Daily', Icons.storefront_outlined),
           if (asList(st['night']).isNotEmpty) ('night', 'Night Market', Icons.nightlight_round),
-          if (st['bundles'] != null) ('bundles', 'Bundles', Icons.inventory_2_outlined),
-          if (st['accessories'] != null) ('acc', 'Accessories', Icons.style_outlined),
+          if (asList(st['bundles']).isNotEmpty) ('bundles', 'Bundles', Icons.inventory_2_outlined),
+          if (asList(st['accessories']).isNotEmpty) ('acc', 'Accessories', Icons.style_outlined),
           if (a['calendar'] != null) ('cal', 'Calendar', Icons.calendar_month),
         ];
         out.add(_subTabs(subs));
@@ -560,6 +573,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${ps.length - _lines * 2}'))));
         }
       case 'overview':
+        out.addAll(_numbers);
         final combat = asMap(stats['combat']);
         final subs = [
           if (stats['matches'] != null) ('matches', 'Matches', Icons.sports_esports_outlined),
