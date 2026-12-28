@@ -91,6 +91,14 @@ class PackedCards {
     String own(List r) => r.length > 5 ? '${r[5]}'.replaceFirst('http://', 'https://') : '';
     final ids = [for (final r in rows) '${r[0]}'], lower = [for (final x in ids) x.toLowerCase()], owns = [for (final r in rows) own(r)];
     final img = '${j['img'] ?? ''}';
+    final order = Uint32List.fromList([for (var i = 0; i < rows.length; i++) i]
+      ..sort((a, b) {
+        final c = lower[a].compareTo(lower[b]);
+        return c != 0 ? c : a.compareTo(b);
+      }));
+    final deal = [for (final i in order) if (owns[i] != 'none' && (owns[i].isNotEmpty || img.isNotEmpty)) i];
+    // The same order unless codes have capital letters.
+    if (Iterable<int>.generate(ids.length).any((i) => ids[i] != lower[i])) deal.sort((a, b) => ids[a].compareTo(ids[b]));
     return PackedCards._(
       sets: [for (final s in (j['sets'] as List? ?? const []).whereType<List>()) '${s.length > 1 ? s[1] : ''}'],
       rarities: [for (final r in (j['rarities'] as List? ?? const []).whereType<List>()) ('${r.isNotEmpty ? r[0] : ''}', r.length > 1 ? (r[1] as num).toInt() : 3)],
@@ -102,12 +110,8 @@ class PackedCards {
       own: _Texts(owns),
       set: Int32List.fromList([for (final r in rows) r.length > 2 ? (r[2] as num).toInt() : -1]),
       rarity: Int32List.fromList([for (final r in rows) r.length > 3 ? (r[3] as num).toInt() : -1]),
-      find: Uint32List.fromList([for (var i = 0; i < rows.length; i++) i]
-        ..sort((a, b) {
-          final c = lower[a].compareTo(lower[b]);
-          return c != 0 ? c : a.compareTo(b);
-        })),
-      dealt: Uint32List.fromList([for (var i = 0; i < rows.length; i++) if (owns[i] != 'none' && (owns[i].isNotEmpty || img.isNotEmpty)) i]..sort((a, b) => ids[a].compareTo(ids[b]))),
+      find: order,
+      dealt: Uint32List.fromList(deal),
     );
   }
   PackedCards._({required this.sets, required this.rarities, required this.img, required this.thumb, required this.ids, required this.names, required this.numbers, required this.own, required this.set, required this.rarity, required this.find, required this.dealt});
@@ -194,6 +198,17 @@ class TcgGame {
   /// Where a card is, by its id. 24.0.1: pictures are saved in lower case and
   /// card codes may not be, so an id in other letters finds it too.
   int? indexOf(String id) {
+    final k = _found[id];
+    if (k != null) return k;
+    final i = _look(id);
+    if (i != null) _found[id] = i;
+    return i;
+  }
+
+  /// The cards looked up before (the ones you own, stores and packs).
+  final Map<String, int> _found = {};
+
+  int? _look(String id) {
     final head = 'tcg:${info.id}:';
     if (id.length < head.length || id.substring(0, head.length).toLowerCase() != head.toLowerCase()) return null;
     final code = id.substring(head.length), low = code.toLowerCase();
@@ -348,6 +363,8 @@ class TcgBook extends ChangeNotifier {
   Item? item(String id) {
     final g = games[tcgGameOf(id)];
     if (g == null) return null;
+    final kept = g._items[id];
+    if (kept != null) return kept;
     final i = g.indexOf(id);
     return i == null ? null : g.itemAt(i);
   }
