@@ -13,12 +13,12 @@ import 'package:valowish/src/ui/leaderboards.dart';
 import 'package:valowish/src/ui/special_dock.dart';
 
 class Skins extends Catalog {
-  final all = [for (var i = 0; i < 80; i++) Item(id: 'skins:$i', kind: 'skins', name: 'Skin $i', tierName: 'Ultra Edition', icon: 'x')];
+  final all = [for (var i = 0; i < 80; i++) Item(id: 'skins:$i', kind: 'skins', name: 'Skin $i', weapon: 'Vandal', tierName: 'Ultra Edition', icon: 'x')];
   @override
   List<Item> kind(String k) => k == 'skins' ? all : const [];
 }
 
-AppData player(int seed) => AppData()..root = {'cardBook': {'seed': seed}};
+AppData player(int seed) => AppData()..root = {'cardBook': <String, dynamic>{'seed': seed}};
 
 List<String> shown(String page) => [for (final (id, on) in TabLayout.of(page)) if (on) id];
 
