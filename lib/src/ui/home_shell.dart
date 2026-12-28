@@ -473,6 +473,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     });
     // New players: create an account, log in or continue without one (once).
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A profile link opens the profile, without the welcome in front of it.
+      final q = Uri.base.queryParameters;
+      if (kIsWeb && (q['gamer'] ?? q['collector'] ?? q['share']) != null) return;
       if (mounted && shouldWelcome(AppScope.of(context))) showWelcome(context);
     });
     CrashLog.instance.setScreen(_main[index].name);
