@@ -3,7 +3,7 @@ import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
-import 'admin_screen.dart' show AdminState, openAdmin;
+import 'admin_screen.dart' show AdminState, AppSettings, openAdmin;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
 import '../data/minigames.dart' show MiniStats;
@@ -54,6 +54,7 @@ import 'valowish_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
+import 'special_dock.dart';
 import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
@@ -265,12 +266,28 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     for (final (i, t) in kToolPages.indexed) _MainTab(9 + i, t.$2, t.$3, tool: t.$1),
   ];
   /// 34.0: and the main tabs you made.
-  static List<_MainTab> get _main => [..._fixed, for (final (i, c) in TabLayout.customs.indexed) _MainTab(_fixed.length + i, c.name, c.iconData, custom: c.page)];
+  static List<_MainTab> get _main => [..._fixed, for (final (i, c) in TabLayout.real(() => TabLayout.customs).indexed) _MainTab(_fixed.length + i, c.name, c.iconData, custom: c.page)];
   static const _mainIcons = [Icons.storefront, Icons.sensors, Icons.military_tech_outlined, Icons.inventory_2_outlined, Icons.explore_outlined, Icons.event_note_outlined, Icons.sports_esports_outlined, Icons.person_outline];
 
   /// Your dock (or sidebar), in your order.
   List<_MainTab> _dock(BuildContext context) =>
       TabLayout.arrange(context, 'main', [for (final t in _main) if (t.page != 8 || minigamesOn()) t], (t) => TabInfo(t.id, t.name, t.icon, extra: t.tool != null));
+
+  /// 40.0: the same tabs for the slanted dock and sidebar.
+  List<DockEntry> _places(BuildContext context, List<_MainTab> tabs) => [
+        for (final t in tabs)
+          DockEntry(
+            label: t.name,
+            center: t.page == kValowishPage,
+            active: t.page == index,
+            icon: (size, color) => SizedBox(width: size + 10, height: size + 8, child: _Counted(t.page, active: t.page == index, child: Center(child: _dockIcon(t, size, color, t.page == index)))),
+            onTap: () {
+              UiSfx.instance.play('dock');
+              _go(t.page);
+            },
+            onHold: () => openTabEditor(context),
+          ),
+      ];
 
   /// The first page to open.
   int _first() {
@@ -283,13 +300,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// one after the start, so opening VALOWISH never does everything at once.
   final Set<int> _opened = {};
   Timer? _warm;
-  int _customs = TabLayout.customs.length;
+  int _customs = TabLayout.real(() => TabLayout.customs).length;
 
-  bool _off(int page) => page < _main.length && TabLayout.off(_main[page].id);
+  bool _off(int page) => page < _main.length && (TabLayout.off(_main[page].id) || (page == 0 && _noStore));
+
+  /// Nothing that shows a store is shown, so it doesn't load by itself.
+  bool get _noStore => const ['daily', 'bundles', 'accessories', 'night'].every((t) => TabLayout.stopped('Store', t));
 
   void _warmNext() {
     if (!mounted) return;
-    final shown = {for (final (id, on) in TabLayout.of('main')) if (on) id};
+    final shown = TabLayout.shownNow;
     int? next;
     for (final t in _main) {
       if (_opened.contains(t.page) || t.page == index || (t.page == 8 && !minigamesOn())) continue;
@@ -308,7 +328,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   /// Keeps the open pages right after your tabs change.
   void _tidy() {
-    final n = TabLayout.customs.length;
+    final n = TabLayout.real(() => TabLayout.customs).length;
     if (n != _customs) {
       _customs = n;
       _opened.removeWhere((x) => x >= _fixed.length);
@@ -324,7 +344,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       setState(() {
         _tidy();
         // The open tab was hidden: go to the first one.
-        final shown = {for (final (id, on) in TabLayout.of('main')) if (on) id};
+        final shown = TabLayout.shownNow;
         if (!shown.contains(_main[index].id)) index = _first();
       });
       _syncWatch();
@@ -387,7 +407,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       final s = AppScope.of(context);
       // The accounts on your profile first, then the stores of the others.
       AccountsSync.run(s).whenComplete(() {
-        if (s.riot.autoLoad) checkOtherStores(s.data, s.catalog, s.riot);
+        if (s.riot.autoLoad && !TabLayout.stopped('Store', 'daily')) checkOtherStores(s.data, s.catalog, s.riot);
       });
     }
     _accounts = Timer(const Duration(minutes: 30), _syncAccounts);
@@ -476,7 +496,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     StorePrefs.instance.addListener(_prefsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) StreakAlerts.instance.attach(AppScope.of(context).data);
-      if (minigamesOn() && !TabLayout.off('minigames')) CardEconomy.instance.load();
+      if (minigamesOn() && !TabLayout.off('minigames')) {
+        CardEconomy.instance.load();
+        AppSettings.instance.load();
+      }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     // 13.0: a World Cup link (…/app/?cup=…) opens it.
@@ -656,7 +679,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         backgroundColor: Colors.transparent,
         body: VBackground(
           child: Row(children: [
-            _Rail(index: index, onTap: _go, tabs: _dock(context)),
+            if (specialDock) SfxTag('none', child: SpecialRail(tabs: _places(context, _dock(context)), top: const _RailLogo())) else _Rail(index: index, onTap: _go, tabs: _dock(context)),
             Expanded(child: Column(children: [
               header,
               Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
@@ -676,7 +699,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // The page's own tabs (and sub-tabs) as icon rows above the dock.
           ShellTabRows(page: _main[index].custom ?? _main[index].name),
-          _Dock(index: index, onTap: _go, tabs: _dock(context)),
+          LayoutBuilder(builder: (context, box) {
+            final tabs = _dock(context), all = _places(context, tabs);
+            if (!specialDock || !SpecialDock.fits(box.maxWidth - 20, tabs.length)) return _Dock(index: index, onTap: _go, tabs: tabs);
+            return SafeArea(
+              top: false,
+              child: Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), child: SfxTag('none', child: SpecialDock(tabs: all))),
+            );
+          }),
         ]),
       ),
     );
@@ -750,6 +780,12 @@ class _Dock extends StatelessWidget {
   }
 }
 
+Widget _dockIcon(_MainTab tab, double size, Color color, bool active) => tab.page == kValowishPage
+    ? Image.asset('assets/branding/valowish-mark-256.png', width: size, height: size, color: color, colorBlendMode: BlendMode.srcIn, filterQuality: FilterQuality.medium)
+    : tab.glyph != null
+        ? VIcon(tab.glyph!, size: size, active: active, color: color)
+        : Icon(tab.icon, size: size, color: color);
+
 class _DockItem extends StatelessWidget {
   const _DockItem({required this.tab, required this.active, required this.onTap, this.room = 60});
   final double room;
@@ -789,11 +825,7 @@ class _DockItem extends StatelessWidget {
                 shadows: active ? [BoxShadow(color: VColors.red.withValues(alpha: 0.45), blurRadius: 16)] : const [],
               ),
               child: _Counted(tab.page, active: active, child: Center(
-                child: tab.page == kValowishPage
-                    ? Image.asset('assets/branding/valowish-mark-256.png', width: math.min(24, room * 0.52), height: math.min(24, room * 0.52), color: active ? Colors.white : VColors.muted, colorBlendMode: BlendMode.srcIn, filterQuality: FilterQuality.medium)
-                    : tab.glyph != null
-                    ? VIcon(tab.glyph!, size: math.min(24, room * 0.52), active: active, color: active ? Colors.white : VColors.muted)
-                    : Icon(tab.icon, size: math.min(24, room * 0.52), color: active ? Colors.white : VColors.muted),
+                child: _dockIcon(tab, math.min(24, room * 0.52), active ? Colors.white : VColors.muted, active),
               )),
             ),
             if (names)
@@ -828,6 +860,19 @@ class _Counted extends StatelessWidget {
   }
 }
 
+/// The mark at the top of the sidebar; opens Admin for admins.
+class _RailLogo extends StatelessWidget {
+  const _RailLogo();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AdminState.instance,
+        builder: (context, _) => InkWell(
+          onTap: AdminState.instance.shown ? () => openAdmin(context) : null,
+          child: Tooltip(message: AdminState.instance.shown ? 'Admin' : 'VALOWISH', child: Image.asset('assets/branding/valowish-mark-256.png', height: 30)),
+        ),
+      );
+}
+
 /// Desktop: the same icons down the left edge.
 class _Rail extends StatelessWidget {
   const _Rail({required this.index, required this.onTap, required this.tabs});
@@ -843,13 +888,7 @@ class _Rail extends StatelessWidget {
         right: false,
         child: Column(children: [
           const SizedBox(height: 18),
-          ListenableBuilder(
-            listenable: AdminState.instance,
-            builder: (context, _) => InkWell(
-              onTap: AdminState.instance.shown ? () => openAdmin(context) : null,
-              child: Tooltip(message: AdminState.instance.shown ? 'Admin' : 'VALOWISH', child: Image.asset('assets/branding/valowish-mark-256.png', height: 30)),
-            ),
-          ),
+          const _RailLogo(),
           const SizedBox(height: 22),
           Expanded(
             child: SingleChildScrollView(

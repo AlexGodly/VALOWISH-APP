@@ -25,6 +25,7 @@ import 'card_shop.dart' show CoinAmount, CollectCard, ensureCardData, openCardVi
 import 'collectors.dart';
 import 'multiplayer_screen.dart' show inviteToParty;
 import 'compare_profiles.dart';
+import 'leaderboards.dart' show LevelPlaceChip;
 import 'net_image.dart';
 import 'notices_screen.dart' show agoText;
 import 'person.dart' show bgOf;
@@ -305,6 +306,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ]),
                 if (u.isNotEmpty && u != name) Text('@$u', style: VText.b(13, weight: FontWeight.w600, color: Colors.white70)),
+                if (u.isNotEmpty && lvl > 0) Padding(padding: const EdgeInsets.only(top: 6), child: LevelPlaceChip(u, onDark: true)),
                 if (badges.isNotEmpty || d['joined'] != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),

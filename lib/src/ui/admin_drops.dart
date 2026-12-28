@@ -24,6 +24,10 @@ String _who(Map a) => switch ('${a['kind']}') {
       _ => 'Everyone',
     };
 
+/// Writes a drop. [from]: edit it, or with [copy] start a new one like it.
+Future<bool> openDropEditor(BuildContext context, {Map<String, dynamic>? from, bool copy = false, List<String> users = const []}) async =>
+    await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _DropEditor(from: from, copy: copy, users: users))) ?? false;
+
 class DropsAdminTab extends StatefulWidget {
   const DropsAdminTab({super.key});
   @override
@@ -32,6 +36,7 @@ class DropsAdminTab extends StatefulWidget {
 
 class _DropsAdminTabState extends State<DropsAdminTab> {
   List<Map<String, dynamic>>? list;
+  String q = '', show = 'all';
 
   @override
   void initState() {
@@ -52,62 +57,104 @@ class _DropsAdminTabState extends State<DropsAdminTab> {
     }
   }
 
+  Future<void> _open({Map<String, dynamic>? from, bool copy = false}) async {
+    if (await openDropEditor(context, from: from, copy: copy)) _load();
+  }
+
+  Future<void> _delete(Map c) async {
+    if (!await confirm(context, title: 'DELETE THIS DROP?', message: 'It disappears for everyone. What people already claimed stays theirs.', ok: 'DELETE', danger: true)) return;
+    try {
+      await _db.rpc('vw_admin_cast_delete', params: {'cast_no': c['id']});
+    } catch (e) {
+      if (mounted) toast(context, _err(e));
+    }
+    _load();
+  }
+
+  static bool _over(Map c) => DateTime.tryParse('${c['expires'] ?? ''}')?.isBefore(DateTime.now()) ?? false;
+
   @override
   Widget build(BuildContext context) {
-    final l = list;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 80), children: [
-      FilledButton.icon(
-        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15)),
-        onPressed: () async {
-          final r = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const _DropEditor()));
-          if (r == true) _load();
-        },
-        icon: const Icon(Icons.campaign_outlined),
-        label: const Text('NEW DROP'),
-      ),
-      const SizedBox(height: 14),
+    final words = q.toLowerCase().split(' ').where((w) => w.isNotEmpty);
+    final l = list == null
+        ? null
+        : [
+            for (final c in list!)
+              if (words.every('${c['title']} ${c['body']} ${c['code']} ${_who(asMap(c['audience']))}'.toLowerCase().contains))
+                if (show == 'all' || (show == 'on') != _over(c)) c,
+          ];
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
+      Row(children: [
+        Expanded(child: TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search what was sent', isDense: true))),
+        const SizedBox(width: 9),
+        SizedBox(height: 48, child: FilledButton.icon(onPressed: _open, icon: const Icon(Icons.add, size: 19), label: const Text('NEW'))),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 7, runSpacing: 7, children: [
+        for (final (k, t) in const [('all', 'All'), ('on', 'Still open'), ('over', 'Over')]) ChoiceChip(showCheckmark: false, label: Text(t), selected: show == k, onSelected: (_) => setState(() => show = k)),
+      ]),
+      const SizedBox(height: 12),
       if (l == null)
-        const Center(child: CircularProgressIndicator())
+        const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
       else if (l.isEmpty)
-        const Muted('Nothing sent yet. A drop can be just a message, a gift code, or prizes people claim.')
+        Padding(padding: const EdgeInsets.all(26), child: Center(child: Muted(list!.isEmpty ? 'Nothing sent yet. Send a message, a gift code or prizes people claim.' : 'Nothing matches.')))
       else
-        for (final c in l)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Panel(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text('${c['title']}', style: VText.d(20, weight: FontWeight.w900))),
-                  IconButton(
-                    tooltip: 'Delete',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () async {
-                      if (!await confirm(context, title: 'DELETE THIS DROP?', message: 'It disappears for everyone. What people already claimed stays theirs.', ok: 'DELETE', danger: true)) return;
-                      try {
-                        await _db.rpc('vw_admin_cast_delete', params: {'cast_no': c['id']});
-                      } catch (e) {
-                        if (context.mounted) toast(context, _err(e));
-                      }
-                      _load();
-                    },
-                  ),
-                ]),
-                Text('${_who(asMap(c['audience']))} · ${agoText(DateTime.tryParse('${c['at']}') ?? DateTime.now())}', style: VText.b(12, color: VColors.gold)),
-                if ('${c['body']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${c['body']}', maxLines: 4, overflow: TextOverflow.ellipsis, style: VText.b(13))),
-                if (asMap(c['reward']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(rewardText(asMap(c['reward'])), style: VText.b(13, weight: FontWeight.w700))),
-                if ('${c['code']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Code ${c['code']}', style: VText.d(16, weight: FontWeight.w800, color: VColors.violet))),
-                const SizedBox(height: 8),
-                Text(asMap(c['reward']).isEmpty ? 'Sent to ${fmt(c['reach'] as num? ?? 0)}' : '${fmt(c['claims'] as num? ?? 0)} of ${fmt(c['reach'] as num? ?? 0)} claimed', style: VText.b(12, color: VColors.muted)),
+        for (final c in l) Padding(padding: const EdgeInsets.only(bottom: 10), child: _card(c)),
+    ]);
+  }
+
+  Widget _card(Map<String, dynamic> c) {
+    final reward = asMap(c['reward']), over = _over(c), ends = DateTime.tryParse('${c['expires'] ?? ''}')?.toLocal();
+    final claims = (c['claims'] as num?)?.toInt() ?? 0, reach = (c['reach'] as num?)?.toInt() ?? 0;
+    return Material(
+      color: VColors.panel,
+      shape: cutShape(cut: 11, side: BorderSide(color: over ? VColors.line : VColors.gold.withValues(alpha: 0.55))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(from: c),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(15, 13, 6, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('${c['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900, height: 1.1))),
+              PopupMenuButton<String>(
+                tooltip: 'More',
+                icon: const Icon(Icons.more_vert, color: VColors.muted),
+                onSelected: (v) => switch (v) { 'edit' => _open(from: c), 'copy' => _open(from: c, copy: true), _ => _delete(c) },
+                itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Edit')), PopupMenuItem(value: 'copy', child: Text('Send one like it')), PopupMenuItem(value: 'delete', child: Text('Delete'))],
+              ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(right: 9),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('To ${_who(asMap(c['audience'])).replaceFirst('Everyone', 'everyone')}, ${agoText(DateTime.tryParse('${c['at']}') ?? DateTime.now())}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w700, color: VColors.gold)),
+                if ('${c['body']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text('${c['body']}', maxLines: 3, overflow: TextOverflow.ellipsis, style: VText.b(14))),
+                if (reward.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(rewardText(reward), style: VText.b(14, weight: FontWeight.w800))),
+                if ('${c['code']}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text('Code ${c['code']}', style: VText.d(17, weight: FontWeight.w800, color: VColors.violet))),
+                const SizedBox(height: 10),
+                if (reward.isNotEmpty) ...[
+                  ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: reach == 0 ? 0 : (claims / reach).clamp(0.0, 1.0), minHeight: 6, backgroundColor: VColors.line, color: over ? VColors.muted : VColors.green)),
+                  const SizedBox(height: 5),
+                ],
+                Text(
+                  '${reward.isEmpty ? 'Sent to ${fmt(reach)}' : '${fmt(claims)} of ${fmt(reach)} claimed'}${ends == null ? '' : over ? ', over since ${ends.day}/${ends.month}' : ', until ${ends.day}/${ends.month}/${ends.year}'}',
+                  style: VText.b(13, color: VColors.muted),
+                ),
               ]),
             ),
-          ),
-    ]);
+          ]),
+        ),
+      ),
+    );
   }
 }
 
 class _DropEditor extends StatefulWidget {
-  const _DropEditor();
+  const _DropEditor({this.from, this.copy = false, this.users = const []});
+  final Map<String, dynamic>? from;
+  final bool copy;
+  final List<String> users;
+  bool get editing => from != null && !copy;
   @override
   State<_DropEditor> createState() => _DropEditorState();
 }
@@ -121,12 +168,35 @@ class _DropEditorState extends State<_DropEditor> {
   List<String> cards = [], pictures = [];
   List<Map<String, dynamic>> codes = const [];
   int days = 0;
+
+  /// When the drop being edited ends; [days] counts from now instead.
+  DateTime? ends;
   bool busy = false;
 
   @override
   void initState() {
     super.initState();
     BadgeDefs.instance.load();
+    if (widget.users.isNotEmpty) {
+      kind = 'users';
+      users.addAll(widget.users);
+    }
+    if (widget.from case final c?) {
+      title.text = '${c['title'] ?? ''}';
+      body.text = '${c['body'] ?? ''}';
+      code.text = '${c['code'] ?? ''}';
+      final r = asMap(c['reward']), a = asMap(c['audience']);
+      for (final k in n.keys) {
+        if ((r[k] as num? ?? 0) > 0) n[k]!.text = '${r[k]}';
+      }
+      cards = [for (final x in asList(r['cards'])) '$x'];
+      pictures = [for (final x in asList(r['pictures'])) '$x'];
+      giveBadges.addAll([for (final x in asList(r['badges'])) '$x']);
+      kind = '${a['kind'] ?? 'all'}';
+      users.addAll([for (final x in asList(a['users'])) '$x']);
+      badges.addAll([for (final x in asList(a['badges'])) '$x']);
+      if (widget.editing) ends = DateTime.tryParse('${c['expires'] ?? ''}');
+    }
     _db.rpc('vw_admin_codes').then((r) {
       if (mounted) setState(() => codes = [for (final x in asList(r)) if (x is Map) asMap(x)]);
     }, onError: (_) {});
@@ -165,21 +235,24 @@ class _DropEditorState extends State<_DropEditor> {
     if (kind == 'users' && users.isEmpty) return toast(context, 'Add at least one username.');
     if (kind == 'badges' && badges.isEmpty) return toast(context, 'Pick at least one badge.');
     final what = [if (body.text.trim().isNotEmpty) 'a message', if (code.text.trim().isNotEmpty) 'code ${code.text.trim().toUpperCase()}', if (reward.isNotEmpty) rewardText(reward)].join(', ');
-    if (!await confirm(context, title: 'SEND THIS DROP?', message: 'To ${_who(audience)}: ${what.isEmpty ? 'only the title' : what}. They get it right away.', ok: 'SEND')) return;
+    final edit = widget.editing;
+    if (!await confirm(context, title: edit ? 'SAVE THE CHANGES?' : 'SEND THIS DROP?', message: '${edit ? 'For' : 'To'} ${_who(audience).replaceFirst('Everyone', 'everyone')}: ${what.isEmpty ? 'only the title' : what}. ${edit ? 'Whoever claimed it already keeps what they got.' : 'They get it right away.'}', ok: edit ? 'SAVE' : 'SEND')) return;
     setState(() => busy = true);
     try {
-      await _db.rpc('vw_admin_cast_save', params: {
+      final until = days > 0 ? DateTime.now().add(Duration(days: days)) : ends;
+      await _db.rpc(edit ? 'vw_admin_cast_edit' : 'vw_admin_cast_save', params: {
+        if (edit) 'cast_no': widget.from!['id'],
         'c': {
           'title': title.text.trim(),
           'body': body.text.trim(),
           'code': code.text.trim().toUpperCase(),
           'reward': reward,
           'audience': audience,
-          'expires': days == 0 ? '' : DateTime.now().add(Duration(days: days)).toUtc().toIso8601String(),
+          'expires': until?.toUtc().toIso8601String() ?? '',
         }
       });
       if (mounted) {
-        toast(context, 'Drop sent');
+        toast(context, edit ? 'Saved for everyone who has it' : 'Drop sent');
         Navigator.pop(context, true);
       }
     } catch (e) {
@@ -192,15 +265,15 @@ class _DropEditorState extends State<_DropEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('NEW DROP')),
+        appBar: AppBar(title: Text(widget.editing ? 'EDIT DROP' : 'NEW DROP')),
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.viewInsetsOf(context).bottom),
             child: FilledButton.icon(
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
               onPressed: busy ? null : _send,
-              icon: const Icon(Icons.send),
-              label: Text('SEND TO ${kind == 'all' ? 'EVERYONE' : kind == 'users' ? '${users.length} USER${users.length == 1 ? '' : 'S'}' : '${badges.length} BADGE${badges.length == 1 ? '' : 'S'}'}'),
+              icon: Icon(widget.editing ? Icons.save_outlined : Icons.send),
+              label: Text(widget.editing ? 'SAVE CHANGES' : 'SEND TO ${kind == 'all' ? 'EVERYONE' : kind == 'users' ? '${users.length} USER${users.length == 1 ? '' : 'S'}' : '${badges.length} BADGE${badges.length == 1 ? '' : 'S'}'}'),
             ),
           ),
         ),
@@ -211,6 +284,7 @@ class _DropEditorState extends State<_DropEditor> {
               constraints: const BoxConstraints(maxWidth: 760),
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 const DeckTitle('WHO GETS IT', icon: Icons.people_outline, color: VColors.red),
+                if (widget.editing) Muted('${_who(audience)}. Send one like it to reach someone else.', size: 13.5) else ...[
                 Wrap(spacing: 7, runSpacing: 7, children: [
                   for (final (k, l) in const [('all', 'Everyone'), ('users', 'Specific users'), ('badges', 'By badge')]) ChoiceChip(label: Text(l), selected: kind == k, onSelected: (_) => setState(() => kind = k)),
                 ]),
@@ -225,6 +299,7 @@ class _DropEditorState extends State<_DropEditor> {
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final b in BadgeDefs.instance.defs.keys) FilterChip(label: Text(BadgeDefs.instance.nameOf(b)), selected: badges.contains(b), onSelected: (v) => setState(() => v ? badges.add(b) : badges.remove(b))),
                   ]),
+                ],
                 ],
                 const SizedBox(height: 22),
                 const DeckTitle('MESSAGE', icon: Icons.chat_bubble_outline, color: VColors.violet),
@@ -289,7 +364,20 @@ class _DropEditorState extends State<_DropEditor> {
                 ],
                 const SizedBox(height: 22),
                 const DeckTitle('HOW LONG', icon: Icons.timer_outlined, color: VColors.muted),
-                Wrap(spacing: 7, runSpacing: 7, children: [for (final d in const [0, 1, 3, 7, 30]) ChoiceChip(label: Text(d == 0 ? 'No end' : '$d day${d == 1 ? '' : 's'}'), selected: days == d, onSelected: (_) => setState(() => days = d))]),
+                Wrap(spacing: 7, runSpacing: 7, children: [
+                  if (ends != null) ChoiceChip(label: Text('Until ${ends!.toLocal().day}/${ends!.toLocal().month}, as it was'), selected: days == 0, onSelected: (_) => setState(() => days = 0)),
+                  for (final d in const [0, 1, 3, 7, 30])
+                    if (d > 0 || ends == null || !widget.editing)
+                      ChoiceChip(label: Text(d == 0 ? 'No end' : '$d day${d == 1 ? '' : 's'}${widget.editing ? ' from now' : ''}'), selected: days == d && (d > 0 || ends == null), onSelected: (_) => setState(() => days = d)),
+                  if (ends != null)
+                    ActionChip(
+                      label: const Text('Take the end off'),
+                      onPressed: () => setState(() {
+                        ends = null;
+                        days = 0;
+                      }),
+                    ),
+                ]),
                 const SizedBox(height: 22),
                 const DeckTitle('PREVIEW', icon: Icons.visibility_outlined, color: VColors.muted, sub: 'What they see'),
                 IgnorePointer(
@@ -300,7 +388,7 @@ class _DropEditorState extends State<_DropEditor> {
                     'code': code.text.trim().toUpperCase(),
                     'reward': reward,
                     'at': DateTime.now().toIso8601String(),
-                    if (days > 0) 'expires': DateTime.now().add(Duration(days: days)).toIso8601String(),
+                    if (days > 0 || ends != null) 'expires': (days > 0 ? DateTime.now().add(Duration(days: days)) : ends!).toIso8601String(),
                   }),
                 ),
               ]),

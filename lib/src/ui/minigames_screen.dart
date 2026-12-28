@@ -29,8 +29,7 @@ import 'multiplayer_screen.dart' show MultiplayerScreen;
 import 'notices_screen.dart' show NoticeBell;
 import '../data/card_book.dart';
 import '../data/tcg_book.dart' show cardItem;
-import '../data/perf.dart';
-import 'admin_screen.dart' show redeemCode;
+import 'admin_screen.dart' show EventBanner, redeemCode;
 import 'card_shop.dart';
 import 'collectors.dart';
 import 'wishcoin.dart';
@@ -275,7 +274,6 @@ class MinigamesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       // 16.0: off by default; nothing below runs until it's turned on.
-      if (!minigamesOn()) return MinigamesOff(embedded: embedded);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) autoClaimMatches(context, s);
       });
@@ -328,7 +326,7 @@ class MinigamesScreen extends StatelessWidget {
       }
 
       // 29.0: the level showcase.
-      final hero = MiniHero(st: st, book: book, plays: plays.toInt(), onCoins: () => showCoinLog(context, st));
+      final hero = MiniHero(username: s.cloud.username, st: st, book: book, plays: plays.toInt(), onCoins: () => showCoinLog(context, st));
       // 30.0: the WishCoin balance in its own section.
       final wallet = WalletCard(
         st: st,
@@ -395,7 +393,7 @@ class MinigamesScreen extends StatelessWidget {
       final games = bigCard(Icons.style, '${book.kinds.length} CARD GAMES', 'GAME CARDS', 'Every card game with its progress, filters and values', uniqueColor('hub:games'),
           () => _push(context, const CardGamesPage()));
       final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', uniqueColor('hub:collectors'), () => _push(context, const CollectorsScreen()));
-      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY GAME', 'LEADERBOARDS', 'WishCoins, level and every game', uniqueColor('hub:boards'), () => showLeaderboards(context));
+      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY PLAYER', 'LEADERBOARDS', 'By level and by WishCoins', uniqueColor('hub:boards'), () => showLeaderboards(context));
       // 19.0.2: Spin: 6 collections of 50 cards every week.
       final packages = bigCard(Icons.redeem, 'NEW EVERY MONDAY', 'SPIN', '6 collections of 50 cards: spin 1, or 5 for the price of 3', uniqueColor('hub:packages'),
           () => _push(context, const CardShopScreen(tab: 'packages')));
@@ -441,6 +439,8 @@ class MinigamesScreen extends StatelessWidget {
         // 35.0: your collector profile and what you received, always at the top.
         const HubTop(),
         const SizedBox(height: 10),
+        // 40.0: a WishCoin event an admin started.
+        const EventBanner(),
         hero,
         const SizedBox(height: 12),
         wallet,
@@ -489,16 +489,6 @@ class MinigamesScreen extends StatelessWidget {
         ], 2),
         const SizedBox(height: 12),
         const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 10),
-        const SizedBox(height: 18),
-        Panel(
-          child: Row(children: [
-            const Icon(Icons.power_settings_new, color: VColors.muted),
-            const SizedBox(width: 10),
-            const Expanded(child: Muted('Turn Minigames off to hide them and stop everything they do in the background. Your WishCoins, XP and cards are kept for when you turn them back on.', size: 12)),
-            const SizedBox(width: 10),
-            OutlinedButton(onPressed: () => setMinigames(false), child: const Text('TURN OFF MINIGAMES')),
-          ]),
-        ),
       ]);
       if (embedded) return body;
       return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
@@ -516,36 +506,6 @@ EdgeInsets gamePad(BuildContext context, {double top = 8, double bottom = 40}) {
   return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
-/// 16.0: what Minigames show while they're off: one option to turn them on.
-class MinigamesOff extends StatelessWidget {
-  const MinigamesOff({super.key, this.embedded = false});
-  final bool embedded;
-  @override
-  Widget build(BuildContext context) {
-    final body = Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Panel(
-            accent: VColors.red,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Icon(Icons.sports_esports_outlined, color: VColors.red, size: 44),
-              const SizedBox(height: 10),
-              Text('MINIGAMES ARE OFF', textAlign: TextAlign.center, style: VText.d(24, weight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              const Muted('Games, WishCoins, cards, the WishCoin shop, the player market and collectors. While off, none of it runs, so VALOWISH uses less. You can also turn this on in Settings › Minigames.', size: 12),
-              const SizedBox(height: 14),
-              FilledButton.icon(onPressed: () => setMinigames(true), icon: const Icon(Icons.power_settings_new), label: const Text('TURN ON MINIGAMES')),
-            ]),
-          ),
-        ),
-      ),
-    );
-    if (embedded) return body;
-    return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);
-  }
-}
 
 /// 35.0: a game's picture for the Multiplayer showcase, skins and ranks included.
 String miniArt(AppScope s, MiniGameDef def, int i) {
@@ -744,7 +704,6 @@ Future<void> showRunResult(BuildContext context, {required String game, required
   final s = AppScope.of(context);
   final st = MiniStats(s.data);
   final r = st.record(game, score: score, right: right, total: total, title: title);
-  submitScore(game, score);
   final best = (st.game(game)['best'] as num?)?.toInt() ?? score;
   if (!context.mounted) return;
   // 30.0: a premium result card with its sound.

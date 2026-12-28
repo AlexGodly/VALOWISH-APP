@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/json_util.dart';
-import '../data/perf.dart' show minigamesOn;
 import '../data/store_prefs.dart';
 import '../data/tab_layout.dart';
 import 'theme.dart';
@@ -14,6 +13,21 @@ import 'widgets.dart';
 
 void openTabEditor(BuildContext context, [String page = 'main']) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => TabEditor(page: page), settings: const RouteSettings(name: 'Your tabs')));
+
+/// Arranges a preset without touching the tabs you use now. Answers its new
+/// layout, and whether to equip it; null when you leave without saving.
+Future<(Map<String, dynamic>, bool)?> _arrangePreset(BuildContext context, String name, Map layout) async {
+  TabLayout.beginDraft(layout);
+  bool? r;
+  Map<String, dynamic> done;
+  try {
+    r = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => TabEditor(preset: name), settings: const RouteSettings(name: 'A tab preset')));
+  } finally {
+    done = TabLayout.endDraft();
+    TabLayout.version.value++;
+  }
+  return r == null ? null : (done, r);
+}
 
 void openTabPresets(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TabPresets(), settings: const RouteSettings(name: 'Tab presets')));
@@ -90,7 +104,7 @@ class _AddTabsState extends State<_AddTabs> {
       if (p == page) continue;
       final l = <(String, TabInfo)>[
         for (final t in TabLayout.infos(p))
-          if (!t.id.startsWith('custom:') && TabLayout.canMove(p, t.id) && (minigamesOn() || (t.id != 'minigames' && t.id != 'games')))
+          if (!t.id.startsWith('custom:') && TabLayout.canMove(p, t.id))
             if (words.every('${t.label} $p'.toLowerCase().contains)) (t.id, t),
       ];
       if (l.isNotEmpty) groups.add((p, l));
@@ -156,14 +170,24 @@ class _AddTabsState extends State<_AddTabs> {
 }
 
 class TabEditor extends StatefulWidget {
-  const TabEditor({super.key, this.page = 'main'});
+  const TabEditor({super.key, this.page = 'main', this.preset = ''});
   final String page;
+
+  /// The preset being arranged; empty for your own tabs.
+  final String preset;
   @override
   State<TabEditor> createState() => _TabEditorState();
 }
 
 class _TabEditorState extends State<TabEditor> {
   late String page = widget.page;
+  final Map _start = TabLayout.draft;
+  bool get _preset => widget.preset.isNotEmpty;
+
+  Future<void> _leave() async {
+    if (!TabLayout.same(_start, TabLayout.draft) && !await confirm(context, title: 'LEAVE WITHOUT SAVING?', message: 'What you changed in ${widget.preset} is lost.', ok: 'LEAVE')) return;
+    if (mounted) Navigator.of(context).pop();
+  }
 
   Future<void> _new() async {
     final r = await _askTab(context);
@@ -214,22 +238,34 @@ class _TabEditorState extends State<TabEditor> {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 840;
     if (page.startsWith('custom:') && TabLayout.custom(page) == null) page = 'main';
-    final list = [
-      for (final x in TabLayout.of(page))
-        if (minigamesOn() || (x.$1 != 'minigames' && x.$1 != 'games')) x,
-    ];
-    final hiddenByMinigames = [for (final x in TabLayout.of(page)) if (!list.contains(x)) x];
+    final list = TabLayout.of(page);
     void save(List<(String, bool)> l) {
-      TabLayout.save(page, [...l, ...hiddenByMinigames]);
+      TabLayout.save(page, l);
       setState(() {});
     }
 
     final mine = TabLayout.custom(page);
     final on = list.where((x) => x.$2).length;
     final small = MediaQuery.sizeOf(context).width < 480;
+    return PopScope(
+      canPop: !_preset,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _leave();
+      },
+      child: _page(context, wide, small, list, save, mine, on),
+    );
+  }
+
+  Widget _page(BuildContext context, bool wide, bool small, List<(String, bool)> list, void Function(List<(String, bool)>) save, CustomTab? mine, int on) {
     return Scaffold(
-      appBar: AppBar(title: const Text('YOUR TABS'), actions: [
-        FilledButton.icon(
+      appBar: AppBar(title: Text(_preset ? widget.preset.toUpperCase() : 'YOUR TABS'), actions: [
+        if (_preset) ...[
+          if (small)
+            IconButton(tooltip: 'Save and equip', onPressed: () => Navigator.of(context).pop(true), icon: const Icon(Icons.check_circle_outline, color: VColors.gold))
+          else
+            TextButton.icon(onPressed: () => Navigator.of(context).pop(true), icon: const Icon(Icons.check_circle_outline, size: 18), label: const Text('SAVE AND EQUIP')),
+          FilledButton.icon(onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.save_outlined, size: 18), label: const Text('SAVE')),
+        ] else FilledButton.icon(
           onPressed: () async {
             await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TabPresets()));
             if (mounted) setState(() {});
@@ -376,20 +412,21 @@ class _TabEditorState extends State<TabEditor> {
                       listenable: StorePrefs.instance,
                       builder: (context, _) => Panel(
                         child: Column(children: [
+                          if (!_preset) const SpecialDockSwitch(),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            value: StorePrefs.instance.on('tabs.labels'),
-                            onChanged: (v) => StorePrefs.instance.put('tabs.labels', v),
+                            value: TabLayout.flag('tabs.labels'),
+                            onChanged: (v) => setState(() => TabLayout.setFlag('tabs.labels', v)),
                             title: const Text('Names under the icons', style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                           if (!wide)
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              value: StorePrefs.instance.on('tabs.hide'),
-                              onChanged: (v) => StorePrefs.instance.put('tabs.hide', v),
+                              value: TabLayout.flag('tabs.hide'),
+                              onChanged: (v) => setState(() => TabLayout.setFlag('tabs.hide', v)),
                               title: const Text('Hide the dock while scrolling', style: TextStyle(fontWeight: FontWeight.w700)),
                             ),
-                          const TabsOffSwitch(),
+                          const TabsOffSwitches(),
                         ]),
                       ),
                     ),
@@ -409,23 +446,47 @@ class _TabEditorState extends State<TabEditor> {
   }
 }
 
-/// "Turn hidden tabs off completely" (Your tabs, and Settings › Performance).
-class TabsOffSwitch extends StatelessWidget {
-  const TabsOffSwitch({super.key});
+/// 40.0: the slanted dock and sidebar, or the ones from before.
+class SpecialDockSwitch extends StatelessWidget {
+  const SpecialDockSwitch({super.key});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: StorePrefs.instance,
         builder: (context, _) => SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          value: StorePrefs.instance.on('tabs.off'),
-          onChanged: (v) {
-            StorePrefs.instance.put('tabs.off', v);
-            TabLayout.version.value++;
-          },
-          title: const Text('Turn hidden tabs off completely', style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: const Text('Nothing of a hidden tab runs or stays in memory. Hiding Live stops match detection and Instalocker, hiding Riot stops chat while the app is open, hiding Store stops the store loading by itself, hiding Minigames stops coins for playing.',
-              style: TextStyle(fontSize: 11, color: VColors.muted)),
+          value: StorePrefs.instance.on('dock.special'),
+          onChanged: (v) => StorePrefs.instance.put('dock.special', v),
+          title: Text('Slanted ${_pageLabel(context, 'main').toLowerCase()}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('VALOWISH and the tabs next to it stand out in the middle. Off: the look from before.', style: TextStyle(fontSize: 12, color: VColors.muted)),
         ),
+      );
+}
+
+/// What hidden tabs may still do (Your tabs, and Settings › Performance).
+class TabsOffSwitches extends StatefulWidget {
+  const TabsOffSwitches({super.key});
+  @override
+  State<TabsOffSwitches> createState() => _TabsOffSwitchesState();
+}
+
+class _TabsOffSwitchesState extends State<TabsOffSwitches> {
+  Widget _one(String key, String title, String text) => SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: TabLayout.flag(key),
+        onChanged: (v) => setState(() => TabLayout.setFlag(key, v)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(text, style: const TextStyle(fontSize: 12, color: VColors.muted)),
+      );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: StorePrefs.instance,
+        builder: (context, _) => Column(children: [
+          _one('tabs.off', 'Turn off hidden ${_pageLabel(context, 'main').toLowerCase()} tabs',
+              'A hidden main tab stops completely, with every tab inside it. Live: no match detection or Instalocker. Riot: no chat while the app is open. Store: no store loading by itself. VALOWISH: no instant notifications. Minigames: no coins for playing.'),
+          _one('tabs.offInner', 'Turn off hidden tabs inside pages',
+              'The same for a tab you hide inside a page. Riot friends, Inbox and Requests all hidden: no chat while the app is open. Notifications hidden: they only load when you open them. Daily store hidden: your other accounts\' stores aren\'t checked.'),
+        ]),
       );
 }
 
@@ -481,6 +542,35 @@ class _TabPresetsState extends State<TabPresets> {
     setState(() {});
   }
 
+  /// 40.0: a preset arranged from scratch; your own tabs don't change.
+  Future<void> _new(AppScope s) async {
+    if (_all(s).length >= 40) return toast(context, 'You can keep 40 presets. Delete one first.');
+    final r = await showDialog<(String, String)>(context: context, builder: (_) => const _NewPreset());
+    if (r == null || !mounted) return;
+    final (name, from) = r;
+    if (name.toLowerCase() == 'valowish' || _all(s).any((x) => '${x['name']}'.toLowerCase() == name.toLowerCase())) {
+      return toast(context, 'You already have a preset with this name');
+    }
+    final start = switch (from) { 'mine' => TabLayout.snapshot(), 'empty' => TabLayout.bare, _ => TabLayout.standard };
+    final done = await _arrangePreset(context, name, start);
+    if (done == null || !mounted) return;
+    _write(s, [{'id': DateTime.now().microsecondsSinceEpoch.toRadixString(36), 'name': name, 'layout': done.$1}, ..._all(s)]);
+    if (done.$2) TabLayout.equip(done.$1);
+    toast(context, done.$2 ? '$name saved and equipped' : '$name saved');
+    setState(() {});
+  }
+
+  Future<void> _edit(AppScope s, Map<String, dynamic> preset) async {
+    final worn = TabLayout.same(TabLayout.snapshot(), asMap(preset['layout']));
+    final done = await _arrangePreset(context, '${preset['name']}', asMap(preset['layout']));
+    if (done == null || !mounted) return;
+    _write(s, [for (final x in _all(s)) x['id'] == preset['id'] ? {...x, 'layout': done.$1} : x]);
+    // The preset you are using changes your tabs too.
+    if (done.$2 || worn) TabLayout.equip(done.$1);
+    toast(context, '${preset['name']} saved');
+    setState(() {});
+  }
+
   Future<void> _save(AppScope s) async {
     final l = _all(s);
     if (l.length >= 40) {
@@ -508,8 +598,8 @@ class _TabPresetsState extends State<TabPresets> {
       };
       final infos = [...mainInfos.values, for (final e in custom.entries) TabInfo(e.key, '', e.value)];
       return [
-        for (final (id, on) in TabLayout.read('${layout['main'] ?? ''}', infos))
-          if (on && (id != 'minigames' || minigamesOn())) custom[id] ?? mainInfos[id]?.icon ?? TabLayout.find(id)?.icon ?? Icons.tab,
+        for (final (id, on) in TabLayout.readMain('${layout['main'] ?? ''}', infos))
+          if (on) custom[id] ?? mainInfos[id]?.icon ?? TabLayout.find(id)?.icon ?? Icons.tab,
       ];
     } catch (_) {
       return const [];
@@ -535,6 +625,7 @@ class _TabPresetsState extends State<TabPresets> {
                 tooltip: 'More',
                 icon: const Icon(Icons.more_vert, color: VColors.muted),
                 onSelected: (v) async {
+                  if (v == 'edit') return _edit(s, preset);
                   final l = _all(s);
                   if (v == 'update') _write(s, [for (final x in l) x['id'] == preset['id'] ? {...x, 'layout': TabLayout.snapshot()} : x]);
                   if (v == 'rename') {
@@ -546,6 +637,7 @@ class _TabPresetsState extends State<TabPresets> {
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Edit its tabs')),
                   PopupMenuItem(value: 'update', child: Text('Save my current tabs into it')),
                   PopupMenuItem(value: 'rename', child: Text('Rename')),
                   PopupMenuItem(value: 'delete', child: Text('Delete')),
@@ -585,21 +677,82 @@ class _TabPresetsState extends State<TabPresets> {
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
                 Row(children: [
-                  Expanded(child: TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your presets', isDense: true))),
+                  Expanded(child: FilledButton.icon(onPressed: () => _new(s), icon: const Icon(Icons.add, size: 18), label: const Text('NEW PRESET'))),
                   const SizedBox(width: 8),
-                  FilledButton.icon(onPressed: () => _save(s), icon: const Icon(Icons.add, size: 18), label: const Text('SAVE MY TABS')),
+                  Expanded(child: OutlinedButton.icon(onPressed: () => _save(s), icon: const Icon(Icons.save_outlined, size: 18), label: const Text('SAVE MY TABS'))),
                 ]),
+                const SizedBox(height: 10),
+                TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your presets', isDense: true)),
                 const SizedBox(height: 14),
                 if (ql.isEmpty || 'valowish default'.contains(ql)) _card(s, 'VALOWISH', TabLayout.standard),
                 for (final x in l) _card(s, '${x['name']}', asMap(x['layout']), preset: x),
                 if (l.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(18),
-                    child: Center(child: Muted(ql.isEmpty ? 'Arrange your tabs, then save them here to switch between layouts. Presets are in your VALOWISH account, on every device.' : 'No preset matches.', size: 12)),
+                    child: Center(child: Muted(ql.isEmpty ? 'Make a new preset and arrange it here, or save the tabs you have now, and switch between them. Presets are in your VALOWISH account, on every device.' : 'No preset matches.', size: 12)),
                   ),
               ]),
             ),
           ),
         );
       });
+}
+
+/// The name of a new preset, and what it starts from.
+class _NewPreset extends StatefulWidget {
+  const _NewPreset();
+  @override
+  State<_NewPreset> createState() => _NewPresetState();
+}
+
+class _NewPresetState extends State<_NewPreset> {
+  final name = TextEditingController();
+  String from = 'standard';
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = name.text.trim();
+    return AlertDialog(
+      title: const Text('NEW PRESET'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(controller: name, autofocus: true, maxLength: 30, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Name', isDense: true)),
+            const SizedBox(height: 4),
+            for (final (id, t, text) in const [
+              ('standard', 'VALOWISH\'s tabs', 'The layout VALOWISH comes with'),
+              ('mine', 'My tabs now', 'A copy of what you use'),
+              ('empty', 'Almost nothing', 'Only the Store, add what you want'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Material(
+                  color: from == id ? VColors.red.withValues(alpha: 0.18) : VColors.panel2,
+                  shape: cutShape(cut: 9, side: BorderSide(color: from == id ? VColors.red : VColors.line)),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    dense: true,
+                    onTap: () => setState(() => from = id),
+                    title: Text(t, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(text, style: const TextStyle(fontSize: 12, color: VColors.muted)),
+                    trailing: from == id ? const Icon(Icons.check, color: VColors.red) : null,
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('CANCEL')),
+        FilledButton(onPressed: n.isEmpty ? null : () => Navigator.pop(context, (n, from)), child: const Text('ARRANGE IT')),
+      ],
+    );
+  }
 }

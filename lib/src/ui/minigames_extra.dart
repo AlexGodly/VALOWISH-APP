@@ -6,7 +6,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/bridge.dart';
 import '../data/catalog.dart';
@@ -33,14 +32,6 @@ import 'wishcoin.dart';
 export 'leaderboards.dart' show showLeaderboards;
 
 // ---------------------------------------------------------------- leaderboards
-
-/// Sends a score to the leaderboard (only when signed in to VALOWISH).
-void submitScore(String game, int score) {
-  try {
-    if (Supabase.instance.client.auth.currentUser == null || score <= 0) return;
-    Supabase.instance.client.rpc('vw_submit_score', params: {'game': game, 'score': score}).catchError((_) => null);
-  } catch (_) {}
-}
 
 Future<void> showCoinLog(BuildContext context, MiniStats st) => showModalBottomSheet<void>(
       context: context,

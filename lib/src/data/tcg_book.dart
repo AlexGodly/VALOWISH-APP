@@ -4,6 +4,7 @@
 // Data Dragon for Legends of Runeterra). A game is only downloaded when a player
 // turns it on. Cards become Items with ids `tcg:<game>:<card>` and kind
 // `tcg:<game>`, so the shop, packs and collection treat them like any card.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -260,12 +261,18 @@ class TcgBook extends ChangeNotifier {
     return 0xFF000000 | v;
   }
 
+  final Map<String, int> _count = {};
+
+  /// How many cards a game has, also before its list is here.
+  int count(String id) => games[id]?.length ?? _count[id] ?? (kBaseTcgGames.any((g) => g.id == id) ? 0 : info(id)?.cards ?? 0);
+
   void _readIndex(Map j) {
     final base = {for (final g in kBaseTcgGames) g.id};
     final l = <TcgGameInfo>[];
     for (final g in (j['games'] as List? ?? const []).whereType<Map>()) {
       final id = '${g['id'] ?? ''}';
       final n = (g['cards'] as num?)?.toInt() ?? 0;
+      if (base.contains(id)) _count[id] = n;
       if (id.isEmpty || base.contains(id) || n < 20) continue;
       l.add(TcgGameInfo(id, '${g['name'] ?? id}', _hex('${g['color'] ?? ''}'), cards: n));
     }
@@ -312,6 +319,24 @@ class TcgBook extends ChangeNotifier {
   bool _busy = false;
 
   /// Downloads a game's card list (kept on the device for offline use).
+  /// Loads a game's cards and waits for them (false: it couldn't be loaded).
+  Future<bool> bring(String id) async {
+    if (loaded(id)) return true;
+    failed.remove(id);
+    final done = Completer<bool>();
+    void look() {
+      if (!done.isCompleted && (loaded(id) || failed.contains(id))) done.complete(loaded(id));
+    }
+
+    addListener(look);
+    unawaited(ensure(id));
+    try {
+      return await done.future.timeout(const Duration(seconds: 40), onTimeout: () => loaded(id));
+    } finally {
+      removeListener(look);
+    }
+  }
+
   Future<void> ensure(String id) async {
     if (games.containsKey(id) || _loading.contains(id)) return;
     final info = tcgGame(id);
@@ -335,12 +360,23 @@ class TcgBook extends ChangeNotifier {
       return;
     }
     String? body;
+    // 40.0: a list read in the last days is used as it is: with every card game
+    // on, asking for all of them at each start would be a lot of downloading.
+    if (!kIsWeb) {
+      try {
+        final f = File('${(await getApplicationSupportDirectory()).path}/tcg_$id.json');
+        if (await f.exists() && DateTime.now().difference(await f.lastModified()).inDays < 4) body = await f.readAsString();
+      } catch (_) {}
+    }
+    final kept = body != null;
     try {
+      if (!kept) {
       final r = await http.get(Uri.parse('$kTcgBase/$id.json'));
       if (r.statusCode == 200) body = utf8.decode(r.bodyBytes);
+      }
     } catch (_) {}
     // Apps keep a copy as a file for offline use (the web caches it itself).
-    if (!kIsWeb) {
+    if (!kIsWeb && !kept) {
       try {
         final f = File('${(await getApplicationSupportDirectory()).path}/tcg_$id.json');
         if (body != null) {

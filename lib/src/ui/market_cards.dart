@@ -16,6 +16,7 @@ import 'card_market.dart';
 import 'market_tab.dart' show MarketTab;
 import 'card_shop.dart';
 import 'collectors.dart' show collectorPic;
+import 'friends_with.dart' show FriendsWithCard;
 import 'pack_rip.dart' show showCard3D;
 import 'person.dart' show openPerson;
 import 'profile_page.dart' show loadProfile;
@@ -355,63 +356,114 @@ Future<void> showCardMenu(BuildContext context, Item it, {Offset? at, String sel
   if (a != null && context.mounted) a.run();
 }
 
-/// Which friend? Null when you change your mind.
-Future<String?> pickFriend(BuildContext context, {required String title}) {
+/// Which friend? Null when you change your mind. 40.0: with a search, and who
+/// already has [item].
+Future<String?> pickFriend(BuildContext context, {required String title, Item? item}) {
   VwFriends.instance.load();
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(context).height * 0.8),
-    builder: (c) => SafeArea(
-      child: ListenableBuilder(
-        listenable: Listenable.merge([VwFriends.instance, People.instance]),
-        builder: (c, _) {
-          final f = VwFriends.instance;
-          return ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 18, 16, 16), children: [
-            Text(title, style: VText.d(24, weight: FontWeight.w900)),
-            const SizedBox(height: 10),
-            if (!f.loaded && f.error == null)
-              const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
-            else if (f.friends.isEmpty)
-              Muted(f.error ?? 'Add friends in the VALOWISH tab first. You can also trade and gift from anyone\'s profile.', size: 14)
-            else
-              for (final x in f.friends)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 7),
-                  child: Material(
-                    color: VColors.panel,
-                    shape: cutShape(cut: 9, side: const BorderSide(color: VColors.line)),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => Navigator.pop(c, '${x['username']}'),
-                      child: Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Row(children: [
-                          PersonPic('${x['username']}', size: 42, tap: false),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(nameOf(x['username']), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900))),
-                          const Icon(Icons.chevron_right, color: VColors.muted),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
-          ]);
-        },
-      ),
-    ),
+    constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(context).height * 0.86),
+    builder: (_) => _PickFriend(title: title, item: item),
   );
 }
 
-Future<void> giftCard(BuildContext context, AppScope s, Item it) async {
-  final who = await pickFriend(context, title: 'Who gets ${it.name}?');
-  if (who != null && context.mounted) await openGift(context, who, pfp: People.instance.pfp(who), cards: [it.id]);
+class _PickFriend extends StatefulWidget {
+  const _PickFriend({required this.title, this.item});
+  final String title;
+  final Item? item;
+  @override
+  State<_PickFriend> createState() => _PickFriendState();
+}
+
+class _PickFriendState extends State<_PickFriend> {
+  String q = '';
+  Map<String, int>? has;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.item != null) {
+      FriendsWithCard.of(widget.item!.id).then((l) {
+        if (mounted) setState(() => has = {for (final x in l) x.user: x.count});
+      }, onError: (_) {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([VwFriends.instance, People.instance]),
+            builder: (context, _) {
+              final f = VwFriends.instance, ql = q.trim().toLowerCase().replaceFirst('@', '');
+              final l = [for (final x in f.friends) if (ql.isEmpty || '${x['username']}'.contains(ql) || nameOf(x['username']).toLowerCase().contains(ql)) '${x['username']}'];
+              return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 10), child: Text(widget.title, style: VText.d(24, weight: FontWeight.w900))),
+                if (f.friends.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 9),
+                    child: TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your friends', isDense: true)),
+                  ),
+                if (!f.loaded && f.error == null)
+                  const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
+                else if (f.friends.isEmpty)
+                  Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 20), child: Muted(f.error ?? 'Add friends in the VALOWISH tab first. You can also trade and gift from anyone\'s profile.', size: 14))
+                else if (l.isEmpty)
+                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('No friend has that name.')))
+                else
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      itemCount: l.length,
+                      itemBuilder: (context, i) {
+                        final n = has?[l[i]] ?? 0;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 7),
+                          child: Material(
+                            color: VColors.panel,
+                            shape: cutShape(cut: 9, side: const BorderSide(color: VColors.line)),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => Navigator.pop(context, l[i]),
+                              child: Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Row(children: [
+                                  PersonPic(l[i], size: 42, tap: false),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text(nameOf(l[i]), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900)),
+                                      if (has != null) Text(n == 0 ? 'Doesn\'t show it in their cards' : 'Has $n already', style: VText.b(13, color: n == 0 ? VColors.muted : VColors.gold)),
+                                    ]),
+                                  ),
+                                  const Icon(Icons.chevron_right, color: VColors.muted),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ]);
+            },
+          ),
+        ),
+      );
+}
+
+Future<void> giftCard(BuildContext context, AppScope s, Item it, {String who = ''}) async {
+  final u = who.isNotEmpty ? who : await pickFriend(context, title: 'Who gets ${it.name}?', item: it);
+  if (u != null && context.mounted) await openGift(context, u, pfp: People.instance.pfp(u), cards: [it.id]);
 }
 
 /// Opens a trade with this card on your side. Their cards come from their
 /// profile, so you can ask for something back.
 Future<void> tradeCard(BuildContext context, AppScope s, Item it, {String who = '', bool want = false}) async {
-  final u = who.isNotEmpty ? who : await pickFriend(context, title: 'Trade ${it.name} with who?');
+  final u = who.isNotEmpty ? who : await pickFriend(context, title: 'Trade ${it.name} with who?', item: it);
   if (u == null || !context.mounted) return;
   var theirs = <String, int>{};
   try {

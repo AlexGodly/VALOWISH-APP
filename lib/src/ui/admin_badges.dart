@@ -28,11 +28,25 @@ class BadgesAdminTab extends StatefulWidget {
 
 class _BadgesAdminTabState extends State<BadgesAdminTab> {
   String q = '';
+  Map<String, int> given = const {};
 
   @override
   void initState() {
     super.initState();
     BadgeDefs.instance.load(force: true);
+    _count();
+  }
+
+  Future<void> _count() async {
+    try {
+      final r = await _db.rpc('vw_admin_badge_counts');
+      if (mounted && r is Map) setState(() => given = {for (final e in r.entries) '${e.key}': (e.value as num).toInt()});
+    } catch (_) {}
+  }
+
+  Future<void> _who(Map b) async {
+    await showDialog<void>(context: context, builder: (_) => _Holders('${b['id']}', '${b['name']}'));
+    _count();
   }
 
   Future<void> _edit([Map? b]) async {
@@ -54,7 +68,7 @@ class _BadgesAdminTabState extends State<BadgesAdminTab> {
               FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('NEW BADGE')),
             ]),
             const SizedBox(height: 8),
-            const Muted('Every badge, Owner and OG included, can be edited, given and taken back. Give them from a user in Users, or put them in gift codes.', size: 12),
+            const Muted('Tap a badge to change it. Give them to a user in Users, or put them in gift codes and drops.', size: 13.5),
             const SizedBox(height: 12),
             if (all.isEmpty)
               const Padding(padding: EdgeInsets.all(30), child: Center(child: Muted('No badges yet.')))
@@ -93,7 +107,14 @@ class _BadgesAdminTabState extends State<BadgesAdminTab> {
                             ]),
                             const SizedBox(height: 8),
                             Text('${b['name']}', style: VText.d(18, weight: FontWeight.w900)),
-                            Text('${b['description'] ?? ''}'.isEmpty ? 'id: ${b['id']}' : '${b['description']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(12, color: VColors.muted)),
+                            Text('${b['description'] ?? ''}'.isEmpty ? 'No description' : '${b['description']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(13, color: VColors.muted)),
+                            const SizedBox(height: 6),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), visualDensity: VisualDensity.compact),
+                              onPressed: () => _who(b),
+                              icon: const Icon(Icons.people_outline, size: 18),
+                              label: Text((given['${b['id']}'] ?? 0) == 0 ? 'NOT GIVEN YET' : 'GIVEN TO ${given['${b['id']}']}'),
+                            ),
                           ]),
                         ),
                       ),
@@ -103,6 +124,103 @@ class _BadgesAdminTabState extends State<BadgesAdminTab> {
           ]);
         },
       );
+}
+
+/// Who was given a badge; take it back, or give it to someone by username.
+class _Holders extends StatefulWidget {
+  const _Holders(this.id, this.name);
+  final String id, name;
+  @override
+  State<_Holders> createState() => _HoldersState();
+}
+
+class _HoldersState extends State<_Holders> {
+  List<Map>? l;
+  String q = '';
+  final add = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    add.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await _db.rpc('vw_admin_badge_users', params: {'b': widget.id});
+      if (mounted) setState(() => l = [for (final x in (r is List ? r : const [])) if (x is Map) x]);
+    } catch (e) {
+      if (mounted) {
+        setState(() => l = const []);
+        toast(context, _err(e));
+      }
+    }
+  }
+
+  Future<void> _set(String user, bool on) async {
+    try {
+      await _db.rpc('vw_admin_give_badge', params: {'target': user, 'badge': widget.id, 'on_': on});
+    } catch (e) {
+      if (mounted) toast(context, _err(e));
+    }
+    await _load();
+  }
+
+  Future<void> _give() async {
+    final u = add.text.trim().toLowerCase().replaceFirst('@', '');
+    if (u.isEmpty) return;
+    try {
+      final r = await _db.rpc('vw_admin_people', params: {'q': u, 'sort': 'name', 'only_': '', 'lim': 50, 'off': 0});
+      final m = [for (final x in (r is Map && r['l'] is List ? r['l'] as List : const [])) if (x is Map && x['username'] == u) x].firstOrNull;
+      if (m == null) {
+        if (mounted) toast(context, 'No VALOWISH user is called @$u');
+        return;
+      }
+      add.clear();
+      await _set('${m['id']}', true);
+    } catch (e) {
+      if (mounted) toast(context, _err(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = [for (final x in l ?? const <Map>[]) if ('${x['u']}'.contains(q)) x];
+    return AlertDialog(
+      title: Text('WHO HAS ${widget.name.toUpperCase()}'),
+      content: SizedBox(
+        width: 420,
+        height: 430,
+        child: Column(children: [
+          TextField(controller: add, onSubmitted: (_) => _give(), decoration: InputDecoration(prefixIcon: const Icon(Icons.person_add_alt), hintText: 'Give it to a username', isDense: true, suffixIcon: IconButton(tooltip: 'Give', onPressed: _give, icon: const Icon(Icons.check)))),
+          const SizedBox(height: 8),
+          TextField(onChanged: (v) => setState(() => q = v.trim().toLowerCase()), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search who has it', isDense: true)),
+          const SizedBox(height: 8),
+          Expanded(
+            child: l == null
+                ? const Center(child: CircularProgressIndicator())
+                : shown.isEmpty
+                    ? Center(child: Muted(l!.isEmpty ? 'Nobody was given it yet.' : 'Nobody matches.'))
+                    : ListView.builder(
+                        itemCount: shown.length,
+                        itemBuilder: (_, i) => ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text('@${shown[i]['u']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          trailing: TextButton(onPressed: () => _set('${shown[i]['id']}', false), child: const Text('TAKE BACK')),
+                        ),
+                      ),
+          ),
+        ]),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('DONE'))],
+    );
+  }
 }
 
 /// Make or edit a badge, with a live preview on dark and light.

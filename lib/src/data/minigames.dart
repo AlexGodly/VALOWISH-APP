@@ -205,8 +205,24 @@ class MiniStats {
   /// Both streaks together.
   double get streakMultiplier => checkInMultiplier * playMultiplier;
 
-  void earn(int n, String why, {int xp = 0, bool boost = true}) {
+  // 40.0: a WishCoin event an admin started for everyone.
+  static double _event = 1;
+  static DateTime? eventUntil;
+  static double get eventNow => eventUntil != null && DateTime.now().isBefore(eventUntil!) ? _event : 1;
+  static void setEvent(double x, DateTime? until) {
+    _event = x.clamp(1.0, 10.0);
+    eventUntil = until;
+  }
+
+  void earn(int n, String why, {int xp = 0, bool boost = true, bool selling = false}) {
     if (n <= 0 && xp <= 0) return;
+    // Not for selling cards: buying one and selling it back would pay.
+    final event = boost && !selling ? eventNow : 1.0;
+    if (event > 1) {
+      n = (n * event).round();
+      xp = (xp * event).round();
+      if (n > 0) why = '$why (${eventText(event)} event)';
+    }
     final mult = boost ? streakMultiplier : 1.0;
     if (mult > 1) {
       n = (n * mult).round();
@@ -443,3 +459,6 @@ bool answerMatches(String typed, String answer, {bool typos = true, List<String>
 
 const kQuizRanks = [(0, 'Rookie'), (10, 'Iron mind'), (25, 'Bronze brain'), (50, 'Silver scholar'), (90, 'Gold guru'), (150, 'Platinum pro'), (250, 'Diamond know-it-all'), (400, 'Immortal'), (600, 'Radiant')];
 String quizRank(int solved) => kQuizRanks.lastWhere((r) => solved >= r.$1).$2;
+
+/// "double", "triple", or "1.5 times".
+String eventText(double x) => x == 2 ? 'double' : x == 3 ? 'triple' : '${x == x.roundToDouble() ? x.toInt() : x} times';

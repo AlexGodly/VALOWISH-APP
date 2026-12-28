@@ -19,6 +19,7 @@ import 'card_market.dart';
 import 'card_shop.dart';
 import 'card_sources.dart';
 import 'friends_selling.dart';
+import 'friends_with.dart';
 import 'market_cards.dart';
 import 'market_more.dart' show ValueTrend;
 import 'notices_screen.dart' show agoText;
@@ -264,6 +265,7 @@ class _CardPageState extends State<CardPage> {
       gap,
       // 39.1: the shop first, then friends; the whole market is one tap away.
       WhereToGet(key: ValueKey('get:${it.id}'), item: it),
+      if (marketReady(s)) ...[gap, FriendsWith(key: ValueKey('with:${it.id}'), item: it)],
       if (marketReady(s)) ...[gap, FriendsSelling(key: ValueKey('friends:${it.id}'), item: it, market: m, failed: failed.contains(it.id), again: () => _ask(fresh: true))],
       gap,
       DeckTitle('VALUE', icon: Icons.show_chart, color: VColors.gold, sub: 'What it was worth each day', trailing: _daysPick()),
