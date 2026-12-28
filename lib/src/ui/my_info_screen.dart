@@ -619,15 +619,15 @@ class _CombatStatsState extends State<_CombatStats> {
             tile(best == null ? '—' : '${best.kills}', 'MOST KILLS IN A MATCH'),
           ]),
           const SizedBox(height: 12),
-          Text('WHERE YOU HIT', style: VText.m(10, color: VColors.text)),
+          Text('Where you hit', style: VText.b(12.5, color: VColors.text)),
           const SizedBox(height: 6),
           for (final (label, v, c) in [('HEAD', h, VColors.gold), ('BODY', b, VColors.text), ('LEGS', lg, VColors.muted)])
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(children: [
-                SizedBox(width: 48, child: Text(label, style: VText.m(10))),
+                SizedBox(width: 48, child: Text(softCase(label), style: VText.b(12.5, color: VColors.muted))),
                 Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: shots == 0 ? 0 : v / shots, minHeight: 9, backgroundColor: VColors.line, color: c))),
-                SizedBox(width: 92, child: Text(shots == 0 ? '—' : '${pct(v / shots)} · $v', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
+                SizedBox(width: 92, child: Text(shots == 0 ? '—' : '${pct(v / shots)}, $v', textAlign: TextAlign.right, style: VText.b(12.5, color: VColors.text))),
               ]),
             ),
         ]);
@@ -654,7 +654,7 @@ class _CombatStatsState extends State<_CombatStats> {
         const heads = ['KILLS', 'HS%', 'BODY%', 'LEGS%', 'DMG/RND'];
         Widget stat(String v, String label, Color c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(v, maxLines: 1, style: VText.d(14, weight: FontWeight.w800, color: c)),
-              if (narrow) Text(label, style: VText.m(7)),
+              if (narrow) Text(label, style: VText.b(12, color: VColors.muted)),
             ]);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Muted('Hits count for the weapon you carried that round, like tracker.gg.', size: 10),
@@ -662,7 +662,7 @@ class _CombatStatsState extends State<_CombatStats> {
           if (!narrow)
             Row(children: [
               const Expanded(child: SizedBox()),
-              for (final hd in heads) SizedBox(width: 62, child: Text(hd, textAlign: TextAlign.right, style: VText.m(8))),
+              for (final hd in heads) SizedBox(width: 62, child: Text(softCase(hd), textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
             ]),
           for (final n in shown)
             Builder(builder: (_) {
@@ -731,7 +731,7 @@ class _CombatStatsState extends State<_CombatStats> {
                 if (g.$1 != null && g.$1!.icon.isNotEmpty) SizedBox(width: 30, height: 30, child: webImage(g.$1!.icon)),
                 const SizedBox(width: 8),
                 Expanded(child: Text((g.$1?.name ?? 'Agent').toUpperCase(), style: VText.d(16, weight: FontWeight.w900))),
-                Text('${g.$4} MATCH${g.$4 == 1 ? '' : 'ES'}', style: VText.m(9)),
+                Text('${g.$4} match${g.$4 == 1 ? '' : 'es'}', style: VText.b(12.5, color: VColors.muted)),
               ]),
               const SizedBox(height: 6),
               for (final slot in const ['Grenade', 'Ability1', 'Ability2', 'Ultimate'])
@@ -752,7 +752,7 @@ class _CombatStatsState extends State<_CombatStats> {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
-                            if ((ab?.key ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: Text(ab!.key, style: VText.m(10, color: VColors.red))),
+                            if ((ab?.key ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: Text(ab!.key, style: VText.b(12.5, color: VColors.red))),
                             Expanded(child: Text((ab?.name ?? slot).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w800))),
                           ]),
                           const SizedBox(height: 2),
@@ -760,7 +760,7 @@ class _CombatStatsState extends State<_CombatStats> {
                             '$casts CASTS',
                             if (g.$4 > 0) '${(casts / g.$4).toStringAsFixed(1)} / MATCH',
                             if (kills > 0) '$kills KILL${kills == 1 ? '' : 'S'}',
-                          ].join(' · '), style: VText.m(9, color: kills > 0 ? VColors.gold : VColors.text)),
+                          ].join(', '), style: VText.b(12.5, color: kills > 0 ? VColors.gold : VColors.text)),
                         ]),
                       ),
                     ]),
@@ -774,7 +774,7 @@ class _CombatStatsState extends State<_CombatStats> {
 
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('MY COMBAT STATS', style: VText.d(16, weight: FontWeight.w900)),
+        Text('My combat stats', style: VText.d(16, weight: FontWeight.w900)),
         Muted('Over the ${l.length} matches loaded here.', size: 10),
         const SizedBox(height: 8),
         // One line on every screen size: three equal tabs.
@@ -797,7 +797,7 @@ class _CombatStatsState extends State<_CombatStats> {
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.red : VColors.muted),
                             const SizedBox(width: 6),
-                            Text(t.$2, style: VText.m(11, color: tab == t.$1 ? VColors.text : VColors.muted, spacing: 1)),
+                            Text(softCase(t.$2), style: VText.b(12.5, color: tab == t.$1 ? VColors.text : VColors.muted)),
                           ]),
                         ),
                       ),
@@ -866,7 +866,7 @@ class _EngagementMap extends StatelessWidget {
                         padding: const EdgeInsets.all(6),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
                           Text(mi.name.toUpperCase(), style: VText.d(14, weight: FontWeight.w900)),
-                          Text('${counts[u]} MATCH${counts[u] == 1 ? '' : 'ES'}', style: VText.m(8, color: VColors.text)),
+                          Text('${counts[u]} match${counts[u] == 1 ? '' : 'es'}', style: VText.b(12, color: VColors.text)),
                         ]),
                       ),
                     ]),
@@ -987,10 +987,10 @@ class _DetailsState extends State<_Details> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
               child: Row(children: [
-                Text('// ', style: VText.m(10, color: VColors.red)),
+                Text('', style: VText.b(12.5, color: VColors.red)),
                 Text(title, style: VText.d(15, weight: FontWeight.w900)),
                 const SizedBox(width: 8),
-                Expanded(child: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
+                Expanded(child: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: VText.b(12.5, color: VColors.text))),
                 Icon(on ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
               ]),
             ),
@@ -1013,7 +1013,7 @@ class _DetailsState extends State<_Details> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: VColors.line))),
                 child: Row(children: [
-                  Expanded(child: Text(r.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9))),
+                  Expanded(child: Text(r.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.muted))),
                   Text(r.$2, style: VText.d(15, weight: FontWeight.w800)),
                 ]),
               ),
@@ -1043,8 +1043,8 @@ class _DetailsState extends State<_Details> {
       Padding(
         padding: const EdgeInsets.only(top: 10, bottom: 6),
         child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('PARTIES', style: VText.m(10)),
-          if (parties.isEmpty) Text('EVERYONE QUEUED SOLO', style: VText.m(10, color: VColors.text)),
+          Text('Parties', style: VText.b(12.5, color: VColors.muted)),
+          if (parties.isEmpty) Text('Everyone queued solo', style: VText.b(12.5, color: VColors.text)),
           for (final e in parties)
             Badge2(
               '${e.key == myParty ? 'YOU · ' : (e.value.first.team == x.team ? 'ALLY ' : 'ENEMY ')}${stackName(e.value.length)}',
@@ -1073,7 +1073,7 @@ class _DetailsState extends State<_Details> {
                       color: (r.won ? VColors.green : VColors.red).withValues(alpha: round == r.n ? 0.8 : 0.3),
                       border: Border.all(color: round == r.n ? VColors.white : Colors.transparent),
                     ),
-                    child: Text('${r.n + 1}', style: VText.m(10, color: VColors.white)),
+                    child: Text('${r.n + 1}', style: VText.b(12.5, color: VColors.white)),
                   ),
                 ),
               ),
@@ -1085,11 +1085,11 @@ class _DetailsState extends State<_Details> {
             child: Text(
               'ROUND ${sel.n + 1} · ${sel.won ? 'WON' : 'LOST'}${sel.attack == null ? '' : sel.attack! ? ' · ATTACK' : ' · DEFENSE'} · ${sel.kills} KILL${sel.kills == 1 ? '' : 'S'} · '
               'YOUR LOADOUT ${sel.loadout} vs ENEMY AVG ${sel.enemyLoadout.round()} · SPENT ${sel.spent} · KEPT ${sel.remaining}${sel.result.isEmpty ? '' : ' · ${sel.result.toUpperCase()}'}',
-              style: VText.m(10, color: VColors.text),
+              style: VText.b(12.5, color: VColors.text),
             ),
           ),
         const SizedBox(height: 8),
-        Text('MATCH FLOW', style: VText.m(10)),
+        Text('Match flow', style: VText.b(12.5, color: VColors.muted)),
         SizedBox(height: 110, child: CustomPaint(painter: _FlowPainter(x.lead, round), size: Size.infinite)),
         const SizedBox(height: 6),
         Row(children: [
@@ -1116,14 +1116,14 @@ class _DetailsState extends State<_Details> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 5),
                 child: Row(children: [
-                  SizedBox(width: 72, child: Text(k.$2, style: VText.m(10))),
+                  SizedBox(width: 72, child: Text(softCase(k.$2), style: VText.b(12.5, color: VColors.muted))),
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(2),
                       child: LinearProgressIndicator(value: b.rounds == 0 ? 0 : b.wins / b.rounds, minHeight: 8, backgroundColor: VColors.line, color: VColors.green),
                     ),
                   ),
-                  SizedBox(width: 96, child: Text(b.rounds == 0 ? 'NO ROUNDS' : '${(100 * b.wins / b.rounds).round()}% · ${b.wins}/${b.rounds}', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
+                  SizedBox(width: 96, child: Text(b.rounds == 0 ? 'No rounds' : '${(100 * b.wins / b.rounds).round()}%, ${b.wins} of ${b.rounds}', textAlign: TextAlign.right, style: VText.b(12.5, color: VColors.text))),
                 ]),
               );
             }),
@@ -1153,9 +1153,9 @@ class _DetailsState extends State<_Details> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(children: [
-                SizedBox(width: 48, child: Text(h.$1, style: VText.m(10))),
+                SizedBox(width: 48, child: Text(softCase(h.$1), style: VText.b(12.5, color: VColors.muted))),
                 Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: x.shots == 0 ? 0 : h.$2 / x.shots, minHeight: 8, backgroundColor: VColors.line, color: VColors.red))),
-                SizedBox(width: 80, child: Text('${x.shots == 0 ? 0 : (100 * h.$2 / x.shots).round()}% · ${h.$2}', textAlign: TextAlign.right, style: VText.m(10, color: VColors.text))),
+                SizedBox(width: 80, child: Text('${x.shots == 0 ? 0 : (100 * h.$2 / x.shots).round()}%, ${h.$2}', textAlign: TextAlign.right, style: VText.b(12.5, color: VColors.text))),
               ]),
             ),
         ])),
@@ -1169,7 +1169,7 @@ class _DetailsState extends State<_Details> {
             child: Row(children: [
               SizedBox(width: 100, child: Text(e.key.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(13, weight: FontWeight.w800))),
               Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: e.value / x.kills.clamp(1, 999), minHeight: 8, backgroundColor: VColors.line, color: VColors.gold))),
-              SizedBox(width: 30, child: Text('${e.value}', textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
+              SizedBox(width: 30, child: Text('${e.value}', textAlign: TextAlign.right, style: VText.b(12.5, color: VColors.text))),
             ]),
           ),
         ]),
@@ -1210,7 +1210,7 @@ class _DetailsState extends State<_Details> {
                     }),
                   ),
                   Text('${x.casts[c.$1] ?? 0}', style: VText.d(20, weight: FontWeight.w900)),
-                  Text(c.$3, style: VText.m(9)),
+                  Text(c.$3, style: VText.b(12.5, color: VColors.muted)),
                 ]),
               ),
             ),
@@ -1222,7 +1222,7 @@ class _DetailsState extends State<_Details> {
   static Widget _legend(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 10, height: 10, color: c),
         const SizedBox(width: 4),
-        Text(t, style: VText.m(8)),
+        Text(t, style: VText.b(12, color: VColors.muted)),
       ]);
 }
 
@@ -1246,13 +1246,13 @@ class _Team extends StatelessWidget {
           Row(children: [
             Text(mine ? 'YOUR TEAM' : 'OPPONENTS', style: VText.d(16, weight: FontWeight.w900, color: mine ? VColors.green : VColors.red)),
             const Spacer(),
-            Text('${x.match.teamRounds[team] ?? 0} ROUNDS', style: VText.m(10)),
+            Text('${x.match.teamRounds[team] ?? 0} rounds', style: VText.b(12.5, color: VColors.muted)),
           ]),
           const SizedBox(height: 4),
           Row(children: [
-            Expanded(child: Padding(padding: const EdgeInsets.only(left: 50), child: Text('PLAYER', style: VText.m(8)))),
-            for (final h in const ['K', 'D', 'A']) SizedBox(width: 28, child: Text(h, textAlign: TextAlign.center, style: VText.m(8))),
-            SizedBox(width: 40, child: Text('ACS', textAlign: TextAlign.right, style: VText.m(8))),
+            Expanded(child: Padding(padding: const EdgeInsets.only(left: 50), child: Text('Player', style: VText.b(12, color: VColors.muted)))),
+            for (final h in const ['K', 'D', 'A']) SizedBox(width: 28, child: Text(h, textAlign: TextAlign.center, style: VText.b(12, color: VColors.muted))),
+            SizedBox(width: 40, child: Text('ACS', textAlign: TextAlign.right, style: VText.b(12, color: VColors.muted))),
           ]),
           for (final p in players)
             InkWell(
@@ -1295,7 +1295,7 @@ class _Team extends StatelessWidget {
                       child: Text('$v', textAlign: TextAlign.center,
                           style: VText.d(14, weight: FontWeight.w700, color: i == 1 ? VColors.muted : VColors.text)),
                     ),
-                  SizedBox(width: 40, child: Text('${p.acs.round()}', textAlign: TextAlign.right, style: VText.m(11, color: VColors.text))),
+                  SizedBox(width: 40, child: Text('${p.acs.round()}', textAlign: TextAlign.right, style: VText.b(12.5, color: VColors.text))),
                 ]),
               ),
             ),
