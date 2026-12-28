@@ -495,7 +495,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String _focus = '';
 
   /// An account's daily store, and its Night Market while it is open.
-  List<Widget> _store(String id, Map st, String name) {
+  List<Widget> _store(String id, Map st, String name, double card) {
     final at = DateTime.now();
     final ends = DateTime.tryParse('${st['dailyEnds'] ?? ''}');
     final left = ends?.difference(at);
@@ -522,11 +522,11 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return [
       line(Icons.schedule, open ? VColors.amber : VColors.muted, name.isEmpty ? 'Today' : name, open ? '${left.inHours} h ${left.inMinutes % 60} min left' : ends == null ? 'saved earlier' : 'ended ${agoText(ends)}'),
-      _strip(158, 214, [for (final x in asList(st['daily']).map(asMap)) offer(x)]),
+      _strip(158, card, [for (final x in asList(st['daily']).map(asMap)) offer(x)]),
       if (night.isNotEmpty) ...[
         const SizedBox(height: 12),
-        line(Icons.nightlight_round, VColors.violet, 'Night Market', name.split('#').first),
-        _strip(158, 214, [for (final x in night) offer(x)]),
+        line(Icons.nightlight_round, VColors.violet, 'Night Market', name),
+        _strip(158, card, [for (final x in night) offer(x)]),
       ],
     ];
   }
@@ -578,7 +578,14 @@ class _ProfilePageState extends State<ProfilePage> {
     final several = riots.length > 1;
     double price(String x) => PriceBook.instance.price(x)?.toDouble() ?? 0;
     // Every account counts, not only the first: who owns what, and each one's share.
-    String who(String k) => '${asMap(acc[k])['riotId'] ?? _name(s, d)}'.split('#').first;
+    // With its tag when two accounts have the same name.
+    String riotId(String k) => '${asMap(acc[k])['riotId'] ?? _name(s, d)}';
+    final names = [for (final k in ids) riotId(k).split('#').first.toLowerCase()];
+    String who(String k) {
+      final n = riotId(k).split('#').first;
+      return names.where((x) => x == n.toLowerCase()).length > 1 ? riotId(k) : n;
+    }
+
     final owners = <String, List<String>>{}, favs = <String>{};
     final skins = <String, num>{}, worth = <String, num>{}, vp = <String, num>{}, rad = <String, num>{}, kc = <String, num>{};
     final played = <(DateTime, String, Map)>[];
@@ -646,7 +653,10 @@ class _ProfilePageState extends State<ProfilePage> {
       return [_Message(icon: Icons.auto_awesome_outlined, title: 'Nothing here yet', text: _isMe(s) ? 'Add a Riot account or open a pack in Minigames, and your profile fills up.' : 'They haven\'t added anything yet, or keep it hidden.')];
     }
     final ended = _isMe(s) ? [for (final a in s.riot.accounts) if (a.needsSignIn && acc.containsKey(a.puuid)) a] : const [];
-    final stores = [for (final k in ids) if (asList(asMap(asMap(acc[k])['store'])['daily']).isNotEmpty) k];
+    // Today's stores first, then the ones that were saved earlier.
+    bool today(String k) => DateTime.tryParse('${asMap(asMap(acc[k])['store'])['dailyEnds'] ?? ''}')?.isAfter(DateTime.now()) == true;
+    final saved = [for (final k in ids) if (asList(asMap(asMap(acc[k])['store'])['daily']).isNotEmpty) k];
+    final stores = [...saved.where(today), ...saved.where((k) => !today(k))];
     final fav = favs.toList()..sort((a, b) => price(b).compareTo(price(a)));
     final topCards = [for (final x in top.take(12)) cardItem(s.catalog, x.$1)];
     return [
@@ -693,8 +703,14 @@ class _ProfilePageState extends State<ProfilePage> {
       ],
       if (stores.isNotEmpty) ...[
         const SizedBox(height: 20),
-        DeckTitle(several && stores.length > 1 ? 'DAILY STORES' : 'DAILY STORE', icon: Icons.storefront_outlined, color: VColors.amber, sub: stores.length > 1 ? 'What each account can buy today' : 'What this account can buy today'),
-        for (final (i, k) in stores.indexed) ...[if (i > 0) const SizedBox(height: 14), ..._store(k, asMap(asMap(acc[k])['store']), several ? '${asMap(acc[k])['riotId'] ?? ''}' : '')],
+        DeckTitle(several && stores.length > 1 ? 'DAILY STORES' : 'DAILY STORE', icon: Icons.storefront_outlined, color: VColors.amber, sub: !stores.every(today) ? 'What each account can buy, and the last ones saved' : stores.length > 1 ? 'What each account can buy today' : 'What this account can buy today'),
+        LayoutBuilder(builder: (context, c) {
+          final two = c.maxWidth >= 1000 && stores.length > 1;
+          final w = two ? (c.maxWidth - 22) / 2 - 0.01 : c.maxWidth;
+          return Wrap(spacing: 22, runSpacing: 16, children: [
+            for (final k in stores) SizedBox(width: w, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _store(k, asMap(asMap(acc[k])['store']), several ? riotId(k) : '', two ? (w - 27) / 4 : 214))),
+          ]);
+        }),
       ],
       if (played.isNotEmpty) ...[
         const SizedBox(height: 20),
