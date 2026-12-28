@@ -1,0 +1,35 @@
+name: Android smoke
+on:
+  push:
+    branches: [smoke-android]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get both versions
+        run: |
+          gh release download valowish-app-v34.0.1.146 -p '*Android-x86_64.apk' -O /tmp/old.apk
+          for i in $(seq 1 60); do R=$(gh run list --branch app-35.0.0 --limit 1 --json databaseId -q '.[0].databaseId'); gh run download $R -n android -D /tmp/new && break; sleep 30; done
+          cp /tmp/new/*x86_64.apk /tmp/new.apk; ls -la /tmp/*.apk
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: google_apis
+          arch: x86_64
+          profile: pixel_3a
+          cores: 2
+          ram-size: 3072M
+          disable-animations: false
+          script: bash tool/smoke/run.sh /tmp/old.apk old 2>&1 | tee /tmp/out.txt; bash tool/smoke/run.sh /tmp/new.apk new 2>&1 | tee -a /tmp/out.txt
+      - name: Keep the pictures
+        if: always()
+        run: |
+          mkdir s && cp /tmp/*.png /tmp/out.txt s/ || true; cd s; git init -q; git checkout -q -b smoke-android-shots; git add -A; git -c user.name=smoke -c user.email=s@x commit -qm shots; git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" smoke-android-shots
