@@ -723,7 +723,9 @@ class _Showcase extends StatelessWidget {
   const _Showcase({this.next = false});
   final bool next;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => _body(context));
+
+  Widget _body(BuildContext context) {
     final mp = Mp.instance;
     final c = _choice(mp.game);
     final t = _tint(mp.game);
@@ -911,7 +913,9 @@ class _CrownPainter extends CustomPainter {
 class _CodeCard extends StatelessWidget {
   const _CodeCard();
   @override
-  Widget build(BuildContext context) => Panel(
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => _body(context));
+
+  Widget _body(BuildContext context) => Panel(
         padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
         child: Row(children: [
           Expanded(
@@ -1076,7 +1080,9 @@ class _Intro extends StatelessWidget {
 class _LiveMatch extends StatelessWidget {
   const _LiveMatch();
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => _body(context));
+
+  Widget _body(BuildContext context) {
     final mp = Mp.instance, t = _tint(mp.game);
     return _Glow(
       color: t,
@@ -1108,7 +1114,9 @@ class _Standings extends StatelessWidget {
   const _Standings({this.compact = false});
   final bool compact;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Mp.instance, builder: (context, _) => _body(context));
+
+  Widget _body(BuildContext context) {
     final mp = Mp.instance, t = _tint(mp.game);
     final r = mp.ranking;
     final top = math.max(1, r.fold<int>(0, (a, p) => math.max(a, mp.scores[p] ?? 0)));
