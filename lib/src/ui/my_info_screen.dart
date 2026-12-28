@@ -16,6 +16,7 @@ import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
 import 'profile_picture.dart' show myPicture, PicArt;
+import 'profiles.dart' show valowishLook;
 import 'theme.dart';
 import 'widgets.dart';
 

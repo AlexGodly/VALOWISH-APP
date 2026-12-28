@@ -181,7 +181,7 @@ class TrackerGg extends ChangeNotifier {
         if (!e.key.startsWith('$puuid|')) continue;
         all[e.key.substring(puuid.length + 1)] = {'at': e.value.at.millisecondsSinceEpoch, 'j': e.value.raw};
       }
-      await sBigStore.instance.setString('tracker.profiles.$puuid', jsonEncode(all));
+      await BigStore.instance.setString('tracker.profiles.$puuid', jsonEncode(all));
     } catch (_) {}
     notifyListeners();
     return null;

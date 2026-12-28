@@ -699,7 +699,7 @@ class HubTop extends StatelessWidget {
               shape: cutShape(cut: 11, side: BorderSide(color: VColors.gold.withValues(alpha: 0.75), width: 1.3)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () => on ? _push(context, CollectorProfile(username: u)) : toast(context, 'Log in to your VALOWISH account to have a collector profile.'),
+                onTap: () => on ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectorProfile(username: u))) : toast(context, 'Log in to your VALOWISH account to have a collector profile.'),
                 child: SizedBox(
                   height: 60,
                   child: Stack(fit: StackFit.expand, children: [
