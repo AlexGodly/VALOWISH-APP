@@ -76,9 +76,26 @@ TcgGame game(String id, int n) => TcgGame(TcgGameInfo(id, id, 0xFF000000, cards:
       'cards': [for (var i = 0; i < n; i++) ['c${(i * 7919) % n}', 'Card $i', 0, 0, '$i', if (i % 9 == 0) 'none']],
     });
 
-void poolTests() => test('packs are dealt from exactly the same cards as before', () {
+void poolTests() {
+  test('a packed card game answers like before', () {
+    final g = TcgGame(const TcgGameInfo('zz', 'ZZ', 0xFF000000), {
+      'sets': [['b', 'Base']], 'rarities': [['Common', 1], ['Secret', 6]], 'img': 'https://x/{id}.png', 'thumb': 'https://t/{id}.png',
+      'cards': [[12, 'Fire é', 0, 1, '4/102'], ['01NX-A', 'Yasuo', 0, 0, '', 'http://y/a.png#bottom'], ['01nx-a', 'Twin', -1, 9, '7'], [5, 'No art', 0, 0, '9', 'none']],
+    });
+    expect(g.length, 4);
+    final a = g.itemAt(0);
+    expect((a.id, a.name, a.icon, a.small, a.theme, a.tierName, a.weapon), ('tcg:zz:12', 'Fire é', 'https://x/12.png', 'https://t/12.png', 'Base', 'Secret', '4/102'));
+    expect(g.make(1).icon, 'https://y/a.png#bottom');
+    expect((g.setAt(2), g.rarityAt(2), g.tierAt(2)), ('', '', 3));
+    expect((g.pictured(3), g.make(3).icon), (false, ''));
+    // The exact code first, then whatever has the same letters.
+    expect([for (final x in ['tcg:zz:12', 'tcg:zz:01NX-A', 'tcg:zz:01nx-a', 'tcg:zz:01Nx-A', 'tcg:zz:5', 'tcg:zz:6', 'tcg:yy:12']) g.indexOf(x)], [0, 1, 2, 2, 3, null, null]);
+    expect(g.dealt, [1, 2, 0]);
+  });
+  test('packs are dealt from exactly the same cards as before', () {
       final a = game('zz', 300), b = game('ab', 200), val = [for (var i = 0; i < 50; i++) Item(id: 'a${100 + i}', kind: 'skins', name: 'S$i')];
       final before = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
       final now = PackPool(val, [a, b]);
       expect([for (final x in now) x.id], [for (final x in before) x.id]);
     });
+}

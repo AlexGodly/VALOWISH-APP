@@ -7,7 +7,8 @@
 
 ## Crashes on Android
 - Phones with Android 10 or older, and Huawei and Honor phones, now use the older and steadier way of drawing. VALOWISH closed by itself on some of them, for example on a card's page.
-- The card page is lighter, and phones with 4 GB of memory or less keep fewer pictures in memory.
+- The card page is lighter. With many card games on, their card lists take much less memory, and phones with 4 GB or less keep fewer pictures in memory.
+- Packs, singles, cases and crates are worked out faster.
 - Crash reports now say what Android wrote down about the crash, and how much memory the phone had left.
 
 ## Also

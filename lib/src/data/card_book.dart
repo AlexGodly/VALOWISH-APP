@@ -135,7 +135,7 @@ Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChan
   Item? any;
   for (var t = 0; t < 60; t++) {
     final i = r.nextInt(g.length);
-    if (g.tierOf(g.rows[i]) > tier || !TcgBook.pictured(g.rows[i])) continue;
+    if (g.tierAt(i) > tier || !g.pictured(i)) continue;
     final it = g.itemAt(i);
     any ??= it;
     if (!have.containsKey(it.id) && !not.contains(it.id)) return it;
@@ -301,7 +301,7 @@ List<({String game, int pick, int stock})> tcgDropPlan([DateTime? at]) {
 /// The card ids of today's card-game drop whose games are on this device.
 List<({String id, int stock})> tcgDropItems([DateTime? at]) => [
       for (final p in tcgDropPlan(at))
-        if (TcgBook.instance.games[p.game] case final g? when g.length > 0) (id: g.cardId(g.rows[p.pick % g.length]), stock: p.stock),
+        if (TcgBook.instance.games[p.game] case final g? when g.length > 0) (id: g.idAt(p.pick % g.length), stock: p.stock),
     ];
 
 DateTime _dayDate(String k) => DateTime.parse('${k}T00:00:00Z');
@@ -756,8 +756,8 @@ class CardBook {
         if (g.length == 0) continue;
         final i = r.nextInt(g.length);
         // The rarest prints only (or close to it after many tries).
-        if (g.tierOf(g.rows[i]) < (t < 300 ? 5 : 4)) continue;
-        final id = g.cardId(g.rows[i]);
+        if (g.tierAt(i) < (t < 300 ? 5 : 4)) continue;
+        final id = g.idAt(i);
         if (!out.contains(id)) out.add(id);
       }
       return out;
@@ -777,7 +777,7 @@ class CardBook {
               final r = _rand('gbundle-$id-$gid');
               final out = <String>[];
               for (var t = 0; t < 40 && out.length < 8 && g.length > 0; t++) {
-                final x = g.cardId(g.rows[r.nextInt(g.length)]);
+                final x = g.idAt(r.nextInt(g.length));
                 if (!out.contains(x)) out.add(x);
               }
               return out;

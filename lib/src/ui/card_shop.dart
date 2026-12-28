@@ -72,10 +72,10 @@ class CardRef {
   final Item? it;
   final TcgGame? g;
   final int i;
-  String get id => it?.id ?? g!.cardId(g!.rows[i]);
+  String get id => it?.id ?? g!.idAt(i);
   Item get item => it ?? g!.make(i);
   String get name => it?.name ?? g!.nameAt(i);
-  int get rank => it == null ? g!.tierOf(g!.rows[i]) : it!.editionInfo?.rank ?? -1;
+  int get rank => it == null ? g!.tierAt(i) : it!.editionInfo?.rank ?? -1;
 }
 
 /// A card picture from the web. On the website, Riot's Data Dragon pictures go
