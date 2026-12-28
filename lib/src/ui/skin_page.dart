@@ -32,6 +32,7 @@ import 'discover_screen.dart' show AgentPage;
 import 'ratings_view.dart';
 import 'theme.dart';
 import 'valo_tools.dart';
+import 'who_buys_panel.dart';
 import 'widgets.dart';
 import 'net_image.dart';
 
@@ -241,6 +242,8 @@ class _SkinPageState extends State<SkinPage> {
               ],
               const SizedBox(height: 14),
               _ActionRow(item: it, price: price, chroma: ch?.id),
+              // 39.0: which of your accounts should buy it.
+              WhoBuysPanel(item: it),
               // Agents and flexes aren't sold in your daily store, Night Market or bundles.
               if (it.kind != 'bundles' && it.kind != 'agents' && it.kind != 'flex' && it.kind != 'flexes') ...[
                 const SizedBox(height: 16),

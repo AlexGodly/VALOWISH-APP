@@ -22,6 +22,7 @@ import 'multiplayer_screen.dart' show PartyPill;
 import 'notices_screen.dart' show openNotices, showNoticeBanner;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../platform/store_check.dart' show checkOtherStores;
 import '../platform/background_service.dart';
 import '../platform/chat_watch.dart';
 import '../platform/discord_rpc.dart';
@@ -382,7 +383,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _accounts;
   void _syncAccounts() {
     if (!mounted) return;
-    if (_fg) AccountsSync.run(AppScope.of(context));
+    if (_fg) {
+      final s = AppScope.of(context);
+      // The accounts on your profile first, then the stores of the others.
+      AccountsSync.run(s).whenComplete(() {
+        if (s.riot.autoLoad) checkOtherStores(s.data, s.catalog, s.riot);
+      });
+    }
     _accounts = Timer(const Duration(minutes: 30), _syncAccounts);
   }
 

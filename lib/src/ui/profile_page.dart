@@ -24,9 +24,11 @@ import 'card_market.dart' show marketReady, openGift, openTradeOffer;
 import 'card_shop.dart' show CoinAmount, CollectCard, ensureCardData, openCardViewer, pagePad;
 import 'collectors.dart';
 import 'multiplayer_screen.dart' show inviteToParty;
+import 'compare_profiles.dart';
 import 'net_image.dart';
 import 'notices_screen.dart' show agoText;
 import 'person.dart' show bgOf;
+import 'played_together.dart';
 import 'profile_parts.dart';
 import 'profile_picture.dart';
 import 'profiles.dart' show valowishName;
@@ -365,6 +367,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final party = minigamesOn() && s.cloud.user != null;
     void offer() => openTradeOffer(context, u, have, pfp: pfp);
     void gift() => openGift(context, u, pfp: pfp);
+    // 39.0: you and them side by side.
+    void compare() => openCompareProfiles(context, d);
+    final canCompare = s.cloud.user != null && d['private'] != true;
     void invite() => inviteToParty(context, u);
     final gold = FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black);
     if (narrow) {
@@ -383,6 +388,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
         if (asked || games || party || s.cloud.user != null)
           _menu([
+            if (canCompare) (Icons.compare_arrows, 'Compare with me', compare),
             if (asked && games) (Icons.swap_horiz, 'Offer a trade', offer),
             if (games) (Icons.card_giftcard, 'Send a gift', gift),
             if (party) (Icons.groups, 'Invite to party', invite),
@@ -396,6 +402,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (games) FilledButton.icon(style: gold, onPressed: offer, icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('OFFER A TRADE')),
       if (games) OutlinedButton.icon(onPressed: gift, icon: const Icon(Icons.card_giftcard, size: 18), label: const Text('SEND A GIFT')),
       if (party) OutlinedButton.icon(onPressed: invite, icon: const Icon(Icons.groups, size: 18), label: const Text('INVITE TO PARTY')),
+      if (canCompare) OutlinedButton.icon(onPressed: compare, icon: const Icon(Icons.compare_arrows, size: 18), label: const Text('COMPARE WITH ME')),
       OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: const Text('SHARE')),
       if (s.cloud.user != null) _menu([(Icons.block, 'Block', () => _block(u))]),
     ]);
@@ -846,6 +853,8 @@ class _ProfilePageState extends State<ProfilePage> {
       if (_isMe(s) && several) RefreshAccounts(onDone: () => s.cloud.syncNow().then((_) => _load(), onError: (_) {})),
       if (shown.isEmpty) _Message(icon: Icons.view_agenda_outlined, title: 'Nothing on this tab', text: _isMe(s) ? 'Its sections are hidden or still empty. Edit profile brings them back.' : 'Its owner keeps it empty.'),
       for (final (i, b) in shown.indexed) ...[if (i > 0) SizedBox(height: b == 'ranks' && shown[i - 1] == 'totals' ? 9 : 20), ...parts[b]!],
+      // 39.0: the matches you and a friend were both in.
+      if (!_isMe(s) && !widget.preview && riots.isNotEmpty) PlayedTogether(theirs: riots, name: _name(s, d)),
     ];
   }
 }
