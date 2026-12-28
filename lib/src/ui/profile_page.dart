@@ -573,7 +573,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     final acc = _accounts(d);
     final order = [for (final x in asList(asMap(d['share'])['order'])) '$x'].where(acc.containsKey).toList();
-    final ids = [...order, ...acc.keys.where((k) => !order.contains(k))];
+    final ids = <String>[...order, for (final k in acc.keys) if (!order.contains(k)) '$k'];
     final riots = [for (final k in ids) if (k.isNotEmpty) k];
     final several = riots.length > 1;
     double price(String x) => PriceBook.instance.price(x)?.toDouble() ?? 0;
@@ -655,8 +655,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final ended = _isMe(s) ? [for (final a in s.riot.accounts) if (a.needsSignIn && acc.containsKey(a.puuid)) a] : const [];
     // Today's stores first, then the ones that were saved earlier.
     bool today(String k) => DateTime.tryParse('${asMap(asMap(acc[k])['store'])['dailyEnds'] ?? ''}')?.isAfter(DateTime.now()) == true;
-    final saved = [for (final k in ids) if (asList(asMap(asMap(acc[k])['store'])['daily']).isNotEmpty) k];
-    final stores = [...saved.where(today), ...saved.where((k) => !today(k))];
+    final saved = <String>[for (final k in ids) if (asList(asMap(asMap(acc[k])['store'])['daily']).isNotEmpty) k];
+    final stores = <String>[...saved.where(today), ...saved.where((k) => !today(k))];
     final fav = favs.toList()..sort((a, b) => price(b).compareTo(price(a)));
     final topCards = [for (final x in top.take(12)) cardItem(s.catalog, x.$1)];
     return [

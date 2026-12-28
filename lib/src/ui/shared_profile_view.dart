@@ -219,7 +219,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           if ((c['adr'] as num? ?? 0) > 0) tile(wide ? 'Damage / round' : 'ADR', '${c['adr']}', Icons.local_fire_department_outlined, VColors.red),
         ],
       ], phone: 3, tablet: 4, wide: 6),
-      if (c.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text('Numbers from the last ${c['matches']} matches', style: VText.b(12, color: VColors.muted))),
+      if (c.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(c['matches'] == 1 ? 'Numbers from the last match' : 'Numbers from the last ${c['matches']} matches', style: VText.b(12, color: VColors.muted))),
       const SizedBox(height: 16),
     ];
     final ranks = [
@@ -584,11 +584,14 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       case 'overview':
         out.addAll(_numbers);
         final combat = asMap(stats['combat']);
+        // Without saved matches the tab is last and says why it's empty.
+        final played = asList(stats['matches']).isNotEmpty, mt = ('matches', 'Matches', Icons.sports_esports_outlined);
         final subs = [
-          if (stats['matches'] != null) ('matches', 'Matches', Icons.sports_esports_outlined),
+          if (played) mt,
           if (asList(stats['rrHistory']).isNotEmpty || asList(stats['acts']).isNotEmpty) ('ranked', 'Ranked', Icons.military_tech_outlined),
           if (asList(combat['agents']).isNotEmpty || asList(combat['maps']).isNotEmpty || stats['premier'] != null) ('agents', 'Agents and maps', Icons.groups_2_outlined),
           if (a['passes'] != null || asList(a['missions']).isNotEmpty) ('progress', 'Progress', Icons.trending_up),
+          if (!played && acc.length == 36 && a['noMatches'] != true) mt,
         ];
         out.add(_subTabs(subs));
         switch (sub) {
@@ -641,7 +644,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             for (final k in const [('agents', 'Agents', Icons.groups_2_outlined, VColors.violet), ('maps', 'Maps', Icons.map_outlined, _teal)]) {
               final l = asList(combat[k.$1]).map(asMap).toList();
               if (l.isEmpty) continue;
-              out.add(_block(k.$2, 'Most played in the last ${combat['matches']} matches', ProfileRows([
+              out.add(_block(k.$2, combat['matches'] == 1 ? 'From the last match' : 'Most played in the last ${combat['matches']} matches', ProfileRows([
                 for (final x in l) _statRow('${x['icon'] ?? ''}', '${x['name']}', '${x['games']} match${x['games'] == 1 ? '' : 'es'}, ${x['kd']} K/D', '${x['winrate']}%', ((x['winrate'] as num?) ?? 0) / 100, blank: k.$1 == 'maps' ? Icons.map_outlined : Icons.person_outline),
               ]), icon: k.$3, color: k.$4));
             }
