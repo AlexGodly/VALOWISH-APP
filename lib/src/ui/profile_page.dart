@@ -15,6 +15,7 @@ import '../data/people.dart';
 import '../data/perf.dart';
 import '../data/prices.dart';
 import '../data/share_profile.dart';
+import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import '../data/vw_friends.dart';
 import '../engine/engine.dart' show fmt;
