@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/people.dart' show nameOf;
 import '../engine/engine.dart' show fmt;
 import 'collectors.dart' show collectorPic;
 import 'minigames_screen.dart' show kMiniGames;

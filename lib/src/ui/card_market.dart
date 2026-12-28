@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../config.dart' show kWebsiteUrl;
 import '../data/people.dart' show nameOf;
 import '../data/card_book.dart';
 import '../data/card_economy.dart';
@@ -29,7 +28,6 @@ import 'wheel_reel.dart' show TokenIcon, kTokenKinds, tokenName;
 import 'market_more.dart';
 import 'notices_screen.dart' show agoText;
 import 'person.dart';
-import 'minigames_screen.dart' show MinigamesOff;
 import 'reveal_card.dart' show RevealCard;
 import 'pack_rip.dart' show showCard3D;
 import 'purchase_ui.dart';

@@ -227,7 +227,7 @@ class _AddChip extends StatelessWidget {
     return SizedBox(
       height: narrow ? 44 : 50,
       child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(foregroundColor: VColors.text, side: const BorderSide(color: VColors.red), shape: cutShape(cut: 10), padding: const EdgeInsets.symmetric(horizontal: 13)),
+        style: OutlinedButton.styleFrom(foregroundColor: VColors.text, side: const BorderSide(color: VColors.red), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(10), bottomLeft: Radius.circular(10))), padding: const EdgeInsets.symmetric(horizontal: 13)),
         onPressed: () => riotSignIn(context, newAccount: true),
         icon: const VIcon(VGlyph.riot, size: 18, color: VColors.red, active: true),
         label: FittedBox(fit: BoxFit.scaleDown, child: Text(narrow ? 'ADD RIOT' : 'ADD RIOT ACCOUNT', maxLines: 1, style: VText.d(16, weight: FontWeight.w900))),

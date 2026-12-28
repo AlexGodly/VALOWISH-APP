@@ -47,7 +47,7 @@ import 'profile_screen.dart' show AccountScreen;
 import 'profiles.dart';
 import 'settings_screen.dart';
 import 'riot_screen.dart';
-import 'share_profile_screen.dart' show askProfileQuestions;
+import 'share_profile_screen.dart' show askProfileQuestions, oldListsLater;
 import 'valowish_screen.dart';
 import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
