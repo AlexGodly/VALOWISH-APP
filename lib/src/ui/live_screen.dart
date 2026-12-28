@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/riot_people.dart' show RiotPeople;
 import '../data/store_prefs.dart';
 import 'live_board_view.dart';
 import '../riot/live_match.dart';
@@ -15,6 +16,7 @@ import 'live_agents.dart';
 import 'live_party.dart';
 import 'profile_tools.dart' show RankPair;
 import 'player_profile.dart' show openPlayerProfile;
+import 'riot_mark.dart' show VwMark;
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
@@ -488,6 +490,7 @@ class _PlayerRow extends StatelessWidget {
     final g = group;
     // Tap: their profile (rank, history, and their skins in this game).
     final canOpen = me || !hidden;
+    if (streamer) RiotPeople.instance.hidden.add(player.puuid);
     return InkWell(
       onTap: canOpen ? () => openPlayerProfile(context, puuid: player.puuid, name: player.name, tag: player.tag, level: player.hideLevel ? 0 : player.level, agent: player.agent, loadout: loadout) : null,
       onLongPress: !me && !hidden && player.name.isNotEmpty ? () => openTracker(player.name, player.tag) : null,
@@ -522,6 +525,7 @@ class _PlayerRow extends StatelessWidget {
           ),
           Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(sub, softWrap: true, style: VText.m(9.5))),
         ])),
+        if (!me && !streamer) Center(child: VwMark(player.puuid)),
         if (g != null)
           Padding(
             padding: const EdgeInsets.only(right: 8),

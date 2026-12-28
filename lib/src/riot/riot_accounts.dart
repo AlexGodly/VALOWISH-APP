@@ -468,6 +468,17 @@ class RiotAccounts extends ChangeNotifier {
     }
   }
 
+  /// 37.0: another account's store and wallet, without opening that account.
+  Future<Storefront> peek(RiotAccount a, Catalog catalog) async {
+    await catalog.ensure('skins');
+    final s = await client.storefront(a);
+    await _remember(a, s, catalog);
+    try {
+      _keepWallet(a.puuid, await client.wallet(a));
+    } catch (_) {}
+    return s;
+  }
+
   /// Shop History and real bundle contents from a loaded store.
   Future<void> _remember(RiotAccount a, Storefront s, Catalog catalog, {String how = 'app'}) async {
     try {

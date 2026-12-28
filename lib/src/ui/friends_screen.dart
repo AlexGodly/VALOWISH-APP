@@ -138,7 +138,7 @@ Future<void> friendMenu(BuildContext context, RiotFriend f) {
           for (final x in [
             (Icons.person_add_alt_1, 'Invite to party', () => inviteFriend(context, f)),
             (Icons.chat_bubble_outline, 'Chat', () => openChat(context, f)),
-            (Icons.person_outline, 'Profile', () => openPlayerProfile(context, puuid: f.puuid, name: f.name, tag: f.tag, card: f.card.isNotEmpty ? f.card : f.lastCard, level: f.level)),
+            (Icons.person_outline, 'Profile', () => openPlayerProfile(context, person: true, puuid: f.puuid, name: f.name, tag: f.tag, card: f.card.isNotEmpty ? f.card : f.lastCard, level: f.level)),
             SocialNotifyPrefs.alertOn(f.puuid)
                 ? (Icons.notifications_off_outlined, 'Turn off the online alert', () => toggleOnlineAlert(context, f))
                 : (Icons.notifications_active_outlined, 'Alert me when they\'re online', () => toggleOnlineAlert(context, f)),
@@ -529,7 +529,7 @@ class _StrangerRow extends StatelessWidget {
       shape: cutShape(cut: 8, side: const BorderSide(color: VColors.line)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => openPlayerProfile(context, puuid: member.puuid, name: member.name, tag: member.tag, card: member.card, level: member.level),
+        onTap: () => openPlayerProfile(context, person: true, puuid: member.puuid, name: member.name, tag: member.tag, card: member.card, level: member.level),
         child: SizedBox(
           height: 70,
           child: Stack(children: [
@@ -878,7 +878,7 @@ class _ChatScreenState extends State<ChatScreen> {
           IconButton(
             tooltip: 'Profile',
             icon: const Icon(Icons.person_outline),
-            onPressed: () => openPlayerProfile(context, puuid: f.puuid, name: f.name, tag: f.tag, card: f.card.isNotEmpty ? f.card : f.lastCard),
+            onPressed: () => openPlayerProfile(context, person: true, puuid: f.puuid, name: f.name, tag: f.tag, card: f.card.isNotEmpty ? f.card : f.lastCard),
           ),
           PopupMenuButton<String>(
             onSelected: (v) async {

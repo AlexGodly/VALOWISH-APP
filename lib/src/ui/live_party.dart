@@ -15,6 +15,7 @@ import '../riot/riot_profile.dart';
 import 'friends_screen.dart' show presenceColor;
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
+import 'riot_mark.dart' show VwMark;
 import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
@@ -576,6 +577,7 @@ class PartyMemberCard extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: 6),
+                if (!me && !m.incognito) VwMark(m.puuid, size: 38),
                 RankPair(puuid: m.puuid, fallbackTier: m.tier, size: 30),
               ]),
             ),

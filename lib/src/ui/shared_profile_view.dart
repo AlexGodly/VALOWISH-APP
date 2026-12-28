@@ -35,19 +35,6 @@ bool openAnyProfileLink(BuildContext context, String text) {
   return true;
 }
 
-final Map<String, Future<Map?>> _badgesByRiot = {};
-
-/// Badges and join date of the VALOWISH account a Riot account is connected to.
-Future<Map?> riotBadges(String puuid) => _badgesByRiot.putIfAbsent(puuid, () async {
-      try {
-        final r = await Supabase.instance.client.rpc('vw_riot_badges', params: {'riot_puuid': puuid});
-        return r is Map ? r : null;
-      } catch (_) {
-        _badgesByRiot.remove(puuid);
-        return null;
-      }
-    });
-
 Future<List<Map>> searchValowishUsers(String q) async {
   final r = await Supabase.instance.client.rpc('search_valowish_users', params: {'q': q});
   return [for (final x in (r as List? ?? const [])) if (x is Map) x];

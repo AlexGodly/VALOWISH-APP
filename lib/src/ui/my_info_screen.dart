@@ -16,6 +16,8 @@ import 'match_details.dart' show openMatchDetails;
 import 'match_screen.dart' show queueName, kPartyColors, stackName;
 import 'net_image.dart';
 import 'theme.dart';
+import 'player_profile.dart' show openPlayerProfile;
+import 'riot_mark.dart' show VwMark;
 import 'widgets.dart';
 
 /// Profile's first tab: your VALOWISH overview and, on a Riot profile, My Info.
@@ -1457,7 +1459,7 @@ class _Team extends StatelessWidget {
           ]),
           for (final p in players)
             InkWell(
-              onTap: p.name.isEmpty || p.puuid == x.me ? null : () => openTracker(p.name, p.tag),
+              onTap: p.name.isEmpty || p.puuid == x.me ? null : () => openPlayerProfile(context, puuid: p.puuid, name: p.name, tag: p.tag, agent: p.agent),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
                 color: p.puuid == x.me ? VColors.red.withValues(alpha: 0.12) : null,
@@ -1489,6 +1491,7 @@ class _Team extends StatelessWidget {
                         ),
                     ]),
                   ),
+                  if (p.puuid != x.me && p.name.isNotEmpty) VwMark(p.puuid, size: 26),
                   for (final (i, v) in [p.kills, p.deaths, p.assists].indexed)
                     SizedBox(
                       width: 28,
@@ -1499,7 +1502,7 @@ class _Team extends StatelessWidget {
                 ]),
               ),
             ),
-          const Muted('Tap a player to open their profile on tracker.gg. A coloured bar marks players who queued together.', size: 9),
+          const Muted('Tap a player to open their Riot page. A coloured bar marks players who queued together.', size: 9),
         ]),
       ),
     );

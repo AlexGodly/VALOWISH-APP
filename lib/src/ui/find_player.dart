@@ -76,7 +76,7 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
       } else {
         await _remember(m);
         if (!mounted) return;
-        await openPlayerProfile(context, puuid: m['puuid']!, name: m['name']!, tag: m['tag']!);
+        await openPlayerProfile(context, person: true, puuid: m['puuid']!, name: m['name']!, tag: m['tag']!);
       }
     } catch (e) {
       if (mounted) setState(() => error = 'Riot didn\'t answer the search. Try again in a moment.');
@@ -146,7 +146,7 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
                         TextSpan(text: ' #${r['tag'] ?? ''}', style: VText.b(12, color: VColors.muted)),
                       ])),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => openPlayerProfile(context, puuid: r['puuid'] ?? '', name: r['name'] ?? '', tag: r['tag'] ?? ''),
+                      onTap: () => openPlayerProfile(context, person: true, puuid: r['puuid'] ?? '', name: r['name'] ?? '', tag: r['tag'] ?? ''),
                       onLongPress: () async {
                         setState(() => recent.remove(r));
                         (await SharedPreferences.getInstance()).setString(_key, jsonEncode(recent));

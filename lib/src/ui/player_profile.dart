@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../data/identity.dart';
+import '../data/riot_people.dart' show RiotPeople;
 import '../riot/riot_web_auth.dart' show riotWebViewSupported;
 
 import '../data/discover_data.dart';
@@ -17,18 +18,18 @@ import 'match_details.dart';
 import 'discover_screen.dart' show agentColor, AgentPage;
 import 'person.dart' show riotOwner;
 import 'profile_page.dart' show openProfile;
-import 'shared_profile_view.dart' show riotBadges;
+import 'riot_mark.dart' show VwMark;
 import 'match_screen.dart' show queueName;
 import 'net_image.dart';
 import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScreen, RankCache;
-import 'vw_badges.dart';
+import 'vw_badges.dart' show badgeChip;
 import 'theme.dart';
 import 'widgets.dart';
 
-Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout, bool riotPage = false}) async {
-  // 36.0: someone on VALOWISH opens on their one profile. In a live game (and
-  // from that profile) it is the Riot page, with what Riot knows right now.
-  if (!riotPage && loadout == null && puuid.isNotEmpty && puuid != AppScope.of(context).riot.active?.puuid) {
+Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout, bool person = false}) async {
+  // 37.0: the Riot page, with what Riot knows right now, from every match. Where
+  // you look for the [person] (friends, find a player), their profile first.
+  if (person && puuid.isNotEmpty && puuid != AppScope.of(context).riot.active?.puuid) {
     final link = await riotOwner(puuid).timeout(const Duration(milliseconds: 900), onTimeout: () => '');
     if (!context.mounted) return;
     if (link.isNotEmpty) return openProfile(context, link, tab: 'valorant', focus: puuid);
@@ -52,10 +53,6 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   String tab = 'matches', queue = '';
   String name = '', tag = '';
   bool asked = false;
-  /// Their VALOWISH profile's link, when they show it here ('' otherwise).
-  String _owner = '';
-  /// 14.0.1: badges and VALOWISH-since date for a connected Riot account, even when its page is off.
-  Map? _vwBadges;
   /// Their Agent Mastery (11.2), loaded when the tab opens.
   List<MasteryAgent>? mastery;
   String masterySort = 'lifetime';
@@ -65,12 +62,6 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     asked = true;
     name = widget.name;
     tag = widget.tag;
-    riotOwner(widget.puuid).then((r) {
-      if (mounted && r.isNotEmpty) setState(() => _owner = r);
-    });
-    riotBadges(widget.puuid).then((r) {
-      if (mounted && r != null) setState(() => _vwBadges = r);
-    });
     final a = s.riot.active;
     if (a == null) return;
     final api = profileApi(s);
@@ -173,23 +164,22 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                         ])),
                         if (level > 0) Text('Level $level', style: VText.b(13, color: VColors.text)),
                         // 13.1: the VALOWISH account behind this Riot account.
-                        if (_vwBadges != null) Padding(padding: const EdgeInsets.only(top: 4), child: VwBadgeRow(data: _vwBadges!, compact: true, onDark: true)),
+                        // 37.0: the VALOWISH badge they show.
+                        ListenableBuilder(
+                          listenable: RiotPeople.instance,
+                          builder: (context, _) {
+                            final b = RiotPeople.instance.of(widget.puuid)?.badge ?? '';
+                            return b.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 6), child: badgeChip(b, compact: true));
+                          },
+                        ),
                       ]),
                     ),
+                    VwMark(widget.puuid, size: 58, pad: const EdgeInsets.only(left: 10)),
                   ]),
                 ),
               ]),
             ),
           ),
-          // 36.0: the person behind this account.
-          if (_owner.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: () => openProfile(context, _owner, tab: 'valorant', focus: widget.puuid),
-              icon: Image.asset('assets/branding/valowish-mark-256.png', width: 20, height: 20, color: Colors.white, colorBlendMode: BlendMode.srcIn),
-              label: const Text('OPEN THEIR VALOWISH PROFILE'),
-            ),
-          ],
           if (ag != null) ...[
             const SizedBox(height: 14),
             Text('Agent', style: VText.d(20, weight: FontWeight.w900)),
@@ -222,16 +212,13 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
           ),
           const SizedBox(height: 14),
           CutTabs(
-            tabs: [if (_vwBadges != null) ('badges', 'Badges'), ('matches', 'Matches'), ('mastery', 'Mastery'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
-            icons: const {'badges': Icons.military_tech_outlined, 'matches': Icons.sports_esports_outlined, 'mastery': Icons.person_pin_outlined, 'loadout': Icons.inventory_2_outlined, 'tracker': Icons.query_stats},
+            tabs: [('matches', 'Matches'), ('mastery', 'Mastery'), if (widget.loadout != null) ('loadout', 'Loadout'), ('tracker', 'tracker.gg')],
+            icons: const {'matches': Icons.sports_esports_outlined, 'mastery': Icons.person_pin_outlined, 'loadout': Icons.inventory_2_outlined, 'tracker': Icons.query_stats},
             value: tab,
             onChanged: (v) => setState(() => tab = v),
           ),
           const SizedBox(height: 10),
-          if (tab == 'badges')
-            // 18.0: every badge of the VALOWISH account this Riot profile belongs to.
-            Panel(child: VwBadgeRow(data: _vwBadges ?? const {}, all: true))
-          else if (tab == 'tracker')
+          if (tab == 'tracker')
             ..._tracker(name, tag)
           else if (tab == 'mastery')
             ..._mastery(s)

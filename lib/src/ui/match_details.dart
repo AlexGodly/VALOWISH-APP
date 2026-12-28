@@ -9,6 +9,7 @@ import '../riot/riot_profile.dart';
 import 'match_screen.dart' show queueName, kPartyColors;
 import 'net_image.dart';
 import 'player_profile.dart';
+import 'riot_mark.dart' show VwLobby, VwMark;
 import 'profile_tools.dart' show RankBadge, RankCache, RankPair, rankName, profileApi;
 import 'store_image.dart' show pictureAction;
 import 'theme.dart';
@@ -214,7 +215,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
           appBar: AppBar(title: const Text('MATCH DETAILS'), actions: [
             IconButton(tooltip: 'Share this match', icon: const Icon(Icons.ios_share), onPressed: () => _share(context, s, m, map, mine, my, other, won)),
           ]),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [head, const SizedBox(height: 12), tabs, const SizedBox(height: 12), body]),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [head, const SizedBox(height: 12), VwLobby([for (final p in m.players) if (p.puuid != me && p.name.isNotEmpty) p.puuid]), tabs, const SizedBox(height: 12), body]),
         );
       },
     );
@@ -262,6 +263,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                     ]),
                   ),
                 ),
+                if (p.puuid != me && p.name.isNotEmpty) Center(child: VwMark(p.puuid, size: 28, pad: const EdgeInsets.only(right: 4))),
                 _num('${p.acs.round()}', 'ACS'),
                 _num('${p.kills}/${p.deaths}/${p.assists}', 'K/D/A', w: 64),
                 _num(r.hs == null ? '—' : '${(r.hs! * 100).round()}%', 'HS'),

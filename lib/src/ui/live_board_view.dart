@@ -7,10 +7,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/discover_data.dart';
 import '../data/live_board.dart';
 import '../config.dart';
+import '../data/riot_people.dart' show RiotPeople;
 import '../data/store_prefs.dart';
 import '../riot/live_match.dart';
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
+import 'riot_mark.dart' show VwMark;
 import 'profile_tools.dart' show RankPair;
 import 'theme.dart';
 import 'widgets.dart';
@@ -133,6 +135,8 @@ class _LiveScoreBoardState extends State<LiveScoreBoard> {
           final hiddenName = p.incognito && !widget.own.contains(p.puuid) && !me && !StorePrefs.instance.on('live.reveal');
           final name = hiddenName ? (agent?.name ?? 'Player') : (p.name.isEmpty ? (agent?.name ?? 'Player') : p.name);
           final dead = r != null && !r.alive;
+          final streamer = p.incognito && !widget.own.contains(p.puuid) && !me;
+          if (streamer) RiotPeople.instance.hidden.add(p.puuid);
           final c = widget.colors[p.puuid];
           final w = r == null ? '' : boardWeaponIcon(r.weapon);
           return Padding(
@@ -173,6 +177,7 @@ class _LiveScoreBoardState extends State<LiveScoreBoard> {
                           ),
                         ]),
                       ),
+                      if (!me && !streamer) VwMark(p.puuid, size: 28),
                       if (!hiddenName || me) RankPair(puuid: p.puuid, fallbackTier: p.tier, size: 22, names: false, peak: false),
                       SizedBox(
                         width: wide ? 120 : 78,

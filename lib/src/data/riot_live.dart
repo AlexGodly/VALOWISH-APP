@@ -6,6 +6,7 @@
 import 'dart:convert';
 
 import '../riot/riot_accounts.dart';
+import '../riot/riot_client.dart' show Storefront;
 import 'app_data.dart';
 import 'catalog.dart';
 import 'game_content.dart';
@@ -13,26 +14,10 @@ import 'json_util.dart';
 import 'share_profile.dart' show shareLiveFor;
 import 'shop_history.dart';
 
-class RiotLiveWriter {
-  RiotLiveWriter(this.data, this.catalog, this.riot, this.content);
-  final AppData data;
-  final Catalog catalog;
-  final RiotAccounts riot;
-  final GameContent content;
-  final Map<String, String> _last = {};
-
-  /// Called whenever the Riot side changes; writes only when something did.
-  void update() {
-    final a = riot.active;
-    // Only while something public reads it (your profile link or this account's
-    // own page): nothing is written otherwise.
-    if (a == null || !shareLiveFor(data, a.puuid)) return;
-    final live = Map<String, dynamic>.from(asMap(asMap(data.root['riotLive'])[a.puuid]));
-    final next = <String, dynamic>{...live, 'riotId': a.riotId, 'region': a.region};
-    final st = riot.storeFor == a.puuid ? riot.store : null;
-    if (st != null) {
-      String? skin(String level) => catalog.skinForLevel(level);
-      next['store'] = {
+/// A store the way your profile keeps it.
+Map<String, dynamic> storeMap(Storefront st, Catalog catalog) {
+  String? skin(String level) => catalog.skinForLevel(level);
+  return {
         'day': DateTime.now().toUtc().toIso8601String().substring(0, 10),
         'daily': [
           for (final o in st.daily)
@@ -51,7 +36,26 @@ class RiotLiveWriter {
           for (final b in st.bundles) {'id': 'bundles:${b.id.toLowerCase()}', 'price': b.price, 'base': b.baseTotal, 'off': b.discount},
         ],
       };
-    }
+}
+
+class RiotLiveWriter {
+  RiotLiveWriter(this.data, this.catalog, this.riot, this.content);
+  final AppData data;
+  final Catalog catalog;
+  final RiotAccounts riot;
+  final GameContent content;
+  final Map<String, String> _last = {};
+
+  /// Called whenever the Riot side changes; writes only when something did.
+  void update() {
+    final a = riot.active;
+    // Only while something public reads it (your profile link or this account's
+    // own page): nothing is written otherwise.
+    if (a == null || !shareLiveFor(data, a.puuid)) return;
+    final live = Map<String, dynamic>.from(asMap(asMap(data.root['riotLive'])[a.puuid]));
+    final next = <String, dynamic>{...live, 'riotId': a.riotId, 'region': a.region};
+    final st = riot.storeFor == a.puuid ? riot.store : null;
+    if (st != null) next['store'] = storeMap(st, catalog);
     final w = riot.walletFor(a.puuid) ?? riot.wallet;
     if (w != null) next['wallet'] = {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite};
     final cs = riot.contractsState;
@@ -82,7 +86,7 @@ class RiotLiveWriter {
       ];
     }
     final gear = asMap(data.profileData(a.puuid)['gearSnapshot']);
-    if (gear.isNotEmpty) next['gear'] = {'level': gear['level'], 'card': gear['card'], 'title': gear['title']};
+    if (gear.isNotEmpty) next['gear'] = {if (gear['level'] is num && (gear['level'] as num) > 0) 'level': gear['level'], 'card': gear['card'], 'title': gear['title']};
     final sig = jsonEncode({...next}..remove('at'));
     if (_last[a.puuid] == sig || jsonEncode({...live}..remove('at')) == sig) {
       _last[a.puuid] = sig;

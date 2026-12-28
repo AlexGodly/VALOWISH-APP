@@ -20,20 +20,31 @@ class Identities {
     final id = asMap(p['identity']);
     final gear = asMap(asMap(p['data'])['gearSnapshot']);
     String pick(String a, String b) => '${id[a] ?? ''}'.isNotEmpty ? '${id[a]}' : '${gear[b] ?? ''}';
-    return Identity(pick('card', 'card').toLowerCase(), pick('title', 'title').toLowerCase(), (id['level'] as num?)?.toInt() ?? (gear['level'] as num?)?.toInt() ?? 0);
+    return Identity(pick('card', 'card').toLowerCase(), pick('title', 'title').toLowerCase(), _level(id['level']) ?? _level(gear['level']) ?? _level(asMap(asMap(asMap(s.data.root['riotLive'])[puuid])['gear'])['level']) ?? 0);
   }
+
+  /// Riot answers 0 while a level is hidden in the game: that is no level.
+  static int? _level(Object? v) => v is num && v > 0 ? v.toInt() : null;
 
   /// Reads every signed-in account's card, title and level from Riot (once per launch each).
   static Future<void> refresh(AppScope s) async {
     for (final a in [...s.riot.accounts]) {
       if (a.needsSignIn || !_asked.add(a.puuid)) continue;
       try {
-        final lo = await s.riot.client.loadout(await s.riot.client.fresh(a));
+        final f = await s.riot.client.fresh(a);
+        final lo = await s.riot.client.loadout(f);
         final i = (lo['Identity'] as Map?) ?? const {};
+        var level = _level(i['AccountLevel']);
+        if (level == null) {
+          try {
+            level = _level((await s.riot.client.accountXp(f)).level);
+          } catch (_) {}
+        }
+        level ??= _level(asMap(asMap(s.data.riotProfiles[a.puuid])['identity'])['level']);
         final next = {
           'card': '${i['PlayerCardID'] ?? ''}'.toLowerCase(),
           'title': '${i['PlayerTitleID'] ?? ''}'.toLowerCase(),
-          'level': (i['AccountLevel'] as num?)?.toInt() ?? 0,
+          'level': level ?? 0,
         };
         final rp = s.data.root['riotProfiles'];
         if (rp is Map && rp[a.puuid] is Map) {

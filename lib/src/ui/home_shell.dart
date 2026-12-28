@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../data/perf.dart';
+import '../data/accounts_sync.dart';
 import '../data/big_store.dart';
 import '../data/multiplayer.dart' show Mp;
 import '../data/notices.dart';
@@ -374,10 +375,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   /// 14.1: a few Minigames coins for using the app (counted while it's open in front).
   Timer? _usage;
+  Timer? _accounts;
+  void _syncAccounts() {
+    if (!mounted) return;
+    if (_fg) AccountsSync.run(AppScope.of(context));
+    _accounts = Timer(const Duration(minutes: 30), _syncAccounts);
+  }
 
   @override
   void dispose() {
     _usage?.cancel();
+    _accounts?.cancel();
     _warm?.cancel();
     _cloud?.removeListener(_syncNotices);
     _me?.removeListener(_syncMe);
@@ -434,6 +442,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     _opened.add(index);
     shellGo.addListener(_shellGo);
+    // 37.0: every account on your profile stays current, a while after the start.
+    _accounts = Timer(const Duration(seconds: 40), _syncAccounts);
     _usage = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!mounted || !_fg || !minigamesOn() || TabLayout.off('minigames')) return;
       // 17.0: played matches are claimed by themselves.
