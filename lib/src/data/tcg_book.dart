@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'dart:io' show File;
+import 'dart:typed_data';
 
 import 'big_store.dart';
 import 'catalog.dart';
@@ -63,86 +64,172 @@ String tcgGameOf(String id) => id.startsWith('tcg:') ? id.split(':')[1] : '';
 /// 17.0: card-game cards are priced by rarity, and rare ones are expensive.
 const kTcgTierCoins = {1: 500, 2: 1000, 3: 2000, 4: 4000, 5: 8000, 6: 15000};
 
-class TcgGame {
-  TcgGame(this.info, Map j)
-      : sets = [for (final s in (j['sets'] as List? ?? const []).whereType<List>()) '${s.length > 1 ? s[1] : ''}'],
-        rarities = [for (final r in (j['rarities'] as List? ?? const []).whereType<List>()) ('${r.isNotEmpty ? r[0] : ''}', r.length > 1 ? (r[1] as num).toInt() : 3)],
-        rows = (j['cards'] as List? ?? const []).whereType<List>().toList(),
-        img = '${j['img'] ?? ''}',
-        thumb = '${j['thumb'] ?? ''}';
-  final TcgGameInfo info;
+/// One column of text for thousands of cards: a single piece of text and where
+/// each card's part starts, instead of an object for every card.
+class _Texts {
+  _Texts(Iterable<String> l) : this._(l.toList());
+  _Texts._(List<String> l)
+      : text = l.join(),
+        at = Uint32List(l.length + 1) {
+    for (var i = 0, n = 0; i < l.length; i++) {
+      n += l[i].length;
+      at[i + 1] = n;
+    }
+  }
+  final String text;
+  final Uint32List at;
+  String operator [](int i) => text.substring(at[i], at[i + 1]);
+  bool blank(int i) => at[i] == at[i + 1];
+}
+
+/// 39.1: a card game's list, packed. With every card game on that is 370,000
+/// cards, which used to be an object, a list and three texts each and took a
+/// good part of a phone's memory. Made away from the screen, so nothing stutters.
+class PackedCards {
+  factory PackedCards(Map j) {
+    final rows = (j['cards'] as List? ?? const []).whereType<List>().toList();
+    String own(List r) => r.length > 5 ? '${r[5]}'.replaceFirst('http://', 'https://') : '';
+    final ids = [for (final r in rows) '${r[0]}'], lower = [for (final x in ids) x.toLowerCase()], owns = [for (final r in rows) own(r)];
+    final img = '${j['img'] ?? ''}';
+    final order = Uint32List.fromList([for (var i = 0; i < rows.length; i++) i]
+      ..sort((a, b) {
+        final c = lower[a].compareTo(lower[b]);
+        return c != 0 ? c : a.compareTo(b);
+      }));
+    final deal = [for (final i in order) if (owns[i] != 'none' && (owns[i].isNotEmpty || img.isNotEmpty)) i];
+    // The same order unless codes have capital letters.
+    if (Iterable<int>.generate(ids.length).any((i) => ids[i] != lower[i])) deal.sort((a, b) => ids[a].compareTo(ids[b]));
+    return PackedCards._(
+      sets: [for (final s in (j['sets'] as List? ?? const []).whereType<List>()) '${s.length > 1 ? s[1] : ''}'],
+      rarities: [for (final r in (j['rarities'] as List? ?? const []).whereType<List>()) ('${r.isNotEmpty ? r[0] : ''}', r.length > 1 ? (r[1] as num).toInt() : 3)],
+      img: img,
+      thumb: '${j['thumb'] ?? ''}',
+      ids: _Texts(ids),
+      names: _Texts([for (final r in rows) r.length > 1 ? '${r[1]}' : '']),
+      numbers: _Texts([for (final r in rows) r.length > 4 ? '${r[4]}' : '']),
+      own: _Texts(owns),
+      set: Int32List.fromList([for (final r in rows) r.length > 2 ? (r[2] as num).toInt() : -1]),
+      rarity: Int32List.fromList([for (final r in rows) r.length > 3 ? (r[3] as num).toInt() : -1]),
+      find: order,
+      dealt: Uint32List.fromList(deal),
+    );
+  }
+  PackedCards._({required this.sets, required this.rarities, required this.img, required this.thumb, required this.ids, required this.names, required this.numbers, required this.own, required this.set, required this.rarity, required this.find, required this.dealt});
   final List<String> sets;
   final List<(String, int)> rarities;
-  final List<List> rows;
   final String img, thumb;
+  // ignore: library_private_types_in_public_api
+  final _Texts ids, names, numbers, own;
+  final Int32List set, rarity;
+
+  /// The cards in the order of their ids in lower case, to look one up.
+  final Uint32List find;
+
+  /// The cards packs can hold (with a picture), in the order of their ids.
+  final Uint32List dealt;
+  int get length => set.length;
+}
+
+PackedCards _unpack(String body) => PackedCards(jsonDecode(body) as Map);
+
+class TcgGame {
+  TcgGame(TcgGameInfo info, Map j) : this.packed(info, PackedCards(j));
+  TcgGame.packed(this.info, this._c);
+  final TcgGameInfo info;
+  final PackedCards _c;
 
   final Map<String, Item> _items = {};
-  Map<String, int>? _index;
 
-  String cardId(List row) => 'tcg:${info.id}:${row[0]}';
+  List<String> get sets => _c.sets;
+  List<(String, int)> get rarities => _c.rarities;
+  List<int> get dealt => _c.dealt;
+  int get length => _c.length;
 
-  int tierOf(List row) {
-    final r = row.length > 3 ? (row[3] as num).toInt() : -1;
+  String idAt(int i) => 'tcg:${info.id}:${_c.ids[i]}';
+
+  int tierAt(int i) {
+    final r = _c.rarity[i];
     return r >= 0 && r < rarities.length ? rarities[r].$2 : 3;
   }
 
+  /// Packs and stores only deal cards that have a picture.
+  bool pictured(int i) => _c.own[i] != 'none';
+
   /// A card, kept for later (owned cards, stores, packs).
-  Item itemAt(int i) => _items.putIfAbsent(cardId(rows[i]), () => make(i));
+  Item itemAt(int i) => _items.putIfAbsent(idAt(i), () => make(i));
 
   /// A card made fresh and not kept: for long lists (16.0) so only the cards
   /// on screen live in memory.
   Item make(int i) {
-    final row = rows[i];
-    final id = cardId(row);
+    final id = idAt(i);
     return _items[id] ?? () {
-      final r = row.length > 3 ? (row[3] as num).toInt() : -1;
-      final s = row.length > 2 ? (row[2] as num).toInt() : -1;
-      final own = row.length > 5 ? '${row[5]}'.replaceFirst('http://', 'https://') : '';
+      final code = _c.ids[i], own = _c.own[i];
       // 34.0: a print with no picture anywhere: the app draws the card itself.
       final none = own == 'none';
-      final big = none ? '' : own.isNotEmpty ? own : img.replaceAll('{id}', '${row[0]}');
+      final big = none ? '' : own.isNotEmpty ? own : _c.img.replaceAll('{id}', code);
       // Cards with their own picture (Legends of Runeterra) are big files: grids
       // use a 400px copy from the free wsrv.nl image service.
-      final small = none ? '' : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (thumb.isEmpty ? big : thumb.replaceAll('{id}', '${row[0]}'));
+      final small = none ? '' : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (_c.thumb.isEmpty ? big : _c.thumb.replaceAll('{id}', code));
       return Item(
         id: id,
         kind: 'tcg:${info.id}',
-        name: '${row[1]}',
-        tierName: r >= 0 && r < rarities.length ? rarities[r].$1 : '',
+        name: nameAt(i),
+        tierName: rarityAt(i),
         // icon: the full card picture; small: a lighter one for grids.
         icon: big,
         small: small,
-        theme: s >= 0 && s < sets.length ? sets[s] : '',
-        weapon: row.length > 4 ? '${row[4]}' : '',
+        theme: setAt(i),
+        weapon: _c.numbers[i],
       );
     }();
   }
 
-  String nameAt(int i) => '${rows[i].length > 1 ? rows[i][1] : ''}';
+  String nameAt(int i) => _c.names[i];
   String setAt(int i) {
-    final s = rows[i].length > 2 ? (rows[i][2] as num).toInt() : -1;
+    final s = _c.set[i];
     return s >= 0 && s < sets.length ? sets[s] : '';
   }
 
   String rarityAt(int i) {
-    final r = rows[i].length > 3 ? (rows[i][3] as num).toInt() : -1;
+    final r = _c.rarity[i];
     return r >= 0 && r < rarities.length ? rarities[r].$1 : '';
   }
 
-  Map<String, int>? _lower;
+  /// Where a card is, by its id. 24.0.1: pictures are saved in lower case and
+  /// card codes may not be, so an id in other letters finds it too.
   int? indexOf(String id) {
-    _index ??= {for (var i = 0; i < rows.length; i++) cardId(rows[i]): i};
-    final hit = _index![id];
-    if (hit != null) return hit;
-    // 24.0.1: pictures are saved in lower case; card codes may not be.
-    _lower ??= {for (final e in _index!.entries) e.key.toLowerCase(): e.value};
-    return _lower![id.toLowerCase()];
+    final k = _found[id];
+    if (k != null) return k;
+    final i = _look(id);
+    if (i != null) _found[id] = i;
+    return i;
   }
 
-  int get length => rows.length;
+  /// The cards looked up before (the ones you own, stores and packs).
+  final Map<String, int> _found = {};
+
+  int? _look(String id) {
+    final head = 'tcg:${info.id}:';
+    if (id.length < head.length || id.substring(0, head.length).toLowerCase() != head.toLowerCase()) return null;
+    final code = id.substring(head.length), low = code.toLowerCase();
+    var a = 0, b = length;
+    while (a < b) {
+      final m = (a + b) >> 1;
+      _c.ids[_c.find[m]].toLowerCase().compareTo(low) <= 0 ? a = m + 1 : b = m;
+    }
+    // The last one with these letters; the exact code first.
+    int? any;
+    for (var k = a - 1; k >= 0; k--) {
+      final x = _c.ids[_c.find[k]];
+      if (x.toLowerCase() != low) break;
+      if (x == code) return _c.find[k];
+      any ??= _c.find[k];
+    }
+    return any;
+  }
 
   /// Every card of the game, made fresh (not kept).
-  List<Item> get all => [for (var i = 0; i < rows.length; i++) make(i)];
+  List<Item> get all => [for (var i = 0; i < length; i++) make(i)];
   List<String> get setNames => sets;
   List<String> get rarityNames => [for (final r in rarities) r.$1];
 }
@@ -265,8 +352,7 @@ class TcgBook extends ChangeNotifier {
     }
     if (body != null) {
       try {
-        final j = await compute(jsonDecode, body);
-        if (j is Map) games[id] = TcgGame(info, j);
+        games[id] = TcgGame.packed(info, await compute(_unpack, body));
       } catch (_) {}
     }
     if (!games.containsKey(id)) failed.add(id);
@@ -274,12 +360,11 @@ class TcgBook extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Packs and stores only deal cards that have a picture.
-  static bool pictured(List row) => row.length < 6 || row[5] != 'none';
-
   Item? item(String id) {
     final g = games[tcgGameOf(id)];
     if (g == null) return null;
+    final kept = g._items[id];
+    if (kept != null) return kept;
     final i = g.indexOf(id);
     return i == null ? null : g.itemAt(i);
   }
@@ -287,7 +372,7 @@ class TcgBook extends ChangeNotifier {
   int tier(String id) {
     final g = games[tcgGameOf(id)];
     final i = g?.indexOf(id);
-    return g == null || i == null ? 3 : g.tierOf(g.rows[i]);
+    return g == null || i == null ? 3 : g.tierAt(i);
   }
 }
 

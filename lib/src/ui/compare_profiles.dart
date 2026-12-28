@@ -31,6 +31,7 @@ class ProfileSum {
     double w = 0, k = 0, h = 0, s = 0;
     for (final a in asMap(asMap(d['share'])['accounts']).values.map(asMap)) {
       skins.addAll([for (final x in asList(a['owned'])) '$x'].where((x) => !x.contains(':')));
+      if (asMap(a['stats']).isNotEmpty) shown = true;
       final st = asMap(a['stats']), r = asMap(st['rank']), c = asMap(st['combat']);
       if (_n(r['tier']) >= 3 && (_n(r['tier']), _n(r['rr'])).above((_n(rank['tier']), _n(rank['rr'])))) rank = r;
       if (_n(r['peakTier']) >= 3 && _n(r['peakTier']) > _n(peak['peakTier'])) peak = r;
@@ -53,6 +54,10 @@ class ProfileSum {
   }
   static num _n(dynamic v) => v is num ? v : 0;
   Map rank = const {}, peak = const {};
+
+  /// They show how they play at all: else nothing is known, not "Unranked".
+  bool shown = false;
+  String get none => shown ? 'Unranked' : 'Not shown';
   int level = 0, cardLevel = 0;
   double? winrate, kd, hs, acs;
   final Set<String> skins = {};
@@ -126,8 +131,8 @@ class _CompareProfilesState extends State<CompareProfiles> {
     String pct(double? v) => v == null ? '–' : '${v.round()}%';
     final rows = <(String, List<Widget>)>[
       ('How you play', [
-        if (a.rank.isNotEmpty || b.rank.isNotEmpty) VersusRow('Rank now', '${a.rank['name'] ?? 'Unranked'}', '${b.rank['name'] ?? 'Unranked'}', ProfileSum._n(a.rank['tier']) * 100 + ProfileSum._n(a.rank['rr']), ProfileSum._n(b.rank['tier']) * 100 + ProfileSum._n(b.rank['rr']), aIcon: '${a.rank['icon'] ?? ''}', bIcon: '${b.rank['icon'] ?? ''}'),
-        if (a.peak.isNotEmpty || b.peak.isNotEmpty) VersusRow('Peak rank', '${a.peak['peakName'] ?? 'Unranked'}', '${b.peak['peakName'] ?? 'Unranked'}', ProfileSum._n(a.peak['peakTier']), ProfileSum._n(b.peak['peakTier']), aIcon: '${a.peak['peakIcon'] ?? ''}', bIcon: '${b.peak['peakIcon'] ?? ''}'),
+        if (a.rank.isNotEmpty || b.rank.isNotEmpty) VersusRow('Rank now', '${a.rank['name'] ?? a.none}', '${b.rank['name'] ?? b.none}', ProfileSum._n(a.rank['tier']) * 100 + ProfileSum._n(a.rank['rr']), ProfileSum._n(b.rank['tier']) * 100 + ProfileSum._n(b.rank['rr']), aIcon: '${a.rank['icon'] ?? ''}', bIcon: '${b.rank['icon'] ?? ''}'),
+        if (a.peak.isNotEmpty || b.peak.isNotEmpty) VersusRow('Peak rank', '${a.peak['peakName'] ?? a.none}', '${b.peak['peakName'] ?? b.none}', ProfileSum._n(a.peak['peakTier']), ProfileSum._n(b.peak['peakTier']), aIcon: '${a.peak['peakIcon'] ?? ''}', bIcon: '${b.peak['peakIcon'] ?? ''}'),
         if (a.level > 0 && b.level > 0) VersusRow('Account level', '${a.level}', '${b.level}', a.level, b.level),
         if (a.kd != null || b.kd != null) ...[
           VersusRow('Win rate', pct(a.winrate), pct(b.winrate), a.winrate ?? 0, b.winrate ?? 0),
@@ -138,8 +143,8 @@ class _CompareProfilesState extends State<CompareProfiles> {
       ]),
       ('What you collect', [
         if (a.skins.isNotEmpty || b.skins.isNotEmpty) ...[
-          VersusRow('Skins', fmt(a.skins.length), fmt(b.skins.length), a.skins.length, b.skins.length),
-          if (wa + wb > 0) VersusRow('Skins worth, in VP', fmt(wa.round()), fmt(wb.round()), wa, wb),
+          VersusRow('Skins', a.skins.isEmpty ? '–' : fmt(a.skins.length), b.skins.isEmpty ? '–' : fmt(b.skins.length), a.skins.length, b.skins.length),
+          if (wa + wb > 0) VersusRow('Skins worth, in VP', wa == 0 ? '–' : fmt(wa.round()), wb == 0 ? '–' : fmt(wb.round()), wa, wb),
         ],
         if (a.cards.isNotEmpty || b.cards.isNotEmpty) ...[
           VersusRow('Different cards', fmt(a.cards.length), fmt(b.cards.length), a.cards.length, b.cards.length),

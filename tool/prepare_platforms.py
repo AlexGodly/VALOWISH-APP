@@ -211,10 +211,57 @@ DISCORD_PERMISSIONS_REMOVED = ("RECORD_AUDIO", "FOREGROUND_SERVICE_MICROPHONE", 
 
 MAIN_ACTIVITY = """package com.alexgodly.valowish
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    /** 39.1: Flutter's new renderer is unsteady on the graphics drivers of older
+     *  phones and of Huawei: those draw with the classic one (Skia). */
+    private val classicRenderer: Boolean
+        get() = Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q ||
+            Build.MANUFACTURER.equals("HUAWEI", true) || Build.MANUFACTURER.equals("HONOR", true)
+
+    override fun getFlutterEngineFlags(): List<String> =
+        super.getFlutterEngineFlags() + (if (classicRenderer) listOf("--enable-impeller=false") else emptyList())
+
+    /** 39.1: why Android ended the app last time, for the crash report. */
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "valowish/device").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "renderer" -> result.success(if (classicRenderer) "classic" else "new")
+                "lastExit" -> result.success(lastExit())
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun lastExit(): String {
+        if (Build.VERSION.SDK_INT < 30) return ""
+        return try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val e = am.getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull() ?: return ""
+            val why = when (e.reason) {
+                2 -> "Android ended it (signal ${e.status})"
+                3 -> "the phone ran out of memory"
+                4 -> "a crash in the app"
+                5 -> "a crash in native code (signal ${e.status})"
+                6 -> "it stopped answering"
+                9 -> "it used too much of the phone"
+                10, 11 -> "closed by the user"
+                else -> "reason ${e.reason}"
+            }
+            "$why${if (e.description.isNullOrBlank()) "" else ": ${e.description}"}, ${e.rss / 1024} MB"
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // 10.0: Discord's Social SDK opens its sign-in from this screen.
         try {

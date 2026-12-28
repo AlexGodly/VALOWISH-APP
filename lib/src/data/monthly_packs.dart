@@ -4,6 +4,7 @@
 // sees the same packs without anything stored online. Each pack has 1 top
 // card, then 2 cards a tier lower, then 3, then 4 and so on; the rest are
 // random cards. The rare tiers are very hard to hit.
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'app_data.dart';
@@ -20,6 +21,34 @@ int stableHash(String s) {
     h = (h * 0x01000193) & 0xFFFFFFFF;
   }
   return h & 0x7FFFFFFF;
+}
+
+/// 39.1: what a pack is dealt from: VALORANT cards, then card games, in the
+/// order of their ids. Only the cards that are picked are made, so a game with
+/// 30,000 cards costs a pack next to nothing.
+class PackPool extends ListBase<Item> {
+  PackPool(this.val, List<TcgGame> games) : games = [...games]..sort((a, b) => 'tcg:${a.info.id}:'.compareTo('tcg:${b.info.id}:'));
+
+  /// Sorted by id; every VALORANT id comes before 'tcg:'.
+  final List<Item> val;
+  final List<TcgGame> games;
+
+  @override
+  late final int length = games.fold(val.length, (n, g) => n + g.dealt.length);
+  @override
+  set length(int n) => throw UnsupportedError('fixed');
+  @override
+  void operator []=(int i, Item v) => throw UnsupportedError('fixed');
+  @override
+  Item operator [](int i) {
+    if (i < val.length) return val[i];
+    var at = i - val.length;
+    for (final g in games) {
+      if (at < g.dealt.length) return g.make(g.dealt[at]);
+      at -= g.dealt.length;
+    }
+    throw RangeError.index(i, this);
+  }
 }
 
 String monthKey([DateTime? at]) {
@@ -104,6 +133,20 @@ class MonthlyPack {
   String get best => cards.first;
   late final double _sum = weights.fold(0.0, (a, b) => a + b);
   double chance(int i) => weights[i] / _sum;
+
+  /// 39.1: how likely one opening has this card in it at all.
+  double chanceOf(String id) {
+    final i = cards.indexOf(id), n = cards.length;
+    if (i < 0) return 0;
+    if (single) return chance(i);
+    var none = 1 - chance(i);
+    if (i >= n - math.min(40, n)) none *= math.pow(1 - 1 / math.min(40, n), 6);
+    if (i >= n ~/ 2) {
+      final half = [for (var k = n ~/ 2; k < n; k++) weights[k]].fold(0.0, (a, b) => a + b);
+      none *= math.pow(1 - weights[i] / half, 3);
+    }
+    return 1 - none;
+  }
   PackRarity rarityOf(String id) {
     final i = cards.indexOf(id);
     return rarityForTier(i < 0 ? 99 : tiers[i]);
@@ -175,7 +218,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
     final r = math.Random(seed);
     // Packs 9 and 10 (and singles 9 and 10) come from a card game.
     var game = '';
-    var pool = val;
+    List<Item> pool = val;
     if (i >= 14) {
       // Card games only: three card games picked for the month.
       final ids = <String>[];
@@ -183,37 +226,42 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
         final g = kPackTcgGames[stableHash('$m:only$k:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
         if (!ids.contains(g)) ids.add(g);
       }
+      if (_skip(ids, val: false)) continue;
       final games = [for (final g in ids) TcgBook.instance.games[g]];
       if (games.any((g) => g == null)) {
         for (final g in ids) {
-          TcgBook.instance.ensure(g);
+          _want(g);
         }
         continue;
       }
       game = 'games';
-      pool = [for (final g in games) ...g!.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+      pool = PackPool(const [], [for (final g in games) g!]);
     } else if (i >= 10) {
       // All cards: VALORANT plus two card games picked for the month.
       final g1 = kPackTcgGames[stableHash('$m:mix1:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
       var g2 = kPackTcgGames[stableHash('$m:mix2:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
+      if (_skip([g1, g2])) continue;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
-        TcgBook.instance.ensure(g1);
-        TcgBook.instance.ensure(g2);
+        _want(g1);
+        _want(g2);
         continue;
       }
       game = 'all';
-      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+      pool = PackPool(val, [a, b]);
     } else if (i >= 8) {
       game = kPackTcgGames[stableHash('$m:game:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
+      if (_skip([game], val: false)) continue;
       final g = TcgBook.instance.games[game];
       if (g == null) {
-        TcgBook.instance.ensure(game);
+        _want(game);
         continue;
       }
-      pool = g.all.where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
+      pool = PackPool(const [], [g]);
       if (pool.length < 120) continue;
+    } else if (_skip(const [])) {
+      continue;
     }
     final size = singles ? 40 : 100;
     final idx = List<int>.generate(pool.length, (k) => k);
@@ -409,21 +457,22 @@ List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, r
   final tag = '$wk:me:$who:${singles ? 's' : 'p'}';
   // 27.4: four a week (two VALORANT, two mixed with card games).
   for (var i = 0; i < 4; i++) {
-    var pool = val;
+    List<Item> pool = val;
     var game = '';
     if (i.isOdd) {
       final gx = i == 1 ? '' : ':$i';
       final g1 = kPackTcgGames[stableHash('$tag:g1$gx') % kPackTcgGames.length].id;
       var g2 = kPackTcgGames[stableHash('$tag:g2$gx') % kPackTcgGames.length].id;
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
+      if (_skip([g1, g2])) continue;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
-        TcgBook.instance.ensure(g1);
-        TcgBook.instance.ensure(g2);
+        _want(g1);
+        _want(g2);
         continue;
       }
       game = 'all';
-      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+      pool = PackPool(val, [a, b]);
     }
     final r = math.Random(stableHash('$tag:$i'));
     final size = singles ? 40 : 100;
@@ -551,19 +600,21 @@ List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required St
   final out = <MonthlyPack>[];
   for (var i = 0; i < 6; i++) {
     final tag = '$wk:$kind:me:$who:$i';
-    var pool = val, game = '';
+    List<Item> pool = val;
+    var game = '';
     if (i >= 4) {
       final g1 = kPackTcgGames[stableHash('$tag:g1') % kPackTcgGames.length].id;
       var g2 = kPackTcgGames[stableHash('$tag:g2') % kPackTcgGames.length].id;
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
+      if (_skip([g1, g2])) continue;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
-        TcgBook.instance.ensure(g1);
-        TcgBook.instance.ensure(g2);
+        _want(g1);
+        _want(g2);
         continue;
       }
       game = 'all';
-      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+      pool = PackPool(val, [a, b]);
     }
     final b = _box(d, pool, tag, kind, 100 + i, 'Your ${names[stableHash('$tag:n') % names.length]}${kind == 'case' ? ' Case' : ''}', _palettes[stableHash('$tag:c') % _palettes.length], game);
     if (b != null) out.add(b);
@@ -577,6 +628,33 @@ List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required St
 /// kept until the catalog, the card games or the prices change: the shop
 /// stays smooth while it redraws.
 final Map<String, List<MonthlyPack>> _memo = {};
+
+/// 39.1: a card's page looks through the packs without downloading the card
+/// games it doesn't have: those packs are counted here instead.
+bool _quiet = false;
+String _only = '';
+final Set<String> _missing = {};
+/// A pack of these card games ([val]: and of VALORANT) can't hold it.
+bool _skip(List<String> games, {bool val = true}) => _quiet && (_only.isEmpty ? !val : !games.contains(_only));
+void _want(String game) => _quiet ? _missing.add(game) : TcgBook.instance.ensure(game);
+
+/// [make], with only the card games on this device. Answers the packs, and the
+/// card games that are needed for the rest.
+///
+/// [game]: the card game of the card that is looked for ('' for VALORANT), so
+/// packs that can't hold it aren't worked out at all.
+(List<MonthlyPack>, Set<String>) packsOnDevice(String game, List<MonthlyPack> Function() make) {
+  _quiet = true;
+  _only = game;
+  _missing.clear();
+  try {
+    return (make(), {..._missing});
+  } finally {
+    _quiet = false;
+  }
+}
+
+final Map<String, Set<String>> _gaps = {};
 
 String _sig(Catalog c) {
   var n = 0;
@@ -595,7 +673,22 @@ List<MonthlyPack> _cached(String key, Catalog c, List<MonthlyPack> Function() ma
   final k = '$key|${_sig(c)}';
   final hit = _memo[k];
   if (hit != null) return hit;
+  // What is missing card games isn't kept for the shop, which downloads them.
+  final quiet = _memo['$k|quiet|$_only'];
+  if (_quiet && quiet != null) {
+    _missing.addAll(_gaps['$k|quiet|$_only'] ?? const {});
+    return quiet;
+  }
+  final before = {..._missing};
+  _missing.clear();
   final v = make();
+  if (_quiet) {
+    _memo['$k|quiet|$_only'] = v;
+    _gaps['$k|quiet|$_only'] = {..._missing};
+    _missing.addAll(before);
+    return v;
+  }
+  _missing.addAll(before);
   // Empty results (still loading) aren't kept.
   if (v.isNotEmpty) {
     if (_memo.length > 40) _memo.clear();
@@ -689,19 +782,21 @@ List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, 
   final out = <MonthlyPack>[];
   for (var i = 0; i < 2; i++) {
     final tag = '$wk:jackpot:me:$who:$i';
-    var pool = val, game = '';
+    List<Item> pool = val;
+    var game = '';
     if (i == 1) {
       final g1 = kPackTcgGames[stableHash('$tag:g1') % kPackTcgGames.length].id;
       var g2 = kPackTcgGames[stableHash('$tag:g2') % kPackTcgGames.length].id;
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
+      if (_skip([g1, g2])) continue;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
-        TcgBook.instance.ensure(g1);
-        TcgBook.instance.ensure(g2);
+        _want(g1);
+        _want(g2);
         continue;
       }
       game = 'all';
-      pool = [...val, ...a.all.where(collectible), ...b.all.where(collectible)]..sort((x, y) => x.id.compareTo(y.id));
+      pool = PackPool(val, [a, b]);
     }
     out.add(_jackpot(d, pool, tag, '$wk-myjackpot$i', wk, 100 + i, 'Your ${_jackpotNames[stableHash('$tag:n') % _jackpotNames.length]}', _palettes[stableHash('$tag:c') % _palettes.length], game));
   }
