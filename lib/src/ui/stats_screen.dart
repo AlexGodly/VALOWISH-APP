@@ -24,6 +24,7 @@ import 'match_details.dart';
 import 'net_image.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'profile_tools.dart' show RankBadge, rankName;
+import 'riot_screens.dart' show WebPageGone;
 import 'theme.dart';
 import 'widgets.dart';
 

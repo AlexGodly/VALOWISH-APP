@@ -23,6 +23,7 @@ import 'match_screen.dart' show queueName;
 import 'net_image.dart';
 import 'profile_tools.dart' show RankBadge, rankName, profileApi, RankHistoryScreen, RankCache;
 import 'vw_badges.dart' show badgeChip;
+import 'riot_screens.dart' show WebPageGone;
 import 'theme.dart';
 import 'widgets.dart';
 
