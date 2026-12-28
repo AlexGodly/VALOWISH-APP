@@ -256,7 +256,7 @@ class VersusRow extends StatelessWidget {
       child: Column(children: [
         Row(children: [
           side(a, aIcon, na > nb, VColors.red, true),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(label, textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted, weight: FontWeight.w700))),
+          Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Text(label, textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted, weight: FontWeight.w700)))),
           side(b, bIcon, nb > na, kThem, false),
         ]),
         const SizedBox(height: 6),
