@@ -331,7 +331,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ? FilledButton.icon(style: gold, onPressed: offer, icon: const Icon(Icons.swap_horiz, size: 18), label: label('TRADE'))
                 : OutlinedButton.icon(onPressed: _share, icon: const Icon(Icons.ios_share, size: 18), label: label('SHARE')),
           ),
-          const SizedBox(width: 8),
+          if (games || party) const SizedBox(width: 8),
         ],
         if (asked || games || party)
           _menu([
@@ -633,7 +633,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final tiles = <Widget>[
       if (vp.isNotEmpty) sum('VP', vp, VColors.red, image: kVpIcon),
       if (rad.isNotEmpty) sum('Radianite', rad, const VColor(0xFF7FE0D0), image: kRadIcon),
-      if (kc.isNotEmpty) sum('Kingdom Credits', kc, VColors.gold, image: kKcIcon),
+      if (kc.isNotEmpty) sum('Credits', kc, VColors.gold, image: kKcIcon),
       if (skins.isNotEmpty) sum('Skins', skins, VColors.red, icon: Icons.gps_fixed),
       if (total(worth) > 0) sum('Skin collection', worth, const VColor(0xFF4FB8E8), icon: Icons.diamond_outlined, unit: ' VP'),
       if (have.isNotEmpty) ProfileTile('Cards', ProfileTile.number(fmt(have.length)), icon: Icons.style, color: VColors.violet, onTap: () => to('cards')),
