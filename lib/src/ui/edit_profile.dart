@@ -643,7 +643,7 @@ class _Preview extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          height: 146,
+          height: MediaQuery.sizeOf(context).width < 1040 ? 128 : 160,
           child: Stack(fit: StackFit.expand, children: [
             bgOf(context, myBackground(s)),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xEB0A0D12)]))),
@@ -693,7 +693,8 @@ class _Preview extends StatelessWidget {
               ]),
             if (over && l.shownBlocks.isNotEmpty) ...[
               const SizedBox(height: 9),
-              Wrap(spacing: 6, runSpacing: 6, children: [
+              Builder(builder: (context) {
+                final chips = <Widget>[
                 for (final (i, b) in l.shownBlocks.indexed)
                   if (b != 'cards' || !l.tabsOff.contains('cards'))
                     Container(
@@ -705,7 +706,11 @@ class _Preview extends StatelessWidget {
                         Text('${i + 1}. ${kOverviewBlocks.firstWhere((x) => x.$1 == b).$2}${b == 'accounts' && accs > 1 ? ' ($accs)' : ''}', style: VText.b(12, weight: FontWeight.w700, color: Colors.white)),
                       ]),
                     ),
-              ]),
+                ];
+                // One line that scrolls on phones, so the options below start higher.
+                if (MediaQuery.sizeOf(context).width >= 1040) return Wrap(spacing: 6, runSpacing: 6, children: chips);
+                return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [for (final (i, c) in chips.indexed) ...[if (i > 0) const SizedBox(width: 6), c]]));
+              }),
             ],
           ]),
         ),
