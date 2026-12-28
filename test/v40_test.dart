@@ -12,6 +12,12 @@ import 'package:valowish/src/ui/friends_with.dart';
 import 'package:valowish/src/ui/leaderboards.dart';
 import 'package:valowish/src/ui/special_dock.dart';
 
+class Skins extends Catalog {
+  final all = [for (var i = 0; i < 80; i++) Item(id: 'skins:$i', kind: 'skins', name: 'Skin $i', tierName: 'Ultra Edition', icon: 'x')];
+  @override
+  List<Item> kind(String k) => k == 'skins' ? all : const [];
+}
+
 AppData player(int seed) => AppData()..root = {'cardBook': {'seed': seed}};
 
 List<String> shown(String page) => [for (final (id, on) in TabLayout.of(page)) if (on) id];
@@ -58,8 +64,7 @@ void main() {
   });
 
   test('the Vault differs between players', () {
-    final c = Catalog();
-    c.lists['skins'] = [for (var i = 0; i < 80; i++) Item(id: 'skins:$i', kind: 'skins', name: 'Skin $i', edition: 'Ultra')];
+    final c = Skins();
     final a = vaultItems(c, player(1)), b = vaultItems(c, player(2));
     expect(a, hasLength(10));
     expect(a, vaultItems(c, player(1)));
@@ -104,8 +109,7 @@ void main() {
   });
 
   test('an admin can pick the drop, and a day without one keeps the usual cards', () async {
-    final c = Catalog();
-    c.lists['skins'] = [for (var i = 0; i < 80; i++) Item(id: 'skins:$i', kind: 'skins', name: 'Skin $i', edition: 'Ultra')];
+    final c = Skins();
     final p = DropPlan.instance;
     p.ask = (_) async => {'plan': {'valorant': [{'id': 'skins:7', 'stock': 40, 'price': 900}]}, 'sold': {'skins:7': {'n': 3, 'me': true}}};
     await p.load(force: true);
