@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart' show SharedPreferenc
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show BrowserContextMenu;
 import 'src/data/tab_layout.dart' show TabLayout, TabScope;
 import 'src/riot/riot_client.dart' show RiotClient;
 import 'src/riot/riot_link.dart' show RiotLinkHttp;
