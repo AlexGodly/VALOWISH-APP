@@ -104,6 +104,20 @@ class MonthlyPack {
   String get best => cards.first;
   late final double _sum = weights.fold(0.0, (a, b) => a + b);
   double chance(int i) => weights[i] / _sum;
+
+  /// 39.1: how likely one opening has this card in it at all.
+  double chanceOf(String id) {
+    final i = cards.indexOf(id), n = cards.length;
+    if (i < 0) return 0;
+    if (single) return chance(i);
+    var none = 1 - chance(i);
+    if (i >= n - math.min(40, n)) none *= math.pow(1 - 1 / math.min(40, n), 6);
+    if (i >= n ~/ 2) {
+      final half = [for (var k = n ~/ 2; k < n; k++) weights[k]].fold(0.0, (a, b) => a + b);
+      none *= math.pow(1 - weights[i] / half, 3);
+    }
+    return 1 - none;
+  }
   PackRarity rarityOf(String id) {
     final i = cards.indexOf(id);
     return rarityForTier(i < 0 ? 99 : tiers[i]);
@@ -186,7 +200,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       final games = [for (final g in ids) TcgBook.instance.games[g]];
       if (games.any((g) => g == null)) {
         for (final g in ids) {
-          TcgBook.instance.ensure(g);
+          _want(g);
         }
         continue;
       }
@@ -199,8 +213,8 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
-        TcgBook.instance.ensure(g1);
-        TcgBook.instance.ensure(g2);
+        _want(g1);
+        _want(g2);
         continue;
       }
       game = 'all';
@@ -209,7 +223,7 @@ List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, St
       game = kPackTcgGames[stableHash('$m:game:${singles ? 's' : 'p'}:$i') % kPackTcgGames.length].id;
       final g = TcgBook.instance.games[game];
       if (g == null) {
-        TcgBook.instance.ensure(game);
+        _want(game);
         continue;
       }
       pool = g.all.where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
@@ -418,8 +432,8 @@ List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, r
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
-        TcgBook.instance.ensure(g1);
-        TcgBook.instance.ensure(g2);
+        _want(g1);
+        _want(g2);
         continue;
       }
       game = 'all';
@@ -558,8 +572,8 @@ List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required St
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
-        TcgBook.instance.ensure(g1);
-        TcgBook.instance.ensure(g2);
+        _want(g1);
+        _want(g2);
         continue;
       }
       game = 'all';
@@ -578,6 +592,26 @@ List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required St
 /// stays smooth while it redraws.
 final Map<String, List<MonthlyPack>> _memo = {};
 
+/// 39.1: a card's page looks through the packs without downloading the card
+/// games it doesn't have: those packs are counted here instead.
+bool _quiet = false;
+final Set<String> _missing = {};
+void _want(String game) => _quiet ? _missing.add(game) : TcgBook.instance.ensure(game);
+
+/// [make], with only the card games on this device. Answers the packs, and the
+/// card games that are needed for the rest.
+(List<MonthlyPack>, Set<String>) packsOnDevice(List<MonthlyPack> Function() make) {
+  _quiet = true;
+  _missing.clear();
+  try {
+    return (make(), {..._missing});
+  } finally {
+    _quiet = false;
+  }
+}
+
+final Map<String, Set<String>> _gaps = {};
+
 String _sig(Catalog c) {
   var n = 0;
   for (final k in ['skins', ...kAccessoryKinds]) {
@@ -595,7 +629,22 @@ List<MonthlyPack> _cached(String key, Catalog c, List<MonthlyPack> Function() ma
   final k = '$key|${_sig(c)}';
   final hit = _memo[k];
   if (hit != null) return hit;
+  // What is missing card games isn't kept for the shop, which downloads them.
+  final quiet = _memo['$k|quiet'];
+  if (_quiet && quiet != null) {
+    _missing.addAll(_gaps['$k|quiet'] ?? const {});
+    return quiet;
+  }
+  final before = {..._missing};
+  _missing.clear();
   final v = make();
+  if (_quiet && _missing.isNotEmpty) {
+    _memo['$k|quiet'] = v;
+    _gaps['$k|quiet'] = {..._missing};
+    _missing.addAll(before);
+    return v;
+  }
+  _missing.addAll(before);
   // Empty results (still loading) aren't kept.
   if (v.isNotEmpty) {
     if (_memo.length > 40) _memo.clear();
@@ -696,8 +745,8 @@ List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, 
       if (g2 == g1) g2 = kPackTcgGames[(kPackTcgGames.indexWhere((x) => x.id == g1) + 1) % kPackTcgGames.length].id;
       final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
       if (a == null || b == null) {
-        TcgBook.instance.ensure(g1);
-        TcgBook.instance.ensure(g2);
+        _want(g1);
+        _want(g2);
         continue;
       }
       game = 'all';

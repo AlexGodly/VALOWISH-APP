@@ -11,12 +11,14 @@ import 'package:flutter/services.dart';
 import '../data/card_book.dart';
 import '../data/card_economy.dart';
 import '../data/catalog.dart' show Item;
-import '../data/perf.dart' show liteEffects;
+import '../data/perf.dart' show liteEffects, smallPhone;
 import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_deck.dart' show DeckTitle;
 import 'card_market.dart';
 import 'card_shop.dart';
+import 'card_sources.dart';
+import 'friends_selling.dart';
 import 'market_cards.dart';
 import 'market_more.dart' show ValueTrend;
 import 'notices_screen.dart' show agoText;
@@ -273,7 +275,10 @@ class _CardPageState extends State<CardPage> {
           },
         ),
       ),
-      if (marketReady(s)) ...[gap, ..._listings(s, it, m), if (m != null && m.sales.isNotEmpty) ...[gap, ..._sales(m)]],
+      gap,
+      // 39.1: the shop first, then friends; the whole market is one tap away.
+      WhereToGet(key: ValueKey('get:${it.id}'), item: it),
+      if (marketReady(s)) ...[gap, FriendsSelling(key: ValueKey('friends:${it.id}'), item: it, market: m, failed: failed.contains(it.id), again: () => _ask(fresh: true)), if (m != null && m.sales.isNotEmpty) ...[gap, ..._sales(m)]],
     ];
   }
 
@@ -318,54 +323,6 @@ class _CardPageState extends State<CardPage> {
         if (b.where.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(b.where, textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted))),
         if (widget.listing != null) Padding(padding: const EdgeInsets.only(top: 7), child: Center(child: UsualPrice(b.price, value ?? (widget.listing!['value'] as num?)?.toInt()))),
       ]);
-
-  // ---------------------------------------------------------------- the market
-
-  List<Widget> _listings(AppScope s, Item it, CardMarket? m) {
-    final l = m?.listings ?? const <Map<String, dynamic>>[], book = CardBook(s.data);
-    return [
-      DeckTitle('ON THE MARKET', icon: Icons.storefront, color: kMarketBlue, sub: 'Everyone who sells this card, cheapest first'),
-      if (m == null)
-        failed.contains(it.id)
-            ? Row(children: [const Expanded(child: Muted('The market didn\'t answer.', size: 14)), TextButton(onPressed: () => _ask(fresh: true), child: const Text('TRY AGAIN'))])
-            : const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator()))
-      else if (l.isEmpty)
-        Muted(book.has(it.id) ? 'Nobody sells it right now. Yours would be the only one.' : 'Nobody sells it right now.', size: 14)
-      else
-        ProfileRows([
-          for (final x in l)
-            Row(children: [
-              Expanded(child: SellerPlate('${x['seller']}', mine: x['mine'] == true)),
-              const SizedBox(width: 8),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                CoinAmount((x['price'] as num).toInt(), size: 18),
-                UsualPrice((x['price'] as num).toInt(), m.value, short: true, size: 12),
-              ]),
-              const SizedBox(width: 11),
-              SizedBox(
-                width: 78,
-                height: 40,
-                child: x['mine'] == true
-                    ? OutlinedButton(
-                        style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                        onPressed: () async {
-                          if (await cancelListing(context, s, x) && mounted) _ask(fresh: true);
-                        },
-                        child: const FittedBox(child: Text('TAKE BACK', style: TextStyle(fontSize: 12))),
-                      )
-                    : FilledButton(
-                        style: FilledButton.styleFrom(padding: EdgeInsets.zero, backgroundColor: book.coins >= (x['price'] as num) ? VColors.red : VColors.line),
-                        onPressed: () async {
-                          if (await buyListing(context, s, x) && mounted) _ask(fresh: true);
-                        },
-                        child: const Text('BUY'),
-                      ),
-              ),
-            ]),
-        ]),
-      if (m != null && m.count > l.length && l.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Muted('The ${l.length} cheapest of ${m.count}.', size: 13)),
-    ];
-  }
 
   List<Widget> _sales(CardMarket m) => [
         const DeckTitle('LAST SALES', icon: Icons.receipt_long_outlined, color: VColors.green, sub: 'What players paid for it'),
@@ -521,11 +478,13 @@ class _CardTiltState extends State<CardTilt> {
                   ..rotateX(-o.dy * 0.13)
                   ..rotateY(o.dx * 0.17),
                 child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: cutShape(cut: 10),
-                    shadows: [
-                      BoxShadow(color: const Color(0x99000000), blurRadius: 30, offset: Offset(-o.dx * 12, 16 - o.dy * 10)),
-                      if (!liteEffects) BoxShadow(color: widget.color.withValues(alpha: 0.42), blurRadius: 46),
+                  // 39.1: shadows of a plain box: the phone's graphics chip draws
+                  // those directly, instead of blurring a shape again every frame.
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0x99000000), blurRadius: smallPhone ? 14 : 30, offset: Offset(-o.dx * 12, 16 - o.dy * 10)),
+                      if (!liteEffects && !smallPhone) BoxShadow(color: widget.color.withValues(alpha: 0.42), blurRadius: 46),
                     ],
                   ),
                   child: Stack(children: [

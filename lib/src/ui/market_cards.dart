@@ -33,6 +33,7 @@ class CardMarket {
       : count = (j['n'] as num?)?.toInt() ?? 0,
         value = (j['value'] as num?)?.toInt(),
         listings = [for (final x in asList(j['listings'])) if (x is Map) Map<String, dynamic>.from(x)],
+        friends = [for (final x in asList(j['friends'])) if (x is Map) Map<String, dynamic>.from(x)],
         sales = [
           for (final x in asList(j['sales']))
             if (x is Map && x['p'] is num) (price: (x['p'] as num).toInt(), at: DateTime.tryParse('${x['at']}')?.toLocal() ?? DateTime.now()),
@@ -40,6 +41,9 @@ class CardMarket {
   final int count;
   final int? value;
   final List<Map<String, dynamic>> listings;
+
+  /// 39.1: your friends' listings of it, cheapest first.
+  final List<Map<String, dynamic>> friends;
   final List<({int price, DateTime at})> sales;
 
   static final Map<String, (Future<CardMarket>, DateTime)> _known = {};

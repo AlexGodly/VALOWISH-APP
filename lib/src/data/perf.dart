@@ -1,5 +1,7 @@
 // 16.0: the Minigames switch and the performance modes (Settings), both kept on
 // this device only.
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
@@ -40,6 +42,25 @@ int fullPowerMb(int ramGb, {bool web = kIsWeb}) => (ramGb * 1024 * 0.2).round().
 /// in potato mode.
 bool get liteEffects => potatoMode;
 
+/// A line of Android's memory table, in MB (0 when it can't be read).
+int _memInfo(String name) {
+  if (kIsWeb || !Platform.isAndroid) return 0;
+  try {
+    for (final l in File('/proc/meminfo').readAsLinesSync()) {
+      if (l.startsWith('$name:')) return (int.tryParse(l.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0) ~/ 1024;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+/// 39.1: the phone's memory in MB (0 on anything that isn't Android), and how
+/// much of it is free now.
+final int phoneRamMb = _memInfo('MemTotal');
+int freeMb() => _memInfo('MemAvailable');
+
+/// A phone with 4 GB or less: fewer pictures stay in memory.
+bool get smallPhone => phoneRamMb > 0 && phoneRamMb < 4400;
+
 String _applied = '';
 
 bool get _desktop => !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux);
@@ -61,8 +82,8 @@ void applyPerf() {
         ..maximumSize = 80;
     case 'nasa':
       c
-        ..maximumSizeBytes = 512 << 20
-        ..maximumSize = 2000;
+        ..maximumSizeBytes = (smallPhone ? 96 : phoneRamMb > 0 ? 256 : 512) << 20
+        ..maximumSize = smallPhone ? 300 : 2000;
     case 'full':
       c
         ..maximumSizeBytes = fullPowerMb(perfRam) * 1024 * 1024
@@ -70,7 +91,7 @@ void applyPerf() {
     default:
       // Desktops have the memory for a little more; phones stay lean.
       c
-        ..maximumSizeBytes = (_desktop ? 96 : 48) << 20
+        ..maximumSizeBytes = (_desktop ? 96 : smallPhone ? 32 : 48) << 20
         ..maximumSize = _desktop ? 300 : 200;
   }
   if (c.currentSizeBytes > c.maximumSizeBytes) c.clear();

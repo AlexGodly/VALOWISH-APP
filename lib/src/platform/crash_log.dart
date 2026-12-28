@@ -13,10 +13,12 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'dart:ui' show AppExitResponse;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/big_store.dart';
+import '../data/perf.dart' show freeMb, perfMode, phoneRamMb;
 import '../config.dart';
 import 'alerts.dart';
 
@@ -86,7 +88,9 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
           at: DateTime.tryParse('${j['at']}') ?? DateTime.now(),
           kind: 'closed',
           message: 'VALOWISH closed while it was open (a crash, or the system ended it).'
-              '${j['mem'] is num ? '\nMemory: ${j['mem']} MB' : ''}',
+              '${j['mem'] is num ? '\nMemory: ${j['mem']} MB' : ''}'
+              '${j['free'] is num ? ', the phone had ${j['free']} MB free of ${j['ram']}' : ''}'
+              '${'${j['mode'] ?? ''}'.isEmpty ? '' : '\nPerformance: ${j['mode']}'}',
           stack: '',
           screen: '${j['screen'] ?? ''}',
           trail: [for (final t in (j['trail'] as List? ?? const [])) '$t'],
@@ -95,10 +99,45 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
         );
         _add(e);
         lastSessionCrash = e;
+        if (!kIsWeb && Platform.isAndroid) _why(e);
       } catch (_) {}
     }
     WidgetsBinding.instance.addObserver(this);
     _markOpen(true);
+  }
+
+  /// 39.1: what Android itself wrote down about the crash: its reason
+  /// (Android 11 and newer) and the last lines of the native crash log, which
+  /// an app may read for itself. Added to the report a moment after the start.
+  Future<void> _why(CrashEntry e) async {
+    final out = <String>[];
+    try {
+      final r = await const MethodChannel('valowish/device').invokeMethod<String>('lastExit');
+      if (r != null && r.isNotEmpty) out.add('Android says: $r');
+    } catch (_) {}
+    try {
+      final r = await Process.run('logcat', ['-d', '-v', 'time', '-b', 'crash', '-t', '200']).timeout(const Duration(seconds: 6));
+      out.addAll(crashLines('${r.stdout}'));
+    } catch (_) {}
+    if (out.isEmpty) return;
+    final i = entries.indexOf(e);
+    if (i < 0) return;
+    final j = e.toJson()..['stack'] = out.join('\n');
+    final full = CrashEntry.fromJson(j);
+    entries = [...entries]..[i] = full;
+    if (identical(lastSessionCrash, e)) lastSessionCrash = full;
+    BigStore.instance.setString(_key, jsonEncode([for (final x in entries) x.toJson()]));
+    notifyListeners();
+  }
+
+  /// The useful lines of Android's crash log: the signal, the message and the
+  /// first steps of the last crash in it.
+  static List<String> crashLines(String log) {
+    final l = [for (final x in log.split('\n')) x.trimRight()];
+    var from = l.lastIndexWhere((x) => x.contains('*** ***') || x.contains('FATAL EXCEPTION'));
+    if (from < 0) return const [];
+    final keep = RegExp(r'signal \d|Abort message|#\d\d|FATAL EXCEPTION|Exception|Error|^.*AndroidRuntime.*\bat ');
+    return [for (final x in l.skip(from)) if (keep.hasMatch(x)) x.length > 220 ? x.substring(0, 220) : x].take(24).toList();
   }
 
   /// Records what you're doing, so a crash report shows the steps before it.
@@ -133,7 +172,7 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
     if (_updating && open) return;
     if (open) {
       p.setString(_openKey, jsonEncode({'at': DateTime.now().toIso8601String(), 'screen': screen, 'trail': _trail,
-          'version': kAppVersionLabel, 'platform': _platform, if (!kIsWeb) 'mem': ProcessInfo.currentRss >> 20}));
+          'version': kAppVersionLabel, 'platform': _platform, if (!kIsWeb) 'mem': ProcessInfo.currentRss >> 20, if (phoneRamMb > 0) ...{'free': freeMb(), 'ram': phoneRamMb}, 'mode': perfMode()}));
     } else {
       p.remove(_openKey);
     }
