@@ -35,7 +35,15 @@ class CollectionScreen extends StatefulWidget {
 }
 
 class _CollectionScreenState extends State<CollectionScreen> {
-  late String tab = widget.only ?? TabLayout.start('Collection', 'mygear');
+  late String tab = widget.only ?? _first();
+
+  /// My Gear needs a Riot account: without one the page opens on your Locker.
+  String _first() {
+    final t = TabLayout.start('Collection', 'mygear');
+    if (t != 'mygear' || context.getInheritedWidgetOfExactType<AppScope>()!.data.isRiotProfile) return t;
+    return TabLayout.of('Collection').any((x) => x.$1 == 'owned' && x.$2) ? 'owned' : t;
+  }
+
   String q = '';
   final Map<String, BrowserPrefs> _prefs = {};
 
