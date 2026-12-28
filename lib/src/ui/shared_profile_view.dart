@@ -220,7 +220,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     ];
     return [
       Container(
-        height: wide ? 190 : 148,
+        height: card.known && card.hero.isNotEmpty ? (wide ? 190 : 148) : 96,
         decoration: ShapeDecoration(color: const Color(0xFF10161D), shape: cutShape(cut: 15, side: BorderSide(color: VColors.red.withValues(alpha: 0.55)))),
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
