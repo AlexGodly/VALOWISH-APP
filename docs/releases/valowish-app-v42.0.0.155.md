@@ -27,7 +27,7 @@
 - Your level is a small "Lv." with its number. Point at it to read "VALOWISH Level".
 
 ## Admin
-- **Code sets:** make up to hundreds of unique codes at once with the same prize, copy or save them, see who used which, pause a set or add more.
+- **Code sets:** make up to 1,000 unique codes at once with the same prize, copy or save them, see who used which, pause a set or add more.
 - **Badge maker:** 134 icons in groups, 8 shapes, 7 patterns, 11 motions, your own colours and ready designs.
 - Change someone's name, suspend them, or sign them out everywhere.
 - New **Activity** page with what admins did and what happened lately, a **Market** page to take listings down, a message on top of the app, and a new overview with a chart.

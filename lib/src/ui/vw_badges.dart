@@ -401,7 +401,7 @@ const kBadgeAnims = [
   // 42.0
   ('sparkle', 'Sparkles'),
   ('neon', 'Neon flicker'),
-  ('chase', 'Light around the edge'),
+  ('chase', 'Edge light'),
   ('float', 'Floating'),
   ('icon', 'Icon swings'),
 ];
