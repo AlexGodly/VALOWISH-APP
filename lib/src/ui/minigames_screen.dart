@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/discover_data.dart';
-import '../data/multiplayer.dart' show mpRng, Mp;
+import '../data/multiplayer.dart' show Mp, mpLive, mpRng;
 import '../data/minigames.dart';
 import '../engine/engine.dart' show fmt;
 import 'gambling.dart' show GamblingHub;
@@ -887,7 +887,7 @@ class _QuestionGameState extends State<QuestionGame> {
       if (!ok && def.mode == 'lives') lives--;
     });
     // 35.0: your party sees the score as it goes.
-    if (Mp.instance.playingMini(def.id)) Mp.instance.submit(right);
+    mpLive(def.id, right);
     final end = switch (def.mode) {
       'streak' => !ok,
       'lives' => lives <= 0,
@@ -1274,6 +1274,7 @@ class _CalloutRushState extends State<CalloutRush> {
       score += pts;
       round++;
     });
+    mpLive('callout', (score / 10).round());
     Future.delayed(const Duration(milliseconds: 1400), () {
       if (!mounted) return;
       if (round >= rounds) {
@@ -1500,11 +1501,14 @@ class _BountyHunterState extends State<BountyHunter> {
                   ])
                 else
                   FilledButton(
-                    onPressed: () => setState(() {
-                      shown = true;
-                      score += pts;
-                      round++;
-                    }),
+                    onPressed: () {
+                      setState(() {
+                        shown = true;
+                        score += pts;
+                        round++;
+                      });
+                      mpLive('bounty', (score / 10).round());
+                    },
                     child: const Text('LOCK IN GUESS'),
                   ),
               ]),
@@ -1606,6 +1610,7 @@ class _PriceLadderState extends State<PriceLadder> {
                                         score += good;
                                         round++;
                                       });
+                                      mpLive('ladder', score);
                                     }
                                   },
                             child: Padding(
@@ -1707,6 +1712,7 @@ class _BuddyMatchState extends State<BuddyMatch> {
           open.clear();
           busy = false;
         });
+        mpLive('buddy', found.length ~/ 2 * 10);
         if (found.length == cards.length || flips >= limit) {
           over = true;
           final p = found.length ~/ 2;

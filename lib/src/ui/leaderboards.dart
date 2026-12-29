@@ -3,6 +3,7 @@
 // rank, your own rank pinned, and boards kept for a minute so switching is
 // instant. Also a collector's ranks on every board.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -96,10 +97,30 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       if (mounted) setState(() {});
     }).catchError((_) {});
     _load();
+    // 42.1: live while it is open: a small list, asked for again and again.
+    _live = Timer.periodic(const Duration(seconds: 12), (_) => _again());
+  }
+
+  Timer? _live;
+
+  Future<void> _again() async {
+    if (!mounted || found != null || rows == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final st = WidgetsBinding.instance.lifecycleState;
+    if (st == AppLifecycleState.paused || st == AppLifecycleState.hidden) return;
+    final b = board, me = AppScope.of(context).cloud.username;
+    final l = await _top(b, force: true);
+    if (!mounted || b != board) return;
+    final f = me.isEmpty ? const <Map>[] : await _find(b, me);
+    if (!mounted || b != board) return;
+    setState(() {
+      rows = l;
+      mine = f.where((x) => '${x['username']}' == me).firstOrNull ?? mine;
+    });
   }
 
   @override
   void dispose() {
+    _live?.cancel();
     q.dispose();
     super.dispose();
   }

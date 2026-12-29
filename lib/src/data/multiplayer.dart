@@ -825,6 +825,17 @@ class Mp extends ChangeNotifier {
     }
   }
 
+  /// 42.1: out of the match with the score you have; the party stays.
+  void leaveMatch() {
+    if (playing) submit(game.startsWith('gamble:') ? chips : scores[me] ?? 0, final_: true);
+  }
+
+  /// Your score right now.
+  int get myScore => game.startsWith('gamble:') ? chips : scores[me] ?? 0;
+
+  /// Who is still playing, besides you.
+  List<String> get stillPlaying => [for (final p in starters) if (p != me && !isBot(p) && !finished.contains(p) && !_left(p)) p];
+
   /// Your score so far (live) or your final score.
   void submit(int score, {bool final_ = false}) {
     if (!playing || finished.contains(me)) return;
@@ -836,7 +847,8 @@ class Mp extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // Live updates at most twice a second.
+    // On your own screen at once; to the others at most twice a second.
+    notifyListeners();
     _scoreSend ??= Timer(const Duration(milliseconds: 500), () {
       _scoreSend = null;
       _send('score', {'u': me, 's': scores[me] ?? 0, 'f': finished.contains(me), 'm': seed});
@@ -992,3 +1004,9 @@ class Mp extends ChangeNotifier {
 
 /// Random numbers for minigames: the match's shared seed in a multiplayer match.
 math.Random mpRng() => Mp.instance.rng();
+
+/// 42.1: your score as it goes. Every minigame calls this at each step, so the
+/// others see it live and it counts when the time runs out.
+void mpLive(String game, int score) {
+  if (Mp.instance.playingMini(game)) Mp.instance.submit(score);
+}

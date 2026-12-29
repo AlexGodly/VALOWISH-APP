@@ -248,6 +248,40 @@ class MiniStats {
     _put(m);
   }
 
+  /// 42.1: many small rewards at once: (what for, WishCoins, XP). One line per
+  /// thing a day in the history, one save, and nothing on the screen.
+  void earnQuiet(List<(String, int, int)> l) {
+    final m = raw, log = coinLog, day = today(), at = DateTime.now();
+    var coins = 0, xp = 0;
+    void line(String why, int n) {
+      if (n <= 0) return;
+      coins += n;
+      final had = log.where((x) => x['why'] == why && x['q'] == day).firstOrNull;
+      if (had != null) {
+        had['n'] = ((had['n'] as num?) ?? 0) + n;
+      } else {
+        log.insert(0, {'at': at.toUtc().toIso8601String(), 'n': n, 'why': why, 'q': day});
+      }
+    }
+
+    for (final (why, n, x) in l) {
+      line(why, n);
+      xp += x;
+    }
+    final before = level, after = levelFor(this.xp + xp);
+    var bonus = 0;
+    for (var k = before + 1; k <= after; k++) {
+      bonus += levelReward(k);
+    }
+    if (bonus > 0) line('Level $after bonus', bonus);
+    m['xp'] = this.xp + xp;
+    m['xp100'] = true;
+    m['coins'] = this.coins + coins;
+    m['earned'] = earned + coins;
+    m['coinLog'] = log.take(120).toList();
+    _put(m);
+  }
+
   /// 28.5: an admin set the level and WishCoins (from a delivery).
   void adminSet(int coins, int level) {
     final m = raw;

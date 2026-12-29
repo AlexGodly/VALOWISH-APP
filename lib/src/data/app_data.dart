@@ -175,8 +175,17 @@ class AppData extends ChangeNotifier {
     if (riotProfiles.isEmpty) {
       root.remove('listsGone');
     } else if (ownLists.isNotEmpty) {
+      keepOld(root);
       _blankOwn();
     }
+  }
+
+  static const kOldLists = 'valowish_old_lists_v1';
+
+  /// 42.1: a copy of the old lists on this device before they go again.
+  void keepOld(Map root) {
+    if (_prefs == null || !kOwnLists.keys.any((k) => root[k] is List && (root[k] as List).isNotEmpty) || BigStore.instance.getString(kOldLists) != null) return;
+    unawaited(BigStore.instance.setString(kOldLists, jsonEncode({'at': DateTime.now().toUtc().toIso8601String(), for (final k in kOwnLists.keys) if (root[k] is List && (root[k] as List).isNotEmpty) k: root[k]})));
   }
 
   static const kOwnLists = {

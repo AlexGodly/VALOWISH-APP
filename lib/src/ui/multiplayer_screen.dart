@@ -485,6 +485,7 @@ class MpLobby extends StatefulWidget {
 
 class _MpLobbyState extends State<MpLobby> {
   final mp = Mp.instance;
+  final _scroll = ScrollController();
   int launched = 0, _count = -1;
   MpResult? _shown;
   Timer? tick;
@@ -493,6 +494,7 @@ class _MpLobbyState extends State<MpLobby> {
   void initState() {
     super.initState();
     _lobbyUp++;
+    _lobby = this;
     VwFriends.instance.load();
     _shown = mp.last;
     mp.addListener(_changed);
@@ -502,6 +504,8 @@ class _MpLobbyState extends State<MpLobby> {
   @override
   void dispose() {
     _lobbyUp--;
+    if (_lobby == this) _lobby = null;
+    _scroll.dispose();
     tick?.cancel();
     mp.removeListener(_changed);
     super.dispose();
@@ -543,15 +547,11 @@ class _MpLobbyState extends State<MpLobby> {
     _play();
   }
 
+  /// 42.1: the game stays open behind the match page, so going back to it goes on
+  /// where you were.
   void _play() {
-    final key = mp.game;
-    if (key.startsWith('mini:')) {
-      final def = miniDef(key.substring(5));
-      def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def)));
-    } else {
-      final g = kGambleGames.where((x) => x.id == key.substring(7)).firstOrNull;
-      if (g != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => g.builder()));
-    }
+    if (!mounted || !mp.playing) return;
+    Navigator.of(context).push(MaterialPageRoute(settings: const RouteSettings(name: 'mp-game'), builder: (_) => _MatchGame(mp.game)));
   }
 
   Future<void> _leave() async {
@@ -587,22 +587,19 @@ class _MpLobbyState extends State<MpLobby> {
         if (mp.error != null) _News(mp.error!, VColors.red),
         if (mp.news != null) _News(mp.news!, VColors.gold, onClose: () => mp.setNews(null)),
         if (mp.playing) const _LiveMatch() else if (mp.last != null) _Results(mp.last!),
-        if (mp.playing && mp.finished.contains(mp.me)) const Padding(padding: EdgeInsets.only(top: 12), child: Muted('You\'re done. The result shows when everyone has finished.', size: 13)),
+        if (mp.playing && mp.finished.contains(mp.me)) _DoneWaiting(onAway: () => Navigator.of(context).pop()),
         if (mp.playing && !mp.finished.contains(mp.me)) ...[
           const SizedBox(height: 12),
-          Row(children: [
-            if (mp.game.startsWith('gamble:')) ...[Expanded(child: FilledButton.icon(onPressed: _play, icon: const Icon(Icons.play_arrow), label: const Text('BACK TO THE TABLE'))), const SizedBox(width: 8)],
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () async {
-                  if (await confirm(context, title: 'FINISH NOW?', message: 'Your score stays at ${fmt(mp.game.startsWith('gamble:') ? mp.chips : mp.scores[mp.me] ?? 0)}.', ok: 'FINISH')) mp.submit(mp.game.startsWith('gamble:') ? mp.chips : mp.scores[mp.me] ?? 0, final_: true);
-                },
-                child: const Text('FINISH NOW'),
-              ),
-            ),
-          ]),
+          _MatchButtons(onBack: _play),
         ],
-        if (!mp.playing) ...[if (mp.last != null) const SizedBox(height: 18), const _LobbyStage()],
+        if (!mp.playing) ...[
+          if (mp.last != null) const SizedBox(height: 18),
+          const _LobbyStage(),
+          // 42.1: every game under the party too, like in Multiplayer.
+          const SizedBox(height: 22),
+          DeckTitle('GAMES', icon: Icons.sports_esports_outlined, color: uniqueColor('hub:multi'), sub: mp.isHost ? 'Tap one to play it with your party' : '${nameOf(mp.leader)} picks the game'),
+          _GameGrid(onPick: () => _scroll.hasClients ? _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic) : null),
+        ],
       ];
       return Scaffold(
         appBar: AppBar(
@@ -613,12 +610,208 @@ class _MpLobbyState extends State<MpLobby> {
             IconButton(tooltip: 'Leave the party', onPressed: _leave, icon: const Icon(Icons.logout, color: VColors.red)),
           ],
         ),
-        body: ListView(padding: pagePad(context, top: 8, bottom: 30), children: [
+        body: ListView(controller: _scroll, padding: pagePad(context, top: 8, bottom: 30), children: [
           Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: mp.playing ? 760 : 1600), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main))),
         ]),
       );
     });
   }
+}
+
+/// Back to the game, or out of the match.
+class _MatchButtons extends StatelessWidget {
+  const _MatchButtons({required this.onBack, this.small = false});
+  final VoidCallback onBack;
+  final bool small;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Expanded(
+          child: FilledButton.icon(
+            style: small ? FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 40)) : null,
+            onPressed: onBack,
+            icon: Icon(Icons.play_arrow, size: small ? 17 : 20),
+            label: FittedBox(child: Text(small ? 'GAME' : 'BACK TO THE GAME')),
+          ),
+        ),
+        SizedBox(width: small ? 7 : 9),
+        Expanded(
+          child: OutlinedButton.icon(
+            style: small ? OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 40)) : null,
+            onPressed: _askLeaveMatch,
+            icon: Icon(Icons.logout, size: small ? 16 : 19, color: VColors.red),
+            label: FittedBox(child: Text(small ? 'LEAVE' : 'LEAVE THE MATCH')),
+          ),
+        ),
+      ]);
+}
+
+/// 42.1: leaves the match, never the party: your score so far counts.
+Future<void> _askLeaveMatch() async {
+  final mp = Mp.instance, c = appNavigatorKey.currentContext;
+  if (c == null || !mp.playing || mp.finished.contains(mp.me)) return;
+  final wait = mp.stillPlaying.length;
+  final ok = await confirm(c,
+      title: 'LEAVE THE MATCH?',
+      message: 'Your score stays at ${fmt(mp.myScore)}${mp.game.startsWith('gamble:') ? ' chips' : ''}. ${wait == 0 ? mp.starters.any(isBot) ? 'Only bots are left, so the result shows right away.' : 'Nobody else is playing anymore, so the result shows right away.' : 'You can do something else, and the result comes when ${wait == 1 ? '${nameOf(mp.stillPlaying.first)} is' : 'the other $wait are'} done.'} You stay in the party.',
+      ok: 'LEAVE');
+  if (ok) mp.leaveMatch();
+}
+
+/// The lobby on screen, or under the game.
+_MpLobbyState? _lobby;
+
+/// From anywhere: back into the game you were playing.
+void _backToGame() {
+  final nav = appNavigatorKey.currentState;
+  if (nav == null) return;
+  if (_lobby == null) return _openLobby(nav.context);
+  var top = '';
+  nav.popUntil((r) {
+    top = r.settings.name ?? '';
+    return top == 'mp-game' || top == 'mp-lobby' || r.isFirst;
+  });
+  if (top == 'mp-lobby') _lobby?._play();
+}
+
+/// You finished before the others: no need to stay and look at the clock.
+class _DoneWaiting extends StatelessWidget {
+  const _DoneWaiting({required this.onAway});
+  final VoidCallback onAway;
+  @override
+  Widget build(BuildContext context) {
+    final l = Mp.instance.stillPlaying;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.check_circle, size: 20, color: VColors.green),
+          const SizedBox(width: 9),
+          Expanded(child: Text(l.isEmpty ? 'You\'re done' : 'You\'re done. Still playing: ${l.map(nameOf).join(', ')}', style: VText.b(14, weight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: onAway, icon: const Icon(Icons.open_in_new, size: 18), label: const Text('DO SOMETHING ELSE MEANWHILE')),
+        const SizedBox(height: 6),
+        const Muted('You hear the result wherever you are, and what you win is yours.', size: 12.5),
+      ]),
+    );
+  }
+}
+
+/// A match's game. Going back from it opens the match page over it instead of
+/// closing it.
+class _MatchGame extends StatefulWidget {
+  const _MatchGame(this.game);
+  final String game;
+  @override
+  State<_MatchGame> createState() => _MatchGameState();
+}
+
+class _MatchGameState extends State<_MatchGame> {
+  final _nav = GlobalKey<NavigatorState>();
+  late final _depth = _Depth(() {
+    // The game closed itself: the party is where the match goes on.
+    if (mounted && _started) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).popUntil((r) => r.settings.name == 'mp-lobby' || r.isFirst) : null);
+  });
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final n = _nav.currentState;
+      if (n == null) return;
+      final key = widget.game;
+      if (key.startsWith('mini:')) {
+        final def = miniDef(key.substring(5));
+        def.open != null ? def.open!(_depth.inside ?? n.context) : n.push(MaterialPageRoute<void>(builder: (_) => QuestionGame(def: def)));
+      } else {
+        final g = kGambleGames.where((x) => x.id == key.substring(7)).firstOrNull;
+        if (g != null) n.push(MaterialPageRoute<void>(builder: (_) => g.builder()));
+      }
+      _started = true;
+    });
+  }
+
+  void _back() {
+    if (!mounted || !Mp.instance.playing) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'mp-match'), builder: (_) => const _MatchPage()));
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (did, _) {
+          if (!did) _nav.currentState?.maybePop();
+        },
+        child: _MatchNav(
+          key: _nav,
+          observers: [_depth],
+          onBack: _back,
+          depth: () => _depth.n,
+          onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (c, _, __) {
+            _depth.inside = c;
+            return const ColoredBox(color: Color(0xFF07090D), child: SizedBox.expand());
+          }),
+        ),
+      );
+}
+
+class _Depth extends NavigatorObserver {
+  _Depth(this.closed);
+  final VoidCallback closed;
+  BuildContext? inside;
+  int n = 0;
+  @override
+  void didPush(Route route, Route? previousRoute) => n++;
+  @override
+  void didRemove(Route route, Route? previousRoute) => _less();
+  @override
+  void didPop(Route route, Route? previousRoute) => _less();
+  void _less() {
+    n--;
+    if (n == 1) closed();
+  }
+}
+
+class _MatchNav extends Navigator {
+  const _MatchNav({super.key, super.observers, super.onGenerateRoute, required this.onBack, required this.depth});
+  final VoidCallback onBack;
+  final int Function() depth;
+  @override
+  NavigatorState createState() => _MatchNavState();
+}
+
+class _MatchNavState extends NavigatorState {
+  @override
+  Future<bool> maybePop<T extends Object?>([T? result]) async {
+    final w = widget as _MatchNav;
+    if (w.depth() > 2) return super.maybePop(result);
+    w.onBack();
+    return true;
+  }
+}
+
+/// The match while your game waits behind it.
+class _MatchPage extends StatelessWidget {
+  const _MatchPage();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('MATCH')),
+        body: ListView(padding: pagePad(context, top: 8, bottom: 30), children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const _LiveMatch(),
+                const SizedBox(height: 14),
+                _MatchButtons(onBack: () => Navigator.of(context).pop()),
+                const SizedBox(height: 8),
+                const Muted('Your game goes on where you left it. The clock keeps running.', size: 12.5),
+              ]),
+            ),
+          ),
+        ]),
+      );
 }
 
 class _Crown extends StatelessWidget {
@@ -773,7 +966,12 @@ class _Standings extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p == mp.me ? 'You' : nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(compact ? 13 : 15, weight: FontWeight.w800)),
                 const SizedBox(height: 4),
-                ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(minHeight: compact ? 4 : 6, value: ((mp.scores[p] ?? 0) / top).clamp(0.0, 1.0), color: p == mp.me ? VColors.gold : t, backgroundColor: VColors.panel2)),
+                ClipRRect(borderRadius: BorderRadius.circular(3), child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: ((mp.scores[p] ?? 0) / top).clamp(0.0, 1.0)),
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(minHeight: compact ? 5 : 7, value: v, color: p == mp.me ? VColors.gold : t, backgroundColor: VColors.panel2),
+                  )),
               ]),
             ),
             const SizedBox(width: 10),
@@ -915,6 +1113,7 @@ class PartyPill extends StatefulWidget {
   const PartyPill({super.key});
 
   static OverlayEntry? _entry;
+  static MpResult? _told;
 
   /// Called once by the app when it opens.
   static void attach() {
@@ -932,6 +1131,13 @@ class PartyPill extends StatefulWidget {
       _entry!.remove();
       _entry = null;
     }
+    // 42.1: the result of a match you didn't wait for.
+    final done = Mp.instance.last;
+    if (done != null && done != _told && _lobbyUp == 0) {
+      final c = appNavigatorKey.currentContext, won = done.winners.contains(Mp.instance.me);
+      if (c != null) WidgetsBinding.instance.addPostFrameCallback((_) => c.mounted ? toast(c, '${done.name}: ${won ? done.winners.length > 1 ? 'you share the win' : 'you won' : done.winners.isEmpty ? 'nobody won' : '${nameOf(done.winners.first)} won'}${done.change == 0 ? '' : ', ${done.change > 0 ? '+' : ''}${fmt(done.change)} WishCoins'}') : null);
+    }
+    _told = done;
     if (Mp.instance.intro && _lobbyUp == 0) {
       final c = appNavigatorKey.currentContext;
       if (c != null) WidgetsBinding.instance.addPostFrameCallback((_) => _lobbyUp == 0 && c.mounted ? _openLobby(c) : null);
@@ -944,7 +1150,12 @@ class PartyPill extends StatefulWidget {
 
 class _PartyPillState extends State<PartyPill> {
   Offset? at;
-  bool wide = false, hidden = true;
+  bool hidden = true, inGame = false;
+
+  /// 42.1: open from the start where there is room (not on a phone), until you
+  /// choose yourself.
+  bool? _wide;
+  bool get wide => _wide ?? (MediaQuery.sizeOf(context).width >= 900 && MediaQuery.sizeOf(context).height >= 560);
   Timer? t;
 
   @override
@@ -971,9 +1182,22 @@ class _PartyPillState extends State<PartyPill> {
       popup = r is PopupRoute;
       return true;
     });
-    final h = top == 'mp-lobby' || (!Mp.instance.playing && ((popup && _lobbyUp > 0) || (_hubShown?.call() ?? false)));
-    if (h != hidden || !h) setState(() => hidden = h);
+    final g = top == 'mp-game';
+    final h = top == 'mp-lobby' || top == 'mp-match' || (!Mp.instance.playing && ((popup && _lobbyUp > 0) || (_hubShown?.call() ?? false)));
+    if (h != hidden || !h) {
+      setState(() {
+        hidden = h;
+        // A question over the game doesn't mean you left it.
+        if (!popup) inGame = g;
+      });
+    }
   }
+
+  Widget _pillButton(IconData i, String tip, Color c, VoidCallback tap) => Semantics(
+        button: true,
+        label: tip,
+        child: InkResponse(onTap: tap, radius: 20, child: Padding(padding: const EdgeInsets.fromLTRB(9, 4, 3, 4), child: Icon(i, size: 20, color: c))),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -981,12 +1205,14 @@ class _PartyPillState extends State<PartyPill> {
     if (hidden || !mp.inRoom) return const SizedBox.shrink();
     final z = MediaQuery.sizeOf(context);
     // Under the title during a match, so it never covers a game's buttons.
-    final p = at ?? (mp.playing ? Offset(12, MediaQuery.paddingOf(context).top + 62) : Offset(12, z.height - 150));
+    // Open on a big screen: in the bottom corner, off the game.
+    final tall = 122.0 + 37 * mp.starters.length;
+    final p = at ?? (mp.playing ? (wide && z.width >= 900 ? Offset(12, z.height - tall - 16) : Offset(12, MediaQuery.paddingOf(context).top + 62)) : Offset(12, z.height - 150));
     final c = _tint(mp.game);
     final rank = mp.playing ? mp.ranking.indexOf(mp.me) : 0;
     return Positioned(
       left: p.dx.clamp(6, math.max(6, z.width - 190)),
-      top: p.dy.clamp(MediaQuery.paddingOf(context).top + 4, math.max(60, z.height - (wide ? 300 : 70))),
+      top: p.dy.clamp(MediaQuery.paddingOf(context).top + 4, math.max(60, z.height - (wide ? tall : 70))),
       child: GestureDetector(
         onPanUpdate: (d) => setState(() => at = (at ?? p) + d.delta),
         child: Material(
@@ -996,7 +1222,7 @@ class _PartyPillState extends State<PartyPill> {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
-              if (mp.playing) return setState(() => wide = !wide);
+              if (mp.playing) return setState(() => _wide = !wide);
               final nav = appNavigatorKey.currentContext;
               if (nav != null) _openLobby(nav);
             },
@@ -1011,8 +1237,30 @@ class _PartyPillState extends State<PartyPill> {
                         if (mp.pot > 0) ...[const SizedBox(width: 10), CoinAmount(mp.pot, size: 14)],
                         const SizedBox(width: 4),
                         Icon(wide ? Icons.expand_less : Icons.expand_more, size: 18, color: VColors.muted),
+                        // 42.1: back to the game and out of it, without opening the pill.
+                        if (!mp.finished.contains(mp.me)) ...[
+                          if (!inGame) _pillButton(Icons.play_arrow, 'Back to the game', VColors.green, _backToGame),
+                          _pillButton(Icons.logout, 'Leave the match', VColors.red, _askLeaveMatch),
+                        ],
                       ]),
-                      if (wide) Padding(padding: const EdgeInsets.only(top: 10), child: SizedBox(width: math.min(250, z.width - 60), child: const _Standings(compact: true))),
+                      if (mp.finished.contains(mp.me)) Padding(padding: const EdgeInsets.only(top: 3), child: Text(mp.stillPlaying.isEmpty ? 'You\'re done' : 'You\'re done, ${mp.stillPlaying.length} still playing', style: VText.b(12, color: VColors.green, weight: FontWeight.w700))),
+                      if (wide) ...[
+                        Padding(padding: const EdgeInsets.only(top: 10), child: SizedBox(width: math.min(250, z.width - 60), child: const _Standings(compact: true))),
+                        SizedBox(
+                          width: math.min(250, z.width - 60),
+                          child: mp.finished.contains(mp.me)
+                              ? OutlinedButton(
+                                  onPressed: () {
+                                    final nav = appNavigatorKey.currentContext;
+                                    if (nav != null) _openLobby(nav);
+                                  },
+                                  child: const Text('OPEN THE PARTY'),
+                                )
+                              : inGame
+                                  ? OutlinedButton.icon(onPressed: _askLeaveMatch, icon: const Icon(Icons.logout, size: 17, color: VColors.red), label: const Text('LEAVE THE MATCH'))
+                                  : const _MatchButtons(onBack: _backToGame, small: true),
+                        ),
+                      ],
                     ])
                   : Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.groups, size: 21, color: c),

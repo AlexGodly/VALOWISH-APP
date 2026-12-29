@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../data/rewards.dart';
 import '../data/catalog.dart' show Item;
 import '../data/identity.dart';
 import '../data/riot_people.dart' show RiotPeople;
@@ -34,6 +35,7 @@ import 'widgets.dart';
 import 'premium_tabs.dart';
 
 Future<void> openPlayerProfile(BuildContext context, {required String puuid, String name = '', String tag = '', int level = 0, String agent = '', String card = '', Map<String, Map>? loadout, bool person = false}) async {
+  if (puuid != AppScope.of(context).riot.active?.puuid) Rewards.instance.player(puuid);
   // 37.0: the Riot page, with what Riot knows right now, from every match. Where
   // you look for the [person] (friends, find a player), their profile first.
   if (person && puuid.isNotEmpty && puuid != AppScope.of(context).riot.active?.puuid) {

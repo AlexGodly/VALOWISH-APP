@@ -751,12 +751,9 @@ List<Widget> _browser(BuildContext context,
           Row(children: [
             Expanded(child: TextField(decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 18), hintText: hint), onChanged: onSearch)),
             const SizedBox(width: 8),
-            Tooltip(
-              message: 'Filters',
-              child: IconButton.outlined(isSelected: filters || filter.active, onPressed: onFilters, icon: Icon(Icons.tune, size: 20, color: filter.active ? VColors.red : VColors.text)),
-            ),
+            FilterButton(on: filters, count: filter.count, onTap: onFilters),
           ]),
-          if (filters) ...[const SizedBox(height: 8), filterBar],
+          if (filters || filter.active) ...[const SizedBox(height: 10), filterBar],
           if (chips.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 6, runSpacing: 6, children: chips)],
         ]),
       ),
@@ -1060,7 +1057,7 @@ class _WeaponPageState extends State<_WeaponPage> {
         filters: filters,
         onFilters: () => setState(() => filters = !filters),
         filter: filter,
-        filterBar: ItemFilterBar(filter: filter, items: all, onChanged: () => setState(() {}), flags: const ['owned', 'equipped', 'variants', 'upgraded', 'wishlist', 'favorites']),
+        filterBar: ItemFilterBar(open: filters, filter: filter, items: all, onChanged: () => setState(() {}), flags: const ['owned', 'equipped', 'variants', 'upgraded', 'wishlist', 'favorites']),
         chips: [
           if (!widget.any) ...[
             CutChip(label: 'All ${all.length}', selected: !mineOnly, onTap: () => setState(() => mineOnly = false)),
@@ -1144,7 +1141,7 @@ class _WeaponPageState extends State<_WeaponPage> {
         filters: filters,
         onFilters: () => setState(() => filters = !filters),
         filter: buddyFilter,
-        filterBar: ItemFilterBar(filter: buddyFilter, items: all, onChanged: () => setState(() {}), flags: const ['equipped', 'wishlist', 'favorites']),
+        filterBar: ItemFilterBar(open: filters, filter: buddyFilter, items: all, onChanged: () => setState(() {}), flags: const ['equipped', 'wishlist', 'favorites']),
         count: list.length,
         none: all.isEmpty,
         tile: (i) {
@@ -1315,7 +1312,7 @@ class _ItemsPageState extends State<_ItemsPage> {
         filters: filters,
         onFilters: () => setState(() => filters = !filters),
         filter: filter,
-        filterBar: ItemFilterBar(filter: filter, items: pool, onChanged: () => setState(() {}), flags: const ['equipped', 'wishlist', 'favorites']),
+        filterBar: ItemFilterBar(open: filters, filter: filter, items: pool, onChanged: () => setState(() {}), flags: const ['equipped', 'wishlist', 'favorites']),
         chips: [
           if (wheel)
             for (final k in const [('all', 'All'), ('sprays', 'Sprays'), ('flex', 'Flex')])

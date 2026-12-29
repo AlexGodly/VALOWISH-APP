@@ -54,6 +54,16 @@ class GameContent extends ChangeNotifier {
   List<ContractDef> contracts = [];
   Map<String, MissionDef> missions = {};
   final Set<String> _loading = {};
+  final Map<String, DateTime> _tried = {};
+
+  /// 42.1: whether to load [k] now. When it couldn't be read, it waits a minute
+  /// before the next try instead of asking again at once.
+  bool _start(String k) {
+    final t = _tried[k];
+    if (_loading.contains(k) || (t != null && DateTime.now().difference(t) < const Duration(minutes: 1))) return false;
+    _tried[k] = DateTime.now();
+    return _loading.add(k);
+  }
 
   Future<File> _file(String k) async => File('${(await getApplicationSupportDirectory()).path}/content_v1_$k.json');
 
@@ -113,7 +123,7 @@ class GameContent extends ChangeNotifier {
       ]);
 
   Future<void> ensureRanks() async {
-    if (ranks.isNotEmpty || !_loading.add('ranks')) return;
+    if (ranks.isNotEmpty || !_start('ranks')) return;
     final data = await _cached('ranks', 'competitivetiers', (d) {
       final last = (d as List).last as Map;
       return [
@@ -163,7 +173,7 @@ class GameContent extends ChangeNotifier {
   /// When each act and event started (uuid → ISO date): passes sort newest first (8.0).
   Map<String, String> starts = {};
   Future<void> _ensureStarts() async {
-    if (starts.isNotEmpty || !_loading.add('starts')) return;
+    if (starts.isNotEmpty || !_start('starts')) return;
     try {
       final out = <String, String>{};
       for (final path in const ['seasons', 'events']) {
@@ -192,7 +202,7 @@ class GameContent extends ChangeNotifier {
   }
 
   Future<void> _ensureContracts() async {
-    if (contracts.isNotEmpty || !_loading.add('contracts')) return;
+    if (contracts.isNotEmpty || !_start('contracts')) return;
     final data = await _cached('contracts_v2', 'contracts', (d) => [
           for (final c in (d as List).whereType<Map>())
             {
@@ -238,7 +248,7 @@ class GameContent extends ChangeNotifier {
   }
 
   Future<void> _ensureMissions() async {
-    if (missions.isNotEmpty || !_loading.add('missions')) return;
+    if (missions.isNotEmpty || !_start('missions')) return;
     final data = await _cached('missions_v2', 'missions', (d) => [
           for (final m in (d as List).whereType<Map>())
             ['${m['uuid']}', '${m['title'] ?? m['displayName'] ?? 'Mission'}', '${m['type'] ?? ''}', m['xpGrant'] ?? 0, m['progressToComplete'] ?? 0,

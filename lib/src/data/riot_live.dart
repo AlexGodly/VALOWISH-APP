@@ -22,12 +22,12 @@ import 'shop_history.dart';
 Map<String, dynamic> storeMap(Storefront st, Catalog catalog) {
   String? skin(String level) => catalog.skinForLevel(level);
   return {
-        'day': DateTime.now().toUtc().toIso8601String().substring(0, 10),
+        'day': st.fetchedAt.toUtc().toIso8601String().substring(0, 10),
         'daily': [
           for (final o in st.daily)
             if (skin(o.itemId) != null) {'id': skin(o.itemId), 'price': o.cost},
         ],
-        'dailyEnds': DateTime.now().toUtc().add(Duration(seconds: st.left(st.dailySecondsLeft))).toIso8601String(),
+        'dailyEnds': st.fetchedAt.toUtc().add(Duration(seconds: st.dailySecondsLeft)).toIso8601String(),
         'night': [
           for (final o in st.nightMarket)
             if (skin(o.itemId) != null) {'id': skin(o.itemId), 'price': o.discountedCost ?? o.cost, 'base': o.cost, 'off': o.discountPercent ?? 0},

@@ -7,7 +7,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/discover_data.dart';
 import '../data/game_content.dart' show RankTier;
-import '../data/multiplayer.dart' show mpRng;
+import '../data/multiplayer.dart' show Mp, mpLive, mpRng;
 import 'minigames_screen.dart' show MiniQ, MiniOpt, showRunResult, gamePad, confirmLeaveRun;
 import 'net_image.dart';
 import 'pack_rip.dart' show sfxPlay;
@@ -193,17 +193,32 @@ class _AgentWordleState extends State<AgentWordle> {
     });
   }
 
+  int get _clues {
+    final sec = secret, f = sec == null ? null : kAgentFacts[sec.name];
+    if (sec == null || f == null) return 0;
+    var best = 0;
+    for (final g in guesses) {
+      final x = kAgentFacts[g.name];
+      if (x == null) continue;
+      best = math.max(best, [g.role == sec.role, x.$1 == f.$1, x.$2 == f.$2, x.$3 == f.$3].where((ok) => ok).length);
+    }
+    return best;
+  }
+
   void _guess(AgentInfo a) {
     if (over || secret == null || guesses.any((g) => g.id == a.id)) return;
     sfxPlay('card_flip', volume: 0.5);
     setState(() => guesses.add(a));
     final won = a.id == secret!.id;
+    // 42.1: in a match, what you found out counts too: a point for each clue your
+    // best guess got right.
+    mpLive('wordle', won ? (tries + 1 - guesses.length) * 10 : _clues);
     if (won || guesses.length >= tries) {
       over = true;
       sfxPlay(won ? 'hit_3' : 'lose');
       Future.delayed(const Duration(milliseconds: 700), () {
         if (!mounted) return;
-        showRunResult(context, game: 'wordle', title: 'Agent Wordle', score: won ? (tries + 1 - guesses.length) * 10 : 0, right: won ? 1 : 0, total: 1, again: _new);
+        showRunResult(context, game: 'wordle', title: 'Agent Wordle', score: won ? (tries + 1 - guesses.length) * 10 : Mp.instance.playingMini('wordle') ? _clues : 0, right: won ? 1 : 0, total: 1, again: _new);
       });
     }
   }
@@ -377,6 +392,7 @@ class _AbilityTilesState extends State<AbilityTiles> {
         right++;
         reveal = true;
       });
+      mpLive('abilityTiles', score);
     } else {
       sfxPlay('lose', volume: 0.5);
       HapticFeedback.lightImpact();

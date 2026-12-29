@@ -15,7 +15,7 @@ class Identity {
 }
 
 class Identities {
-  static final Set<String> _asked = {};
+  static final Map<String, DateTime> _asked = {};
 
   /// Riot didn't answer for these: asked again after a while, not on every redraw.
   static final Map<String, DateTime> _failed = {};
@@ -33,11 +33,14 @@ class Identities {
   static int? _level(Object? v) => v is num && v > 0 ? v.toInt() : null;
 
   /// Reads every signed-in account's card, title and level from Riot (once per launch each).
-  static Future<void> refresh(AppScope s) async {
+  /// Once while the app is open, or again after [old] (your profile is open).
+  static Future<void> refresh(AppScope s, {Duration? old}) async {
     for (final a in [...s.riot.accounts]) {
       final f0 = _failed[a.puuid];
       if (f0 != null && DateTime.now().difference(f0).inMinutes < 10) continue;
-      if (a.needsSignIn || !_asked.add(a.puuid)) continue;
+      final last = _asked[a.puuid];
+      if (a.needsSignIn || last != null && (old == null || DateTime.now().difference(last) < old)) continue;
+      _asked[a.puuid] = DateTime.now();
       try {
         final f = await s.riot.client.fresh(a);
         final lo = await s.riot.client.loadout(f);

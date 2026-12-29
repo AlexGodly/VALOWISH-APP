@@ -760,6 +760,20 @@ class CardBook {
     _put(m);
   }
 
+  /// 42.1: takes out many cards in one save.
+  void removeCards(Iterable<String> ids) {
+    final m = raw;
+    final cs = Map<String, dynamic>.from(asMap(m['cards'])), ds = Map<String, dynamic>.from(asMap(m['dupeAt']));
+    for (final id in ids) {
+      final left = ((cs[id] as num?) ?? 0).toInt() - 1;
+      left > 0 ? cs[id] = left : cs.remove(id);
+      if (left < 2) ds.remove(id);
+    }
+    m['cards'] = cs;
+    m['dupeAt'] = ds;
+    _put(m);
+  }
+
   /// Puts cards into the collection (trades, deliveries, market buys).
   void addCards(List<String> ids) {
     if (ids.isEmpty) return;

@@ -21,6 +21,7 @@ import '../data/big_store.dart';
 import '../data/perf.dart' show freeMb, perfMode, phoneRamMb;
 import '../config.dart';
 import 'alerts.dart';
+import '../data/rewards.dart';
 
 class CrashEntry {
   CrashEntry({required this.at, required this.kind, required this.message, required this.stack, required this.screen,
@@ -265,7 +266,11 @@ class CrashLog extends ChangeNotifier with WidgetsBindingObserver {
 class CrashRouteObserver extends NavigatorObserver {
   String _name(Route r) => r.settings.name ?? r.runtimeType.toString().replaceAll(RegExp(r'<.*>'), '');
   @override
-  void didPush(Route route, Route? previousRoute) => CrashLog.instance.breadcrumb('open ${_name(route)}');
+  void didPush(Route route, Route? previousRoute) {
+    CrashLog.instance.breadcrumb('open ${_name(route)}');
+    // 42.1: every page you open earns a little, the ones added later too.
+    if (previousRoute != null) Rewards.instance.page();
+  }
   @override
   void didPop(Route route, Route? previousRoute) => CrashLog.instance.breadcrumb('close ${_name(route)}');
 }
