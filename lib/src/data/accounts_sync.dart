@@ -60,6 +60,8 @@ class AccountsSync {
         final open = s.riot.active?.puuid == a.puuid;
         final old = all ? (store: true, stats: true, pass: true, extras: true, mastery: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now());
         // The open account's store is written as it loads.
+        // Open, but its store is from before the reset.
+        if (old.store && open && !all) await s.riot.loadStore(s.data, s.catalog);
         if (!(old.store && !open) && !old.stats && !old.pass && !old.extras && !old.mastery) continue;
         final f = open ? a : await s.riot.fresh(a);
         if (old.store && !open) {

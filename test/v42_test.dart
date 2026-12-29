@@ -6,6 +6,7 @@ import 'package:valowish/src/data/card_book.dart';
 import 'package:valowish/src/data/catalog.dart';
 import 'package:valowish/src/data/multiplayer.dart';
 import 'package:valowish/src/data/notices.dart' show onceEach;
+import 'package:valowish/src/data/share_profile.dart' show ownAccounts;
 import 'package:valowish/src/riot/riot_profile.dart' show MasteryAgent;
 import 'package:valowish/src/ui/net_image.dart';
 import 'package:valowish/src/ui/premium_tabs.dart';
@@ -132,5 +133,32 @@ void main() {
       ['bbbbbbbb', 9, 2, 10, 4],
       ['aaaaaaaa', 3, 1, 50, 0],
     ]);
+  });
+
+  test('your own profile leaves out what you hide, for one account too, at once', () {
+    final d = AppData()
+      ..root['riotProfiles'] = {
+        'p1': {'riotId': 'A#1', 'data': {'owned': ['x1', 'sprays:s1'], 'wishlist': ['w']}},
+        'p2': {'riotId': 'B#2', 'data': {'owned': ['x2']}},
+      }
+      ..root['riotLive'] = {
+        'p1': {'store': {'daily': [1], 'night': [2]}, 'wallet': {'vp': 5}},
+        'p2': {'store': {'daily': [3]}, 'wallet': {'vp': 6}},
+      }
+      ..root['share'] = {
+        'sections': {'sprays': false},
+        'accSections': {'p1': {'wallet': false, 'daily': false}},
+      };
+    var a = ownAccounts(d);
+    expect((a['p1'] as Map)['owned'], ['x1']);
+    expect((a['p1'] as Map).containsKey('wallet'), false);
+    expect(((a['p1'] as Map)['store'] as Map).keys, ['night']);
+    expect((a['p2'] as Map)['wallet'], {'vp': 6});
+    // A new store is there the moment it is written.
+    ((d.root['riotLive'] as Map)['p2'] as Map)['store'] = {'daily': [9]};
+    a = ownAccounts(d);
+    expect(((a['p2'] as Map)['store'] as Map)['daily'], [9]);
+    d.root['share'] = {'accounts': {'p2': false}};
+    expect(ownAccounts(d).keys, ['p1']);
   });
 }

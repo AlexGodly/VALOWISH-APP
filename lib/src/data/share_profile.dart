@@ -281,12 +281,87 @@ void setRiotShare(AppScope s, String puuid, {bool? on, String? show, bool newLin
 }
 
 /// Whether anything public reads this Riot account's live part (stores, rank…).
-bool shareLiveFor(AppData d, String puuid) {
-  final sh = shareOf(d);
-  final r = riotShareOf(d, puuid);
-  // 37.0: your own profile shows it too, also while nobody else can see it.
-  return sh['all'] == true || sh['on'] == true || r['on'] == true || r['show'] == 'own';
+/// 42.0: always. Your own profile shows it, whoever else can.
+bool shareLiveFor(AppData d, String puuid) => puuid.isNotEmpty;
+
+/// 42.0: your own profile's accounts, straight from this device's data, by the
+/// same rules the server uses for everyone else (vw_share_build2). What you hide
+/// is gone at once, and a new store shows the moment it is known.
+Map<String, dynamic> ownAccounts(AppData d) {
+  final sh = shareOf(d), base = asMap(sh['sections']), on = asMap(sh['accounts']), per = asMap(sh['accSections']);
+  final profiles = d.riotProfiles, live = asMap(d.root['riotLive']);
+  final out = <String, dynamic>{};
+  Map<String, dynamic> pick(Map from, List<String> keys) => {for (final k in keys) if (from[k] != null) k: from[k]};
+  void one(String k, String riotId, Map data, Map l, Map ident) {
+    final sec = {...base, ...asMap(per[k])};
+    bool see(String x) => sec[x] is! bool || sec[x] as bool;
+    final gear = asMap(l['gear']), snap = asMap(data['gearSnapshot']), stats = asMap(l['stats']), st = asMap(l['store']), ex = asMap(l['extras']);
+    String first(String key) => [ident[key], gear[key], snap[key]].map((x) => '${x ?? ''}').firstWhere((x) => x.isNotEmpty, orElse: () => '');
+    final level = [ident['level'], gear['level']].map((x) => int.tryParse('${x ?? ''}') ?? 0).firstWhere((x) => x > 0, orElse: () => 0);
+    bool ownedOn(String id) {
+      final i = id.indexOf(':');
+      return switch (i < 0 ? '' : id.substring(0, i)) {
+        '' => see('skins'),
+        'sprays' => see('sprays'),
+        'playercards' => see('cards'),
+        'buddies' => see('buddies'),
+        'flex' || 'flexes' => see('flex'),
+        'titles' || 'playertitles' => see('titles'),
+        'bundles' => see('bundles'),
+        'agents' => see('agents'),
+        _ => false,
+      };
+    }
+
+    final owned = [for (final x in asList(data['owned'])) if (ownedOn('$x')) '$x'];
+    final r = <String, dynamic>{
+      'at': l['at'],
+      if (see('riotId')) 'riotId': riotId,
+      if (see('riotId')) 'region': l['region'],
+      if (see('level')) 'gear': {if (first('card').isNotEmpty) 'card': first('card'), if (first('title').isNotEmpty) 'title': first('title'), if (level > 0) 'level': level},
+      'stats': pick(stats, [if (see('rank')) ...['rank', 'rrHistory'], if (see('ranked')) 'acts', if (see('combat')) 'combat', if (see('premier')) 'premier', if (see('matches')) 'matches']),
+      'store': pick(st, ['day', 'dailyEnds', if (see('daily')) 'daily', if (see('night')) 'night', if (see('accessories')) 'accessories', if (see('storeBundles')) 'bundles']),
+      if (see('calendar')) 'calendar': l['calendar'],
+      if (see('wallet')) 'wallet': l['wallet'],
+      if (see('pass')) 'passes': l['passes'],
+      if (see('missions')) 'missions': l['missions'],
+      if (see('missions')) 'checkpoints': l['checkpoints'],
+      if (see('mastery')) 'mastery': l['mastery'],
+      if (owned.isNotEmpty) 'owned': owned,
+      if (ex.isNotEmpty) 'extras': pick(ex, [if (see('sprays')) 'sprays', if (see('cards')) 'playercards', if (see('buddies')) 'buddies', if (see('flex')) 'flex', if (see('agents')) 'agents', if (see('titles')) 'playertitles']),
+      if (see('value')) 'value': true,
+      if (!see('matches')) 'noMatches': true,
+      if (see('wishlist')) 'wishlist': data['wishlist'],
+      if (see('priority')) 'priority': data['priority'],
+      if (see('plan')) 'plans': data['buyingPlans'],
+      if (see('favorites')) 'favorites': data['favorites'],
+      if (see('loadouts')) 'loadouts': data['loadouts'],
+      if (see('loadouts')) 'gearPresets': data['gearPresets'],
+      if (see('gear')) 'gearSnapshot': data['gearSnapshot'],
+      if (see('tierlists')) 'tierLists': data['tierLists'],
+      if (see('lists')) 'customLists': data['customLists'],
+      if (see('purchases')) 'purchases': data['purchases'],
+    }..removeWhere((_, v) => v == null);
+    out[k] = r;
+  }
+
+  for (final e in profiles.entries) {
+    final p = asMap(e.value);
+    if (on[e.key] == false) continue;
+    one(e.key, '${p['riotId'] ?? ''}', asMap(p['data']), asMap(live[e.key]), asMap(p['identity']));
+  }
+  if (profiles.isEmpty && on[''] != false) one('', d.name.isEmpty ? 'VALOWISH' : d.name, d.root, const {}, const {});
+  return out;
 }
+
+/// The parts of your Cards tab that you hide.
+Map ownCards(AppData d, Map cards) => {
+      ...{...cards}..removeWhere((k, _) =>
+          (!shareSection(d, 'colCards') && const ['cards', 'recent', 'unique'].contains(k)) ||
+          (!shareSection(d, 'colCoins') && const ['coins', 'earned'].contains(k)) ||
+          (!shareSection(d, 'colStats') && const ['games', 'counts', 'streak', 'checkIn', 'packs'].contains(k))),
+      if (!shareSection(d, 'colMarket')) 'noMarket': true,
+    };
 
 /// The link you hand out: your username if you chose it, else the random code.
 String shareLink(AppScope s) {

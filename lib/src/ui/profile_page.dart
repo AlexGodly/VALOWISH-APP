@@ -168,10 +168,24 @@ class _ProfilePageState extends State<ProfilePage> {
     return a.isEmpty ? 'VALOWISH player' : '${asMap(a.values.first)['riotId'] ?? 'VALOWISH player'}'.split('#').first;
   }
 
+  /// 42.0: your own comes from this device's data: what you change, and a new
+  /// store or rank, is there at once. Everyone else's is what the server sent.
+  Map? _live(AppScope s, Map? d) {
+    if (d == null || d['riotOnly'] == true || !_isMe(s)) return d;
+    layout = ProfileLayout.mine(s.data);
+    if (!layout.shownTabs.contains(tab)) tab = layout.home;
+    final sh = asMap(d['share']);
+    return {
+      ...d,
+      'share': {...sh, 'accounts': ownAccounts(s.data), 'order': shareOf(s.data)['order'] ?? sh['order'], if (!shareSection(s.data, 'ratings')) 'ratings': null},
+      if (d['cards'] is Map) 'cards': ownCards(s.data, d['cards'] as Map),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final body = Live(builder: (context, s) {
-      final d = data;
+      final d = _live(s, data);
       if (!loaded) return const Center(child: CircularProgressIndicator());
       if (d == null && !failed && _isMe(s)) {
         return _Message(

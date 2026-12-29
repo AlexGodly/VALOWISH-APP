@@ -196,7 +196,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     f.reset(v == 'priority' ? 'list' : v == 'ratings' ? 'stars' : 'edition');
   }
 
-  Map? _exOf;
+  String? _exOf;
   int _exN = -1;
   Set<String> _ex = const {};
 
@@ -205,8 +205,8 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     final x = asMap(a['extras']);
     if (x.isEmpty) return const {};
     final n = [for (final k in const ['sprays', 'playercards', 'buddies', 'flex', 'playertitles', 'agents']) s.catalog.kind(k).length].fold(0, (t, v) => t + v);
-    if (!identical(_exOf, a['extras']) || _exN != n) {
-      _exOf = a['extras'] as Map;
+    if (_exOf != '$x' || _exN != n) {
+      _exOf = '$x';
       _exN = n;
       _ex = unpackExtras(s.catalog, x);
     }

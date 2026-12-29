@@ -6,6 +6,7 @@ import 'share_links.dart' show openShareFromStartLink;
 import 'admin_screen.dart' show AppBanner, AdminState, AppSettings, openAdmin;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
+import '../data/json_util.dart' show asMap;
 import '../data/minigames.dart' show MiniStats;
 import 'package:flutter/foundation.dart';
 import 'dart:io';
@@ -412,7 +413,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (s.riot.autoLoad && !TabLayout.stopped('Store', 'daily')) checkOtherStores(s.data, s.catalog, s.riot);
       });
     }
-    _accounts = Timer(const Duration(minutes: 30), _syncAccounts);
+    // 42.0: right after the next store reset, not up to half an hour later.
+    var wait = const Duration(minutes: 30);
+    for (final x in asMap(AppScope.of(context).data.root['riotLive']).values) {
+      final left = DateTime.tryParse('${asMap(asMap(x)['store'])['dailyEnds'] ?? ''}')?.difference(DateTime.now());
+      if (left != null && !left.isNegative && left + const Duration(seconds: 50) < wait) wait = left + const Duration(seconds: 50);
+    }
+    _accounts = Timer(wait, _syncAccounts);
   }
 
   @override
