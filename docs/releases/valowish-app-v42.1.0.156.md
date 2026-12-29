@@ -14,6 +14,9 @@
 - **Every Riot account shows the same stats:** Matches, Ranked, Agents and maps, K/D, KDA, headshots, win rate and the rest. A part Riot didn't answer for used to disappear; now it stays and is asked for again, and one account that fails no longer stops the others.
 - **Search friends** on anyone's profile.
 
+## My Gear
+- **New filters.** One panel with the order (tap again to turn it around), what to show, editions with their emblems and counts, and battle pass, agent, limited and unknown-price items set to show, only or hide. Closed, what is on stays visible and comes off with one tap. The same in Loadouts and My lists.
+
 ## Player market
 - **Sell as many cards as you want.** No more slots to buy, and no limit on how many you put up at once.
 

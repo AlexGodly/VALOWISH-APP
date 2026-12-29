@@ -245,9 +245,11 @@ class _MultiSellState extends State<_MultiSell> {
         const SizedBox(height: 14),
         if (!loaded) const Padding(padding: EdgeInsets.only(bottom: 10), child: LinearProgressIndicator(minHeight: 2)),
         if (wide)
-          Wrap(spacing: 12, runSpacing: 12, children: [
-            for (final id in ids.take(_shown)) SizedBox(width: (math.min(1280.0, MediaQuery.sizeOf(context).width) - 64) / 2 - 6, child: _row(s, id)),
-          ])
+          LayoutBuilder(
+            builder: (context, box) => Wrap(spacing: 12, runSpacing: 12, children: [
+              for (final id in ids.take(_shown)) SizedBox(width: (box.maxWidth - 12) / 2 - 0.01, child: _row(s, id)),
+            ]),
+          )
         else
           for (final id in ids.take(_shown)) Padding(padding: const EdgeInsets.only(bottom: 12), child: _row(s, id)),
         if (ids.length > _shown)
