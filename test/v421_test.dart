@@ -4,6 +4,7 @@ import 'package:valowish/src/data/accounts_sync.dart';
 import 'package:valowish/src/data/app_data.dart';
 import 'package:valowish/src/data/cloud.dart';
 import 'package:valowish/src/data/minigames.dart';
+import 'package:valowish/src/data/multiplayer.dart';
 import 'package:valowish/src/data/rewards.dart';
 
 // VALOWISH 42.1: everything you do earns.
@@ -27,6 +28,21 @@ void main() {
     expect(AccountsSync.stale(live({'rank': {'tier': 3}, 'noGames': true}), now).stats, false);
     expect(AccountsSync.stale(live({'rank': {'tier': 3}}), now).stats, true);
     expect(AccountsSync.stale(live({'combat': {'kd': 1}, 'matches': [1]}), now).stats, true);
+  });
+
+  test('leaving a match keeps the score, and ends it when nobody plays', () {
+    final mp = Mp.offline('alex', isHost: true)..setGame('mini:wordle', 'Agent Wordle');
+    mp.onPlayers({'alex': MpPlayer('alex', host: true, ready: true, joined: 1), 'sam': MpPlayer('sam', ready: true, joined: 2)});
+    mp.hostStart();
+    mp.startAt = DateTime.now().millisecondsSinceEpoch - 1000;
+    mp.submit(4);
+    expect(mp.stillPlaying, ['sam']);
+    mp.onScore({'u': 'sam', 's': 2, 'f': true, 'm': mp.seed});
+    expect(mp.stillPlaying, isEmpty);
+    mp.leaveMatch();
+    expect(mp.playing, false);
+    expect(mp.last!.winners, ['alex']);
+    expect(mp.inRoom, true);
   });
 
   test('made things and what is in them are counted, whatever they are', () {

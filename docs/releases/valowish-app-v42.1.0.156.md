@@ -20,6 +20,11 @@
 ## Player market
 - **Sell as many cards as you want.** No more slots to buy, and no limit on how many you put up at once.
 
+## Multiplayer
+- **Leave a match** whenever you want, from the match page or the floating party button. Your score counts, you stay in the party, and when nobody else is playing the result shows right away.
+- **Back to the game** from the match page and the floating button. Going back during a match keeps your game open behind it, right where you were.
+- Done before the others? Do something else, and the result comes to you.
+
 ## Leaderboards
 - They update by themselves while you look at them.
 - **Vault worth** has everyone whose collection is visible, worked out live from what every skin costs, whatever version they are on.

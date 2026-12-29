@@ -825,6 +825,17 @@ class Mp extends ChangeNotifier {
     }
   }
 
+  /// 42.1: out of the match with the score you have; the party stays.
+  void leaveMatch() {
+    if (playing) submit(game.startsWith('gamble:') ? chips : scores[me] ?? 0, final_: true);
+  }
+
+  /// Your score right now.
+  int get myScore => game.startsWith('gamble:') ? chips : scores[me] ?? 0;
+
+  /// Who is still playing, besides you.
+  List<String> get stillPlaying => [for (final p in starters) if (p != me && !isBot(p) && !finished.contains(p) && !_left(p)) p];
+
   /// Your score so far (live) or your final score.
   void submit(int score, {bool final_ = false}) {
     if (!playing || finished.contains(me)) return;
