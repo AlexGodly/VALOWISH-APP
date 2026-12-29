@@ -111,14 +111,18 @@ String rewardName(String k) => _names[k] ?? (k.isEmpty ? k : k[0].toUpperCase() 
   return (0, 0);
 }
 
+final Map<String, dynamic> _blank = ensureShape(null);
+
 /// Everything in your data by its kind, over all your accounts.
 Map<String, (int, int)> tally(Map root) {
   final out = <String, (int, int)>{};
+  // What every profile starts with isn't yours.
+  final start = {for (final e in _blank.entries) e.key: sizeOf(e.value)};
   void add(Map m) {
     for (final e in m.entries) {
       final k = '${e.key}';
       if (_notYours.contains(k)) continue;
-      final (a, b) = sizeOf(e.value);
+      final all = sizeOf(e.value), base = start[k] ?? (0, 0), a = math.max(0, all.$1 - base.$1), b = math.max(0, all.$2 - base.$2);
       if (a == 0 && b == 0) continue;
       final was = out[k] ?? (0, 0);
       out[k] = (was.$1 + a, was.$2 + b);
@@ -216,16 +220,15 @@ class Rewards {
       gains[why] = (was.$1 + coins, was.$2 + xp);
     }
 
-    // What the app starts with isn't yours.
-    final start = tally(blankData()), have = tally(d.root);
+    final have = tally(d.root);
     for (final e in sources.entries) {
       final n = e.value();
       if (n > 0) have[e.key] = (0, n);
     }
     var moved = false;
     for (final e in have.entries) {
-      final m = asList(marks[e.key]), base = start[e.key] ?? (0, 0);
-      final m0 = m.isNotEmpty ? (m[0] as num).toInt() : base.$1, i0 = m.length > 1 ? (m[1] as num).toInt() : base.$2;
+      final m = asList(marks[e.key]);
+      final m0 = m.isNotEmpty ? (m[0] as num).toInt() : 0, i0 = m.length > 1 ? (m[1] as num).toInt() : 0;
       var made = math.max(0, e.value.$1 - m0), added = math.max(0, e.value.$2 - i0);
       if (made == 0 && added == 0) continue;
       // The first time this is counted: all of it.

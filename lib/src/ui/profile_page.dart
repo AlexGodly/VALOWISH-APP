@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/accounts_sync.dart';
 import '../data/card_book.dart';
 import '../data/json_util.dart';
 import '../data/live_link.dart';
@@ -99,6 +100,7 @@ class _ProfilePageState extends State<ProfilePage> {
     profileReload.addListener(_load);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _fresh = Timer(const Duration(seconds: 2), _keepFresh);
       final had = _recent['${_isMe(AppScope.of(context))} ${widget.link}'];
       if (had == null) {
         _load();
@@ -109,8 +111,22 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
+  Timer? _fresh;
+
+  /// 42.1: your profile open means everything on it is read again as it gets
+  /// old, on the website through the app on your phone or computer.
+  void _keepFresh() {
+    if (!mounted) return;
+    final s = AppScope.of(context);
+    if (_isMe(s) && WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      unawaited(AccountsSync.run(s, watching: true).then((_) {}, onError: (_) {}));
+    }
+    _fresh = Timer(const Duration(minutes: 3), _keepFresh);
+  }
+
   @override
   void dispose() {
+    _fresh?.cancel();
     profileReload.removeListener(_load);
     _watch?.stop();
     _scroll.dispose();
@@ -814,7 +830,8 @@ class _ProfilePageState extends State<ProfilePage> {
     // Today's stores first, then the ones that were saved earlier.
     bool today(String k) => DateTime.tryParse('${asMap(asMap(acc[k])['store'])['dailyEnds'] ?? ''}')?.isAfter(DateTime.now()) == true;
     final saved = <String>[for (final k in ids) if (asList(asMap(asMap(acc[k])['store'])['daily']).isNotEmpty) k];
-    final stores = <String>[...saved.where(today), ...saved.where((k) => !today(k))];
+    // Yesterday's store is nobody's store: only today's shows.
+    final stores = saved.where(today).toList(), waiting = [for (final k in ids) if (!today(k) && asMap(asMap(acc[k])['store']).isNotEmpty) k];
     final fav = favs.toList()..sort((a, b) => price(b).compareTo(price(a)));
     final topCards = [for (final x in top.take(12)) cardItem(s.catalog, x.$1)];
     // Folded accounts wait behind one line, with their stores.
@@ -853,8 +870,12 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
       ],
       'stores': [
+        if (stores.isEmpty && waiting.isNotEmpty) ...[
+          const DeckTitle('DAILY STORE', icon: Icons.storefront_outlined, color: VColors.amber),
+          StoreWaiting(me: _isMe(s)),
+        ],
         if (stores.isNotEmpty) ...[
-          DeckTitle(several && stores.length > 1 ? 'DAILY STORES' : 'DAILY STORE', icon: Icons.storefront_outlined, color: VColors.amber, sub: !stores.every(today) ? 'What each account can buy, and the last ones saved' : stores.length > 1 ? 'What each account can buy today' : 'What this account can buy today'),
+          DeckTitle(several && stores.length > 1 ? 'DAILY STORES' : 'DAILY STORE', icon: Icons.storefront_outlined, color: VColors.amber, sub: stores.length > 1 ? 'What each account can buy today' : 'What this account can buy today'),
           LayoutBuilder(builder: (context, c) {
             final two = c.maxWidth >= 1000 && stores.length > 1;
             final w = two ? (c.maxWidth - 22) / 2 - 0.01 : c.maxWidth;
@@ -862,6 +883,7 @@ class _ProfilePageState extends State<ProfilePage> {
               for (final k in storesIn) SizedBox(width: w, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _store(k, asMap(asMap(acc[k])['store']), several ? riotId(k) : '', two ? (w - 27) / 4 : 214))),
             ]);
           }),
+          if (waiting.isNotEmpty && several) Padding(padding: const EdgeInsets.only(top: 12), child: StoreWaiting(me: _isMe(s), who: [for (final k in waiting) riotId(k)].join(', '))),
           if (stores.any(folded.contains) && folded.length < riots.length) more(stores.where(folded.contains).length, 'STORE'),
         ],
       ],

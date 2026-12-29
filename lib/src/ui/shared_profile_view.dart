@@ -387,11 +387,13 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     TextField search(String hint) => TextField(onChanged: (v) => setState(() => q = v), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint));
     switch (tab) {
       case 'store':
+        bool on(String k) => DateTime.tryParse('${st[k] ?? ''}')?.isAfter(DateTime.now()) ?? false;
+        final now = on('dailyEnds');
         final subs = [
           if (st['daily'] != null) ('daily', 'Daily', Icons.storefront_outlined),
-          if (asList(st['night']).isNotEmpty) ('night', 'Night Market', Icons.nightlight_round),
-          if (asList(st['bundles']).isNotEmpty) ('bundles', 'Bundles', Icons.inventory_2_outlined),
-          if (asList(st['accessories']).isNotEmpty) ('acc', 'Accessories', Icons.style_outlined),
+          if (asList(st['night']).isNotEmpty && (now || on('nightEnds'))) ('night', 'Night Market', Icons.nightlight_round),
+          if (now && asList(st['bundles']).isNotEmpty) ('bundles', 'Bundles', Icons.inventory_2_outlined),
+          if (now && asList(st['accessories']).isNotEmpty) ('acc', 'Accessories', Icons.style_outlined),
           if (a['calendar'] != null) ('cal', 'Calendar', Icons.calendar_month),
         ];
         out.add(_subTabs(subs));
@@ -407,7 +409,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
 
         switch (sub) {
           case 'daily':
-            out.add(_block('Daily store', _left(st), offers('daily'), icon: Icons.storefront_outlined));
+            out.add(_block('Daily store', _left(st), now ? offers('daily') : StoreWaiting(me: widget.data['username'] != null && widget.data['username'] == s.cloud.username), icon: Icons.storefront_outlined));
           case 'night':
             out.add(_block('Night Market', 'Six skins at a discount', offers('night'), icon: Icons.nightlight_round, color: VColors.violet));
           case 'bundles':
@@ -1231,7 +1233,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
   String _left(Map st) {
     final left = DateTime.tryParse('${st['dailyEnds'] ?? ''}')?.difference(DateTime.now());
     if (left != null && !left.isNegative) return 'New skins in ${left.inHours} h ${left.inMinutes % 60} min';
-    return '${st['day'] ?? ''}'.isEmpty ? 'The last store saved' : 'The last store saved, ${st['day']}';
+    return 'New at the last reset';
   }
 
   /// An icon, a name, a number and how good it is.

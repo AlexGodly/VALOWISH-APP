@@ -20,6 +20,9 @@ class AccountsSync {
   AccountsSync._();
   static bool _busy = false;
 
+  /// Something is being read right now.
+  static final ValueNotifier<bool> reading = ValueNotifier(false);
+
   /// 38.0: "Refresh all accounts": which one is being read, out of how many.
   static final ValueNotifier<(int, int, String)?> progress = ValueNotifier(null);
   static DateTime? _asked;
@@ -29,28 +32,34 @@ class AccountsSync {
   static DateTime? _pause;
 
   /// What is old for an account: its store (every store day) and its stats.
-  static ({bool store, bool stats, bool pass, bool extras, bool mastery}) stale(Map live, DateTime now) {
+  static ({bool store, bool stats, bool pass, bool extras, bool mastery}) stale(Map live, DateTime now, {bool watching = false}) {
     final st = asMap(live['store']);
     final ends = DateTime.tryParse('${st['dailyEnds'] ?? ''}');
     final at = DateTime.tryParse('${asMap(live['stats'])['at'] ?? ''}');
     final mastery = DateTime.tryParse('${live['masteryAt'] ?? ''}');
     final pass = DateTime.tryParse('${live['progressAt'] ?? ''}'), extras = DateTime.tryParse('${asMap(live['extras'])['at'] ?? ''}');
+    // 42.1: while you look at your profile nothing on it gets old.
+    bool old(DateTime? t, Duration usual, Duration seen) => t == null || now.difference(t) >= (watching ? seen : usual);
+    final read = DateTime.tryParse('${live['storeAt'] ?? ''}');
     return (
-      store: ends == null || !ends.isAfter(now),
-      stats: at == null || now.difference(at).inHours >= 12,
+      store: ends == null || !ends.isAfter(now) || watching && old(read, Duration.zero, const Duration(minutes: 30)),
+      stats: old(at, const Duration(hours: 12), const Duration(minutes: 15)),
       // 42.0: the battle pass and missions twice a day, accessories once a week.
-      pass: pass == null || now.difference(pass).inHours >= 8,
-      extras: extras == null || now.difference(extras).inDays >= 7,
-      mastery: mastery == null || now.difference(mastery).inHours >= 12,
+      pass: old(pass, const Duration(hours: 8), const Duration(minutes: 30)),
+      extras: old(extras, const Duration(days: 7), const Duration(days: 2)),
+      mastery: old(mastery, const Duration(hours: 12), const Duration(hours: 1)),
     );
   }
 
   /// [all]: everything, also what isn't old yet, because you asked. Answers what
   /// went wrong, or null.
-  static Future<String?> run(AppScope s, {bool all = false}) async {
-    if (kIsWeb || _busy || s.cloud.user == null) return all && _busy ? 'Your accounts are being read right now.' : null;
+  ///
+  /// 42.1: on the website too, through the app on your phone or computer.
+  static Future<String?> run(AppScope s, {bool all = false, bool watching = false}) async {
+    if (_busy || s.cloud.user == null) return all && _busy ? 'Your accounts are being read right now.' : null;
     if (_pause != null && DateTime.now().isBefore(_pause!)) return 'Riot is busy. Try again in a few minutes.';
     _busy = true;
+    reading.value = true;
     if (all) _asked = DateTime.now();
     try {
       await Identities.refresh(s);
@@ -58,10 +67,13 @@ class AccountsSync {
       for (final (i, a) in todo.indexed) {
         if (all) progress.value = (i + 1, todo.length, a.riotId);
         final open = s.riot.active?.puuid == a.puuid;
-        final old = all ? (store: true, stats: true, pass: true, extras: true, mastery: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now());
+        final old = all ? (store: true, stats: true, pass: true, extras: true, mastery: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now(), watching: watching);
         // The open account's store is written as it loads.
         // Open, but its store is from before the reset.
-        if (old.store && open && !all) await s.riot.loadStore(s.data, s.catalog);
+        if (old.store && open && !all) {
+          await s.riot.loadStore(s.data, s.catalog);
+          _write(s, a, {'storeAt': DateTime.now().toUtc().toIso8601String()});
+        }
         if (!(old.store && !open) && !old.stats && !old.pass && !old.extras && !old.mastery) continue;
         final f = open ? a : await s.riot.fresh(a);
         if (old.store && !open) {
@@ -69,6 +81,7 @@ class AccountsSync {
           final w = s.riot.walletFor(a.puuid);
           _write(s, a, {
             'store': storeMap(st, s.catalog),
+            'storeAt': DateTime.now().toUtc().toIso8601String(),
             if (w != null) 'wallet': {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite},
           });
           // 39.0: a wishlist skin on another account is worth a notification.
@@ -109,11 +122,12 @@ class AccountsSync {
     } catch (e) {
       // Riot is busy or offline: leave it alone for a while.
       debugPrint('VALOWISH accounts: $e');
-      _pause = DateTime.now().add(const Duration(minutes: 20));
+      _pause = DateTime.now().add(kIsWeb ? const Duration(minutes: 2) : const Duration(minutes: 20));
       return 'Riot didn\'t answer. The accounts before it are up to date; try again in a while.';
     } finally {
       progress.value = null;
       _busy = false;
+      reading.value = false;
     }
   }
 

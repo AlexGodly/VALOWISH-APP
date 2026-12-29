@@ -18,7 +18,7 @@ void main() {
   });
 
   test('what was there is paid once, new things later, and nothing twice', () {
-    final d = AppData()..root = {...blankData(), 'wishlist': ['a', 'b', 'c'], 'customLists': [{'id': '1', 'name': 'x', 'items': ['a', 'b']}]};
+    final d = AppData()..root = ensureShape({'wishlist': ['a', 'b', 'c'], 'customLists': [{'id': '1', 'name': 'x', 'items': ['a', 'b']}]});
     final r = Rewards.instance..attach(d, ready: () => true);
     final t = DateTime(2027, 1, 5, 12);
     r.pay(at: t);
@@ -46,7 +46,7 @@ void main() {
   });
 
   test('players and pages, once each a day', () {
-    final d = AppData()..root = blankData();
+    final d = AppData()..root = ensureShape(null);
     final r = Rewards.instance..attach(d, ready: () => true);
     final t = DateTime(2027, 1, 6, 12);
     r.pay(at: t);

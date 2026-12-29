@@ -2,6 +2,7 @@
 // and Cards: colored tiles, item cards, tabs with icons, rank plates and matches.
 import 'package:flutter/material.dart';
 
+import '../data/accounts_sync.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/perf.dart' show liteEffects;
@@ -458,3 +459,34 @@ class AccountPlate extends StatelessWidget {
 }
 
 String vpLine(num? v) => v == null ? '' : '${fmt(v.round())} VP';
+
+/// In the place of a store that is over: never yesterday's offers.
+class StoreWaiting extends StatelessWidget {
+  const StoreWaiting({super.key, this.me = false, this.who = ''});
+  final bool me;
+  final String who;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: AccountsSync.reading,
+        builder: (context, busy, _) => Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          child: Row(children: [
+            busy && me ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)) : const Icon(Icons.storefront_outlined, color: VColors.muted),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(who.isEmpty ? 'A new store is out' : who, style: VText.b(15, weight: FontWeight.w800)),
+                Text(
+                  !me
+                      ? 'It shows here the moment their VALOWISH reads it.'
+                      : busy
+                          ? 'Reading it from Riot.'
+                          : 'It is read as soon as VALOWISH reaches this account. On the website, keep the app open on your phone or computer.',
+                  style: VText.b(13, color: VColors.muted),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      );
+}
