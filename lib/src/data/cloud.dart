@@ -394,6 +394,7 @@ class CloudSync extends ChangeNotifier {
       _done('Cloud data restored on this device');
       return;
     }
+    if (desired['listsGone'] != null && asMap(desired['riotProfiles']).isNotEmpty) data.keepOld(remote);
     final loss = _loss(remote, desired);
     if (!_allowLargeRemoval && loss.removed >= 10 && loss.removed * 4 > loss.total) {
       conflictRemote = remote;

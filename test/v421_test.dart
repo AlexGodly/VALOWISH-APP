@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valowish/src/data/accounts_sync.dart';
 import 'package:valowish/src/data/app_data.dart';
+import 'package:valowish/src/data/big_store.dart';
 import 'package:valowish/src/data/cloud.dart';
 import 'package:valowish/src/data/minigames.dart';
 import 'package:valowish/src/data/multiplayer.dart';
@@ -11,6 +12,17 @@ import 'package:valowish/src/data/rewards.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('old lists are kept on the device before they go', () async {
+    SharedPreferences.setMockInitialValues({});
+    final d = AppData();
+    await d.load();
+    d.keepOld({'wishlist': <String>[]});
+    expect(BigStore.instance.getString(AppData.kOldLists), isNull);
+    d.keepOld({'wishlist': ['a', 'b'], 'name': 'x'});
+    await BigStore.instance.flush();
+    expect(BigStore.instance.getString(AppData.kOldLists), contains('"wishlist":["a","b"]'));
+  });
 
   test('old lists that come back never pause syncing', () {
     final ids = [for (var i = 0; i < 50; i++) 'x$i'];
