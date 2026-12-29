@@ -16,6 +16,7 @@ import 'collection_actions.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
+import 'premium_tabs.dart';
 
 Color itemColor(Item it) {
   final e = it.editionInfo;
@@ -659,7 +660,7 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
         for (final x in weapons) {
           groups.putIfAbsent(x.category, () => []).add(x);
         }
-        Widget chip(String label, bool on, VoidCallback tap, {Widget? icon, Color color = VColors.red}) => FilterChip(
+        Widget chip(String label, bool on, VoidCallback tap, {Widget? icon, Color color = VColors.red}) => PremiumChip(
               avatar: icon,
               label: Text(label),
               selected: on,
@@ -672,7 +673,7 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
         // Tap cycles: off → show only → hide → off.
         Widget status(String flag, String label) {
           final st = show.contains(flag) ? 1 : hide.contains(flag) ? 2 : 0;
-          return FilterChip(
+          return PremiumChip(
             avatar: Icon(st == 1 ? Icons.check : st == 2 ? Icons.block : Icons.circle_outlined, size: 15,
                 color: st == 1 ? VColors.green : st == 2 ? VColors.red : VColors.muted),
             label: Text(st == 2 ? 'Hide $label' : st == 1 ? 'Only $label' : label),

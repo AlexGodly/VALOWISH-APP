@@ -11,6 +11,7 @@ import 'cosmetics.dart' show TagChip, kKindNames;
 import 'icons.dart';
 import 'profiles.dart';
 import 'riot_screens.dart';
+import '../data/account_progress.dart';
 import 'skin_page.dart' show openSkin;
 import 'theme.dart';
 import 'widgets.dart';
@@ -174,15 +175,15 @@ class BattlePassScreen extends StatelessWidget {
                     builder: (_) => _RewardsScreen(def: def!, prog: prog!, actName: act?.actName ?? '', skinName: skinName, skinIcon: skinIcon))),
               ),
               const SizedBox(height: 14),
-              _Planner(def: def, prog: prog, actEnd: act?.actEnd, weeks: _weeks(s.content, st, act?.actStart, act?.actEnd)),
+              _Planner(def: def, prog: prog, actEnd: act?.actEnd, weeks: passWeeks(s.content, st, act?.actStart, act?.actEnd)),
             ] else
               const Panel(child: Muted('No Battle Pass found for the current act.')),
             const SizedBox(height: 18),
-            _CurrentMissions(weeks: _weeks(s.content, st, act?.actStart, act?.actEnd), nextWeek: st.weeklyRefill),
+            _CurrentMissions(weeks: passWeeks(s.content, st, act?.actStart, act?.actEnd), nextWeek: st.weeklyRefill),
             const SizedBox(height: 18),
             _DailyCheckpoints(milestones: r.dailyTicket),
             const SizedBox(height: 18),
-            _AllWeeks(weeks: _weeks(s.content, st, act?.actStart, act?.actEnd), nextWeek: st.weeklyRefill),
+            _AllWeeks(weeks: passWeeks(s.content, st, act?.actStart, act?.actEnd), nextWeek: st.weeklyRefill),
           ],
         ]),
       );
@@ -564,53 +565,6 @@ class _TickState extends State<_Tick> {
   }
 }
 
-/// One mission of a week, with its state.
-class _WeekMission {
-  _WeekMission(this.def, this.progress, this.done);
-  final MissionDef def;
-  final int progress;
-  final bool done;
-}
-
-/// A week of the act's weekly missions.
-class _Week {
-  _Week(this.number, this.start, this.missions);
-  final int number;
-  final DateTime start;
-  final List<_WeekMission> missions;
-  bool get locked => start.isAfter(DateTime.now());
-  bool get done => !locked && missions.every((m) => m.done);
-  int get xp => missions.fold(0, (a, m) => a + m.def.xp);
-}
-
-/// Groups the act's weekly missions by the day they unlock. Missions of a past
-/// week that Riot no longer lists as active are done (unfinished ones carry over).
-List<_Week> _weeks(GameContent content, ContractsState st, DateTime? actStart, DateTime? actEnd) {
-  final active = {for (final m in st.missions) m.id.toLowerCase(): m};
-  final from = actStart?.subtract(const Duration(days: 1)) ?? actEnd?.subtract(const Duration(days: 90));
-  final byDay = <String, List<MissionDef>>{};
-  for (final m in content.missions.values) {
-    final at = m.activation;
-    if (!m.weekly || at == null) continue;
-    if (from != null && at.isBefore(from)) continue;
-    if (actEnd != null && !at.isBefore(actEnd)) continue;
-    final key = '${at.year}-${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')}';
-    byDay.putIfAbsent(key, () => []).add(m);
-  }
-  final keys = byDay.keys.toList()..sort();
-  return [
-    for (var i = 0; i < keys.length; i++)
-      _Week(i + 1, byDay[keys[i]]!.first.activation!, [
-        for (final m in byDay[keys[i]]!)
-          () {
-            final p = active[m.uuid.toLowerCase()];
-            final locked = m.activation!.isAfter(DateTime.now());
-            return _WeekMission(m, p?.progress ?? (locked ? 0 : m.target), !locked && (p == null || p.complete));
-          }(),
-      ]),
-  ];
-}
-
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /// Act, countdown, level, XP and the way into every reward.
@@ -720,7 +674,7 @@ class _Planner extends StatelessWidget {
   final ContractDef def;
   final ContractProgress prog;
   final DateTime? actEnd;
-  final List<_Week> weeks;
+  final List<PassWeek> weeks;
   @override
   Widget build(BuildContext context) {
     final total = def.levels.length;
@@ -860,7 +814,7 @@ class _DailyCheckpoints extends StatelessWidget {
 /// This week's missions (and unfinished ones carried over), with progress.
 class _CurrentMissions extends StatelessWidget {
   const _CurrentMissions({required this.weeks, required this.nextWeek});
-  final List<_Week> weeks;
+  final List<PassWeek> weeks;
   final DateTime? nextWeek;
   @override
   Widget build(BuildContext context) {
@@ -919,7 +873,7 @@ class _CurrentMissions extends StatelessWidget {
 /// Weeks 1–12 with their missions, folding open like ValBuddy.
 class _AllWeeks extends StatefulWidget {
   const _AllWeeks({required this.weeks, required this.nextWeek});
-  final List<_Week> weeks;
+  final List<PassWeek> weeks;
   final DateTime? nextWeek;
   @override
   State<_AllWeeks> createState() => _AllWeeksState();

@@ -30,10 +30,16 @@ const kDiscordValowishApp = '1585024799388864735';
 const kDiscordValorantApp = '1585026767326941316';
 /// VALORANT's own Discord application (the one Discord detects the game as).
 const kDiscordOfficialValorant = '700136079562375258';
-/// 41.0: the picked icon (Settings › App icon), else VALOWISH's own.
-String get _kValowishLogo => switch (AppIcons.nameFor('discord')) {
+/// Where the app writes the icon picked for Discord, for Android's background
+/// service: it runs apart from the app and never saw the change.
+const kDiscordIconKey = 'discord.icon';
+
+/// 41.0: the picked icon (Settings › App icon), else VALOWISH's own. 42.0: full
+/// color pictures without see-through parts, like the VALORANT one: Discord
+/// didn't take the others and kept showing the app's own icon.
+String _valowishLogo(SharedPreferences p) => switch (p.getString(kDiscordIconKey) ?? AppIcons.nameFor('discord')) {
       '' => 'https://alexgodly.github.io/VALOWISH/assets/icon-512.png',
-      final n => 'https://alexgodly.github.io/VALOWISH/assets/icons/$n.png?v=1',
+      final n => 'https://alexgodly.github.io/VALOWISH/assets/discord/icons/$n.png?v=2',
     };
 /// 11.0.2: VALORANT's official mark at 1024 px on a dark VALOWISH tile (hosted on the website).
 const _kValorantEmblem = 'https://alexgodly.github.io/VALOWISH/assets/discord/valorant.png?v=1';
@@ -237,6 +243,21 @@ class DiscordRpc extends ChangeNotifier {
 
   bool get _on => _p == null || DiscordPrefs.get(_p!, DiscordPrefs.kOn);
 
+  /// 42.0: another icon was picked: Discord gets it at once, on a new
+  /// connection, so it doesn't keep the picture it has.
+  Future<void> iconChanged(String name) async {
+    final p = _p ??= await SharedPreferences.getInstance();
+    if ((p.getString(kDiscordIconKey) ?? '') == name && p.containsKey(kDiscordIconKey)) return;
+    await p.setString(kDiscordIconKey, name);
+    if (!supported || _riot == null) return;
+    for (var i = 0; i < 40 && _busy; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    await _clear('New icon');
+    await _drop();
+    await update();
+  }
+
   Future<void> settingsChanged() async {
     _p = await SharedPreferences.getInstance();
     _lastSent = '';
@@ -295,7 +316,7 @@ class DiscordRpc extends ChangeNotifier {
       'details': screen.isEmpty ? 'Using VALOWISH' : 'In $screen',
       if (a != null) 'state': a.gameName.isEmpty ? 'Riot account' : a.gameName,
       'timestamps': {'start': _appStart.millisecondsSinceEpoch},
-      'assets': {'large_image': _kValowishLogo, 'large_text': 'VALOWISH'},
+      'assets': {'large_image': _valowishLogo(p), 'large_text': 'VALOWISH'},
       if (DiscordPrefs.get(p, DiscordPrefs.kButton)) 'buttons': [
         {'label': 'Get VALOWISH', 'url': _kSite},
       ],

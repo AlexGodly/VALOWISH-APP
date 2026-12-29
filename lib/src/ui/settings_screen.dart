@@ -47,6 +47,7 @@ import 'ui_scale.dart';
 import 'widgets.dart';
 import 'streak_alert_switches.dart';
 import 'ui_sfx.dart';
+import 'premium_tabs.dart';
 
 /// 18.0.1: Settings search jumps to a section: opens it and scrolls to it.
 class SettingsJump {
@@ -163,14 +164,14 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               }),
             ),
           ],
-          bottom: TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, tabs: const [
-            Tab(icon: Icon(Icons.person_outline, size: 18), text: 'ACCOUNT'),
-            Tab(icon: Icon(Icons.storefront_outlined, size: 18), text: 'STORE'),
-            Tab(icon: Icon(Icons.sports_esports_outlined, size: 18), text: 'MINIGAMES'),
-            Tab(icon: Icon(Icons.sensors, size: 18), text: 'LIVE'),
-            Tab(icon: Icon(Icons.forum_outlined, size: 18), text: 'SOCIAL'),
-            Tab(icon: Icon(Icons.phone_android, size: 18), text: 'APP'),
-            Tab(icon: Icon(Icons.info_outline, size: 18), text: 'ABOUT'),
+          bottom: PremiumTabBar(controller: tabs, tabs: const [
+            ('Account', Icons.person_outline),
+            ('Store', Icons.storefront_outlined),
+            ('Minigames', Icons.sports_esports_outlined),
+            ('Live', Icons.sensors),
+            ('Social', Icons.forum_outlined),
+            ('App', Icons.phone_android),
+            ('About', Icons.info_outline),
           ]),
         ),
         body: searching && q.trim().isNotEmpty
@@ -739,7 +740,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       const SizedBox(height: 6),
                       Wrap(spacing: 6, runSpacing: 6, children: [
                         for (final o in kUiScales)
-                          ChoiceChip(
+                          PremiumChip(
                             label: Text(o.$1 == 'auto' ? 'AUTO' : '${o.$2} · ${(double.parse(o.$1) * 100).round()}%'),
                             selected: StorePrefs.instance.get<String>('ui.scale') == o.$1,
                             onSelected: (_) => StorePrefs.instance.put('ui.scale', o.$1),
@@ -864,7 +865,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         padding: const EdgeInsets.only(top: 6),
                         child: Wrap(spacing: 6, runSpacing: 6, children: [
                           for (final o in kUpdateEvery)
-                            ChoiceChip(label: Text(o.$2), selected: s.updater.every == o.$1, onSelected: (_) => s.updater.setOptions(everyMinutes: o.$1)),
+                            PremiumChip(label: Text(o.$2), selected: s.updater.every == o.$1, onSelected: (_) => s.updater.setOptions(everyMinutes: o.$1)),
                         ]),
                       ),
                     ),

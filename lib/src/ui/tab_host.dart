@@ -18,6 +18,7 @@ import 'theme.dart';
 import 'tool_pages.dart';
 import 'valowish_screen.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// One tab ('Store:bundles', 'Main:live'…) on its own, without its page's bar.
 class TabHost extends StatelessWidget {
@@ -87,21 +88,9 @@ class _CustomTabPageState extends State<CustomTabPage> {
     final body = TabHost(tab);
     if (bottom || tabs.length < 2) return body;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 44,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-          for (final t in tabs)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                avatar: Icon(t.icon, size: 16, color: tab == t.id ? VColors.white : VColors.muted),
-                showCheckmark: false,
-                label: Text(t.label.toUpperCase()),
-                selected: tab == t.id,
-                onSelected: (_) => setState(() => tab = t.id),
-              ),
-            ),
-        ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: PremiumTabs([for (final t in tabs) PTab(t.id, t.label, t.icon)], value: tab, onChanged: (id) => setState(() => tab = id)),
       ),
       Expanded(child: body),
     ]);

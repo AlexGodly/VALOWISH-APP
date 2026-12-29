@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 const kHistoryTypes = [
   ('all', 'All activity'),
@@ -76,7 +77,7 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
               for (final t in kHistoryTypes)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
+                  child: PremiumChip(
                     label: Text(t.$2),
                     selected: filter == t.$1,
                     onSelected: (_) => setState(() {

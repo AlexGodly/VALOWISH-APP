@@ -8,8 +8,11 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import '../data/json_util.dart';
 import '../data/store_prefs.dart';
 import '../data/tab_layout.dart';
+import 'home_shell.dart' show DockPreview, mainTabIcon;
+import 'shell_tabs.dart' show TabEntry, TabRowLook;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 void openTabEditor(BuildContext context, [String page = 'main']) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => TabEditor(page: page), settings: const RouteSettings(name: 'Your tabs')));
@@ -36,19 +39,26 @@ String _pageLabel(BuildContext context, String p) =>
     p == 'main' ? (MediaQuery.sizeOf(context).width >= 840 ? 'Sidebar' : 'Dock') : TabLayout.pageName(p);
 
 /// The name and icon of a main tab you make.
-Future<(String, String)?> _askTab(BuildContext context, {String name = '', String icon = 'star', String ok = 'CREATE'}) {
+/// [live] hears every change while it's open.
+Future<(String, String)?> _askTab(BuildContext context, {String name = '', String icon = 'star', String ok = 'CREATE', void Function(String name, String icon)? live}) {
   final ctl = TextEditingController(text: name);
   var pick = icon;
   return showDialog<(String, String)>(
     context: context,
     builder: (c) => StatefulBuilder(builder: (c, set) {
       final n = ctl.text.trim();
+      void changed(VoidCallback f) {
+        set(f);
+        final now = ctl.text.trim();
+        if (now.isNotEmpty) live?.call(now, pick);
+      }
+
       return AlertDialog(
         title: Text(name.isEmpty ? 'NEW MAIN TAB' : 'EDIT TAB'),
         content: SizedBox(
           width: 420,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            TextField(controller: ctl, autofocus: true, maxLength: 16, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Name', isDense: true)),
+            TextField(controller: ctl, autofocus: true, maxLength: 16, onChanged: (_) => changed(() {}), decoration: const InputDecoration(labelText: 'Name', isDense: true)),
             const SizedBox(height: 6),
             Flexible(
               child: SingleChildScrollView(
@@ -58,7 +68,7 @@ Future<(String, String)?> _askTab(BuildContext context, {String name = '', Strin
                       color: pick == e.key ? VColors.red : VColors.panel2,
                       shape: cutShape(cut: 7, side: BorderSide(color: pick == e.key ? VColors.red : VColors.line)),
                       clipBehavior: Clip.antiAlias,
-                      child: InkWell(onTap: () => set(() => pick = e.key), child: SizedBox(width: 42, height: 42, child: Icon(e.value, size: 21, color: pick == e.key ? Colors.white : VColors.muted))),
+                      child: InkWell(onTap: () => changed(() => pick = e.key), child: SizedBox(width: 42, height: 42, child: Icon(e.value, size: 21, color: pick == e.key ? Colors.white : VColors.muted))),
                     ),
                 ]),
               ),
@@ -136,8 +146,8 @@ class _AddTabsState extends State<_AddTabs> {
                   Builder(builder: (context) {
                     final full = p == 'main' ? 'Main:$id' : '$p:$id';
                     final on = here.contains(full);
-                    return FilterChip(
-                      avatar: Icon(t.icon, size: 17, color: on ? VColors.white : VColors.muted),
+                    return PremiumChip(
+                      avatar: _iconOf(p, id, t.icon, 17, on ? VColors.white : VColors.muted),
                       showCheckmark: false,
                       label: Text(t.label.split(' · ').first),
                       selected: on,
@@ -211,7 +221,7 @@ class _TabEditorState extends State<TabEditor> {
           for (final p in TabLayout.allPages)
             if (p != page && p != 'main')
               ListTile(
-                leading: Icon(TabLayout.custom(p)?.iconData ?? TabLayout.info('main', p.toLowerCase())?.icon ?? Icons.tab),
+                leading: mainTabIcon(p.toLowerCase(), TabLayout.custom(p)?.iconData ?? TabLayout.info('main', p.toLowerCase())?.icon ?? Icons.tab, size: 24, color: VColors.text),
                 title: Text(TabLayout.pageName(p)),
                 subtitle: p == home ? const Text('Its own page') : null,
                 onTap: () => Navigator.pop(c, p),
@@ -280,7 +290,7 @@ class _TabEditorState extends State<TabEditor> {
               : TextButton.icon(onPressed: !TabLayout.changed(page) ? null : _reset, icon: const Icon(Icons.restart_alt, size: 18), label: const Text('RESET')),
         const SizedBox(width: 6),
       ]),
-      body: Center(
+      body: _beside(wide, Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -294,10 +304,10 @@ class _TabEditorState extends State<TabEditor> {
                 for (final p in ['main', for (final c in TabLayout.customs) c.page, ...TabLayout.pages.skip(1)])
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
+                    child: PremiumChip(
                       showCheckmark: false,
-                      avatar: p.startsWith('custom:') ? Icon(TabLayout.custom(p)!.iconData, size: 16, color: page == p ? VColors.white : VColors.gold) : null,
-                      label: Text(_pageLabel(context, p).toUpperCase()),
+                      avatar: p == 'main' ? Icon(wide ? Icons.view_sidebar_outlined : Icons.call_to_action_outlined) : mainTabIcon(p.toLowerCase(), TabLayout.custom(p)?.iconData ?? Icons.tab, size: 18, color: page == p ? VColors.white : p.startsWith('custom:') ? VColors.gold : VColors.muted),
+                      label: Text(_pageLabel(context, p)),
                       selected: page == p,
                       onSelected: (_) => setState(() => page = p),
                     ),
@@ -306,7 +316,7 @@ class _TabEditorState extends State<TabEditor> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: _Preview(tabs: [for (final x in list) if (x.$2) if (TabLayout.info(page, x.$1) case final TabInfo t) t.icon]),
+              child: _live(wide),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -316,8 +326,13 @@ class _TabEditorState extends State<TabEditor> {
                   IconButton(
                     tooltip: 'Name and icon',
                     onPressed: () async {
-                      final r = await _askTab(context, name: mine.name, icon: mine.icon, ok: 'SAVE');
-                      if (r != null) TabLayout.editCustom(page, r.$1, r.$2);
+                      void put(String n, String i) {
+                        TabLayout.editCustom(page, n, i);
+                        if (mounted) setState(() {});
+                      }
+
+                      final r = await _askTab(context, name: mine.name, icon: mine.icon, ok: 'SAVE', live: put);
+                      put(r?.$1 ?? mine.name, r?.$2 ?? mine.icon);
                       if (mounted) setState(() {});
                     },
                     icon: const Icon(Icons.edit_outlined),
@@ -367,7 +382,7 @@ class _TabEditorState extends State<TabEditor> {
                           index: i,
                           child: const MouseRegion(cursor: SystemMouseCursors.grab, child: Padding(padding: EdgeInsets.all(15), child: Icon(Icons.drag_indicator, color: VColors.muted, size: 20))),
                         ),
-                        Icon(t.icon, size: 20, color: shown ? VColors.red : VColors.dim),
+                        SizedBox(width: 24, child: Center(child: _iconOf(page, id, t.icon, 21, shown ? VColors.red : VColors.dim))),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -436,8 +451,40 @@ class _TabEditorState extends State<TabEditor> {
             ),
           ]),
         ),
-      ),
+      )),
     );
+  }
+
+  Widget _beside(bool wide, Widget child) => !wide
+      ? child
+      : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ListenableBuilder(listenable: Listenable.merge([StorePrefs.instance, TabLayout.version]), builder: (context, _) => DockPreview(ids: [for (final (id, on) in TabLayout.of('main')) if (on) id], open: _dockId, onTap: _tapped, rail: true)),
+          Expanded(child: child),
+        ]);
+
+  /// 42.0: the row itself, drawn by the same code as the real one. On wide
+  /// screens the sidebar stands next to the editor, so only a page's tabs are here.
+  Widget _live(bool wide) {
+    final main = [for (final (id, on) in TabLayout.of('main')) if (on) id];
+    final tabs = page == 'main' ? const <TabInfo>[] : [for (final (id, on) in TabLayout.of(page)) if (on) if (TabLayout.info(page, id) case final t?) t];
+    final names = [for (final t in tabs) t.label.split(' · ').first];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (tabs.isNotEmpty)
+        wide
+            ? PremiumTabs([for (final (i, t) in tabs.indexed) PTab(t.id, names[i], t.icon)], value: tabs.first.id, onChanged: (_) {})
+            : TabRowLook([for (final (i, t) in tabs.indexed) TabEntry(t.id, names[i], t.icon)]),
+      if (!wide) DockPreview(ids: main, open: _dockId, onTap: _tapped),
+    ]);
+  }
+
+  /// The main tab the page being arranged belongs to.
+  String get _dockId => page.startsWith('custom:') ? page : page.toLowerCase();
+
+  /// A tap on a tab of the dock goes to the tabs inside it.
+  void _tapped(String id) {
+    final p = id.startsWith('custom:') ? id : TabLayout.pages.where((p) => p.toLowerCase() == id).firstOrNull;
+    if (p == null) return toast(context, 'This one has no tabs of its own');
+    setState(() => page = p);
   }
 
   void _reset() {
@@ -490,9 +537,13 @@ class _TabsOffSwitchesState extends State<TabsOffSwitches> {
       );
 }
 
+/// A tab's icon the way the app draws it: main tabs have their own drawings.
+Widget _iconOf(String page, String id, IconData icon, double size, Color color) =>
+    page == 'main' || id.startsWith('Main:') ? mainTabIcon(id, icon, size: size, color: color) : Icon(icon, size: size, color: color);
+
 class _Preview extends StatelessWidget {
   const _Preview({required this.tabs, this.height = 58});
-  final List<IconData> tabs;
+  final List<(String, IconData)> tabs;
   final double height;
   @override
   Widget build(BuildContext context) => Container(
@@ -514,7 +565,7 @@ class _Preview extends StatelessWidget {
                         width: 38,
                         height: height - 20,
                         decoration: ShapeDecoration(color: i == 0 ? VColors.red : Colors.transparent, shape: cutShape(cut: 8)),
-                        child: Icon(t, size: 20, color: i == 0 ? Colors.white : VColors.muted),
+                        child: Center(child: mainTabIcon(t.$1, t.$2, size: 20, color: i == 0 ? Colors.white : VColors.muted, active: i == 0)),
                       ),
                     ),
                   ),
@@ -590,7 +641,7 @@ class _TabPresetsState extends State<TabPresets> {
     _write(s, same >= 0 ? [for (final (i, x) in l.indexed) i == same ? p : x] : [p, ...l]);
   }
 
-  List<IconData> _icons(Map layout) {
+  List<(String, IconData)> _icons(Map layout) {
     final mainInfos = {for (final t in TabLayout.catalog['main']!) t.id: t};
     try {
       final custom = <String, IconData>{
@@ -599,7 +650,7 @@ class _TabPresetsState extends State<TabPresets> {
       final infos = [...mainInfos.values, for (final e in custom.entries) TabInfo(e.key, '', e.value)];
       return [
         for (final (id, on) in TabLayout.readMain('${layout['main'] ?? ''}', infos))
-          if (on) custom[id] ?? mainInfos[id]?.icon ?? TabLayout.find(id)?.icon ?? Icons.tab,
+          if (on) (id, custom[id] ?? mainInfos[id]?.icon ?? TabLayout.find(id)?.icon ?? Icons.tab),
       ];
     } catch (_) {
       return const [];

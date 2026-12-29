@@ -10,10 +10,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/card_book.dart';
 import '../data/json_util.dart';
+import '../data/live_link.dart';
 import '../data/minigames.dart' show MiniStats;
 import '../data/people.dart';
 import '../data/perf.dart';
 import '../data/prices.dart';
+import '../data/riot_live.dart' show newerStore, storeMap;
 import '../data/share_profile.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
@@ -36,12 +38,13 @@ import 'profile_picture.dart';
 import 'profiles.dart' show valowishName;
 import 'riot_screens.dart' show riotSignIn;
 import 'edit_profile.dart' show RefreshAccounts, showEditProfile;
-import 'friends_list.dart' show blockPerson;
+import 'friends_list.dart' show FriendsOf, blockPerson;
 import 'share_profile_screen.dart' show shareProfileLink;
 import 'shared_profile_view.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Opens a profile by username, or by a link's code.
 Future<void> openProfile(BuildContext context, String link, {String tab = '', String focus = ''}) {
@@ -64,7 +67,7 @@ Future<Map?> loadProfile(String link, {bool own = false}) async {
   return r;
 }
 
-const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined};
+const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined, 'friends': Icons.group_outlined};
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.link, this.tab = '', this.focus = '', this.embedded = false, this.preview = false});
@@ -109,6 +112,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     profileReload.removeListener(_load);
+    _watch?.stop();
     _scroll.dispose();
     super.dispose();
   }
@@ -116,6 +120,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _show(Map? r) {
     if (r?['username'] != null) People.instance.learn('${r!['username']}', name: '${r['name'] ?? ''}', pfp: '${r['pfp'] ?? ''}', badge: '${asList(r['badges']).firstOrNull ?? ''}');
     data = r;
+    _follow(r);
     loaded = true;
     failed = false;
     final first = !_opened;
@@ -167,10 +172,62 @@ class _ProfilePageState extends State<ProfilePage> {
     return a.isEmpty ? 'VALOWISH player' : '${asMap(a.values.first)['riotId'] ?? 'VALOWISH player'}'.split('#').first;
   }
 
+  /// What this session read from Riot itself, when it is newer than what is saved.
+  Map<String, dynamic> _now(AppScope s, String k, Map live) {
+    final w = s.riot.walletFor(k), st = s.riot.storeFor == k ? s.riot.store : null, sm = st == null ? null : storeMap(st, s.catalog);
+    return {
+      if (w != null) 'wallet': {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite},
+      if (sm != null && newerStore(sm, asMap(live['store']))) 'store': sm,
+    };
+  }
+
+  /// Your card numbers as they are right now.
+  Map<String, dynamic> _myCards(AppScope s) {
+    final book = CardBook(s.data), st = MiniStats(s.data), mg = st.raw, cb = asMap(s.data.root['cardBook']);
+    return {
+      'xp': st.xp,
+      'coins': st.coins,
+      'earned': st.earned,
+      'unique': book.unique,
+      'packs': (cb['packs'] as num?)?.toInt() ?? 0,
+      // The same map until a card changes, so the tab isn't worked out again.
+      'cards': cb['cards'] ?? const <String, dynamic>{},
+      for (final k in const ['recent', 'checkIn']) if (cb[k] != null) k: cb[k],
+      for (final k in const ['games', 'streak', 'counts']) if (mg[k] != null) k: mg[k],
+    };
+  }
+
+  ProfileWatch? _watch;
+
+  /// Someone else's page follows what they save while it is open.
+  void _follow(Map? r) {
+    final u = '${r?['username'] ?? ''}';
+    if (_watch?.username == u) return;
+    _watch?.stop();
+    _watch = u.isEmpty || _isMe(AppScope.of(context)) ? null : ProfileWatch(u, () {
+            if (mounted && WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) _load();
+          });
+  }
+
+  /// 42.0: your own comes from this device's data: what you change, and a new
+  /// store or rank, is there at once. Everyone else's is what the server sent.
+  Map? _live(AppScope s, Map? d) {
+    if (d == null || d['riotOnly'] == true || !_isMe(s)) return d;
+    layout = ProfileLayout.mine(s.data);
+    if (!layout.shownTabs.contains(tab)) tab = layout.home;
+    final sh = asMap(d['share']);
+    return {
+      ...d,
+      if (s.cloud.lastSync.isNotEmpty) 'updated_at': s.cloud.lastSync,
+      'share': {...sh, 'accounts': ownAccounts(s.data, now: (k, live) => _now(s, k, live)), 'order': shareOf(s.data)['order'] ?? sh['order'], if (!shareSection(s.data, 'ratings')) 'ratings': null},
+      if (d['cards'] is Map || CardBook(s.data).unique > 0) 'cards': ownCards(s.data, {...asMap(d['cards']), 'username': d['username'], ..._myCards(s)}),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final body = Live(builder: (context, s) {
-      final d = data;
+      final d = _live(s, data);
       if (!loaded) return const Center(child: CircularProgressIndicator());
       if (d == null && !failed && _isMe(s)) {
         return _Message(
@@ -228,6 +285,11 @@ class _ProfilePageState extends State<ProfilePage> {
             ...switch (tab) {
               '' => [_Message(icon: Icons.person_outline, title: _isMe(s) ? 'Only your name and picture show' : 'Nothing else to see', text: _isMe(s) ? 'You hid every tab. Bring them back in Edit profile.' : 'They keep the rest of their profile to themselves.')],
               'valorant' => _valorant(s, d),
+              'friends' => [
+                  '${d['username'] ?? ''}'.isEmpty
+                      ? const _Message(icon: Icons.group_outlined, title: 'No friends to show', text: 'This page doesn\'t say who they are.')
+                      : FriendsOf('${d['username']}', key: ValueKey('fr${d['username']}'), name: _name(s, d), me: _isMe(s)),
+                ],
               'cards' => [_Message(icon: Icons.style_outlined, title: minigamesOn() ? 'No cards to show' : 'Minigames are off', text: minigamesOn() ? (_isMe(s) ? 'Open a pack in Minigames and your cards show here.' : 'They keep their cards hidden, or haven\'t started collecting.') : 'Turn Minigames on in Settings to see card collections.')],
               _ => _overview(s, d, cards),
             },
@@ -297,11 +359,17 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (lvl > 0) ...[
                     const SizedBox(width: 10),
                     Tooltip(
-                      message: 'VALOWISH level',
+                      message: 'VALOWISH Level',
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        padding: const EdgeInsets.fromLTRB(9, 1, 9, 2),
                         decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [Color(0xFFE6C599), Color(0xFF9C6B12)])),
-                        child: Text('VALOWISH level $lvl', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)),
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: 'Lv. ', style: VText.b(12, weight: FontWeight.w800, color: Colors.black87)),
+                            TextSpan(text: '$lvl', style: VText.d(20, weight: FontWeight.w900, color: Colors.black)),
+                          ]),
+                          semanticsLabel: 'VALOWISH Level $lvl',
+                        ),
                       ),
                     ),
                   ],
@@ -491,36 +559,9 @@ class _ProfilePageState extends State<ProfilePage> {
   final _barKey = GlobalKey();
   final _scroll = ScrollController();
 
-  Widget _bar() => Container(
+  Widget _bar() => KeyedSubtree(
         key: _barKey,
-        padding: const EdgeInsets.all(4),
-        decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 11, side: const BorderSide(color: VColors.line))),
-        child: Row(children: [
-          for (final t in [for (final k in layout.shownTabs) (k, kProfileTabs.firstWhere((x) => x.$1 == k).$2, kTabIcons[k]!)])
-            Expanded(
-              child: Material(
-                color: Colors.transparent,
-                shape: cutShape(cut: 9),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => setState(() => tab = t.$1),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
-                    decoration: ShapeDecoration(color: tab == t.$1 ? VColors.red : Colors.transparent, shape: cutShape(cut: 9)),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(t.$3, size: 18, color: tab == t.$1 ? Colors.white : VColors.muted),
-                        const SizedBox(width: 7),
-                        Text(t.$2, style: VText.d(17, weight: FontWeight.w900, color: tab == t.$1 ? Colors.white : VColors.muted)),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ]),
+        child: PremiumTabs([for (final k in layout.shownTabs) PTab(k, kProfileTabs.firstWhere((x) => x.$1 == k).$2, kTabIcons[k])], value: tab, onChanged: (v) => setState(() => tab = v)),
       );
 
   // ---------------------------------------------------------------- VALORANT

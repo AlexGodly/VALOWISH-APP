@@ -21,6 +21,7 @@ import 'market_cards.dart';
 import 'person.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
@@ -282,7 +283,7 @@ class _MarketTopState extends State<MarketTop> {
     const medal = [VColor(0xFFFFC23D), VColor(0xFFC9D3DD), VColor(0xFFD08A4B)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
-        SegmentedButton<String>(
+        PremiumSwitch<String>(
           segments: const [ButtonSegment(value: 'sold', icon: Icon(Icons.sell_outlined), label: Text('TOP SELLERS')), ButtonSegment(value: 'earned', icon: Icon(Icons.savings_outlined), label: Text('TOP EARNERS'))],
           selected: {by},
           onSelectionChanged: (v) {
@@ -290,7 +291,7 @@ class _MarketTopState extends State<MarketTop> {
             _load();
           },
         ),
-        SegmentedButton<String>(
+        PremiumSwitch<String>(
           segments: const [ButtonSegment(value: 'week', label: Text('THIS WEEK')), ButtonSegment(value: 'all', label: Text('ALL TIME'))],
           selected: {period},
           onSelectionChanged: (v) {
@@ -468,29 +469,17 @@ class _MarketEconomyState extends State<MarketEconomy> {
           const Muted('Card values move every day: a slow drift for every card, pushed up by sales this week and down by lots of copies listed. Store prices, selling and vault prices all follow them.', size: 11),
           const SizedBox(height: 14),
           // 30.0: sub-tabs for the four lists.
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final t in [
-                ('rarest', 'RAREST IN THE COMMUNITY', Icons.diamond, VColors.gold),
-                ('risers', 'BIGGEST RISERS TODAY', Icons.trending_up, VColors.green),
-                ('fallers', 'BIGGEST FALLERS TODAY', Icons.trending_down, VColors.red),
-                ('common', 'MOST COLLECTED', Icons.groups, _blue),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    avatar: Icon(t.$3, size: 16, color: sub == t.$1 ? VColors.black : t.$4),
-                    label: Text(t.$2),
-                    selected: sub == t.$1,
-                    showCheckmark: false,
-                    selectedColor: t.$4,
-                    side: BorderSide(color: sub == t.$1 ? t.$4 : VColors.line),
-                    labelStyle: VText.b(12, weight: FontWeight.w900, color: sub == t.$1 ? VColors.black : VColors.text),
-                    onSelected: (_) => setState(() => sub = t.$1),
-                  ),
-                ),
-            ]),
+          PremiumTabs(
+            const [
+              PTab('rarest', 'Rarest', Icons.diamond),
+              PTab('risers', 'Rising today', Icons.trending_up),
+              PTab('fallers', 'Falling today', Icons.trending_down),
+              PTab('common', 'Most collected', Icons.groups),
+            ],
+            value: sub.isEmpty ? 'rarest' : sub,
+            sub: true,
+            color: switch (sub) { 'risers' => VColors.green, 'fallers' => VColors.red, 'common' => _blue, _ => VColors.gold },
+            onChanged: (id) => setState(() => sub = id),
           ),
           Builder(builder: (context) {
             final (title, note, icon, color, cards, empty) = switch (sub) {

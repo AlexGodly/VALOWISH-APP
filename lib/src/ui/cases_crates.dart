@@ -1,7 +1,7 @@
 // 19.1: Cases and Crates. Cases open on a CS-style reel that races past a
 // centre line and lands on your item; crates burst open in a dark hideout
 // with light and smoke, then you flip the items. 10 of each every month,
-// the same for everyone, plus 6 of each just for you every week.
+// 42.0: every one of them is the player's own.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -235,8 +235,8 @@ class BoxesTab extends StatelessWidget {
                   Text(isCase ? 'CASES' : 'CRATES', style: VText.d(26, weight: FontWeight.w900)),
                   Text(
                     isCase
-                        ? '10 weapon-skin cases this month and 6 just for you every week, 50 skins in each. Open one and watch the reel land: the top skins are very rare.'
-                        : '10 supply crates this month and 6 just for you every week, 50 items in each. Open 1 or 10 and flip what\'s inside: the top items are very rare.',
+                        ? '10 weapon-skin cases a month and 6 more every week, all dealt only to you, 50 skins in each. Open one and watch the reel land: the top skins are very rare.'
+                        : '10 supply crates a month and 6 more every week, all dealt only to you, 50 items in each. Open 1 or 10 and flip what\'s inside: the top items are very rare.',
                     style: VText.b(12, color: VColors.muted),
                   ),
                 ])),
@@ -246,15 +246,15 @@ class BoxesTab extends StatelessWidget {
             Row(children: [
               const Icon(Icons.person, size: 18, color: VColors.gold),
               const SizedBox(width: 6),
-              Expanded(child: Text('YOUR WEEKLY ${isCase ? 'CASES' : 'CRATES'}', style: VText.d(18, weight: FontWeight.w900))),
+              Expanded(child: Text('YOUR ${isCase ? 'CASES' : 'CRATES'} THIS WEEK', style: VText.d(18, weight: FontWeight.w900))),
               Text('NEW IN ${wk.inDays}D ${wk.inHours % 24}H', style: VText.m(9, color: VColors.gold)),
             ]),
-            const Muted('Only for you: 4 VALORANT and 2 mixed with card games.', size: 11),
+            const Muted('4 VALORANT and 2 mixed with card games. New every Monday.', size: 11),
             const SizedBox(height: 8),
             if (mine.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())) else grid(mine),
             const SizedBox(height: 20),
             Row(children: [
-              Expanded(child: Text('THIS MONTH\'S ${isCase ? 'CASES' : 'CRATES'}', style: VText.d(18, weight: FontWeight.w900))),
+              Expanded(child: Text('YOUR ${isCase ? 'CASES' : 'CRATES'} THIS MONTH', style: VText.d(18, weight: FontWeight.w900))),
               Text('NEW IN ${mo.inDays}D ${mo.inHours % 24}H', style: VText.m(9, color: color)),
             ]),
             const SizedBox(height: 8),
@@ -281,7 +281,7 @@ class _BoxTile extends StatelessWidget {
             decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.1), radius: 0.9, colors: [_c(pack.palette.$2).withValues(alpha: 0.28), Colors.transparent])),
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Column(children: [
-              Text(pack.index >= 100 ? 'JUST FOR YOU' : pack.game == 'all' ? 'MIXED' : pack.kind == 'case' ? 'WEAPON CASE' : 'SUPPLY CRATE', style: VText.m(8, color: pack.index >= 100 ? VColors.gold : VColors.muted)),
+              Text(pack.index >= 100 ? 'THIS WEEK' : pack.game == 'all' ? 'MIXED' : pack.kind == 'case' ? 'WEAPON CASE' : 'SUPPLY CRATE', style: VText.m(8, color: pack.index >= 100 ? VColors.gold : VColors.muted)),
               Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
               Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: boxArt(pack, math.min(b.maxWidth * 0.86, b.maxHeight * 1.2))))),
               Row(children: [
@@ -1035,7 +1035,7 @@ class JackpotTab extends StatelessWidget {
           PremiumHero(
             icon: Icons.casino,
             title: 'JACKPOT',
-            subtitle: '6 grids of 20 items every Monday, plus 2 made just for you. A highlight jumps around the grid and lands on your item. Spin 1, or 5 for the price of 3.',
+            subtitle: '8 grids of 20 items every Monday, dealt only to you. A highlight jumps around the grid and lands on your item. Spin 1, or 5 for the price of 3.',
             color: VColors.gold,
             stats: [('NEW IN', '${wk.inDays}D ${wk.inHours % 24}H'), ('YOUR WISHCOINS', '${book.coins}')],
           ),
@@ -1044,12 +1044,12 @@ class JackpotTab extends StatelessWidget {
             const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
           else ...[
             if (mine.isNotEmpty) ...[
-              Text('JUST FOR YOU THIS WEEK', style: VText.m(11)),
+              Text('PICKED FOR YOU', style: VText.m(11)),
               const SizedBox(height: 8),
               grid(mine),
               const SizedBox(height: 18),
             ],
-            Text('THIS WEEK\'S JACKPOTS', style: VText.m(11)),
+            Text('YOUR JACKPOTS THIS WEEK', style: VText.m(11)),
             const SizedBox(height: 8),
             grid(list),
           ],

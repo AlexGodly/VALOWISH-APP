@@ -34,6 +34,7 @@ import 'net_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'profile_screen.dart' show PurchasesView;
+import 'premium_tabs.dart';
 
 const _tabs = [
   ('priority', 'Priority plan', Icons.format_list_numbered),
@@ -115,21 +116,9 @@ class _PlanScreenState extends State<PlanScreen> {
     }
     ShellTabs.publish('Plan', const []);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 44,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-          for (final t in tabs)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
-                showCheckmark: false,
-                label: Text(t.$2.toUpperCase()),
-                selected: tab == t.$1,
-                onSelected: (_) => setState(() => tab = t.$1),
-              ),
-            ),
-        ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: PremiumTabs([for (final t in tabs) PTab(t.$1, t.$2, t.$3)], value: tab, onChanged: (id) => setState(() => tab = id)),
       ),
       Expanded(child: body),
     ]);
@@ -214,7 +203,7 @@ Future<num?> _askCustom(BuildContext context, num current) {
       return AlertDialog(
         title: const Text('ADD CUSTOM VP'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SegmentedButton<bool>(
+          PremiumSwitch<bool>(
             segments: const [ButtonSegment(value: false, label: Text('ADD'), icon: Icon(Icons.add)), ButtonSegment(value: true, label: Text('REMOVE'), icon: Icon(Icons.remove))],
             selected: {minus},
             onSelectionChanged: (x) => set(() => minus = x.first),
@@ -334,9 +323,8 @@ class _QuickAddEditorState extends State<_QuickAddEditor> {
         Row(children: [
           SizedBox(
             width: 104,
-            child: SegmentedButton<bool>(
-              showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact, padding: WidgetStatePropertyAll(EdgeInsets.zero)),
+            child: PremiumSwitch<bool>(
+              compact: true,
               segments: const [ButtonSegment(value: false, label: Text('+')), ButtonSegment(value: true, label: Text('−'))],
               selected: {minus},
               onSelectionChanged: (x) => setState(() => minus = x.first),
@@ -606,7 +594,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
                           const SizedBox(height: 6),
                           Wrap(spacing: 6, runSpacing: 6, children: [
                             for (final ed in edInfo)
-                              FilterChip(
+                              PremiumChip(
                                 avatar: webImage(ed.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => Icon(Icons.diamond, size: 14, color: Color(ed.color))),
                                 label: Text(ed.name),
                                 selected: ef.contains(ed.name),
@@ -1035,7 +1023,7 @@ class _VpCalculatorState extends State<VpCalculator> {
             const Muted('Gift card discount', size: 12),
             const SizedBox(width: 8),
             for (final p in const [0, 5, 8, 10])
-              Padding(padding: const EdgeInsets.only(right: 4), child: ChoiceChip(label: Text(p == 0 ? 'None' : '$p%'), selected: discount == p, onSelected: (_) => setState(() => discount = p))),
+              Padding(padding: const EdgeInsets.only(right: 4), child: PremiumChip(label: Text(p == 0 ? 'None' : '$p%'), selected: discount == p, onSelected: (_) => setState(() => discount = p))),
           ]),
           const SizedBox(height: 10),
         ]);
@@ -1043,8 +1031,7 @@ class _VpCalculatorState extends State<VpCalculator> {
           final plans = packPlans(packs, value.ceil());
           if (plans.isNotEmpty) {
             children.addAll([
-              SegmentedButton<int>(
-                showSelectedIcon: false,
+              PremiumSwitch<int>(
                 segments: const [
                   ButtonSegment(value: 0, label: Text('MIN PAYMENT')),
                   ButtonSegment(value: 1, label: Text('BEST VALUE')),
@@ -1065,8 +1052,7 @@ class _VpCalculatorState extends State<VpCalculator> {
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 160), children: [
         Row(children: [
           Expanded(
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
+            child: PremiumSwitch<String>(
               segments: const [
                 ButtonSegment(value: 'need', label: Text('VP NEEDED')),
                 ButtonSegment(value: 'budget', label: Text('BUDGET')),
@@ -1143,7 +1129,7 @@ class _VpCalculatorState extends State<VpCalculator> {
                 const SizedBox(height: 8),
                 Wrap(spacing: 6, children: [
                   for (final t in vpTemplates.keys)
-                    ChoiceChip(label: Text('$t · ${vpTemplates[t]!.$1}'), selected: cfg.template == t, onSelected: (_) {
+                    PremiumChip(label: Text('$t · ${vpTemplates[t]!.$1}'), selected: cfg.template == t, onSelected: (_) {
                       set(() {
                         cfg.template = t;
                         cfg.currency = vpTemplates[t]!.$1;
@@ -1151,7 +1137,7 @@ class _VpCalculatorState extends State<VpCalculator> {
                       });
                       cfg.save(d);
                     }),
-                  ChoiceChip(label: const Text('My own'), selected: cfg.template == 'custom', onSelected: (_) {
+                  PremiumChip(label: const Text('My own'), selected: cfg.template == 'custom', onSelected: (_) {
                     set(() => cfg.template = 'custom');
                     cfg.save(d);
                   }),
@@ -1479,7 +1465,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             for (final c in {'VP', cfg.currency, 'USD', 'EUR', ...[for (final x in asList(asMap(d.db['preferences'])['monthCurrencies'])) '$x']})
-              Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(c), selected: cur == c, onSelected: (_) => setState(() => cur = c))),
+              Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(c), selected: cur == c, onSelected: (_) => setState(() => cur = c))),
             ActionChip(
               avatar: const Icon(Icons.add, size: 16),
               label: const Text('Currency'),
@@ -1499,7 +1485,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
               },
             ),
             const SizedBox(width: 6),
-            ChoiceChip(
+            PremiumChip(
               label: Text(utc ? 'Month in UTC' : 'Month in local time'),
               selected: utc,
               onSelected: (_) {
@@ -1630,8 +1616,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
           ]),
         ),
         const SizedBox(height: 12),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
+        PremiumSwitch<String>(
           segments: const [ButtonSegment(value: 'plan', label: Text('SKINS')), ButtonSegment(value: 'wishlist', label: Text('WISHLIST')), ButtonSegment(value: 'history', label: Text('HISTORY'))],
           selected: {view},
           onSelectionChanged: (v) => setState(() => view = v.first),
@@ -1687,7 +1672,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         ] else if (view == 'history') ...[
           Wrap(spacing: 6, children: [
             for (final f in const [('all', 'All'), ('planned', 'Planned'), ('confirmed', 'Confirmed spending')])
-              ChoiceChip(label: Text(f.$2), selected: histFilter == f.$1, onSelected: (_) => setState(() => histFilter = f.$1)),
+              PremiumChip(label: Text(f.$2), selected: histFilter == f.$1, onSelected: (_) => setState(() => histFilter = f.$1)),
           ]),
           if (histFilter != 'confirmed')
             for (final id in sel.where((x) => !d.owns(x)))
@@ -1715,9 +1700,9 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         Text('SKINS TO PLAN FOR', style: VText.d(18, weight: FontWeight.w900)),
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          ChoiceChip(label: const Text('All'), selected: !selectedOnly, onSelected: (_) => setState(() => selectedOnly = false)),
-          ChoiceChip(label: Text('Selected ${sel.length}'), selected: selectedOnly, onSelected: (_) => setState(() => selectedOnly = true)),
-          FilterChip(
+          PremiumChip(label: const Text('All'), selected: !selectedOnly, onSelected: (_) => setState(() => selectedOnly = false)),
+          PremiumChip(label: Text('Selected ${sel.length}'), selected: selectedOnly, onSelected: (_) => setState(() => selectedOnly = true)),
+          PremiumChip(
             label: const Text('+ WISHLIST'),
             tooltip: 'Priority only by default; add your wishlist under it',
             selected: withWish,
@@ -2095,7 +2080,7 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
             const SizedBox(height: 6),
             Wrap(spacing: 6, children: [
               for (final c in {cfg.currency, 'USD', 'EUR', ...perCur.keys})
-                ChoiceChip(label: Text(c), selected: target == c, onSelected: (_) => setState(() => show = c)),
+                PremiumChip(label: Text(c), selected: target == c, onSelected: (_) => setState(() => show = c)),
             ]),
             if (perCur.length > 1) ...[
               const SizedBox(height: 6),
@@ -2120,7 +2105,7 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             for (final p in [('all', 'All time'), ('week', 'This week'), ('month', 'This month'), ('year', 'This year'), for (final y in years) ('y:$y', '$y')])
-              Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(visualDensity: VisualDensity.compact, label: Text(p.$2), selected: period == p.$1 || (p.$1.startsWith('y:') && period.startsWith('ym:${p.$1.substring(2)}')), onSelected: (_) => setState(() => period = p.$1))),
+              Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(visualDensity: VisualDensity.compact, label: Text(p.$2), selected: period == p.$1 || (p.$1.startsWith('y:') && period.startsWith('ym:${p.$1.substring(2)}')), onSelected: (_) => setState(() => period = p.$1))),
           ]),
         ),
         if (period.startsWith('y:') || period.startsWith('ym:'))
@@ -2133,9 +2118,9 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(children: [
-                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(visualDensity: VisualDensity.compact, label: Text('Whole $y'), selected: period == 'y:$y', onSelected: (_) => setState(() => period = 'y:$y'))),
+                  Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(visualDensity: VisualDensity.compact, label: Text('Whole $y'), selected: period == 'y:$y', onSelected: (_) => setState(() => period = 'y:$y'))),
                   for (final m in months)
-                    Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(visualDensity: VisualDensity.compact, label: Text(short[m - 1]), selected: period == 'ym:$y-${m.toString().padLeft(2, '0')}', onSelected: (_) => setState(() => period = 'ym:$y-${m.toString().padLeft(2, '0')}'))),
+                    Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(visualDensity: VisualDensity.compact, label: Text(short[m - 1]), selected: period == 'ym:$y-${m.toString().padLeft(2, '0')}', onSelected: (_) => setState(() => period = 'ym:$y-${m.toString().padLeft(2, '0')}'))),
                 ]),
               ),
             );
@@ -2156,7 +2141,7 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
         // The button first, then the switch between your top-ups (money in) and your purchases (in money).
         FilledButton.icon(onPressed: () => _add(d, cfg), icon: const Icon(Icons.add), label: const Text('LOG A TOP-UP')),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
+        PremiumSwitch<String>(
           segments: [
             ButtonSegment(value: 'topups', icon: const Icon(Icons.payments_outlined, size: 18), label: Text('TOP-UPS · ${list.length}')),
             const ButtonSegment(value: 'purchases', icon: Icon(Icons.receipt_long_outlined, size: 18), label: Text('PURCHASES IN MONEY')),

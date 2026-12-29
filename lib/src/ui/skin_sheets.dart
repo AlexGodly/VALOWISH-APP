@@ -6,6 +6,7 @@ import 'cosmetics.dart' show kKindNames, WeaponPickRow;
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Search the skin catalog and pick one (store offers, adding to lists).
 /// [kinds]: more than one shows a chip per kind (skins, buddies, cards…).
@@ -51,7 +52,7 @@ class _SkinPickerState extends State<_SkinPicker> {
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final k in widget.kinds)
-                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text((kKindNames[k] ?? k).toUpperCase()), selected: kind == k,
+                  Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text((kKindNames[k] ?? k).toUpperCase()), selected: kind == k,
                       onSelected: (_) => setState(() {
                         kind = k;
                         weapon = '';

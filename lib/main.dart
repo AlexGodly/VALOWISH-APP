@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show BrowserContextMenu;
+import 'src/data/live_link.dart';
 import 'src/data/tab_layout.dart' show TabLayout, TabScope;
 import 'src/riot/riot_client.dart' show RiotClient;
 import 'src/riot/riot_link.dart' show RiotLinkHttp;
@@ -222,9 +223,12 @@ Future<void> main() async {
   step(0.8, 'Loading game data');
   final updater = Updater();
   final content = GameContent();
+  // 42.0: your devices tell each other when one of them saved.
+  if (cloudAvailable) LiveLink(cloud).attach();
   // Your profile link's live Riot part (store, wallet, pass, missions…), kept current in place.
   final liveWriter = RiotLiveWriter(data, catalog, riot, content);
-  if (!kIsWeb) riot.addListener(liveWriter.update);
+  // 42.0: on the website too, so what it reads through your device is on your profile.
+  riot.addListener(liveWriter.update);
   try {
     await AppNotifications.instance.init().timeout(const Duration(seconds: 5));
   } catch (_) {}

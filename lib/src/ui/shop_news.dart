@@ -11,7 +11,7 @@ import 'wheel_reel.dart';
 
 /// Raise a section's number when an update changes what it offers: everyone
 /// then sees NEW there once.
-const kShopRevision = <String, int>{};
+const kShopRevision = <String, int>{'rip': 1, 'singles': 1, 'cases': 1, 'crates': 1, 'packages': 1, 'jackpot': 1, 'vault': 1};
 
 class ShopNews {
   ShopNews._();
@@ -20,7 +20,7 @@ class ShopNews {
   static String stamp(CardBook book, String tab) {
     final games = '${book.activeGames.length}';
     final now = switch (tab) {
-      'store' => CardBook.dayKey(),
+      'store' || 'drops' => CardBook.dayKey(),
       'night' => CardBook.nightKey(),
       'vault' => vaultPeriod().open ? vaultPeriod().id : '',
       'rip' || 'singles' || 'cases' || 'crates' => '${monthKey()} ${weekKey()} $games',
@@ -66,7 +66,7 @@ class ShopNews {
     final had = _seen();
     final next = {...had};
     if (had.isEmpty) {
-      for (final t in const ['store', 'night', 'vault', 'rip', 'singles', 'cases', 'crates', 'packages', 'jackpot', 'packs', 'collection']) {
+      for (final t in const ['store', 'drops', 'night', 'vault', 'rip', 'singles', 'cases', 'crates', 'packages', 'jackpot', 'packs', 'collection']) {
         next[t] = stamp(book, t);
       }
     }

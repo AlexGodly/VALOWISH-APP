@@ -23,6 +23,7 @@ import 'theme.dart';
 import 'wheel_reel.dart' show LuckToggle;
 import 'widgets.dart';
 import 'cases_crates.dart' show boxArt, CaseOpenScreen, CrateOpenScreen, JackpotScreen;
+import 'premium_tabs.dart';
 
 // ---------------------------------------------------------------- sound
 
@@ -607,8 +608,8 @@ class MonthlyPacksTab extends StatelessWidget {
                   Text('${singles ? 'SINGLES' : 'PACKS'} · ${months[now.month - 1].toUpperCase()} ${now.year}', style: VText.d(w < 500 ? 20 : 26, weight: FontWeight.w900)),
                   Text(
                     singles
-                        ? '18 singles this month: 10 regular, 4 All cards and 4 Card games. Each pull lands 1 card from its 40, and the top cards are very rare.'
-                        : '18 packs this month: 10 regular, 4 All cards and 4 Card games, 100 cards in each. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
+                        ? '18 singles this month, dealt only to you: 10 regular, 4 All cards and 4 Card games. Each pull lands 1 card from its 40, and the top cards are very rare.'
+                        : '18 packs this month, dealt only to you: 10 regular, 4 All cards and 4 Card games, 100 cards in each. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
                     style: VText.b(12, color: VColors.muted),
                   ),
                 ])),
@@ -629,10 +630,10 @@ class MonthlyPacksTab extends StatelessWidget {
                 Row(children: [
                   const Icon(Icons.person, size: 18, color: VColors.gold),
                   const SizedBox(width: 6),
-                  Expanded(child: Text('YOUR WEEKLY ${singles ? 'SINGLES' : 'PACKS'}', style: VText.d(18, weight: FontWeight.w900))),
+                  Expanded(child: Text('YOUR ${singles ? 'SINGLES' : 'PACKS'} THIS WEEK', style: VText.d(18, weight: FontWeight.w900))),
                   Text('NEW IN ${wk.inDays}D ${wk.inHours % 24}H', style: VText.m(9, color: VColors.gold)),
                 ]),
-                const Muted('Only for you: two VALORANT, two mixed with card games.', size: 11),
+                const Muted('Two VALORANT, two mixed with card games. New every Monday.', size: 11),
                 const SizedBox(height: 8),
                 GridView.count(
                   crossAxisCount: cols,
@@ -644,7 +645,7 @@ class MonthlyPacksTab extends StatelessWidget {
                   children: [for (final p in mine) RepaintBoundary(child: _PackTile(pack: p, affordable: book.coins >= p.price))],
                 ),
                 const SizedBox(height: 18),
-                Text('THIS MONTH\'S ${singles ? 'SINGLES' : 'PACKS'}', style: VText.d(18, weight: FontWeight.w900)),
+                Text('YOUR ${singles ? 'SINGLES' : 'PACKS'} THIS MONTH', style: VText.d(18, weight: FontWeight.w900)),
                 const SizedBox(height: 8),
               ]);
             }),
@@ -681,7 +682,7 @@ class _PackTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Column(children: [
-              Text(pack.index >= 100 ? 'JUST FOR YOU' : pack.game == 'all' ? 'ALL CARDS' : pack.game == 'games' ? 'CARD GAMES' : pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8, color: pack.game == 'all' ? VColors.gold : pack.game == 'games' ? const VColor(0xFF4FB8E8) : VColors.muted)),
+              Text(pack.index >= 100 ? 'THIS WEEK' : pack.game == 'all' ? 'ALL CARDS' : pack.game == 'games' ? 'CARD GAMES' : pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8, color: pack.game == 'all' ? VColors.gold : pack.game == 'games' ? const VColor(0xFF4FB8E8) : VColors.muted)),
               Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
               const SizedBox(height: 6),
               Expanded(
@@ -909,7 +910,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                     for (final r in const [PackRarity('Mythic & Secret', 0xFFFF3D6E, 4), PackRarity('Legendary & Ultra', 0xFFB36BFF, 3), PackRarity('Rare', 0xFF3FA9FF, 2), PackRarity('Uncommon', 0xFF2FD18B, 1), PackRarity('Common', 0xFF9AA4AE, 0)])
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
+                        child: PremiumChip(
                           visualDensity: VisualDensity.compact,
                           avatar: CircleAvatar(radius: 5, backgroundColor: _c(r.color)),
                           label: Text(r.name),
@@ -2037,7 +2038,7 @@ class SpinTab extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('SPIN', style: VText.d(w < 500 ? 22 : 28, weight: FontWeight.w900)),
-                Text('6 collections of 50 cards, new every Monday. Each spin lands 1 card, and the top ones are very rare. Spin 1, or 5 for the price of 3.', style: VText.b(12, color: VColors.muted)),
+                Text('6 collections of 50 cards, dealt only to you, new every Monday. Each spin lands 1 card, and the top ones are very rare. Spin 1, or 5 for the price of 3.', style: VText.b(12, color: VColors.muted)),
               ])),
               const SizedBox(width: 8),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

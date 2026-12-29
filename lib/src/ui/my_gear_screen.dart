@@ -32,6 +32,7 @@ import 'profiles.dart' show riotLive;
 import 'rate_queue.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 part 'my_gear_stage.dart';
 
@@ -72,6 +73,28 @@ List<_Expr> _expressions(Map lo) {
     return (ia < 0 ? 9 : ia).compareTo(ib < 0 ? 9 : ib);
   });
   return out;
+}
+
+/// What a loadout from Riot holds, the way a profile keeps it.
+Map<String, dynamic> gearSnapshotOf(AppScope s, Map lo) {
+  final id = (lo['Identity'] as Map?) ?? const {};
+  final byWeapon = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
+  return {
+    'at': DateTime.now().toUtc().toIso8601String(),
+    'card': '${id['PlayerCardID'] ?? ''}',
+    'title': '${id['PlayerTitleID'] ?? ''}',
+    'level': id['AccountLevel'],
+    'sprays': [for (final e in _expressions(lo)) s.catalog.idForRiot(e.kind, e.asset)],
+    'guns': [
+      for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>())
+        {
+          'weapon': byWeapon['${g['ID']}'.toLowerCase()] ?? '',
+          'skin': '${g['SkinID'] ?? ''}'.toLowerCase(),
+          'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase(),
+          'buddy': g['CharmID'] == null ? '' : 'buddies:${'${g['CharmID']}'.toLowerCase()}',
+        },
+    ],
+  };
 }
 
 /// Puts [asset] in the expression slot [slot]: a spray or a flex, in any slot.
@@ -222,24 +245,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
   /// What you have equipped, kept with this profile (synced) so the website can show it.
   void _snapshot(AppScope s, Map lo) {
     if (_lo) return;
-    final id = (lo['Identity'] as Map?) ?? const {};
-    final byWeapon = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w.name};
-    s.data.db['gearSnapshot'] = {
-      'at': DateTime.now().toUtc().toIso8601String(),
-      'card': '${id['PlayerCardID'] ?? ''}',
-      'title': '${id['PlayerTitleID'] ?? ''}',
-      'level': id['AccountLevel'],
-      'sprays': [for (final e in _expressions(lo)) s.catalog.idForRiot(e.kind, e.asset)],
-      'guns': [
-        for (final g in (lo['Guns'] as List? ?? const []).whereType<Map>())
-          {
-            'weapon': byWeapon['${g['ID']}'.toLowerCase()] ?? '',
-            'skin': '${g['SkinID'] ?? ''}'.toLowerCase(),
-            'chroma': '${g['ChromaID'] ?? ''}'.toLowerCase(),
-            'buddy': g['CharmID'] == null ? '' : 'buddies:${'${g['CharmID']}'.toLowerCase()}',
-          },
-      ],
-    };
+    s.data.db['gearSnapshot'] = gearSnapshotOf(s, lo);
     s.data.save();
   }
 
@@ -305,11 +311,11 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
           ],
           bottom: _preset
               ? null
-              : TabBar(controller: tabs, isScrollable: true, tabAlignment: TabAlignment.start, dividerColor: Colors.transparent, labelStyle: VText.b(15, weight: FontWeight.w800), tabs: [
-                  Tab(text: _lo ? 'Loadout' : 'Equipped'),
-                  const Tab(text: 'Presets'),
-                  if (!_lo) const Tab(text: 'Gear info'),
-                  if (!_lo) const Tab(text: 'Rate your items'),
+              : PremiumTabBar(controller: tabs, tabs: [
+                  (_lo ? 'Loadout' : 'Equipped', Icons.view_quilt_outlined),
+                  const ('Presets', Icons.bookmarks_outlined),
+                  if (!_lo) const ('Gear info', Icons.query_stats),
+                  if (!_lo) const ('Rate your items', Icons.star_outline),
                 ]),
         ),
         body: !ready
@@ -1253,7 +1259,7 @@ class _GearInfoState extends State<_GearInfo> {
           const SizedBox(height: 6),
           // 11.2: battle passes in the value (1,000 VP each), or not.
           Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            FilterChip(
+            PremiumChip(
               avatar: const Icon(Icons.military_tech_outlined, size: 16),
               label: Text('Count battle passes (${passes.length})'),
               selected: withPasses,
@@ -1348,8 +1354,8 @@ class _GearInfoState extends State<_GearInfo> {
             ]),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              ChoiceChip(label: Text('With variants: ${fmt(rpLeftAll)}'), selected: book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(true)),
-              ChoiceChip(label: Text('Levels only: ${fmt(rpLeftLevels)}'), selected: !book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(false)),
+              PremiumChip(label: Text('With variants: ${fmt(rpLeftAll)}'), selected: book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(true)),
+              PremiumChip(label: Text('Levels only: ${fmt(rpLeftLevels)}'), selected: !book.rpVariants, showCheckmark: false, onSelected: (_) => book.setRpVariants(false)),
             ]),
             const SizedBox(height: 8),
             Text('Already spent: ${fmt(rp)} RP on $levels level${levels == 1 ? '' : 's'} and $chromas variant${chromas == 1 ? '' : 's'}', style: VText.b(12, weight: FontWeight.w700)),
@@ -1399,15 +1405,19 @@ class _GearInfoState extends State<_GearInfo> {
     final gear = section(
         'Your items',
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final k in [('skins', 'Skins', skins.length), ('buddies', 'Buddies', count('buddies')), ('playercards', 'Cards', count('playercards')), ('sprays', 'Sprays', count('sprays')), ('playertitles', 'Titles', count('playertitles')), ('flex', 'Flex', count('flex'))])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(label: Text('${k.$2} ${k.$3}'), selected: kind == k.$1, showCheckmark: false, onSelected: (_) => setState(() => kind = k.$1)),
-                ),
-            ]),
+          PremiumTabs(
+            [
+              PTab('skins', 'Skins', Icons.gps_fixed, count: skins.length),
+              PTab('buddies', 'Buddies', Icons.key_outlined, count: count('buddies')),
+              PTab('playercards', 'Cards', Icons.portrait, count: count('playercards')),
+              PTab('sprays', 'Sprays', Icons.brush_outlined, count: count('sprays')),
+              PTab('playertitles', 'Titles', Icons.title, count: count('playertitles')),
+              PTab('flex', 'Flex', Icons.back_hand_outlined, count: count('flex')),
+            ],
+            value: kind,
+            sub: true,
+            counts: true,
+            onChanged: (id) => setState(() => kind = id),
           ),
           const SizedBox(height: 8),
           TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),
@@ -1530,7 +1540,15 @@ Widget gunArt(Item it, Chroma? chroma, {double height = 80}) {
       ? chroma.render
       : it.chromas.where((c) => c.render.isNotEmpty).map((c) => c.render).firstOrNull ?? '';
   if (render.isEmpty) return Art(it, height: height);
-  return webImage(render, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Art(it, height: height));
+  // 42.0: the sharp copy, decoded for the size it's shown at (in steps, so
+  // resizing the window doesn't decode it again and again).
+  return LayoutBuilder(
+    builder: (context, box) {
+      final w = box.maxWidth.isFinite ? box.maxWidth : height * 3.4;
+      final px = ((w * MediaQuery.devicePixelRatioOf(context) * 1.15 / 256).ceil() * 256).clamp(256, 1536);
+      return webImage(render, height: box.hasBoundedHeight ? null : height, fit: BoxFit.contain, cacheWidth: px, filterQuality: FilterQuality.high, errorBuilder: (_, __, ___) => Art(it, height: height));
+    },
+  );
 }
 
 // ---------------------------------------------------------------- loadouts in My Gear's shape

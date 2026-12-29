@@ -5,13 +5,17 @@
 // copied or stacked up. The link reads it live with everything else.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../riot/riot_accounts.dart';
 import '../riot/riot_client.dart' show Storefront;
+import 'account_progress.dart';
 import 'app_data.dart';
 import 'catalog.dart';
 import 'game_content.dart';
 import 'json_util.dart';
-import 'share_profile.dart' show shareLiveFor;
+import 'prices.dart' show PriceBook;
+import 'share_profile.dart' show shareLiveFor, shareOf;
 import 'shop_history.dart';
 
 /// A store the way your profile keeps it.
@@ -39,6 +43,33 @@ Map<String, dynamic> storeMap(Storefront st, Catalog catalog) {
       };
 }
 
+/// To the hour, so the time alone never causes another save.
+String _hour() => '${DateTime.now().toUtc().toIso8601String().substring(0, 13)}:00:00Z';
+
+/// 42.0: what the skins on all your accounts cost in VP, for the leaderboard.
+/// One number, saved only when it changes.
+void writeWorth(AppData d, Catalog c) {
+  if (PriceBook.instance.shared.length + PriceBook.instance.riot.length < 300 || c.kind('skins').isEmpty) return;
+  final hidden = asMap(shareOf(d)['accounts']);
+  var vp = 0;
+  for (final e in d.riotProfiles.entries) {
+    if (hidden[e.key] == false) continue;
+    for (final x in asList(asMap(asMap(e.value)['data'])['owned'])) {
+      if ('$x'.contains(':') || c.item('$x').isDefault) continue;
+      vp += (PriceBook.instance.price('$x') ?? 0).round();
+    }
+  }
+  if (vp == 0 || (d.root['worth'] as num?)?.toInt() == vp) return;
+  d.root['worth'] = vp;
+  d.save();
+}
+
+/// Whether [a] is at least as new as [b], by when their daily offers end.
+bool newerStore(Map a, Map b) {
+  final x = DateTime.tryParse('${a['dailyEnds'] ?? ''}'), y = DateTime.tryParse('${b['dailyEnds'] ?? ''}');
+  return x != null && (y == null || !x.isBefore(y.subtract(const Duration(minutes: 5))));
+}
+
 class RiotLiveWriter {
   RiotLiveWriter(this.data, this.catalog, this.riot, this.content);
   final AppData data;
@@ -49,6 +80,7 @@ class RiotLiveWriter {
 
   /// Called whenever the Riot side changes; writes only when something did.
   void update() {
+    writeWorth(data, catalog);
     final a = riot.active;
     // Only while something public reads it (your profile link or this account's
     // own page): nothing is written otherwise.
@@ -56,29 +88,19 @@ class RiotLiveWriter {
     final live = Map<String, dynamic>.from(asMap(asMap(data.root['riotLive'])[a.puuid]));
     final next = <String, dynamic>{...live, 'riotId': a.riotId, 'region': a.region};
     final st = riot.storeFor == a.puuid ? riot.store : null;
-    if (st != null) next['store'] = storeMap(st, catalog);
+    // 42.0: a store this device still remembers never replaces a newer one.
+    final sm = st == null ? null : storeMap(st, catalog);
+    final current = sm != null && newerStore(sm, asMap(live['store']));
+    if (current) next['store'] = sm;
     final w = riot.walletFor(a.puuid) ?? riot.wallet;
-    if (w != null) next['wallet'] = {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite};
+    if (w != null && (!kIsWeb || current)) next['wallet'] = {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite};
     final cs = riot.contractsState;
-    if (cs != null) {
-      final passes = [
-        for (final c in cs.contracts)
-          if (content.contract(c.contractId) case final def? when def.relationType == 'Season' || def.relationType == 'Event')
-            {'name': def.name, 'level': c.level, 'levels': def.levels.length, 'xp': c.xpTowardNext, 'event': def.relationType == 'Event'},
-      ];
-      if (passes.isNotEmpty) next['passes'] = passes;
-      next['missions'] = [
-        for (final m in cs.missions)
-          {
-            'title': content.missions[m.id.toLowerCase()]?.title ?? 'Mission',
-            'type': content.missions[m.id.toLowerCase()]?.type ?? '',
-            'progress': m.progress,
-            'target': content.missions[m.id.toLowerCase()]?.target ?? 0,
-            'xp': content.missions[m.id.toLowerCase()]?.xp ?? 0,
-            'done': m.complete,
-          },
-      ];
+    if (cs != null && riot.profileFor == a.puuid && content.contracts.isNotEmpty) {
+      next.addAll(progressMap(content, cs, riot.dailyTicket, riot.act));
+      next['progressAt'] = _hour();
     }
+    // 42.0: the accessories the account owns.
+    if (riot.extrasFor == a.puuid && riot.ownedExtras.isNotEmpty) next['extras'] = {...packExtras(riot.ownedExtras), 'at': _hour().substring(0, 10)};
     // Store calendar: the last 45 store days this device saw.
     final days = ShopHistory.instance.days(a.puuid).take(45).toList();
     if (days.isNotEmpty) {

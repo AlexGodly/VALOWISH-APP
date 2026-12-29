@@ -234,6 +234,28 @@ class CloudSync extends ChangeNotifier {
 
   Future<void> syncNow() => _queue();
 
+  /// 42.0: called after this device saved something new to the cloud.
+  void Function()? onSaved;
+
+  /// Another device saved: takes it, after a look at the time of the last save
+  /// (a few bytes), so nothing is downloaded twice.
+  Future<void> pull() async {
+    final u = user;
+    if (u == null || conflictRemote != null) return;
+    if (status == 'synced') {
+      try {
+        final r = await _c.from('valowish_data').select('updated_at').eq('user_id', u.id).maybeSingle();
+        if (r != null && r['updated_at'] == _stamp) return;
+      } catch (_) {
+        return;
+      }
+    }
+    await _queue();
+  }
+
+  /// The save this device has.
+  String _stamp = '';
+
   Future<void> _queue() {
     final op = _serial.then((_) async {
       if (user == null || conflictRemote != null) return;
@@ -267,6 +289,7 @@ class CloudSync extends ChangeNotifier {
   }
 
   void _saveBaseline(String uid, Map<String, dynamic> d, String stamp) {
+    _stamp = stamp;
     lastSync = DateTime.now().toUtc().toIso8601String();
     BigStore.instance.setString('$_metaPrefix$uid', jsonEncode({'data': payloadOf(d), 'updated_at': stamp, 'confirmed_at': lastSync}));
   }
@@ -338,6 +361,7 @@ class CloudSync extends ChangeNotifier {
       final written = await _writeRow(u.id, null, local);
       if (written == null) return _roundTrip(depth + 1);
       _saveBaseline(u.id, local, written);
+      onSaved?.call();
       _done('Cloud backup saved');
       return;
     }
@@ -378,6 +402,7 @@ class CloudSync extends ChangeNotifier {
     final written = await _writeRow(u.id, stamp, desired);
     if (written == null) return _roundTrip(depth + 1);
     _saveBaseline(u.id, desired, written);
+    onSaved?.call();
     _done(sameData(payloadOf(data.root), desired) ? 'All changes saved' : 'More changes are waiting to save');
   }
 

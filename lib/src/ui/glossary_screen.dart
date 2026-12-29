@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/glossary.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 Future<void> openGlossary(BuildContext context, {String? term}) => Navigator.of(context)
     .push(MaterialPageRoute(builder: (_) => term == null ? const GlossaryScreen() : GlossaryTermPage(term: glossaryTerm(term) ?? kGlossary.first)));
@@ -78,11 +79,11 @@ class _GlossaryScreenState extends State<GlossaryScreen> {
       SizedBox(
         height: 38,
         child: ListView(scrollDirection: Axis.horizontal, children: [
-          Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: const Text('All'), selected: cat.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => cat = ''))),
+          Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: const Text('All'), selected: cat.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => cat = ''))),
           for (final c in kGlossaryCategories)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
+              child: PremiumChip(
                 avatar: Icon(_icons[c], size: 16),
                 label: Text('$c · ${kGlossary.where((t) => t.category == c).length}'),
                 selected: cat == c,

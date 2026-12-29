@@ -55,9 +55,30 @@ const kMpBots = ['Pixel', 'Orbit', 'Rusty', 'Nimbus', 'Cobalt', 'Tango', 'Marble
 const kMpBotLevels = ['Easy', 'Normal', 'Hard'];
 bool isBot(String name) => name.startsWith('bot:');
 
+/// 42.0: with bots a match can cost up to this much.
+const kMpBotFee = 5000;
+
+/// What the bots put in the pot, all of them together: a part of your entry that
+/// grows with how good they are, or in a free match a small prize.
+int mpBotPot(int fee, int level) => fee > 0 ? (fee * const [0.4, 1.0, 2.5][level.clamp(0, 2)]).round() : const [100, 250, 600][level.clamp(0, 2)];
+
+/// "Any entry": the most you'd pay.
+const kMpAnyFees = [1000, 5000, 25000];
+
+/// The XP of a match: for playing it, for how well you did (against your best,
+/// and against the others), and for winning. A match with real people gives more.
+int mpXp({required int score, required int base, required int place, required int of, required bool won, required bool gamble, required bool people}) {
+  // Chips you never played with aren't a performance.
+  if (score <= 0 || (gamble && score == kMpChips)) return 500;
+  final did = (gamble ? (score - kMpChips) / kMpChips : score / math.max(1, base)).clamp(0.0, 1.6);
+  final beat = of < 2 ? 0.0 : (of - 1 - place) / (of - 1);
+  final x = 1000 + 4000 * did + 2000 * beat + (won ? 4000 : 0);
+  return (x * (people ? 1.25 : 1) / 50).round() * 50;
+}
+
 /// Someone looking for a match, as everyone looking sees it.
 class MpTicket {
-  const MpTicket({required this.user, required this.code, required this.game, required this.any, required this.fee, required this.size, required this.n, required this.at, this.format = 'ffa'});
+  const MpTicket({required this.user, required this.code, required this.game, required this.any, required this.fee, required this.size, required this.n, required this.at, this.format = 'ffa', this.upTo = 0});
   factory MpTicket.from(Map j) => MpTicket(
         user: '${j['u'] ?? ''}',
         code: '${j['c'] ?? ''}',
@@ -68,36 +89,50 @@ class MpTicket {
         n: (j['n'] as num?)?.toInt() ?? 1,
         at: (j['t'] as num?)?.toInt() ?? 0,
         format: '${j['f'] ?? 'ffa'}',
+        upTo: (j['uf'] as num?)?.toInt() ?? 0,
       );
   final String user, code, game, format;
   final bool any;
   final int fee, size, n, at;
-  Map<String, dynamic> toJson() => {'u': user, 'c': code, 'g': game, 'any': any, 'fee': fee, 'size': size, 'n': n, 't': at, 'f': format};
+
+  /// Any entry is fine up to this much (0: only [fee]).
+  final int upTo;
+  Map<String, dynamic> toJson() => {'u': user, 'c': code, 'g': game, 'any': any, 'fee': fee, 'size': size, 'n': n, 't': at, 'f': format, if (upTo > 0) 'uf': upTo};
 }
 
 /// What [code] does next, worked out the same way on every device from who is
-/// looking: join someone's party, change to the game they want, or wait.
-({String join, String game}) mpMatch(List<MpTicket> all, String code) {
+/// looking: join someone's party, change to the game or the entry they want, or
+/// wait. [fee] is -1 when the entry stays.
+({String join, String game, int fee}) mpMatch(List<MpTicket> all, String code) {
   final l = [...all]..sort((a, b) => a.at != b.at ? a.at.compareTo(b.at) : a.code.compareTo(b.code));
   final taken = <String>{};
   for (final a in l) {
     if (taken.contains(a.code)) continue;
     var room = a.n;
-    // A party open to any game plays the one its first match asked for.
+    // A party open to any game plays the one its first match asked for, and one
+    // open to any entry pays what the first with a set entry asked for.
     var game = a.any ? '' : a.game;
+    int? fee = a.upTo > 0 ? null : a.fee;
+    var most = a.upTo > 0 ? a.upTo : 1 << 30;
+    int pays() => fee ?? math.min(1000, most);
     for (final b in l) {
       if (b.code == a.code || taken.contains(b.code) || (b.at != a.at ? b.at < a.at : b.code.compareTo(a.code) < 0)) continue;
-      if (b.fee != a.fee || b.format != a.format || room + b.n > a.size) continue;
+      final f = b.upTo > 0 ? null : b.fee, top = b.upTo > 0 ? math.min(most, b.upTo) : most;
+      if (fee != null && f != null && f != fee) continue;
+      if ((fee ?? f ?? 0) > top) continue;
+      if (b.format != a.format || room + b.n > a.size) continue;
       if (!b.any && game.isNotEmpty && b.game != game) continue;
       if (!b.any && game.isEmpty) game = b.game;
+      fee ??= f;
+      most = top;
       room += b.n;
       taken.add(b.code);
-      if (b.code == code) return (join: b.any || a.game == b.game ? a.code : '', game: '');
+      if (b.code == code) return (join: (b.any || a.game == b.game) && a.fee == pays() ? a.code : '', game: '', fee: -1);
     }
-    if (a.code == code) return (join: '', game: a.any && game.isNotEmpty && game != a.game ? game : '');
+    if (a.code == code) return (join: '', game: a.any && game.isNotEmpty && game != a.game ? game : '', fee: a.upTo > 0 && pays() != a.fee ? pays() : -1);
     taken.add(a.code);
   }
-  return (join: '', game: '');
+  return (join: '', game: '', fee: -1);
 }
 
 /// Two even teams: 0, 1, 1, 0, 0, 1… or people against bots.
@@ -128,7 +163,7 @@ int mpBotScore(String name, {required int seed, required bool gamble, required i
 
 /// How a match ended.
 class MpResult {
-  const MpResult({required this.game, required this.name, required this.fee, required this.pot, required this.ranking, required this.scores, required this.done, required this.winners, required this.change, this.teams = const {}});
+  const MpResult({required this.game, required this.name, required this.fee, required this.pot, required this.ranking, required this.scores, required this.done, required this.winners, required this.change, this.teams = const {}, this.xp = 0});
 
   /// Which team everyone was on (empty: everyone for themselves).
   final Map<String, int> teams;
@@ -142,6 +177,9 @@ class MpResult {
 
   /// What it did to your WishCoins.
   final int change;
+
+  /// The XP you got for it.
+  final int xp;
   bool get gamble => game.startsWith('gamble:');
   int get share => winners.isEmpty ? fee : pot ~/ winners.length;
 }
@@ -175,6 +213,9 @@ class Mp extends ChangeNotifier {
 
   /// Looking for players: any game is fine, and bots come in when nobody does.
   bool anyGame = true, fillBots = true;
+
+  /// 42.0: any entry up to this much is fine (0: only the one picked).
+  int anyFee = 0;
   bool searching = false;
   int searchSince = 0, lookingNow = 0, _arrivedAt = 0, _hadPeople = 1;
   RealtimeChannel? _queue;
@@ -196,8 +237,11 @@ class Mp extends ChangeNotifier {
   bool get local => _offline;
   List<MpPlayer> get people => [for (final p in byJoin) if (!isBot(p.name)) p];
 
-  /// What a match costs: free with bots, because they don't pay in.
-  int get entry => playing ? _paid : bots.isEmpty ? fee : 0;
+  /// What a match costs you. With bots there is a limit.
+  int get entry => playing ? _paid : bots.isEmpty ? fee : math.min(fee, kMpBotFee);
+
+  /// What the winner of the next match would get.
+  int potOf(int people) => entry * people + (bots.isEmpty ? 0 : mpBotPot(entry, botLevel));
 
   /// 'lobby' or 'playing'.
   String state = 'lobby';
@@ -229,7 +273,10 @@ class Mp extends ChangeNotifier {
   bool get intro => playing && DateTime.now().millisecondsSinceEpoch < startAt;
   bool get tournament => playing && game.startsWith('gamble:') && !finished.contains(me);
   bool playingMini(String id) => playing && game == 'mini:$id' && !finished.contains(me);
-  int get pot => _paid * starters.length;
+  int get pot {
+    final people = starters.where((p) => !isBot(p)).length;
+    return _paid * people + (people < starters.length ? mpBotPot(_paid, botLevel) : 0);
+  }
   String get leader => players.values.where((p) => p.host).firstOrNull?.name ?? '';
   List<MpPlayer> get byJoin => players.values.toList()..sort((a, b) => a.joined != b.joined ? a.joined.compareTo(b.joined) : a.name.compareTo(b.name));
   bool get allReady => players.length >= 2 && readyAll;
@@ -504,7 +551,7 @@ class Mp extends ChangeNotifier {
 
   Future<void> _trackQueue() async {
     try {
-      await _queue?.track(MpTicket(user: me, code: code, game: game, any: anyGame, fee: fee, size: maxPlayers, n: people.length, at: searchSince, format: format).toJson());
+      await _queue?.track(MpTicket(user: me, code: code, game: game, any: anyGame, fee: fee, size: maxPlayers, n: people.length, at: searchSince, format: format, upTo: anyFee).toJson());
     } catch (_) {}
   }
 
@@ -531,6 +578,11 @@ class Mp extends ChangeNotifier {
       });
       return;
     }
+    if (next.fee >= 0 && next.fee != fee) {
+      fee = next.fee;
+      _trackQueue();
+      _sendCfg();
+    }
     if (next.game.isNotEmpty) {
       final g = (allGames?.call() ?? const <(String, String)>[]).where((x) => x.$1 == next.game).firstOrNull;
       if (g != null) {
@@ -554,7 +606,7 @@ class Mp extends ChangeNotifier {
     } else if (fillBots && n <= _hadPeople && now - searchSince > 40000) {
       stopSearch();
       setBots(maxPlayers - n);
-      news = 'Nobody else was looking, so bots joined. It\'s free.';
+      news = entry < fee ? 'Nobody else was looking, so bots joined. The entry is ${_n(entry)} WishCoins with them.' : 'Nobody else was looking, so bots joined.';
       hostStart();
     }
     notifyListeners();
@@ -631,7 +683,9 @@ class Mp extends ChangeNotifier {
     // You said ready for another game or another fee: you decide again.
     if (!first && (g != game || f != fee)) {
       news = g != game ? 'The leader picked ${j['name']}' : f == 0 ? 'The entry is free now' : 'The entry fee is ${_n(f)} WishCoins now';
-      if (ready) {
+      // Found through the search with "any": this is what you said yes to.
+      final fine = _fromQueue && (g == game || anyGame) && (f == fee || (anyFee > 0 && f <= anyFee));
+      if (ready && !fine) {
         ready = false;
         _track();
       }
@@ -713,6 +767,7 @@ class Mp extends ChangeNotifier {
   void Function(int fee)? pay;
   void Function(int won)? collect;
   void Function(int fee)? refund;
+  void Function(int xp, bool won)? learn;
 
   void onStart(Map j) {
     if (state == 'playing') return;
@@ -832,7 +887,18 @@ class Mp extends ChangeNotifier {
     // Nobody scored: everyone gets their entry back.
     final fee = _paid;
     final back = w.isEmpty ? fee : (w.contains(me) ? pot ~/ w.length : 0);
-    last = MpResult(game: game, name: gameName, fee: fee, pot: pot, ranking: ranking, scores: {...scores}, done: {...finished}, winners: w, change: back - fee, teams: {...teams});
+    final rank = ranking, mine = finished.contains(me) ? scores[me] ?? 0 : 0;
+    final xp = mpXp(
+      score: mine,
+      base: math.max(1, botBase?.call(game) ?? _botBase),
+      place: math.max(0, rank.indexOf(me)),
+      of: rank.length,
+      won: w.contains(me),
+      gamble: game.startsWith('gamble:'),
+      people: starters.where((p) => !isBot(p)).length > 1,
+    );
+    last = MpResult(game: game, name: gameName, fee: fee, pot: pot, ranking: rank, scores: {...scores}, done: {...finished}, winners: w, change: back - fee, teams: {...teams}, xp: xp);
+    learn?.call(xp, w.contains(me));
     played++;
     for (final p in w) {
       wins[p] = (wins[p] ?? 0) + 1;

@@ -25,6 +25,7 @@ import 'plan_canvas.dart';
 import 'store_image.dart' show sharePicture;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 Future<void> openPlan(BuildContext context, {Plan? plan, String map = '', String side = 'attack'}) {
   final now = DateTime.now().millisecondsSinceEpoch;
@@ -181,7 +182,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
           SizedBox(
             height: 42,
             child: ListView(scrollDirection: Axis.horizontal, children: [
-              ChoiceChip(avatar: const Icon(Icons.folder_open, size: 16), label: Text('All · $count'), selected: folder.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => folder = '')),
+              PremiumChip(avatar: const Icon(Icons.folder_open, size: 16), label: Text('All · $count'), selected: folder.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => folder = '')),
               for (final f in pb.folders)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
@@ -195,7 +196,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                       pb.setFolders(pb.folders..remove(f));
                       setState(() => folder = '');
                     },
-                    child: ChoiceChip(label: Text('$f · ${pb.plans.where((p) => p.folder == f).length}'), selected: folder == f, showCheckmark: false, onSelected: (_) => setState(() => folder = f)),
+                    child: PremiumChip(label: Text('$f · ${pb.plans.where((p) => p.folder == f).length}'), selected: folder == f, showCheckmark: false, onSelected: (_) => setState(() => folder = f)),
                   ),
                 ),
               Padding(
@@ -220,18 +221,17 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
             SizedBox(
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: const Text('Every map'), selected: fMap.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => fMap = ''))),
+                Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: const Text('Every map'), selected: fMap.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => fMap = ''))),
                 for (final m in usedMaps)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(label: Text('${mapName(m)} ${pb.plans.where((p) => p.map == m).length}'), selected: fMap == m, showCheckmark: false, onSelected: (_) => setState(() => fMap = fMap == m ? '' : m)),
+                    child: PremiumChip(label: Text('${mapName(m)} ${pb.plans.where((p) => p.map == m).length}'), selected: fMap == m, showCheckmark: false, onSelected: (_) => setState(() => fMap = fMap == m ? '' : m)),
                   ),
               ]),
             ),
           const SizedBox(height: 6),
           Row(children: [
-            SegmentedButton<String>(
-              showSelectedIcon: false,
+            PremiumSwitch<String>(
               segments: const [ButtonSegment(value: 'all', label: Text('Both')), ButtonSegment(value: 'attack', label: Text('Attack')), ButtonSegment(value: 'defense', label: Text('Defense'))],
               selected: {fSide},
               onSelectionChanged: (v) => setState(() => fSide = v.first),
@@ -290,8 +290,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
               child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [const Icon(Icons.sort, size: 18), const SizedBox(width: 6), Text('SORT', style: VText.m(10))])),
             ),
             const Spacer(),
-            SegmentedButton<bool>(
-              showSelectedIcon: false,
+            PremiumSwitch<bool>(
               segments: const [ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18)), ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18))],
               selected: {grid},
               onSelectionChanged: (v) => setState(() => grid = v.first),
@@ -692,8 +691,7 @@ class _PlanEditorState extends State<PlanEditor> {
           ),
         ),
         const SizedBox(width: 8),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
+        PremiumSwitch<String>(
           segments: const [
             ButtonSegment(value: 'attack', icon: Icon(Icons.colorize, size: 16), label: Text('Attack')),
             ButtonSegment(value: 'defense', icon: Icon(Icons.shield_outlined, size: 16), label: Text('Defense')),
@@ -723,7 +721,7 @@ class _PlanEditorState extends State<PlanEditor> {
                               step = step.clamp(0, plan.steps.length - 1);
                             });
                           },
-                    child: ChoiceChip(label: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w900)), selected: i == step, showCheckmark: false, onSelected: (_) => setState(() {
+                    child: PremiumChip(label: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w900)), selected: i == step, showCheckmark: false, onSelected: (_) => setState(() {
                           step = i;
                           selected = null;
                         })),
@@ -803,8 +801,7 @@ class _PlanEditorState extends State<PlanEditor> {
         const SizedBox(height: 10),
         if (tab != 'draw')
           Row(children: [
-            SegmentedButton<String>(
-              showSelectedIcon: false,
+            PremiumSwitch<String>(
               segments: const [
                 ButtonSegment(value: 'ally', icon: Icon(Icons.circle, size: 12, color: kAllyColor), label: Text('Ally')),
                 ButtonSegment(value: 'enemy', icon: Icon(Icons.circle, size: 12, color: kEnemyColor), label: Text('Enemy')),
@@ -969,8 +966,7 @@ class _PlanEditorState extends State<PlanEditor> {
 
   List<Widget> _draw() => [
         Row(children: [
-          SegmentedButton<String>(
-            showSelectedIcon: false,
+          PremiumSwitch<String>(
             segments: const [
               ButtonSegment(value: 'pen', icon: Icon(Icons.edit_outlined, size: 16), label: Text('Pen')),
               ButtonSegment(value: 'eraser', icon: Icon(Icons.cleaning_services_outlined, size: 16), label: Text('Eraser')),
@@ -1171,8 +1167,7 @@ class _PlanEditorState extends State<PlanEditor> {
                   const SizedBox(height: 14),
                   Text('PLAYBACK SPEED', style: VText.m(10)),
                   const SizedBox(height: 6),
-                  SegmentedButton<double>(
-                    showSelectedIcon: false,
+                  PremiumSwitch<double>(
                     segments: const [ButtonSegment(value: 0.5, label: Text('0.5x')), ButtonSegment(value: 1, label: Text('1x')), ButtonSegment(value: 2, label: Text('2x'))],
                     selected: {speed},
                     onSelectionChanged: (v) => setT(() => setState(() => speed = v.first)),
@@ -1180,8 +1175,7 @@ class _PlanEditorState extends State<PlanEditor> {
                   const SizedBox(height: 14),
                   Text('ICON SIZE', style: VText.m(10)),
                   const SizedBox(height: 6),
-                  SegmentedButton<double>(
-                    showSelectedIcon: false,
+                  PremiumSwitch<double>(
                     segments: const [ButtonSegment(value: 0.75, label: Text('Small')), ButtonSegment(value: 1, label: Text('Medium')), ButtonSegment(value: 1.35, label: Text('Large'))],
                     selected: {iconSize},
                     onSelectionChanged: (v) {
@@ -1192,8 +1186,7 @@ class _PlanEditorState extends State<PlanEditor> {
                   const SizedBox(height: 14),
                   Text('CLEAR', style: VText.m(10)),
                   const SizedBox(height: 6),
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
+                  PremiumSwitch<bool>(
                     segments: const [ButtonSegment(value: false, label: Text('This step')), ButtonSegment(value: true, label: Text('All steps'))],
                     selected: {allSteps},
                     onSelectionChanged: (v) => setT(() => allSteps = v.first),

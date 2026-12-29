@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'shell_tabs.dart';
 import 'theme.dart';
+import 'premium_tabs.dart';
 
 typedef PageTab = ({String id, String label, IconData icon, int count});
 
@@ -22,24 +23,9 @@ class TabbedPage extends StatelessWidget {
     }
     ShellTabs.publish(page, const []);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 48,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-          for (final t in tabs)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                avatar: Icon(t.icon, size: 16, color: tab == t.id ? VColors.white : VColors.muted),
-                showCheckmark: false,
-                label: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(t.label.toUpperCase()),
-                  if (t.count > 0) ...[const SizedBox(width: 7), CountMark(t.count, onRed: tab == t.id)],
-                ]),
-                selected: tab == t.id,
-                onSelected: (_) => onTab(t.id),
-              ),
-            ),
-        ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: PremiumTabs([for (final t in tabs) PTab(t.id, t.label, t.icon, count: t.count)], value: tab, onChanged: onTab),
       ),
       Expanded(child: child),
     ]);

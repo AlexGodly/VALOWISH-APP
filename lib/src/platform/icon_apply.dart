@@ -2,9 +2,12 @@
 // shortcuts, the phone's home screen and the browser tab.
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../data/store_prefs.dart';
 import '../ui/app_icon.dart';
 import '../ui/look.dart';
+import 'discord_rpc.dart' show DiscordRpc;
 import 'icon_apply_io.dart' if (dart.library.js_interop) 'icon_apply_web.dart' as os;
 
 class IconApply {
@@ -23,6 +26,7 @@ class IconApply {
   }
 
   static void _soon() {
+    if (!kIsWeb) unawaited(DiscordRpc.instance.iconChanged(AppIcons.nameFor('discord')).catchError((_) {}));
     if (os.places.every((k) => _done[k] == AppIcons.nameFor(k))) return;
     _wait?.cancel();
     // A moment later, so trying a few icons in a row only sets the last one.

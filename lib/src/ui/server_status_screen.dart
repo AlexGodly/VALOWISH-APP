@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/server_status.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 void openServerStatus(BuildContext context, {String? region}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => ServerStatusScreen(region: region), settings: const RouteSettings(name: 'Server status')));
@@ -99,7 +100,7 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
                     for (final r in kStatusRegions.entries)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
+                        child: PremiumChip(
                           avatar: ServerStatus.instance.hasIssue(r.key) ? const Icon(Icons.warning_amber_rounded, size: 16, color: VColors.gold) : null,
                           label: Text('${r.key.toUpperCase()}${r.key == mine ? ' · YOU' : ''}'),
                           selected: region == r.key,
@@ -114,8 +115,7 @@ class _ServerStatusScreenState extends State<ServerStatusScreen> {
                 const SizedBox(height: 12),
                 _Summary(region: region, st: st, loading: ServerStatus.instance.loading(region)),
                 const SizedBox(height: 12),
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
+                PremiumSwitch<bool>(
                   segments: [
                     ButtonSegment(value: false, label: Text('CURRENT · ${st?.current.length ?? 0}')),
                     ButtonSegment(value: true, label: Text('RECENTLY RESOLVED · ${st?.resolved.length ?? 0}')),

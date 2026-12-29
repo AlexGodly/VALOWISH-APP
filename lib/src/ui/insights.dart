@@ -15,6 +15,7 @@ import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
 import 'bundle_page.dart' show ownsBundle;
+import 'premium_tabs.dart';
 
 const kMilestones = [10, 25, 50, 75, 100];
 
@@ -314,7 +315,7 @@ class _CompletionSectionState extends State<CompletionSection> {
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final e in allEditions)
-                FilterChip(
+                PremiumChip(
                   label: Text(e == 'Unknown Edition' ? 'Unclassified' : e.replaceAll(RegExp(r'\s+Edition$', caseSensitive: false), '')),
                   selected: p.editions.contains(e),
                   avatar: editionNamed(e) == null ? null : webImage(editionNamed(e)!.icon, width: 16, height: 16, errorBuilder: (_, __, ___) => const SizedBox.shrink()),

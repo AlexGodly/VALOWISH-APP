@@ -6,17 +6,24 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/account_progress.dart' show unpackExtras;
 import '../data/bundle_book.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
 import '../data/pass_book.dart' show PassBook;
 import '../data/prices.dart';
+import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
 import 'bundle_page.dart' show bundleContents, openBundle;
 import 'badge_sheet.dart' show showBadges;
-import 'card_deck.dart' show DeckPill, DeckTitle;
+import 'card_deck.dart' show DeckTitle;
+import 'battlepass_screen.dart' show passReward, PassReward;
 import 'cosmetics.dart' show itemColor, kKindNames;
+import 'item_tools.dart';
+import 'loadout_tools.dart' show presetToLoadout;
+import 'my_gear_screen.dart' show GearBoard, gearToVirtual, loadoutToVirtual;
 import 'net_image.dart';
+import 'premium_tabs.dart';
 import 'player_profile.dart' show openPlayerProfile;
 import 'profile_page.dart' show openProfile;
 import 'profile_parts.dart';
@@ -75,9 +82,17 @@ const _blue = VColor(0xFF4FB8E8);
 const _teal = VColor(0xFF7FE0D0);
 
 class _SharedProfileViewState extends State<SharedProfileView> {
-  String acc = '', tab = 'overview', sub = '', q = '', sort = 'edition';
-  // 18.0: pick several editions and weapons at once.
-  final Set<String> editions = {}, weapons = {};
+  String acc = '', tab = 'overview', sub = '', q = '', sort = 'date', rated = '';
+
+  /// 42.0: what is searched, sorted and filtered, for every list of items.
+  final ItemQuery f = ItemQuery();
+
+  /// The priority list weapon by weapon, and the weapon that is open ('' all).
+  bool _byGun = false;
+  String _gun = '';
+
+  /// Which preset or loadout is open.
+  int _set = 0;
   String? calMonth, calDay;
   int _lines = 20;
   List<Widget> _numbers = const [];
@@ -119,7 +134,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    for (final k in const ['skins', 'playercards', 'sprays', 'buddies', 'flex', 'playertitles', 'bundles']) {
+    for (final k in const ['skins', 'playercards', 'sprays', 'buddies', 'flex', 'playertitles', 'bundles', 'agents']) {
       s.catalog.ensure(k);
     }
     return Live(builder: (context, s) {
@@ -127,16 +142,20 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       final accs = asMap(d['accounts']);
       final keys = _keys;
       final a = asMap(accs[acc]);
-      final owned = [for (final x in asList(a['owned'])) '$x'];
+      // 42.0: with the accessories the account owns.
+      final owned = {for (final x in asList(a['owned'])) '$x', ..._extras(s, a)}.toList();
       String kindOf(String id) => id.contains(':') ? id.split(':').first : 'skins';
+      final marks = asMap(a['checkpoints']);
       final tabs = <(String, String, IconData)>[
         ('overview', 'Home', Icons.home_outlined),
+        if (asList(a['passes']).isNotEmpty || asList(a['missions']).isNotEmpty || marks['m'] != null) ('progress', 'Battle pass', Icons.military_tech_outlined),
         if (a['store'] is Map && (asMap(a['store']).keys.any((k) => ['daily', 'night', 'accessories', 'bundles'].contains(k))) || a['calendar'] != null) ('store', 'Store', Icons.storefront_outlined),
         if (asList(asMap(a['gearSnapshot'])['guns']).isNotEmpty || asList(a['gearPresets']).isNotEmpty || asList(a['loadouts']).isNotEmpty) ('loadout', 'Loadout', Icons.view_quilt_outlined),
-        for (final k in _kinds)
-          if (k.$1 == 'bundles' ? _bundles(s, a, owned).isNotEmpty : owned.any((id) => k.$3.contains(kindOf(id)))) (k.$1, k.$2, k.$4),
-        if (owned.any((id) => !id.contains(':'))) ('lines', 'Skin lines', Icons.collections_bookmark_outlined),
-        if (['wishlist', 'priority', 'plans', 'favorites', 'tierLists', 'customLists'].any((k) => a[k] != null) || asMap(d['ratings']).isNotEmpty) ('lists', 'Lists', Icons.format_list_numbered),
+        if (owned.isNotEmpty || _bundles(s, a, owned).isNotEmpty) ('collection', 'Collection', Icons.collections_bookmark_outlined),
+        if (asList(a['mastery']).isNotEmpty) ('mastery', 'Agents', Icons.groups_2_outlined),
+        if (asList(a['priority']).isNotEmpty) ('priority', 'Priority', Icons.format_list_numbered),
+        if (asMap(d['ratings']).isNotEmpty) ('ratings', 'Ratings', Icons.star_outline),
+        if (['wishlist', 'plans', 'favorites', 'tierLists', 'customLists'].any((k) => asList(a[k]).isNotEmpty)) ('lists', 'Lists', Icons.playlist_add_check),
         if (a['purchases'] != null) ('purchases', 'Purchases', Icons.receipt_long_outlined),
       ];
       if (!tabs.any((t) => t.$1 == tab)) tab = 'overview';
@@ -171,8 +190,27 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     sub = '';
     q = '';
     _lines = 20;
-    editions.clear();
-    weapons.clear();
+    sort = 'date';
+    rated = '';
+    _set = 0;
+    f.reset(v == 'priority' ? 'list' : v == 'ratings' ? 'stars' : 'edition');
+  }
+
+  String? _exOf;
+  int _exN = -1;
+  Set<String> _ex = const {};
+
+  /// Its accessories, found again only when the account or the catalog changes.
+  Set<String> _extras(AppScope s, Map a) {
+    final x = asMap(a['extras']);
+    if (x.isEmpty) return const {};
+    final n = [for (final k in const ['sprays', 'playercards', 'buddies', 'flex', 'playertitles', 'agents']) s.catalog.kind(k).length].fold(0, (t, v) => t + v);
+    if (_exOf != '$x' || _exN != n) {
+      _exOf = '$x';
+      _exN = n;
+      _ex = unpackExtras(s.catalog, x);
+    }
+    return _ex;
   }
 
   void _pick(String k) => setState(() {
@@ -207,7 +245,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         if (w['vp'] != null) tile('VP', fmt(w['vp'] ?? 0), null, VColors.red, image: kVpIcon),
         if (w['rad'] != null) tile('Radianite', fmt(w['rad'] ?? 0), null, _teal, image: kRadIcon),
         if (w['kc'] != null) tile('Credits', fmt(w['kc'] ?? 0), null, VColors.gold, image: kKcIcon),
-        if (skins > 0) tile('Skins', fmt(skins), Icons.gps_fixed, VColors.red, onTap: () => setState(() => _tab('skins'))),
+        if (skins > 0) tile('Skins', fmt(skins), Icons.gps_fixed, VColors.red, onTap: () => setState(() => _tab('collection'))),
         if (a['value'] == true && skins > 0) tile('Collection', '${fmt(vp)} VP', Icons.diamond_outlined, _blue),
         if (asList(a['favorites']).isNotEmpty) tile('Favorites', fmt(asList(a['favorites']).length), Icons.star_border, VColors.gold, onTap: () => setState(() {
               _tab('lists');
@@ -279,16 +317,26 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     ];
   }
 
-  Widget _subTabs(List<(String, String, IconData)> subs) {
+  Widget _subTabs(List<(String, String, IconData)> subs, {Map<String, int> counts = const {}, Color color = VColors.red}) {
     if (subs.isEmpty) return const SizedBox();
     if (!subs.any((x) => x.$1 == sub)) sub = subs.first.$1;
     if (subs.length < 2) return const SizedBox();
     return Padding(
       key: _subsKey,
       padding: const EdgeInsets.only(bottom: 16),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [for (final t in subs) Padding(padding: const EdgeInsets.only(right: 8), child: DeckPill(icon: t.$3, label: t.$2, on: sub == t.$1, onTap: () => setState(() => sub = t.$1)))]),
+      child: PremiumTabs(
+        [for (final t in subs) PTab(t.$1, t.$2, t.$3, count: counts[t.$1] ?? 0)],
+        value: sub,
+        sub: true,
+        counts: true,
+        color: color,
+        onChanged: (v) => setState(() {
+          sub = v;
+          q = '';
+          _lines = 20;
+          _set = 0;
+          f.reset();
+        }),
       ),
     );
   }
@@ -307,67 +355,24 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     }, tall: tall, big: big);
   }
 
-  /// Search, sort, and edition and weapon filters (pick several) for item tabs.
-  Widget _tools(AppScope s, List<String> ids, {bool editions = true}) {
-    final eds = <String>{for (final x in ids) s.catalog.item(x).edition}..remove('');
-    final guns = <String>{for (final x in ids) s.catalog.item(x).weapon}..remove('');
-    final gunList = guns.toList()..sort();
-    void flip(Set<String> set, String v) => setState(() => set.contains(v) ? set.remove(v) : set.add(v));
-    const sorts = [('edition', 'Edition'), ('price', 'Most expensive'), ('cheap', 'Cheapest'), ('name', 'A to Z'), ('weapon', 'Weapon')];
-    Widget menu<T>(IconData icon, String label, bool on, List<PopupMenuEntry<T>> items, void Function(T v) pick) => PopupMenuButton<T>(
-          onSelected: pick,
-          itemBuilder: (_) => items,
-          tooltip: label,
-          child: IgnorePointer(child: DeckPill(icon: icon, label: label, on: on, onTap: () {})),
-        );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search by name, weapon or edition')),
-        const SizedBox(height: 9),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            menu<String>(Icons.sort, sorts.firstWhere((x) => x.$1 == sort, orElse: () => sorts.first).$2, sort != 'edition', [for (final o in sorts) if (o.$1 != 'weapon' || editions) CheckedPopupMenuItem(value: o.$1, checked: sort == o.$1, child: Text(o.$2))], (v) => setState(() => sort = v)),
-            if (editions && gunList.length > 1) ...[
-              const SizedBox(width: 8),
-              menu<String>(Icons.gps_fixed, weapons.isEmpty ? 'All weapons' : weapons.length == 1 ? weapons.first : '${weapons.length} weapons', weapons.isNotEmpty, [
-                const PopupMenuItem(value: '', child: Text('All weapons')),
-                for (final g in gunList) CheckedPopupMenuItem(value: g, checked: weapons.contains(g), child: Text(g)),
-              ], (v) => v.isEmpty ? setState(weapons.clear) : flip(weapons, v)),
-            ],
-            if (editions && eds.length > 1)
-              for (final e in const ['Ultra', 'Exclusive', 'Premium', 'Deluxe', 'Select'])
-                if (eds.contains(e)) Padding(padding: const EdgeInsets.only(left: 8), child: DeckPill(icon: Icons.diamond_outlined, label: e, on: this.editions.contains(e), onTap: () => flip(this.editions, e))),
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  List<String> _apply(AppScope s, List<String> ids) {
-    const rank = {'Ultra': 0, 'Exclusive': 1, 'Premium': 2, 'Deluxe': 3, 'Select': 4};
-    final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    var l = ids.where((x) {
-      final it = s.catalog.item(x);
-      final hay = '${it.name} ${it.weapon} ${it.edition}'.toLowerCase();
-      return words.every(hay.contains) && (editions.isEmpty || editions.contains(it.edition)) && (weapons.isEmpty || weapons.contains(it.weapon));
-    }).toList();
-    int byName(String a, String b) => s.catalog.item(a).name.compareTo(s.catalog.item(b).name);
-    double pr(String x) => PriceBook.instance.price(x)?.toDouble() ?? 0;
-    switch (sort) {
-      case 'price':
-        l.sort((a, b) => pr(b).compareTo(pr(a)) != 0 ? pr(b).compareTo(pr(a)) : byName(a, b));
-      case 'cheap':
-        l.sort((a, b) => pr(a).compareTo(pr(b)) != 0 ? pr(a).compareTo(pr(b)) : byName(a, b));
-      case 'name':
-        l.sort(byName);
-      case 'weapon':
-        l.sort((a, b) => s.catalog.item(a).weapon.compareTo(s.catalog.item(b).weapon) != 0 ? s.catalog.item(a).weapon.compareTo(s.catalog.item(b).weapon) : byName(a, b));
-      default:
-        l.sort((a, b) => (rank[s.catalog.item(a).edition] ?? 9) - (rank[s.catalog.item(b).edition] ?? 9) != 0 ? (rank[s.catalog.item(a).edition] ?? 9) - (rank[s.catalog.item(b).edition] ?? 9) : byName(a, b));
-    }
-    return l;
+  /// Search, sorter and filters for a list, then what fits.
+  List<Widget> _browse(AppScope s, String title, IconData icon, Color color, List<String> ids,
+      {String note = '', String hint = 'Search by name, weapon or edition', List<String> sorts = const ['edition', 'price', 'cheap', 'weapon', 'name', 'za'], num Function(String)? rate, String Function(String)? line, Widget Function(String)? mark, bool tall = false, bool numbered = false, bool tools = true}) {
+    final own = widget.data['username'] != null && widget.data['username'] == s.cloud.username;
+    final l = tools ? f.apply(s, ids, rate: rate) : ids;
+    // A place in the list stays with its item, however it's sorted.
+    final place = numbered ? {for (final (i, x) in ids.indexed) x: i + 1} : const <String, int>{};
+    return [
+      if (tools && ids.length > 3) ItemTools(ids: ids, query: f, shown: l.length, onChanged: () => setState(() {}), sorts: sorts, rate: rate, compare: !own, hint: hint, color: color),
+      _block(title, '${l.length == ids.length ? '${fmt(ids.length)} item${ids.length == 1 ? '' : 's'}' : '${fmt(l.length)} of ${fmt(ids.length)}'}${note.isEmpty ? '' : ', $note'}',
+          l.isEmpty
+              ? ProfileEmpty(Icons.search_off, ids.isEmpty ? 'Nothing here' : 'Nothing fits', ids.isEmpty ? 'There is nothing in this list yet.' : 'Try other words, or clear the filters.')
+              : ItemGrid(key: ValueKey(f.key), l.length, (i) {
+                  final t = line?.call(l[i]) ?? '';
+                  return ItemCard(l[i], line: t.isEmpty ? null : t, number: place[l[i]], tall: tall, mark: mark?.call(l[i]));
+                }, tall: tall),
+          icon: icon, color: color),
+    ];
   }
 
   String _price(String id) {
@@ -419,65 +424,153 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           if (asList(a['gearPresets']).isNotEmpty) ('presets', 'Presets', Icons.bookmarks_outlined),
           if (asList(a['loadouts']).isNotEmpty) ('saved', 'Saved loadouts', Icons.view_quilt_outlined),
         ]));
-        if (sub == 'now') out.add(_guns(s, asList(gs['guns']).map(asMap).toList()));
-        if (sub == 'presets') {
-          for (final p in asList(a['gearPresets']).map(asMap)) {
-            final l = [for (final e in asMap(p['guns']).entries) {'weapon': asMap(e.value)['weapon'] ?? e.key, ...asMap(e.value)}];
-            out.add(_block(p['name'] == null ? 'Preset' : '${p['name']}', '${l.length} weapons', _guns(s, l, grouped: false), icon: Icons.bookmarks_outlined, color: _blue));
-          }
+        final gear = asMap(a['gear']), who = '${a['riotId'] ?? ''}'.split('#').first, lv = (gear['level'] as num?)?.toInt() ?? 0;
+        final game = StorePrefs.instance.get<String>('profile.gear') == 'game';
+        // Each one in the shape Riot gives: name, gear, its cards.
+        final sets = <(String, Map Function(), List<Map> Function())>[
+          if (sub == 'now') ('Equipped now', () => gearToVirtual(s, {...gear, ...gs}), () => asList(gs['guns']).map(asMap).toList()),
+          if (sub == 'presets')
+            for (final p in asList(a['gearPresets']).map(asMap))
+              ('${p['name'] ?? 'Preset'}', () => loadoutToVirtual(s, presetToLoadout(s, p)), () => [for (final e in asMap(p['guns']).entries) {'weapon': asMap(e.value)['weapon'] ?? e.key, ...asMap(e.value)}]),
+          if (sub == 'saved')
+            for (final l in asList(a['loadouts']).map(asMap))
+              ('${l['name'] ?? 'Loadout'}', () => loadoutToVirtual(s, {...l, 'items': l['items'] ?? l['slots']}), () {
+                final lo = loadoutToVirtual(s, {...l, 'items': l['items'] ?? l['slots']});
+                return [for (final g in asList(lo['Guns']).map(asMap)) if (!s.catalog.item('${g['SkinID']}').isDefault) {'weapon': g['ID'], 'skin': g['SkinID'], 'chroma': g['ChromaID'], 'buddy': g['CharmID'] ?? ''}];
+              }),
+        ];
+        if (_set >= sets.length) _set = 0;
+        out.add(Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Wrap(spacing: 12, runSpacing: 10, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(sets.isEmpty ? 'Loadout' : sets[_set].$1, style: VText.d(25, weight: FontWeight.w900)),
+            PremiumSwitch<String>(
+              segments: const [
+                ButtonSegment(value: 'game', icon: Icon(Icons.sports_esports_outlined), label: Text('In-game view')),
+                ButtonSegment(value: 'cards', icon: Icon(Icons.grid_view), label: Text('Cards')),
+              ],
+              selected: {game ? 'game' : 'cards'},
+              onSelectionChanged: (v) => setState(() => StorePrefs.instance.put('profile.gear', v.first)),
+            ),
+          ]),
+        ));
+        if (sets.length > 1) {
+          out.add(Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final (i, x) in sets.indexed)
+                  Padding(padding: const EdgeInsets.only(right: 7), child: PremiumChip(avatar: const Icon(Icons.bookmark_outline), label: Text(x.$1), selected: i == _set, onSelected: (_) => setState(() => _set = i))),
+              ]),
+            ),
+          ));
         }
-        if (sub == 'saved') {
-          for (final l in asList(a['loadouts']).map(asMap)) {
-            final ids = [for (final v in asMap(l['slots'] ?? l['items']).values) ...(v is List ? v : [v])].whereType<String>().toList();
-            out.add(_block('${l['name'] ?? 'Loadout'}', '${ids.length} items', _grid(s, ids), icon: Icons.view_quilt_outlined, color: _blue));
-          }
+        if (sets.isNotEmpty) {
+          out.add(game && s.catalog.weaponList.length > 5
+              ? GearBoard(key: ValueKey('$acc $sub $_set'), lo: sets[_set].$2(), name: who, level: lv)
+              : _guns(s, sets[_set].$3(), grouped: sub == 'now'));
         }
-      case 'lines':
-        final have = {for (final x in owned) if (!x.contains(':')) x};
-        final all = [for (final l in SkinLines.instance.lines(s.catalog)) (l, l.items.where((x) => have.contains(x.id)).length)];
-        final started = [for (final x in all) if (x.$2 > 0) x]..sort((x, y) => (y.$2 / y.$1.items.length).compareTo(x.$2 / x.$1.items.length));
-        final done = started.where((x) => x.$2 == x.$1.items.length).length;
+      case 'progress':
+        out.addAll(_progress(s, a));
+      case 'priority':
+        final l = [for (final x in asList(a['priority'])) '$x'].where((x) => x.isNotEmpty).toList();
+        final total = l.fold<num>(0, (t, x) => t + (PriceBook.instance.price(x) ?? 0)), vp = asMap(a['wallet'])['vp'] as num?;
+        final first = l.isEmpty ? 0 : PriceBook.instance.price(l.first) ?? 0;
         out.addAll([
+          if (l.isNotEmpty)
+            TopPick(
+              id: l.first,
+              title: 'First on the list',
+              line: first > 0 ? '${fmt(first)} VP' : 'No price yet',
+              onTap: () => openSkin(context, l.first),
+              below: vp == null || first <= 0
+                  ? null
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      ProgressLine(vp / first, height: 9, color: vp >= first ? VColors.green : VColors.red),
+                      const SizedBox(height: 6),
+                      Text(vp >= first ? 'Enough VP for it already' : '${fmt(first - vp)} VP to go', style: VText.b(13, weight: FontWeight.w700, color: vp >= first ? VColors.green : VColors.muted)),
+                    ]),
+            ),
           TileGrid([
-            ProfileTile('Started', ProfileTile.number('${started.length} of ${all.length}'), icon: Icons.collections_bookmark_outlined, color: VColors.red),
-            ProfileTile('Complete', ProfileTile.number('$done'), icon: Icons.verified_outlined, color: VColors.green),
-          ], phone: 2, tablet: 2, wide: 2),
-          const SizedBox(height: 12),
-          search('Search skin lines'),
-          const SizedBox(height: 12),
+            ProfileTile('On the list', ProfileTile.number(fmt(l.length)), icon: Icons.format_list_numbered, color: VColors.red),
+            ProfileTile('All of it', ProfileTile.number('${fmt(total)} VP'), image: kVpIcon, color: VColors.gold),
+            if (vp != null) ProfileTile('VP now', ProfileTile.number(fmt(vp)), image: kVpIcon, color: VColors.green),
+          ], phone: vp == null ? 2 : 3, tablet: 3, wide: 3),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: PremiumSwitch<bool>(
+                segments: const [
+                  ButtonSegment(value: false, icon: Icon(Icons.format_list_numbered), label: Text('Whole list')),
+                  ButtonSegment(value: true, icon: Icon(Icons.gps_fixed), label: Text('By weapon')),
+                ],
+                selected: {_byGun},
+                onSelectionChanged: (v) => setState(() {
+                  _byGun = v.first;
+                  _gun = '';
+                }),
+              ),
+            ),
+          ),
+          if (_byGun) ..._guns2(s, l) else ..._browse(s, 'Priority list', Icons.format_list_numbered, VColors.red, l, numbered: true, line: _price, sorts: const ['list', 'price', 'cheap', 'edition', 'weapon', 'name']),
         ]);
-        final hits = [for (final x in started) if (q.isEmpty || x.$1.name.toLowerCase().contains(q.toLowerCase())) x];
-        if (hits.isEmpty) out.add(ProfileEmpty(Icons.collections_bookmark_outlined, all.isEmpty ? 'Loading skin lines' : 'No skin lines', q.isEmpty ? 'A skin line shows here once this account owns a skin of it.' : 'Nothing matches "$q".'));
-        for (final x in hits.take(_lines)) {
-          out.add(SkinLineCard(line: x.$1, owned: x.$2, have: have));
+      case 'mastery':
+        out.addAll(_mastery(s, asList(a['mastery'])));
+      case 'ratings':
+        out.addAll(_ratings(s, asMap(widget.data['ratings'])));
+      case 'collection':
+        final bundles = _bundles(s, a, owned);
+        final by = <String, List<String>>{};
+        for (final id in owned) {
+          final k = _kinds.where((k) => k.$3.contains(kindOf(id))).firstOrNull;
+          if (k != null && k.$1 != 'bundles' && !s.catalog.item(id).isDefault) by.putIfAbsent(k.$1, () => []).add(id);
         }
-        if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${hits.length - _lines}')));
-      case 'lists':
-        final ratings = asMap(widget.data['ratings']);
         out.add(_subTabs([
-          if (a['priority'] != null) ('priority', 'Priority', Icons.format_list_numbered),
-          if (a['wishlist'] != null) ('wishlist', 'Wishlist', Icons.favorite_border),
-          if (a['plans'] != null) ('plans', 'Plans', Icons.savings_outlined),
-          if (a['favorites'] != null) ('favorites', 'Favorites', Icons.star_border),
-          if (a['tierLists'] != null) ('tiers', 'Tier lists', Icons.leaderboard_outlined),
-          if (a['customLists'] != null) ('lists', 'My lists', Icons.playlist_add_check),
-          if (ratings.isNotEmpty) ('ratings', 'Ratings', Icons.star_rate_outlined),
+          for (final k in _kinds)
+            if (k.$1 == 'bundles' ? bundles.isNotEmpty : by.containsKey(k.$1)) (k.$1, k.$2, k.$4),
+          if (by.containsKey('skins')) ('lines', 'Skin lines', Icons.collections_bookmark_outlined),
+        ], counts: {for (final e in by.entries) e.key: e.value.length, 'bundles': bundles.length}));
+        if (sub == 'lines') {
+          out.addAll(_skinLines(s, owned));
+        } else if (sub == 'bundles') {
+          out.addAll(_bundleList(s, bundles));
+        } else if (_kinds.where((k) => k.$1 == sub).firstOrNull case final k?) {
+          // Yours, before the app on a phone or computer has read them once.
+          if (sub == 'skins' && asMap(a['extras']).isEmpty && acc.length == 36 && widget.data['username'] == s.cloud.username) {
+            out.add(const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Muted('Your buddies, sprays, player cards, titles and flex show here after VALOWISH 42 was opened once on your phone or computer.', size: 13),
+            ));
+          }
+          final skins = k.$1 == 'skins';
+          out.addAll(_browse(s, k.$2, k.$4, switch (k.$1) { 'cards' => _blue, 'sprays' => VColors.green, 'titles' => VColors.gold, 'buddies' => VColors.amber, 'flex' => VColors.violet, _ => VColors.red }, by[k.$1] ?? const [],
+              note: skins ? vpLine((by[k.$1] ?? const []).fold<num>(0, (t, x) => t + (PriceBook.instance.price(x) ?? 0))) : '',
+              hint: skins ? 'Search by name, weapon or edition' : 'Search ${k.$2.toLowerCase()}',
+              sorts: skins ? const ['edition', 'price', 'cheap', 'weapon', 'name', 'za'] : const ['name', 'za'],
+              tall: k.$1 == 'cards',
+              line: skins ? _price : null));
+        }
+      case 'lists':
+        out.add(_subTabs([
+          if (asList(a['wishlist']).isNotEmpty) ('wishlist', 'Wishlist', Icons.favorite_border),
+          if (asList(a['plans']).isNotEmpty) ('plans', 'Plans', Icons.savings_outlined),
+          if (asList(a['favorites']).isNotEmpty) ('favorites', 'Favorites', Icons.star_border),
+          if (asList(a['tierLists']).isNotEmpty) ('tiers', 'Tier lists', Icons.leaderboard_outlined),
+          if (asList(a['customLists']).isNotEmpty) ('lists', 'My lists', Icons.playlist_add_check),
         ]));
         num worth(List<String> l) => l.fold<num>(0, (t, x) => t + (PriceBook.instance.price(x) ?? 0));
         List<String> ids(Object? v) => [for (final x in asList(v)) '$x'];
         String many(int n, String what) => '$n $what${n == 1 ? '' : 's'}';
         switch (sub) {
-          case 'priority':
-            final l = ids(a['priority']);
-            out.add(_block('Priority list', '${many(l.length, 'item')}, ${vpLine(worth(l))}', _grid(s, l, numbered: true, sub: _price), icon: Icons.format_list_numbered));
           case 'wishlist':
             final l = ids(a['wishlist']);
-            out.add(_tools(s, l));
-            out.add(_block('Wishlist', '${many(l.length, 'item')}, ${vpLine(worth(l))}', _grid(s, _apply(s, l), sub: _price), icon: Icons.favorite_border, color: const VColor(0xFFFF6FB5)));
+            out.addAll(_browse(s, 'Wishlist', Icons.favorite_border, const VColor(0xFFFF6FB5), l, note: vpLine(worth(l)), line: _price));
           case 'favorites':
             final l = ids(a['favorites']);
-            out.add(_tools(s, l));
-            out.add(_block('Favorites', many(l.length, 'item'), _grid(s, _apply(s, l)), icon: Icons.star_border, color: VColors.gold));
+            out.addAll(_browse(s, 'Favorites', Icons.star_border, VColors.gold, l));
           case 'plans':
             for (final p in asList(a['plans']).map(asMap)) {
               final l = ids(p['items'] ?? p['ids']);
@@ -516,9 +609,6 @@ class _SharedProfileViewState extends State<SharedProfileView> {
               final x = ids(l['items'] ?? l['ids']);
               out.add(_block('${l['name'] ?? 'List'}', many(x.length, 'item'), _grid(s, x), icon: Icons.playlist_add_check, color: _teal));
             }
-          case 'ratings':
-            final r = ratings.entries.toList()..sort((x, y) => ((y.value as num?) ?? 0).compareTo((x.value as num?) ?? 0));
-            out.add(_block('Ratings', many(r.length, 'rating'), _grid(s, [for (final e in r) e.key], sub: (id) => '${'★' * ((ratings[id] as num?) ?? 0).round()} ${ratings[id]}'), icon: Icons.star_rate_outlined, color: VColors.gold));
         }
       case 'purchases':
         var ps = asList(a['purchases']).map(asMap).toList();
@@ -542,7 +632,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             scrollDirection: Axis.horizontal,
             child: Row(children: [
               for (final o in const [('date', 'Newest', Icons.schedule), ('price', 'Most expensive', Icons.trending_up), ('name', 'A to Z', Icons.sort_by_alpha)])
-                Padding(padding: const EdgeInsets.only(right: 8), child: DeckPill(icon: o.$3, label: o.$2, on: (sort == 'price' || sort == 'name' ? sort : 'date') == o.$1, onTap: () => setState(() => sort = o.$1))),
+                Padding(padding: const EdgeInsets.only(right: 8), child: PremiumChip(avatar: Icon(o.$3), label: Text(o.$2), selected: sort == o.$1, onSelected: (_) => setState(() => sort = o.$1))),
             ]),
           ),
           const SizedBox(height: 12),
@@ -563,7 +653,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             for (final p in ps.take(_lines * 2))
               _purchase(s, p),
           ]));
-          if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${ps.length - _lines * 2}'))));
+          if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${ps.length - _lines * 2} LEFT)'))));
         }
       case 'overview':
         out.addAll(_numbers);
@@ -574,7 +664,6 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           if (played) mt,
           if (asList(stats['rrHistory']).isNotEmpty || asList(stats['acts']).isNotEmpty) ('ranked', 'Ranked', Icons.military_tech_outlined),
           if (asList(combat['agents']).isNotEmpty || asList(combat['maps']).isNotEmpty || stats['premier'] != null) ('agents', 'Agents and maps', Icons.groups_2_outlined),
-          if (a['passes'] != null || asList(a['missions']).isNotEmpty) ('progress', 'Progress', Icons.trending_up),
           if (!played && acc.length == 36 && a['noMatches'] != true) mt,
         ];
         out.add(_subTabs(subs));
@@ -640,76 +729,449 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                 ProfileTile('Record', ProfileTile.number('${p['wins'] ?? 0} W  ${((p['games'] as num?) ?? 0) - ((p['wins'] as num?) ?? 0)} L'), icon: Icons.emoji_events_outlined, color: VColors.green),
               ], phone: 3, tablet: 3, wide: 3), icon: Icons.emoji_events_outlined, color: VColors.gold));
             }
-          case 'progress':
-            for (final p in asList(a['passes']).map(asMap)) {
-              final lv = (p['level'] as num? ?? 0), max = (p['levels'] as num? ?? 0);
-              out.add(_block('${p['name'] ?? 'Battle Pass'}', 'Level $lv${max > 0 ? ' of $max' : ''}', ProgressLine(max == 0 ? 0 : lv / max, height: 11), icon: Icons.military_tech_outlined, color: VColors.violet));
-            }
-            final ms = asList(a['missions']).map(asMap).toList();
-            if (ms.isNotEmpty) {
-              out.add(_block('Missions', '${ms.where((m) => m['done'] == true).length} of ${ms.length} done', ProfileRows([
-                for (final m in ms)
-                  Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [
-                      Expanded(child: Text('${m['title']}', style: VText.b(14, weight: FontWeight.w700))),
-                      const SizedBox(width: 8),
-                      Text(m['done'] == true ? 'Done' : '${m['progress']} of ${m['target']}', style: VText.b(13, weight: FontWeight.w700, color: m['done'] == true ? VColors.green : VColors.muted)),
-                    ]),
-                    const SizedBox(height: 7),
-                    ProgressLine(m['done'] == true ? 1 : (m['target'] as num? ?? 0) == 0 ? 0 : (m['progress'] as num? ?? 0) / (m['target'] as num), color: m['done'] == true ? VColors.green : VColors.red),
-                  ]),
-              ]), icon: Icons.flag_outlined, color: VColors.amber));
-            }
         }
         if (subs.isEmpty) out.add(const ProfileEmpty(Icons.query_stats, 'No stats yet', 'Rank, matches and agents show here after this account was opened in VALOWISH. Its other tabs may have more.'));
-      case 'bundles':
-        final all = _bundles(s, a, owned);
-        out.add(_subTabs([('some', 'Started', Icons.hourglass_bottom), ('complete', 'Complete', Icons.verified_outlined), ('bought', 'Bought', Icons.shopping_bag_outlined)].where((x) => all.any((b) => _bundleIn(b, x.$1))).toList()));
-        out.addAll([search('Search bundles'), const SizedBox(height: 14)]);
-        final l = all.where((b) => _bundleIn(b, sub) && (q.isEmpty || b.$1.name.toLowerCase().contains(q.toLowerCase()))).toList();
-        out.add(_block('Bundles', '${l.length} bundle${l.length == 1 ? '' : 's'}', LayoutBuilder(builder: (context, c) {
-          final per = c.maxWidth >= 1000 ? 3 : c.maxWidth >= 640 ? 2 : 1;
-          final w = (c.maxWidth - (per - 1) * 9) / per - 0.01;
-          return Wrap(spacing: 9, runSpacing: 9, children: [
-            for (final b in l.take(_lines * 2))
-              SizedBox(
-                width: w,
-                child: Material(
-                  color: const Color(0xFF10161D),
-                  shape: cutShape(cut: 12, side: BorderSide(color: b.$2 == b.$3 && b.$3 > 0 ? VColors.green : VColors.lineHi)),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => openBundle(context, b.$1.id),
-                    child: SizedBox(
-                      height: 104,
-                      child: Stack(fit: StackFit.expand, children: [
-                        if (b.$1.icon.isNotEmpty) webImage(b.$1.hero.isNotEmpty ? b.$1.hero : b.$1.icon, fit: BoxFit.cover),
-                        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xEB0A0F15)]))),
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                              Expanded(child: Text(b.$1.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(21, weight: FontWeight.w900, color: Colors.white))),
-                              Text([if (b.$3 > 0) '${b.$2} of ${b.$3} skins', if (b.$4) 'bought'].join(', '), style: VText.b(12.5, weight: FontWeight.w700, color: Colors.white70)),
-                            ]),
-                            if (b.$3 > 0) ...[const SizedBox(height: 7), ProgressLine(b.$2 / b.$3, height: 6, color: b.$2 == b.$3 ? VColors.green : VColors.red)],
-                          ]),
-                        ),
+    }
+    return out;
+  }
+
+  List<Widget> _skinLines(AppScope s, List<String> owned) {
+    final out = <Widget>[];
+    TextField search(String hint) => TextField(onChanged: (v) => setState(() => q = v), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint));
+    final have = {for (final x in owned) if (!x.contains(':')) x};
+    final all = [for (final l in SkinLines.instance.lines(s.catalog)) (l, l.items.where((x) => have.contains(x.id)).length)];
+    final started = [for (final x in all) if (x.$2 > 0) x]..sort((x, y) => (y.$2 / y.$1.items.length).compareTo(x.$2 / x.$1.items.length));
+    final done = started.where((x) => x.$2 == x.$1.items.length).length;
+    out.addAll([
+      TileGrid([
+        ProfileTile('Started', ProfileTile.number('${started.length} of ${all.length}'), icon: Icons.collections_bookmark_outlined, color: VColors.red),
+        ProfileTile('Complete', ProfileTile.number('$done'), icon: Icons.verified_outlined, color: VColors.green),
+      ], phone: 2, tablet: 2, wide: 2),
+      const SizedBox(height: 12),
+      search('Search skin lines'),
+      const SizedBox(height: 12),
+    ]);
+    final hits = [for (final x in started) if (q.isEmpty || x.$1.name.toLowerCase().contains(q.toLowerCase())) x];
+    if (hits.isEmpty) out.add(ProfileEmpty(Icons.collections_bookmark_outlined, all.isEmpty ? 'Loading skin lines' : 'No skin lines', q.isEmpty ? 'A skin line shows here once this account owns a skin of it.' : 'Nothing matches "$q".'));
+    for (final x in hits.take(_lines)) {
+      out.add(SkinLineCard(line: x.$1, owned: x.$2, have: have));
+    }
+    if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${hits.length - _lines} LEFT)')));
+    return out;
+  }
+
+  List<Widget> _bundleList(AppScope s, List<(Item, int, int, bool)> all) {
+    final out = <Widget>[];
+    TextField search(String hint) => TextField(onChanged: (v) => setState(() => q = v), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint));
+    const shows = [('some', 'Started', Icons.hourglass_bottom), ('complete', 'Complete', Icons.verified_outlined), ('bought', 'Bought', Icons.shopping_bag_outlined)];
+    final can = [for (final x in shows) if (all.any((b) => _bundleIn(b, x.$1))) x];
+    if (!can.any((x) => x.$1 == rated)) rated = can.firstOrNull?.$1 ?? 'some';
+    if (can.length > 1) out.add(Padding(padding: const EdgeInsets.only(bottom: 12), child: Align(alignment: Alignment.centerLeft, child: PremiumSwitch<String>(color: _blue, segments: [for (final x in can) ButtonSegment(value: x.$1, icon: Icon(x.$3), label: Text(x.$2))], selected: {rated}, onSelectionChanged: (v) => setState(() => rated = v.first)))));
+    out.addAll([search('Search bundles'), const SizedBox(height: 14)]);
+    final l = all.where((b) => _bundleIn(b, rated) && (q.isEmpty || b.$1.name.toLowerCase().contains(q.toLowerCase()))).toList();
+    out.add(_block('Bundles', '${l.length} bundle${l.length == 1 ? '' : 's'}', LayoutBuilder(builder: (context, c) {
+      final per = c.maxWidth >= 1000 ? 3 : c.maxWidth >= 640 ? 2 : 1;
+      final w = (c.maxWidth - (per - 1) * 9) / per - 0.01;
+      return Wrap(spacing: 9, runSpacing: 9, children: [
+        for (final b in l.take(_lines * 2))
+          SizedBox(
+            width: w,
+            child: Material(
+              color: const Color(0xFF10161D),
+              shape: cutShape(cut: 12, side: BorderSide(color: b.$2 == b.$3 && b.$3 > 0 ? VColors.green : VColors.lineHi)),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => openBundle(context, b.$1.id),
+                child: SizedBox(
+                  height: 104,
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (b.$1.icon.isNotEmpty) webImage(b.$1.hero.isNotEmpty ? b.$1.hero : b.$1.icon, fit: BoxFit.cover),
+                    const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xEB0A0F15)]))),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Expanded(child: Text(b.$1.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(21, weight: FontWeight.w900, color: Colors.white))),
+                          Text([if (b.$3 > 0) '${b.$2} of ${b.$3} skins', if (b.$4) 'bought'].join(', '), style: VText.b(12.5, weight: FontWeight.w700, color: Colors.white70)),
+                        ]),
+                        if (b.$3 > 0) ...[const SizedBox(height: 7), ProgressLine(b.$2 / b.$3, height: 6, color: b.$2 == b.$3 ? VColors.green : VColors.red)],
                       ]),
                     ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    }), icon: Icons.inventory_2_outlined, color: _blue));
+    if (l.length > _lines * 2) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${l.length - _lines * 2} LEFT)')));
+    return out;
+  }
+
+  /// What they think of what they rated.
+  List<Widget> _ratings(AppScope s, Map ratings) {
+    num of(String id) => (ratings[id] as num?) ?? 0;
+    final all = [for (final e in ratings.entries) if (((e.value as num?) ?? 0) > 0) '${e.key}'];
+    String kind(String id) => id.contains(':') ? id.split(':').first : 'skins';
+    final kinds = <String, int>{};
+    for (final x in all) {
+      kinds[kind(x)] = (kinds[kind(x)] ?? 0) + 1;
+    }
+    if (rated.isNotEmpty && !kinds.containsKey(rated)) rated = '';
+    final l = [for (final x in all) if (rated.isEmpty || kind(x) == rated) x];
+    final avg = l.isEmpty ? 0.0 : l.fold<num>(0, (t, x) => t + of(x)) / l.length;
+    final counts = [for (var n = 5; n >= 1; n--) l.where((x) => of(x).floor().clamp(1, 5) == n).length];
+    final most = counts.fold(1, (m, x) => x > m ? x : m);
+    const names = {'skins': 'Skins', 'buddies': 'Buddies', 'sprays': 'Sprays', 'playercards': 'Cards', 'playertitles': 'Titles', 'flex': 'Flex', 'bundles': 'Bundles', 'agents': 'Agents'};
+    return [
+      if (kinds.length > 1)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: PremiumTabs(
+            [PTab('', 'All', Icons.star_outline, count: all.length), for (final e in names.entries) if (kinds.containsKey(e.key)) PTab(e.key, e.value, _kinds.where((k) => k.$3.contains(e.key)).firstOrNull?.$4, count: kinds[e.key]!)],
+            value: rated,
+            sub: true,
+            counts: true,
+            color: VColors.gold,
+            onChanged: (v) => setState(() {
+              rated = v;
+              f.reset('stars');
+            }),
+          ),
+        ),
+      Panel(
+        padding: const EdgeInsets.all(18),
+        child: Row(children: [
+          Column(children: [
+            Text(avg.toStringAsFixed(1), style: VText.d(50, weight: FontWeight.w900, color: VColors.gold)),
+            StarsLine((avg * 2).round() / 2),
+            const SizedBox(height: 5),
+            Text('${fmt(l.length)} rated', style: VText.b(13, weight: FontWeight.w700, color: VColors.muted)),
+          ]),
+          const SizedBox(width: 22),
+          Expanded(
+            child: Column(children: [
+              for (final (i, n) in counts.indexed)
+                InkWell(
+                  onTap: n == 0
+                      ? null
+                      : () => setState(() {
+                            final on = f.stars.contains(5 - i);
+                            f.stars.clear();
+                            if (!on) f.stars.add(5 - i);
+                          }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(children: [
+                      SizedBox(width: 14, child: Text('${5 - i}', style: VText.b(13, weight: FontWeight.w800))),
+                      const Icon(Icons.star, size: 14, color: VColors.gold),
+                      const SizedBox(width: 9),
+                      Expanded(child: ProgressLine(n / most, height: 9, color: VColors.gold)),
+                      SizedBox(width: 40, child: Text(fmt(n), textAlign: TextAlign.end, style: VText.b(13, weight: FontWeight.w700, color: VColors.muted))),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      ..._browse(s, 'Ratings', Icons.star_outline, VColors.gold, l, rate: of, sorts: const ['stars', 'low', 'edition', 'price', 'weapon', 'name'], mark: (id) => StarsLine(of(id), size: 15)),
+    ];
+  }
+
+  /// The priority list, ranked again inside each weapon.
+  List<Widget> _guns2(AppScope s, List<String> ids) {
+    final by = <String, List<String>>{};
+    for (final id in ids) {
+      by.putIfAbsent(s.catalog.item(id).weapon, () => []).add(id);
+    }
+    by.remove('');
+    final names = [for (final w in s.catalog.weapons) if (by.containsKey(w)) w, for (final w in by.keys) if (!s.catalog.weapons.contains(w)) w];
+    if (!names.contains(_gun)) _gun = '';
+    final place = {for (final e in by.entries) for (final (i, x) in e.value.indexed) x: i + 1}, whole = {for (final (i, x) in ids.indexed) x: i + 1};
+    final own = widget.data['username'] != null && widget.data['username'] == s.cloud.username;
+    final from = _gun.isEmpty ? ids : by[_gun]!;
+    final fits = f.apply(s, from).toSet(), order = f.apply(s, from);
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Wrap(spacing: 7, runSpacing: 7, children: [
+          PremiumChip(label: Text('Every weapon  ${names.length}'), selected: _gun.isEmpty, onSelected: (_) => setState(() => _gun = '')),
+          for (final w in names) PremiumChip(label: Text('$w  ${by[w]!.length}'), selected: _gun == w, onSelected: (_) => setState(() => _gun = _gun == w ? '' : w)),
+        ]),
+      ),
+      ItemTools(ids: from, query: f, shown: fits.length, onChanged: () => setState(() {}), sorts: const ['list', 'price', 'cheap', 'edition', 'name'], compare: !own, color: VColors.red),
+      if (fits.isEmpty) const ProfileEmpty(Icons.search_off, 'Nothing fits', 'Try other words, or clear the filters.'),
+      for (final w in _gun.isEmpty ? names : [_gun])
+        if ([for (final x in order) if (s.catalog.item(x).weapon == w) x] case final l when l.isNotEmpty)
+          _block(w, '${l.length == by[w]!.length ? '' : '${l.length} of '}${by[w]!.length} skin${by[w]!.length == 1 ? '' : 's'}, ${vpLine(by[w]!.fold<num>(0, (t, x) => t + (PriceBook.instance.price(x) ?? 0)))}',
+              ItemGrid(key: ValueKey('$w ${f.key}'), l.length, (i) => ItemCard(l[i], number: place[l[i]], line: [if (_price(l[i]).isNotEmpty) _price(l[i]), '#${whole[l[i]]} overall'].join(', '))),
+              icon: Icons.gps_fixed),
+    ];
+  }
+
+  /// Agent mastery: every agent they played, its lifetime and act level.
+  List<Widget> _mastery(AppScope s, List all) {
+    int n(Object? v) => (v as num?)?.toInt() ?? 0;
+    final agents = s.catalog.kind('agents');
+    var l = <(Item, int, int, int, int)>[
+      for (final m in all)
+        if (m is List && m.length >= 4)
+          if (agents.where((x) => x.uuid.toLowerCase().startsWith('${m[0]}')).firstOrNull case final it?) (it, n(m[1]), n(m[2]), n(m[3]), m.length > 4 ? n(m[4]) : 0),
+    ];
+    if (l.isEmpty) return const [ProfileEmpty(Icons.groups_2_outlined, 'Loading the agents', 'They show in a moment.')];
+    final points = l.fold(0, (t, x) => t + x.$4), best = l.reduce((a, b) => b.$2 > a.$2 ? b : a);
+    switch (sort) {
+      case 'act':
+        l.sort((a, b) => b.$3 != a.$3 ? b.$3.compareTo(a.$3) : b.$2.compareTo(a.$2));
+      case 'points':
+        l.sort((a, b) => b.$4.compareTo(a.$4));
+      case 'name':
+        l.sort((a, b) => a.$1.name.compareTo(b.$1.name));
+      default:
+        l.sort((a, b) => b.$2 != a.$2 ? b.$2.compareTo(a.$2) : b.$4.compareTo(a.$4));
+    }
+    final total = l.length, top = l.fold(1, (m, x) => x.$2 > m ? x.$2 : m);
+    if (q.isNotEmpty) l = [for (final x in l) if (x.$1.name.toLowerCase().contains(q.toLowerCase())) x];
+    return [
+      TileGrid([
+        ProfileTile('Best agent', ProfileTile.number(best.$1.name), image: best.$1.icon, color: VColors.red),
+        ProfileTile('Highest level', ProfileTile.number('${best.$2}'), icon: Icons.military_tech_outlined, color: VColors.gold),
+        ProfileTile('Agents played', ProfileTile.number('$total'), icon: Icons.groups_2_outlined, color: VColors.violet),
+        ProfileTile('Mastery points', ProfileTile.number(fmt(points)), icon: Icons.bolt, color: VColors.green),
+      ], phone: 2, tablet: 4, wide: 4),
+      const SizedBox(height: 14),
+      TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search agents')),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final o in const [('date', 'Lifetime level', Icons.military_tech_outlined), ('act', 'This act', Icons.trending_up), ('points', 'Points', Icons.bolt), ('name', 'A to Z', Icons.sort_by_alpha)])
+          PremiumChip(avatar: Icon(o.$3), label: Text(o.$2), selected: sort == o.$1, onSelected: (_) => setState(() => sort = o.$1)),
+      ]),
+      const SizedBox(height: 16),
+      if (l.isEmpty) ProfileEmpty(Icons.search_off, 'Nobody fits', 'No agent matches "$q".'),
+      LayoutBuilder(builder: (context, c) {
+        final per = (c.maxWidth / 320).floor().clamp(1, 5), w = (c.maxWidth - (per - 1) * 10) / per - 0.01;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final (it, life, act, pts, _) in l)
+            SizedBox(
+              width: w,
+              child: Material(
+                color: VColors.panel,
+                shape: cutShape(cut: 12, side: BorderSide(color: life == top ? VColors.gold : VColors.lineHi)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => openSkin(context, it.id),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(children: [
+                      SizedBox(width: 68, height: 68, child: it.icon.isEmpty ? const Icon(Icons.person_outline, color: VColors.muted) : webImage(it.icon, fit: BoxFit.contain)),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Row(children: [
+                            Expanded(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(21, weight: FontWeight.w900))),
+                            Text.rich(TextSpan(children: [
+                              TextSpan(text: 'Lv. ', style: VText.b(12, weight: FontWeight.w700, color: VColors.muted)),
+                              TextSpan(text: '$life', style: VText.d(25, weight: FontWeight.w900, color: life == top ? VColors.gold : VColors.text)),
+                            ])),
+                          ]),
+                          const SizedBox(height: 5),
+                          ProgressLine(life / top, height: 7, color: life == top ? VColors.gold : VColors.red),
+                          const SizedBox(height: 6),
+                          Text('Level $act this act, ${fmt(pts)} points', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.muted)),
+                        ]),
+                      ),
+                    ]),
                   ),
                 ),
               ),
-          ]);
-        }), icon: Icons.inventory_2_outlined, color: _blue));
-        if (l.length > _lines * 2) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${l.length - _lines * 2}')));
-      default:
-        final k = _kinds.firstWhere((k) => k.$1 == tab);
-        final all = owned.where((id) => k.$3.contains(kindOf(id)) && !s.catalog.item(id).isDefault).toList();
-        out.add(_tools(s, all, editions: k.$1 == 'skins'));
-        final l = _apply(s, all);
-        out.add(_block(k.$2, l.length == all.length ? '${fmt(all.length)} owned' : '${fmt(l.length)} of ${fmt(all.length)}', KeyedSubtree(key: ValueKey('$q $sort $editions $weapons'), child: _grid(s, l, tall: k.$1 == 'cards', sub: k.$1 == 'skins' ? _price : null)), icon: k.$4));
+            ),
+        ]);
+      }),
+      const SizedBox(height: 22),
+    ];
+  }
+
+  bool _askedPass = false;
+
+  /// The battle pass, this week's missions and today's checkpoints.
+  List<Widget> _progress(AppScope s, Map a) {
+    if (!_askedPass) {
+      _askedPass = true;
+      s.content.ensureBattlePassData().then((_) {
+        if (mounted) setState(() {});
+      }).catchError((_) {});
     }
+    final passes = asList(a['passes']).map(asMap).toList(), marks = asMap(a['checkpoints']);
+    final missions = asList(a['missions']).map(asMap).toList();
+    int n(Object? v) => (v as num?)?.toInt() ?? 0;
+    final out = <Widget>[];
+    for (final (i, p) in passes.indexed) {
+      final lv = n(p['level']), max = n(p['levels']), left = n(p['left']), need = n(p['need']), xp = n(p['xp']);
+      final ends = DateTime.tryParse('${p['ends'] ?? ''}'), days = ends == null ? 0 : (ends.difference(DateTime.now()).inHours / 24).ceil();
+      final done = max > 0 && lv >= max, name = '${p['name'] ?? 'Battle Pass'}'.replaceFirst(' // ', ', ');
+      final c = p['event'] == true ? VColors.amber : VColors.violet;
+      if (i > 0) {
+        if (i == 1) out.add(DeckTitle('Other passes', icon: Icons.history, color: c));
+        out.add(Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Panel(
+            padding: const EdgeInsets.fromLTRB(15, 12, 15, 13),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14.5, weight: FontWeight.w800))),
+                const SizedBox(width: 10),
+                Text(done ? 'Finished' : 'Level $lv${max > 0 ? ' of $max' : ''}', style: VText.d(17, weight: FontWeight.w900, color: done ? VColors.green : VColors.text)),
+              ]),
+              const SizedBox(height: 9),
+              ProgressLine(max == 0 ? 0 : lv / max, height: 7, color: done ? VColors.green : c),
+            ]),
+          ),
+        ));
+        continue;
+      }
+      final def = s.content.contract('${p['id'] ?? ''}');
+      final next = def == null ? const <PassReward>[] : [for (final l in def.levels.skip(lv).take(6)) passReward(s, l)];
+      final total = n(p['total']), part = total > 0 ? 1 - left / total : (max == 0 ? 0.0 : lv / max);
+      out.add(Container(
+        margin: const EdgeInsets.only(bottom: 18),
+        padding: const EdgeInsets.all(18),
+        decoration: ShapeDecoration(
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.withValues(alpha: 0.38), VColors.panel, VColors.panel]),
+          shape: cutShape(cut: 15, side: BorderSide(color: c.withValues(alpha: 0.65))),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800, color: VColors.muted)),
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: done ? 'Finished' : 'Level $lv', style: VText.d(42, weight: FontWeight.w900)),
+                  if (max > 0 && !done) TextSpan(text: '  of $max', style: VText.d(20, weight: FontWeight.w800, color: VColors.muted)),
+                ])),
+              ]),
+            ),
+            if (days > 0) Text('$days day${days == 1 ? '' : 's'} left', style: VText.d(19, weight: FontWeight.w900, color: VColors.gold)),
+          ]),
+          const SizedBox(height: 12),
+          ProgressLine(done ? 1 : part, height: 13, color: done ? VColors.green : c),
+          const SizedBox(height: 9),
+          if (!done && need > 0) Text('${fmt(xp)} of ${fmt(need)} XP to level ${lv + 1}', style: VText.b(13.5, weight: FontWeight.w700)),
+          if (!done && left > 0) ...[
+            const SizedBox(height: 13),
+            TileGrid([
+              ProfileTile('Done', ProfileTile.number('${(part * 100).floor()}%'), icon: Icons.trending_up, color: c, small: true),
+              ProfileTile('XP to the end', ProfileTile.number(fmt(left)), icon: Icons.bolt, color: VColors.amber, small: true),
+              if (days > 0) ProfileTile('XP a day to finish', ProfileTile.number(fmt((left / days).ceil())), icon: Icons.today_outlined, color: VColors.green, small: true),
+            ], phone: 3, tablet: 3, wide: 3),
+          ],
+          if (next.isNotEmpty) ...[
+            const SizedBox(height: 15),
+            Text('Next rewards', style: VText.d(18, weight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 118,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: next.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, k) {
+                  final x = next[k];
+                  return SizedBox(
+                    width: 138,
+                    child: Material(
+                      color: VColors.panel2.withValues(alpha: 0.85),
+                      shape: cutShape(cut: 9, side: BorderSide(color: k == 0 ? c : VColors.line)),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: x.itemId == null ? null : () => openSkin(context, x.itemId!),
+                        child: Padding(
+                          padding: const EdgeInsets.all(9),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            Expanded(child: x.isTitle || x.art.isEmpty ? Center(child: FittedBox(child: Text(x.name, style: VText.d(16, weight: FontWeight.w900, color: VColors.gold)))) : webImage(x.art, fit: BoxFit.contain)),
+                            const SizedBox(height: 6),
+                            Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, weight: FontWeight.w700)),
+                            Text('Level ${lv + k + 1}', style: VText.b(12, weight: FontWeight.w700, color: VColors.muted)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ]),
+      ));
+    }
+
+    // Today: four checkpoints of four rounds won each. They start again every day.
+    final got = asList(marks['m']);
+    if (got.isNotEmpty) {
+      final today = '${marks['day']}' == DateTime.now().toUtc().toIso8601String().substring(0, 10);
+      final m = [for (var i = 0; i < 4; i++) today && i < got.length ? n(got[i]).clamp(0, 4) : 0];
+      final full = m.where((x) => x >= 4).length;
+      out.insert(passes.isEmpty ? 0 : 1, _block('Daily checkpoints', today ? '$full of 4 done, ${m.fold(0, (t, x) => t + x)} of 16 rounds won today' : 'Nothing seen yet today', TileGrid([
+        for (final (i, x) in m.indexed)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+            decoration: ShapeDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [(x >= 4 ? VColors.green : VColors.red).withValues(alpha: x == 0 ? 0.05 : 0.26), VColors.panel]),
+              shape: cutShape(cut: 10, side: BorderSide(color: x >= 4 ? VColors.green : x > 0 ? VColors.red : VColors.line)),
+            ),
+            child: Column(children: [
+              Icon(x >= 4 ? Icons.check_circle : Icons.flag_outlined, size: 26, color: x >= 4 ? VColors.green : x > 0 ? VColors.red : VColors.muted),
+              const SizedBox(height: 6),
+              Text('Checkpoint ${i + 1}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, weight: FontWeight.w700)),
+              const SizedBox(height: 7),
+              Row(children: [for (var k = 0; k < 4; k++) Expanded(child: Container(height: 6, margin: EdgeInsets.only(right: k == 3 ? 0 : 4), color: k < x ? (x >= 4 ? VColors.green : VColors.red) : VColors.panel2))]),
+            ]),
+          ),
+      ], phone: 2, tablet: 4, wide: 4), icon: Icons.today_outlined, color: VColors.green));
+    }
+
+    Widget list(List<Map> l) => ProfileRows([
+          for (final m in l)
+            Row(children: [
+              Icon(m['done'] == true ? Icons.check_circle : Icons.radio_button_unchecked, size: 22, color: m['done'] == true ? VColors.green : VColors.muted),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(child: Text('${m['title']}', style: VText.b(14.5, weight: FontWeight.w700))),
+                    const SizedBox(width: 8),
+                    Text(m['done'] == true ? 'Done' : '${fmt(n(m['progress']))} of ${fmt(n(m['target']))}', style: VText.b(13.5, weight: FontWeight.w800, color: m['done'] == true ? VColors.green : VColors.text)),
+                  ]),
+                  const SizedBox(height: 7),
+                  ProgressLine(m['done'] == true ? 1 : n(m['target']) == 0 ? 0 : n(m['progress']) / n(m['target']), color: m['done'] == true ? VColors.green : VColors.red),
+                  if (n(m['xp']) > 0) Padding(padding: const EdgeInsets.only(top: 5), child: Text('${fmt(n(m['xp']))} XP', style: VText.b(12.5, weight: FontWeight.w700, color: VColors.gold))),
+                ]),
+              ),
+            ]),
+        ]);
+    // Before 42.0 a profile didn't say which are daily.
+    final daily = [for (final m in missions) if ('${m['type'] ?? ''}'.toLowerCase().contains('daily')) m], weekly = [for (final m in missions) if (!daily.contains(m)) m];
+    final at = passes.isEmpty ? 0 : 1 + (got.isNotEmpty ? 1 : 0);
+    final weeks = asList(marks['weeks']).map(asList).where((w) => w.length >= 4).toList();
+    final refill = DateTime.tryParse('${marks['refill'] ?? ''}'), wait = refill?.difference(DateTime.now());
+    out.insertAll(at.clamp(0, out.length), [
+      if (daily.isNotEmpty) _block('Daily missions', '${daily.where((m) => m['done'] == true).length} of ${daily.length} done', list(daily), icon: Icons.wb_sunny_outlined, color: VColors.gold),
+      if (weekly.isNotEmpty)
+        _block('Weekly missions', ['${weekly.where((m) => m['done'] == true).length} of ${weekly.length} done', if (wait != null && !wait.isNegative) 'new ones in ${wait.inDays > 0 ? '${wait.inDays} day${wait.inDays == 1 ? '' : 's'}' : '${wait.inHours + 1} h'}'].join(', '), list(weekly), icon: Icons.flag_outlined, color: VColors.amber),
+      if (weeks.isNotEmpty)
+        _block('Every week of the act', '${weeks.where((w) => '${w[3]}'.isEmpty && n(w[0]) >= n(w[1])).length} of ${weeks.length} finished', TileGrid([
+          for (final (i, w) in weeks.indexed)
+            ProfileTile(
+              'Week ${i + 1}',
+              ProfileTile.number('${w[3]}'.isNotEmpty ? 'Locked' : n(w[0]) >= n(w[1]) ? 'Done' : '${w[0]} of ${w[1]}', size: 19),
+              icon: '${w[3]}'.isNotEmpty ? Icons.lock_outline : n(w[0]) >= n(w[1]) ? Icons.check_circle : Icons.flag_outlined,
+              color: '${w[3]}'.isNotEmpty ? VColors.muted : n(w[0]) >= n(w[1]) ? VColors.green : VColors.amber,
+              sub: '${w[3]}'.length == 10 ? 'From ${int.parse('${w[3]}'.substring(8))} ${kMonthShort[int.parse('${w[3]}'.substring(5, 7)) - 1]}' : '${fmt(n(w[2]))} XP',
+              small: true,
+            ),
+        ], phone: 3, tablet: 4, wide: 6), icon: Icons.calendar_month, color: _teal),
+    ]);
     return out;
   }
 
@@ -820,7 +1282,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
   static const _types = [
     ('Sidearms', ['Classic', 'Shorty', 'Frenzy', 'Ghost', 'Bandit', 'Sheriff']),
     ('SMGs and shotguns', ['Stinger', 'Spectre', 'Bucky', 'Judge']),
-    ('Rifles', ['Bulldog', 'Guardian', 'Phantom', 'Vandal']),
+    ('Rifles', ['Bulldog', 'Guardian', 'Warden', 'Phantom', 'Vandal']),
     ('Snipers and machine guns', ['Marshal', 'Outlaw', 'Operator', 'Ares', 'Odin']),
     ('Melee', ['Melee']),
   ];

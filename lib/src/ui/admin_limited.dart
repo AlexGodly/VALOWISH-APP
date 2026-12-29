@@ -18,6 +18,7 @@ import 'market_cards.dart' show CardThumb;
 import 'person.dart' show openPerson;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 String _err(Object e) => e is PostgrestException ? e.message : 'That didn\'t go through. Check your connection and try again.';
 const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -182,7 +183,7 @@ class _LimitedDropAdminState extends State<LimitedDropAdmin> {
               const SizedBox(height: 14),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final (v, t, i) in const [(false, 'VALORANT', Icons.gps_fixed), (true, 'CARD GAMES', Icons.style_outlined)])
-                  ChoiceChip(
+                  PremiumChip(
                     avatar: Icon(i, size: 17, color: tcg == v ? VColors.white : VColors.muted),
                     showCheckmark: false,
                     label: Text(t),

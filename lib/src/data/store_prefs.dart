@@ -26,6 +26,10 @@ class StorePrefs extends ChangeNotifier {
 
   /// Every Store Experience switch and its default.
   static const Map<String, Object> defaults = {
+    // 42.0: gear on a profile: 'game' (the in-game board) or 'cards'.
+    'profile.gear': 'game',
+    // The message on top of the app you closed.
+    'banner.closed': '',
     // Card reveal: 'tap' (face down until tapped) or 'off' (already open).
     'reveal.daily': 'tap',
     'reveal.night': 'tap',

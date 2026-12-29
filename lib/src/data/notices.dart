@@ -50,6 +50,16 @@ class Notice {
 /// An invite is worth answering for ten minutes.
 const kInviteMinutes = 10;
 
+/// 42.0: "X accepted your friend request" once per person, the newest one: older
+/// versions wrote it down again after every update.
+List<Map<String, dynamic>> onceEach(List<Map<String, dynamic>> l) {
+  final had = <String>{};
+  return [
+    for (final x in l)
+      if (x['k'] != 'friend' || x['from'] == null || had.add('${x['from']} ${x['title']}')) x,
+  ];
+}
+
 class Notices extends ChangeNotifier {
   Notices._();
   static final Notices instance = Notices._();
@@ -80,7 +90,7 @@ class Notices extends ChangeNotifier {
 
   // ---------------------------------------------------------------- history
 
-  List<Notice> get all => [for (final x in asList(_data?.root['notices'])) if (x is Map) Notice(asMap(x))];
+  List<Notice> get all => [for (final x in onceEach([for (final x in asList(_data?.root['notices'])) if (x is Map) asMap(x)])) Notice(x)];
   List<Notice> of(String kind) => [for (final n in all) if (n.kind == kind) n];
 
   int get _dropSeen => (_data?.root['dropSeen'] as num?)?.toInt() ?? 0;
@@ -108,7 +118,7 @@ class Notices extends ChangeNotifier {
   void _write(List<Map<String, dynamic>> l) {
     final d = _data;
     if (d == null) return;
-    d.root['notices'] = l.take(100).toList();
+    d.root['notices'] = onceEach(l).take(100).toList();
     d.save();
     notifyListeners();
   }
@@ -332,11 +342,21 @@ class Notices extends ChangeNotifier {
       }
     }
     final sent = [for (final x in f.sent) '${x['username']}'], was = [for (final x in asList(d.root['friendSent'])) '$x'];
+    // 42.0: a yes is told once, on whichever device. The list of who you asked
+    // could come back from another device or after an update, and with it the same
+    // news. Who was told is kept until you aren't friends anymore.
+    final known = d.root['friendTold'] is List, told = {for (final x in asList(d.root['friendTold'])) '$x'};
     for (final u in was) {
-      if (!sent.contains(u) && f.isFriend(u)) add('friend', {'from': u, 'title': '@$u accepted your friend request', 'body': 'You are friends now.'});
+      if (sent.contains(u) || !f.isFriend(u) || !told.add(u)) continue;
+      // The first time after the update: they have all been told already.
+      if (known) add('friend', {'from': u, 'title': '@$u accepted your friend request', 'body': 'You are friends now.'});
     }
-    if (sent.length != was.length || !sent.every(was.contains)) {
-      sent.isEmpty ? d.root.remove('friendSent') : d.root['friendSent'] = sent;
+    final keep = [for (final u in told) if (f.isFriend(u)) u]..sort(), before2 = [for (final x in asList(d.root['friendTold'])) '$x'];
+    final news = !known || keep.length != before2.length || !keep.every(before2.contains);
+    if (news || sent.length != was.length || !sent.every(was.contains)) {
+      d.root['friendTold'] = keep;
+      // Empty, not gone: a key that is missing comes back from the other copy.
+      d.root['friendSent'] = sent;
       d.save();
     }
   }
@@ -353,6 +373,12 @@ class Notices extends ChangeNotifier {
       final at = DateTime.tryParse('${x['at'] ?? ''}');
       final from = '${info['from'] ?? RegExp(r'@([a-z0-9_.\-]+)').firstMatch(note)?.group(1) ?? ''}';
       // An admin set your level and WishCoins.
+      if (note.startsWith('@admin:set name=')) {
+        final n = note.substring(16);
+        d.setName(n);
+        add('drop', {'title': 'Your name was changed', 'body': n.isEmpty ? 'An admin removed your name. People see your username.' : 'An admin named you $n.'}, at: at);
+        continue;
+      }
       if (note.startsWith('@admin:set ')) {
         final c = int.tryParse(RegExp(r'coins=(\d+)').firstMatch(note)?.group(1) ?? '');
         final l = int.tryParse(RegExp(r'level=(\d+)').firstMatch(note)?.group(1) ?? '');

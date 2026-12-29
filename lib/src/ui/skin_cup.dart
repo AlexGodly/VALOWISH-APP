@@ -17,6 +17,7 @@ import 'collection_actions.dart' show pickItems;
 import 'skin_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 const kCupKinds = [
   ('skins', 'Skins', Icons.style_outlined),
@@ -671,7 +672,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final k in kCupKinds)
-            ChoiceChip(
+            PremiumChip(
               avatar: Icon(k.$3, size: 16),
               label: Text(k.$2),
               selected: kind == k.$1,
@@ -690,7 +691,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final n in kCupSizes)
-            ChoiceChip(
+            PremiumChip(
               avatar: const Icon(Icons.emoji_events_outlined, size: 16),
               label: Text('$n · ${n - 1} matches'),
               selected: size == n,
@@ -757,7 +758,7 @@ class _CupCreateScreenState extends State<CupCreateScreen> {
         const Text('Random from'),
         const SizedBox(width: 8),
         for (final x in const [('all', 'Everything'), ('wishlist', 'Wishlist'), ('owned', 'Owned')])
-          Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(x.$2), selected: source == x.$1, onSelected: (_) => setState(() => source = x.$1))),
+          Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(x.$2), selected: source == x.$1, onSelected: (_) => setState(() => source = x.$1))),
         const Spacer(),
         if (lastRandom != null)
           TextButton.icon(

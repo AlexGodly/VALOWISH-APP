@@ -713,6 +713,30 @@ class RiotAccounts extends ChangeNotifier {
   /// Your copies of gun buddies: (instance id, buddy level id).
   List<(String, String)> buddyInstances = const [];
   String _extrasFor = '';
+
+  /// Whose accessories [ownedExtras] are.
+  String get extrasFor => _extrasFor;
+
+  /// 42.0: the accessories of any signed-in account, asked for slowly (once a
+  /// week for accounts that aren't open).
+  Future<Set<String>> readExtras(RiotAccount a, Catalog catalog) async {
+    await catalog.ensure('buddies');
+    final out = <String>{};
+    for (final e in const {
+      'dd3bf334-87f3-40bd-b043-682a57a8dc3a': 'buddies',
+      'd5f120f8-ff8c-4aac-92ea-f2b5acbe9475': 'sprays',
+      '3f296c07-64c3-494c-923b-fe692a4fa1bd': 'playercards',
+      'de7caa6b-adf7-4588-bbd1-143831e786c6': 'playertitles',
+      '03a572de-4234-31ed-d344-ababa488f981': 'flex',
+    }.entries) {
+      for (final id in await client.ownedOf(a, e.key)) {
+        final mapped = catalog.idForRiot(e.value, id);
+        if (mapped != null) out.add(mapped);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+    }
+    return out;
+  }
   bool extrasBusy = false;
 
   /// Reads the account again now (owned items and new purchases).

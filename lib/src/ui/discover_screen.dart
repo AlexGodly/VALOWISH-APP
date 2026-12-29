@@ -40,6 +40,7 @@ import 'minigames_screen.dart' show MinigamesScreen;
 import 'minigames_extra.dart' show SkinPicker, TasteSync;
 import 'glossary_screen.dart';
 import 'playbook_screen.dart';
+import 'premium_tabs.dart';
 
 /// Default or Simple look, remembered on the device.
 class DiscoverLook {
@@ -176,21 +177,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     };
     if (bottom || widget.only != null) return body;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 44,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-          for (final t in tabs)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
-                showCheckmark: false,
-                label: Text(t.$2.toUpperCase()),
-                selected: tab == t.$1,
-                onSelected: (_) => setState(() => tab = t.$1),
-              ),
-            ),
-        ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+        child: PremiumTabs([for (final t in tabs) PTab(t.$1, t.$2, t.$3)], value: tab, onChanged: (id) => setState(() => tab = id)),
       ),
       Expanded(child: body),
     ]);
@@ -206,9 +195,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       builder: (context, _) {
         final simple = DiscoverLook.simple.value;
         return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
-          ScreenTitle('Discover', eyebrow: 'the game, all of it', trailing: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          ScreenTitle('Discover', eyebrow: 'the game, all of it', trailing: PremiumSwitch<bool>(
+            compact: true,
             segments: const [ButtonSegment(value: false, label: Text('DEFAULT')), ButtonSegment(value: true, label: Text('SIMPLE'))],
             selected: {simple},
             onSelectionChanged: (v) => DiscoverLook.set(v.first),
@@ -870,10 +858,10 @@ class _WeaponsPageState extends State<WeaponsPage> {
             SizedBox(
               height: 38,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: const Text('All'), selected: group.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => group = ''))),
+                Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: const Text('All'), selected: group.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => group = ''))),
                 for (final g in kWeaponGroups)
                   if (dd.weapons.any((x) => x.category == g))
-                    Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(kWeaponGroupNames[g] ?? g), selected: group == g, showCheckmark: false, onSelected: (_) => setState(() => group = group == g ? '' : g))),
+                    Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(kWeaponGroupNames[g] ?? g), selected: group == g, showCheckmark: false, onSelected: (_) => setState(() => group = group == g ? '' : g))),
               ]),
             ),
             Padding(padding: const EdgeInsets.only(top: 6), child: Muted('$total weapon${total == 1 ? '' : 's'}', size: 12)),
@@ -1241,7 +1229,7 @@ class _AgentsPageState extends State<AgentsPage> {
                   height: 46,
                   child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), children: [
                     for (final r in ['', ...kRoleOrder])
-                      Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(
+                      Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(
                         label: Text(r.isEmpty ? 'ALL' : r.toUpperCase()),
                         selected: role == r,
                         onSelected: (_) => setState(() => role = r),
@@ -1494,7 +1482,7 @@ class _MapPageState extends State<MapPage> {
           Padding(padding: const EdgeInsets.only(top: 8, bottom: 6), child: Text(k.toUpperCase(), style: VText.m(10, color: VColors.red))),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final c in areas[k]!)
-              ChoiceChip(
+              PremiumChip(
                 visualDensity: VisualDensity.compact,
                 label: Text(c.region),
                 selected: picked == c,
@@ -1747,7 +1735,7 @@ class _AccessoriesPageState extends State<AccessoriesPage> {
               height: 46,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), children: [
                 for (final k in AccessoriesPage.kinds)
-                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(
+                  Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(
                     avatar: Icon(k.$3, size: 16, color: kind == k.$1 ? VColors.gold : VColors.muted),
                     label: Text('${k.$2}${s.catalog.has(k.$1) ? ' · ${s.catalog.kind(k.$1).length}' : ''}'),
                     selected: kind == k.$1,

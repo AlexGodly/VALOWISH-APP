@@ -18,6 +18,7 @@ import 'person.dart' show openPerson;
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 String _err(Object e) => e is PostgrestException ? e.message : 'That didn\'t go through. Check your connection and try again.';
@@ -42,7 +43,7 @@ class _UsersAdminTabState extends State<UsersAdminTab> {
   int _req = 0;
   static const per = 50;
   static const _sorts = {'joined': 'Newest', 'seen': 'Last sign-in', 'level': 'Highest level', 'coins': 'Most WishCoins', 'name': 'Username'};
-  static const _filters = {'': 'Everyone', 'new': 'New this week', 'admins': 'Admins', 'riot': 'With Riot', 'noriot': 'Without Riot', 'away': 'Away a month'};
+  static const _filters = {'': 'Everyone', 'new': 'New this week', 'admins': 'Admins', 'banned': 'Suspended', 'riot': 'With Riot', 'noriot': 'Without Riot', 'away': 'Away a month'};
 
   @override
   void initState() {
@@ -117,7 +118,7 @@ class _UsersAdminTabState extends State<UsersAdminTab> {
           for (final e in _filters.entries)
             Padding(
               padding: const EdgeInsets.only(right: 7),
-              child: ChoiceChip(
+              child: PremiumChip(
                 showCheckmark: false,
                 label: Text(e.value),
                 selected: only == e.key,
@@ -213,6 +214,7 @@ class UserPlate extends StatelessWidget {
                   Row(children: [
                     Flexible(child: Text('${u['name'] ?? ''}'.isNotEmpty ? '${u['name']}' : '${u['username']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(big ? 25 : 19, weight: FontWeight.w900))),
                     if (admin) const Padding(padding: EdgeInsets.only(left: 7), child: Badge2('ADMIN', VColors.red, small: true)),
+                    if (u['banned'] != null) const Padding(padding: EdgeInsets.only(left: 7), child: Badge2('SUSPENDED', VColors.amber, small: true)),
                     const SizedBox(width: 7),
                     Flexible(child: VwBadgeRow(data: {'badges': u['badges']}, compact: true, all: big)),
                   ]),
@@ -283,6 +285,35 @@ class _UserAdminPageState extends State<UserAdminPage> {
     } catch (e) {
       if (mounted) toast(context, _err(e));
     }
+  }
+
+  /// 42.0: the name people see. Empty: only the username.
+  Future<void> _name() async {
+    final was = '${u['name'] ?? ''}';
+    final v = await askText(context, title: 'NEW NAME FOR @$name', initial: was, hint: 'Up to 24 letters. Empty: only @$name');
+    if (v == null || v.trim() == was) return;
+    await _run(() => _db.rpc('vw_admin_set_name', params: {'target': id, 'name_': v.trim()}), v.trim().isEmpty ? '@$name goes by the username now' : '@$name is called ${v.trim()} now');
+  }
+
+  Future<void> _suspend() async {
+    if (u['banned'] != null) {
+      if (!await confirm(context, title: 'LET @$name BACK IN?', message: 'They can log in again right away.', ok: 'LET THEM IN')) return;
+      return _run(() => _db.rpc('vw_admin_suspend', params: {'target': id, 'days': 0}), '@$name can log in again');
+    }
+    final days = await showDialog<int>(
+      context: context,
+      builder: (c) => SimpleDialog(title: Text('SUSPEND @$name FOR'), children: [
+        for (final (n, t) in const [(1, 'A day'), (7, 'A week'), (30, 'A month'), (36500, 'Until I lift it')]) SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13), onPressed: () => Navigator.pop(c, n), child: Text(t, style: VText.b(15, weight: FontWeight.w700))),
+      ]),
+    );
+    if (days == null || !mounted) return;
+    if (!await confirm(context, title: 'SUSPEND @$name?', message: 'They are signed out of VALOWISH on every device and can\'t log in until then. Nothing of theirs is deleted.', ok: 'SUSPEND', danger: true)) return;
+    await _run(() => _db.rpc('vw_admin_suspend', params: {'target': id, 'days': days}), '@$name is suspended');
+  }
+
+  Future<void> _signOut() async {
+    if (!await confirm(context, title: 'SIGN @$name OUT EVERYWHERE?', message: 'Every device asks for the password again within the hour.', ok: 'SIGN OUT')) return;
+    await _run(() => _db.rpc('vw_admin_sign_out', params: {'target': id}), '@$name is signed out everywhere');
   }
 
   Future<void> _admin() async {
@@ -365,9 +396,12 @@ class _UserAdminPageState extends State<UserAdminPage> {
                 act(Icons.card_giftcard, 'Send a prize or a message', 'WishCoins, XP, cards, badges, only to them', () => openDropEditor(context, users: [name]), color: VColors.gold),
                 act(Icons.account_balance_wallet_outlined, 'Level and WishCoins', 'Level ${u['level'] ?? 1}, ${fmt((u['coins'] as num?)?.toInt() ?? 0)} WishCoins', _wallet, color: VColors.gold),
                 act(Icons.military_tech_outlined, 'Badges', asList(u['badges']).isEmpty ? 'None yet' : asList(u['badges']).map((b) => BadgeDefs.instance.nameOf('$b')).join(', '), _badges, color: VColors.violet),
+                act(Icons.badge_outlined, 'Name', '${u['name'] ?? ''}'.isEmpty ? 'None: people see @$name' : '${u['name']}', _name),
                 act(Icons.password, 'New password', 'The one they have can\'t be seen by anyone', _password),
-                act(Icons.alternate_email, 'New username', '', _username),
-                act(Icons.admin_panel_settings_outlined, u['admin'] == true ? 'Remove as admin' : 'Make admin', '', _admin),
+                act(Icons.alternate_email, 'Username', '@$name, what they log in with', _username),
+                act(Icons.admin_panel_settings_outlined, u['admin'] == true ? 'Remove as admin' : 'Make admin', u['admin'] == true ? 'They can open these pages now' : 'They could open these pages too', _admin),
+                act(Icons.logout, 'Sign out everywhere', 'For a lost phone or a shared password', _signOut),
+                if (u['admin'] != true || u['banned'] != null) act(u['banned'] != null ? Icons.lock_open : Icons.block, u['banned'] != null ? 'Let them back in' : 'Suspend', u['banned'] != null ? 'Suspended${(DateTime.tryParse('${u['banned']}')?.year ?? 0) > DateTime.now().year + 5 ? '' : ' until ${day(u['banned'])}'}' : 'They can\'t log in for a while', _suspend),
               ];
               return Wrap(spacing: 9, runSpacing: 9, children: [for (final x in all) SizedBox(width: w, child: x)]);
             }),

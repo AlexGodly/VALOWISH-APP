@@ -11,6 +11,7 @@ import 'cosmetics.dart';
 import 'ratings_view.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 const List<(String, String, IconData)> kRateKinds = [
   ('skins', 'Weapon skins', Icons.gps_fixed),
@@ -106,7 +107,7 @@ class _RateQueueState extends State<RateQueue> {
               if (skipped.isNotEmpty) TextButton(onPressed: () => setState(skipped.clear), child: Text('Bring back ${skipped.length} skipped')),
             ]);
         final ratedItems = pool.where((x) => Ratings.instance.rated(x.id)).toList();
-        Widget modes() => SegmentedButton<bool>(
+        Widget modes() => PremiumSwitch<bool>(
               segments: [
                 ButtonSegment(value: false, icon: const Icon(Icons.star_half, size: 16), label: Text('To rate ${unrated.length}')),
                 ButtonSegment(value: true, icon: const Icon(Icons.edit_note, size: 16), label: Text('My ratings ${ratedItems.length}')),
@@ -267,7 +268,7 @@ class _RateQueueState extends State<RateQueue> {
           Text('Tags and review, if you want', style: VText.d(18, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final t in kTags) FilterChip(label: Text(t), selected: tags.contains(t), onSelected: (v) => setState(() => v ? tags.add(t) : tags.remove(t))),
+            for (final t in kTags) PremiumChip(label: Text(t), selected: tags.contains(t), onSelected: (v) => setState(() => v ? tags.add(t) : tags.remove(t))),
           ]),
           const SizedBox(height: 10),
           TextField(controller: review, maxLines: 3, maxLength: 280, decoration: const InputDecoration(hintText: 'Your review (optional)')),
@@ -322,7 +323,7 @@ class _RateEverythingScreenState extends State<RateEverythingScreen> {
                 for (final k in kRateKinds)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: FilterChip(
+                    child: PremiumChip(
                       avatar: Icon(k.$3, size: 16),
                       label: Text(k.$2.toUpperCase()),
                       selected: kinds.contains(k.$1),
@@ -335,7 +336,7 @@ class _RateEverythingScreenState extends State<RateEverythingScreen> {
               ]),
             ),
             const SizedBox(height: 6),
-            SegmentedButton<bool>(
+            PremiumSwitch<bool>(
               segments: const [ButtonSegment(value: true, label: Text('WHAT I OWN')), ButtonSegment(value: false, label: Text('EVERYTHING'))],
               selected: {owned},
               onSelectionChanged: (v) => setState(() {

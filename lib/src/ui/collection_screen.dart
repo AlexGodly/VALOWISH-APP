@@ -21,6 +21,7 @@ import 'tool_pages.dart';
 import '../data/tab_layout.dart';
 import '../data/app_data.dart' show AppData;
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Wishlist, Locker, Favorites, Priority and the full skin catalog, with search,
 /// rotation chips, filters, sorting and four view modes. The skins start near the
@@ -124,22 +125,14 @@ class _CollectionScreenState extends State<CollectionScreen> {
   /// Wide screens: the tabs as chips on top.
   Widget _chips(AppData d, List<(String, String, IconData)> tabs) => Row(children: [
         Expanded(
-          child: SizedBox(
-            height: 40,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-              for (final t in tabs)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: Icon(t.$3, size: 16, color: tab == t.$1 ? VColors.white : VColors.muted),
-                    showCheckmark: false,
-                    label: Text(t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' || isToolPage(t.$1) || t.$1.contains(':') ? t.$2.toUpperCase() : '${t.$2} · ${d.ids(t.$1).where((i) => !i.contains(':')).length}'),
-                    selected: tab == t.$1,
-                    onSelected: (_) => setState(() => tab = t.$1),
-                  ),
-                ),
-            ]),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: PremiumTabs(
+              [for (final t in tabs) PTab(t.$1, _tidy(t.$2), t.$3, count: t.$1 == 'browse' || t.$1 == 'weapons' || t.$1 == 'extras' || isToolPage(t.$1) || t.$1.contains(':') ? 0 : d.ids(t.$1).where((i) => !i.contains(':')).length)],
+              value: tab,
+              counts: true,
+              onChanged: (id) => setState(() => tab = id),
+            ),
           ),
         ),
         if (isToolPage(tab)) Padding(padding: const EdgeInsets.only(right: 8), child: OpenAlone(tab)),
@@ -198,9 +191,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
               child: Row(children: [
                 Text('LOOK', style: VText.m(10)),
                 const SizedBox(width: 8),
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                PremiumSwitch<bool>(
+                  compact: true,
                   segments: const [ButtonSegment(value: false, label: Text('DEFAULT')), ButtonSegment(value: true, label: Text('BY WEAPON'))],
                   selected: {vaultLook},
                   onSelectionChanged: (v) => _setVaultLook(v.first),
@@ -244,21 +236,16 @@ class _CollectionScreenState extends State<CollectionScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (!only) _chips(d, tabs),
               if (tab == 'extras')
-                SizedBox(
-                  height: 38,
-                  child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
-                    for (final k in _extraKinds)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          visualDensity: VisualDensity.compact,
-                          avatar: Icon(k.$3, size: 16, color: extraKind == k.$1 ? VColors.gold : VColors.muted),
-                          label: Text('${k.$2}${s.catalog.has(k.$1) ? ' · ${s.catalog.kind(k.$1).length}' : ''}'),
-                          selected: extraKind == k.$1,
-                          onSelected: (_) => setState(() => extraKind = k.$1),
-                        ),
-                      ),
-                  ]),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: PremiumTabs(
+                    [for (final k in _extraKinds) PTab(k.$1, k.$2, k.$3, count: s.catalog.has(k.$1) ? s.catalog.kind(k.$1).length : 0)],
+                    value: extraKind,
+                    sub: true,
+                    counts: true,
+                    color: VColors.gold,
+                    onChanged: (id) => setState(() => extraKind = id),
+                  ),
                 ),
               if (tab == 'owned')
                 Padding(
@@ -266,9 +253,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
                   child: Row(children: [
                     Text('LOOK', style: VText.m(10)),
                     const SizedBox(width: 8),
-                    SegmentedButton<bool>(
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                    PremiumSwitch<bool>(
+                      compact: true,
                       segments: const [ButtonSegment(value: false, label: Text('DEFAULT')), ButtonSegment(value: true, label: Text('BY WEAPON'))],
                       selected: {vaultLook},
                       onSelectionChanged: (v) => _setVaultLook(v.first),
@@ -524,3 +510,5 @@ List<Widget> priorityBadges(List<String> priority, Item it, Catalog c, {bool byW
   }
   return out;
 }
+
+String _tidy(String t) => t == t.toUpperCase() && t.length > 1 ? t[0] + t.substring(1).toLowerCase() : t;

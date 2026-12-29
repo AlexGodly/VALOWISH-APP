@@ -149,7 +149,7 @@ class _OfflineCopy extends StatelessWidget {
   }
 }
 
-final _riotArt = RegExp(r'^https://media\.valorant-api\.com/(buddies|flex|playercards)/([0-9a-fA-F-]{36})/(displayicon|largeart|wideart|smallart)\.png$');
+final _riotArt = RegExp(r'^https://media\.valorant-api\.com/(buddies|flex|playercards|weaponskinchromas)/([0-9a-fA-F-]{36})/(displayicon|largeart|wideart|smallart|fullrender)\.png$');
 
 /// The HD copy (website, AI-upscaled) of a Riot buddy, flex or player card
 /// picture, or null.
@@ -160,6 +160,8 @@ String? hdCopy(String url) {
   final folder = switch ((kind, pic)) {
     ('buddies', 'displayicon') => 'buddies',
     ('flex', 'displayicon') => 'flex',
+    // 42.0: every variant of every gun skin (Riot's are 512 px wide, these 1,536).
+    ('weaponskinchromas', 'fullrender') => 'skins',
     ('playercards', 'largeart') => 'playercards',
     ('playercards', 'wideart') => 'playercards-wide',
     ('playercards', 'smallart') || ('playercards', 'displayicon') => 'playercards-small',

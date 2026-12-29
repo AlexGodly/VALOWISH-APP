@@ -23,6 +23,7 @@ import 'friends_list.dart' show FriendRow;
 import 'multiplayer_screen.dart' show answerInvite;
 import 'pack_rip.dart' show sfxPlay;
 import 'person.dart';
+import 'premium_tabs.dart' show TabCount, TabPlate;
 import 'theme.dart';
 import 'vw_badges.dart' show badgeChip;
 import 'wheel_reel.dart' show TokenIcon, tokenName;
@@ -176,6 +177,70 @@ class _NoticesScreenState extends State<NoticesScreen> {
                 itemBuilder: (_) => const [PopupMenuItem(value: 'read', child: Text('Mark all as read')), PopupMenuItem(value: 'clear', child: Text('Clear the history'))],
               ),
             ];
+            final tabs = [for (final t in _tabs) if (minigamesOn() || t.$1 == 'all' || t.$1 == 'friend') t];
+            // 42.0: with room, the kinds stand beside the list and the list has columns.
+            if (MediaQuery.sizeOf(context).width >= 1000) {
+              Widget kind((String, String, IconData) t) {
+                final c = t.$1 == 'all' ? VColors.red : t.$1 == 'msg' ? VColors.violet : noticeLook(t.$1).$2, on = tab == t.$1;
+                final count = t.$1 == 'msg' ? 0 : n.unread(t.$1 == 'all' ? null : t.$1);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Stack(children: [
+                    if (on) Positioned.fill(child: TabPlate(sub: true, color: c)),
+                    Material(
+                      color: Colors.transparent,
+                      shape: cutShape(cut: 8),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => setState(() {
+                          tab = t.$1;
+                          _look();
+                        }),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                          child: Row(children: [
+                            Icon(t.$3, size: 20, color: on ? c : VColors.muted),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(t.$2, style: VText.d(16.5, weight: FontWeight.w800, color: on ? VColors.text : VColors.muted))),
+                            if (count > 0) TabCount(count),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ]),
+                );
+              }
+
+              final side = pagePad(context).left;
+              return Scaffold(
+                backgroundColor: widget.embedded ? Colors.transparent : null,
+                appBar: widget.embedded ? null : AppBar(title: const Text('NOTIFICATIONS')),
+                body: Padding(
+                  padding: EdgeInsets.fromLTRB(side, widget.embedded ? 12 : 6, side, 0),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    SizedBox(
+                      width: 236,
+                      child: SingleChildScrollView(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          if (widget.embedded) Padding(padding: const EdgeInsets.only(left: 4, bottom: 10), child: Text('Notifications', style: VText.d(28, weight: FontWeight.w900))),
+                          Panel(padding: const EdgeInsets.fromLTRB(8, 8, 8, 4), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final t in tabs) kind(t)])),
+                          Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: tools)),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: ListView(padding: EdgeInsets.only(bottom: widget.embedded ? 90 : 60), children: [
+                        if (s.cloud.user == null)
+                          const _Empty(Icons.lock_outline, 'Log in to receive', 'Friend requests, gifts, trades and drops are sent to your VALOWISH account.')
+                        else
+                          ..._body(context, s, n, wide: true),
+                      ]),
+                    ),
+                  ]),
+                ),
+              );
+            }
             return Scaffold(
               backgroundColor: widget.embedded ? Colors.transparent : null,
               appBar: widget.embedded ? null : AppBar(title: const Text('NOTIFICATIONS'), actions: tools),
@@ -200,7 +265,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
         );
       });
 
-  List<Widget> _body(BuildContext context, AppScope s, Notices n) {
+  List<Widget> _body(BuildContext context, AppScope s, Notices n, {bool wide = false}) {
     for (final x in n.all) {
       for (final id in [...x.cards, '${x.m['card'] ?? ''}']) {
         if (id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(id));
@@ -268,14 +333,26 @@ class _NoticesScreenState extends State<NoticesScreen> {
         ),
       ));
     }
-    var last = '';
-    for (final (at, w) in rows) {
-      final d = day(at);
-      if (d != last) {
-        last = d;
-        out.add(Padding(padding: const EdgeInsets.fromLTRB(2, 8, 0, 8), child: Text(d, style: VText.b(13, weight: FontWeight.w800, color: VColors.muted))));
+    if (wide) {
+      final days = <String, List<Widget>>{};
+      for (final (at, w) in rows) {
+        days.putIfAbsent(day(at), () => []).add(w);
       }
-      out.add(Padding(padding: const EdgeInsets.only(bottom: 9), child: w));
+      for (final d in days.entries) {
+        out.add(Padding(padding: const EdgeInsets.fromLTRB(2, 6, 0, 8), child: Text(d.key, style: VText.d(18, weight: FontWeight.w900, color: VColors.muted))));
+        out.add(_Columns(d.value));
+        out.add(const SizedBox(height: 10));
+      }
+    } else {
+      var last = '';
+      for (final (at, w) in rows) {
+        final d = day(at);
+        if (d != last) {
+          last = d;
+          out.add(Padding(padding: const EdgeInsets.fromLTRB(2, 8, 0, 8), child: Text(d, style: VText.b(13, weight: FontWeight.w800, color: VColors.muted))));
+        }
+        out.add(Padding(padding: const EdgeInsets.only(bottom: 9), child: w));
+      }
     }
     if (rows.isEmpty && tab != 'trade' && tab != 'friend' && (tab != 'all' || VwFriends.instance.incoming.isEmpty)) {
       out.add(!n.loaded && tab != 'code'
@@ -292,6 +369,26 @@ class _NoticesScreenState extends State<NoticesScreen> {
     }
     return out;
   }
+}
+
+/// Cards of any height in as many columns as fit, dealt left to right.
+class _Columns extends StatelessWidget {
+  const _Columns(this.children);
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final per = (c.maxWidth / 430).floor().clamp(1, 4);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var k = 0; k < per; k++) ...[
+            if (k > 0) const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = k; i < children.length; i += per) Padding(padding: const EdgeInsets.only(bottom: 12), child: children[i]),
+              ]),
+            ),
+          ],
+        ]);
+      });
 }
 
 class _Empty extends StatelessWidget {

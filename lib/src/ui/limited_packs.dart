@@ -16,6 +16,7 @@ import 'net_image.dart';
 import 'pack_rip.dart' show PackLook, PackWrapper;
 import 'theme.dart' hide editionColor;
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// A cover card for every card game, shipped with VALOWISH.
 Map<String, String> _covers = const {};
@@ -137,7 +138,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
         top: 10,
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final (id, t) in const [('all', 'ALL'), ('mixed', 'MIXED PACKS'), ('games', 'CARD GAMES')])
-            ChoiceChip(label: Text(t), showCheckmark: false, selected: show == id, onSelected: (_) => setState(() => show = id)),
+            PremiumChip(label: Text(t), showCheckmark: false, selected: show == id, onSelected: (_) => setState(() => show = id)),
         ]),
       ),
       if (packs.isEmpty) box(top: 26, Center(child: Muted(book.tcgOn ? 'No pack has that name.' : 'No pack has that name. Card games are off in Settings, Minigames.'))),

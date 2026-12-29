@@ -11,6 +11,7 @@ import 'cosmetics.dart' show WeaponPick;
 import 'collection_actions.dart' show pickItems;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Purchase Rules and Purchase Phases: the same editor as the website's Daily Store tabs.
 class StrategyScreen extends StatelessWidget {
@@ -25,12 +26,12 @@ class StrategyScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('PURCHASE RULES'),
-          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
-            Tab(text: 'PRESETS'),
-            Tab(text: 'WEAPONS'),
-            Tab(text: 'LIMITS & BUDGET'),
-            Tab(text: 'CUSTOM RULES'),
-            Tab(text: 'PHASES'),
+          bottom: const PremiumTabBar(tabs: [
+            ('Presets', Icons.bookmarks_outlined),
+            ('Weapons', Icons.gps_fixed),
+            ('Limits and budget', Icons.account_balance_wallet_outlined),
+            ('Custom rules', Icons.rule),
+            ('Phases', Icons.timeline),
           ]),
         ),
         body: Live(builder: (context, s) {

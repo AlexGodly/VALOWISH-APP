@@ -11,6 +11,7 @@ import 'profile_tools.dart' show RankPair;
 import 'net_image.dart';
 import 'riot_link_ui.dart' show RiotLinkBar;
 import 'theme.dart';
+import 'top_plates.dart';
 import 'ui_sfx.dart';
 import 'widgets.dart';
 
@@ -110,15 +111,14 @@ class _ProfileChipState extends State<ProfileChip> {
   @override
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
-      if (s.data.riotProfiles.isEmpty) return const _AddChip();
+      if (s.data.riotProfiles.isEmpty) return const Padding(padding: EdgeInsets.only(left: 13), child: _AddChip());
       final full = s.data.profileName;
       final i = full.lastIndexOf('#');
       final name = i < 0 ? full : full.substring(0, i);
       final tag = i < 0 ? '' : full.substring(i + 1);
       final count = _order(s).length;
       final narrow = MediaQuery.sizeOf(context).width < 420;
-      final maxW = narrow ? 160.0 : 300.0;
-      final h = narrow ? 44.0 : 50.0;
+      final h = narrow ? 44.0 : 56.0;
       return SfxTag('switch', child: GestureDetector(
         onHorizontalDragStart: (_) => _drag = 0,
         onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
@@ -128,90 +128,70 @@ class _ProfileChipState extends State<ProfileChip> {
           _step(s, (_drag + v / 10) < 0 ? 1 : -1);
         },
         child: Tooltip(
-          message: count > 1 ? 'Tap to switch · swipe for the next or previous account' : 'Switch account',
-          child: InkWell(
-            onTap: () => showProfileSwitcher(context),
-            customBorder: cutShape(cut: 8),
-            // 18.0.1: the Riot account's player card and banner, with the Riot ID on it.
-            child: Builder(builder: (context) {
-              s.catalog.ensure('playercards');
-              final ident = Identities.of(s, s.data.profileId);
-              final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
-              final hasCard = card != null && card.known;
-              final banner = hasCard && card.hero.isNotEmpty ? card.hero : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/wideart.png');
-              final thumb = hasCard && card.small.isNotEmpty ? card.small : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/smallart.png');
-              const accent = VColors.red;
-              return Container(
-                height: h,
-                decoration: ShapeDecoration(
-                  shape: cutShape(cut: 10, side: BorderSide(color: accent.withValues(alpha: 0.85), width: 1.4)),
-                  gradient: const LinearGradient(colors: [VColor(0xFF2A0F14), VColors.panel]),
-                  shadows: [BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 18, spreadRadius: 1)],
-                ),
-                child: ClipPath(
-                  clipper: ShapeBorderClipper(shape: cutShape(cut: 8)),
-                  child: Stack(children: [
-                    if (banner.isNotEmpty)
-                      Positioned.fill(child: Opacity(opacity: 0.6, child: webImage(banner, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
-                    // A soft shine across the top edge.
-                    Positioned(left: 0, right: 0, top: 0, height: h * 0.45, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.white.withValues(alpha: 0.10), VColors.white.withValues(alpha: 0)])))),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.black.withValues(alpha: 0.15), VColors.black.withValues(alpha: 0.55), VColors.black.withValues(alpha: 0.75)], stops: const [0, 0.5, 1])),
-                      ),
-                    ),
-                    Positioned(left: 0, right: 0, bottom: 0, height: 2.5, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [accent, accent.withValues(alpha: 0.2)])))),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                          width: h - 8,
-                          height: h - 8,
-                          decoration: ShapeDecoration(shape: cutShape(cut: 6, side: BorderSide(color: accent.withValues(alpha: 0.9), width: 1.2))),
-                          child: thumb.isNotEmpty
-                              ? CutClip(cut: 6, child: webImage(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Center(child: VIcon(VGlyph.riot, size: 17, color: VColors.red))))
-                              : const Center(child: VIcon(VGlyph.riot, size: 17, color: VColors.red, active: true)),
-                        ),
-                        const SizedBox(width: 9),
-                        Flexible(
-                          child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: maxW),
-                          child: ClipRect(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              transitionBuilder: (child, a) => SlideTransition(
-                                position: Tween(begin: Offset(_dir * 0.6, 0), end: Offset.zero).animate(a),
-                                child: FadeTransition(opacity: a, child: child),
-                              ),
-                              child: FittedBox(
-                                key: ValueKey(full),
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text.rich(
-                                  TextSpan(children: [
-                                    TextSpan(text: name.toUpperCase(), style: VText.d(narrow ? 17 : 20, color: VColors.white, weight: FontWeight.w900, spacing: 0.5).copyWith(shadows: const [Shadow(color: VColors.black, blurRadius: 6)])),
-                                    if (tag.isNotEmpty) TextSpan(text: ' #$tag', style: VText.b(12, color: VColors.white70, weight: FontWeight.w700).copyWith(shadows: const [Shadow(color: VColors.black, blurRadius: 6)])),
-                                  ]),
-                                  maxLines: 1,
-                                ),
-                              ),
+          message: count > 1 ? 'Tap to switch, swipe for the next or previous account' : 'Switch account',
+          // 42.0: the account's player card fills its plate.
+          child: Builder(builder: (context) {
+            s.catalog.ensure('playercards');
+            final ident = Identities.of(s, s.data.profileId);
+            final card = ident.card.isEmpty ? null : s.catalog.item('playercards:${ident.card}');
+            final hasCard = card != null && card.known;
+            final banner = hasCard && card.hero.isNotEmpty ? card.hero : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/wideart.png');
+            final thumb = hasCard && card.small.isNotEmpty ? card.small : (ident.card.isEmpty ? '' : 'https://media.valorant-api.com/playercards/${ident.card}/smallart.png');
+            const accent = VColors.red;
+            const riot = Center(child: VIcon(VGlyph.riot, size: 20, color: VColors.red, active: true));
+            return TopPlate(
+              left: false,
+              height: h,
+              accent: accent,
+              tint: const Color(0xFF7A2323),
+              onTap: () => showProfileSwitcher(context),
+              art: banner.isEmpty ? null : webImage(banner, fit: BoxFit.cover, alignment: Alignment.center, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(plateSlant(h) + 5, 0, narrow ? 7 : 11, 0),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  PlatePic(size: h * 0.74, color: accent, child: thumb.isEmpty ? riot : webImage(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => riot)),
+                  SizedBox(width: narrow ? 8 : 12),
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: narrow ? 160 : 300, minWidth: narrow ? 0 : 120),
+                      child: ClipRect(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          layoutBuilder: (cur, old) => Stack(alignment: Alignment.centerLeft, children: [...old, if (cur != null) cur]),
+                          transitionBuilder: (child, a) => SlideTransition(
+                            position: Tween(begin: Offset(_dir * 0.6, 0), end: Offset.zero).animate(a),
+                            child: FadeTransition(opacity: a, child: child),
+                          ),
+                          child: FittedBox(
+                            key: ValueKey(full),
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text.rich(
+                              TextSpan(children: [
+                                TextSpan(text: name.toUpperCase(), style: VText.d(narrow ? 18 : 23, color: Colors.white, weight: FontWeight.w900, spacing: 0.5).copyWith(shadows: kPlateShadow)),
+                                if (tag.isNotEmpty) TextSpan(text: ' #$tag', style: VText.d(narrow ? 13 : 17, color: const Color(0xFFC3CBD5), weight: FontWeight.w800).copyWith(shadows: kPlateShadow)),
+                              ]),
+                              maxLines: 1,
                             ),
                           ),
                         ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(color: accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(4)),
-                          child: Icon(count > 1 ? Icons.swap_horiz : Icons.unfold_more, size: 16, color: VColors.white),
-                        ),
-                      ]),
+                      ),
                     ),
-                  ]),
-                ),
-              );
-            }),
-          ),
+                  ),
+                  SizedBox(width: narrow ? 7 : 14),
+                  Container(
+                    width: h * 0.54,
+                    height: h * 0.54,
+                    decoration: ShapeDecoration(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      shape: BeveledRectangleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.24)), borderRadius: BorderRadius.only(topRight: Radius.circular(h * 0.11), bottomLeft: Radius.circular(h * 0.11))),
+                    ),
+                    child: Icon(count > 1 ? Icons.swap_horiz : Icons.unfold_more, size: h * 0.35, color: Colors.white),
+                  ),
+                ]),
+              ),
+            );
+          }),
         ),
       ));
     });

@@ -7,6 +7,7 @@ import '../data/store_prefs.dart';
 import 'store_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 Future<void> openStoreExperience(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute(builder: (_) => const StoreExperienceScreen(), settings: const RouteSettings(name: 'Store Experience')));
@@ -43,9 +44,8 @@ class StoreExperienceScreen extends StatelessWidget {
                 leading: Icon(icon, color: VColors.red),
                 title: Text(title),
                 subtitle: Text(switch (p.revealMode(store)) { 'tap' => 'Tap to reveal', 'scratch' => 'Scratch to reveal (half the card opens it)', _ => 'Already revealed' }, style: VText.b(12, color: VColors.muted)),
-                trailing: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                trailing: PremiumSwitch<String>(
+                  compact: true,
                   segments: const [
                     ButtonSegment(value: 'tap', label: Text('TAP')),
                     ButtonSegment(value: 'scratch', label: Text('SCRATCH')),
@@ -69,7 +69,7 @@ class StoreExperienceScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final o in opts)
-                      ChoiceChip(label: Text(o.$2), selected: p.get<String>(key) == o.$1, onSelected: (_) => p.put(key, o.$1)),
+                      PremiumChip(label: Text(o.$2), selected: p.get<String>(key) == o.$1, onSelected: (_) => p.put(key, o.$1)),
                   ]),
                 ),
               );

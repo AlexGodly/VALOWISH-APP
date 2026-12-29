@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../data/game_commands.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 Future<void> openGameCommands(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GameCommandsScreen()));
 
@@ -69,11 +70,11 @@ class _GameCommandsScreenState extends State<GameCommandsScreen> {
       SizedBox(
         height: 38,
         child: ListView(scrollDirection: Axis.horizontal, children: [
-          Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(avatar: const Icon(Icons.terminal, size: 16), label: const Text('All'), selected: cat.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => cat = ''))),
+          Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(avatar: const Icon(Icons.terminal, size: 16), label: const Text('All'), selected: cat.isEmpty, showCheckmark: false, onSelected: (_) => setState(() => cat = ''))),
           for (final c in kCommandCategories)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(avatar: Icon(_icons[c], size: 16), label: Text(c), selected: cat == c, showCheckmark: false, onSelected: (_) => setState(() => cat = cat == c ? '' : c)),
+              child: PremiumChip(avatar: Icon(_icons[c], size: 16), label: Text(c), selected: cat == c, showCheckmark: false, onSelected: (_) => setState(() => cat = cat == c ? '' : c)),
             ),
         ]),
       ),

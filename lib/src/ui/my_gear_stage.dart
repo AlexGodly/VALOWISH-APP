@@ -63,14 +63,14 @@ class _Lines extends CustomPainter {
 
 /// One gun on the board: its skin, its buddy, its name.
 class _GunTile extends StatefulWidget {
-  const _GunTile({required this.weapon, required this.gun, required this.random, required this.silhouette, required this.onTap, required this.onBuddy, required this.onMenu});
+  const _GunTile({required this.weapon, required this.gun, required this.random, required this.silhouette, required this.onTap, required this.onBuddy, this.onMenu});
   final Weapon weapon;
   final Map gun;
   final bool random;
   final String silhouette;
   final VoidCallback onTap;
   final VoidCallback? onBuddy;
-  final void Function(Offset at) onMenu;
+  final void Function(Offset at)? onMenu;
   @override
   State<_GunTile> createState() => _GunTileState();
 }
@@ -94,15 +94,15 @@ class _GunTileState extends State<_GunTile> {
         onEnter: (_) => setState(() => over = true),
         onExit: (_) => setState(() => over = false),
         child: GestureDetector(
-          onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
+          onSecondaryTapUp: widget.onMenu == null ? null : (d) => widget.onMenu!(d.globalPosition),
           child: Material(
             color: over ? VColors.white.withValues(alpha: 0.09) : VColors.white.withValues(alpha: 0.045),
             shape: Border.all(color: over ? VColors.text : VColors.white.withValues(alpha: 0.16)),
             child: InkWell(
               onTap: widget.onTap,
-              onLongPress: () {
+              onLongPress: widget.onMenu == null ? null : () {
                 final box = context.findRenderObject()! as RenderBox;
-                widget.onMenu(box.localToGlobal(box.size.center(Offset.zero)));
+                widget.onMenu!(box.localToGlobal(box.size.center(Offset.zero)));
               },
               child: LayoutBuilder(builder: (context, box) {
                 final low = box.maxHeight < 104;
@@ -160,7 +160,8 @@ class _GunTileState extends State<_GunTile> {
 
 /// The game's wheel of four sprays and flexes.
 class _Wheel extends StatelessWidget {
-  const _Wheel({required this.exprs, required this.size, required this.onTap, this.selected = -1, this.preview});
+  const _Wheel({required this.exprs, required this.size, required this.onTap, this.selected = -1, this.preview, this.readOnly = false});
+  final bool readOnly;
   final List<_Expr> exprs;
   final double size;
   final void Function(int slot) onTap;
@@ -187,7 +188,7 @@ class _Wheel extends StatelessWidget {
                   child: InkResponse(
                     onTap: () => onTap(i),
                     radius: size * 0.17,
-                    child: SizedBox.square(dimension: size * 0.27, child: it.known ? Art(it, height: size * 0.27) : const Icon(Icons.add, color: VColors.muted)),
+                    child: SizedBox.square(dimension: size * 0.27, child: it.known ? Art(it, height: size * 0.27) : Icon(readOnly ? Icons.remove : Icons.add, color: VColors.muted)),
                   ),
                 );
               }),
@@ -236,7 +237,7 @@ class _CardStand extends StatelessWidget {
   final Item card, title;
   final String name;
   final int level;
-  final VoidCallback onCard, onTitle;
+  final VoidCallback? onCard, onTitle;
   @override
   Widget build(BuildContext context) => AspectRatio(
         aspectRatio: 0.42,
@@ -247,7 +248,7 @@ class _CardStand extends StatelessWidget {
               child: InkWell(
                 onTap: onCard,
                 child: Stack(fit: StackFit.expand, children: [
-                  if (card.known) webImage(card.icon.isNotEmpty ? card.icon : card.small, fit: BoxFit.cover) else const Icon(Icons.add_photo_alternate_outlined, color: VColors.muted),
+                  if (card.known) webImage(card.icon.isNotEmpty ? card.icon : card.small, fit: BoxFit.cover) else Icon(onCard == null ? Icons.portrait : Icons.add_photo_alternate_outlined, color: VColors.muted),
                   const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xE6000000)]))),
                 ]),
               ),
@@ -277,8 +278,7 @@ class _CardStand extends StatelessWidget {
                 if (name.isNotEmpty) Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800, color: Colors.white)),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Flexible(child: Text(title.known ? title.name : 'No title', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700, color: const Color(0xFFE6C599)))),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.edit, size: 12, color: Colors.white70),
+                  if (onTitle != null) ...const [SizedBox(width: 4), Icon(Icons.edit, size: 12, color: Colors.white70)],
                 ]),
               ]),
             ),
@@ -288,6 +288,157 @@ class _CardStand extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------- the board
+
+Widget _boardName(String t, {TextAlign align = TextAlign.center}) => Text(t.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: align, style: VText.d(20, weight: FontWeight.w900));
+
+/// 42.0: every gun by its kind, the card and the wheel, for My Gear and for
+/// profiles. Without a list of its own: put it in one.
+class _GunsBoard extends StatelessWidget {
+  const _GunsBoard({required this.guns, required this.tile, required this.stand, required this.wheel, this.under, this.height = 700});
+  final List<(Weapon, Map)> guns;
+  final Widget Function(Weapon w, Map g) tile;
+  final Widget stand;
+  final Widget Function(double size) wheel;
+
+  /// Below the wheel.
+  final Widget? under;
+
+  /// How tall the board is when it has the game's columns.
+  final double height;
+
+  List<(Weapon, Map)> _of(String c) => [for (final g in guns) if (g.$1.category == c) g];
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < 900) {
+          final cols = box.maxWidth >= 600 ? 3 : 2;
+          final tileW = (box.maxWidth - 10 * (cols - 1)) / cols;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              SizedBox(width: (box.maxWidth * 0.37).clamp(112.0, 190.0), child: stand),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(children: [
+                  _boardName('Expressions'),
+                  const SizedBox(height: 10),
+                  LayoutBuilder(builder: (context, b) => wheel(math.min(b.maxWidth, 250))),
+                  if (under != null) ...[const SizedBox(height: 12), under!],
+                ]),
+              ),
+            ]),
+            for (final c in _kCategories.entries)
+              if (_of(c.key) case final l when l.isNotEmpty) ...[
+                Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: _boardName(c.value, align: TextAlign.start)),
+                Wrap(spacing: 10, runSpacing: 10, children: [
+                  // Two in a row: the Phantom and the Vandal stay side by side, the Warden under them.
+                  for (final g in cols == 2 ? [...l.where((x) => x.$1.name != 'Warden'), ...l.where((x) => x.$1.name == 'Warden')] : l)
+                    SizedBox(width: c.key == 'melee' && l.length == 1 ? box.maxWidth : tileW - 0.01, height: 118, child: tile(g.$1, g.$2)),
+                ]),
+              ]
+              else
+                const SizedBox(),
+          ]);
+        }
+        const gap = 10.0, head = 44.0;
+        final apart = (box.maxWidth * 0.017).clamp(12.0, 54.0);
+        Widget column(List<String> cats) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (i, c) in cats.indexed) ...[
+                SizedBox(height: head, child: Align(alignment: i == 0 ? Alignment.topCenter : Alignment.center, child: _boardName(_kCategories[c]!))),
+                for (final (j, g) in _of(c).indexed) Expanded(child: Padding(padding: EdgeInsets.only(bottom: j == _of(c).length - 1 ? 0 : gap), child: tile(g.$1, g.$2))),
+              ],
+            ]);
+        return SizedBox(
+          height: height,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final c in _kBoard) Expanded(flex: 10, child: Padding(padding: EdgeInsets.only(right: apart), child: column(c))),
+            Expanded(
+              flex: 9,
+              child: Column(children: [
+                SizedBox(height: head + 8, child: Align(alignment: Alignment.topCenter, child: _boardName('Player card'))),
+                Expanded(child: stand),
+                SizedBox(height: head + 4, child: Center(child: _boardName('Expressions'))),
+                wheel(height * 0.29),
+                if (under != null) ...[const SizedBox(height: 8), under!],
+              ]),
+            ),
+          ]),
+        );
+      });
+}
+
+/// Someone's gear the way the game shows it: a tap opens a skin, a buddy, the
+/// card or an expression. [lo] has the shape Riot gives (see [loadoutToVirtual]).
+class GearBoard extends StatelessWidget {
+  const GearBoard({super.key, required this.lo, this.name = '', this.level = 0});
+  final Map lo;
+  final String name;
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context), id = asMap(lo['Identity']);
+    final byWeapon = {for (final w in s.catalog.weaponList) w.id.toLowerCase(): w};
+    final given = {for (final g in asList(lo['Guns']).whereType<Map>()) '${g['ID']}'.toLowerCase(): g};
+    // Guns it says nothing about have their standard skin.
+    final guns = [
+      for (final w in byWeapon.values)
+        (w, given[w.id.toLowerCase()] ?? {'ID': w.id, 'SkinID': s.catalog.kind('skins').where((x) => x.weapon == w.name && x.isDefault).firstOrNull?.id ?? ''}),
+    ]..sort((a, b) => a.$1.order.compareTo(b.$1.order));
+    final card = s.catalog.item('playercards:${'${id['PlayerCardID'] ?? ''}'.toLowerCase()}'), title = s.catalog.item('playertitles:${'${id['PlayerTitleID'] ?? ''}'.toLowerCase()}');
+    final exprs = _expressions(lo);
+    while (exprs.length < 4) {
+      exprs.add(_Expr('', '', 'sprays'));
+    }
+    void open(Item it) {
+      if (it.known) openSkin(context, it.id);
+    }
+
+    final w = MediaQuery.sizeOf(context).width;
+    return ClipPath(
+      clipper: ShapeBorderClipper(shape: cutShape(cut: 16)),
+      child: _Backdrop(
+        child: Padding(
+          padding: EdgeInsets.all(w < 700 ? 13 : 22),
+          child: _GunsBoard(
+            guns: guns,
+            height: math.max(620, math.min(w * 0.5, 860)),
+            tile: (w, g) {
+              final bid = '${g['CharmID'] ?? ''}'.isEmpty ? null : s.catalog.idForRiot('buddies', '${g['CharmID']}'), buddy = bid == null ? null : s.catalog.item(bid);
+              return _GunTile(
+                weapon: w,
+                gun: g,
+                random: false,
+                silhouette: '',
+                onTap: () => open(s.catalog.item('${g['SkinID'] ?? ''}'.toLowerCase())),
+                onBuddy: buddy != null && buddy.known ? () => open(buddy) : null,
+              );
+            },
+            stand: _CardStand(card: card, title: title, name: name, level: level, onCard: card.known ? () => open(card) : null, onTitle: null),
+            wheel: (size) => _Wheel(exprs: exprs, size: size, readOnly: true, onTap: (i) => open(s.catalog.item(s.catalog.idForRiot(exprs[i].kind, exprs[i].asset) ?? ''))),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A profile's saved gear ({card, title, sprays, guns: [{weapon, skin, chroma,
+/// buddy}]}) in the shape Riot gives.
+Map<String, dynamic> gearToVirtual(AppScope s, Map gear) {
+  final byName = {for (final w in s.catalog.weaponList) ...{w.name.toLowerCase(): w.id, w.id.toLowerCase(): w.id}};
+  final sprays = [for (final x in asList(gear['sprays'])) x is Map ? '${x['kind'] == 'flex' ? 'flex' : 'sprays'}:${_bareId(x['asset'])}' : '${x ?? ''}'];
+  return {
+    'Identity': {'PlayerCardID': _bareId(gear['card']), 'PlayerTitleID': _bareId(gear['title'])},
+    'Guns': [
+      for (final g in asList(gear['guns']).whereType<Map>())
+        if (byName['${g['weapon'] ?? ''}'.toLowerCase()] ?? byName[s.catalog.item('${g['skin'] ?? ''}'.toLowerCase()).weapon.toLowerCase()] case final id?)
+          {'ID': id, 'SkinID': '${g['skin'] ?? ''}'.toLowerCase(), 'ChromaID': '${g['chroma'] ?? ''}', 'CharmID': '${g['buddy'] ?? ''}'.isEmpty ? null : _bareId(g['buddy'])},
+    ],
+    'Expressions': [
+      for (final (i, x) in sprays.take(4).indexed) {'EquipSlotID': i < kSpraySlots.length ? kSpraySlots[i] : '$i', 'AssetID': _bareId(x), 'TypeID': x.startsWith('flex') ? _kFlexType : _kSprayType},
+    ],
+  };
+}
 
 extension _GearBoard on _MyGearScreenState {
   List<(Weapon, Map)> _guns(AppScope s, Map lo) {
@@ -393,80 +544,39 @@ extension _GearBoard on _MyGearScreenState {
         ),
       );
 
-  Widget _name(String t, {TextAlign align = TextAlign.center}) => Text(t.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: align, style: VText.d(20, weight: FontWeight.w900));
-
   Widget _board(BuildContext context, AppScope s, Map lo) => LayoutBuilder(builder: (context, box) {
-        final guns = _guns(s, lo), exprs = _expressions(lo);
-        List<(Weapon, Map)> of(String c) => [for (final g in guns) if (g.$1.category == c) g];
-        final wide = box.maxWidth >= 960;
-        if (!wide) {
-          final cols = box.maxWidth >= 640 ? 3 : 2;
-          final tileW = (box.maxWidth - 32 - 10 * (cols - 1)) / cols;
-          final standW = (box.maxWidth * 0.34).clamp(112.0, 190.0);
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 80), children: [
-            _top(context, s, lo),
-            const SizedBox(height: 22),
+        final guns = _guns(s, lo), exprs = _expressions(lo), wide = box.maxWidth >= 960;
+        final side = wide ? (box.maxWidth * 0.028).clamp(20.0, 90.0) : 16.0;
+        Widget wheel(double size) => _Wheel(exprs: exprs, size: size, onTap: (i) => _openItems(context, s, 'sprays', slot: i));
+        return ListView(padding: EdgeInsets.fromLTRB(side, 12, side, wide ? 30 : 80), children: [
+          _top(context, s, lo),
+          SizedBox(height: wide ? 14 : 22),
+          if (weaponView == 'board')
+            _GunsBoard(
+              guns: guns,
+              height: math.max(570.0, math.min(box.maxHeight - 80, box.maxWidth * 0.56)),
+              tile: (w, g) => _tileFor(context, s, w, g),
+              stand: _stand(context, s, lo),
+              wheel: wheel,
+              under: _dices(s, exprs),
+            )
+          else if (!wide) ...[
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              SizedBox(width: standW, child: _stand(context, s, lo)),
+              SizedBox(width: (box.maxWidth * 0.34).clamp(112.0, 190.0), child: _stand(context, s, lo)),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(children: [
-                  _name('Expressions'),
+                  _boardName('Expressions'),
                   const SizedBox(height: 10),
-                  LayoutBuilder(builder: (context, b) => _Wheel(exprs: exprs, size: math.min(b.maxWidth, 250), onTap: (i) => _openItems(context, s, 'sprays', slot: i))),
+                  LayoutBuilder(builder: (context, b) => wheel(math.min(b.maxWidth, 250))),
                   const SizedBox(height: 12),
                   _dices(s, exprs),
                 ]),
               ),
             ]),
-            if (weaponView == 'board')
-              for (final c in _kCategories.entries)
-                if (of(c.key) case final l when l.isNotEmpty) ...[
-                  Padding(padding: const EdgeInsets.only(top: 22, bottom: 10), child: _name(c.value, align: TextAlign.start)),
-                  Wrap(spacing: 10, runSpacing: 10, children: [
-                    for (final g in l) SizedBox(width: c.key == 'melee' && l.length == 1 ? box.maxWidth - 32 : tileW - 0.01, height: 118, child: _tileFor(context, s, g.$1, g.$2)),
-                  ]),
-                ]
-                else
-                  const SizedBox()
-            else ...[
-              const SizedBox(height: 22),
-              _weapons(context, s, _sorted(s, guns)),
-            ],
-          ]);
-        }
-        const gap = 10.0, head = 44.0;
-        final side = (box.maxWidth * 0.028).clamp(20.0, 90.0);
-        final h = math.max(570.0, math.min(box.maxHeight - 80, box.maxWidth * 0.56));
-        Widget column(List<String> cats) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (i, c) in cats.indexed) ...[
-                SizedBox(height: head, child: Align(alignment: i == 0 ? Alignment.topCenter : Alignment.center, child: _name(_kCategories[c]!))),
-                for (final (j, g) in of(c).indexed)
-                  Expanded(child: Padding(padding: EdgeInsets.only(bottom: j == of(c).length - 1 ? 0 : gap), child: _tileFor(context, s, g.$1, g.$2))),
-              ],
-            ]);
-        return ListView(padding: EdgeInsets.fromLTRB(side, 12, side, 30), children: [
-          _top(context, s, lo),
-          const SizedBox(height: 14),
-          if (weaponView == 'board')
-            SizedBox(
-              height: h,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final c in _kBoard) Expanded(flex: 10, child: Padding(padding: EdgeInsets.only(right: side * 0.6), child: column(c))),
-                Expanded(
-                  flex: 9,
-                  child: Column(children: [
-                    SizedBox(height: head + 8, child: Align(alignment: Alignment.topCenter, child: _name('Player card'))),
-                    Expanded(child: _stand(context, s, lo)),
-                    SizedBox(height: head + 4, child: Center(child: _name('Expressions'))),
-                    _Wheel(exprs: exprs, size: h * 0.29, onTap: (i) => _openItems(context, s, 'sprays', slot: i)),
-                    const SizedBox(height: 8),
-                    _dices(s, exprs),
-                  ]),
-                ),
-              ]),
-            )
-          else
+            const SizedBox(height: 22),
+            _weapons(context, s, _sorted(s, guns)),
+          ] else
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: _weapons(context, s, _sorted(s, guns))),
               const SizedBox(width: 26),
@@ -475,8 +585,8 @@ extension _GearBoard on _MyGearScreenState {
                 child: Column(children: [
                   const SizedBox(height: 10),
                   _stand(context, s, lo),
-                  Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: _name('Expressions')),
-                  _Wheel(exprs: exprs, size: 220, onTap: (i) => _openItems(context, s, 'sprays', slot: i)),
+                  Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: _boardName('Expressions')),
+                  wheel(220),
                 ]),
               ),
             ]),
@@ -573,27 +683,12 @@ class _StageShell extends StatelessWidget {
           bottom: tabs.length < 2
               ? null
               : PreferredSize(
-                  preferredSize: const Size.fromHeight(44),
+                  preferredSize: const Size.fromHeight(56),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        for (final (i, t) in tabs.indexed)
-                          InkWell(
-                            onTap: () => onTab?.call(i),
-                            child: Container(
-                              height: 44,
-                              padding: const EdgeInsets.symmetric(horizontal: 18),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                gradient: i == tab ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, VColors.white.withValues(alpha: 0.14)]) : null,
-                                border: Border(bottom: BorderSide(color: i == tab ? VColors.white : Colors.transparent, width: 2)),
-                              ),
-                              child: Text(t, style: VText.b(14, weight: FontWeight.w800, color: i == tab ? VColors.text : VColors.muted)),
-                            ),
-                          ),
-                      ]),
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: PremiumTabs([for (final (i, t) in tabs.indexed) PTab('$i', t, i == 0 ? Icons.checkroom : Icons.key_outlined)], value: '$tab', fill: false, onChanged: (v) => onTab?.call(int.parse(v))),
                     ),
                   ),
                 ),

@@ -19,10 +19,11 @@ import 'store_image.dart';
 import 'strategy_screen.dart';
 import 'ratings_view.dart';
 import 'reveal_card.dart';
-import 'store_tabs.dart' show RevealProgress, revealAllButton, viewToggleStyle;
+import 'store_tabs.dart' show RevealProgress, revealAllButton;
 import 'theme.dart';
 import 'widgets.dart';
 import 'net_image.dart';
+import 'premium_tabs.dart';
 
 String resetCountdown() {
   final now = DateTime.now().toUtc();
@@ -149,9 +150,8 @@ class _StoreScreenState extends State<StoreScreen> {
               label: const Text('HIDE AGAIN'),
             ),
           const Spacer(),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: viewToggleStyle(),
+          PremiumSwitch<bool>(
+            compact: true,
             segments: const [
               ButtonSegment(value: true, icon: Icon(Icons.grid_view, size: 18), tooltip: 'Compact: every offer on one screen'),
               ButtonSegment(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'Detailed'),

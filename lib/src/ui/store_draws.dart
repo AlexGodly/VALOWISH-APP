@@ -17,6 +17,7 @@ import 'skin_page.dart';
 import 'store_tabs.dart' show RevealProgress, nightBanner, revealAllButton;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 const _editions = ['Select', 'Deluxe', 'Premium', 'Exclusive', 'Ultra'];
 
@@ -220,7 +221,7 @@ class _StoreDrawsScreenState extends State<StoreDrawsScreen> {
               const SizedBox(height: 10),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final x in const [('all', 'Every skin'), ('wishlist', 'My wishlist'), ('notOwned', 'Not owned')])
-                  ChoiceChip(label: Text(x.$2), selected: pool == x.$1, onSelected: (_) {
+                  PremiumChip(label: Text(x.$2), selected: pool == x.$1, onSelected: (_) {
                     setS(() {});
                     setState(() => pool = x.$1);
                   }),
@@ -230,7 +231,7 @@ class _StoreDrawsScreenState extends State<StoreDrawsScreen> {
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final e in _editions)
-                  FilterChip(label: Text(e), selected: editions.contains(e), onSelected: (v) {
+                  PremiumChip(label: Text(e), selected: editions.contains(e), onSelected: (v) {
                     setS(() {});
                     setState(() => v ? editions.add(e) : (editions.length > 1 ? editions.remove(e) : null));
                   }),

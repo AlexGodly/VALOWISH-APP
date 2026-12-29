@@ -3,9 +3,10 @@ import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
-import 'admin_screen.dart' show AdminState, AppSettings, openAdmin;
+import 'admin_screen.dart' show AppBanner, AdminState, AppSettings, openAdmin;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
+import '../data/json_util.dart' show asMap;
 import '../data/minigames.dart' show MiniStats;
 import 'package:flutter/foundation.dart';
 import 'dart:io';
@@ -58,6 +59,7 @@ import 'special_dock.dart';
 import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
+import 'top_plates.dart' show kPlateGap, plateSlant;
 import 'app_icon.dart' show AppMark;
 import 'look.dart' show Look;
 import 'tab_editor.dart' show openTabEditor;
@@ -411,7 +413,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (s.riot.autoLoad && !TabLayout.stopped('Store', 'daily')) checkOtherStores(s.data, s.catalog, s.riot);
       });
     }
-    _accounts = Timer(const Duration(minutes: 30), _syncAccounts);
+    // 42.0: right after the next store reset, not up to half an hour later.
+    var wait = const Duration(minutes: 30);
+    for (final x in asMap(AppScope.of(context).data.root['riotLive']).values) {
+      final left = DateTime.tryParse('${asMap(asMap(x)['store'])['dailyEnds'] ?? ''}')?.difference(DateTime.now());
+      if (left != null && !left.isNegative && left + const Duration(seconds: 50) < wait) wait = left + const Duration(seconds: 50);
+    }
+    _accounts = Timer(wait, _syncAccounts);
   }
 
   @override
@@ -499,8 +507,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (mounted) StreakAlerts.instance.attach(AppScope.of(context).data);
       if (minigamesOn() && !TabLayout.off('minigames')) {
         CardEconomy.instance.load();
-        AppSettings.instance.load();
       }
+      // One small answer: events, links and the message on top of the app.
+      if (mounted && AppScope.of(context).cloudAvailable) AppSettings.instance.load();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _tapped());
     // 13.0: a World Cup link (…/app/?cup=…) opens it.
@@ -571,9 +580,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           if (!wide) const SizedBox(width: 9),
           // 36.0: you, then the Riot account that is open.
           ValowishChip(name: wide),
-          const SizedBox(width: 8),
-          // The switcher takes the room that's left and shrinks long names.
-          Expanded(child: Align(alignment: wide ? Alignment.centerLeft : Alignment.centerRight, child: const ProfileChip())),
+          // The switcher takes the room that's left and shrinks long names. Its
+          // slanted side slides under the one of your plate.
+          Expanded(
+            child: LayoutBuilder(builder: (context, _) {
+              final h = MediaQuery.sizeOf(context).width < 420 ? 44.0 : 56.0;
+              return Transform.translate(offset: Offset(kPlateGap - plateSlant(h), 0), child: const Align(alignment: Alignment.centerLeft, child: ProfileChip()));
+            }),
+          ),
           const SizedBox(width: 6),
           // Wide screens: the wallet sits in the top bar. Phones: its own row below.
           if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
@@ -587,6 +601,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
     final header = Column(mainAxisSize: MainAxisSize.min, children: [
       headerBar,
+      const AppBanner(),
       // Without a VALOWISH account, everything lives only on this device: say so plainly.
       Live(builder: (context, s) => s.cloudAvailable && s.cloud.user == null && !accountNoteHidden
           ? Padding(
@@ -781,6 +796,43 @@ class _Dock extends StatelessWidget {
   }
 }
 
+/// 42.0: a main tab's own icon by its id ('store', 'Main:live'), as the dock
+/// draws it; [icon] for the ones without a drawing of their own.
+Widget mainTabIcon(String id, IconData icon, {double size = 20, required Color color, bool active = false}) {
+  final own = id.startsWith('Main:') ? id.substring(5) : id;
+  final t = _HomeShellState._fixed.where((t) => t.id == own).firstOrNull;
+  return t == null ? Icon(icon, size: size, color: color) : _dockIcon(t, size, color, active);
+}
+
+/// 42.0: the dock (or with [rail] the sidebar) as [ids] would make it, for the
+/// tab editor. [open]: the one that is lit. A tap tells which one.
+class DockPreview extends StatelessWidget {
+  const DockPreview({super.key, required this.ids, required this.open, required this.onTap, this.rail = false});
+  final List<String> ids;
+  final String open;
+  final ValueChanged<String> onTap;
+  final bool rail;
+
+  @override
+  Widget build(BuildContext context) {
+    final fixed = {for (final t in _HomeShellState._fixed) t.id: t};
+    final tabs = <_MainTab>[
+      for (final (i, id) in ids.indexed)
+        if (fixed[id] case final t?) t
+        else if (TabLayout.info('main', id) case final t?) _MainTab(100 + i, t.label, t.icon, custom: id),
+    ];
+    if (tabs.isEmpty) return const SizedBox();
+    final lit = tabs.where((t) => t.id == open).firstOrNull ?? tabs.first;
+    void go(int page) => onTap(tabs.firstWhere((t) => t.page == page).id);
+    List<DockEntry> places() => [
+          for (final t in tabs)
+            DockEntry(label: t.name, center: t.page == kValowishPage, active: t == lit, icon: (size, color) => SizedBox(width: size + 10, height: size + 8, child: Center(child: _dockIcon(t, size, color, t == lit))), onTap: () => go(t.page)),
+        ];
+    if (rail) return specialDock ? SpecialRail(tabs: places(), top: const AppMark(place: 'top', size: 30)) : _Rail(index: lit.page, onTap: go, tabs: tabs);
+    return LayoutBuilder(builder: (context, box) => specialDock && SpecialDock.fits(box.maxWidth, tabs.length) ? SpecialDock(tabs: places()) : _Dock(index: lit.page, onTap: go, tabs: tabs));
+  }
+}
+
 Widget _dockIcon(_MainTab tab, double size, Color color, bool active) => tab.page == kValowishPage
     ? AppMark(place: 'dock', size: size, color: color)
     : tab.glyph != null
@@ -803,7 +855,7 @@ class _DockItem extends StatelessWidget {
       onTap();
     }
 
-    final names = StorePrefs.instance.on('tabs.labels');
+    final names = TabLayout.flag('tabs.labels');
     return SfxTag('none', child: Semantics(
       button: true,
       selected: active,

@@ -14,6 +14,7 @@ import 'vw_badges.dart';
 import 'wheel_reel.dart' show TokenIcon, tokenName;
 import 'widgets.dart';
 import 'wishcoin.dart' show WishCoin;
+import 'premium_tabs.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 String _err(Object e) => e is PostgrestException ? e.message : 'That didn\'t go through. Check your connection and try again.';
@@ -91,7 +92,7 @@ class _DropsAdminTabState extends State<DropsAdminTab> {
       ]),
       const SizedBox(height: 10),
       Wrap(spacing: 7, runSpacing: 7, children: [
-        for (final (k, t) in const [('all', 'All'), ('on', 'Still open'), ('over', 'Over')]) ChoiceChip(showCheckmark: false, label: Text(t), selected: show == k, onSelected: (_) => setState(() => show = k)),
+        for (final (k, t) in const [('all', 'All'), ('on', 'Still open'), ('over', 'Over')]) PremiumChip(showCheckmark: false, label: Text(t), selected: show == k, onSelected: (_) => setState(() => show = k)),
       ]),
       const SizedBox(height: 12),
       if (l == null)
@@ -286,7 +287,7 @@ class _DropEditorState extends State<_DropEditor> {
                 const DeckTitle('WHO GETS IT', icon: Icons.people_outline, color: VColors.red),
                 if (widget.editing) Muted('${_who(audience)}. Send one like it to reach someone else.', size: 13.5) else ...[
                 Wrap(spacing: 7, runSpacing: 7, children: [
-                  for (final (k, l) in const [('all', 'Everyone'), ('users', 'Specific users'), ('badges', 'By badge')]) ChoiceChip(label: Text(l), selected: kind == k, onSelected: (_) => setState(() => kind = k)),
+                  for (final (k, l) in const [('all', 'Everyone'), ('users', 'Specific users'), ('badges', 'By badge')]) PremiumChip(label: Text(l), selected: kind == k, onSelected: (_) => setState(() => kind = k)),
                 ]),
                 if (kind == 'users') ...[
                   const SizedBox(height: 10),
@@ -297,7 +298,7 @@ class _DropEditorState extends State<_DropEditor> {
                 if (kind == 'badges') ...[
                   const SizedBox(height: 10),
                   Wrap(spacing: 6, runSpacing: 6, children: [
-                    for (final b in BadgeDefs.instance.defs.keys) FilterChip(label: Text(BadgeDefs.instance.nameOf(b)), selected: badges.contains(b), onSelected: (v) => setState(() => v ? badges.add(b) : badges.remove(b))),
+                    for (final b in BadgeDefs.instance.defs.keys) PremiumChip(label: Text(BadgeDefs.instance.nameOf(b)), selected: badges.contains(b), onSelected: (v) => setState(() => v ? badges.add(b) : badges.remove(b))),
                   ]),
                 ],
                 ],
@@ -359,16 +360,16 @@ class _DropEditorState extends State<_DropEditor> {
                   Text('Badges to give', style: VText.b(13, weight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 6, runSpacing: 6, children: [
-                    for (final b in BadgeDefs.instance.defs.keys) FilterChip(label: Text(BadgeDefs.instance.nameOf(b)), selected: giveBadges.contains(b), onSelected: (v) => setState(() => v ? giveBadges.add(b) : giveBadges.remove(b))),
+                    for (final b in BadgeDefs.instance.defs.keys) PremiumChip(label: Text(BadgeDefs.instance.nameOf(b)), selected: giveBadges.contains(b), onSelected: (v) => setState(() => v ? giveBadges.add(b) : giveBadges.remove(b))),
                   ]),
                 ],
                 const SizedBox(height: 22),
                 const DeckTitle('HOW LONG', icon: Icons.timer_outlined, color: VColors.muted),
                 Wrap(spacing: 7, runSpacing: 7, children: [
-                  if (ends != null) ChoiceChip(label: Text('Until ${ends!.toLocal().day}/${ends!.toLocal().month}, as it was'), selected: days == 0, onSelected: (_) => setState(() => days = 0)),
+                  if (ends != null) PremiumChip(label: Text('Until ${ends!.toLocal().day}/${ends!.toLocal().month}, as it was'), selected: days == 0, onSelected: (_) => setState(() => days = 0)),
                   for (final d in const [0, 1, 3, 7, 30])
                     if (d > 0 || ends == null || !widget.editing)
-                      ChoiceChip(label: Text(d == 0 ? 'No end' : '$d day${d == 1 ? '' : 's'}${widget.editing ? ' from now' : ''}'), selected: days == d && (d > 0 || ends == null), onSelected: (_) => setState(() => days = d)),
+                      PremiumChip(label: Text(d == 0 ? 'No end' : '$d day${d == 1 ? '' : 's'}${widget.editing ? ' from now' : ''}'), selected: days == d && (d > 0 || ends == null), onSelected: (_) => setState(() => days = d)),
                   if (ends != null)
                     ActionChip(
                       label: const Text('Take the end off'),

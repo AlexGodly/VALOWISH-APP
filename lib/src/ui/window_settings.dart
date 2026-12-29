@@ -7,6 +7,7 @@ import '../data/store_prefs.dart';
 import '../platform/app_window.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 class _Choice extends StatelessWidget {
   const _Choice({required this.value, required this.group, required this.title, required this.sub, required this.onPick});
@@ -70,8 +71,8 @@ class FullPowerRam extends StatelessWidget {
         Text('How much RAM does this computer have?', style: VText.b(14, weight: FontWeight.w800)),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final g in usual) ChoiceChip(label: Text('$g GB'), selected: ram == g, onSelected: (_) => set(g)),
-          ChoiceChip(
+          for (final g in usual) PremiumChip(label: Text('$g GB'), selected: ram == g, onSelected: (_) => set(g)),
+          PremiumChip(
             label: Text(usual.contains(ram) ? 'CUSTOM' : 'CUSTOM · $ram GB'),
             selected: !usual.contains(ram),
             onSelected: (_) async {

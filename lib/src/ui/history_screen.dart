@@ -6,6 +6,7 @@ import 'cosmetics.dart';
 import 'skin_sheets.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Store reviews on its own page (Daily Store menu → Store reviews).
 class StoreHistoryScreen extends StatelessWidget {
@@ -320,7 +321,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 4, children: [
           for (final f in [('all', 'All days'), ('open', 'Not reviewed'), ('reviewed', 'Reviewed'), ('bought', 'With purchases')])
-            ChoiceChip(label: Text(f.$2), selected: status == f.$1, showCheckmark: false, onSelected: (_) => setState(() => status = f.$1)),
+            PremiumChip(label: Text(f.$2), selected: status == f.$1, showCheckmark: false, onSelected: (_) => setState(() => status = f.$1)),
         ]),
         const SizedBox(height: 10),
         if (checks.isEmpty)

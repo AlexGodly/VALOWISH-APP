@@ -18,6 +18,7 @@ import 'skin_page.dart';
 import 'custom_lists.dart' show showAddToCustom;
 import 'theme.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Lists the actions can change; saved before every batch action for Undo.
 const _undoKeys = ['wishlist', 'owned', 'priority', 'favorites', 'priorityViews', 'tierLists', 'buyingPlans', 'loadouts'];
@@ -474,7 +475,7 @@ class _MultiPickerState extends State<_MultiPicker> {
               height: 38,
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final k in kKindTabs.where((k) => widget.kinds.contains(k.$1)))
-                  Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(k.$2), selected: kind == k.$1, onSelected: (_) => setState(() {
+                  Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(k.$2), selected: kind == k.$1, onSelected: (_) => setState(() {
                         kind = k.$1;
                         weapon = '';
                       }))),
@@ -484,7 +485,7 @@ class _MultiPickerState extends State<_MultiPicker> {
             height: 38,
             child: ListView(scrollDirection: Axis.horizontal, children: [
               for (final x in const [('all', 'All'), ('wishlist', 'Wishlist'), ('priority', 'Priority'), ('owned', 'Owned')])
-                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(x.$2), selected: source == x.$1, onSelected: (_) => setState(() => source = x.$1))),
+                Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(x.$2), selected: source == x.$1, onSelected: (_) => setState(() => source = x.$1))),
             ]),
           ),
           // 11.0.2: weapons as pictures with their names.

@@ -146,7 +146,29 @@ class _LobbyStage extends StatelessWidget {
       if (v != null) on(v);
     }
 
+    final lead = edit && (mp.isHost || !mp.inRoom);
+    // With bots the entry has a limit, and they add to what the winner gets.
+    final prize = bots ? mpBotPot(mp.entry, mp.botLevel) : 0;
     return [
+      LobbyRow(
+        label: 'Play',
+        value: kMpModes.firstWhere((m) => m.$1 == mp.mode, orElse: () => kMpModes.first).$2,
+        icon: switch (mp.mode) { 'players' => Icons.public, 'bots' => Icons.smart_toy_outlined, _ => Icons.group_outlined },
+        onTap: lead ? () => pick('Play', [for (final (i, m) in kMpModes.indexed) PlayChoice(i, m.$2, sub: m.$3, on: mp.mode == m.$1, icon: switch (m.$1) { 'players' => Icons.public, 'bots' => Icons.smart_toy_outlined, _ => Icons.group_outlined })], (i) => mp.setMode(kMpModes[i].$1)) : null,
+      ),
+      if (mp.mode == 'players' && (mp.isHost || !mp.inRoom))
+        LobbyRow(
+          label: 'Any game',
+          value: mp.anyGame ? 'On, the fastest' : 'Only ${mp.gameName}',
+          trailing: Switch(
+              value: mp.anyGame,
+              onChanged: mp.searching
+                  ? null
+                  : (v) {
+                      mp.anyGame = v;
+                      mp.touch();
+                    }),
+        ),
       LobbyRow(
         label: 'Players',
         value: 'Up to ${mp.maxPlayers}',
@@ -178,29 +200,56 @@ class _LobbyStage extends StatelessWidget {
           icon: Icons.smart_toy_outlined,
           onTap: edit ? () => pick('Bots', [for (final (i, l) in kMpBotLevels.indexed) PlayChoice(i, l, sub: const ['Below your usual', 'Around your usual', 'Your best, and more'][i], on: mp.botLevel == i)], mp.setBotLevel) : null,
         ),
-      ] else
+      ],
         LobbyRow(
           label: 'Entry',
-          value: mp.fee == 0 ? 'Free' : '${fmt(mp.fee)} WishCoins each',
+          value: mp.mode == 'players' && mp.anyFee > 0 && !mp.searching ? 'Any, up to ${fmt(mp.anyFee)} WishCoins' : mp.entry == 0 ? (bots ? 'Free, win ${fmt(prize)}' : 'Free') : bots ? '${fmt(mp.entry)}, win ${fmt(mp.potOf(math.max(1, mp.inRoom ? mp.people.length : 1)))}' : '${fmt(mp.fee)} WishCoins each',
           icon: Icons.paid_outlined,
           onTap: edit
               ? () async {
                   final v = await showPlayMenu<int>(context, [
+                    if (mp.mode == 'players')
+                      ('Fastest', [
+                        for (final (i, f) in kMpAnyFees.indexed) PlayChoice(-10 - i, 'Any entry up to ${fmt(f)}', sub: 'You play for what the others picked', on: mp.anyFee == f, icon: Icons.bolt, locked: CardBook(s.data).coins < f),
+                      ]),
                     ('Entry', [
-                      for (final f in kMpFees) PlayChoice(f, f == 0 ? 'Free' : '${fmt(f)} WishCoins', sub: f == 0 ? 'Just for fun' : 'The winner takes everyone\'s', on: mp.fee == f),
-                      PlayChoice(-1, 'Your own', sub: kMpFees.contains(mp.fee) ? 'Up to 10,000,000' : '${fmt(mp.fee)} WishCoins', on: !kMpFees.contains(mp.fee)),
+                      for (final f in kMpFees)
+                        if (!bots || f <= kMpBotFee)
+                          PlayChoice(f, f == 0 ? 'Free' : '${fmt(f)} WishCoins',
+                              sub: bots ? 'Win ${fmt((f * math.max(1, mp.inRoom ? mp.people.length : 1)) + mpBotPot(f, mp.botLevel))}' : f == 0 ? 'Just for fun' : 'The winner takes everyone\'s', on: mp.anyFee == 0 && (bots ? mp.entry : mp.fee) == f),
+                      PlayChoice(-1, 'Your own', sub: bots ? 'Up to ${fmt(kMpBotFee)} with bots' : kMpFees.contains(mp.fee) ? 'Up to 10,000,000' : '${fmt(mp.fee)} WishCoins', on: mp.anyFee == 0 && !kMpFees.contains(mp.fee)),
                     ]),
                   ], width: 380);
                   if (v == null || !context.mounted) return;
+                  if (v <= -10) {
+                    mp.anyFee = kMpAnyFees[-10 - v];
+                    mp.setFee(math.min(1000, mp.anyFee));
+                    return;
+                  }
                   final own = v < 0 ? await _customFee(context, mp.fee) : v;
-                  if (own != null) mp.setFee(own);
+                  if (own == null) return;
+                  mp.anyFee = 0;
+                  mp.setFee(own);
                 }
               : null,
         ),
       if (mp.mode == 'players' && (mp.isHost || !mp.inRoom))
         LobbyRow(
+          label: 'Any entry',
+          value: mp.anyFee > 0 ? 'On, up to ${fmt(mp.anyFee)}' : 'Only ${mp.fee == 0 ? 'free' : fmt(mp.fee)}',
+          trailing: Switch(
+              value: mp.anyFee > 0,
+              onChanged: mp.searching || CardBook(s.data).coins < kMpAnyFees.first
+                  ? null
+                  : (v) {
+                      mp.anyFee = v ? kMpAnyFees.lastWhere((f) => f <= 5000 && f <= CardBook(s.data).coins, orElse: () => kMpAnyFees.first) : 0;
+                      mp.setFee(v ? math.min(1000, mp.anyFee) : mp.fee);
+                    }),
+        ),
+      if (mp.mode == 'players' && (mp.isHost || !mp.inRoom))
+        LobbyRow(
           label: 'Bots if nobody comes',
-          value: 'After 40 seconds, for free',
+          value: mp.fee > kMpBotFee ? 'In 40 s, for ${fmt(kMpBotFee)}' : 'In 40 s, same entry',
           trailing: Switch(
               value: mp.fillBots,
               onChanged: (v) {
@@ -301,7 +350,8 @@ class _HowTo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mp = Mp.instance, n = math.max(1, mp.inRoom ? mp.people.length : 1);
-    if (c == null) return const SizedBox();
+    final any = mp.mode == 'players' && mp.anyGame;
+    if (c == null && !any) return const SizedBox();
     Widget line(String a, String b) => Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a, style: VText.b(12, weight: FontWeight.w700, color: const Color(0xFFE6C599))), Text(b, style: VText.b(13, color: Colors.white))]),
@@ -310,12 +360,13 @@ class _HowTo extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: const Color(0xCC111922), border: Border.all(color: Colors.white12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(mp.gameName.toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: Colors.white)),
+        Text(any ? 'ANY GAME' : mp.gameName.toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: Colors.white)),
         const SizedBox(height: 4),
-        Text(c!.sub, style: VText.b(13, color: Colors.white70)),
-        line('How to win', switch (mp.format) { 'teams' => 'Two teams. The team with the better average wins.', 'coop' => 'Your party plays together. Beat the bots\' average.', _ => _rule(mp.game) }),
-        line('Time', mp.game.startsWith('gamble:') ? '3 minutes' : 'Up to 5 minutes'),
-        line('For the winner', mp.bots.isNotEmpty ? 'Free with bots: no WishCoins change hands' : mp.fee == 0 ? 'Just for fun' : '${fmt(mp.fee * math.max(2, n))} WishCoins so far'),
+        Text(any ? 'Whatever the others are waiting for. If nobody is, you get ${mp.gameName}.' : c!.sub, style: VText.b(13, color: Colors.white70)),
+        line('How to win', switch (mp.format) { 'teams' => 'Two teams. The team with the better average wins.', 'coop' => 'Your party plays together. Beat the bots\' average.', _ => any ? 'The best score wins.' : _rule(mp.game) }),
+        line('Time', !any && mp.game.startsWith('gamble:') ? '3 minutes' : 'Up to 5 minutes'),
+        line('For the winner', mp.bots.isNotEmpty ? '${fmt(mp.potOf(n))} WishCoins. ${kMpBotLevels[mp.botLevel.clamp(0, 2)]} bots add ${fmt(mpBotPot(mp.entry, mp.botLevel))} of them.' : mp.fee == 0 ? 'Just for fun' : '${fmt(mp.fee * math.max(2, n))} WishCoins so far'),
+        line('XP', 'Every match, more the better you play, and more again when you win'),
       ]),
     );
   }
@@ -329,7 +380,7 @@ class _Go extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mp = Mp.instance, coins = CardBook(s.data).coins;
-    final short = (mp.bots.isEmpty ? mp.fee : 0) - coins;
+    final short = mp.entry - coins;
     String need() => 'You need ${fmt(short)} more WishCoins';
     void hit() => HapticFeedback.mediumImpact();
 
@@ -368,7 +419,7 @@ class _Go extends StatelessWidget {
       case 'players':
         return LobbyButton(
           label: 'FIND MATCH',
-          sub: waiting > 0 ? wait : short > 0 ? need() : mp.fee == 0 ? 'Free entry' : '${fmt(mp.fee)} WishCoins each, taken when it starts',
+          sub: waiting > 0 ? wait : short > 0 ? need() : mp.anyFee > 0 ? 'Any entry up to ${fmt(mp.anyFee)} WishCoins, taken when it starts' : mp.fee == 0 ? 'Free entry' : '${fmt(mp.fee)} WishCoins each, taken when it starts',
           onTap: waiting > 0 || short > 0
               ? null
               : () async {
@@ -385,8 +436,8 @@ class _Go extends StatelessWidget {
       case 'bots':
         return LobbyButton(
           label: 'START',
-          sub: waiting > 0 ? wait : 'Free with bots: no WishCoins are taken or won',
-          onTap: waiting > 0 || mp.bots.isEmpty
+          sub: waiting > 0 ? wait : short > 0 ? need() : '${mp.entry == 0 ? 'Free entry' : '${fmt(mp.entry)} WishCoins'}, ${fmt(mp.potOf(math.max(1, mp.inRoom ? mp.people.length : 1)))} for the winner',
+          onTap: waiting > 0 || short > 0 || mp.bots.isEmpty
               ? null
               : () async {
                   hit();
