@@ -50,6 +50,16 @@ class Notice {
 /// An invite is worth answering for ten minutes.
 const kInviteMinutes = 10;
 
+/// 42.0: "X accepted your friend request" once per person, the newest one: older
+/// versions wrote it down again after every update.
+List<Map<String, dynamic>> onceEach(List<Map<String, dynamic>> l) {
+  final had = <String>{};
+  return [
+    for (final x in l)
+      if (x['k'] != 'friend' || x['from'] == null || had.add('${x['from']} ${x['title']}')) x,
+  ];
+}
+
 class Notices extends ChangeNotifier {
   Notices._();
   static final Notices instance = Notices._();
@@ -80,7 +90,7 @@ class Notices extends ChangeNotifier {
 
   // ---------------------------------------------------------------- history
 
-  List<Notice> get all => [for (final x in asList(_data?.root['notices'])) if (x is Map) Notice(asMap(x))];
+  List<Notice> get all => [for (final x in onceEach([for (final x in asList(_data?.root['notices'])) if (x is Map) asMap(x)])) Notice(x)];
   List<Notice> of(String kind) => [for (final n in all) if (n.kind == kind) n];
 
   int get _dropSeen => (_data?.root['dropSeen'] as num?)?.toInt() ?? 0;
@@ -108,7 +118,7 @@ class Notices extends ChangeNotifier {
   void _write(List<Map<String, dynamic>> l) {
     final d = _data;
     if (d == null) return;
-    d.root['notices'] = l.take(100).toList();
+    d.root['notices'] = onceEach(l).take(100).toList();
     d.save();
     notifyListeners();
   }

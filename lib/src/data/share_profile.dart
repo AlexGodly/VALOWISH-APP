@@ -23,6 +23,7 @@ const kShareGroups = [
     ('rank', 'Rank & peak', 'Current rank, RR and peak rank, with icons'),
     ('ranked', 'Ranked acts', 'Rank in every act with wins and games'),
     ('combat', 'Combat stats & agents', 'Win rate, K/D, KDA, HS%, ACS, ADR, agents and maps'),
+    ('mastery', 'Agent mastery', 'Every agent you played with its level'),
     ('premier', 'Premier team', 'Team, division and record'),
     ('matches', 'Recent matches', 'Map, agent, K/D/A, ACS and RR change of your last games'),
   ]),

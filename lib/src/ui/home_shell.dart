@@ -58,6 +58,7 @@ import 'special_dock.dart';
 import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
+import 'top_plates.dart' show kPlateGap, plateSlant;
 import 'app_icon.dart' show AppMark;
 import 'look.dart' show Look;
 import 'tab_editor.dart' show openTabEditor;
@@ -572,9 +573,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           if (!wide) const SizedBox(width: 9),
           // 36.0: you, then the Riot account that is open.
           ValowishChip(name: wide),
-          const SizedBox(width: 8),
-          // The switcher takes the room that's left and shrinks long names.
-          Expanded(child: Align(alignment: wide ? Alignment.centerLeft : Alignment.centerRight, child: const ProfileChip())),
+          // The switcher takes the room that's left and shrinks long names. Its
+          // slanted side slides under the one of your plate.
+          Expanded(
+            child: LayoutBuilder(builder: (context, _) {
+              final h = MediaQuery.sizeOf(context).width < 420 ? 44.0 : 56.0;
+              return Transform.translate(offset: Offset(kPlateGap - plateSlant(h), 0), child: const Align(alignment: Alignment.centerLeft, child: ProfileChip()));
+            }),
+          ),
           const SizedBox(width: 6),
           // Wide screens: the wallet sits in the top bar. Phones: its own row below.
           if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),

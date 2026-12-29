@@ -52,6 +52,9 @@ import 'premium_tabs.dart';
 /// open them.
 void ensureCardData(AppScope s) {
   final book = CardBook(s.data);
+  // 42.0: once per account, after the frame: it saves.
+  final user = s.cloud.user?.id ?? '';
+  if (user.isNotEmpty && '${book.raw['seedOf'] ?? ''}' != user) WidgetsBinding.instance.addPostFrameCallback((_) => CardBook(s.data).tieTo(user));
   final own = {...book.dealGames, for (final id in book.cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)};
   for (final g in own) {
     TcgBook.instance.ensure(g);
@@ -514,6 +517,7 @@ class _CardShopScreenState extends State<CardShopScreen> {
           const TokenBar(),
           Expanded(
             child: switch (tab) {
+              'drops' => _DropsTab(book: book),
               'night' => _NightTab(book: book),
               'market' => const MarketTab(),
               'vault' => const VaultTab(),
@@ -668,12 +672,6 @@ class _StoreTab extends StatelessWidget {
             trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red),
             stats: [('YOUR WISHCOINS', fmt(book.coins)), ('SKINS', '${st.skins.length}'), ('ACCESSORIES', '${st.accessories.length}')],
           ),
-          const SizedBox(height: 16),
-          const LimitedDrop(),
-          if (book.tcgOn) ...[
-            const SizedBox(height: 22),
-            const LimitedDrop(tcg: true),
-          ],
           const SizedBox(height: 22),
           group('WEAPON SKINS', 'Three times what they\'re worth today', st.skins, 'coin:$day:skins', VColors.red),
           const SizedBox(height: 22),
@@ -686,6 +684,30 @@ class _StoreTab extends StatelessWidget {
       },
     );
   }
+}
+
+/// 42.0: the limited drops, the one part of the shop that is the same for
+/// everybody: whoever is first gets the card.
+class _DropsTab extends StatelessWidget {
+  const _DropsTab({required this.book});
+  final CardBook book;
+  @override
+  Widget build(BuildContext context) => ListView(padding: pagePad(context), children: [
+        PremiumHero(
+          icon: Icons.local_fire_department,
+          title: 'TODAY\'S DROPS',
+          subtitle: 'The same cards for every player, with only a few of each. One of each card per player, until they are gone. New drops at 00:00 UTC.',
+          color: VColors.amber,
+          trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.amber),
+          stats: [('YOUR WISHCOINS', fmt(book.coins))],
+        ),
+        const SizedBox(height: 18),
+        const LimitedDrop(),
+        if (book.tcgOn) ...[
+          const SizedBox(height: 26),
+          const LimitedDrop(tcg: true),
+        ],
+      ]);
 }
 
 /// The 4 big "any card" slots: any VALORANT cosmetic or a card from your games.
@@ -2362,6 +2384,7 @@ class _ShopTabs extends StatelessWidget {
   // Shops, then openings, then trading, your cards and earning.
   static const tabs = [
     ('store', 'Store', Icons.storefront_outlined, VColors.red),
+    ('drops', 'Drops', Icons.local_fire_department_outlined, VColors.amber),
     ('night', 'Night Market', Icons.nightlight_outlined, VColors.violet),
     ('vault', 'Vault & Bundles', Icons.diamond_outlined, VColors.gold),
     ('rip', 'Packs', Icons.inventory_2, VColors.red),

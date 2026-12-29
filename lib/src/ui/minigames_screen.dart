@@ -385,7 +385,7 @@ class MinigamesScreen extends StatelessWidget {
             ),
           );
 
-      final shop = bigCard(Icons.storefront, 'NEW CARDS DAILY', 'WISHCOIN SHOP', '4 skins + 4 accessories today, a Night Market every week, packs', uniqueColor('hub:shop'), () => _push(context, const CardShopScreen()),
+      final shop = bigCard(Icons.storefront, 'NEW CARDS DAILY', 'WISHCOIN SHOP', 'A store, packs, cases and spins dealt only to you, and the daily drops', uniqueColor('hub:shop'), () => _push(context, const CardShopScreen()),
           trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: uniqueColor('hub:shop')));
       // 16.0: just the cards you have; the totals are inside the collection.
       final coll = bigCard(Icons.collections_bookmark, '${fmt(book.unique)} CARD${book.unique == 1 ? '' : 'S'} COLLECTED', 'MY COLLECTION', book.duplicates > 0 ? '${book.duplicates} duplicates to sell' : 'Track every card you collect', uniqueColor('hub:coll'),
@@ -394,7 +394,7 @@ class MinigamesScreen extends StatelessWidget {
       final games = bigCard(Icons.style, '${book.kinds.length} CARD GAMES', 'GAME CARDS', 'Every card game with its progress, filters and values', uniqueColor('hub:games'),
           () => _push(context, const CardGamesPage()));
       final collectors = bigCard(Icons.people_alt_outlined, 'FRIENDS AND PLAYERS', 'COLLECTORS', 'See anyone\'s WishCoins and cards', uniqueColor('hub:collectors'), () => _push(context, const CollectorsScreen()));
-      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY PLAYER', 'LEADERBOARDS', 'By level and by WishCoins', uniqueColor('hub:boards'), () => showLeaderboards(context));
+      final boards = bigCard(Icons.leaderboard_outlined, 'EVERY PLAYER', 'LEADERBOARDS', 'Level, WishCoins, VALORANT rank and vault worth', uniqueColor('hub:boards'), () => showLeaderboards(context));
       // 19.0.2: Spin: 6 collections of 50 cards every week.
       final packages = bigCard(Icons.redeem, 'NEW EVERY MONDAY', 'SPIN', '6 collections of 50 cards: spin 1, or 5 for the price of 3', uniqueColor('hub:packages'),
           () => _push(context, const CardShopScreen(tab: 'packages')));

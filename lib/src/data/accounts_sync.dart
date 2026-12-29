@@ -29,10 +29,11 @@ class AccountsSync {
   static DateTime? _pause;
 
   /// What is old for an account: its store (every store day) and its stats.
-  static ({bool store, bool stats, bool pass, bool extras}) stale(Map live, DateTime now) {
+  static ({bool store, bool stats, bool pass, bool extras, bool mastery}) stale(Map live, DateTime now) {
     final st = asMap(live['store']);
     final ends = DateTime.tryParse('${st['dailyEnds'] ?? ''}');
     final at = DateTime.tryParse('${asMap(live['stats'])['at'] ?? ''}');
+    final mastery = DateTime.tryParse('${live['masteryAt'] ?? ''}');
     final pass = DateTime.tryParse('${live['progressAt'] ?? ''}'), extras = DateTime.tryParse('${asMap(live['extras'])['at'] ?? ''}');
     return (
       store: ends == null || !ends.isAfter(now),
@@ -40,6 +41,7 @@ class AccountsSync {
       // 42.0: the battle pass and missions twice a day, accessories once a week.
       pass: pass == null || now.difference(pass).inHours >= 8,
       extras: extras == null || now.difference(extras).inDays >= 7,
+      mastery: mastery == null || now.difference(mastery).inHours >= 12,
     );
   }
 
@@ -56,9 +58,9 @@ class AccountsSync {
       for (final (i, a) in todo.indexed) {
         if (all) progress.value = (i + 1, todo.length, a.riotId);
         final open = s.riot.active?.puuid == a.puuid;
-        final old = all ? (store: true, stats: true, pass: true, extras: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now());
+        final old = all ? (store: true, stats: true, pass: true, extras: true, mastery: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now());
         // The open account's store is written as it loads.
-        if (!(old.store && !open) && !old.stats && !old.pass && !old.extras) continue;
+        if (!(old.store && !open) && !old.stats && !old.pass && !old.extras && !old.mastery) continue;
         final f = open ? a : await s.riot.fresh(a);
         if (old.store && !open) {
           final st = await s.riot.peek(f, s.catalog);
@@ -88,6 +90,15 @@ class AccountsSync {
           final x = await s.riot.readExtras(f, s.catalog);
           _write(s, a, {'extras': {...packExtras(x), 'at': DateTime.now().toUtc().toIso8601String().substring(0, 10)}});
           await _rest(1200);
+        }
+        if (old.mastery) {
+          try {
+            final l = await ProfileApi(s.riot.client).mastery(f);
+            _write(s, a, {'mastery': packMastery(l), 'masteryAt': DateTime.now().toUtc().toIso8601String()});
+          } on RiotException {
+            rethrow;
+          } catch (_) {}
+          await _rest(900);
         }
         if (old.stats) await refreshShareRiot(s, account: f, played: open ? null : await _matches(s, f));
         await _rest(4000);

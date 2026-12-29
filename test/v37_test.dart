@@ -34,9 +34,9 @@ void main() {
   test('stores refresh every store day, stats twice a day', () {
     final now = DateTime.utc(2026, 12, 28, 12);
     String at(int h) => now.add(Duration(hours: h)).toIso8601String();
-    expect(AccountsSync.stale({}, now), (store: true, stats: true, pass: true, extras: true));
-    expect(AccountsSync.stale({'store': {'dailyEnds': at(3)}, 'stats': {'at': at(-2)}}, now), (store: false, stats: false, pass: true, extras: true));
-    expect(AccountsSync.stale({'store': {'dailyEnds': at(-1)}, 'stats': {'at': at(-13)}}, now), (store: true, stats: true, pass: true, extras: true));
+    expect(AccountsSync.stale({}, now), (store: true, stats: true, pass: true, extras: true, mastery: true));
+    expect(AccountsSync.stale({'store': {'dailyEnds': at(3)}, 'stats': {'at': at(-2)}}, now), (store: false, stats: false, pass: true, extras: true, mastery: true));
+    expect(AccountsSync.stale({'store': {'dailyEnds': at(-1)}, 'stats': {'at': at(-13)}}, now), (store: true, stats: true, pass: true, extras: true, mastery: true));
   });
 
   test('no matches means no per-round numbers', () => expect(MyMatch.perRound(const []), (acs: 0, adr: 0)));

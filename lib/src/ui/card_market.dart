@@ -1750,7 +1750,7 @@ class _LimitedDropState extends State<LimitedDrop> {
   Widget _body(BuildContext context, AppScope s, CardBook book) {
     final items = plan.loaded ? plan.today(s.catalog, tcg: widget.tcg) : const <DropCardInfo>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionTitle(widget.tcg ? 'CARD GAME DROP' : 'LIMITED DROP', widget.tcg ? 'Card game cards, the same for every player. Hurry.' : 'The same for every player, a few of each. Hurry.',
+      _sectionTitle(widget.tcg ? 'CARD GAME DROP' : 'VALORANT DROP', widget.tcg ? 'From the card games' : 'Skins and accessories',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(tooltip: 'Refresh stock', onPressed: _load, icon: const Icon(Icons.refresh)),
             ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.amber),

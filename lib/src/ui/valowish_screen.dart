@@ -7,18 +7,20 @@ import '../data/perf.dart' show minigamesOn;
 import '../data/tab_layout.dart';
 import '../data/vw_friends.dart';
 import 'admin_screen.dart' show BadgesView;
-import 'collectors.dart' show collectorPic;
+import 'card_shop.dart' show pagePad;
 import 'friends_list.dart';
 import 'multiplayer_screen.dart' show MultiplayerScreen;
 import 'notices_screen.dart' show NoticesScreen;
 import 'page_tabs.dart';
+import 'person.dart' show bgOf;
 import 'profile_page.dart';
-import 'profile_picture.dart' show myPicture;
+import 'profile_picture.dart' show PicArt, myBackground, myPicture;
 import 'profile_screen.dart' show AccountScreen;
 import 'profiles.dart' show valowishName;
 import 'shell_tabs.dart';
 import 'tab_host.dart';
 import 'theme.dart';
+import 'top_plates.dart';
 import 'widgets.dart';
 
 /// Opens one of the VALOWISH tabs from elsewhere.
@@ -68,11 +70,10 @@ class _ValowishScreenState extends State<ValowishScreen> {
   Widget _body(BuildContext context, AppScope s) {
     if (tab.contains(':')) return TabHost(tab);
     if (s.cloud.user == null || s.cloud.username.isEmpty) return const _LogIn();
-    final wide = MediaQuery.sizeOf(context).width;
     return switch (tab) {
       'friends' => ListView(
           key: const PageStorageKey('vw friends'),
-          padding: EdgeInsets.fromLTRB(wide > 900 ? (wide - 860) / 2 : 16, 14, wide > 900 ? (wide - 860) / 2 : 16, ShellTabs.bottom(context) ? 180 : 60),
+          padding: pagePad(context, top: 14, bottom: ShellTabs.bottom(context) ? 180 : 60),
           children: const [ValowishFriendsView()],
         ),
       'notifications' => const NoticesScreen(embedded: true),
@@ -141,40 +142,36 @@ class ValowishChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final on = s.cloud.user != null && s.cloud.username.isNotEmpty;
-        final h = MediaQuery.sizeOf(context).width < 420 ? 44.0 : 50.0;
+        final h = MediaQuery.sizeOf(context).width < 420 ? 44.0 : 56.0;
+        // 42.0: your background, or the W while you have none.
+        final bg = on ? myBackground(s) : '';
         return Tooltip(
           message: on ? 'My VALOWISH profile' : 'Log in to VALOWISH',
-          child: Material(
-            color: name ? VColors.panel : Colors.transparent,
-            shape: cutShape(cut: 10, side: name ? BorderSide(color: VColors.gold.withValues(alpha: 0.7), width: 1.2) : BorderSide.none),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => openValowish(context),
-              child: SizedBox(
-                height: h,
-                child: Padding(
-                  padding: name ? const EdgeInsets.fromLTRB(4, 4, 13, 4) : EdgeInsets.zero,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (on)
-                      collectorPic(s, myPicture(s), size: name ? h - 8 : h - 2, border: VColors.gold)
-                    else
-                      Container(
-                        width: name ? h - 8 : h - 2,
-                        height: name ? h - 8 : h - 2,
-                        padding: const EdgeInsets.all(9),
-                        decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 8, side: const BorderSide(color: VColors.lineHi))),
-                        child: const FittedBox(child: Icon(Icons.person_outline, color: VColors.muted)),
-                      ),
-                    if (name) ...[
-                      const SizedBox(width: 10),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 190),
-                        child: Text(on ? valowishName(s) : 'Log in', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(19, weight: FontWeight.w900)),
-                      ),
-                    ],
-                  ]),
+          child: TopPlate(
+            left: true,
+            height: h,
+            accent: VColors.gold,
+            tint: const Color(0xFF3A2F63),
+            onTap: () => openValowish(context),
+            art: bg.isNotEmpty
+                ? IgnorePointer(child: bgOf(context, bg))
+                : Align(alignment: const Alignment(0.8, 0), child: Opacity(opacity: 0.3, child: Image.asset('assets/branding/valowish-mark-256.png', height: h * 0.9, color: Colors.white, filterQuality: FilterQuality.medium))),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(h * 0.15, 0, plateSlant(h) + (name ? 14 : 4), 0),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                PlatePic(
+                  size: h * 0.74,
+                  color: VColors.gold,
+                  child: on ? PicArt(pfp: myPicture(s), fallback: const Icon(Icons.person, color: Colors.white70)) : const Padding(padding: EdgeInsets.all(8), child: FittedBox(child: Icon(Icons.person_outline, color: Colors.white70))),
                 ),
-              ),
+                if (name) ...[
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220, minWidth: 96),
+                    child: Text((on ? valowishName(s) : 'Log in').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(23, weight: FontWeight.w900, spacing: 0.5, color: Colors.white).copyWith(shadows: kPlateShadow)),
+                  ),
+                ],
+              ]),
             ),
           ),
         );

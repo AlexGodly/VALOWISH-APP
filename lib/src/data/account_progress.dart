@@ -2,6 +2,7 @@
 // daily checkpoints) and the accessories it owns, in the small form a profile
 // keeps: one entry per account, replaced when it changes.
 import '../riot/riot_client.dart' show ContractsState;
+import '../riot/riot_profile.dart' show MasteryAgent;
 import 'catalog.dart';
 import 'game_content.dart';
 
@@ -131,3 +132,10 @@ Set<String> unpackExtras(Catalog catalog, Map extras) {
   }
   return out;
 }
+
+/// Agent mastery for a profile: [first 8 letters of the agent, lifetime level,
+/// act level, points, last act's level], the most played first.
+List<List<Object>> packMastery(List<MasteryAgent> l) => [
+      for (final m in ([...l]..sort((a, b) => a.lifetime != b.lifetime ? b.lifetime.compareTo(a.lifetime) : b.points.compareTo(a.points))).take(40))
+        if (m.agent.length >= 8 && (m.lifetime > 0 || m.points > 0)) [m.agent.substring(0, 8), m.lifetime, m.act, m.points, m.lastAct],
+    ];

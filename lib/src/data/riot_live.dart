@@ -12,7 +12,8 @@ import 'app_data.dart';
 import 'catalog.dart';
 import 'game_content.dart';
 import 'json_util.dart';
-import 'share_profile.dart' show shareLiveFor;
+import 'prices.dart' show PriceBook;
+import 'share_profile.dart' show shareLiveFor, shareOf;
 import 'shop_history.dart';
 
 /// A store the way your profile keeps it.
@@ -43,6 +44,24 @@ Map<String, dynamic> storeMap(Storefront st, Catalog catalog) {
 /// To the hour, so the time alone never causes another save.
 String _hour() => '${DateTime.now().toUtc().toIso8601String().substring(0, 13)}:00:00Z';
 
+/// 42.0: what the skins on all your accounts cost in VP, for the leaderboard.
+/// One number, saved only when it changes.
+void writeWorth(AppData d, Catalog c) {
+  if (PriceBook.instance.shared.length + PriceBook.instance.riot.length < 300 || c.kind('skins').isEmpty) return;
+  final hidden = asMap(shareOf(d)['accounts']);
+  var vp = 0;
+  for (final e in d.riotProfiles.entries) {
+    if (hidden[e.key] == false) continue;
+    for (final x in asList(asMap(asMap(e.value)['data'])['owned'])) {
+      if ('$x'.contains(':') || c.item('$x').isDefault) continue;
+      vp += (PriceBook.instance.price('$x') ?? 0).round();
+    }
+  }
+  if (vp == 0 || (d.root['worth'] as num?)?.toInt() == vp) return;
+  d.root['worth'] = vp;
+  d.save();
+}
+
 class RiotLiveWriter {
   RiotLiveWriter(this.data, this.catalog, this.riot, this.content);
   final AppData data;
@@ -53,6 +72,7 @@ class RiotLiveWriter {
 
   /// Called whenever the Riot side changes; writes only when something did.
   void update() {
+    writeWorth(data, catalog);
     final a = riot.active;
     // Only while something public reads it (your profile link or this account's
     // own page): nothing is written otherwise.

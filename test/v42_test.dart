@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valowish/src/data/account_progress.dart';
+import 'package:valowish/src/data/app_data.dart';
+import 'package:valowish/src/data/card_book.dart';
 import 'package:valowish/src/data/catalog.dart';
 import 'package:valowish/src/data/multiplayer.dart';
+import 'package:valowish/src/data/notices.dart' show onceEach;
+import 'package:valowish/src/riot/riot_profile.dart' show MasteryAgent;
 import 'package:valowish/src/ui/net_image.dart';
 import 'package:valowish/src/ui/premium_tabs.dart';
 import 'package:valowish/src/ui/vw_badges.dart';
@@ -100,5 +104,33 @@ void main() {
       expect(tester.takeException(), isNull);
     }
     addTearDown(tester.view.reset);
+  });
+
+  test('someone who accepted is in the notifications once', () {
+    Map<String, dynamic> n(String u, int at) => {'k': 'friend', 'from': u, 'title': '@$u accepted your friend request', 'at': at};
+    final l = onceEach([n('a', 3), n('b', 3), n('a', 2), {'k': 'gift', 'from': 'a', 'title': 'x'}, {'k': 'gift', 'from': 'a', 'title': 'x'}, n('a', 1)]);
+    expect(l.length, 4);
+    expect(l.first['at'], 3);
+  });
+
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('every account is dealt its own shop', () {
+    CardBook of(String user) => CardBook(AppData()..root['cardBook'] = {'seed': 5})..tieTo(user);
+    final a = of('user-a'), b = of('user-b');
+    expect(a.who == b.who, false);
+    expect(of('user-a').who, a.who, reason: 'the same on every device');
+    expect(a.monthGames.join() == b.monthGames.join(), false);
+  });
+
+  test('agent mastery is kept small, best first', () {
+    final l = packMastery([
+      MasteryAgent(agent: 'aaaaaaaa-1', lifetime: 3, act: 1, points: 50),
+      MasteryAgent(agent: 'bbbbbbbb-1', lifetime: 9, act: 2, points: 10, lastAct: 4),
+      MasteryAgent(agent: 'cccccccc-1', lifetime: 0, act: 0, points: 0),
+    ]);
+    expect(l, [
+      ['bbbbbbbb', 9, 2, 10, 4],
+      ['aaaaaaaa', 3, 1, 50, 0],
+    ]);
   });
 }

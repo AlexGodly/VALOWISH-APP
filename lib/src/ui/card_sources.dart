@@ -35,6 +35,7 @@ class CardSource {
 
   (IconData, Color) get look => switch (tab) {
         'store' => (Icons.storefront_outlined, VColors.red),
+        'drops' => (Icons.local_fire_department_outlined, VColors.amber),
         'night' => (Icons.nightlight_round, VColors.violet),
         'vault' => (Icons.diamond_outlined, VColors.gold),
         'rip' => (Icons.inventory_2, VColors.red),
@@ -126,7 +127,7 @@ class SourcesFound {
       },
       () {
         final l = DropPlan.instance.today(c, tcg: tcg), i = l.indexWhere((x) => x.id == id);
-        if (i >= 0 && !hidden('${tcg ? 'tcgDropBought' : 'dropBought'}:$day', i)) out.add(CardSource('store', 'Limited drop', 'One each while stock lasts, today only', price: l[i].price ?? value * 2));
+        if (i >= 0 && !hidden('${tcg ? 'tcgDropBought' : 'dropBought'}:$day', i)) out.add(CardSource('drops', 'Limited drop', 'One each while stock lasts, today only', price: l[i].price ?? value * 2));
       },
       () {
         final l = tcg ? book.tcgVaultItems() : vaultItems(c, d), i = l.indexOf(id);

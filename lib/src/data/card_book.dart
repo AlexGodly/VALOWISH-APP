@@ -168,17 +168,16 @@ List<Package> activePackages([DateTime? at]) {
 
 int daysToNextPackage([DateTime? at]) => CardBook.secondsToNextWeek() ~/ 86400 + 1;
 
-/// A package's 20 items: 12 weapon skins and 8 accessories, the same for
-/// everyone. With other card games on (14.2), 6 skins, 4 accessories and 10
+/// A package's 20 items: 12 weapon skins and 8 accessories, yours alone (42.0). With other card games on (14.2), 6 skins, 4 accessories and 10
 /// cards from your card games.
 List<String> packageItems(Catalog c, String id, {List<String> games = const []}) {
-  final r = seededFor('pkg-$id');
+  final r = seededFor('pkg-${CardBook.player}-$id');
   final skins = c.kind('skins').where(collectible).toList()..sort((a, b) => a.id.compareTo(b.id));
   final acc = [for (final k in kAccessoryKinds) ...c.kind(k).where(collectible)]..sort((a, b) => a.id.compareTo(b.id));
   if (skins.length < 12 || acc.length < 8) return const [];
   final live = [for (final g in games) if ((TcgBook.instance.games[g]?.length ?? 0) > 0) g];
   if (live.isEmpty) return [...(skins..shuffle(r)).take(12).map((x) => x.id), ...(acc..shuffle(r)).take(8).map((x) => x.id)];
-  final rt = seededFor('pkg-$id-${live.join(',')}');
+  final rt = seededFor('pkg-${CardBook.player}-$id-${live.join(',')}');
   final tcg = <String>[];
   for (var t = 0; t < 60 && tcg.length < 10; t++) {
     final g = TcgBook.instance.games[live[rt.nextInt(live.length)]]!;
@@ -350,8 +349,25 @@ CardPack tcgLimitedPack(String game) {
 const kTcgTierOdds = {1: 45, 2: 28, 3: 15, 4: 8, 5: 3, 6: 1};
 
 class CardBook {
-  CardBook(this.d);
+  CardBook(this.d) {
+    final b = d.root['cardBook'];
+    player = b is Map && b['seed'] is num ? '${b['seed']}' : '';
+  }
   final AppData d;
+
+  /// Who is playing on this device: what only they are dealt starts from it.
+  static String player = '';
+
+  /// 42.0: what you are dealt belongs to your account. Two accounts that began
+  /// from the same data (one phone, a copied backup) get their own from here on.
+  void tieTo(String user) {
+    if (user.isEmpty || '${raw['seedOf'] ?? ''}' == user) return;
+    final m = raw;
+    m['seedOf'] = user;
+    m['seed'] = seededFor('deal:$user').nextInt(1 << 30);
+    _put(m);
+    player = '${m['seed']}';
+  }
 
   /// On the VALOWISH account, the same on every Riot profile (14.1.5).
   Map<String, dynamic> get raw {
@@ -504,14 +520,15 @@ class CardBook {
   }
 
   /// 27.1: the Night Market comes at random. Each month it has an even chance
-  /// of opening (the same for everyone), on a random day, and then stays open
+  /// of opening (42.0: every player has their own), on a random day, and then stays open
   /// for 30 days with the same six cards. Some months it never comes.
   static const kNightChance = 0.5, kNightDays = 30;
   static ({DateTime start, DateTime end})? nightWindow([DateTime? at]) {
     final now = (at ?? DateTime.now()).toUtc();
     for (final back in const [0, 1]) {
       final m = DateTime.utc(now.year, now.month - back, 1);
-      final r = math.Random(m.year * 100 + m.month + 7919);
+      // The one that was open when 42.0 came out stays until its end.
+      final r = m.year < 2027 || player.isEmpty ? math.Random(m.year * 100 + m.month + 7919) : seededFor('$player-nightwindow-${m.year}-${m.month}');
       if (r.nextDouble() >= kNightChance) continue;
       final start = DateTime.utc(m.year, m.month, 1 + r.nextInt(28));
       final end = start.add(const Duration(days: kNightDays));
