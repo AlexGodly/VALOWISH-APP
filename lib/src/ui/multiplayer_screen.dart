@@ -1205,12 +1205,14 @@ class _PartyPillState extends State<PartyPill> {
     if (hidden || !mp.inRoom) return const SizedBox.shrink();
     final z = MediaQuery.sizeOf(context);
     // Under the title during a match, so it never covers a game's buttons.
-    final p = at ?? (mp.playing ? Offset(12, MediaQuery.paddingOf(context).top + 62) : Offset(12, z.height - 150));
+    // Open on a big screen: in the bottom corner, off the game.
+    final tall = 122.0 + 37 * mp.starters.length;
+    final p = at ?? (mp.playing ? (wide && z.width >= 900 ? Offset(12, z.height - tall - 16) : Offset(12, MediaQuery.paddingOf(context).top + 62)) : Offset(12, z.height - 150));
     final c = _tint(mp.game);
     final rank = mp.playing ? mp.ranking.indexOf(mp.me) : 0;
     return Positioned(
       left: p.dx.clamp(6, math.max(6, z.width - 190)),
-      top: p.dy.clamp(MediaQuery.paddingOf(context).top + 4, math.max(60, z.height - (wide ? 350 : 70))),
+      top: p.dy.clamp(MediaQuery.paddingOf(context).top + 4, math.max(60, z.height - (wide ? tall : 70))),
       child: GestureDetector(
         onPanUpdate: (d) => setState(() => at = (at ?? p) + d.delta),
         child: Material(
