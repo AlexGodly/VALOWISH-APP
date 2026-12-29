@@ -339,7 +339,7 @@ class _SetPageState extends State<_SetPage> {
                 final cols = (box.maxWidth / 270).floor().clamp(1, 4), w = (box.maxWidth - (cols - 1) * 8) / cols - 0.01;
                 return Wrap(spacing: 8, runSpacing: 8, children: [for (final c in l.take(per)) SizedBox(width: w, child: _code(c))]);
               }),
-            if (l.length > per) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => setState(() => per += 120), child: Text('SHOW MORE OF ${fmt(l.length - per)}'))),
+            if (l.length > per) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => setState(() => per += 120), child: Text('SHOW MORE (${fmt(l.length - per)} LEFT)'))),
           ]),
         ),
       ),

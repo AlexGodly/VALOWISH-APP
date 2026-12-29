@@ -366,7 +366,7 @@ class _MarketAdminTabState extends State<MarketAdminTab> {
                 IconButton(tooltip: 'Take it down', onPressed: () => _down(x), icon: const Icon(Icons.remove_shopping_cart_outlined, size: 20, color: VColors.red)),
               ]),
           ]),
-        if (l != null && l!.length < total) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => _list(more: true), child: Text('SHOW MORE OF ${fmt(total - l!.length)}'))),
+        if (l != null && l!.length < total) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => _list(more: true), child: Text('SHOW MORE (${fmt(total - l!.length)} LEFT)'))),
       ]),
     );
   }

@@ -622,7 +622,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             for (final p in ps.take(_lines * 2))
               _purchase(s, p),
           ]));
-          if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${ps.length - _lines * 2}'))));
+          if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${ps.length - _lines * 2} LEFT)'))));
         }
       case 'overview':
         out.addAll(_numbers);
@@ -725,7 +725,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     for (final x in hits.take(_lines)) {
       out.add(SkinLineCard(line: x.$1, owned: x.$2, have: have));
     }
-    if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${hits.length - _lines}')));
+    if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${hits.length - _lines} LEFT)')));
     return out;
   }
 
@@ -773,7 +773,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           ),
       ]);
     }), icon: Icons.inventory_2_outlined, color: _blue));
-    if (l.length > _lines * 2) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE OF ${l.length - _lines * 2}')));
+    if (l.length > _lines * 2) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${l.length - _lines * 2} LEFT)')));
     return out;
   }
 

@@ -222,7 +222,7 @@ class _ItemGridState extends State<ItemGrid> {
           if (widget.count > n)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: OutlinedButton(onPressed: () => setState(() => shown += widget.page * 2), child: Text('SHOW ${(widget.count - n).clamp(0, widget.page * 2)} MORE OF ${widget.count - n}')),
+              child: OutlinedButton(onPressed: () => setState(() => shown += widget.page * 2), child: Text('SHOW ${(widget.count - n).clamp(0, widget.page * 2)} MORE')),
             ),
         ]);
       });

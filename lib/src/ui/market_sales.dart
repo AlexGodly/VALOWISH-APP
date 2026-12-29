@@ -469,7 +469,7 @@ class _MarketHistoryState extends State<MarketHistory> {
         }),
         const SizedBox(height: 10),
       ],
-      if (l.length > cut.length) Center(child: OutlinedButton(onPressed: () => setState(() => shown += 48), child: Text('SHOW ${math.min(48, l.length - cut.length)} MORE OF ${l.length - cut.length}'))),
+      if (l.length > cut.length) Center(child: OutlinedButton(onPressed: () => setState(() => shown += 48), child: Text('SHOW ${math.min(48, l.length - cut.length)} MORE'))),
     ];
   }
 
