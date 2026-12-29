@@ -28,6 +28,7 @@ const kItemsADay = 600, kPagesADay = 80, kPlayersADay = 60, kChangesADay = 60;
 const _notYours = {
   'minigames', 'cardBook', 'riotProfiles', 'riotLive', 'notices', 'rewarded', 'history', 'identity', 'gearSnapshot', 'acquired', 'bundleContents', 'worth', 'riotOrder',
   'friendSent', 'friendTold', 'friendSeen', 'dropSeen', 'tradeSeen', 'listsFirst', 'listsGone', 'liveCode', 'name36', 'look36', 'collectorPfp', 'collectorBg',
+  'cloudUser', 'levelSnapshot', 'wishedAt',
 };
 
 const _names = {
@@ -64,6 +65,14 @@ const _names = {
   'ratings': 'Ratings',
   'friends': 'Friends',
   'settings': 'Settings',
+  'notes': 'Notes',
+  'monthPlans': 'Month plans',
+  'topups': 'VP you added',
+  'vp': 'VP you added',
+  'rarityPrices': 'Prices you set',
+  'storeDecisionRules': 'Store rules',
+  'priorityViews': 'Priority views',
+  'crosshairLibrary': 'Crosshairs',
 };
 
 /// What the history calls it; something new gets its own name in words.
