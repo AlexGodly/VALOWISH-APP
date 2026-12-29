@@ -227,7 +227,8 @@ Future<void> main() async {
   if (cloudAvailable) LiveLink(cloud).attach();
   // Your profile link's live Riot part (store, wallet, pass, missions…), kept current in place.
   final liveWriter = RiotLiveWriter(data, catalog, riot, content);
-  if (!kIsWeb) riot.addListener(liveWriter.update);
+  // 42.0: on the website too, so what it reads through your device is on your profile.
+  riot.addListener(liveWriter.update);
   try {
     await AppNotifications.instance.init().timeout(const Duration(seconds: 5));
   } catch (_) {}

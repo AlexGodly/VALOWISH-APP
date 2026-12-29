@@ -5,6 +5,8 @@
 // copied or stacked up. The link reads it live with everything else.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../riot/riot_accounts.dart';
 import '../riot/riot_client.dart' show Storefront;
 import 'account_progress.dart';
@@ -62,6 +64,12 @@ void writeWorth(AppData d, Catalog c) {
   d.save();
 }
 
+/// Whether [a] is at least as new as [b], by when their daily offers end.
+bool newerStore(Map a, Map b) {
+  final x = DateTime.tryParse('${a['dailyEnds'] ?? ''}'), y = DateTime.tryParse('${b['dailyEnds'] ?? ''}');
+  return x != null && (y == null || !x.isBefore(y.subtract(const Duration(minutes: 5))));
+}
+
 class RiotLiveWriter {
   RiotLiveWriter(this.data, this.catalog, this.riot, this.content);
   final AppData data;
@@ -80,9 +88,12 @@ class RiotLiveWriter {
     final live = Map<String, dynamic>.from(asMap(asMap(data.root['riotLive'])[a.puuid]));
     final next = <String, dynamic>{...live, 'riotId': a.riotId, 'region': a.region};
     final st = riot.storeFor == a.puuid ? riot.store : null;
-    if (st != null) next['store'] = storeMap(st, catalog);
+    // 42.0: a store this device still remembers never replaces a newer one.
+    final sm = st == null ? null : storeMap(st, catalog);
+    final current = sm != null && newerStore(sm, asMap(live['store']));
+    if (current) next['store'] = sm;
     final w = riot.walletFor(a.puuid) ?? riot.wallet;
-    if (w != null) next['wallet'] = {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite};
+    if (w != null && (!kIsWeb || current)) next['wallet'] = {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite};
     final cs = riot.contractsState;
     if (cs != null && riot.profileFor == a.puuid && content.contracts.isNotEmpty) {
       next.addAll(progressMap(content, cs, riot.dailyTicket, riot.act));

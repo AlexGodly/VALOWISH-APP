@@ -287,7 +287,9 @@ bool shareLiveFor(AppData d, String puuid) => puuid.isNotEmpty;
 /// 42.0: your own profile's accounts, straight from this device's data, by the
 /// same rules the server uses for everyone else (vw_share_build2). What you hide
 /// is gone at once, and a new store shows the moment it is known.
-Map<String, dynamic> ownAccounts(AppData d) {
+///
+/// [now]: what this session just read from Riot, when it is newer.
+Map<String, dynamic> ownAccounts(AppData d, {Map<String, dynamic> Function(String puuid, Map live)? now}) {
   final sh = shareOf(d), base = asMap(sh['sections']), on = asMap(sh['accounts']), per = asMap(sh['accSections']);
   final profiles = d.riotProfiles, live = asMap(d.root['riotLive']);
   final out = <String, dynamic>{};
@@ -348,7 +350,8 @@ Map<String, dynamic> ownAccounts(AppData d) {
   for (final e in profiles.entries) {
     final p = asMap(e.value);
     if (on[e.key] == false) continue;
-    one(e.key, '${p['riotId'] ?? ''}', asMap(p['data']), asMap(live[e.key]), asMap(p['identity']));
+    final l = asMap(live[e.key]);
+    one(e.key, '${p['riotId'] ?? ''}', asMap(p['data']), {...l, ...?now?.call(e.key, l)}, asMap(p['identity']));
   }
   if (profiles.isEmpty && on[''] != false) one('', d.name.isEmpty ? 'VALOWISH' : d.name, d.root, const {}, const {});
   return out;

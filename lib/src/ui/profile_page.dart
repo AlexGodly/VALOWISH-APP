@@ -15,6 +15,7 @@ import '../data/minigames.dart' show MiniStats;
 import '../data/people.dart';
 import '../data/perf.dart';
 import '../data/prices.dart';
+import '../data/riot_live.dart' show newerStore, storeMap;
 import '../data/share_profile.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
@@ -171,6 +172,15 @@ class _ProfilePageState extends State<ProfilePage> {
     return a.isEmpty ? 'VALOWISH player' : '${asMap(a.values.first)['riotId'] ?? 'VALOWISH player'}'.split('#').first;
   }
 
+  /// What this session read from Riot itself, when it is newer than what is saved.
+  Map<String, dynamic> _now(AppScope s, String k, Map live) {
+    final w = s.riot.walletFor(k), st = s.riot.storeFor == k ? s.riot.store : null, sm = st == null ? null : storeMap(st, s.catalog);
+    return {
+      if (w != null) 'wallet': {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite},
+      if (sm != null && newerStore(sm, asMap(live['store']))) 'store': sm,
+    };
+  }
+
   /// Your card numbers as they are right now.
   Map<String, dynamic> _myCards(AppScope s) {
     final book = CardBook(s.data), st = MiniStats(s.data), mg = st.raw, cb = asMap(s.data.root['cardBook']);
@@ -209,7 +219,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return {
       ...d,
       if (s.cloud.lastSync.isNotEmpty) 'updated_at': s.cloud.lastSync,
-      'share': {...sh, 'accounts': ownAccounts(s.data), 'order': shareOf(s.data)['order'] ?? sh['order'], if (!shareSection(s.data, 'ratings')) 'ratings': null},
+      'share': {...sh, 'accounts': ownAccounts(s.data, now: (k, live) => _now(s, k, live)), 'order': shareOf(s.data)['order'] ?? sh['order'], if (!shareSection(s.data, 'ratings')) 'ratings': null},
       if (d['cards'] is Map || CardBook(s.data).unique > 0) 'cards': ownCards(s.data, {...asMap(d['cards']), 'username': d['username'], ..._myCards(s)}),
     };
   }
