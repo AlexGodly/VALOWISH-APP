@@ -202,7 +202,7 @@ class _PremiumTabsState extends State<PremiumTabs> {
       padding: EdgeInsets.all(sub ? 3 : 4),
       decoration: tabTrack(sub: sub),
       child: LayoutBuilder(builder: (context, c) {
-        final share = widget.fill && tabs.isNotEmpty && c.maxWidth.isFinite && c.maxWidth / tabs.length >= (sub ? 118 : 128) && c.maxWidth / tabs.length <= 420;
+        final share = widget.fill && tabs.isNotEmpty && c.maxWidth.isFinite && c.maxWidth / tabs.length >= (sub ? 118 : 128);
         final body = Stack(children: [
           if (_at != null)
             AnimatedPositioned(
