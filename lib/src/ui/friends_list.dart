@@ -464,8 +464,13 @@ class _FriendsOfState extends State<FriendsOf> {
   }
 
   Future<void> _load() async {
+    // Yours are here already, and change with every answer.
+    if (widget.me) {
+      await VwFriends.instance.load();
+      return;
+    }
     final k = _kept[widget.username];
-    if (k != null && DateTime.now().difference(k.$1).inMinutes < 5) {
+    if (k != null && DateTime.now().difference(k.$1).inMinutes < 1) {
       r = k.$2;
       return;
     }
@@ -489,6 +494,7 @@ class _FriendsOfState extends State<FriendsOf> {
             Text(b, textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted)),
           ]),
         );
+    if (widget.me) r = {'friends': VwFriends.instance.friends};
     if (failed) return note(Icons.cloud_off_outlined, 'That didn\'t load', 'Check your connection and open this tab again.');
     if (r == null) return const Padding(padding: EdgeInsets.all(50), child: Center(child: CircularProgressIndicator()));
     if (r!['hidden'] == true) return note(Icons.visibility_off_outlined, 'Friends are hidden', '${widget.name} keeps this to themselves.');
@@ -497,7 +503,7 @@ class _FriendsOfState extends State<FriendsOf> {
       builder: (context, _) {
         final vf = VwFriends.instance, me = AppScope.of(context).cloud.username.toLowerCase();
         final all = [
-          for (final x in asList(r!['friends']))
+          for (final x in widget.me ? vf.friends : asList(r!['friends']))
             if (x is Map) {...x, if (!widget.me && vf.isFriend('${x['username']}')) 'mutual': true},
         ]..sort((a, b) => (b['mutual'] == true ? 1 : 0).compareTo(a['mutual'] == true ? 1 : 0));
         if (all.isEmpty) return note(Icons.group_outlined, 'No friends yet', widget.me ? 'Add people in the Friends tab and they show here.' : '${widget.name} has no friends to show.');

@@ -62,7 +62,7 @@ class AccountsSync {
     reading.value = true;
     if (all) _asked = DateTime.now();
     try {
-      await Identities.refresh(s);
+      await Identities.refresh(s, old: watching ? const Duration(minutes: 10) : null);
       final todo = [for (final a in s.riot.accounts) if (!a.needsSignIn && shareLiveFor(s.data, a.puuid)) a];
       for (final (i, a) in todo.indexed) {
         if (all) progress.value = (i + 1, todo.length, a.riotId);
@@ -84,6 +84,13 @@ class AccountsSync {
             'storeAt': DateTime.now().toUtc().toIso8601String(),
             if (w != null) 'wallet': {'vp': w.vp, 'kc': w.kingdom, 'rad': w.radianite},
           });
+          // 42.1: and the skins it owns, like the open account's.
+          try {
+            final levels = await s.riot.client.ownedSkinLevels(f);
+            _owned(s, a.puuid, {for (final l in levels) s.catalog.skinForLevel(l)}.whereType<String>().toList());
+          } on RiotException {
+            rethrow;
+          } catch (_) {}
           // 39.0: a wishlist skin on another account is worth a notification.
           await AccountAlerts.instance.tell(s.data, s.catalog, a, st, main: false);
           await _rest(1500);
@@ -142,6 +149,15 @@ class AccountsSync {
       await _rest(900);
     }
     return out;
+  }
+
+  static void _owned(AppScope s, String puuid, List<String> skins) {
+    final rp = s.data.root['riotProfiles'], p = rp is Map ? rp[puuid] : null, d = p is Map ? p['data'] : null;
+    if (d is! Map || skins.isEmpty || s.riot.allowRiotEdits) return;
+    final was = [for (final x in asList(d['owned'])) '$x'], next = <String>{...skins, ...was.where((x) => x.contains(':'))};
+    if (next.length == was.toSet().length && next.containsAll(was)) return;
+    d['owned'] = next.toList();
+    s.data.save();
   }
 
   static void _write(AppScope s, RiotAccount a, Map<String, dynamic> part) {

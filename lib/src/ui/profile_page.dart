@@ -16,6 +16,7 @@ import '../data/minigames.dart' show MiniStats;
 import '../data/people.dart';
 import '../data/perf.dart';
 import '../data/prices.dart';
+import '../data/ratings.dart' show Ratings;
 import '../data/riot_live.dart' show newerStore, storeMap;
 import '../data/share_profile.dart';
 import '../data/store_prefs.dart';
@@ -235,7 +236,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return {
       ...d,
       if (s.cloud.lastSync.isNotEmpty) 'updated_at': s.cloud.lastSync,
-      'share': {...sh, 'accounts': ownAccounts(s.data, now: (k, live) => _now(s, k, live)), 'order': shareOf(s.data)['order'] ?? sh['order'], if (!shareSection(s.data, 'ratings')) 'ratings': null},
+      'share': {...sh, 'accounts': ownAccounts(s.data, now: (k, live) => _now(s, k, live)), 'order': shareOf(s.data)['order'] ?? sh['order'], if (!shareSection(s.data, 'ratings')) 'ratings': null else if (Ratings.instance.mine.isNotEmpty) 'ratings': {...Ratings.instance.mine}},
       if (d['cards'] is Map || CardBook(s.data).unique > 0) 'cards': ownCards(s.data, {...asMap(d['cards']), 'username': d['username'], ..._myCards(s)}),
     };
   }
@@ -289,7 +290,7 @@ class _ProfilePageState extends State<ProfilePage> {
       }
       ensureCardData(s);
       return ListenableBuilder(
-        listenable: Listenable.merge([s.catalog, TcgBook.instance, VwFriends.instance]),
+        listenable: Listenable.merge([s.catalog, TcgBook.instance, VwFriends.instance, Ratings.instance]),
         builder: (context, _) {
           final cards = d['cards'] is Map && minigamesOn() ? asMap(d['cards']) : null;
           final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_hero(s, d), const SizedBox(height: 12), _actions(s, d), ..._hidden(s), const SizedBox(height: 12), if (layout.shownTabs.length > 1 || d['riotOnly'] == true) ...[_bar(), const SizedBox(height: 14)]]);
