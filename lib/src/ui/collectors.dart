@@ -220,7 +220,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
   @override
   void didUpdateWidget(CollectorProfile old) {
     super.didUpdateWidget(old);
-    if (!identical(old.data, widget.data)) _take();
+    if (!identical(old.data['cards'], widget.data['cards'])) _take();
   }
 
   void _take() {

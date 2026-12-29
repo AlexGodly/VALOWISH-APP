@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/card_book.dart';
 import '../data/json_util.dart';
+import '../data/live_link.dart';
 import '../data/minigames.dart' show MiniStats;
 import '../data/people.dart';
 import '../data/perf.dart';
@@ -110,6 +111,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     profileReload.removeListener(_load);
+    _watch?.stop();
     _scroll.dispose();
     super.dispose();
   }
@@ -117,6 +119,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _show(Map? r) {
     if (r?['username'] != null) People.instance.learn('${r!['username']}', name: '${r['name'] ?? ''}', pfp: '${r['pfp'] ?? ''}', badge: '${asList(r['badges']).firstOrNull ?? ''}');
     data = r;
+    _follow(r);
     loaded = true;
     failed = false;
     final first = !_opened;
@@ -168,6 +171,34 @@ class _ProfilePageState extends State<ProfilePage> {
     return a.isEmpty ? 'VALOWISH player' : '${asMap(a.values.first)['riotId'] ?? 'VALOWISH player'}'.split('#').first;
   }
 
+  /// Your card numbers as they are right now.
+  Map<String, dynamic> _myCards(AppScope s) {
+    final book = CardBook(s.data), st = MiniStats(s.data), mg = st.raw, cb = asMap(s.data.root['cardBook']);
+    return {
+      'xp': st.xp,
+      'coins': st.coins,
+      'earned': st.earned,
+      'unique': book.unique,
+      'packs': (cb['packs'] as num?)?.toInt() ?? 0,
+      // The same map until a card changes, so the tab isn't worked out again.
+      'cards': cb['cards'] ?? const <String, dynamic>{},
+      for (final k in const ['recent', 'checkIn']) if (cb[k] != null) k: cb[k],
+      for (final k in const ['games', 'streak', 'counts']) if (mg[k] != null) k: mg[k],
+    };
+  }
+
+  ProfileWatch? _watch;
+
+  /// Someone else's page follows what they save while it is open.
+  void _follow(Map? r) {
+    final u = '${r?['username'] ?? ''}';
+    if (_watch?.username == u) return;
+    _watch?.stop();
+    _watch = u.isEmpty || _isMe(AppScope.of(context)) ? null : ProfileWatch(u, () {
+            if (mounted && WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) _load();
+          });
+  }
+
   /// 42.0: your own comes from this device's data: what you change, and a new
   /// store or rank, is there at once. Everyone else's is what the server sent.
   Map? _live(AppScope s, Map? d) {
@@ -177,8 +208,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final sh = asMap(d['share']);
     return {
       ...d,
+      if (s.cloud.lastSync.isNotEmpty) 'updated_at': s.cloud.lastSync,
       'share': {...sh, 'accounts': ownAccounts(s.data), 'order': shareOf(s.data)['order'] ?? sh['order'], if (!shareSection(s.data, 'ratings')) 'ratings': null},
-      if (d['cards'] is Map) 'cards': ownCards(s.data, d['cards'] as Map),
+      if (d['cards'] is Map || CardBook(s.data).unique > 0) 'cards': ownCards(s.data, {...asMap(d['cards']), 'username': d['username'], ..._myCards(s)}),
     };
   }
 

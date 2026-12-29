@@ -4,6 +4,7 @@ import 'package:valowish/src/data/account_progress.dart';
 import 'package:valowish/src/data/app_data.dart';
 import 'package:valowish/src/data/card_book.dart';
 import 'package:valowish/src/data/catalog.dart';
+import 'package:valowish/src/data/live_link.dart' show Often;
 import 'package:valowish/src/data/multiplayer.dart';
 import 'package:valowish/src/data/notices.dart' show onceEach;
 import 'package:valowish/src/data/share_profile.dart' show ownAccounts;
@@ -160,5 +161,20 @@ void main() {
     expect(((a['p2'] as Map)['store'] as Map)['daily'], [9]);
     d.root['share'] = {'accounts': {'p2': false}};
     expect(ownAccounts(d).keys, ['p1']);
+  });
+
+  test('many saves in a row are answered once now and once later, with a limit', () async {
+    var n = 0;
+    final o = Often(() => n++, gap: const Duration(milliseconds: 60), perHour: 2);
+    for (var i = 0; i < 20; i++) {
+      o();
+    }
+    expect(n, 1);
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    expect(n, 2);
+    o();
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    expect(n, 2, reason: 'twice an hour');
+    o.stop();
   });
 }
