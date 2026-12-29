@@ -88,7 +88,8 @@ class LiveLink {
 
   void _send() {
     try {
-      unawaited((_ch?.sendBroadcastMessage(event: 'saved', payload: const {}) ?? Future.value()).then((_) {}, onError: (_) {}));
+      final c = _ch;
+      if (c != null) unawaited(c.sendBroadcastMessage(event: 'saved', payload: const {}).then((_) {}, onError: (_) {}));
     } catch (_) {}
   }
 }
