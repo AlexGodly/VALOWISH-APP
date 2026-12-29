@@ -483,7 +483,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
           const SizedBox(height: 11),
           OutlinedButton.icon(onPressed: _random, icon: const Icon(Icons.casino_outlined, size: 19), label: const Text('SURPRISE ME')),
         ]),
-        if (BadgeDefs.instance.defs.length > (widget.isNew ? 0 : 1))
+        if (BadgeDefs.instance.defs.values.any((b) => b['style'] is Map && (b['style'] as Map).isNotEmpty))
           _section('Or from one of your badges', Icons.copy_all_outlined, [
             Wrap(spacing: 10, runSpacing: 10, children: [
               for (final b in BadgeDefs.instance.defs.values)
