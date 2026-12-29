@@ -36,7 +36,7 @@ import 'profile_picture.dart';
 import 'profiles.dart' show valowishName;
 import 'riot_screens.dart' show riotSignIn;
 import 'edit_profile.dart' show RefreshAccounts, showEditProfile;
-import 'friends_list.dart' show blockPerson;
+import 'friends_list.dart' show FriendsOf, blockPerson;
 import 'share_profile_screen.dart' show shareProfileLink;
 import 'shared_profile_view.dart';
 import 'theme.dart';
