@@ -953,7 +953,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       LayoutBuilder(builder: (context, c) {
         final per = (c.maxWidth / 320).floor().clamp(1, 5), w = (c.maxWidth - (per - 1) * 10) / per - 0.01;
         return Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final (it, life, act, pts, last) in l)
+          for (final (it, life, act, pts, _) in l)
             SizedBox(
               width: w,
               child: Material(
@@ -979,7 +979,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                           const SizedBox(height: 5),
                           ProgressLine(life / top, height: 7, color: life == top ? VColors.gold : VColors.red),
                           const SizedBox(height: 6),
-                          Text(['Level $act this act', if (last > 0) '$last last act', '${fmt(pts)} points'].join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.muted)),
+                          Text('Level $act this act, ${fmt(pts)} points', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.muted)),
                         ]),
                       ),
                     ]),
