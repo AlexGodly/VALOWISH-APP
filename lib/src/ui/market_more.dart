@@ -15,7 +15,7 @@ import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_deck.dart' show DeckTitle;
 import 'card_market.dart' show marketValues;
-import 'card_shop.dart' show CoinAmount, CollectCard, coins, gridCols, openCardViewer;
+import 'card_shop.dart' show CoinAmount, CollectCard, gridCols, openCardViewer;
 import 'collectors.dart' show collectorPic, parseBg, BgImage, bgArt;
 import 'market_cards.dart';
 import 'person.dart';

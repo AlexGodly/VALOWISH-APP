@@ -7,7 +7,7 @@
 //   and stats — small, overwritten in place, only while the link is on.
 import 'dart:math' as math;
 
-import '../riot/riot_client.dart' show MatchDetail, RiotAccount;
+import '../riot/riot_client.dart' show MatchDetail, RiotAccount, RiotGameData;
 import '../riot/riot_profile.dart';
 import '../ui/widgets.dart' show AppScope;
 import '../ui/profile_tools.dart' show myMatches, rankName, weaponNameOf;
@@ -321,7 +321,7 @@ Map<String, dynamic> ownAccounts(AppData d, {Map<String, dynamic> Function(Strin
       if (see('riotId')) 'riotId': riotId,
       if (see('riotId')) 'region': l['region'],
       if (see('level')) 'gear': {if (first('card').isNotEmpty) 'card': first('card'), if (first('title').isNotEmpty) 'title': first('title'), if (level > 0) 'level': level},
-      'stats': pick(stats, [if (see('rank')) ...['rank', 'rrHistory'], if (see('ranked')) 'acts', if (see('combat')) 'combat', if (see('premier')) 'premier', if (see('matches')) 'matches']),
+      'stats': pick(stats, [if (see('rank')) ...['rank', 'rrHistory'], if (see('ranked')) 'acts', if (see('combat')) 'combat', if (see('premier')) 'premier', if (see('matches')) 'matches', if (see('combat')) 'noGames']),
       'store': pick(st, ['day', 'dailyEnds', if (see('daily')) 'daily', if (see('night')) 'night', if (see('accessories')) 'accessories', if (see('storeBundles')) 'bundles']),
       if (see('calendar')) 'calendar': l['calendar'],
       if (see('wallet')) 'wallet': l['wallet'],

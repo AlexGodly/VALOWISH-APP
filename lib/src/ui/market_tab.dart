@@ -89,7 +89,7 @@ class _MarketTabState extends State<MarketTab> {
   final focus = FocusNode();
   late String view = widget.search == null ? 'discover' : 'market';
   String mineSort = 'new';
-  int _ask = 0, _shown = 60;
+  int _ask = 0, _mineShown = 60;
   List<Map<String, dynamic>>? found, mine;
   bool failed = false, more = false, loading = false;
   Timer? _debounce;
@@ -597,11 +597,11 @@ class _MarketTabState extends State<MarketTab> {
       else if (l.isEmpty)
         const ProfileEmpty(Icons.sell_outlined, 'You\'re not selling anything', 'Tap Sell cards to put cards on the market at your own prices.')
       else ...[
-        CardColumns([for (final x in l.take(_shown)) KeyedSubtree(key: ValueKey('${x['id']}'), child: listingCard(context, s, x, _changed, showSeller: false))], card: marketCardSize(), extra: kListingExtra),
-        if (l.length > _shown)
+        CardColumns([for (final x in l.take(_mineShown)) KeyedSubtree(key: ValueKey('${x['id']}'), child: listingCard(context, s, x, _changed, showSeller: false))], card: marketCardSize(), extra: kListingExtra),
+        if (l.length > _mineShown)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _shown += 60), icon: const Icon(Icons.expand_more), label: Text('SHOW MORE (${fmt(l.length - _shown)} LEFT)'))),
+            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _mineShown += 60), icon: const Icon(Icons.expand_more), label: Text('SHOW MORE (${fmt(l.length - _mineShown)} LEFT)'))),
           ),
       ],
     ];
