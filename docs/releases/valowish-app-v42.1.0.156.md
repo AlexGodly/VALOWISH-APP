@@ -13,7 +13,7 @@
 
 ## Leaderboards
 - They update by themselves while you look at them.
-- **Vault worth** has everyone whose collection is visible, worked out live from Riot's prices, whatever version they are on.
+- **Vault worth** has everyone whose collection is visible, worked out live from what every skin costs, whatever version they are on.
 
 ## Fixed
 - The Warden counts as a rifle in every loadout, and new weapons go under their own kind.
