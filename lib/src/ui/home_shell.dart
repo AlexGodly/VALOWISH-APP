@@ -3,7 +3,7 @@ import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
-import 'admin_screen.dart' show AdminState, AppSettings, openAdmin;
+import 'admin_screen.dart' show AppBanner, AdminState, AppSettings, openAdmin;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
 import '../data/minigames.dart' show MiniStats;

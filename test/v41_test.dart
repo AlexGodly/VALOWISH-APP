@@ -48,7 +48,7 @@ void main() {
   test('looking for players: everyone works out the same match', () {
     final l = [t('A', at: 1), t('B', at: 2), t('C', at: 3, any: false, game: 'mini:z')];
     // A was first: B goes there. A changes to the game C wants, then C goes too.
-    expect(mpMatch(l, 'A'), (join: '', game: 'mini:z'));
+    expect(mpMatch(l, 'A'), (join: '', game: 'mini:z', fee: -1));
     expect(mpMatch(l, 'B').join, 'A');
     expect(mpMatch(l, 'C').join, '');
     final m = [t('A', at: 1, game: 'mini:z'), t('B', at: 2), t('C', at: 3, any: false, game: 'mini:z')];
@@ -57,10 +57,10 @@ void main() {
     expect(mpMatch([t('A', at: 1), t('B', at: 2, fee: 500)], 'B').join, '');
     expect(mpMatch([t('A', at: 1, n: 3), t('B', at: 2, n: 2), t('C', at: 3)], 'C').join, 'A');
     expect(mpMatch([t('A', at: 1, n: 3), t('B', at: 2, n: 2), t('C', at: 3, n: 2)], 'C').join, 'B');
-    expect(mpMatch([t('A', at: 1)], 'A'), (join: '', game: ''));
+    expect(mpMatch([t('A', at: 1)], 'A'), (join: '', game: '', fee: -1));
   });
 
-  test('a match against bots is free, and the bots play on every device alike', () {
+  test('a match against bots costs up to 5,000, and the bots play on every device alike', () {
     final mp = Mp.offline('alex', isHost: true);
     var paid = -1;
     mp.pay = (f) => paid = f;
@@ -71,11 +71,11 @@ void main() {
     mp.setMode('bots');
     expect(mp.bots.length, 3);
     expect(mp.players.length, 4);
-    expect(mp.entry, 0);
+    expect(mp.entry, 5000);
     mp.setFormat('coop');
     expect(mp.hostStart(), isNull);
-    expect(paid, 0);
-    expect(mp.pot, 0);
+    expect(paid, 5000);
+    expect(mp.pot, 10000);
     expect(mp.teams['alex'], 0);
     expect(mp.teams[mp.bots.first], 1);
     mp.startAt = DateTime.now().millisecondsSinceEpoch - 1000;

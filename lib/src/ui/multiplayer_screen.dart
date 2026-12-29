@@ -88,6 +88,7 @@ void _bindMoney(AppScope s) {
   mp.collect = (won) {
     if (won > 0) stats.earn(won, 'Won a multiplayer ${mp.gameName}', boost: false);
   };
+  mp.learn = (xp, won) => stats.earn(0, '${won ? 'Won' : 'Played'} a multiplayer ${mp.gameName}', xp: xp, boost: false);
   mp.refund = (fee) {
     if (fee > 0) stats.transfer(fee, 'Multiplayer entry back: nobody scored in ${mp.gameName}');
   };
@@ -703,7 +704,7 @@ class _Intro extends StatelessWidget {
                     const SizedBox(height: 4),
                     CoinAmount(mp.pot, size: 34, color: VColors.gold),
                     const SizedBox(height: 6),
-                    Text('Your entry of ${fmt(mp.entry)} is paid', style: VText.b(12, color: Colors.white54)),
+                    Text(mp.entry == 0 ? 'Free entry' : 'Your entry of ${fmt(mp.entry)} is paid', style: VText.b(12, color: Colors.white54)),
                   ] else
                     Text('Free entry, just for fun', style: VText.b(14, color: Colors.white70)),
                 ]),
@@ -864,10 +865,10 @@ class _Results extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           decoration: ShapeDecoration(color: VColors.bg.withValues(alpha: 0.6), shape: cutShape(cut: 10, side: const BorderSide(color: VColors.lineHi))),
-          child: r.fee == 0
-              ? Text('This one was free: no WishCoins changed hands.', style: VText.b(14))
+          child: r.fee == 0 && r.change <= 0
+              ? Text(r.pot > 0 && !nobody ? 'It was free. The prize of ${fmt(r.pot)} went to ${nameOf(r.winners.first)}.' : 'This one was free: no WishCoins changed hands.', style: VText.b(14))
               : Column(children: [
-                  _line('Your entry', '-${fmt(r.fee)}', VColors.text),
+                  _line('Your entry', r.fee == 0 ? 'Free' : '-${fmt(r.fee)}', VColors.text),
                   _line(nobody ? 'Entry back' : r.winners.length > 1 ? 'Pot of ${fmt(r.pot)}, split ${r.winners.length} ways' : 'Pot', won || nobody ? '+${fmt(r.change + r.fee)}' : 'to ${nameOf(r.winners.first)}', won ? VColors.gold : VColors.muted),
                   const Divider(height: 16),
                   Row(children: [
@@ -877,6 +878,20 @@ class _Results extends StatelessWidget {
                   ]),
                 ]),
         ),
+        if (r.xp > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: ShapeDecoration(color: VColors.green.withValues(alpha: 0.12), shape: cutShape(cut: 9, side: BorderSide(color: VColors.green.withValues(alpha: 0.5)))),
+              child: Row(children: [
+                const Icon(Icons.trending_up, color: VColors.green, size: 21),
+                const SizedBox(width: 11),
+                Expanded(child: Text(won ? 'XP for winning and how well you played' : 'XP for how well you played', style: VText.b(14, weight: FontWeight.w700))),
+                Text('+${fmt(r.xp)} XP', style: VText.d(21, weight: FontWeight.w900, color: VColors.green)),
+              ]),
+            ),
+          ),
         if (mp.played > 1)
           Padding(
             padding: const EdgeInsets.only(top: 12),

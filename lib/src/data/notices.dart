@@ -332,11 +332,21 @@ class Notices extends ChangeNotifier {
       }
     }
     final sent = [for (final x in f.sent) '${x['username']}'], was = [for (final x in asList(d.root['friendSent'])) '$x'];
+    // 42.0: a yes is told once, on whichever device. The list of who you asked
+    // could come back from another device or after an update, and with it the same
+    // news. Who was told is kept until you aren't friends anymore.
+    final known = d.root['friendTold'] is List, told = {for (final x in asList(d.root['friendTold'])) '$x'};
     for (final u in was) {
-      if (!sent.contains(u) && f.isFriend(u)) add('friend', {'from': u, 'title': '@$u accepted your friend request', 'body': 'You are friends now.'});
+      if (sent.contains(u) || !f.isFriend(u) || !told.add(u)) continue;
+      // The first time after the update: they have all been told already.
+      if (known) add('friend', {'from': u, 'title': '@$u accepted your friend request', 'body': 'You are friends now.'});
     }
-    if (sent.length != was.length || !sent.every(was.contains)) {
-      sent.isEmpty ? d.root.remove('friendSent') : d.root['friendSent'] = sent;
+    final keep = [for (final u in told) if (f.isFriend(u)) u]..sort(), before2 = [for (final x in asList(d.root['friendTold'])) '$x'];
+    final news = !known || keep.length != before2.length || !keep.every(before2.contains);
+    if (news || sent.length != was.length || !sent.every(was.contains)) {
+      d.root['friendTold'] = keep;
+      // Empty, not gone: a key that is missing comes back from the other copy.
+      d.root['friendSent'] = sent;
       d.save();
     }
   }
