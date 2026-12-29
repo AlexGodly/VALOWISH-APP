@@ -25,6 +25,7 @@
 - **Back to the game** from the match page and the floating button. Going back during a match keeps your game open behind it, right where you were.
 - **Scores move live in every minigame,** for you and everyone in the match. Before, most games only sent the score at the very end, so the bars stood still and running out of time gave 0. In Agent Wordle the clues you got right count too.
 - On a computer or tablet the floating party button is open during a match, so you see how everyone is doing.
+- **Every game is under your party** to pick from, like in Multiplayer, and the game list that pops up has a search.
 - Done before the others? Do something else, and the result comes to you.
 
 ## Leaderboards

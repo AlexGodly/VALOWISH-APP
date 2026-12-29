@@ -485,6 +485,7 @@ class MpLobby extends StatefulWidget {
 
 class _MpLobbyState extends State<MpLobby> {
   final mp = Mp.instance;
+  final _scroll = ScrollController();
   int launched = 0, _count = -1;
   MpResult? _shown;
   Timer? tick;
@@ -504,6 +505,7 @@ class _MpLobbyState extends State<MpLobby> {
   void dispose() {
     _lobbyUp--;
     if (_lobby == this) _lobby = null;
+    _scroll.dispose();
     tick?.cancel();
     mp.removeListener(_changed);
     super.dispose();
@@ -590,7 +592,14 @@ class _MpLobbyState extends State<MpLobby> {
           const SizedBox(height: 12),
           _MatchButtons(onBack: _play),
         ],
-        if (!mp.playing) ...[if (mp.last != null) const SizedBox(height: 18), const _LobbyStage()],
+        if (!mp.playing) ...[
+          if (mp.last != null) const SizedBox(height: 18),
+          const _LobbyStage(),
+          // 42.1: every game under the party too, like in Multiplayer.
+          const SizedBox(height: 22),
+          DeckTitle('GAMES', icon: Icons.sports_esports_outlined, color: uniqueColor('hub:multi'), sub: mp.isHost ? 'Tap one to play it with your party' : '${nameOf(mp.leader)} picks the game'),
+          _GameGrid(onPick: () => _scroll.hasClients ? _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic) : null),
+        ],
       ];
       return Scaffold(
         appBar: AppBar(
@@ -601,7 +610,7 @@ class _MpLobbyState extends State<MpLobby> {
             IconButton(tooltip: 'Leave the party', onPressed: _leave, icon: const Icon(Icons.logout, color: VColors.red)),
           ],
         ),
-        body: ListView(padding: pagePad(context, top: 8, bottom: 30), children: [
+        body: ListView(controller: _scroll, padding: pagePad(context, top: 8, bottom: 30), children: [
           Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: mp.playing ? 760 : 1600), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main))),
         ]),
       );

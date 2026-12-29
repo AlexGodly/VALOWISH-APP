@@ -341,7 +341,32 @@ Future<T?> showPlayMenu<T>(BuildContext context, List<(String, List<PlayChoice<T
       context: context,
       builder: (c) => LobbyDialog(
         width: width,
-        child: ListView(padding: const EdgeInsets.fromLTRB(14, 6, 14, 18), shrinkWrap: true, children: [
+        child: _PlayMenu<T>(groups),
+      ),
+    );
+
+/// The choices, with a search when there are many (42.1).
+class _PlayMenu<T> extends StatefulWidget {
+  const _PlayMenu(this.groups);
+  final List<(String, List<PlayChoice<T>>)> groups;
+  @override
+  State<_PlayMenu<T>> createState() => _PlayMenuState<T>();
+}
+
+class _PlayMenuState<T> extends State<_PlayMenu<T>> {
+  String q = '';
+
+  @override
+  Widget build(BuildContext c) {
+    final many = widget.groups.fold<int>(0, (a, g) => a + g.$2.length) > 12;
+    final groups = q.isEmpty
+        ? widget.groups
+        : [
+            for (final (name, l) in widget.groups) (name, name.toLowerCase().contains(q) ? l : [for (final x in l) if ('${x.title} ${x.sub}'.toLowerCase().contains(q)) x]),
+          ];
+    final none = groups.every((g) => g.$2.isEmpty);
+    final list = ListView(padding: const EdgeInsets.fromLTRB(14, 6, 14, 18), shrinkWrap: !many, children: [
+          if (none) Padding(padding: const EdgeInsets.symmetric(vertical: 50), child: Text('Nothing called "$q"', textAlign: TextAlign.center, style: VText.b(15, color: Colors.white70, weight: FontWeight.w700))),
           for (final (name, l) in groups)
             if (l.isNotEmpty) ...[
               Padding(padding: const EdgeInsets.fromLTRB(4, 14, 0, 8), child: Text(name.toUpperCase(), style: VText.d(24, weight: FontWeight.w900, color: Colors.white))),
@@ -373,9 +398,35 @@ Future<T?> showPlayMenu<T>(BuildContext context, List<(String, List<PlayChoice<T
                   ),
                 ),
             ],
-        ]),
+        ]);
+    if (!many) return list;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+        child: TextField(
+          style: VText.b(15, color: Colors.white, weight: FontWeight.w700),
+          cursorColor: Colors.white,
+          onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
+          onSubmitted: (_) {
+            final first = [for (final g in groups) for (final x in g.$2) if (!x.locked) x].firstOrNull;
+            if (q.isNotEmpty && first != null) Navigator.pop(c, first.value);
+          },
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: const Color(0xFF1B2631),
+            hintText: 'Search games',
+            hintStyle: VText.b(15, color: Colors.white54),
+            prefixIcon: const Icon(Icons.search, size: 20, color: Colors.white70),
+            enabledBorder: const OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: Color(0xFF4A5B68))),
+            focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: Colors.white, width: 1.4)),
+          ),
+        ),
       ),
-    );
+      Expanded(child: list),
+    ]);
+  }
+}
 
 /// The frame of the lobby's windows, with a title and the crossed close button.
 class LobbyDialog extends StatelessWidget {
