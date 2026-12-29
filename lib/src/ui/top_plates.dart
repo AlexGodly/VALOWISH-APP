@@ -104,7 +104,7 @@ class TopPlate extends StatelessWidget {
           clipper: ShapeBorderClipper(shape: shape),
           child: CustomPaint(
             foregroundPainter: _PlateInk(shape, accent, [accent.withValues(alpha: 0.65), accent], Look.light),
-            child: Stack(children: [
+            child: Stack(fit: StackFit.passthrough, children: [
               Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [const Color(0xFF0B0E14), Color.lerp(const Color(0xFF0B0E14), tint, 0.62)!])))),
               if (art != null)
                 Positioned.fill(

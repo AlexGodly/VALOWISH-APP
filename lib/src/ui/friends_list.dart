@@ -139,7 +139,10 @@ class _FriendRowState extends State<FriendRow> {
               if ('${info['bg'] ?? ''}'.isNotEmpty)
                 Positioned(left: 0, right: 0, top: 0, height: 116, child: IgnorePointer(child: bgOf(context, '${info['bg']}')))
               else if (card != null && card.known && card.hero.isNotEmpty)
-                Positioned(left: 0, right: 0, top: 0, height: 116, child: webImage(card.hero, fit: BoxFit.cover)),
+                Positioned(left: 0, right: 0, top: 0, height: 116, child: webImage(card.hero, fit: BoxFit.cover))
+              // A picture that isn't a player card: itself, large and dim.
+              else if (art.isNotEmpty)
+                Positioned(left: 0, right: 0, top: 0, height: 116, child: ClipRect(child: Opacity(opacity: 0.5, child: FittedBox(fit: BoxFit.cover, child: SizedBox(width: 120, height: 120, child: PicArt(pfp: pfp)))))),
               Positioned(
                 left: 0,
                 right: 0,
