@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/json_util.dart';
 import '../data/people.dart';
@@ -117,6 +118,7 @@ class _FriendRowState extends State<FriendRow> {
       if (kind == 'incoming') 'wants to be friends',
       if (kind == 'sent') 'waiting for an answer',
       if (kind == 'blocked') 'blocked',
+      if (info['mutual'] == true) 'your friend too',
       if (kind == 'friends' && since != null) 'friends since ${since.day} ${kMonthShort[since.month - 1]} ${since.year}',
       if (kind == 'search' && (info['accounts'] as num? ?? 0) > 0) '${info['accounts']} Riot account${info['accounts'] == 1 ? '' : 's'}',
     ];
@@ -133,7 +135,11 @@ class _FriendRowState extends State<FriendRow> {
           child: SizedBox(
             height: 176,
             child: Stack(children: [
-              if (card != null && card.known && card.hero.isNotEmpty) Positioned(left: 0, right: 0, top: 0, height: 116, child: webImage(card.hero, fit: BoxFit.cover)),
+              // Their own background, or their player card.
+              if ('${info['bg'] ?? ''}'.isNotEmpty)
+                Positioned(left: 0, right: 0, top: 0, height: 116, child: IgnorePointer(child: bgOf(context, '${info['bg']}')))
+              else if (card != null && card.known && card.hero.isNotEmpty)
+                Positioned(left: 0, right: 0, top: 0, height: 116, child: webImage(card.hero, fit: BoxFit.cover)),
               Positioned(
                 left: 0,
                 right: 0,
@@ -429,5 +435,87 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
         ]),
       ),
     ]);
+  }
+}
+
+/// 42.0: someone's friends, on their profile. The ones you share come first.
+class FriendsOf extends StatefulWidget {
+  const FriendsOf(this.username, {super.key, required this.name, this.me = false});
+  final String username, name;
+  final bool me;
+  @override
+  State<FriendsOf> createState() => _FriendsOfState();
+}
+
+class _FriendsOfState extends State<FriendsOf> {
+  /// Kept a few minutes, so switching tabs doesn't ask again.
+  static final Map<String, (DateTime, Map)> _kept = {};
+  Map? r;
+  bool failed = false;
+  String q = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final k = _kept[widget.username];
+    if (k != null && DateTime.now().difference(k.$1).inMinutes < 5) {
+      r = k.$2;
+      return;
+    }
+    try {
+      final x = asMap(await Supabase.instance.client.rpc('vw_friends_of', params: {'uname': widget.username}));
+      _kept[widget.username] = (DateTime.now(), x);
+      if (mounted) setState(() => r = x);
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget note(IconData i, String t, String b) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 50, horizontal: 20),
+          child: Column(children: [
+            Icon(i, size: 44, color: VColors.dim),
+            const SizedBox(height: 10),
+            Text(t, textAlign: TextAlign.center, style: VText.d(23, weight: FontWeight.w900)),
+            Text(b, textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted)),
+          ]),
+        );
+    if (failed) return note(Icons.cloud_off_outlined, 'That didn\'t load', 'Check your connection and open this tab again.');
+    if (r == null) return const Padding(padding: EdgeInsets.all(50), child: Center(child: CircularProgressIndicator()));
+    if (r!['hidden'] == true) return note(Icons.visibility_off_outlined, 'Friends are hidden', '${widget.name} keeps this to themselves.');
+    return ListenableBuilder(
+      listenable: VwFriends.instance,
+      builder: (context, _) {
+        final vf = VwFriends.instance, me = AppScope.of(context).cloud.username.toLowerCase();
+        final all = [
+          for (final x in asList(r!['friends']))
+            if (x is Map) {...x, if (!widget.me && vf.isFriend('${x['username']}')) 'mutual': true},
+        ]..sort((a, b) => (b['mutual'] == true ? 1 : 0).compareTo(a['mutual'] == true ? 1 : 0));
+        if (all.isEmpty) return note(Icons.group_outlined, 'No friends yet', widget.me ? 'Add people in the Friends tab and they show here.' : '${widget.name} has no friends to show.');
+        final both = all.where((x) => x['mutual'] == true).length;
+        final l = q.isEmpty ? all : [for (final x in all) if ('${x['name'] ?? ''} ${x['username']}'.toLowerCase().contains(q)) x];
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          DeckTitle('FRIENDS', icon: Icons.group_outlined, color: VColors.red, sub: '${all.length} friend${all.length == 1 ? '' : 's'}${both > 0 ? ', $both of them yours too' : ''}'),
+          if (all.length > 8) ...[
+            TextField(onChanged: (v) => setState(() => q = v.trim().toLowerCase()), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search their friends')),
+            const SizedBox(height: 12),
+          ],
+          LayoutBuilder(builder: (context, c) {
+            final tall = c.maxWidth >= 640, per = tall ? (c.maxWidth / 370).floor().clamp(1, 6) : 1;
+            final w = (c.maxWidth - (per - 1) * 12) / per - 0.01;
+            return Wrap(spacing: 12, runSpacing: tall ? 12 : 0, children: [
+              for (final m in l) SizedBox(width: w, child: FriendRow(m, '${m['username']}'.toLowerCase() == me ? 'self' : 'search', key: ValueKey('of${m['username']}'), tall: tall)),
+            ]);
+          }),
+          if (l.isEmpty) note(Icons.search_off, 'Nobody fits', 'No friend matches "$q".'),
+        ]);
+      },
+    );
   }
 }

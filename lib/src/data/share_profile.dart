@@ -113,6 +113,7 @@ const kProfileTabs = [
   ('overview', 'Overview', 'Everything at a glance'),
   ('valorant', 'VALORANT', 'Stores, loadout, collection, lists, rank and matches'),
   ('cards', 'Cards', 'Your card collection, what you sell and your card stats'),
+  ('friends', 'Friends', 'Who you are friends with. Friends who are hidden from search stay out'),
 ];
 
 /// The sections of the Overview tab, in the usual order.

@@ -65,7 +65,7 @@ Future<Map?> loadProfile(String link, {bool own = false}) async {
   return r;
 }
 
-const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined};
+const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined, 'friends': Icons.group_outlined};
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.link, this.tab = '', this.focus = '', this.embedded = false, this.preview = false});
@@ -229,6 +229,11 @@ class _ProfilePageState extends State<ProfilePage> {
             ...switch (tab) {
               '' => [_Message(icon: Icons.person_outline, title: _isMe(s) ? 'Only your name and picture show' : 'Nothing else to see', text: _isMe(s) ? 'You hid every tab. Bring them back in Edit profile.' : 'They keep the rest of their profile to themselves.')],
               'valorant' => _valorant(s, d),
+              'friends' => [
+                  '${d['username'] ?? ''}'.isEmpty
+                      ? const _Message(icon: Icons.group_outlined, title: 'No friends to show', text: 'This page doesn\'t say who they are.')
+                      : FriendsOf('${d['username']}', key: ValueKey('fr${d['username']}'), name: _name(s, d), me: _isMe(s)),
+                ],
               'cards' => [_Message(icon: Icons.style_outlined, title: minigamesOn() ? 'No cards to show' : 'Minigames are off', text: minigamesOn() ? (_isMe(s) ? 'Open a pack in Minigames and your cards show here.' : 'They keep their cards hidden, or haven\'t started collecting.') : 'Turn Minigames on in Settings to see card collections.')],
               _ => _overview(s, d, cards),
             },

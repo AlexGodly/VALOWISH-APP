@@ -25,13 +25,13 @@ void main() {
 
   test('a layout keeps your order, and new parts go where they usually are', () {
     final l = ProfileLayout({'tabs': ['cards', 'overview'], 'tabsOff': ['cards'], 'home': 'cards', 'blocks': ['cards', 'totals', 'gone']});
-    expect(l.tabs, ['cards', 'valorant', 'overview']);
+    expect(l.tabs, ['cards', 'valorant', 'overview', 'friends']);
     expect(l.shownTabs, ['valorant', 'overview']);
     expect(l.home, 'valorant'); // The one that opened first is hidden.
     expect(l.blocks.toSet(), {for (final b in kOverviewBlocks) b.$1});
     expect(l.blocks.first, 'cards');
-    expect(ProfileLayout(const {}).tabs, ['overview', 'valorant', 'cards']);
-    expect(ProfileLayout(const {'tabsOff': ['overview', 'valorant', 'cards']}).home, '');
+    expect(ProfileLayout(const {}).tabs, ['overview', 'valorant', 'cards', 'friends']);
+    expect(ProfileLayout(const {'tabsOff': ['overview', 'valorant', 'cards', 'friends']}).home, '');
   });
 
   test('hiding cards keeps you out of Collectors, and everything comes back', () {
