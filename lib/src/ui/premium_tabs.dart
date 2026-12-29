@@ -109,6 +109,7 @@ class _PremiumTabsState extends State<PremiumTabs> {
   final Map<String, GlobalKey> _keys = {};
   Rect? _at;
   bool _moved = false, _more = false, _before = false;
+  String? _shown;
 
   @override
   void initState() {
@@ -138,6 +139,12 @@ class _PremiumTabsState extends State<PremiumTabs> {
     final row = _row.currentContext?.findRenderObject(), box = _keys[widget.value]?.currentContext?.findRenderObject();
     Rect? r;
     if (row is RenderBox && box is RenderBox && row.hasSize && box.hasSize) r = box.localToGlobal(Offset.zero, ancestor: row) & box.size;
+    // However it got chosen (a button, the first look), the open tab is in view.
+    if (_shown != widget.value && box != null && _scroll.hasClients) {
+      final first = _shown == null;
+      _shown = widget.value;
+      _scroll.position.ensureVisible(box, alignment: 0.5, duration: first ? Duration.zero : _slide, curve: Curves.easeOut);
+    }
     if (r != _at) {
       setState(() {
         _moved = _at != null;
@@ -145,13 +152,6 @@ class _PremiumTabsState extends State<PremiumTabs> {
       });
     }
     _edges();
-  }
-
-  void _tap(String id) {
-    widget.onChanged(id);
-    // The one you pick comes into the middle; only the bar moves, not the page.
-    final box = _keys[id]?.currentContext?.findRenderObject();
-    if (box != null && _scroll.hasClients) _scroll.position.ensureVisible(box, alignment: 0.5, duration: _slide, curve: Curves.easeOut);
   }
 
   @override
@@ -174,7 +174,7 @@ class _PremiumTabsState extends State<PremiumTabs> {
               shape: cutShape(cut: 8),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () => _tap(t.id),
+                onTap: () => widget.onChanged(t.id),
                 child: Container(
                   height: sub ? 38 : 43,
                   padding: EdgeInsets.symmetric(horizontal: sub ? 13 : 15),

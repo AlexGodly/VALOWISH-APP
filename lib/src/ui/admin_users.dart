@@ -399,7 +399,7 @@ class _UserAdminPageState extends State<UserAdminPage> {
                 act(Icons.badge_outlined, 'Name', '${u['name'] ?? ''}'.isEmpty ? 'None: people see @$name' : '${u['name']}', _name),
                 act(Icons.password, 'New password', 'The one they have can\'t be seen by anyone', _password),
                 act(Icons.alternate_email, 'Username', '@$name, what they log in with', _username),
-                act(Icons.admin_panel_settings_outlined, u['admin'] == true ? 'Remove as admin' : 'Make admin', '', _admin),
+                act(Icons.admin_panel_settings_outlined, u['admin'] == true ? 'Remove as admin' : 'Make admin', u['admin'] == true ? 'They can open these pages now' : 'They could open these pages too', _admin),
                 act(Icons.logout, 'Sign out everywhere', 'For a lost phone or a shared password', _signOut),
                 if (u['admin'] != true || u['banned'] != null) act(u['banned'] != null ? Icons.lock_open : Icons.block, u['banned'] != null ? 'Let them back in' : 'Suspend', u['banned'] != null ? 'Suspended${(DateTime.tryParse('${u['banned']}')?.year ?? 0) > DateTime.now().year + 5 ? '' : ' until ${day(u['banned'])}'}' : 'They can\'t log in for a while', _suspend),
               ];
