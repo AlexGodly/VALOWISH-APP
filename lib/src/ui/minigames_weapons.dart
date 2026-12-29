@@ -13,7 +13,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/discover_data.dart';
-import '../data/multiplayer.dart' show mpRng;
+import '../data/multiplayer.dart' show mpLive, mpRng;
 import '../data/weapon_games.dart';
 import 'minigames_screen.dart' show showRunResult, gamePad, confirmLeaveRun;
 import 'minigames_v30.dart';
@@ -193,6 +193,7 @@ class _ShootingRangeState extends State<ShootingRange> with SingleTickerProvider
       _banner = shot.kill;
       _shotNo++;
     }
+    mpLive('range', game.score);
     setState(() {});
   }
 
@@ -459,6 +460,7 @@ class _SpikeTimerState extends State<SpikeTimer> with SingleTickerProviderStateM
       HapticFeedback.lightImpact();
     }
     setState(() {});
+    mpLive('spike', game.score);
     frame.next();
     if (!game.over) return;
     Future.delayed(const Duration(milliseconds: 1500), () {

@@ -957,7 +957,12 @@ class _Standings extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p == mp.me ? 'You' : nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(compact ? 13 : 15, weight: FontWeight.w800)),
                 const SizedBox(height: 4),
-                ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(minHeight: compact ? 4 : 6, value: ((mp.scores[p] ?? 0) / top).clamp(0.0, 1.0), color: p == mp.me ? VColors.gold : t, backgroundColor: VColors.panel2)),
+                ClipRRect(borderRadius: BorderRadius.circular(3), child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: ((mp.scores[p] ?? 0) / top).clamp(0.0, 1.0)),
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(minHeight: compact ? 5 : 7, value: v, color: p == mp.me ? VColors.gold : t, backgroundColor: VColors.panel2),
+                  )),
               ]),
             ),
             const SizedBox(width: 10),
@@ -1136,7 +1141,12 @@ class PartyPill extends StatefulWidget {
 
 class _PartyPillState extends State<PartyPill> {
   Offset? at;
-  bool wide = false, hidden = true, inGame = false;
+  bool hidden = true, inGame = false;
+
+  /// 42.1: open from the start where there is room (not on a phone), until you
+  /// choose yourself.
+  bool? _wide;
+  bool get wide => _wide ?? (MediaQuery.sizeOf(context).width >= 900 && MediaQuery.sizeOf(context).height >= 560);
   Timer? t;
 
   @override
@@ -1200,7 +1210,7 @@ class _PartyPillState extends State<PartyPill> {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
-              if (mp.playing) return setState(() => wide = !wide);
+              if (mp.playing) return setState(() => _wide = !wide);
               final nav = appNavigatorKey.currentContext;
               if (nav != null) _openLobby(nav);
             },

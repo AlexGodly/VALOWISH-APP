@@ -30,6 +30,20 @@ void main() {
     expect(AccountsSync.stale(live({'combat': {'kd': 1}, 'matches': [1]}), now).stats, true);
   });
 
+  test('the score so far counts when the time runs out', () {
+    final mp = Mp.offline('alex', isHost: true)..setGame('mini:range', 'Shooting Range');
+    mp.onPlayers({'alex': MpPlayer('alex', host: true, ready: true, joined: 1), 'sam': MpPlayer('sam', ready: true, joined: 2)});
+    mp.hostStart();
+    var told = 0;
+    mp.addListener(() => told++);
+    mp.submit(35);
+    expect(told, greaterThan(0));
+    expect(mp.myScore, 35);
+    mp.leaveMatch();
+    expect(mp.scores['alex'], 35);
+    expect(mp.finished, contains('alex'));
+  });
+
   test('leaving a match keeps the score, and ends it when nobody plays', () {
     final mp = Mp.offline('alex', isHost: true)..setGame('mini:wordle', 'Agent Wordle');
     mp.onPlayers({'alex': MpPlayer('alex', host: true, ready: true, joined: 1), 'sam': MpPlayer('sam', ready: true, joined: 2)});

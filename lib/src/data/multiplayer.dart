@@ -847,7 +847,8 @@ class Mp extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // Live updates at most twice a second.
+    // On your own screen at once; to the others at most twice a second.
+    notifyListeners();
     _scoreSend ??= Timer(const Duration(milliseconds: 500), () {
       _scoreSend = null;
       _send('score', {'u': me, 's': scores[me] ?? 0, 'f': finished.contains(me), 'm': seed});
@@ -1003,3 +1004,9 @@ class Mp extends ChangeNotifier {
 
 /// Random numbers for minigames: the match's shared seed in a multiplayer match.
 math.Random mpRng() => Mp.instance.rng();
+
+/// 42.1: your score as it goes. Every minigame calls this at each step, so the
+/// others see it live and it counts when the time runs out.
+void mpLive(String game, int score) {
+  if (Mp.instance.playingMini(game)) Mp.instance.submit(score);
+}
