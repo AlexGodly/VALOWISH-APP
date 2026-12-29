@@ -1331,13 +1331,20 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     Widget grid(List<Map> l) => ItemGrid(l.length, (i) => one(l[i]));
     if (!grouped) return grid(guns);
     final left = [...guns], parts = <Widget>[];
+    // A gun Riot adds later goes to its own kind, never to a pile of its own.
+    final kinds = {for (final w in s.catalog.weaponList) w.name.toLowerCase(): w.category.toLowerCase()};
+    const of = {'Sidearms': ['sidearms'], 'SMGs and shotguns': ['smgs', 'shotguns'], 'Rifles': ['rifles'], 'Snipers and machine guns': ['snipers', 'machineguns'], 'Melee': ['melee']};
     for (final t in _types) {
-      final l = [for (final w in t.$2) ...left.where((g) => weapon(g).toLowerCase() == w.toLowerCase())];
+      final named = {for (final w in t.$2) w.toLowerCase()};
+      final l = [
+        for (final w in t.$2) ...left.where((g) => weapon(g).toLowerCase() == w.toLowerCase()),
+        ...left.where((g) => !named.contains(weapon(g).toLowerCase()) && of[t.$1]!.contains(kinds[weapon(g).toLowerCase()])),
+      ];
       if (l.isEmpty) continue;
       left.removeWhere(l.contains);
       parts.add(_block(t.$1, '${l.length} weapon${l.length == 1 ? '' : 's'}', grid(l), icon: t.$1 == 'Melee' ? Icons.colorize : Icons.gps_fixed, color: t.$1 == 'Rifles' ? VColors.red : t.$1 == 'Melee' ? VColors.gold : _blue));
     }
-    if (left.isNotEmpty) parts.add(_block('Other', '', grid(left), icon: Icons.gps_fixed, color: _blue));
+    if (left.isNotEmpty) parts.add(_block('More weapons', '', grid(left), icon: Icons.gps_fixed, color: _blue));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: parts);
   }
 

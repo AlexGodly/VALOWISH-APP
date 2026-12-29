@@ -2129,6 +2129,7 @@ class _EarnCoinsState extends State<EarnCoins> {
         (Icons.redeem, 'Gift codes', 'Codes from admins can hold WishCoins, XP, cards, pictures and tokens.'),
         (Icons.trending_up, 'Level ups', '${coins(MiniStats.levelReward(st.level + 1))} when you reach level ${st.level + 1}.'),
         (Icons.quiz_outlined, 'Quiz Show', 'WishCoins for every answer you get without too many hints.'),
+        (Icons.auto_awesome_outlined, 'Everything you do', 'Making lists, adding to them, wishlisting, rating, planning, checking players, looking around: all of it pays, also what you did before. It goes straight to your balance, and the history says what it was for.'),
         (Icons.store_outlined, 'Store checks', 'A few WishCoins each day you check your Daily Store, Night Market and accessories.'),
         (Icons.phone_android, 'Using VALOWISH', '${MiniStats.kUsageCoins} WishCoins every 5 minutes, up to ${MiniStats.kUsageCap} a day · ${st.usageToday()} today.'),
       ])

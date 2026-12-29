@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/rewards.dart';
 import '../data/multiplayer.dart' show isBot, kMpBots;
 import '../data/people.dart';
 import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
@@ -49,7 +50,11 @@ Widget bgOf(BuildContext context, String raw) {
 }
 
 /// Opens someone's profile, on a tab when you came from there.
-Future<void> openPerson(BuildContext context, String username, {String tab = ''}) async => isBot(username) ? null : openProfile(context, cleanUser(username), tab: tab);
+Future<void> openPerson(BuildContext context, String username, {String tab = ''}) async {
+  if (isBot(username)) return;
+  if (cleanUser(username).toLowerCase() != AppScope.of(context).cloud.username.toLowerCase()) Rewards.instance.player(cleanUser(username));
+  await openProfile(context, cleanUser(username), tab: tab);
+}
 
 /// Whose profile a Riot account opens ('' when they aren't on VALOWISH or keep
 /// it to themselves). Asked once per account.

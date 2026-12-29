@@ -1,0 +1,65 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:valowish/src/data/app_data.dart';
+import 'package:valowish/src/data/minigames.dart';
+import 'package:valowish/src/data/rewards.dart';
+
+// VALOWISH 42.1: everything you do earns.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('made things and what is in them are counted, whatever they are', () {
+    expect(sizeOf(['a', 'b']), (0, 2));
+    expect(sizeOf([{'name': 'x', 'items': ['a', 'b', 'c']}, {'name': 'y', 'items': []}]), (2, 3));
+    expect(sizeOf([{'name': 't', 'tiers': [{'label': 'S', 'items': ['a']}, {'label': 'A', 'items': ['b', 'c']}]}]), (1, 3));
+    expect(sizeOf({'a': 'note', 'b': ''}), (0, 1));
+    expect(rewardName('somethingNew'), 'Something new');
+  });
+
+  test('what was there is paid once, new things later, and nothing twice', () {
+    final d = AppData()..root = {...blankData(), 'wishlist': ['a', 'b', 'c'], 'customLists': [{'id': '1', 'name': 'x', 'items': ['a', 'b']}]};
+    final r = Rewards.instance..attach(d, ready: () => true);
+    final t = DateTime(2027, 1, 5, 12);
+    r.pay(at: t);
+    final s = MiniStats(d), before = s.coins;
+    expect(s.coinLog.any((x) => '${x['why']}' == 'Wishlist, from before' && x['n'] == 45), true);
+    expect(before >= 45 + 100 + 30, true);
+    expect(s.xp >= 450 + 1000 + 300, true);
+    // Nothing new: nothing paid.
+    d.save();
+    r.pay(at: t);
+    expect(MiniStats(d).coins, before);
+    // Out and in again doesn't pay; one more does.
+    d.root['wishlist'] = <dynamic>['a'];
+    d.save();
+    r.pay(at: t);
+    d.root['wishlist'] = <dynamic>['a', 'b', 'c', 'd'];
+    d.save();
+    r.pay(at: t);
+    expect(MiniStats(d).coinLog.where((x) => x['why'] == 'Wishlist').single['n'], 15);
+    // A feature that doesn't exist yet counts too.
+    d.root['holograms'] = <dynamic>['h1', 'h2'];
+    d.save();
+    r.pay(at: t);
+    expect(MiniStats(d).coinLog.where((x) => x['why'] == 'Holograms').single['n'], 30);
+  });
+
+  test('players and pages, once each a day', () {
+    final d = AppData()..root = blankData();
+    final r = Rewards.instance..attach(d, ready: () => true);
+    final t = DateTime(2027, 1, 6, 12);
+    r.pay(at: t);
+    r.player('p1');
+    r.player('p1');
+    r.pay(at: t);
+    r.player('p1');
+    r.pay(at: t);
+    expect(MiniStats(d).coinLog.where((x) => x['why'] == 'Checking players').single['n'], kPlayerPays.$1);
+    for (var i = 0; i < 500; i++) {
+      r.page();
+    }
+    r.pay(at: t);
+    expect(MiniStats(d).coinLog.where((x) => x['why'] == 'Looking around VALOWISH').single['n'], kPagesADay * kPagePays.$1);
+  });
+}

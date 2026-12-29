@@ -6,6 +6,8 @@ import 'share_links.dart' show openShareFromStartLink;
 import 'admin_screen.dart' show AppBanner, AdminState, AppSettings, openAdmin;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
+import '../data/rewards.dart';
+import '../data/ratings.dart';
 import '../data/json_util.dart' show asMap;
 import '../data/minigames.dart' show MiniStats;
 import 'package:flutter/foundation.dart';
@@ -385,6 +387,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _go(int i) {
+    if (index != i) Rewards.instance.page();
     CrashLog.instance.setScreen(_main[i].name);
     // 10.0: "Playing VALOWISH · In Store" on Discord.
     DiscordRpc.instance.screen = _main[i].name;
@@ -437,6 +440,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     shellGo.removeListener(_shellGo);
     AppNotifications.tapped.removeListener(_tapped);
     StorePrefs.instance.removeListener(_prefsChanged);
+    StorePrefs.instance.removeListener(Rewards.instance.setting);
     super.dispose();
   }
 
@@ -499,10 +503,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted) return;
       _cloud = AppScope.of(context).cloud..addListener(_syncNotices);
       _me = AppScope.of(context).data..addListener(_syncMe);
+      final cloud = AppScope.of(context).cloud, signedIn = AppScope.of(context).cloudAvailable;
+      Rewards.instance
+        ..sources['ratings'] = (() => Ratings.instance.mine.length)
+        ..sources['friends'] = (() => VwFriends.instance.friends.length)
+        ..attach(AppScope.of(context).data, ready: () => !signedIn || cloud.user == null || cloud.status == 'synced');
       _syncNotices(front: true);
     });
     AppNotifications.tapped.addListener(_tapped);
     StorePrefs.instance.addListener(_prefsChanged);
+    StorePrefs.instance.addListener(Rewards.instance.setting);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) StreakAlerts.instance.attach(AppScope.of(context).data);
       if (minigamesOn() && !TabLayout.off('minigames')) {
