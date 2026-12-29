@@ -68,8 +68,9 @@ const kMpAnyFees = [1000, 5000, 25000];
 /// The XP of a match: for playing it, for how well you did (against your best,
 /// and against the others), and for winning. A match with real people gives more.
 int mpXp({required int score, required int base, required int place, required int of, required bool won, required bool gamble, required bool people}) {
-  if (score <= 0) return 500;
-  final did = (gamble ? score / (kMpChips * 1.5) : score / math.max(1, base)).clamp(0.0, 1.6);
+  // Chips you never played with aren't a performance.
+  if (score <= 0 || (gamble && score == kMpChips)) return 500;
+  final did = (gamble ? (score - kMpChips) / kMpChips : score / math.max(1, base)).clamp(0.0, 1.6);
   final beat = of < 2 ? 0.0 : (of - 1 - place) / (of - 1);
   final x = 1000 + 4000 * did + 2000 * beat + (won ? 4000 : 0);
   return (x * (people ? 1.25 : 1) / 50).round() * 50;

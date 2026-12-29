@@ -49,6 +49,9 @@ void main() {
 
   test('a match gives more XP the better you play, and for winning', () {
     int x({int score = 10, int place = 0, bool won = true, bool people = false}) => mpXp(score: score, base: 10, place: place, of: 4, won: won, gamble: false, people: people);
+    int g(int chips) => mpXp(score: chips, base: 10, place: 1, of: 4, won: false, gamble: true, people: false);
+    expect(g(kMpChips), 500, reason: 'finishing without playing');
+    expect(g(kMpChips * 2), greaterThan(g(kMpChips ~/ 2)));
     expect(x(), greaterThan(x(won: false)));
     expect(x(score: 12), greaterThan(x()));
     expect(x(place: 2, won: false), lessThan(x(place: 1, won: false)));
