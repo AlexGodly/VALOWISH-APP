@@ -643,7 +643,7 @@ Future<void> _askLeaveMatch() async {
   final wait = mp.stillPlaying.length;
   final ok = await confirm(c,
       title: 'LEAVE THE MATCH?',
-      message: 'Your score stays at ${fmt(mp.myScore)}${mp.game.startsWith('gamble:') ? ' chips' : ''}. ${wait == 0 ? 'Nobody else is playing anymore, so the result shows right away.' : 'You can do something else, and the result comes when ${wait == 1 ? '${nameOf(mp.stillPlaying.first)} is' : 'the other $wait are'} done.'} You stay in the party.',
+      message: 'Your score stays at ${fmt(mp.myScore)}${mp.game.startsWith('gamble:') ? ' chips' : ''}. ${wait == 0 ? mp.starters.any(isBot) ? 'Only bots are left, so the result shows right away.' : 'Nobody else is playing anymore, so the result shows right away.' : 'You can do something else, and the result comes when ${wait == 1 ? '${nameOf(mp.stillPlaying.first)} is' : 'the other $wait are'} done.'} You stay in the party.',
       ok: 'LEAVE');
   if (ok) mp.leaveMatch();
 }
@@ -1178,7 +1178,8 @@ class _PartyPillState extends State<PartyPill> {
     if (h != hidden || !h) {
       setState(() {
         hidden = h;
-        inGame = g;
+        // A question over the game doesn't mean you left it.
+        if (!popup) inGame = g;
       });
     }
   }
