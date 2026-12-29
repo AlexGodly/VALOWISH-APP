@@ -167,6 +167,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   Listenable? _cloud, _me;
+  bool _pausedTold = false;
   Timer? _ask;
 
   /// 36.0: your one name, picture and background.
@@ -174,6 +175,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     final s = AppScope.of(context), d = s.data;
     final synced = s.cloud.user != null && s.cloud.status == 'synced';
+    // 42.1: a paused sync says so, once each time it happens.
+    final paused = s.cloud.status == 'conflict';
+    if (paused && !_pausedTold) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          duration: const Duration(seconds: 20),
+          content: const Text('Syncing is paused on this device, so it can show old things. Choose which copy to keep.'),
+          action: SnackBarAction(label: 'Choose', onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+        ));
+      });
+    }
+    _pausedTold = paused;
     if (synced) {
       if (d.root['look36'] != true) oneLook(d);
       // The name you had on your account before, once.
