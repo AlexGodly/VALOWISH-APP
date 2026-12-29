@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:valowish/src/data/app_data.dart';
+import 'package:valowish/src/data/cloud.dart';
 import 'package:valowish/src/data/minigames.dart';
 import 'package:valowish/src/data/rewards.dart';
 
@@ -8,6 +9,14 @@ import 'package:valowish/src/data/rewards.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('old lists that come back never pause syncing', () {
+    final ids = [for (var i = 0; i < 50; i++) 'x$i'];
+    final remote = {'wishlist': ids, 'listsGone': 'a', 'riotProfiles': {'p': {}}};
+    expect(CloudSync.lossOf(remote, {'wishlist': [], 'listsGone': 'a', 'riotProfiles': {'p': {}}}).removed, 0);
+    expect(CloudSync.lossOf(remote, {'wishlist': [], 'riotProfiles': {'p': {}}}).removed, 50);
+    expect(CloudSync.lossOf(remote, {'wishlist': [], 'listsGone': 'a'}).removed, 50);
+  });
 
   test('made things and what is in them are counted, whatever they are', () {
     expect(sizeOf(['a', 'b']), (0, 2));

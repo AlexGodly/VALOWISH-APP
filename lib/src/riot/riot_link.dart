@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
+import '../data/big_store.dart';
 import 'riot_accounts.dart';
 import 'riot_client.dart';
 
@@ -379,16 +380,16 @@ class RiotLinkHttp extends http.BaseClient {
       final all = (p.getStringList('riot.link.copies') ?? [])..remove(k);
       all.add(k);
       while (all.length > 60) {
-        await p.remove(all.removeAt(0));
+        await BigStore.instance.remove(all.removeAt(0));
       }
-      await p.setString(k, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'b': b}));
+      await BigStore.instance.setString(k, jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'b': b}));
       await p.setStringList('riot.link.copies', all);
     } catch (_) {} // The browser is full or blocks storage.
   }
 
   Future<String?> _saved(String key) async {
     try {
-      final j = jsonDecode((await SharedPreferences.getInstance()).getString(_k(key)) ?? '') as Map;
+      final j = jsonDecode(BigStore.instance.getString(_k(key)) ?? '') as Map;
       return agedCopy('${j['b']}', (DateTime.now().millisecondsSinceEpoch - (j['at'] as num)) ~/ 1000);
     } catch (_) {
       return null;
@@ -399,7 +400,7 @@ class RiotLinkHttp extends http.BaseClient {
   static Future<void> forget() async {
     final p = await SharedPreferences.getInstance();
     for (final k in p.getStringList('riot.link.copies') ?? const <String>[]) {
-      await p.remove(k);
+      await BigStore.instance.remove(k);
     }
     await p.remove('riot.link.copies');
   }

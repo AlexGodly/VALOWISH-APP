@@ -16,4 +16,6 @@
 - **Vault worth** has everyone whose collection is visible, worked out live from what every skin costs, whatever version they are on.
 
 ## Fixed
+- **Syncing could stop on a device** without a word when lists you had deleted came back from an older one. It keeps going now, and that is why some profiles showed old stores.
+- **The website could run out of room** to save. It uses the browser's larger storage now.
 - The Warden counts as a rifle in every loadout, and new weapons go under their own kind.
