@@ -62,7 +62,7 @@ Future<void> openMultiSell(BuildContext context, VoidCallback done) async {
     return;
   }
   final book = CardBook(s.data);
-  final picked = await pickCards(context, s, book.cards, title: 'CARDS TO SELL', max: 50, what: PickFor.sell);
+  final picked = await pickCards(context, s, book.cards, title: 'CARDS TO SELL', max: math.max(1, book.cards.values.fold<int>(0, (a, n) => a + n)), what: PickFor.sell);
   if (picked == null || picked.isEmpty || !context.mounted) return;
   final r = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _MultiSell(ids: picked)));
   if (r == true) done();
@@ -80,7 +80,14 @@ class _MultiSellState extends State<_MultiSell> {
   // "same price for all" (on by default) keeps their prices together.
   late final List<String> ids = [for (final id in widget.ids) if (!_seen.contains(id) && _seen.add(id)) id];
   final Set<String> _seen = {};
-  late final Map<String, int> copies = {for (final id in widget.ids) id: widget.ids.where((x) => x == id).length};
+  late final Map<String, int> copies = () {
+    final m = <String, int>{};
+    for (final id in widget.ids) {
+      m[id] = (m[id] ?? 0) + 1;
+    }
+    return m;
+  }();
+  int _shown = 40;
   late final Map<String, List<TextEditingController>> ctl = {for (final id in ids) id: [for (var k = 0; k < copies[id]!; k++) TextEditingController()]};
   late final Map<String, bool> linked = {for (final id in ids) id: true};
   Map<String, int> values = {};
@@ -93,7 +100,9 @@ class _MultiSellState extends State<_MultiSell> {
       final s = AppScope.of(context);
       Map<String, int> v = {};
       try {
-        v = await marketValues(ids);
+        for (var i = 0; i < ids.length; i += 500) {
+          v = {...v, ...await marketValues(ids.skip(i).take(500))};
+        }
       } catch (_) {}
       if (!mounted) return;
       setState(() {
@@ -136,22 +145,32 @@ class _MultiSellState extends State<_MultiSell> {
         for (final c in ctl[id]!) {'card': id, 'name': cardItem(s.catalog, id).name, 'price': _n(c).clamp(1, 1000000)},
     ];
     setState(() => busy = true);
-    for (final id in widget.ids) {
-      book.removeCard(id);
-    }
+    // 42.1: any number of cards, sent 50 at a time. What didn't get there
+    // stays in your collection.
+    var sent = 0;
     try {
-      await _db.rpc('vw_market_list_many', params: {'items': items});
-      book.stats.earn(0, 'Put ${items.length} cards on the market', xp: 500 * items.length);
+      while (sent < items.length) {
+        final part = items.sublist(sent, math.min(sent + 50, items.length)), cards = [for (final x in part) '${x['card']}'];
+        book.removeCards(cards);
+        try {
+          await _db.rpc('vw_market_list_many', params: {'items': part});
+        } catch (_) {
+          book.addCards(cards);
+          rethrow;
+        }
+        sent += part.length;
+      }
       if (mounted) {
-        toast(context, '${items.length} card${items.length == 1 ? '' : 's'} on the market');
+        toast(context, '${fmt(sent)} card${sent == 1 ? '' : 's'} on the market');
         Navigator.pop(context, true);
       }
     } catch (e) {
-      book.addCards(widget.ids);
       if (mounted) {
-        setState(() => busy = false);
-        toast(context, _err(e));
+        toast(context, sent == 0 ? _err(e) : '${fmt(sent)} of ${fmt(items.length)} cards are on the market. The rest are still in your collection: ${_err(e)}');
+        sent == 0 ? setState(() => busy = false) : Navigator.pop(context, true);
       }
+    } finally {
+      if (sent > 0) book.stats.earn(0, 'Put $sent card${sent == 1 ? '' : 's'} on the market', xp: 500 * sent);
     }
   }
 
@@ -227,10 +246,15 @@ class _MultiSellState extends State<_MultiSell> {
         if (!loaded) const Padding(padding: EdgeInsets.only(bottom: 10), child: LinearProgressIndicator(minHeight: 2)),
         if (wide)
           Wrap(spacing: 12, runSpacing: 12, children: [
-            for (final id in ids) SizedBox(width: (math.min(1280.0, MediaQuery.sizeOf(context).width) - 64) / 2 - 6, child: _row(s, id)),
+            for (final id in ids.take(_shown)) SizedBox(width: (math.min(1280.0, MediaQuery.sizeOf(context).width) - 64) / 2 - 6, child: _row(s, id)),
           ])
         else
-          for (final id in ids) Padding(padding: const EdgeInsets.only(bottom: 12), child: _row(s, id)),
+          for (final id in ids.take(_shown)) Padding(padding: const EdgeInsets.only(bottom: 12), child: _row(s, id)),
+        if (ids.length > _shown)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _shown += 40), icon: const Icon(Icons.expand_more), label: Text('SHOW MORE (${fmt(ids.length - _shown)} LEFT)'))),
+          ),
         const SizedBox(height: 14),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
@@ -985,7 +1009,7 @@ class _CardPickerState extends State<_CardPicker> {
                 Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(25, weight: FontWeight.w900)),
                 const SizedBox(height: 4),
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-                  Text('$total of ${widget.max} picked', style: VText.b(12, color: VColors.muted)),
+                  Text(widget.what == PickFor.sell ? '${fmt(total)} picked' : '$total of ${widget.max} picked', style: VText.b(12, color: VColors.muted)),
                   if (total > 0) CoinAmount(value, size: 13),
                 ]),
               ]),

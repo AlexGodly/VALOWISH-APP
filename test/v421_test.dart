@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:valowish/src/data/accounts_sync.dart';
 import 'package:valowish/src/data/app_data.dart';
 import 'package:valowish/src/data/cloud.dart';
 import 'package:valowish/src/data/minigames.dart';
@@ -16,6 +17,16 @@ void main() {
     expect(CloudSync.lossOf(remote, {'wishlist': [], 'listsGone': 'a', 'riotProfiles': {'p': {}}}).removed, 0);
     expect(CloudSync.lossOf(remote, {'wishlist': [], 'riotProfiles': {'p': {}}}).removed, 50);
     expect(CloudSync.lossOf(remote, {'wishlist': [], 'listsGone': 'a'}).removed, 50);
+  });
+
+  test('stats with a part missing are read again sooner', () {
+    final now = DateTime.utc(2026, 12, 29, 12);
+    Map live(Map stats) => {'stats': {'at': now.subtract(const Duration(hours: 4)).toIso8601String(), ...stats}};
+    const all = {'rank': {'tier': 3}, 'combat': {'kd': 1}, 'matches': [1]};
+    expect(AccountsSync.stale(live(all), now).stats, false);
+    expect(AccountsSync.stale(live({'rank': {'tier': 3}, 'noGames': true}), now).stats, false);
+    expect(AccountsSync.stale(live({'rank': {'tier': 3}}), now).stats, true);
+    expect(AccountsSync.stale(live({'combat': {'kd': 1}, 'matches': [1]}), now).stats, true);
   });
 
   test('made things and what is in them are counted, whatever they are', () {

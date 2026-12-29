@@ -7,12 +7,10 @@ import 'package:flutter/foundation.dart';
 import '../platform/alerts.dart';
 import '../riot/riot_client.dart';
 import '../riot/riot_profile.dart';
-import '../ui/profile_tools.dart' show weaponNameOf;
 import '../ui/widgets.dart' show AppScope;
 import 'account_progress.dart';
 import 'identity.dart';
 import 'json_util.dart';
-import 'match_stats.dart';
 import 'riot_live.dart';
 import 'share_profile.dart';
 
@@ -43,7 +41,8 @@ class AccountsSync {
     final read = DateTime.tryParse('${live['storeAt'] ?? ''}');
     return (
       store: ends == null || !ends.isAfter(now) || watching && old(read, Duration.zero, const Duration(minutes: 30)),
-      stats: old(at, const Duration(hours: 12), const Duration(minutes: 15)),
+      // 42.1: sooner when a part of them is missing.
+      stats: old(at, const Duration(hours: 12), const Duration(minutes: 15)) || !statsWhole(asMap(live['stats'])) && old(at, const Duration(hours: 3), const Duration(minutes: 3)),
       // 42.0: the battle pass and missions twice a day, accessories once a week.
       pass: old(pass, const Duration(hours: 8), const Duration(minutes: 30)),
       extras: old(extras, const Duration(days: 7), const Duration(days: 2)),
@@ -64,7 +63,9 @@ class AccountsSync {
     try {
       await Identities.refresh(s, old: watching ? const Duration(minutes: 10) : null);
       final todo = [for (final a in s.riot.accounts) if (!a.needsSignIn && shareLiveFor(s.data, a.puuid)) a];
+      var failed = 0;
       for (final (i, a) in todo.indexed) {
+       try {
         if (all) progress.value = (i + 1, todo.length, a.riotId);
         final open = s.riot.active?.puuid == a.puuid;
         final old = all ? (store: true, stats: true, pass: true, extras: true, mastery: true) : stale(asMap(asMap(s.data.root['riotLive'])[a.puuid]), DateTime.now(), watching: watching);
@@ -122,8 +123,17 @@ class AccountsSync {
           } catch (_) {}
           await _rest(900);
         }
-        if (old.stats) await refreshShareRiot(s, account: f, played: open ? null : await _matches(s, f));
+        if (old.stats) await refreshShareRiot(s, account: f);
+        failed = 0;
         await _rest(4000);
+       } catch (e) {
+        // 42.1: an account that doesn't answer never stops the ones after it.
+        // Two in a row is Riot being busy; an ended sign-in isn't.
+        debugPrint('VALOWISH account: $e');
+        if (a.needsSignIn || e is RiotException && e.expired) continue;
+        if (++failed >= 2) rethrow;
+        await _rest(2500);
+       }
       }
       return null;
     } catch (e) {
@@ -139,17 +149,6 @@ class AccountsSync {
   }
 
   static Future<void> _rest(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
-
-  static Future<List<MyMatch>> _matches(AppScope s, RiotAccount a) async {
-    await s.content.ensureMatchData();
-    final out = <MyMatch>[];
-    for (final id in await ProfileApi(s.riot.client).matchIds(a, a.puuid, count: 6)) {
-      final m = MyMatch.of(MatchDetail.fromJson(await s.riot.client.matchJson(a, id)), a.puuid, weaponName: (x) => weaponNameOf(s, x));
-      if (m != null) out.add(m);
-      await _rest(900);
-    }
-    return out;
-  }
 
   static void _owned(AppScope s, String puuid, List<String> skins) {
     final rp = s.data.root['riotProfiles'], p = rp is Map ? rp[puuid] : null, d = p is Map ? p['data'] : null;

@@ -11,6 +11,12 @@
 - **An old store never shows.** When a new store is out, it says so until the new one is read.
 - What you hide is gone at once.
 
+- **Every Riot account shows the same stats:** Matches, Ranked, Agents and maps, K/D, KDA, headshots, win rate and the rest. A part Riot didn't answer for used to disappear; now it stays and is asked for again, and one account that fails no longer stops the others.
+- **Search friends** on anyone's profile.
+
+## Player market
+- **Sell as many cards as you want.** No more slots to buy, and no limit on how many you put up at once.
+
 ## Leaderboards
 - They update by themselves while you look at them.
 - **Vault worth** has everyone whose collection is visible, worked out live from what every skin costs, whatever version they are on.

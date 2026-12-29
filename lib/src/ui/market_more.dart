@@ -1,7 +1,7 @@
 // 26.0: the player market grows: Discover (trending cards, deals under their
 // usual price, just listed, priciest), Top sellers and Top earners (this week
 // or all time), the community Economy (rarest cards, biggest risers and
-// fallers, totals) and 100 more listing slots for 10,000 WishCoins.
+// fallers, totals).
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -25,36 +25,7 @@ import 'premium_tabs.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-const kSlotPack = 10, kSlotPrice = 10000;
 const _blue = VColor(0xFF4FB8E8);
-
-/// Your listing cap (100 plus the slots you bought).
-Future<int> marketCap() async {
-  try {
-    return ((await _db.rpc('vw_market_cap')) as num).toInt();
-  } catch (_) {
-    return 100;
-  }
-}
-
-/// Buys 100 more listing slots for 10,000 WishCoins. Returns the new cap.
-Future<int?> buyListingSlots(BuildContext context, AppScope s, int cap) async {
-  final book = CardBook(s.data);
-  if (book.coins < kSlotPrice) {
-    toast(context, 'You need ${coins(kSlotPrice - book.coins)} more for $kSlotPack more slots.');
-    return null;
-  }
-  if (!await confirm(context, title: '+$kSlotPack LISTING SLOTS', message: 'Pay ${fmt(kSlotPrice)} WishCoins to have ${fmt(cap + kSlotPack)} cards on the market at once instead of ${fmt(cap)}. The slots are yours for good.', ok: 'BUY FOR ${fmt(kSlotPrice)}')) return null;
-  try {
-    final n = ((await _db.rpc('vw_market_add_slots')) as num).toInt();
-    book.stats.spend(kSlotPrice, '$kSlotPack more market listing slots');
-    if (context.mounted) toast(context, 'You can list ${fmt(n)} cards now');
-    return n;
-  } catch (e) {
-    if (context.mounted) toast(context, e is PostgrestException ? e.message : 'That didn\'t go through. Check your connection and try again.');
-    return null;
-  }
-}
 
 List<Map<String, dynamic>> _list(Object? r) => [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
 

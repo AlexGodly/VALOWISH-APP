@@ -7,10 +7,10 @@
 //   and stats — small, overwritten in place, only while the link is on.
 import 'dart:math' as math;
 
-import '../riot/riot_client.dart' show RiotAccount;
+import '../riot/riot_client.dart' show MatchDetail, RiotAccount;
 import '../riot/riot_profile.dart';
 import '../ui/widgets.dart' show AppScope;
-import '../ui/profile_tools.dart' show myMatches, rankName;
+import '../ui/profile_tools.dart' show myMatches, rankName, weaponNameOf;
 import 'app_data.dart';
 import 'json_util.dart';
 import 'match_stats.dart' show MyMatch;
@@ -333,6 +333,7 @@ Map<String, dynamic> ownAccounts(AppData d, {Map<String, dynamic> Function(Strin
       if (ex.isNotEmpty) 'extras': pick(ex, [if (see('sprays')) 'sprays', if (see('cards')) 'playercards', if (see('buddies')) 'buddies', if (see('flex')) 'flex', if (see('agents')) 'agents', if (see('titles')) 'playertitles']),
       if (see('value')) 'value': true,
       if (!see('matches')) 'noMatches': true,
+      if (['rank', 'ranked', 'combat'].any((x) => !see(x))) 'hides': [for (final x in const ['rank', 'ranked', 'combat']) if (!see(x)) x],
       if (see('wishlist')) 'wishlist': data['wishlist'],
       if (see('priority')) 'priority': data['priority'],
       if (see('plan')) 'plans': data['buyingPlans'],
@@ -398,6 +399,40 @@ void setShare(AppScope s, {bool? on, bool newLink = false, String? account, bool
   d.save();
 }
 
+/// 42.1: whether an account's stats have every part: its rank, and its matches
+/// with the numbers from them (or that it has none).
+bool statsWhole(Map stats) => stats['rank'] is Map && (stats['combat'] is Map && asList(stats['matches']).isNotEmpty || stats['noGames'] == true);
+
+/// Matches never change, so each is read from Riot once.
+final Map<String, MyMatch> _readMatches = {};
+
+/// The last matches of any of your accounts.
+Future<List<MyMatch>> recentMatches(AppScope s, RiotAccount a, {int count = 10}) async {
+  await s.content.ensureMatchData();
+  final out = <MyMatch>[];
+  final ids = await ProfileApi(s.riot.client).matchIds(a, a.puuid, count: count);
+  Object? wrong;
+  for (final id in ids) {
+    final k = '${a.puuid} $id';
+    var m = _readMatches[k];
+    if (m == null) {
+      try {
+        m = MyMatch.of(MatchDetail.fromJson(await s.riot.client.matchJson(a, id)), a.puuid, weaponName: (x) => weaponNameOf(s, x));
+      } catch (e) {
+        wrong = e;
+      }
+      if (m != null) {
+        if (_readMatches.length > 400) _readMatches.remove(_readMatches.keys.first);
+        _readMatches[k] = m;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+    }
+    if (m != null) out.add(m);
+  }
+  if (out.isEmpty && wrong != null) throw wrong;
+  return out;
+}
+
 /// Refreshes the Riot part (rank, acts, stats, Premier) from Riot's servers, for
 /// the open account or for [account] with its latest [played] matches.
 Future<void> refreshShareRiot(AppScope s, {RiotAccount? account, List<MyMatch>? played}) async {
@@ -405,10 +440,22 @@ Future<void> refreshShareRiot(AppScope s, {RiotAccount? account, List<MyMatch>? 
   final d = s.data;
   if (a == null || a.needsSignIn) return;
   final api = ProfileApi(s.riot.client);
-  final riot = <String, dynamic>{'at': DateTime.now().toUtc().toIso8601String(), 'puuid': a.puuid, 'riotId': a.riotId};
+  // 42.1: a part Riot doesn't answer keeps what it was, and every part is asked
+  // for twice, so all accounts have the same stats.
+  final riot = <String, dynamic>{...asMap(asMap(asMap(d.root['riotLive'])[a.puuid])['stats']), 'at': DateTime.now().toUtc().toIso8601String(), 'puuid': a.puuid, 'riotId': a.riotId};
+  Future<T> twice<T>(Future<T> Function() f) async {
+    try {
+      return await f();
+    } catch (_) {
+      await Future<void>.delayed(const Duration(milliseconds: 1800));
+      return f();
+    }
+  }
+
+  await s.content.ensureMatchData().catchError((_) => <void>[]);
   try {
     final seasons = await api.seasons(a).catchError((_) => <String, SeasonInfo>{});
-    final r = await api.rankProfile(a);
+    final r = await twice(() => api.rankProfile(a));
     final cur = s.content.rank(r.tier), peak = s.content.rank(r.peakTier);
     riot['rank'] = {
       'tier': r.tier, 'name': rankName(s, r.tier), 'icon': cur?.icon ?? '', 'rr': r.rr,
@@ -438,8 +485,15 @@ Future<void> refreshShareRiot(AppScope s, {RiotAccount? account, List<MyMatch>? 
     }
   } catch (_) {}
   // Combat stats from your recent matches (already loaded in Statistics).
-  if (played == null && s.riot.matches.isEmpty) await s.riot.loadProfile(s.content).catchError((_) {});
-  final l = played ?? myMatches(s);
+  var l = played ?? (s.riot.active?.puuid == a.puuid ? myMatches(s) : const <MyMatch>[]);
+  if (l.isEmpty) {
+    try {
+      l = await twice(() => recentMatches(s, a));
+      l.isEmpty ? riot['noGames'] = true : riot.remove('noGames');
+    } catch (_) {}
+  } else {
+    riot.remove('noGames');
+  }
   if (l.isNotEmpty) {
     int sum(int Function(MyMatch) f) => l.fold(0, (x, m) => x + f(m));
     final k = sum((m) => m.kills), dd = sum((m) => m.deaths), as = sum((m) => m.assists);
@@ -475,13 +529,16 @@ Future<void> refreshShareRiot(AppScope s, {RiotAccount? account, List<MyMatch>? 
     };
   }
   // Recent matches and RR changes (like the game's career page).
+  var rr = const <String, CompUpdate>{};
   try {
-    final hist = await api.rankedHistory(a, count: 10);
-    final rr = {for (final h in hist) h.matchId: h};
+    final hist = await twice(() => api.rankedHistory(a, count: 10));
+    rr = {for (final h in hist) h.matchId: h};
     riot['rrHistory'] = [
       for (final h in hist.take(10))
         {'tier': h.tierAfter, 'icon': s.content.rank(h.tierAfter)?.icon ?? '', 'rr': h.rrAfter, 'earned': h.earned, 'map': s.content.named('maps', h.mapId)?.name ?? ''},
     ];
+  } catch (_) {}
+  if (l.isNotEmpty) {
     riot['matches'] = [
       for (final m in l.take(10))
         {
@@ -499,7 +556,7 @@ Future<void> refreshShareRiot(AppScope s, {RiotAccount? account, List<MyMatch>? 
           if (rr[m.match.id] != null) 'tierIcon': s.content.rank(rr[m.match.id]!.tierAfter)?.icon ?? '',
         },
     ];
-  } catch (_) {}
+  }
   // Saved with your Riot account's live part (overwritten in place).
   final all = Map<String, dynamic>.from(asMap(d.root['riotLive']));
   final mine = Map<String, dynamic>.from(asMap(all[a.puuid]));

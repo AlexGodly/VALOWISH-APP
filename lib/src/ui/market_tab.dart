@@ -89,7 +89,7 @@ class _MarketTabState extends State<MarketTab> {
   final focus = FocusNode();
   late String view = widget.search == null ? 'discover' : 'market';
   String mineSort = 'new';
-  int cap = 100, _ask = 0;
+  int _ask = 0, _shown = 60;
   List<Map<String, dynamic>>? found, mine;
   bool failed = false, more = false, loading = false;
   Timer? _debounce;
@@ -202,12 +202,9 @@ class _MarketTabState extends State<MarketTab> {
   Future<void> _loadMine(AppScope s) async {
     if (!marketReady(s)) return;
     try {
-      final r = await marketOf(s.cloud.username), c = await marketCap();
+      final r = await marketOf(s.cloud.username);
       if (mounted) {
-        setState(() {
-          mine = r;
-          cap = c;
-        });
+        setState(() => mine = r);
       }
     } catch (_) {}
   }
@@ -575,7 +572,7 @@ class _MarketTabState extends State<MarketTab> {
       DeckTitle('YOUR LISTINGS',
           icon: Icons.sell_outlined,
           color: VColors.gold,
-          sub: '${l.length} of ${fmt(cap)}, worth ${fmt(total)}. Take one back any time before it sells.',
+          sub: '${fmt(l.length)} card${l.length == 1 ? '' : 's'}, worth ${fmt(total)}. Sell as many as you want, and take one back any time before it sells.',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             PopupMenuButton<String>(
               tooltip: 'Sort',
@@ -593,23 +590,20 @@ class _MarketTabState extends State<MarketTab> {
           ])),
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed)),
-        // 27.1: 10 more listing slots for 10,000.
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add_box_outlined, size: 18),
-          label: Row(mainAxisSize: MainAxisSize.min, children: [const Text('+$kSlotPack SLOTS  '), CoinAmount(kSlotPrice, size: 13)]),
-          onPressed: () async {
-            final n = await buyListingSlots(context, s, cap);
-            if (n != null && mounted) setState(() => cap = n);
-          },
-        ),
       ]),
       const SizedBox(height: 14),
       if (mine == null)
         const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
       else if (l.isEmpty)
         const ProfileEmpty(Icons.sell_outlined, 'You\'re not selling anything', 'Tap Sell cards to put cards on the market at your own prices.')
-      else
-        CardColumns([for (final x in l) KeyedSubtree(key: ValueKey('${x['id']}'), child: listingCard(context, s, x, _changed, showSeller: false))], card: marketCardSize(), extra: kListingExtra),
+      else ...[
+        CardColumns([for (final x in l.take(_shown)) KeyedSubtree(key: ValueKey('${x['id']}'), child: listingCard(context, s, x, _changed, showSeller: false))], card: marketCardSize(), extra: kListingExtra),
+        if (l.length > _shown)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _shown += 60), icon: const Icon(Icons.expand_more), label: Text('SHOW MORE (${fmt(l.length - _shown)} LEFT)'))),
+          ),
+      ],
     ];
   }
 
@@ -632,7 +626,7 @@ class _MarketTabState extends State<MarketTab> {
                   color: kMarketBlue,
                   stats: [
                     ('YOUR WISHCOINS', fmt(book.coins)),
-                    if (mine != null) ('YOUR LISTINGS', '${mine!.length} / ${fmt(cap)}'),
+                    if (mine != null) ('YOUR LISTINGS', fmt(mine!.length)),
                   ],
                 ),
               const SizedBox(height: 12),

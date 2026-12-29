@@ -511,8 +511,8 @@ class _FriendsOfState extends State<FriendsOf> {
         final l = q.isEmpty ? all : [for (final x in all) if ('${x['name'] ?? ''} ${x['username']}'.toLowerCase().contains(q)) x];
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           DeckTitle('FRIENDS', icon: Icons.group_outlined, color: VColors.red, sub: '${all.length} friend${all.length == 1 ? '' : 's'}${both > 0 ? ', $both of them yours too' : ''}'),
-          if (all.length > 8) ...[
-            TextField(onChanged: (v) => setState(() => q = v.trim().toLowerCase()), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search their friends')),
+          if (all.length > 1) ...[
+            TextField(onChanged: (v) => setState(() => q = v.trim().toLowerCase()), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: widget.me ? 'Search your friends' : 'Search their friends')),
             const SizedBox(height: 12),
           ],
           LayoutBuilder(builder: (context, c) {

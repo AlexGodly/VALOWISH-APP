@@ -239,6 +239,8 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       vp += (PriceBook.instance.price(x) ?? 0).round();
     }
     final wide = MediaQuery.sizeOf(context).width >= 700;
+    // 42.1: every Riot account has the same parts, except what is hidden.
+    final riot = acc.length == 36, hides = {for (final x in asList(a['hides'])) '$x'};
     ProfileTile tile(String l, String v, IconData? icon, Color c, {String image = '', String sub = '', VoidCallback? onTap}) => ProfileTile(l, ProfileTile.number(v, size: 21), icon: icon, image: image, color: c, sub: sub, small: true, onTap: onTap);
     _numbers = [
       TileGrid([
@@ -251,15 +253,24 @@ class _SharedProfileViewState extends State<SharedProfileView> {
               _tab('lists');
               sub = 'favorites';
             })),
+        if (c.isEmpty && riot && !hides.contains('combat')) ...[
+          tile('K/D', '-', Icons.my_location, VColors.green),
+          tile('KDA', '-', Icons.handshake_outlined, VColors.green),
+          tile('Headshots', '-', Icons.adjust, VColors.violet),
+          tile('Win rate', '-', Icons.emoji_events_outlined, VColors.amber),
+          tile(wide ? 'Combat score' : 'ACS', '-', Icons.bolt, VColors.amber),
+          tile(wide ? 'Damage / round' : 'ADR', '-', Icons.local_fire_department_outlined, VColors.red),
+        ],
         if (c.isNotEmpty) ...[
           tile('K/D', '${c['kd']}', Icons.my_location, VColors.green),
           tile('KDA', '${c['kda']}', Icons.handshake_outlined, VColors.green),
           tile('Headshots', '${c['hs']}%', Icons.adjust, VColors.violet),
           tile('Win rate', '${c['winrate']}%', Icons.emoji_events_outlined, VColors.amber),
           tile(wide ? 'Combat score' : 'ACS', '${c['acs']}', Icons.bolt, VColors.amber),
-          if ((c['adr'] as num? ?? 0) > 0) tile(wide ? 'Damage / round' : 'ADR', '${c['adr']}', Icons.local_fire_department_outlined, VColors.red),
+          tile(wide ? 'Damage / round' : 'ADR', '${c['adr'] ?? '-'}', Icons.local_fire_department_outlined, VColors.red),
         ],
       ], phone: 3, tablet: 4, wide: 6),
+      if (c.isEmpty && riot && !hides.contains('combat')) Padding(padding: const EdgeInsets.only(top: 7), child: Text(asMap(a['stats'])['noGames'] == true ? 'No matches lately' : 'These fill in once this account\'s matches are read', style: VText.b(12, color: VColors.muted))),
       if (c.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(c['matches'] == 1 ? 'Numbers from the last match' : 'Numbers from the last ${c['matches']} matches', style: VText.b(12, color: VColors.muted))),
       const SizedBox(height: 16),
     ];
@@ -660,17 +671,20 @@ class _SharedProfileViewState extends State<SharedProfileView> {
       case 'overview':
         out.addAll(_numbers);
         final combat = asMap(stats['combat']);
-        // Without saved matches the tab is last and says why it's empty.
-        final played = asList(stats['matches']).isNotEmpty, mt = ('matches', 'Matches', Icons.sports_esports_outlined);
+        // 42.1: the same tabs in the same order for every Riot account; only what
+        // someone hides is left out.
+        final hides = {for (final x in asList(a['hides'])) '$x'}, riot = acc.length == 36;
+        final hasRanked = asList(stats['rrHistory']).isNotEmpty || asList(stats['acts']).isNotEmpty;
+        final hasAgents = asList(combat['agents']).isNotEmpty || asList(combat['maps']).isNotEmpty;
         final subs = [
-          if (played) mt,
-          if (asList(stats['rrHistory']).isNotEmpty || asList(stats['acts']).isNotEmpty) ('ranked', 'Ranked', Icons.military_tech_outlined),
-          if (asList(combat['agents']).isNotEmpty || asList(combat['maps']).isNotEmpty || stats['premier'] != null) ('agents', 'Agents and maps', Icons.groups_2_outlined),
-          if (!played && acc.length == 36 && a['noMatches'] != true) mt,
+          if (asList(stats['matches']).isNotEmpty || riot && a['noMatches'] != true) ('matches', 'Matches', Icons.sports_esports_outlined),
+          if (hasRanked || riot && !(hides.contains('rank') && hides.contains('ranked'))) ('ranked', 'Ranked', Icons.military_tech_outlined),
+          if (hasAgents || stats['premier'] != null || riot && !hides.contains('combat')) ('agents', 'Agents and maps', Icons.groups_2_outlined),
         ];
         out.add(_subTabs(subs));
         switch (sub) {
           case 'ranked':
+            if (!hasRanked) out.add(ProfileEmpty(Icons.military_tech_outlined, stats['rank'] is Map ? 'No ranked matches' : 'Not read yet', stats['rank'] is Map ? 'Acts and rank rating show here after a ranked match.' : 'The rank shows here once Riot answers for this account.'));
             final h = asList(stats['rrHistory']).map(asMap).toList();
             if (h.isNotEmpty) {
               final net = h.fold<num>(0, (t, x) => t + ((x['earned'] as num?) ?? 0));
@@ -716,6 +730,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
               ]), icon: Icons.sports_esports_outlined));
             }
           case 'agents':
+            if (!hasAgents) out.add(ProfileEmpty(Icons.groups_2_outlined, stats['noGames'] == true ? 'No matches lately' : 'Not read yet', stats['noGames'] == true ? 'Agents and maps show here after the next match.' : 'Agents and maps show here once this account\'s matches are read.'));
             for (final k in const [('agents', 'Agents', Icons.groups_2_outlined, VColors.violet), ('maps', 'Maps', Icons.map_outlined, _teal)]) {
               final l = asList(combat[k.$1]).map(asMap).toList();
               if (l.isEmpty) continue;
