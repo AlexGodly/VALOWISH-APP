@@ -352,7 +352,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
 
   /// Search, sorter and filters for a list, then what fits.
   List<Widget> _browse(AppScope s, String title, IconData icon, Color color, List<String> ids,
-      {String note = '', String hint = 'Search by name, weapon or edition', List<String> sorts = const ['edition', 'price', 'cheap', 'weapon', 'name', 'za'], num Function(String)? rate, String Function(String)? line, bool tall = false, bool numbered = false, bool tools = true}) {
+      {String note = '', String hint = 'Search by name, weapon or edition', List<String> sorts = const ['edition', 'price', 'cheap', 'weapon', 'name', 'za'], num Function(String)? rate, String Function(String)? line, Widget Function(String)? mark, bool tall = false, bool numbered = false, bool tools = true}) {
     final own = widget.data['username'] != null && widget.data['username'] == s.cloud.username;
     final l = tools ? f.apply(s, ids, rate: rate) : ids;
     // A place in the list stays with its item, however it's sorted.
@@ -364,7 +364,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
               ? ProfileEmpty(Icons.search_off, ids.isEmpty ? 'Nothing here' : 'Nothing fits', ids.isEmpty ? 'There is nothing in this list yet.' : 'Try other words, or clear the filters.')
               : ItemGrid(key: ValueKey(f.key), l.length, (i) {
                   final t = line?.call(l[i]) ?? '';
-                  return ItemCard(l[i], line: t.isEmpty ? null : t, number: place[l[i]], tall: tall);
+                  return ItemCard(l[i], line: t.isEmpty ? null : t, number: place[l[i]], tall: tall, mark: mark?.call(l[i]));
                 }, tall: tall),
           icon: icon, color: color),
     ];
@@ -845,10 +845,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
         ]),
       ),
       const SizedBox(height: 16),
-      ..._browse(s, 'Ratings', Icons.star_outline, VColors.gold, l, rate: of, sorts: const ['stars', 'low', 'edition', 'price', 'weapon', 'name'], line: (id) {
-        final n = of(id);
-        return '${'★' * n.floor()}${n % 1 > 0 ? '½' : ''}  ${n % 1 > 0 ? n.toStringAsFixed(1) : n.toInt()}';
-      }),
+      ..._browse(s, 'Ratings', Icons.star_outline, VColors.gold, l, rate: of, sorts: const ['stars', 'low', 'edition', 'price', 'weapon', 'name'], mark: (id) => StarsLine(of(id), size: 15)),
     ];
   }
 

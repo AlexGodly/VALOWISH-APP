@@ -42,6 +42,7 @@ import 'shared_profile_view.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
+import 'premium_tabs.dart';
 
 /// Opens a profile by username, or by a link's code.
 Future<void> openProfile(BuildContext context, String link, {String tab = '', String focus = ''}) {
@@ -497,36 +498,9 @@ class _ProfilePageState extends State<ProfilePage> {
   final _barKey = GlobalKey();
   final _scroll = ScrollController();
 
-  Widget _bar() => Container(
+  Widget _bar() => KeyedSubtree(
         key: _barKey,
-        padding: const EdgeInsets.all(4),
-        decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 11, side: const BorderSide(color: VColors.line))),
-        child: Row(children: [
-          for (final t in [for (final k in layout.shownTabs) (k, kProfileTabs.firstWhere((x) => x.$1 == k).$2, kTabIcons[k]!)])
-            Expanded(
-              child: Material(
-                color: Colors.transparent,
-                shape: cutShape(cut: 9),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => setState(() => tab = t.$1),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
-                    decoration: ShapeDecoration(color: tab == t.$1 ? VColors.red : Colors.transparent, shape: cutShape(cut: 9)),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(t.$3, size: 18, color: tab == t.$1 ? Colors.white : VColors.muted),
-                        const SizedBox(width: 7),
-                        Text(t.$2, style: VText.d(17, weight: FontWeight.w900, color: tab == t.$1 ? Colors.white : VColors.muted)),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ]),
+        child: PremiumTabs([for (final k in layout.shownTabs) PTab(k, kProfileTabs.firstWhere((x) => x.$1 == k).$2, kTabIcons[k])], value: tab, onChanged: (v) => setState(() => tab = v)),
       );
 
   // ---------------------------------------------------------------- VALORANT

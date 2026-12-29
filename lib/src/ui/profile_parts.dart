@@ -125,8 +125,11 @@ class ItemArt extends StatelessWidget {
 
 /// Any cosmetic as a card in its edition color.
 class ItemCard extends StatelessWidget {
-  const ItemCard(this.id, {super.key, this.line, this.was, this.off, this.number, this.note = '', this.tall = false});
+  const ItemCard(this.id, {super.key, this.line, this.was, this.off, this.number, this.note = '', this.tall = false, this.mark});
   final String id, note;
+
+  /// Under the name instead of [line]: its stars.
+  final Widget? mark;
 
   /// Under the name (a price); the weapon when null.
   final String? line;
@@ -154,7 +157,8 @@ class ItemCard extends StatelessWidget {
                 Expanded(child: ItemArt(it, tall: tall)),
                 const SizedBox(height: 6),
                 Text(it.known ? it.name : 'Loading…', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w800)),
-                if (under.isNotEmpty || was != null)
+                if (mark != null) Padding(padding: const EdgeInsets.only(top: 2), child: mark)
+                else if (under.isNotEmpty || was != null)
                   Row(children: [
                     Flexible(child: Text(under, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700, color: line == null ? VColors.muted : VColors.gold))),
                     if (was != null) ...[const SizedBox(width: 6), Text(was!, style: VText.b(12, color: VColors.muted).copyWith(decoration: TextDecoration.lineThrough))],

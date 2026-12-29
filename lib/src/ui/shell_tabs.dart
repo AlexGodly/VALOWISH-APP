@@ -130,7 +130,7 @@ class _Tab extends StatelessWidget {
     final color = entry.color ?? (sub ? VColors.gold : VColors.red);
     return SfxTag('tab', child: Tooltip(
       message: entry.label,
-      child: Stack(children: [
+      child: Stack(fit: StackFit.passthrough, children: [
         if (selected) Positioned.fill(child: TabPlate(sub: sub, color: color, cut: 6)),
         Material(
         color: Colors.transparent,
