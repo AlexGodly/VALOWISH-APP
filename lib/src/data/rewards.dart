@@ -161,6 +161,8 @@ class Rewards {
     _d?.removeListener(_changed);
     _d = d..addListener(_changed);
     _ready = ready;
+    _dirty = true;
+    _print = null;
     _timer?.cancel();
     // A burst of changes becomes one small save.
     _timer = Timer.periodic(const Duration(seconds: 45), (_) => pay());
@@ -245,7 +247,7 @@ class Rewards {
       if (made == 0 && added == 0) continue;
       marks[e.key] = whole ? [e.value.$1, e.value.$2] : [m0 + made, i0 + added];
       moved = true;
-      gain(rewardName(e.key), made * kMadePays.$1 + added * kItemPays.$1, made * kMadePays.$2 + added * kItemPays.$2);
+      gain(first ? '${rewardName(e.key)}, from before' : rewardName(e.key), made * kMadePays.$1 + added * kItemPays.$1, made * kMadePays.$2 + added * kItemPays.$2);
     }
     final print = _dirty ? _printOf(d.root) : _print;
     final edits = math.min((_print != null && print != _print && !moved ? 1 : 0) + _prefs, math.max(0, kChangesADay - changes));
@@ -263,6 +265,6 @@ class Rewards {
     _players.clear();
     if (gains.isEmpty && !moved && !first) return;
     d.root['rewarded'] = {'m': marks, 'day': day, 'n': items, 'p': pages, 'c': changes, 's': seen.toList()};
-    MiniStats(d).earnQuiet([for (final e in gains.entries) (first ? '${e.key}, from before' : e.key, e.value.$1, e.value.$2)]);
+    MiniStats(d).earnQuiet([for (final e in gains.entries) (e.key, e.value.$1, e.value.$2)]);
   }
 }

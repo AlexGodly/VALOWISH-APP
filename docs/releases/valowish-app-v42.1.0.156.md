@@ -1,0 +1,15 @@
+# VALOWISH 42.1.0.156
+
+## Everything you do earns
+- **XP and WishCoins for all of it:** making lists, adding to them, wishlisting, rating, planning, changing things, looking around, and checking players in your matches.
+- **What you did before counts too.** Your lists, ratings, plans and everything else you already have are paid once.
+- It is quiet: no messages, it is just in your balance. The WishCoin history says what each part was for.
+- Things added to VALOWISH later earn by themselves.
+
+## Profiles are always current
+- While your profile is open, its stores, wallets, ranks, matches, missions, loadout and collection are read again as soon as they get old, for all of your accounts. On the website this goes through the app on your phone or computer.
+- **An old store never shows.** When a new store is out, it says so until the new one is read.
+- What you hide is gone at once.
+
+## Fixed
+- The Warden counts as a rifle in every loadout, and new weapons go under their own kind.
