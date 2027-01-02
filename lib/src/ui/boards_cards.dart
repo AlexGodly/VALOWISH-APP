@@ -124,27 +124,26 @@ class OtherHands extends StatelessWidget {
   final void Function(int s)? onTap;
   final Set<int> lit;
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 64,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 620, most = phone && t.names.length > 2 ? 2 : 8;
+    return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          child: Wrap(alignment: WrapAlignment.center, spacing: phone ? 6 : 12, runSpacing: 5, children: [
             for (var k = 1; k < t.names.length; k++)
               () {
                 final s = (t.me + k) % t.names.length, c = n(s), on = lit.contains(s);
                 return GestureDetector(
                   onTap: onTap == null ? null : () => onTap!(s),
                   child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: EdgeInsets.symmetric(horizontal: phone ? 7 : 10, vertical: 5),
                     decoration: ShapeDecoration(color: on ? seatColor(s).withValues(alpha: 0.28) : const Color(0x33000000), shape: cutShape(cut: 8, side: BorderSide(color: on ? VColors.gold : seatColor(s).withValues(alpha: 0.6), width: on ? 2 : 1))),
-                    child: Row(children: [
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                       SizedBox(
-                        width: 24.0 + math.min(7, math.max(0, c - 1)) * 7,
+                        width: 24.0 + math.min(most - 1, math.max(0, c - 1)) * 7,
                         height: 34,
-                        child: Stack(children: [for (var i = 0; i < math.min(8, c); i++) Positioned(left: i * 7.0, child: CardBack(24, color: color))]),
+                        child: Stack(children: [for (var i = 0; i < math.min(most, c); i++) Positioned(left: i * 7.0, child: CardBack(24, color: color))]),
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: phone ? 6 : 8),
                       Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                         Text(seatName(t, s), style: VText.b(13, weight: FontWeight.w800, color: seatColor(s))),
                         Text(extra?.call(s) ?? '$c card${c == 1 ? '' : 's'}', style: VText.b(12.5, color: Colors.white70)),
@@ -154,8 +153,8 @@ class OtherHands extends StatelessWidget {
                 );
               }(),
           ]),
-        ),
       );
+  }
 }
 
 // ---------------------------------------------------------------- ocho

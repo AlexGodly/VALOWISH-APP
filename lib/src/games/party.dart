@@ -673,7 +673,7 @@ class GuessWho extends TableGame {
     } else {
       final yes = _is(his, x);
       asked[seat].add((x, yes));
-      note = yes ? 'Yes' : 'No';
+      note = '${x[0].toUpperCase()}${x.substring(1).replaceAll('=', ': ')}? ${yes ? 'Yes' : 'No'}';
     }
     turn = 1 - seat;
     return true;
