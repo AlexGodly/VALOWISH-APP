@@ -813,7 +813,8 @@ class GoGame extends GridGame {
     var best = -1, top = 0.0;
     final me = seat + 1;
     for (final i in l) {
-      final n = _with(i, seat)!, (g, free) = group(n.$1, i);
+      final n = _with(i, seat)!;
+      final (g, free) = group(n.$1, i);
       // Its own eyes stay open.
       if (near(i).every((x) => at[x] == me) && n.$2 == 0) continue;
       var v = n.$2 * 12.0 + math.min(4, free.length) * 1.5;

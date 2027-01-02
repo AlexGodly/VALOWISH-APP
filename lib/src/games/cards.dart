@@ -206,7 +206,6 @@ class Holdem extends CardGame {
   List<int> get alive => [for (var s = 0; s < seats; s++) if (chips[s] > 0 || put[s] > 0) s];
   int get top => bets.reduce(math.max);
   int get pot => put.fold(0, (a, b) => a + b);
-  bool _out(int s) => hands[s].isEmpty;
   int _after(int s, bool Function(int) ok) {
     for (var k = 1; k <= seats; k++) {
       if (ok((s + k) % seats)) return (s + k) % seats;
@@ -459,7 +458,8 @@ class GinRummy extends CardGame {
     pile.add(c);
     drew = false;
     if (m[0] == 'k') {
-      final o = 1 - seat, (mine, melds) = bestMelds(hands[seat]);
+      final o = 1 - seat;
+      final (mine, melds) = bestMelds(hands[seat]);
       // The other one can lay cards off on your groups.
       var theirs = [...hands[o]];
       if (mine > 0) {

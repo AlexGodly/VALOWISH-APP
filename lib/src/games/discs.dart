@@ -457,7 +457,8 @@ class Carrom extends ShotGame {
           if (!DiscWorld.clear(discs, b.x, b.y, px, py, 2.1, {striker, b})) v -= 50;
           if (v > top) {
             top = v;
-            final p = math.min(2.5, 0.7 + (a + d / cut) * 0.0135), (ox, oy) = ShotGame.off(ax / a * p, ay / a * p, const [0.09, 0.03, 0.01][level], r);
+            final p = math.min(2.5, 0.7 + (a + d / cut) * 0.0135);
+            final (ox, oy) = ShotGame.off(ax / a * p, ay / a * p, const [0.09, 0.03, 0.01][level], r);
             best = ShotGame.shot((k * 1000).round(), ox, oy);
           }
         }
@@ -547,7 +548,8 @@ class SlideDiscs extends ShotGame {
       DiscWorld(w: 9999, h: 80, slow: world.slow).run([t], every: 9999);
       t.x < d + (hit ? 14 : 0) ? lo = v : hi = v;
     }
-    final k = const [0.16, 0.06, 0.02][level], p = lo * (1 + (r.nextDouble() - 0.5) * k), (x, y) = ShotGame.off(dx / d * p, dy / d * p, k * 0.5, r);
+    final k = const [0.16, 0.06, 0.02][level], p = lo * (1 + (r.nextDouble() - 0.5) * k);
+    final (x, y) = ShotGame.off(dx / d * p, dy / d * p, k * 0.5, r);
     return ShotGame.shot(y0, x, y);
   }
 
@@ -630,7 +632,8 @@ class TableSoccer extends ShotGame {
         final gy = 38 + r.nextDouble() * 24, dx = gx - ball.x, dy = gy - ball.y, d = math.sqrt(dx * dx + dy * dy), hx = ball.x - dx / d * (cap + 2.7), hy = ball.y - dy / d * (cap + 2.7);
         final ax = hx - c.x, ay = hy - c.y, a = math.sqrt(ax * ax + ay * ay);
         if (a < 0.5) continue;
-        final p = 1.6 + r.nextDouble() * 1.35, (x, y) = ShotGame.off(ax / a * p, ay / a * p, const [0.12, 0.04, 0.015][level], r);
+        final p = 1.6 + r.nextDouble() * 1.35;
+        final (x, y) = ShotGame.off(ax / a * p, ay / a * p, const [0.12, 0.04, 0.015][level], r);
         // Try it out on a copy of the table.
         final l = [for (final d in discs) d.copy()];
         l[i]
