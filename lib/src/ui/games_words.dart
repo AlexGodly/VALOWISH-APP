@@ -957,7 +957,7 @@ class _LetterSquareState extends State<LetterSquare> {
         child: Column(children: [
           PuzzleNote(note, color: VColors.amber),
           Container(
-            constraints: const BoxConstraints(minWidth: 220),
+            width: 320,
             height: 50,
             alignment: Alignment.center,
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: run.color, width: 2))),

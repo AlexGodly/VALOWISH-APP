@@ -408,7 +408,7 @@ class _GameGridState extends State<_GameGrid> {
               DeckPill(icon: Icons.apps, label: 'All', on: group.isEmpty, onTap: () => setState(() => group = '')),
               for (final g in groups)
                 DeckPill(
-                  icon: switch (g) { 'Agents' => Icons.person_outline, 'Maps' => Icons.map_outlined, 'Skins' => Icons.auto_awesome, 'Weapons' => Icons.gps_fixed, 'Ranks' => Icons.military_tech_outlined, _ => Icons.casino_outlined },
+                  icon: switch (g) { 'Agents' => Icons.person_outline, 'Maps' => Icons.map_outlined, 'Skins' => Icons.auto_awesome, 'Weapons' => Icons.gps_fixed, 'Ranks' => Icons.military_tech_outlined, 'Words' => Icons.abc, 'Puzzles' => Icons.extension_outlined, 'VALORANT dailies' => Icons.today, 'Board games' => Icons.grid_view, 'Card games' => Icons.style_outlined, 'Party games' => Icons.celebration_outlined, 'Duels and arcade' => Icons.sports_esports_outlined, _ => Icons.casino_outlined },
                   label: g,
                   on: group == g,
                   onTap: () => setState(() => group = group == g ? '' : g),
