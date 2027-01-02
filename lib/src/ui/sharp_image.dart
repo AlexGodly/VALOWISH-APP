@@ -71,18 +71,23 @@ class _SharpCoverState extends State<SharpCover> {
     final steps = <ui.Image>[];
     try {
       if (!mounted) return null;
-      var from = img, part = src;
-      while (part.width * 2 < px.width * 0.95) {
-        final next = await _pass(from, part, Size((part.width * 2).roundToDouble(), (part.height * 2).roundToDouble()), 0);
-        steps.add(next);
-        final crisp = await _pass(next, Offset.zero & Size(next.width.toDouble(), next.height.toDouble()), Size(next.width.toDouble(), next.height.toDouble()), 0.75);
-        steps.add(crisp);
-        from = crisp;
-        part = Offset.zero & Size(crisp.width.toDouble(), crisp.height.toDouble());
+      Rect all(ui.Image i) => Offset.zero & _sizeOf(i);
+      Future<ui.Image> next(ui.Image from, Rect part, Size to, double sharp) async {
+        final i = await _pass(from, part, to, sharp);
+        steps.add(i);
+        return i;
       }
-      final full = await _pass(from, part, px, 0);
-      steps.add(full);
-      return await _pass(full, Offset.zero & px, px, 0.85);
+
+      // Without its specks first, or they would grow with it.
+      var from = await next(img, all(img), _sizeOf(img), -0.07), part = src;
+      while (part.width * 2 < px.width * 0.95) {
+        from = await next(from, part, Size((part.width * 2).roundToDouble(), (part.height * 2).roundToDouble()), 0);
+        from = await next(from, all(from), _sizeOf(from), -0.055);
+        from = await next(from, all(from), _sizeOf(from), 0.8);
+        part = all(from);
+      }
+      from = await next(from, part, px, 0);
+      return await _pass(from, all(from), px, 1);
     } catch (_) {
       _noLines = true;
       return null;
@@ -95,6 +100,7 @@ class _SharpCoverState extends State<SharpCover> {
   }
 
   static bool _noLines = false;
+  static Size _sizeOf(ui.Image i) => Size(i.width.toDouble(), i.height.toDouble());
 
   /// Large copies that aren't made yet: not asked for again this session.
   static final Set<String> _missing = {};

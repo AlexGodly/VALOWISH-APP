@@ -41,46 +41,45 @@ vec3 edge(float w, float u, float l, float c, float r, float d) {
   return vec3(dx * w, dy * w, (lx * lx + ly * ly) * w);
 }
 
-void main() {
-  vec2 p = uSrc.xy + FlutterFragCoord().xy / uSize * uSrc.zw - 0.5;
-  if (uSharp < 0.0) {
-    // The specks a small saved picture has around its lines: evened out with
-    // the pixels of nearly the same colour, so the lines aren't touched.
-    vec2 q = floor(p + 0.5);
-    vec3 here = px(q);
-    vec3 mix0 = vec3(0.0);
-    float all0 = 0.0;
-    for (int y = -2; y <= 2; y++) {
-      for (int x = -2; x <= 2; x++) {
-        vec3 o0 = px(q + vec2(float(x), float(y)));
-        vec3 d0 = o0 - here;
-        float w0 = exp(-dot(d0, d0) / (uSharp * uSharp) - float(x * x + y * y) * 0.18);
-        mix0 += o0 * w0;
-        all0 += w0;
-      }
+vec4 even(vec2 p) {
+  // The specks a small saved picture has around its lines: evened out with
+  // the pixels of nearly the same colour, so the lines aren't touched.
+  vec2 q = floor(p + 0.5);
+  vec3 here = px(q);
+  vec3 mix0 = vec3(0.0);
+  float all0 = 0.0;
+  for (int y = -2; y <= 2; y++) {
+    for (int x = -2; x <= 2; x++) {
+      vec3 o0 = px(q + vec2(float(x), float(y)));
+      vec3 d0 = o0 - here;
+      float w0 = exp(-dot(d0, d0) / (uSharp * uSharp) - float(x * x + y * y) * 0.18);
+      mix0 += o0 * w0;
+      all0 += w0;
     }
-    fragColor = vec4(mix0 / all0, 1.0);
-    return;
   }
-  if (uSharp > 0.0) {
-    vec2 q = floor(p + 0.5);
-    vec3 e = px(q);
-    vec3 b = px(q + vec2(0.0, -1.0));
-    vec3 d = px(q + vec2(-1.0, 0.0));
-    vec3 f = px(q + vec2(1.0, 0.0));
-    vec3 h = px(q + vec2(0.0, 1.0));
-    vec3 lo = min(min(b, d), min(f, h));
-    vec3 hi = max(max(b, d), max(f, h));
-    vec3 hitMin = lo / max(4.0 * hi, vec3(1e-4));
-    vec3 hitMax = (1.0 - hi) / min(4.0 * lo - 4.0, vec3(-1e-4));
-    vec3 k = max(-hitMin, hitMax);
-    // Flat colour stays flat: only real edges get crisper.
-    vec3 span = hi - lo;
-    float real = smoothstep(0.05, 0.22, max(span.r, max(span.g, span.b)));
-    float lobe = real * max(-0.1875, min(max(k.r, max(k.g, k.b)), 0.0)) * uSharp;
-    fragColor = vec4(clamp((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 0.0, 1.0), 1.0);
-    return;
-  }
+  return vec4(mix0 / all0, 1.0);
+}
+
+vec4 crisp(vec2 p) {
+  vec2 q = floor(p + 0.5);
+  vec3 e = px(q);
+  vec3 b = px(q + vec2(0.0, -1.0));
+  vec3 d = px(q + vec2(-1.0, 0.0));
+  vec3 f = px(q + vec2(1.0, 0.0));
+  vec3 h = px(q + vec2(0.0, 1.0));
+  vec3 lo = min(min(b, d), min(f, h));
+  vec3 hi = max(max(b, d), max(f, h));
+  vec3 hitMin = lo / max(4.0 * hi, vec3(1e-4));
+  vec3 hitMax = (1.0 - hi) / min(4.0 * lo - 4.0, vec3(-1e-4));
+  vec3 k = max(-hitMin, hitMax);
+  // Flat colour stays flat: only real edges get crisper.
+  vec3 span = hi - lo;
+  float real = smoothstep(0.05, 0.22, max(span.r, max(span.g, span.b)));
+  float lobe = real * max(-0.1875, min(max(k.r, max(k.g, k.b)), 0.0)) * uSharp;
+  return vec4(clamp((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 0.0, 1.0), 1.0);
+}
+
+vec4 grow(vec2 p) {
   vec2 o = floor(p);
   vec2 t = p - o;
   vec3 b = px(o + vec2(0.0, -1.0));
@@ -124,5 +123,10 @@ void main() {
   w = weight(vec2(0.0, 2.0) - t, dir, len2, lob, clp); sum += n * w; all += w;
   vec3 lo = min(min(f, g), min(j, k));
   vec3 hi = max(max(f, g), max(j, k));
-  fragColor = vec4(clamp(sum / all, lo, hi), 1.0);
+  return vec4(clamp(sum / all, lo, hi), 1.0);
+}
+
+void main() {
+  vec2 p = uSrc.xy + FlutterFragCoord().xy / uSize * uSrc.zw - 0.5;
+  fragColor = uSharp < 0.0 ? even(p) : uSharp > 0.0 ? crisp(p) : grow(p);
 }
