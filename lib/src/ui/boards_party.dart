@@ -1515,7 +1515,7 @@ class _LanePaint extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     // Your side is always on the left.
-    final flip = me == 1, left = s.width * 0.09, w = s.width - left * 2, road = s.height * 0.62;
+    final flip = me == 1, left = math.max(s.width * 0.09, 44.0), w = s.width - left * 2, road = s.height * 0.62;
     double x(num p) => left + (flip ? 1 - p / BlitzLeague.lane : p / BlitzLeague.lane) * w;
     c.drawRect(Rect.fromLTWH(0, road - s.height * 0.16, s.width, s.height * 0.34), Paint()..color = const Color(0xFF8A7350));
     c.drawRect(Rect.fromLTWH(0, road - s.height * 0.16, s.width, 4), Paint()..color = const Color(0xFF6B5738));

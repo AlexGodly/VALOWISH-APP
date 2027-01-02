@@ -94,8 +94,10 @@ class _ShotTableState extends State<ShotTable> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final w = g.world, odd = widget.turn.isOdd, moving = play.value < 1, mine = widget.t.myTurn && !moving;
+    // The rim is as wide on every side.
+    final flat = w.w / w.h * (1 - 2 * widget.rim) + 2 * widget.rim;
     return Fitted(
-      ratio: odd ? w.h / w.w : w.w / w.h,
+      ratio: odd ? 1 / flat : flat,
       most: widget.most,
       build_: (s) {
         final pad = s.shortestSide * widget.rim;

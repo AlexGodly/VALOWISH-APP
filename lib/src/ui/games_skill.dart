@@ -1424,7 +1424,7 @@ class Bubbles extends Skill {
     cur = next;
     final l = at.values.toSet().toList()..sort();
     next = l.isEmpty ? r.nextInt(5) : l[r.nextInt(l.length)];
-    left = '${6 - shots % 6} until a new row';
+    left = 'New row in ${6 - shots % 6}';
   }
 
   Iterable<(int, int)> near(int x, int y) sync* {
@@ -1510,7 +1510,7 @@ class Bubbles extends Skill {
       }
       _down = d * 0.87;
     }
-    left = '${6 - shots % 6} until a new row';
+    left = 'New row in ${6 - shots % 6}';
     if (at.keys.any((k) => mid(k.$1, k.$2).dy + _down > h - 22)) over = true;
   }
 
