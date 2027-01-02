@@ -26,6 +26,7 @@ import 'pack_sfx.dart';
 import 'package:flutter/services.dart' show HapticFeedback, LogicalKeyboardKey;
 import 'board_page.dart' show kBoardGames;
 import 'games_catalog.dart' show kPuzzleGames;
+import 'games_skill.dart' show kSkillGames;
 import 'minigames_guess.dart';
 import 'unique_colors.dart';
 import 'multiplayer_screen.dart' show MultiplayerScreen;
@@ -257,6 +258,7 @@ final kMiniGames = <MiniGameDef>[
   // 46.0: words, puzzles and the VALORANT dailies.
   ...kPuzzleGames,
   ...kBoardGames,
+  ...kSkillGames,
   const MiniGameDef('ability', 'Ability Master', 'Name the ability from its icon', Icons.bolt, VColors.red, 'Agents', make: qAbilityMaster),
   const MiniGameDef('agentGuess', 'Agent Guess', 'A mosaic sharpens step by step: who is it?', Icons.blur_on, VColors.violet, 'Agents', make: qAgentGuess),
   const MiniGameDef('kitMaster', 'Kit Master', 'Whose ability? Beat the clock', Icons.timer_outlined, VColors.amber, 'Agents', mode: 'timed', make: qKitMaster),
@@ -614,7 +616,7 @@ class _GameTile extends StatelessWidget {
       final l = _skins(s).where((x) => x.edition == 'Ultra' || x.edition == 'Exclusive').toList();
       if (l.isNotEmpty) skin = l[(def.id.hashCode.abs() + index * 11) % l.length];
     }
-    final mode = switch (def.mode) { 'streak' => 'Streak', 'lives' => 'Two lives', 'timed' => '60 seconds', 'daily' => 'New every day', 'table' => 'With bots or friends', 'ranking' => 'Your list', _ => def.open != null ? 'Challenge' : '10 questions' };
+    final mode = switch (def.mode) { 'streak' => 'Streak', 'lives' => 'Two lives', 'timed' => '60 seconds', 'daily' => 'New every day', 'table' => 'With bots or friends', 'skill' => 'Beat your best', 'ranking' => 'Your list', _ => def.open != null ? 'Challenge' : '10 questions' };
     return Material(
       color: VColors.panel,
       shape: cutShape(cut: 12, side: BorderSide(color: def.tint.withValues(alpha: 0.6), width: 1.4)),

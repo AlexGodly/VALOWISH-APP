@@ -2,6 +2,7 @@
 // over a connection that loses messages.
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show PictureRecorder;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,7 @@ import 'package:valowish/src/platform/updater.dart';
 import 'package:valowish/src/riot/riot_accounts.dart';
 import 'package:valowish/src/ui/widgets.dart';
 import 'package:valowish/src/ui/board_page.dart';
+import 'package:valowish/src/ui/games_skill.dart';
 import 'package:valowish/src/ui/theme.dart';
 
 final _words = WordBook((['act', 'an', 'are', 'as', 'at', 'ate', 'cat', 'do', 'dog', 'ear', 'eat', 'end', 'go', 'he', 'hen', 'in', 'is', 'it', 'me', 'net', 'no', 'not', 'on', 'one', 'or', 'red', 'seat', 'so', 'sun', 'tea', 'ten', 'the', 'tin', 'to', 'toe', 'ton', 'us', 'we']..sort()), (['an', 'at', 'cat', 'do', 'dog', 'eat', 'go', 'he', 'in', 'it', 'no', 'on', 'one', 'red', 'tea', 'ten', 'to', 'we']..sort()));
@@ -78,6 +80,37 @@ void main() {
     }
   }
 
+  test('games of skill run for a while without trouble', () {
+    for (final i in kSkills) {
+      for (var seed = 0; seed < 4; seed++) {
+        final g = i.make(math.Random(seed), _words), r = math.Random(seed + 9), rec = PictureRecorder(), c = Canvas(rec);
+        for (var k = 0; k < 24000 && !g.over; k++) {
+          g.time += 1 / 60;
+          g.tick(1 / 60);
+          if (g.limit > 0 && g.time >= g.limit) g.over = true;
+          if (k % 40 == 5) {
+            final a = Offset(r.nextDouble() * 100, r.nextDouble() * g.h), b = Offset(r.nextDouble() * 100, r.nextDouble() * g.h);
+            g.down(a);
+            g.move(Offset.lerp(a, b, 0.5)!);
+            g.move(b);
+            for (var q = 0; q < 20; q++) {
+              g.time += 1 / 60;
+              g.tick(1 / 60);
+            }
+            g.up(b, Offset(r.nextDouble() * 60 - 30, -60 - r.nextDouble() * 300));
+          }
+          if (k % 97 == 0) g.paint(c);
+          if (k % 31 == 0) g.key([LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown][r.nextInt(4)]);
+        }
+        expect(g.score, greaterThanOrEqualTo(0));
+        expect(g.over || i.id == 'bounce', isTrue, reason: '${i.id} never ended');
+        // ignore: avoid_print
+        print('${i.id}: ${g.score} points in ${g.time.round()} s');
+        rec.endRecording().dispose();
+      }
+    }
+  });
+
   testWidgets('a match with lost messages and a leader who leaves', (tester) async {
     var now = 1000000;
     BoardTable.clock = () => now;
@@ -96,11 +129,12 @@ void main() {
         }
         now += 300;
         await tester.pump(const Duration(milliseconds: 300));
-        for (final (from, m) in [...box]) {
+        final now2 = [...box];
+        box.clear();
+        for (final (from, m) in now2) {
           // One in six never arrives.
           if (r.nextInt(6) > 0) tables[1 - from].on(m);
         }
-        box.clear();
         if (k == 60) leader = 1;
       }
       expect(tables.every((t) => t.over), isTrue, reason: '$id: ${tables.map((t) => t.log.length)}');
