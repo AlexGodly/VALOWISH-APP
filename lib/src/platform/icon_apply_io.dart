@@ -5,7 +5,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../config.dart' show kAppVersionLabel;
 import '../ui/app_icon.dart';
+import 'shortcut_script.dart';
 
 final List<String> places = [
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) 'window',
@@ -42,13 +44,16 @@ Future<void> put(String place, String name, {required bool first}) async {
       await windowManager.setIcon(f);
       await trayManager.setIcon(f);
     case 'shortcut':
-      final done = File('${(await getApplicationSupportDirectory()).path}/icons/shortcut.txt');
-      // Changing shortcuts takes a moment, so only when it isn't done already.
+      // 46.0: an update writes new shortcuts with VALOWISH's own icon, so this is
+      // done again after each one, and again until every shortcut has it.
+      final done = File('${(await getApplicationSupportDirectory()).path}/icons/shortcuts.txt');
       final was = await done.exists() ? await done.readAsString() : '';
-      if (was == name) return;
-      await _shortcuts(name.isEmpty ? '${Platform.resolvedExecutable},0' : '${await _file(name)},0');
+      if (name.isEmpty && was.isEmpty && first) return;
+      final now = '$name $kAppVersionLabel';
+      if (was == now) return;
+      final r = await _shortcuts(name.isEmpty ? '${Platform.resolvedExecutable},0' : '${await _file(name)},0');
       await done.parent.create(recursive: true);
-      await done.writeAsString(name);
+      await done.writeAsString(r != null && r.$1 > 0 && r.$2 == 0 ? now : 'again');
   }
 }
 
@@ -64,18 +69,9 @@ Future<String> _file(String name) async {
   return f.path;
 }
 
-/// The icon of every VALOWISH shortcut of this copy of the app: desktop, Start
-/// menu and taskbar pin. Shortcuts that aren't there are not made.
-Future<void> _shortcuts(String icon) async {
-  String q(String s) => "'${s.replaceAll("'", "''")}'";
-  final script = [
-    r'$sh = New-Object -ComObject WScript.Shell',
-    '\$exe = ${q(Platform.resolvedExecutable)}',
-    r"$dirs = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('Programs'), (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'))",
-    r"foreach ($d in $dirs) { if ($d -and (Test-Path $d)) { Get-ChildItem -Path $d -Filter 'VALOWISH*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { try { $l = $sh.CreateShortcut($_.FullName); if ($l.TargetPath -ieq $exe) { "
-        '\$l.IconLocation = ${q(icon)}; '
-        r'$l.Save() } } catch {} } } }',
-    'ie4uinit.exe -show',
-  ].join('\n');
-  await Process.run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script]).timeout(const Duration(seconds: 30));
+/// The icon of every VALOWISH shortcut of this copy of the app. Shortcuts that
+/// aren't there are not made.
+Future<(int, int)?> _shortcuts(String icon) async {
+  final r = await Process.run('powershell', shortcutArgs(shortcutScript(Platform.resolvedExecutable, icon))).timeout(const Duration(seconds: 60));
+  return shortcutResult('${r.stdout}');
 }
