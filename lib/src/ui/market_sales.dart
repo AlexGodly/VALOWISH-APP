@@ -326,7 +326,7 @@ class _MarketHistoryState extends State<MarketHistory> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context), all = rows;
-    if (failed && all == null) return Column(children: [const ProfileEmpty(Icons.cloud_off_outlined, 'Your history didn\'t load', 'Check your connection and try again.'), OutlinedButton(onPressed: _load, child: const Text('TRY again'))]);
+    if (failed && all == null) return Column(children: [const ProfileEmpty(Icons.cloud_off_outlined, 'Your history didn\'t load', 'Check your connection and try again.'), OutlinedButton(onPressed: _load, child: const Text('Try again'))]);
     if (all == null) return const Padding(padding: EdgeInsets.all(34), child: Center(child: CircularProgressIndicator()));
     return ListenableBuilder(listenable: Listenable.merge([s.catalog, TcgBook.instance]), builder: (context, _) => _page(s, all));
   }

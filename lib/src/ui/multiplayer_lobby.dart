@@ -389,7 +389,7 @@ class _Go extends StatelessWidget {
       final n = mp.people.length;
       return Column(children: [
         LobbyButton(
-          label: mp.isHost ? 'CANCEL  ${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}' : 'LOOKING FOR PLAYERS',
+          label: mp.isHost ? 'Cancel  ${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}' : 'LOOKING FOR PLAYERS',
           color: const Color(0xFF2F8F7E),
           sub: n > 1 && mp.isHost ? '$n in. It starts by itself in a moment.' : mp.lookingNow > 1 ? '${mp.lookingNow} looking right now' : 'Looking for players',
           onTap: mp.isHost ? mp.stopSearch : null,

@@ -291,7 +291,7 @@ class _ErrorCodePageState extends State<ErrorCodePage> {
           'Still stuck?',
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton.tonalIcon(onPressed: () => launchUrl(Uri.parse(kRiotStatus), mode: LaunchMode.externalApplication), icon: const Icon(Icons.monitor_heart_outlined, size: 16), label: const Text('Server status')),
-            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(source), mode: LaunchMode.externalApplication), icon: const Icon(Icons.description_outlined, size: 16), label: Text(e.family == 'VAN' ? 'Riot\'S VANGUARD ERRORS' : 'Riot\'S ERROR CODES')),
+            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(source), mode: LaunchMode.externalApplication), icon: const Icon(Icons.description_outlined, size: 16), label: Text(e.family == 'VAN' ? 'Riot\'s Vanguard errors' : 'Riot\'s error codes')),
             OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(kRiotTicket), mode: LaunchMode.externalApplication), icon: const Icon(Icons.mail_outline, size: 16), label: const Text('Ask Riot support')),
           ]),
         ),

@@ -328,14 +328,14 @@ class _PurchasesViewState extends State<PurchasesView> {
       Row(children: [
         Expanded(child: StatTile(vpText(spent), filtered ? 'SPENT · SHOWN' : 'SPENT IN TOTAL', color: VColors.gold)),
         const SizedBox(width: 6),
-        Expanded(child: StatTile('${shown.length}', filtered ? 'OF ${rows.length} PURCHASES' : 'PURCHASES')),
+        Expanded(child: StatTile('${shown.length}', filtered ? 'Of ${rows.length} purchases' : 'PURCHASES')),
         const SizedBox(width: 6),
         Expanded(child: StatTile(vpText(thisMonth), 'THIS MONTH')),
         if (wide) ...[
           const SizedBox(width: 6),
           Expanded(child: StatTile(vpText(thisWeek), 'THIS WEEK')),
           const SizedBox(width: 6),
-          Expanded(child: StatTile(vpText(thisYear), 'THIS YEAR ${now.year}')),
+          Expanded(child: StatTile(vpText(thisYear), 'This year ${now.year}')),
           const SizedBox(width: 6),
           Expanded(child: StatTile(spent > 0 ? vpText((spent / shown.where((x) => x.r['currency'] != 'kc').length.clamp(1, 1 << 30)).round()) : '—', 'AVERAGE')),
           if (kc > 0) ...[const SizedBox(width: 6), Expanded(child: StatTile('${fmt(kc)} KC', 'KINGDOM CREDITS'))],
@@ -346,13 +346,13 @@ class _PurchasesViewState extends State<PurchasesView> {
         Row(children: [
           Expanded(child: StatTile(vpText(thisWeek), 'THIS WEEK')),
           const SizedBox(width: 6),
-          Expanded(child: StatTile(vpText(thisYear), 'THIS YEAR ${now.year}')),
+          Expanded(child: StatTile(vpText(thisYear), 'This year ${now.year}')),
         ]),
       ],
       if (logged > 0 || (!wide && kc > 0))
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text([if (logged > 0) '${vpText(logged)} OF IT LOGGED BY HAND', if (!wide && kc > 0) '${fmt(kc)} KC'].join(' · '), style: VText.m(9)),
+          child: Text([if (logged > 0) '${vpText(logged)} of it logged by hand', if (!wide && kc > 0) '${fmt(kc)} KC'].join(' · '), style: VText.m(9)),
         ),
       const SizedBox(height: 10),
       Text('By store', style: VText.m(10, color: VColors.text, spacing: 1.5)),
@@ -453,7 +453,7 @@ class _PurchasesViewState extends State<PurchasesView> {
             ),
         ]),
       ],
-      if (rows.isEmpty) const EmptyPlate('No purchases yet. LOG A PURCHASE adds ones VALOWISH didn\'t record.') else if (shown.isEmpty) const EmptyPlate('No purchases match these filters.'),
+      if (rows.isEmpty) const EmptyPlate('No purchases yet. Log a purchase adds ones VALOWISH didn\'t record.') else if (shown.isEmpty) const EmptyPlate('No purchases match these filters.'),
       ...list,
     ]);
   }

@@ -446,7 +446,7 @@ class _WheelGameState extends State<WheelGame> with SingleTickerProviderStateMix
       landed = i;
       busy = false;
       win = paid > 0;
-      msg = paid > bet ? '${_wheelMults[i]}× · +${fmt(paid - bet)}' : paid > 0 ? '${_wheelMults[i]}× · BACK ${fmt(paid)}' : 'LOST ${fmt(bet)}';
+      msg = paid > bet ? '${_wheelMults[i]}× · +${fmt(paid - bet)}' : paid > 0 ? '${_wheelMults[i]}× · back ${fmt(paid)}' : 'Lost ${fmt(bet)}';
     });
   }
 
@@ -610,7 +610,7 @@ class _LuckyNumberGameState extends State<LuckyNumberGame> {
     setState(() {
       busy = false;
       win = mult > 0;
-      msg = mult > 0 ? '$mult× · +${fmt(bet * mult - bet)}' : 'LOST ${fmt(bet)}';
+      msg = mult > 0 ? '$mult× · +${fmt(bet * mult - bet)}' : 'Lost ${fmt(bet)}';
     });
   }
 
@@ -764,7 +764,7 @@ class _ChestGameState extends State<ChestGame> {
     setState(() {
       opened = i;
       win = paid > 0;
-      msg = paid > bet ? '${prizes[i]}× · +${fmt(paid - bet)}' : paid > 0 ? '${prizes[i]}× · BACK ${fmt(paid)}' : 'EMPTY · LOST ${fmt(bet)}';
+      msg = paid > bet ? '${prizes[i]}× · +${fmt(paid - bet)}' : paid > 0 ? '${prizes[i]}× · back ${fmt(paid)}' : 'Empty · lost ${fmt(bet)}';
     });
   }
 
@@ -957,7 +957,7 @@ class _SplatGameState extends State<SplatGame> {
         live = false;
         splat = true;
         win = false;
-        msg = 'SPLAT! LOST ${fmt(bet)}';
+        msg = 'Splat! Lost ${fmt(bet)}';
       });
       return;
     }
@@ -1153,7 +1153,7 @@ class _RussianRouletteGameState extends State<RussianRouletteGame> with TickerPr
         bang = true;
         busy = false;
         win = false;
-        msg = 'BANG! LOST ${fmt(bet)}';
+        msg = 'Bang! Lost ${fmt(bet)}';
       });
       return;
     }
@@ -1179,7 +1179,7 @@ class _RussianRouletteGameState extends State<RussianRouletteGame> with TickerPr
     setState(() {
       live = false;
       win = true;
-      msg = 'SURVIVED ${pulled}× · ${multFor(pulled).toStringAsFixed(2)}× · +${fmt(paid - bet)}';
+      msg = 'Survived ${pulled}× · ${multFor(pulled).toStringAsFixed(2)}× · +${fmt(paid - bet)}';
     });
   }
 

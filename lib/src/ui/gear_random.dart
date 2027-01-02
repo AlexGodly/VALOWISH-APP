@@ -237,7 +237,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
 
   Future<void> _ban(AppScope s, Item it, VoidCallback reroll) async {
     setRandomBan(s, it.id, true);
-    toast(context, '${it.name} won\'t be rolled again (see BANNED to undo)');
+    toast(context, '${it.name} won\'t be rolled again (see Banned to undo)');
     setState(reroll);
   }
 
@@ -272,7 +272,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
               ]),
             ),
             IconButton(
-              tooltip: isLocked ? 'Unlock' : 'Lock (ROLL keeps it)',
+              tooltip: isLocked ? 'Unlock' : 'Lock (rolling keeps it)',
               visualDensity: VisualDensity.compact,
               icon: Icon(isLocked ? Icons.lock : Icons.lock_open, size: 18, color: isLocked ? VColors.gold : VColors.muted),
               onPressed: () => setState(() => isLocked ? locked.remove(lockKey) : locked.add(lockKey)),
@@ -406,7 +406,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
       final ch = it.chromas.where((c) => c.id == items['$w:chroma']).firstOrNull ?? (it.chromas.isEmpty ? null : it.chromas.first);
       if (ch == null || it.chromas.length < 2) return '';
       final n = ch.name.split('\n').last.replaceAll(RegExp(r'^.*\(|\)$'), '').trim();
-      return ch.id == it.chromas.first.id ? 'BASE VARIANT' : 'VARIANT: ${n.toUpperCase()}';
+      return ch.id == it.chromas.first.id ? 'BASE VARIANT' : 'Variant: ${n.toUpperCase()}';
     }
 
     Widget action(IconData icon, String tip, VoidCallback? on, {bool primary = false}) => Padding(
@@ -490,7 +490,7 @@ class _GearRandomizerState extends State<GearRandomizer> {
                 lockKey: w.name,
                 sub: [
                   if (it.known) chromaName(it, w.name),
-                  if (it.known && it.levels.length > 1) 'LEVEL $lv/${it.levels.length}',
+                  if (it.known && it.levels.length > 1) 'Level $lv/${it.levels.length}',
                 ].where((x) => x.isNotEmpty).join(' · '),
                 reroll: () => _rollSkin(s, w.name),
                 below: w.category == 'melee'

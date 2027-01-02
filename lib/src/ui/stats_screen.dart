@@ -1108,7 +1108,7 @@ class _StatsScreenState extends State<StatsScreen> {
               ]),
             ]),
           if (score != null || avg != null)
-            _ScoreBadge(score: score?.value ?? avg!, label: score != null ? 'TRACKER SCORE' : 'TRACKER SCORE · AVG OF ${p.matches.length} MATCHES', top: score?.top ?? ''),
+            _ScoreBadge(score: score?.value ?? avg!, label: score != null ? 'TRACKER SCORE' : 'Tracker score · avg of ${p.matches.length} matches', top: score?.top ?? ''),
         ]),
       ),
       const SizedBox(height: 12),

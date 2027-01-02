@@ -843,7 +843,7 @@ class _CurrentMissions extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Row(children: [
                         Expanded(child: Text(m.def.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w600))),
-                        if (w != weeks.where((x) => !x.locked).last) Padding(padding: const EdgeInsets.only(right: 8), child: TagChip('WEEK ${w.number}', color: VColors.amber)),
+                        if (w != weeks.where((x) => !x.locked).last) Padding(padding: const EdgeInsets.only(right: 8), child: TagChip('Week ${w.number}', color: VColors.amber)),
                         Text('${fmt(m.def.xp)} XP', style: VText.m(11, color: VColors.gold)),
                       ]),
                       const SizedBox(height: 4),

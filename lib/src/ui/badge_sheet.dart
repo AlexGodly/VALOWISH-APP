@@ -164,7 +164,7 @@ class _BadgeChoiceState extends State<BadgeChoice> {
               else if (all == null && MyBadges.instance.failed)
                 Row(children: [
                   const Expanded(child: Muted('Your badges didn\'t load.', size: 13.5)),
-                  TextButton(onPressed: () => MyBadges.instance.load(s.cloud.username, force: true), child: const Text('TRY again')),
+                  TextButton(onPressed: () => MyBadges.instance.load(s.cloud.username, force: true), child: const Text('Try again')),
                 ])
               else if (all == null)
                 const Padding(padding: EdgeInsets.all(14), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))))

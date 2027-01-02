@@ -337,10 +337,10 @@ class _BlackjackGameState extends State<BlackjackGame> {
     var paid = 0;
     String t;
     if (m > 21) {
-      t = 'BUST · LOST ${fmt(stake)}';
+      t = 'Bust · lost ${fmt(stake)}';
     } else if (blackjack && !(d == 21 && dealer.length == 2)) {
       paid = (stake * 2.5).round();
-      t = 'BLACKJACK! +${fmt(paid - stake)}';
+      t = 'Blackjack! +${fmt(paid - stake)}';
     } else if (d > 21 || m > d) {
       paid = stake * 2;
       t = '+${fmt(stake)}';
@@ -348,7 +348,7 @@ class _BlackjackGameState extends State<BlackjackGame> {
       paid = stake;
       t = 'PUSH · BET BACK';
     } else {
-      t = 'DEALER WINS · LOST ${fmt(stake)}';
+      t = 'Dealer wins · lost ${fmt(stake)}';
     }
     settle(context, stake, paid, 'Blackjack');
     setState(() {
@@ -401,7 +401,7 @@ class _BlackjackGameState extends State<BlackjackGame> {
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < me.length; i++) CardView(key: ValueKey('m$round-$i'), card: me[i], width: cw, dealDelay: i < 2 ? i * 360 : 0)]),
             ),
             const SizedBox(height: 8),
-            if (me.isNotEmpty) scorePill('YOU ${total(me)}', total(me) > 21 ? VColors.red : const VColor(0xFF2FD18B)),
+            if (me.isNotEmpty) scorePill('You ${total(me)}', total(me) > 21 ? VColors.red : const VColor(0xFF2FD18B)),
             const SizedBox(height: 10),
             ResultLine(text: msg, win: win),
           ]),
@@ -512,7 +512,7 @@ class _PokerGameState extends State<PokerGame> {
     setState(() {
       stage = 'show';
       win = best;
-      msg = best ? '${_handNames[mine.first].toUpperCase()} · +${fmt(paid - bet)}' : '${_handNames[mine.first].toUpperCase()} · LOST ${fmt(bet)}';
+      msg = best ? '${_handNames[mine.first].toUpperCase()} · +${fmt(paid - bet)}' : '${_handNames[mine.first].toUpperCase()} · lost ${fmt(bet)}';
     });
   }
 
@@ -624,7 +624,7 @@ class _MinesGameState extends State<MinesGame> {
         live = false;
         boom = true;
         win = false;
-        msg = 'BOOM · LOST ${fmt(bet)}';
+        msg = 'Boom · lost ${fmt(bet)}';
       });
       return;
     }
@@ -764,7 +764,7 @@ class _CrashGameState extends State<CrashGame> {
           live = false;
           crashed = true;
           win = false;
-          msg = 'CRASHED AT ${crashAt.toStringAsFixed(2)}× · LOST ${fmt(bet)}';
+          msg = 'Crashed at ${crashAt.toStringAsFixed(2)}× · lost ${fmt(bet)}';
           history.insert(0, crashAt);
         });
         return;
@@ -786,7 +786,7 @@ class _CrashGameState extends State<CrashGame> {
     setState(() {
       live = false;
       win = true;
-      msg = 'CASHED ${m.toStringAsFixed(2)}× · +${fmt(paid - bet)}';
+      msg = 'Cashed ${m.toStringAsFixed(2)}× · +${fmt(paid - bet)}';
       history.insert(0, crashAt);
     });
   }
@@ -961,7 +961,7 @@ class _TowerGameState extends State<TowerGame> {
       setState(() {
         live = false;
         win = false;
-        msg = 'TRAPPED · LOST ${fmt(bet)}';
+        msg = 'Trapped · lost ${fmt(bet)}';
       });
       return;
     }
@@ -1040,7 +1040,7 @@ class _TowerGameState extends State<TowerGame> {
               ),
               Container(width: 340, height: 10, decoration: const BoxDecoration(color: VColor(0xFF3A3050), borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)))),
               const SizedBox(height: 10),
-              if (live && floor > 0) scorePill('FLOOR $floor · ${mult.toStringAsFixed(2)}×', VColors.gold),
+              if (live && floor > 0) scorePill('Floor $floor · ${mult.toStringAsFixed(2)}×', VColors.gold),
               const SizedBox(height: 6),
               ResultLine(text: msg, win: win),
             ]),
@@ -1154,7 +1154,7 @@ class _PlinkoGameState extends State<PlinkoGame> with SingleTickerProviderStateM
       busy = false;
       bucket = b;
       win = paid >= bet;
-      msg = paid >= bet ? '${_plinkoMults[b]}× · +${fmt(paid - bet)}' : '${_plinkoMults[b]}× · BACK ${fmt(paid)}';
+      msg = paid >= bet ? '${_plinkoMults[b]}× · +${fmt(paid - bet)}' : '${_plinkoMults[b]}× · back ${fmt(paid)}';
     });
   }
 
@@ -1298,7 +1298,7 @@ class _HiLoGameState extends State<HiLoGame> {
         cur = next;
         live = false;
         win = false;
-        msg = 'WRONG · LOST ${fmt(bet)}';
+        msg = 'Wrong · lost ${fmt(bet)}';
       });
       return;
     }

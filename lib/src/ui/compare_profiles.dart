@@ -115,7 +115,7 @@ class _CompareProfilesState extends State<CompareProfiles> {
           builder: (context, _) => Scaffold(
             appBar: AppBar(title: Text('You and ${_name.toUpperCase()}')),
             body: me == null
-                ? Center(child: failed ? Column(mainAxisSize: MainAxisSize.min, children: [const Text('Your profile didn\'t load.'), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('TRY again'))]) : const CircularProgressIndicator())
+                ? Center(child: failed ? Column(mainAxisSize: MainAxisSize.min, children: [const Text('Your profile didn\'t load.'), const SizedBox(height: 12), FilledButton(onPressed: _load, child: const Text('Try again'))]) : const CircularProgressIndicator())
                 : _page(s, ProfileSum(me!), ProfileSum(widget.them)),
           ),
         ),

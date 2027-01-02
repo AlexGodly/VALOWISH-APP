@@ -207,7 +207,7 @@ class _MultiSellState extends State<_MultiSell> {
             const SizedBox(height: 12),
             Wrap(spacing: 22, runSpacing: 10, children: [
               _stat('YOU ASK', CoinAmount(_total, size: 20)),
-              _stat('YOU GET ($kMarketFee% FEE)', CoinAmount(afterFee(_total), size: 16, color: VColors.green)),
+              _stat('You get ($kMarketFee% fee)', CoinAmount(afterFee(_total), size: 16, color: VColors.green)),
               _stat('MARKET VALUE', CoinAmount(market, size: 16, color: VColors.muted)),
               _stat('XP FOR LISTING', Text('+${fmt(500 * n)} XP', style: VText.d(16, weight: FontWeight.w900, color: VColors.green))),
             ]),
@@ -1513,7 +1513,7 @@ class _TradesPanelState extends State<TradesPanel> {
                 const SizedBox(height: 10),
                 Text(show == 'in' ? 'No offers for you' : show == 'out' ? 'No offers sent' : 'No trades waiting', style: VText.d(20, weight: FontWeight.w900)),
                 const SizedBox(height: 4),
-                const Muted('Open a collector\'s profile and tap OFFER A TRADE.'),
+                const Muted('Open a collector\'s profile and tap Offer a trade.'),
                 const SizedBox(height: 12),
                 FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorsScreen())), icon: const Icon(Icons.people_alt_outlined, size: 18), label: const Text('Find a collector')),
               ]),
@@ -2051,7 +2051,7 @@ class _VaultTabState extends State<VaultTab> {
                     onTap: () => openCardViewer(context, items, i,
                         buyOf: (_) => (
                               price: price,
-                              where: open ? 'THE WHOLE ${b.name.toUpperCase()} BUNDLE (${items.length} CARDS)' : 'BUNDLES ARE CLOSED',
+                              where: open ? 'The whole ${b.name.toUpperCase()} bundle (${items.length} cards)' : 'BUNDLES ARE CLOSED',
                               done: got || left <= 0 || !open,
                               doneLabel: !open ? 'CLOSED' : got ? 'BUNDLE BOUGHT' : 'SOLD OUT',
                               label: 'Buy the bundle',

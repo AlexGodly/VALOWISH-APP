@@ -310,7 +310,7 @@ class _RewardReveal extends StatelessWidget {
               if (badges.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final b in badges) badgeChip(b)])),
               if (cards.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('${cards.length} CARD${cards.length == 1 ? '' : 'S'} ADDED', style: VText.d(16, weight: FontWeight.w800)),
+                Text('${cards.length} card${cards.length == 1 ? '' : 's'} added', style: VText.d(16, weight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 140,
@@ -527,7 +527,7 @@ class _CodesTabState extends State<_CodesTab> {
   }
 
   Future<void> _delete(Map c) async {
-    if (!await confirm(context, title: 'DELETE ${c['code']}?', message: 'Nobody can redeem it after this.', ok: 'DELETE', danger: true)) return;
+    if (!await confirm(context, title: 'Delete ${c['code']}?', message: 'Nobody can redeem it after this.', ok: 'DELETE', danger: true)) return;
     try {
       await _db.rpc('vw_admin_delete_code', params: {'k': '${c['code']}'});
     } catch (e) {
@@ -686,7 +686,7 @@ class _RedeemersState extends State<_Redeemers> {
   }
 
   Future<void> _remove(String u) async {
-    if (!await confirm(context, title: 'TAKE BACK @$u?', message: '@$u will be able to redeem ${widget.code} again, and the code gets one use back. What they already got stays theirs.', ok: 'TAKE BACK', danger: true)) return;
+    if (!await confirm(context, title: 'Take back @$u?', message: '@$u will be able to redeem ${widget.code} again, and the code gets one use back. What they already got stays theirs.', ok: 'TAKE BACK', danger: true)) return;
     try {
       await _db.rpc('vw_admin_remove_code_use', params: {'k': widget.code, 'uname': u});
       changed = true;
@@ -713,7 +713,7 @@ class _RedeemersState extends State<_Redeemers> {
   Widget build(BuildContext context) {
     final l = users;
     return AlertDialog(
-      title: Text('${widget.code}, $total REDEEMED'),
+      title: Text('${widget.code}, $total redeemed'),
       content: SizedBox(
         width: 420,
         height: 420,
@@ -897,7 +897,7 @@ class _CodeEditorState extends State<_CodeEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.set ? (widget.isNew ? 'NEW CODE SET' : 'EDIT THE SET') : widget.isNew ? 'NEW GIFT CODE' : 'EDIT ${widget.existing!['code']}'), actions: [
+        appBar: AppBar(title: Text(widget.set ? (widget.isNew ? 'NEW CODE SET' : 'EDIT THE SET') : widget.isNew ? 'NEW GIFT CODE' : 'Edit ${widget.existing!['code']}'), actions: [
           Padding(padding: const EdgeInsets.only(right: 10), child: FilledButton(onPressed: busy ? null : _save, child: Text(widget.set && widget.isNew ? 'MAKE THEM' : 'SAVE'))),
         ]),
         body: ListenableBuilder(
@@ -1013,7 +1013,7 @@ class _CodeEditorState extends State<_CodeEditor> {
                 PremiumChip(label: Text('$d day${d == 1 ? '' : 's'}'), selected: false, onSelected: (_) => setState(() => expires = DateTime.now().add(Duration(days: d)))),
               OutlinedButton.icon(
                 icon: const Icon(Icons.event, size: 18),
-                label: Text(expires == null ? 'PICK AN END DATE' : 'UNTIL ${expires!.toLocal().toString().substring(0, 16)}'),
+                label: Text(expires == null ? 'PICK AN END DATE' : 'Until ${expires!.toLocal().toString().substring(0, 16)}'),
                 onPressed: () async {
                   final d = await showDatePicker(context: context, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 3650)), initialDate: expires ?? DateTime.now().add(const Duration(days: 7)));
                   if (d == null || !context.mounted) return;
@@ -1458,7 +1458,7 @@ class EventBanner extends StatelessWidget {
         const SizedBox(width: 13),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${eventText(x).toUpperCase()} WISHCOINS AND XP', style: VText.d(20, weight: FontWeight.w900)),
+            Text('${eventText(x).toUpperCase()} WishCoins and XP', style: VText.d(20, weight: FontWeight.w900)),
             Text('For everything you earn, ${left.inDays > 0 ? '${left.inDays} day${left.inDays == 1 ? '' : 's'} left' : left.inHours > 0 ? '${left.inHours} h left' : '${left.inMinutes + 1} min left'}', style: VText.b(13.5, color: VColors.muted)),
           ]),
         ),

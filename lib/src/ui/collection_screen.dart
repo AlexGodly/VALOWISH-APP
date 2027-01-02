@@ -293,7 +293,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
               !s.catalog.has('skins') && tab == 'browse'
                   ? (s.catalog.error ?? 'Loading skins…')
                   : base.isEmpty
-                      ? (tab == 'extras' ? 'No ${_noun.$2} yet.' : 'Nothing here yet. Use ALL SKINS to find skins.')
+                      ? (tab == 'extras' ? 'No ${_noun.$2} yet.' : 'Nothing here yet. Use All skins to find skins.')
                       : 'No ${_noun.$1} matches these filters.',
             ))),
           )

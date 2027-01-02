@@ -442,7 +442,7 @@ class _Slot extends StatelessWidget {
        Row(children: [
         EditionChip(it, size: 11),
         const SizedBox(width: 8),
-        Flexible(child: Text([it.weapon, if (rec?.rank != null) 'RANK #${rec!.rank}', if (sp.on('prio.daily') && d.priority.contains(id)) 'PRIORITY #${d.priority.indexOf(id) + 1}'].join(' · ').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10))),
+        Flexible(child: Text([it.weapon, if (rec?.rank != null) 'Rank #${rec!.rank}', if (sp.on('prio.daily') && d.priority.contains(id)) 'PRIORITY #${d.priority.indexOf(id) + 1}'].join(' · ').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10))),
        ]),
        // Fixed height so every card keeps the same size, with or without buttons.
        SizedBox(height: 40, child: Row(children: [
@@ -486,7 +486,7 @@ class _SeenLine extends StatelessWidget {
     ShopHistory.instance.load(a.puuid);
     final seen = ShopHistory.instance.seen(a.puuid, id, before: todayUtc());
     final waited = StorePrefs.instance.on('wish.daysWaited') && s.data.wishlist.contains(id) ? wishedDays(s.data, id) : null;
-    final wait = waited == null ? '' : ' · WISHED ${waited == 0 ? 'TODAY' : '$waited DAY${waited == 1 ? '' : 'S'} AGO'}';
+    final wait = waited == null ? '' : ', wished ${waited == 0 ? 'today' : '$waited day${waited == 1 ? '' : 's'} ago'}';
     if (seen.count == 0) return Text('First time in your store$wait', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.green));
     return Text('Seen ${seen.count}× before · last ${niceDay(seen.last!).toUpperCase()}$wait', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9));
   }

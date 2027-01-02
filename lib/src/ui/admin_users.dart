@@ -270,13 +270,13 @@ class _UserAdminPageState extends State<UserAdminPage> {
   }
 
   Future<void> _password() async {
-    final pw = await askText(context, title: 'NEW PASSWORD FOR @$name', hint: 'At least 6 characters');
+    final pw = await askText(context, title: 'New password for @$name', hint: 'At least 6 characters');
     if (pw == null || pw.isEmpty) return;
     await _run(() => _db.rpc('vw_admin_set_password', params: {'target': id, 'pw': pw}), 'Password changed for @$name');
   }
 
   Future<void> _username() async {
-    final v = (await askText(context, title: 'NEW USERNAME FOR @$name', initial: name) ?? '').trim();
+    final v = (await askText(context, title: 'New username for @$name', initial: name) ?? '').trim();
     if (v.isEmpty || v.toLowerCase() == name) return;
     try {
       await _db.rpc('vw_admin_set_username', params: {'target': id, 'uname': v});
@@ -290,35 +290,35 @@ class _UserAdminPageState extends State<UserAdminPage> {
   /// 42.0: the name people see. Empty: only the username.
   Future<void> _name() async {
     final was = '${u['name'] ?? ''}';
-    final v = await askText(context, title: 'NEW NAME FOR @$name', initial: was, hint: 'Up to 24 letters. Empty: only @$name');
+    final v = await askText(context, title: 'New name for @$name', initial: was, hint: 'Up to 24 letters. Empty: only @$name');
     if (v == null || v.trim() == was) return;
     await _run(() => _db.rpc('vw_admin_set_name', params: {'target': id, 'name_': v.trim()}), v.trim().isEmpty ? '@$name goes by the username now' : '@$name is called ${v.trim()} now');
   }
 
   Future<void> _suspend() async {
     if (u['banned'] != null) {
-      if (!await confirm(context, title: 'LET @$name BACK IN?', message: 'They can log in again right away.', ok: 'LET THEM IN')) return;
+      if (!await confirm(context, title: 'Let @$name back in?', message: 'They can log in again right away.', ok: 'LET THEM IN')) return;
       return _run(() => _db.rpc('vw_admin_suspend', params: {'target': id, 'days': 0}), '@$name can log in again');
     }
     final days = await showDialog<int>(
       context: context,
-      builder: (c) => SimpleDialog(title: Text('SUSPEND @$name FOR'), children: [
+      builder: (c) => SimpleDialog(title: Text('Suspend @$name for'), children: [
         for (final (n, t) in const [(1, 'A day'), (7, 'A week'), (30, 'A month'), (36500, 'Until I lift it')]) SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13), onPressed: () => Navigator.pop(c, n), child: Text(t, style: VText.b(15, weight: FontWeight.w700))),
       ]),
     );
     if (days == null || !mounted) return;
-    if (!await confirm(context, title: 'SUSPEND @$name?', message: 'They are signed out of VALOWISH on every device and can\'t log in until then. Nothing of theirs is deleted.', ok: 'SUSPEND', danger: true)) return;
+    if (!await confirm(context, title: 'Suspend @$name?', message: 'They are signed out of VALOWISH on every device and can\'t log in until then. Nothing of theirs is deleted.', ok: 'SUSPEND', danger: true)) return;
     await _run(() => _db.rpc('vw_admin_suspend', params: {'target': id, 'days': days}), '@$name is suspended');
   }
 
   Future<void> _signOut() async {
-    if (!await confirm(context, title: 'SIGN @$name OUT EVERYWHERE?', message: 'Every device asks for the password again within the hour.', ok: 'SIGN OUT')) return;
+    if (!await confirm(context, title: 'Sign @$name out everywhere?', message: 'Every device asks for the password again within the hour.', ok: 'SIGN OUT')) return;
     await _run(() => _db.rpc('vw_admin_sign_out', params: {'target': id}), '@$name is signed out everywhere');
   }
 
   Future<void> _admin() async {
     final on = u['admin'] == true;
-    if (!await confirm(context, title: on ? 'REMOVE @$name AS ADMIN?' : 'MAKE @$name AN ADMIN?', message: on ? 'They can\'t open Admin anymore.' : 'They can change users, codes, drops, badges and settings for everyone.', ok: on ? 'REMOVE' : 'MAKE ADMIN', danger: true)) return;
+    if (!await confirm(context, title: on ? 'Remove @$name as admin?' : 'Make @$name an admin?', message: on ? 'They can\'t open Admin anymore.' : 'They can change users, codes, drops, badges and settings for everyone.', ok: on ? 'REMOVE' : 'MAKE ADMIN', danger: true)) return;
     await _run(() => _db.rpc('vw_admin_set_admin', params: {'target': id, 'on_': !on}), on ? '@$name isn\'t an admin anymore' : '@$name is an admin now');
   }
 
@@ -443,7 +443,7 @@ class _WalletState extends State<_Wallet> {
           onChanged: (_) => setState(() {}),
         );
     return AlertDialog(
-      title: Text('LEVEL AND WISHCOINS OF @${widget.name}'),
+      title: Text('Level and WishCoins of @${widget.name}'),
       content: SizedBox(
         width: 380,
         child: SingleChildScrollView(
@@ -498,7 +498,7 @@ class _GiveBadgesState extends State<_GiveBadges> {
   Widget build(BuildContext context) {
     final l = [for (final e in BadgeDefs.instance.defs.entries) if ('${e.value['name']} ${e.key}'.toLowerCase().contains(q)) e.key];
     return AlertDialog(
-      title: Text('BADGES OF @${widget.name}'),
+      title: Text('Badges of @${widget.name}'),
       content: SizedBox(
         width: 400,
         height: 460,

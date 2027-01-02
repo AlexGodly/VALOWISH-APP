@@ -197,7 +197,7 @@ Future<void> showValorantEarnings(BuildContext context) => showDialog<void>(
               Text('On top', style: VText.m(10)),
               Text('• The match\'s after-game XP, as WishCoins too\n• +${fmt(CardBook.kFirstWinCoins)} for the first win of the day (each account)\n• +${CardBook.kStreakCoins} per win in a row after the first (up to +${fmt(CardBook.kStreakCoins * CardBook.kStreakMax)})\n• ${CardBook.kKillCoins} per kill, ${CardBook.kAssistCoins} per assist, ${CardBook.kRoundCoins} per round won, ${CardBook.kPlantCoins} per spike plant\n• RR won in Competitive: ${CardBook.kRrCoins} × your rank multiplier per RR'),
               const SizedBox(height: 10),
-              Text('MULTIPLIERS (WishCoins and XP)', style: VText.m(10)),
+              Text('Multipliers (WishCoins and XP)', style: VText.m(10)),
               const Text('• Rank: every division pays more, Iron 1 ×1.15 up to Radiant ×4.75, plus your RR and peak rank\n• Party: duo ×1.5, trio ×2, four ×2.5, five-stack ×3\n• Account level: up to ×2 at level 400\n• Check-in streak: +0.1 a day, up to ×5\n• Play streak (a match every day): +0.1 a day, up to ×3'),
               const SizedBox(height: 10),
               Text('Also', style: VText.m(10)),
@@ -589,7 +589,7 @@ ViewerBuy _storeBuy(BuildContext context, AppScope s, Item it, {required bool ni
   final bought = (night ? book.boughtNight : book.boughtToday).contains(it.id);
   return (
     price: price,
-    where: night ? 'NIGHT MARKET PRICE${off > 0 ? ', $off% OFF' : ''}' : 'DAILY STORE PRICE',
+    where: night ? 'Night market price${off > 0 ? ', $off% OFF' : ''}' : 'DAILY STORE PRICE',
     done: bought,
     doneLabel: 'BOUGHT',
     label: 'Buy',
@@ -1338,7 +1338,7 @@ class _CardCollectionState extends State<CardCollection> {
     );
   }
 
-  String _bookLabel(int p, int cards) => p == 0 ? 'COVER' : 'PAGE $p OF ${bookPages(cards) - 1}';
+  String _bookLabel(int p, int cards) => p == 0 ? 'COVER' : 'Page $p of ${bookPages(cards) - 1}';
 
   void _openBook(String title, String subtitle, Color color, List<CardRef> l, Map<String, int> have) {
     final key = GlobalKey<CollectionBookState>();
@@ -1632,7 +1632,7 @@ class _CardCollectionState extends State<CardCollection> {
             hasScrollBody: false,
             child: Center(
               child: tcg && TcgBook.instance.failed.contains(kind.substring(4))
-                  ? Column(mainAxisSize: MainAxisSize.min, children: [const Muted('This card game couldn\'t load.'), TextButton(onPressed: () => TcgBook.instance.ensure(kind.substring(4)), child: const Text('TRY again'))])
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [const Muted('This card game couldn\'t load.'), TextButton(onPressed: () => TcgBook.instance.ensure(kind.substring(4)), child: const Text('Try again'))])
                   : const CircularProgressIndicator(),
             ),
           )
@@ -1768,7 +1768,7 @@ class _CardCollectionState extends State<CardCollection> {
                     for (final (k, l) in const [('rarity', 'Owned, rarest first'), ('newest', 'Newest collected'), ('price', 'Most valuable'), ('cheap', 'Least valuable'), ('copies', 'Most copies'), ('common', 'Most common'), ('name', 'Name')])
                       PremiumChip(label: Text(l), selected: sort == k, onSelected: (_) => upd(() => sort = k)),
                   ]),
-                  title("TODAY'S VALUE", Icons.query_stats),
+                  title("TODAY's value", Icons.query_stats),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     PremiumChip(avatar: const Icon(Icons.trending_up, size: 16, color: VColors.green), label: const Text('Rising today'), selected: trend == 'up', onSelected: (v) => upd(() => trend = v ? 'up' : '')),
                     PremiumChip(avatar: const Icon(Icons.trending_down, size: 16, color: VColors.red), label: const Text('Falling today'), selected: trend == 'down', onSelected: (v) => upd(() => trend = v ? 'down' : '')),
@@ -2204,7 +2204,7 @@ class _PlayStreakPanel extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'PLAY STREAK MULTIPLIER on all XP and WishCoins, on top of the check-in streak. +0.1 every day you play (up to ×${MiniStats.kPlayStreakMax.toStringAsFixed(0)}); a day without a game resets it.${p.played ? '' : ' Play today for ×${next.toStringAsFixed(1)}.'}',
+                'Play streak multiplier on all XP and WishCoins, on top of the check-in streak. +0.1 every day you play (up to ×${MiniStats.kPlayStreakMax.toStringAsFixed(0)}); a day without a game resets it.${p.played ? '' : ' Play today for ×${next.toStringAsFixed(1)}.'}',
                 style: VText.b(11, color: VColors.text),
               ),
             ),

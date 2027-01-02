@@ -454,12 +454,12 @@ class _MarketEconomyState extends State<MarketEconomy> {
           ),
           Builder(builder: (context) {
             final (title, note, icon, color, cards, empty) = switch (sub) {
-              'risers' => ('BIGGEST RISERS TODAY', 'Values that went up the most since yesterday', Icons.trending_up, VColors.green, [for (final m in risers) card(m.$1, line: 'UP ${(m.$2 * 100).toStringAsFixed(1)}% TODAY')], 'No card went up today yet.'),
-              'fallers' => ('BIGGEST FALLERS TODAY', 'Values that dropped the most since yesterday', Icons.trending_down, VColors.red, [for (final m in fallers) card(m.$1, line: 'DOWN ${(m.$2.abs() * 100).toStringAsFixed(1)}% TODAY')], 'No card went down today yet.'),
-              'common' => ('MOST COLLECTED', 'The cards almost everyone has', Icons.groups, _blue, [for (final c in common.where((x) => cardItem(s.catalog, '${x['card']}').known)) card('${c['card']}', line: '${c['owners']} COLLECTORS · ${c['copies']} COPIES')], 'Nobody has collected a card yet.'),
+              'risers' => ('BIGGEST RISERS TODAY', 'Values that went up the most since yesterday', Icons.trending_up, VColors.green, [for (final m in risers) card(m.$1, line: 'Up ${(m.$2 * 100).toStringAsFixed(1)}% today')], 'No card went up today yet.'),
+              'fallers' => ('BIGGEST FALLERS TODAY', 'Values that dropped the most since yesterday', Icons.trending_down, VColors.red, [for (final m in fallers) card(m.$1, line: 'Down ${(m.$2.abs() * 100).toStringAsFixed(1)}% today')], 'No card went down today yet.'),
+              'common' => ('MOST COLLECTED', 'The cards almost everyone has', Icons.groups, _blue, [for (final c in common.where((x) => cardItem(s.catalog, '${x['card']}').known)) card('${c['card']}', line: '${c['owners']} collectors · ${c['copies']} copies')], 'Nobody has collected a card yet.'),
               _ => ('RAREST IN THE COMMUNITY', 'Owned by the fewest collectors', Icons.diamond, VColors.gold, [
                   for (final r in rarest.where((x) => cardItem(s.catalog, '${x['card']}').known))
-                    card('${r['card']}', line: (r['owners'] as num) == 1 ? 'ONLY 1 COLLECTOR · ${r['copies']} COP${(r['copies'] as num) == 1 ? 'Y' : 'IES'}' : '${r['owners']} COLLECTORS · ${r['copies']} COPIES'),
+                    card('${r['card']}', line: (r['owners'] as num) == 1 ? 'Only 1 collector · ${r['copies']} cop${(r['copies'] as num) == 1 ? 'y' : 'ies'}' : '${r['owners']} collectors · ${r['copies']} copies'),
                 ], 'Nobody has collected a card yet.'),
             };
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

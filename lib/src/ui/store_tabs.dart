@@ -97,7 +97,7 @@ class _StoreTabsState extends State<StoreTabs> {
           (StorePrefs.instance.on('night.alwaysTab') && (saved != null || store != null));
       final every = [
         ('daily', 'DAILY STORE', Icons.storefront),
-        ('bundles', 'BUNDLES${store != null && store.bundles.isNotEmpty ? ' · ${store.bundles.length}' : ''}', Icons.inventory_2_outlined),
+        ('bundles', 'Bundles${store != null && store.bundles.isNotEmpty ? ' · ${store.bundles.length}' : ''}', Icons.inventory_2_outlined),
         ('accessories', 'ACCESSORIES', Icons.style_outlined),
         if (showNight) ('night', live ? 'NIGHT MARKET' : 'NIGHT MARKET · ENDED', Icons.nightlight_round),
         ('esports', 'ESPORTS', Icons.emoji_events_outlined),
@@ -739,7 +739,7 @@ class _NightMarketTabState extends State<_NightMarketTab> {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
       _NightBanner(
         title: 'Night market',
-        sub: ended ? 'ENDED · Waiting for the next Night Market' : (left == null ? 'Your six discounted offers' : 'Ends in ${_left(left)}'),
+        sub: ended ? 'Ended. Waiting for the next Night Market' : (left == null ? 'Your six discounted offers' : 'Ends in ${_left(left)}'),
         live: ended || widget.endsAt == null ? null : () => 'Ends in ${_left(widget.endsAt!.difference(DateTime.now()))}',
         ended: ended,
         stats: [

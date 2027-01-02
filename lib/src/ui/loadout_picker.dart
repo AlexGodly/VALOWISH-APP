@@ -142,7 +142,7 @@ class _LoadoutSkinSheetState extends State<_LoadoutSkinSheet> {
                     child: Column(children: [
                       Expanded(child: Art(x, height: 60)),
                       Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.text)),
-                      Text([d.owns(x.id) ? 'Owned' : priceLabel(d, x), if (x.chromas.length > 1) '${x.chromas.length} VARIANTS'].join(' · '),
+                      Text([d.owns(x.id) ? 'Owned' : priceLabel(d, x), if (x.chromas.length > 1) '${x.chromas.length} variants'].join(' · '),
                           style: VText.m(8, color: d.owns(x.id) ? VColors.green : VColors.gold)),
                     ]),
                   ),

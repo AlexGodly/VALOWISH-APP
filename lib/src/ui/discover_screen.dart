@@ -257,7 +257,7 @@ class _SearchResults extends StatelessWidget {
     Widget img(String url) => url.isEmpty ? const SizedBox.shrink() : webImage(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (agents.isNotEmpty) ...[head('agents', agents.length), for (final a in agents) row(img(a.icon), a.name, a.role.toUpperCase(), () => _push(context, AgentPage(agent: a)))],
-      if (maps.isNotEmpty) ...[head('maps', maps.length), for (final m in maps) row(img(m.listImage), m.name, '${m.callouts.length} CALLOUTS', () => _push(context, MapPage(map: m)))],
+      if (maps.isNotEmpty) ...[head('maps', maps.length), for (final m in maps) row(img(m.listImage), m.name, '${m.callouts.length} callouts', () => _push(context, MapPage(map: m)))],
       if (weapons.isNotEmpty) ...[
         head('weapons', weapons.length),
         for (final w in weapons) row(img(w.icon), w.name, (kWeaponGroupNames[w.category] ?? w.category).toUpperCase(), () => _push(context, WeaponPage(weapon: w))),

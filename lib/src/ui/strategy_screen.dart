@@ -210,7 +210,7 @@ List<Widget> _presetsTab(BuildContext context, AppData d, Map<String, dynamic> p
     await Clipboard.setData(ClipboardData(text: const JsonEncoder.withIndent('  ').convert({
       'type': 'valowish-strategy', 'version': 1, 'exported': DateTime.now().toUtc().toIso8601String(), 'preset': p,
     })));
-    if (context.mounted) toast(context, 'Rules copied — paste them into the website\'s IMPORT RULES or another device');
+    if (context.mounted) toast(context, 'Rules copied — paste them into the website\'s Import rules or another device');
   }
 
   Future<void> importRules() async {
@@ -285,7 +285,7 @@ List<Widget> _presetsTab(BuildContext context, AppData d, Map<String, dynamic> p
     Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Eyebrow('what counts'),
       _switch(d, 'wishlistOnly', p['wishlistOnly'] == true, 'Only recommend Wishlist / Priority skins', 'Off: your custom rules can recommend other skins'),
-      _switch(d, 'skipOwned', p['skipOwned'] == true, 'Show owned skins as ALREADY OWNED'),
+      _switch(d, 'skipOwned', p['skipOwned'] == true, 'Show owned skins as already owned'),
       _switch(d, 'useTierLevels', p['useTierLevels'] == true, 'Use Priority levels', 'MUST raises a skin one level, LOW lowers it one level'),
       const Muted('Skin ranking comes from your Priority list (Collection → Priority, drag to reorder), then the rest of your Wishlist. Owned skins drop out automatically.', size: 11),
     ])),
@@ -613,7 +613,7 @@ Widget _phaseCard(BuildContext context, AppScope s, Map x, int i, int n, eng.Pha
               ph['weapons'] = l;
             })),
         const SizedBox(height: 10),
-        const Text('EXTRA SKINS (targets even if not wishlisted)', style: TextStyle(fontSize: 11, letterSpacing: 1, color: VColors.muted)),
+        const Text('Extra skins (targets even if not wishlisted)', style: TextStyle(fontSize: 11, letterSpacing: 1, color: VColors.muted)),
         const SizedBox(height: 4),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final id in skins)

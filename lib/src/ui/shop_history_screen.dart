@@ -610,7 +610,7 @@ class _ShopHistoryScreenState extends State<ShopHistoryScreen> with SingleTicker
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         SizedBox(width: 160, child: StatTile(d(avg), 'AVG WAIT')),
-        SizedBox(width: 160, child: StatTile('$bought', 'BOUGHT ($bought ${bought == 1 ? 'TIME' : 'TIMES'})')),
+        SizedBox(width: 160, child: StatTile('$bought', 'Bought ($bought ${bought == 1 ? 'time' : 'times'})')),
         SizedBox(width: 160, child: StatTile(d(waits.isEmpty ? null : waits.first), 'FASTEST')),
         SizedBox(width: 160, child: StatTile(d(longest), 'LONGEST WAIT')),
         SizedBox(width: 160, child: StatTile('${seen.length}', 'SEEN')),

@@ -173,7 +173,7 @@ class _CustomListsScreenState extends State<CustomListsScreen> {
             const SizedBox(height: 4),
             countLine(shown.length, all.length, 'items'),
             const SizedBox(height: 8),
-            if (all.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Muted('Empty list. Tap ADD ITEMS, or use Add to Custom on a skin page.'))),
+            if (all.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: Muted('Empty list. Tap Add items, or use Add to Custom on a skin page.'))),
             LayoutBuilder(builder: (context, box) {
               final n = box.maxWidth >= 1000 ? 5 : box.maxWidth >= 640 ? 3 : 2;
               return GridView.count(
@@ -259,7 +259,7 @@ class _AddToCustom extends StatelessWidget {
         final items = l == null ? <String, dynamic>{} : asMap(l['items']);
         final same = items[it.weapon] == it.id && items['${it.weapon}:chroma'] != null;
         final pick = await pickLoadoutSkin(context, weapon: it.weapon, current: it.id, chroma: same ? '${items['${it.weapon}:chroma']}' : chroma,
-            level: items[it.weapon] == it.id ? (items['${it.weapon}:level'] as num?)?.toInt() : null, action: l == null ? 'CREATE LOADOUT' : 'PUT IN ${'${l['name']}'.toUpperCase()}', allowSame: true);
+            level: items[it.weapon] == it.id ? (items['${it.weapon}:level'] as num?)?.toInt() : null, action: l == null ? 'CREATE LOADOUT' : 'Put in ${'${l['name']}'.toUpperCase()}', allowSame: true);
         if (pick == null || !context.mounted) return;
         final next = {...items, it.weapon: pick.id}..remove('${it.weapon}:chroma')..remove('${it.weapon}:level');
         if (pick.chroma != null) next['${it.weapon}:chroma'] = pick.chroma;
@@ -275,7 +275,7 @@ class _AddToCustom extends StatelessWidget {
       }
 
       Future<void> toPreset(Map<String, dynamic>? p) async {
-        final pick = await pickLoadoutSkin(context, weapon: it.weapon, current: it.id, chroma: chroma, action: p == null ? 'CREATE PRESET' : 'PUT IN ${'${p['name']}'.toUpperCase()}', allowSame: true);
+        final pick = await pickLoadoutSkin(context, weapon: it.weapon, current: it.id, chroma: chroma, action: p == null ? 'CREATE PRESET' : 'Put in ${'${p['name']}'.toUpperCase()}', allowSame: true);
         if (pick == null || !context.mounted) return;
         final sk = s.catalog.item(pick.id);
         final lv = sk.levels.isEmpty ? '' : sk.levels[(pick.level ?? sk.levels.length) - 1].toLowerCase();

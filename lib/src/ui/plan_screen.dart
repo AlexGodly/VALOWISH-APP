@@ -526,7 +526,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
         ),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: StatTile(vpText(total), unknown > 0 ? 'TOTAL VP · $unknown UNPRICED' : 'TOTAL VP')),
+          Expanded(child: StatTile(vpText(total), unknown > 0 ? 'Total VP · $unknown unpriced' : 'TOTAL VP')),
           const SizedBox(width: 8),
           Expanded(child: StatTile(vpText(math.max(0, total - vp)), 'STILL NEEDED')),
           const SizedBox(width: 8),
@@ -939,7 +939,7 @@ class _VpCalculatorState extends State<VpCalculator> {
             Expanded(child: Eyebrow('Saved calculations · ${hist.length}')),
             if (hist.isNotEmpty) TextButton(onPressed: () => _putCalc(d, 'history', const []), child: const Text('Clear all')),
           ]),
-          if (hist.isEmpty) const EmptyPlate('Nothing saved yet. Tap SAVE on a result to keep it here (up to 30).'),
+          if (hist.isEmpty) const EmptyPlate('Nothing saved yet. Tap Save on a result to keep it here (up to 30).'),
           for (final (i, h) in hist.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -1107,7 +1107,7 @@ class _VpCalculatorState extends State<VpCalculator> {
               leading: CurrencyAmount(Currency.vp, p.vp, size: 15),
               title: Text(_money(packs[i].price, cur)),
               subtitle: Text('${(p.price / p.vp * 1000).toStringAsFixed(2)} $cur per 1,000 VP', style: VText.m(10)),
-              trailing: save >= 0.5 ? TagChip('SAVE ${save.round()}%', color: VColors.green) : null,
+              trailing: save >= 0.5 ? TagChip('Save ${save.round()}%', color: VColors.green) : null,
             );
           }),
         const Muted('Pack prices change by region and over time. Tap the settings button to match your store.', size: 11),
@@ -1732,7 +1732,7 @@ class _MonthlyTabState extends State<_MonthlyTab> {
         ],
         TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your wishlist'), onChanged: (v) => setState(() => query = v)),
         const SizedBox(height: 6),
-        if (candidates.isEmpty) Muted(withWish ? 'Your Priority and Wishlist skins show up here.' : 'Your Priority skins show up here. Tap + WISHLIST to add wished skins.'),
+        if (candidates.isEmpty) Muted(withWish ? 'Your Priority and Wishlist skins show up here.' : 'Your Priority skins show up here. Tap + Wishlist to add wished skins.'),
         for (final id in candidates)
           CheckboxListTile(
             dense: true,
@@ -1852,7 +1852,7 @@ class _SimulatorTab extends StatelessWidget {
           ),
         ]),
         Row(children: [
-          Expanded(child: StatTile(vpText(total), unknown > 0 ? 'VP NEEDED · $unknown UNPRICED' : 'VP NEEDED')),
+          Expanded(child: StatTile(vpText(total), unknown > 0 ? 'VP needed · $unknown unpriced' : 'VP NEEDED')),
           const SizedBox(width: 8),
           Expanded(child: InkWell(
             onTap: () async {
@@ -1867,7 +1867,7 @@ class _SimulatorTab extends StatelessWidget {
         Row(children: [
           Expanded(child: StatTile(vpText(math.max(0, total - balance)), 'ADDITIONAL VP')),
           const SizedBox(width: 8),
-          Expanded(child: StatTile(vpText(math.max(0, balance - total)), 'LEFT IF BOUGHT · $owned OWNED')),
+          Expanded(child: StatTile(vpText(math.max(0, balance - total)), 'Left if bought · $owned owned')),
         ]),
         const SizedBox(height: 8),
         VpQuickAdd(current: balance, onSet: (n) => savePlans([for (final x in plans) x['id'] == p['id'] ? {...x, 'balanceOverride': n} : x], 'Simulated balance ${fmt(n)} VP')),
@@ -2159,7 +2159,7 @@ class _MoneySpentTabState extends State<_MoneySpentTab> with _SpentExtras {
           else
             const Muted('Log your top-ups first: your purchases are valued at your average price per VP.'),
         ] else ...[
-          if (list.isEmpty) const EmptyPlate('No top-ups yet. LOG A TOP-UP adds what you paid and the VP you got.'),
+          if (list.isEmpty) const EmptyPlate('No top-ups yet. Log a top-up adds what you paid and the VP you got.'),
           for (final t in list)
             ListTile(
               contentPadding: EdgeInsets.zero,

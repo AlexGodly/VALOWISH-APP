@@ -100,7 +100,7 @@ void main() {
     final data = await _pump(tester);
     await tester.longPress(find.byKey(const ValueKey('c')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('TOP'));
+    await tester.tap(find.text('Top'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -114,7 +114,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.longPress(find.byKey(const ValueKey('b')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('BOTTOM'));
+    await tester.tap(find.text('Bottom'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

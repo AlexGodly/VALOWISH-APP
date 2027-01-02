@@ -98,7 +98,7 @@ class _CardPageState extends State<CardPage> {
           backgroundColor: VColors.bg,
           appBar: AppBar(
             backgroundColor: VColors.bg,
-            title: Text(theirs ? '${widget.owner.trim() == 'They' ? 'Their' : '${widget.owner.toUpperCase()}\'S'} CARDS' : 'CARD'),
+            title: Text(theirs ? '${widget.owner.trim() == 'They' ? 'Their' : '${widget.owner}\'s'} cards' : 'Card'),
             actions: [if (n > 1) Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text('${page + 1} of $n', style: VText.b(14, weight: FontWeight.w800, color: VColors.muted))))],
           ),
           bottomNavigationBar: wide ? null : _bar(s, now),

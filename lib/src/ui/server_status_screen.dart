@@ -173,7 +173,7 @@ class _Summary extends StatelessWidget {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text((kStatusRegions[region] ?? region).toUpperCase(), style: VText.m(11)),
           Text(
-            st == null ? (loading ? 'Checking…' : '—') : ok ? 'All systems normal' : [if (issues > 0) '$issues ISSUE${issues == 1 ? '' : 'S'}', if (maint > 0) '$maint MAINTENANCE'].join(' · '),
+            st == null ? (loading ? 'Checking…' : '—') : ok ? 'All systems normal' : [if (issues > 0) '$issues issue${issues == 1 ? '' : 's'}', if (maint > 0) '$maint maintenance'].join(' · '),
             style: VText.d(22, color: color, weight: FontWeight.w900),
           ),
           if (st?.error != null) Text(st!.error!, style: VText.b(11, color: VColors.muted)),
@@ -204,7 +204,7 @@ class _ItemCardState extends State<_ItemCard> {
           _Tag(it.maintenance ? 'MAINTENANCE' : 'INCIDENT', color),
           if (it.severity.isNotEmpty && !it.maintenance) _Tag(it.severity.toUpperCase(), VColors.muted),
           if (it.status.isNotEmpty) _Tag(it.status.replaceAll('_', ' ').toUpperCase(), VColors.muted),
-          if (it.resolved) _Tag('RESOLVED ${_ago(it.resolvedAt).toUpperCase()}', VColors.green),
+          if (it.resolved) _Tag('Resolved ${_ago(it.resolvedAt).toUpperCase()}', VColors.green),
           for (final p in it.platforms) _Tag(p.toUpperCase(), VColors.muted),
         ]),
         const SizedBox(height: 6),

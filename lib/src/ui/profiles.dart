@@ -285,7 +285,7 @@ Future<void> showProfileSwitcher(BuildContext context) {
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              [if (level > 0) 'LVL $level', if (region.isNotEmpty) region, if (!signedIn && !kIsWeb) 'TAP TO SIGN IN'].join(' · '),
+                              [if (level > 0) 'Lv. $level', if (region.isNotEmpty) region, if (!signedIn && !kIsWeb) 'TAP TO SIGN IN'].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: VText.m(9, color: signedIn ? VColors.muted : VColors.amber),

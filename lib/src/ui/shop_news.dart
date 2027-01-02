@@ -50,7 +50,7 @@ class ShopNews {
           if (t == 'wheel' || t == 'reel') {
             if (book.freeLeft(t)) return 'FREE SPIN';
             final n = book.extraSpins;
-            return n > 0 ? '$n FREE' : '';
+            return n > 0 ? '$n free' : '';
           }
           if (t == 'earn') return book.checkIn.claimed ? '' : 'CHECK IN';
           final now = stamp(book, t);

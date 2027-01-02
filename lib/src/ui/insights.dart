@@ -329,7 +329,7 @@ class _CompletionSectionState extends State<CompletionSection> {
               const Padding(padding: EdgeInsets.all(16), child: WaitPlate('Loading weapon skins…'))
             else ...[
               CompletionBar(
-                label: p.editions.isEmpty ? 'ALL WEAPON SKINS' : 'ALL WEAPON SKINS · ${p.editions.map((e) => e == 'Unknown Edition' ? 'UNCLASSIFIED' : e.replaceAll(RegExp(r'\s+Edition$', caseSensitive: false), '').toUpperCase()).join(' + ')}',
+                label: p.editions.isEmpty ? 'All weapon skins' : 'All weapon skins · ${p.editions.map((e) => e == 'Unknown Edition' ? 'unclassified' : e.replaceAll(RegExp(r'\s+Edition$', caseSensitive: false), '').toUpperCase()).join(' + ')}',
                 owned: owned,
                 total: total,
               ),

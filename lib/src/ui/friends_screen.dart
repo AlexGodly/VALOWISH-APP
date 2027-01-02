@@ -462,7 +462,7 @@ class _FriendsViewState extends State<FriendsView> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c.error!, style: VText.b(13)),
               const SizedBox(height: 8),
-              FilledButton(onPressed: () => c.connect(s.riot.client, s.riot.active!), child: const Text('TRY again')),
+              FilledButton(onPressed: () => c.connect(s.riot.client, s.riot.active!), child: const Text('Try again')),
             ]),
           );
         }

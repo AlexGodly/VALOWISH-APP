@@ -249,7 +249,7 @@ class _SetPageState extends State<_SetPage> {
 
   Future<void> _delete() async {
     final left = _free.length;
-    if (!await confirm(context, title: 'DELETE ${'${s['name']}'.toUpperCase()}?', message: '${left == 0 ? 'Its codes are all redeemed.' : 'The ${fmt(left)} code${left == 1 ? '' : 's'} nobody redeemed stop working.'} What people already got stays theirs. This can\'t be undone.', ok: 'DELETE', danger: true)) return;
+    if (!await confirm(context, title: 'Delete ${'${s['name']}'.toUpperCase()}?', message: '${left == 0 ? 'Its codes are all redeemed.' : 'The ${fmt(left)} code${left == 1 ? '' : 's'} nobody redeemed stop working.'} What people already got stays theirs. This can\'t be undone.', ok: 'DELETE', danger: true)) return;
     try {
       await _db.rpc('vw_admin_set_delete', params: {'set_no': s['id']});
       if (mounted) Navigator.pop(context);
@@ -339,7 +339,7 @@ class _SetPageState extends State<_SetPage> {
                 final cols = (box.maxWidth / 270).floor().clamp(1, 4), w = (box.maxWidth - (cols - 1) * 8) / cols - 0.01;
                 return Wrap(spacing: 8, runSpacing: 8, children: [for (final c in l.take(per)) SizedBox(width: w, child: _code(c))]);
               }),
-            if (l.length > per) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => setState(() => per += 120), child: Text('SHOW MORE (${fmt(l.length - per)} LEFT)'))),
+            if (l.length > per) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: () => setState(() => per += 120), child: Text('Show more (${fmt(l.length - per)} left)'))),
           ]),
         ),
       ),

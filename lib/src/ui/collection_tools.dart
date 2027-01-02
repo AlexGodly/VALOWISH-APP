@@ -80,7 +80,7 @@ class GoalsPanel extends StatelessWidget {
                 current: g['saved'] as num? ?? 0,
                 max: target,
                 amounts: quick.isEmpty ? const <num>[100, 500, 1000] : quick,
-                editorTitle: 'QUICK ADDS · ${'${g['name']}'.toUpperCase()}',
+                editorTitle: 'Quick adds · ${'${g['name']}'.toUpperCase()}',
                 onSet: setSaved,
                 onSaveAmounts: (list) {
                   Map<String, dynamic> withQuick(Map<String, dynamic> x) {

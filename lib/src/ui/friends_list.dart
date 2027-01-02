@@ -324,10 +324,10 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
             const SizedBox(height: 14),
             CutTabs(
               tabs: [
-                ('friends', 'FRIENDS ${vf.friends.length}'),
-                ('incoming', 'INCOMING ${vf.incoming.length}'),
-                ('sent', 'SENT ${vf.sent.length}'),
-                if (vf.blocked.isNotEmpty || tab == 'blocked') ('blocked', 'BLOCKED ${vf.blocked.length}'),
+                ('friends', 'Friends ${vf.friends.length}'),
+                ('incoming', 'Incoming ${vf.incoming.length}'),
+                ('sent', 'Sent ${vf.sent.length}'),
+                if (vf.blocked.isNotEmpty || tab == 'blocked') ('blocked', 'Blocked ${vf.blocked.length}'),
               ],
               value: tab,
               onChanged: (v) => setState(() => tab = v),

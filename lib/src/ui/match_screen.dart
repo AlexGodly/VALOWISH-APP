@@ -13,7 +13,7 @@ import 'net_image.dart';
 /// Colors that mark players who queued together.
 const List<Color> kPartyColors = [VColor(0xFFF2B33D), VColor(0xFF4FD1E8), VColor(0xFFB98CFF), VColor(0xFF3FD18B), VColor(0xFFFF7FBF), VColor(0xFFFF8A3D)];
 
-String stackName(int n) => switch (n) { 2 => 'DUO', 3 => 'TRIO', 4 => '4-STACK', 5 => '5-STACK', _ => '$n-STACK' };
+String stackName(int n) => switch (n) { 2 => 'DUO', 3 => 'TRIO', 4 => '4-STACK', 5 => '5-STACK', _ => '$n-stack' };
 
 String queueName(String q) => Queues.instance.name(q).toUpperCase();
 
@@ -87,8 +87,8 @@ class _RankCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           Text([
-            if (peak != null) 'PEAK ${peak.name.toUpperCase()}',
-            if (rank.games > 0) 'THIS ACT ${rank.wins}W ${losses}L',
+            if (peak != null) 'Peak ${peak.name.toUpperCase()}',
+            if (rank.games > 0) 'This act ${rank.wins}W ${losses}L',
           ].join('  ·  '), style: VText.m(10)),
         ])),
       ]),

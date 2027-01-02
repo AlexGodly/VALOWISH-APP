@@ -352,10 +352,10 @@ class _LevelPanelState extends State<LevelPanel> {
         ]),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          _chip('${fmtInt(x.toNext)} XP', 'LEFT TO LEVEL ${x.level + 1}', VColors.gold),
+          _chip('${fmtInt(x.toNext)} XP', 'Left to level ${x.level + 1}', VColors.gold),
           _chip(matchesLeft == null ? '—' : '≈ $matchesLeft', 'MATCHES TO LEVEL UP', VColors.text),
           _chip(recent.isEmpty ? '—' : '+${fmtInt(avg)} XP', 'AVERAGE PER MATCH', VColors.green),
-          _chip('+${fmtInt(gained)} XP', 'LAST ${recent.length} MATCHES', VColors.text),
+          _chip('+${fmtInt(gained)} XP', 'Last ${recent.length} matches', VColors.text),
           _chip('$levelUps', 'LEVEL UPS IN THEM', VColors.text),
           _chip(firstWinReady ? 'READY' : day(firstWin), 'FIRST WIN BONUS', firstWinReady ? VColors.green : VColors.muted),
         ]),
@@ -758,9 +758,9 @@ class _CombatStatsState extends State<_CombatStats> {
                           ]),
                           const SizedBox(height: 2),
                           Text([
-                            '$casts CASTS',
-                            if (g.$4 > 0) '${(casts / g.$4).toStringAsFixed(1)} / MATCH',
-                            if (kills > 0) '$kills KILL${kills == 1 ? '' : 'S'}',
+                            '$casts casts',
+                            if (g.$4 > 0) '${(casts / g.$4).toStringAsFixed(1)} / match',
+                            if (kills > 0) '$kills kill${kills == 1 ? '' : 's'}',
                           ].join(', '), style: VText.b(12.5, color: kills > 0 ? VColors.gold : VColors.text)),
                         ]),
                       ),
@@ -921,9 +921,9 @@ class _EngagementMap extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: StatTile(rounds == 0 ? '—' : '${(100 * fk / rounds).round()}%', 'FIRST KILL RATE · $fk / $rounds ROUNDS')),
+          Expanded(child: StatTile(rounds == 0 ? '—' : '${(100 * fk / rounds).round()}%', 'First kill rate · $fk / $rounds rounds')),
           const SizedBox(width: 6),
-          Expanded(child: StatTile(fk + fd == 0 ? '—' : '${(100 * fk / (fk + fd)).round()}%', 'OPENING DUELS WON · $fk / ${fk + fd}')),
+          Expanded(child: StatTile(fk + fd == 0 ? '—' : '${(100 * fk / (fk + fd)).round()}%', 'Opening duels won · $fk / ${fk + fd}')),
         ]),
       ]),
     );
@@ -1056,7 +1056,7 @@ class _DetailsState extends State<_Details> {
       for (final t in teams) _Team(x: x, team: t, s: s, partyColor: partyColor),
       // 2. The stats, folded: tap one to open it.
       if (rounds.isNotEmpty)
-        _fold('rounds', 'ROUNDS AND FLOW', '${rounds.where((r) => r.won).length}–${rounds.where((r) => !r.won).length} · LEAD +${x.biggestLead} · ${x.comebacks} COMEBACK${x.comebacks == 1 ? '' : 'S'}', [
+        _fold('rounds', 'ROUNDS AND FLOW', '${rounds.where((r) => r.won).length}–${rounds.where((r) => !r.won).length} · lead +${x.biggestLead} · ${x.comebacks} comeback${x.comebacks == 1 ? '' : 's'}', [
         SizedBox(
           height: 34,
           child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -1101,7 +1101,7 @@ class _DetailsState extends State<_Details> {
         ]),
         ]),
       if (rounds.isNotEmpty)
-        _fold('buys', 'ROUND BUYS', 'ECO ${buyLine('eco')} · HALF ${buyLine('half')} · FULL ${buyLine('full')}', [
+        _fold('buys', 'ROUND BUYS', 'Eco ${buyLine('eco')} · half ${buyLine('half')} · full ${buyLine('full')}', [
           SizedBox(height: 100, child: CustomPaint(painter: _BuyPainter(rounds, round), size: Size.infinite)),
           const SizedBox(height: 4),
           Wrap(spacing: 10, runSpacing: 4, children: [
@@ -1144,7 +1144,7 @@ class _DetailsState extends State<_Details> {
           ('DEFUSES', '${x.defuses}'),
         ]),
       ]),
-      _fold('shots', 'WHERE YOUR SHOTS LANDED', '${x.shots == 0 ? 0 : (100 * x.head / x.shots).round()}% HEADSHOTS', [
+      _fold('shots', 'WHERE YOUR SHOTS LANDED', '${x.shots == 0 ? 0 : (100 * x.head / x.shots).round()}% headshots', [
       Row(children: [
         SizedBox(width: 90, height: 170, child: CustomPaint(painter: _BodyPainter(x.head, x.body, x.legs))),
         const SizedBox(width: 14),
@@ -1174,7 +1174,7 @@ class _DetailsState extends State<_Details> {
           ),
         ]),
       if (rounds.isNotEmpty)
-        _fold('timeline', 'KILLS PER ROUND', '${rounds.where((r) => r.kills >= 3).length} ROUNDS WITH 3+', [
+        _fold('timeline', 'KILLS PER ROUND', '${rounds.where((r) => r.kills >= 3).length} rounds with 3+', [
         SizedBox(
           height: 70,
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1193,7 +1193,7 @@ class _DetailsState extends State<_Details> {
         ),
         ]),
       if (x.casts.values.any((v) => v > 0))
-        _fold('casts', 'MY ABILITY CASTS', '${x.casts.values.fold<int>(0, (a, b) => a + b)} CASTS', [
+        _fold('casts', 'MY ABILITY CASTS', '${x.casts.values.fold<int>(0, (a, b) => a + b)} casts', [
         Row(children: [
           for (final c in const [('grenadeCasts', 'Grenade', 'C'), ('ability1Casts', 'Ability1', 'Q'), ('ability2Casts', 'Ability2', 'E'), ('ultimateCasts', 'Ultimate', 'X')])
             Expanded(

@@ -119,7 +119,7 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
   }
 
   String _text(_Roll r) => [
-        'STRAT ROULETTE · ${r.strat.title.toUpperCase()}',
+        'Strat roulette · ${r.strat.title.toUpperCase()}',
         r.strat.description,
         if (r.modifiers.isNotEmpty) 'Modifiers: ${r.modifiers.map((m) => '${m.title} (${m.description})').join(' · ')}',
         for (var i = 0; i < r.squad.length; i++) 'Player ${i + 1}: ${r.squad[i].$1?.name ?? 'any agent'} with ${r.squad[i].$2?.name ?? 'any weapon'}',

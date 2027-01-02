@@ -119,7 +119,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
             return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Muted('Couldn\'t open this link. Check your connection.'),
               const SizedBox(height: 8),
-              TextButton(onPressed: () => setState(() => _load = _get()), child: const Text('TRY again')),
+              TextButton(onPressed: () => setState(() => _load = _get()), child: const Text('Try again')),
             ]));
           }
           final r = snap.data ?? const {};

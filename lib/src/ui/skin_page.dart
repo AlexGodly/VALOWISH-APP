@@ -575,7 +575,7 @@ class _InMyStoresState extends State<_InMyStores> {
         String where(Sighting y) => switch (y.where) {
               'accessory' => 'ACCESSORY STORE',
               'night' => 'NIGHT MARKET',
-              'bundle' => 'BUNDLE${y.bundle == null ? '' : ' · ${s.catalog.item(y.bundle!).name.toUpperCase()}'}',
+              'bundle' => 'Bundle${y.bundle == null ? '' : ' · ${s.catalog.item(y.bundle!).name.toUpperCase()}'}',
               _ => 'DAILY STORE',
             };
         Color whereColor(String w) => switch (w) { 'night' => VColors.violet, 'bundle' => VColors.gold, 'accessory' => VColors.green, _ => VColors.red };

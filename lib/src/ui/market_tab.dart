@@ -525,7 +525,7 @@ class _MarketTabState extends State<MarketTab> {
       if (found == null)
         const Padding(padding: EdgeInsets.all(34), child: Center(child: CircularProgressIndicator()))
       else if (failed && l.isEmpty)
-        Column(children: [const ProfileEmpty(Icons.cloud_off_outlined, 'The market didn\'t answer', 'Check your connection and try again.'), OutlinedButton(onPressed: _search, child: const Text('TRY again'))])
+        Column(children: [const ProfileEmpty(Icons.cloud_off_outlined, 'The market didn\'t answer', 'Check your connection and try again.'), OutlinedButton(onPressed: _search, child: const Text('Try again'))])
       else if (l.isEmpty)
         Column(children: [
           ProfileEmpty(Icons.search_off, none ? 'Nobody else sells right now' : 'Nobody sells that right now', none ? 'Put some of your own cards up under Your listings.' : 'Try another word, or take off a filter.'),
@@ -629,7 +629,7 @@ class _MarketTabState extends State<MarketTab> {
               else ...[
                 // 18.0.1: Market (other players), Your listings and Trades.
                 CutTabs(
-                  tabs: [('discover', 'DISCOVER'), ('market', 'BROWSE'), ('live', 'LIVE SALES'), ('top', 'TOP TRADERS'), ('economy', 'ECONOMY'), ('mine', 'YOUR LISTINGS${mine == null ? '' : ' (${mine!.length})'}'), ('history', 'HISTORY'), ('trades', 'TRADES')],
+                  tabs: [('discover', 'DISCOVER'), ('market', 'BROWSE'), ('live', 'LIVE SALES'), ('top', 'TOP TRADERS'), ('economy', 'ECONOMY'), ('mine', 'Your listings${mine == null ? '' : ' (${mine!.length})'}'), ('history', 'HISTORY'), ('trades', 'TRADES')],
                   icons: const {'discover': Icons.explore_outlined, 'market': Icons.storefront, 'live': Icons.sensors, 'top': Icons.emoji_events_outlined, 'economy': Icons.query_stats, 'mine': Icons.sell_outlined, 'history': Icons.receipt_long_outlined, 'trades': Icons.swap_horiz},
                   value: view,
                   onChanged: (v) {

@@ -129,7 +129,7 @@ class SpecialDropsAdmin extends StatelessWidget {
         IconButton(
             tooltip: 'Delete',
             onPressed: () async {
-              if (await confirm(context, title: 'DELETE ${x.name.toUpperCase()}?', message: 'It leaves the shop for everyone. Cards people got from it stay theirs.', ok: 'DELETE', danger: true) && context.mounted) {
+              if (await confirm(context, title: 'Delete ${x.name.toUpperCase()}?', message: 'It leaves the shop for everyone. Cards people got from it stay theirs.', ok: 'DELETE', danger: true) && context.mounted) {
                 await _put(context, 'drop', x.id, null, done: 'Deleted');
               }
             },
@@ -425,7 +425,7 @@ class _CardRulesAdminState extends State<CardRulesAdmin> {
     if (r == null || r.isEmpty || !mounted) return;
     if (view == 'crop') return _crop(cardItem(s.catalog, r.last));
     final names = [for (final x in r.take(4)) cardItem(s.catalog, x).name].join(', ');
-    if (!await confirm(context, title: 'BAN ${r.length} CARD${r.length == 1 ? '' : 'S'}?', message: '$names${r.length > 4 ? ' and ${r.length - 4} more' : ''}. They leave the shop, the market and every collection, and owners get what they are worth in WishCoins.', ok: 'BAN', danger: true) || !mounted) return;
+    if (!await confirm(context, title: 'Ban ${r.length} card${r.length == 1 ? '' : 's'}?', message: '$names${r.length > 4 ? ' and ${r.length - 4} more' : ''}. They leave the shop, the market and every collection, and owners get what they are worth in WishCoins.', ok: 'BAN', danger: true) || !mounted) return;
     await _run(() async {
       for (final x in r) {
         if (!mounted || !await _put(context, 'ban', x, {'name': cardItem(s.catalog, x).name}, done: 'Banned')) return;
@@ -541,7 +541,7 @@ class CardGamesAdmin extends StatelessWidget {
                     IconButton(
                         tooltip: 'Delete',
                         onPressed: () async {
-                          if (await confirm(context, title: 'DELETE ${'${g.value['name']}'.toUpperCase()}?', message: 'The game and all its cards go, also out of collections, and nobody is paid for them. To pay owners, ban its cards first.', ok: 'DELETE', danger: true) && context.mounted) {
+                          if (await confirm(context, title: 'Delete ${'${g.value['name']}'.toUpperCase()}?', message: 'The game and all its cards go, also out of collections, and nobody is paid for them. To pay owners, ban its cards first.', ok: 'DELETE', danger: true) && context.mounted) {
                             await _put(context, 'game', g.key, null, done: 'Deleted');
                           }
                         },

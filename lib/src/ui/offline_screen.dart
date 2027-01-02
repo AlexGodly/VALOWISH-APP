@@ -83,9 +83,9 @@ class _OfflineScreenState extends State<OfflineScreen> {
                 const Eyebrow('storage used'),
                 const SizedBox(height: 6),
                 Row(children: [
-                  Expanded(child: StatTile(st == null ? '…' : formatBytes(st.imageBytes), st == null ? 'ARTWORK' : 'ARTWORK · ${st.images} FILES')),
+                  Expanded(child: StatTile(st == null ? '…' : formatBytes(st.imageBytes), st == null ? 'ARTWORK' : 'Artwork · ${st.images} files')),
                   const SizedBox(width: 8),
-                  Expanded(child: StatTile(st == null ? '…' : formatBytes(st.videoBytes), st == null ? 'VIDEOS' : 'VIDEOS · ${st.videos} FILES')),
+                  Expanded(child: StatTile(st == null ? '…' : formatBytes(st.videoBytes), st == null ? 'VIDEOS' : 'Videos · ${st.videos} files')),
                   const SizedBox(width: 8),
                   Expanded(child: StatTile(st == null ? '…' : formatBytes(st.total), 'TOTAL')),
                 ]),

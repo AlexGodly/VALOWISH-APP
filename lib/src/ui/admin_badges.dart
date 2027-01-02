@@ -99,7 +99,7 @@ class _BadgesAdminTabState extends State<BadgesAdminTab> {
                                 visualDensity: VisualDensity.compact,
                                 icon: const Icon(Icons.delete_outline, size: 18, color: VColors.red),
                                 onPressed: () async {
-                                  if (!await confirm(context, title: 'DELETE ${b['name']}?', message: 'Everyone who has it loses it.', ok: 'DELETE', danger: true)) return;
+                                  if (!await confirm(context, title: 'Delete ${b['name']}?', message: 'Everyone who has it loses it.', ok: 'DELETE', danger: true)) return;
                                   try {
                                     await _db.rpc('vw_admin_delete_badge', params: {'badge': '${b['id']}'});
                                   } catch (e) {
@@ -117,7 +117,7 @@ class _BadgesAdminTabState extends State<BadgesAdminTab> {
                               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), visualDensity: VisualDensity.compact),
                               onPressed: () => _who(b),
                               icon: const Icon(Icons.people_outline, size: 18),
-                              label: Text((given['${b['id']}'] ?? 0) == 0 ? 'NOT GIVEN YET' : 'GIVEN TO ${given['${b['id']}']}'),
+                              label: Text((given['${b['id']}'] ?? 0) == 0 ? 'NOT GIVEN YET' : 'Given to ${given['${b['id']}']}'),
                             ),
                           ]),
                         ),
@@ -197,7 +197,7 @@ class _HoldersState extends State<_Holders> {
   Widget build(BuildContext context) {
     final shown = [for (final x in l ?? const <Map>[]) if ('${x['u']}'.contains(q)) x];
     return AlertDialog(
-      title: Text('WHO HAS ${widget.name.toUpperCase()}'),
+      title: Text('Who has ${widget.name.toUpperCase()}'),
       content: SizedBox(
         width: 420,
         height: 430,
@@ -695,7 +695,7 @@ class _BadgeEditorState extends State<BadgeEditor> {
     final body = ListView(key: PageStorageKey(part), padding: const EdgeInsets.fromLTRB(16, 4, 16, 60), children: switch (part) { 'words' => _words(), 'icon' => _icon(), 'colors' => _colors(), 'shape' => _shape(), 'motion' => _motion(), _ => _design() });
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isNew ? 'NEW BADGE' : 'EDIT ${widget.existing!['name']}'.toUpperCase()),
+        title: Text(widget.isNew ? 'NEW BADGE' : 'Edit ${widget.existing!['name']}'.toUpperCase()),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 10),

@@ -174,7 +174,7 @@ class BundlePage extends StatelessWidget {
                     if (price != null && c.baseTotal != null && c.baseTotal! > price)
                       Text('−${((1 - price / c.baseTotal!) * 100).round()}% · save ${fmt(c.baseTotal! - price)} VP', style: VText.m(10, color: VColors.green)),
                     if (custom == null && price != null && !c.confirmed) Text('Price from the bundle list', style: VText.m(8)),
-                    if (custom == null && c.confirmed && !c.edited) Text("RIOT'S OWN CONTENTS AND PRICES", style: VText.m(8, color: VColors.green)),
+                    if (custom == null && c.confirmed && !c.edited) Text("RIOT's own contents and prices", style: VText.m(8, color: VColors.green)),
                   ]),
                 ]),
                 if (live != null) ...[
@@ -270,7 +270,7 @@ class BundlePage extends StatelessWidget {
                 ],
                 if (c.lines.isEmpty)
                   Padding(padding: const EdgeInsets.all(24), child: Center(child: Muted(bundleEditingOn(d)
-                      ? 'VALOWISH doesn\'t know this bundle\'s contents yet. Tap EDIT BUNDLE to add them.'
+                      ? 'VALOWISH doesn\'t know this bundle\'s contents yet. Tap Edit bundle to add them.'
                       : 'VALOWISH doesn\'t know this bundle\'s contents yet. Turn on Settings → Bundle editing to add them yourself.'))),
               ]),
             ),

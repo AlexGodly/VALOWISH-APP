@@ -59,7 +59,7 @@ class _FriendsSellingState extends State<FriendsSelling> {
                   icon: Icon(down ? Icons.arrow_downward : Icons.arrow_upward, size: 17),
                   label: Text(down ? 'Highest price' : 'Lowest price'),
                 )),
-      if (m == null && widget.failed) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: widget.again, child: const Text('TRY again'))),
+      if (m == null && widget.failed) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: widget.again, child: const Text('Try again'))),
       if (shown.isNotEmpty)
         ProfileRows([
           for (final x in shown)

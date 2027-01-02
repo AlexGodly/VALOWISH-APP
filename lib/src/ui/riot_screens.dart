@@ -293,7 +293,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
           color: VColors.panel2,
           padding: const EdgeInsets.all(10),
           child: const Text('This is Riot\'s own sign-in page. VALOWISH never sees your password. '
-              'Tick STAY SIGNED IN on it and VALOWISH keeps you signed in from now on.',
+              'Tick Stay signed in on it and VALOWISH keeps you signed in from now on.',
               style: TextStyle(fontSize: 12, color: VColors.muted)),
         ),
         Expanded(child: _gone ? WebPageGone(onRetry: () => setState(() {
@@ -338,7 +338,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
   final mins = ((a.expiresAt - DateTime.now().millisecondsSinceEpoch) / 60000).floor();
   final left = mins >= 60 ? '${mins ~/ 60}h ${mins % 60}m' : '${mins}m';
   return (
-    status: 'SIGNED IN FOR $left',
+    status: 'Signed in for $left',
     detail: inAppRiotLogin
         ? 'This login can\'t renew itself. Sign in again here with STAY SIGNED IN ticked and you won\'t have to again.'
         : 'Signed in through your browser, which can\'t keep the session: after about an hour you\'ll need to sign in again.',

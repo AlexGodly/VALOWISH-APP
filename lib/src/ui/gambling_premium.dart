@@ -78,7 +78,7 @@ class _CoinFlipGameState extends State<CoinFlipGame> with SingleTickerProviderSt
     setState(() {
       busy = false;
       win = w;
-      msg = w ? '+${fmt(bet)}' : 'LOST ${fmt(bet)}';
+      msg = w ? '+${fmt(bet)}' : 'Lost ${fmt(bet)}';
       last.insert(0, landedHeads);
       if (last.length > 12) last.removeLast();
     });
@@ -449,7 +449,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
       face = result;
       busy = false;
       win = w;
-      msg = w ? '+${fmt(paid - bet)}' : 'LOST ${fmt(bet)}';
+      msg = w ? '+${fmt(paid - bet)}' : 'Lost ${fmt(bet)}';
       last.insert(0, result);
       if (last.length > 12) last.removeLast();
       // Keep the angles small for the next roll.
@@ -658,11 +658,11 @@ class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderSt
       };
 
   String get betLabel => switch (kind) {
-        'number' => 'NUMBER $number',
+        'number' => 'Number $number',
         'dozen1' => '1st 12',
         'dozen2' => '2nd 12',
         'dozen3' => '3rd 12',
-        'col1' || 'col2' || 'col3' => 'COLUMN ${kind.substring(3)}',
+        'col1' || 'col2' || 'col3' => 'Column ${kind.substring(3)}',
         'low' => '1-18',
         'high' => '19-36',
         _ => kind.toUpperCase(),
@@ -725,7 +725,7 @@ class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderSt
       busy = false;
       result = n;
       win = w;
-      msg = w ? '+${fmt(bet * mult - bet)}' : 'LOST ${fmt(bet)}';
+      msg = w ? '+${fmt(bet * mult - bet)}' : 'Lost ${fmt(bet)}';
       last.insert(0, n);
       if (last.length > 14) last.removeLast();
       wheel0 = wheel1 % 1;
@@ -1105,10 +1105,10 @@ class _SlotsGameState extends State<SlotsGame> with TickerProviderStateMixin {
         msg = '+${fmt(paid - bet)}';
       } else if (paid > 0) {
         win = true;
-        msg = 'BACK ${fmt(paid)}';
+        msg = 'Back ${fmt(paid)}';
       } else {
         win = false;
-        msg = 'LOST ${fmt(bet)}';
+        msg = 'Lost ${fmt(bet)}';
       }
     });
   }

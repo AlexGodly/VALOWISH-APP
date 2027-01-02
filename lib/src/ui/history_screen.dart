@@ -217,9 +217,9 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                       if (dt != null) Text(wd[dt.weekday - 1], style: VText.m(9, color: done ? VColors.green : VColors.red)),
                       Text(date, style: VText.d(22, weight: FontWeight.w900)),
                       Text([
-                        '$offers OFFER${offers == 1 ? '' : 'S'}',
-                        if (n > 0) '$n BOUGHT',
-                        if (done && c['preset'] != null) 'RULES: ${'${c['preset']}'.toUpperCase()}',
+                        '$offers offer${offers == 1 ? '' : 's'}',
+                        if (n > 0) '$n bought',
+                        if (done && c['preset'] != null) 'Rules: ${'${c['preset']}'.toUpperCase()}',
                       ].join(' · '), style: VText.m(9)),
                     ])),
                     done
