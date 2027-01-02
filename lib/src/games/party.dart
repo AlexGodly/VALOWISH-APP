@@ -526,6 +526,9 @@ class DrawTogether extends TableGame {
   int get rounds => seats * (seats < 4 ? 2 : 1);
   void _offer() {
     offer = [for (var i = 0; i < 3; i++) words[(round * 3 + i) % words.length]];
+    // One of them is something a bot can draw.
+    final l = [for (final k in kBotDrawings.keys) if (!offer.contains(k)) k];
+    offer[2] = l[(words.indexOf('cat') + 1 + round) % l.length];
     word = '';
     lines.clear();
     guesses.clear();
@@ -594,7 +597,7 @@ class DrawTogether extends TableGame {
     }
     if (seat == artist) {
       final d = kBotDrawings[word] ?? kBotDrawings.values.first;
-      return lines.length < d.length ? 's${d[lines.length]}' : 't';
+      return lines.length < d.length ? 's${d[lines.length]}' : 'wait';
     }
     final said = guesses.where((g) => g.$1 == seat).length, pen = lines.fold(0, (a, l) => a + l.length);
     if (pen > 250 && r.nextInt(const [26, 14, 8][level]) == 0) return 'g$word';
@@ -1046,6 +1049,9 @@ class Brawlbots extends TogetherGameBase {
   Brawlbots(super.seats, super.seed) : life = List.filled(seats, 100) {
     const spots = [(1, 1), (size - 2, size - 2), (size - 2, 1), (1, size - 2), (size ~/ 2, 1), (size ~/ 2, size - 2)];
     at = [for (var s = 0; s < seats; s++) spots[s]];
+    for (var s = 0; s < seats; s++) {
+      life[s] = model(s).$4;
+    }
     for (var k = 0; k < 9; k++) {
       final x = 1 + r.nextInt(size - 2), y = 1 + r.nextInt(size - 2);
       if (!at.any((p) => (p.$1 - x).abs() + (p.$2 - y).abs() < 3)) walls.add((x, y));

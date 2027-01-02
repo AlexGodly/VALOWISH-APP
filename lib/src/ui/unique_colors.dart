@@ -62,6 +62,10 @@ const _hub = <String, int>{
   'section:Words': 0xFF7FFFD4, // mint
   'section:Puzzles': 0xFF9B6BFF, // violet
   'section:Dailies': 0xFFA3A847, // olive
+  'section:Board games': 0xFFFFB347, // honey
+  'section:Card games': 0xFFE85D75, // rose
+  'section:Party games': 0xFF6FD3FF, // sky
+  'section:Duels and arcade': 0xFFFF6B35, // ember
   'gamble:tables': 0xFFB5651D, // brown
   'gamble:risk': 0xFFB23A48, // crimson
 };

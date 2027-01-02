@@ -28,6 +28,7 @@ import 'profile_picture.dart' show PicArt, myPicture, pictureId;
 import 'theme.dart';
 import 'together_ui.dart';
 import 'unique_colors.dart';
+import 'board_page.dart' show boardStuff;
 import 'lobby_look.dart';
 import 'notices_screen.dart';
 import 'widgets.dart';
@@ -54,7 +55,9 @@ List<_Choice> _choices() => _all ??= [
 _Choice? _choice(String key) => _choices().where((c) => c.key == key).firstOrNull;
 Color _tint(String key) => vivid(_choice(key)?.color ?? uniqueColor('hub:multi'));
 
-String _rule(String key) => Mp.instance.together && canTogether(key)
+String _rule(String key) => Mp.boardOf(key) != null
+    ? 'Everyone at one table. ${Mp.boardOf(key)!.seats.length == 1 ? 'For ${Mp.boardOf(key)!.seats.first}' : 'For ${Mp.boardOf(key)!.seats.first} to ${Mp.boardOf(key)!.seats.last}'}, and bots take empty seats.'
+    : Mp.instance.together && canTogether(key)
     ? key == 'mini:range'
         ? 'Everyone sees the same targets. The first shot takes it. One minute.'
         : !key.startsWith('gamble:')
@@ -86,6 +89,7 @@ String _place(int i) => switch (i) { 0 => '1st', 1 => '2nd', 2 => '3rd', _ => '$
 void _bindMoney(AppScope s) {
   final mp = Mp.instance, stats = CardBook(s.data).stats;
   mp.isBlocked = VwFriends.instance.isBlocked;
+  mp.boardStuff = boardStuff;
   mp.allGames = () => [for (final c in _choices()) (c.key, c.name)];
   // Bots play around your best at a game, or a usual score before you have one.
   mp.botBase = (game) {
@@ -136,6 +140,14 @@ Future<bool> startParty(BuildContext context, {bool open = true}) async {
   await Mp.instance.open(Mp.newCode(), s.cloud.username.toLowerCase(), host: true, gameKey: old.key, title: old.name, entry: math.min(Mp.instance.fee, CardBook(s.data).coins), size: Mp.instance.maxPlayers, picture: myPicture(s));
   if (open && context.mounted) _openLobby(context);
   return true;
+}
+
+/// 46.0: a party for this game: yours if you lead one, or a new one.
+Future<void> partyFor(BuildContext context, String key, String name) async {
+  final mp = Mp.instance;
+  if (!(mp.inRoom && mp.isHost && !mp.playing) && !await startParty(context, open: false)) return;
+  mp.setGame(key, name);
+  if (context.mounted) _openLobby(context);
 }
 
 Future<void> joinParty(BuildContext context, String code) async {

@@ -12,6 +12,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../games/board_list.dart';
+import '../games/board_match.dart';
 import 'people.dart' show nameOf;
 import 'together.dart';
 
@@ -33,6 +35,9 @@ const kMpGambleSeconds = 180;
 
 /// How long anyone has to finish a minigame before the results close.
 const kMpMiniSeconds = 300;
+
+/// 46.0: a table game at most.
+const kMpBoardSeconds = 45 * 60;
 
 /// The countdown before a match.
 const kMpIntroSeconds = 5;
@@ -224,6 +229,11 @@ class Mp extends ChangeNotifier {
   TgTable? table;
   TgRange? range;
   bool get sharing => table != null || range != null;
+
+  /// 46.0: the table game everyone is at, and what it needs to start.
+  BoardTable? board;
+  static BoardInfo? boardOf(String game) => game.startsWith('mini:') ? kBoards[game.substring(5)] : null;
+  Future<BoardStuff?> Function(BoardInfo i)? boardStuff;
   int botLevel = 1;
   List<String> bots = [];
 
@@ -298,7 +308,7 @@ class Mp extends ChangeNotifier {
   bool get allReady => players.length >= 2 && readyAll;
   bool get readyAll => players.values.every((p) => p.ready || p.host);
   int get secondsLeft {
-    final total = range != null ? TgRange.length ~/ 1000 + 2 : table != null ? table!.length ~/ 1000 + 2 : game.startsWith('gamble:') ? kMpGambleSeconds : kMpMiniSeconds;
+    final total = board != null ? kMpBoardSeconds : range != null ? TgRange.length ~/ 1000 + 2 : table != null ? table!.length ~/ 1000 + 2 : game.startsWith('gamble:') ? kMpGambleSeconds : kMpMiniSeconds;
     final left = startAt + total * 1000 - DateTime.now().millisecondsSinceEpoch;
     return math.max(0, left ~/ 1000);
   }
@@ -346,6 +356,10 @@ class Mp extends ChangeNotifier {
       ..onBroadcast(event: 'start', callback: (m) => onStart(_body(m)))
       ..onBroadcast(event: 'score', callback: (m) => onScore(_body(m)))
       ..onBroadcast(event: 'tg', callback: (m) => onTogether(_body(m)))
+      ..onBroadcast(event: 'bd', callback: (m) {
+        final j = _body(m);
+        if (playing && j['m'] == seed && '${j['u']}' != me) board?.on(j);
+      })
       ..onBroadcast(event: 'crown', callback: (m) => onCrown(_body(m)))
       ..onBroadcast(event: 'move', callback: (m) {
         // The leader found a match: the whole party goes there.
@@ -393,7 +407,7 @@ class Mp extends ChangeNotifier {
   Future<void> _track([int? joined]) async {
     if (joined != null && _joined == 0) _joined = joined;
     try {
-      await _ch?.track({'u': me, 'ready': ready, 'host': isHost, 't': _joined, 'p': pfp, 'v': 45});
+      await _ch?.track({'u': me, 'ready': ready, 'host': isHost, 't': _joined, 'p': pfp, 'v': 46});
     } catch (_) {}
   }
 
@@ -450,6 +464,7 @@ class Mp extends ChangeNotifier {
       }
       if (searching) _trackQueue();
     }
+    _fitSeats();
     _addBots();
     final hosts = [for (final p in byJoin) if (p.host) p];
     if (hosts.isNotEmpty) {
@@ -481,6 +496,21 @@ class Mp extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 46.0: a table game has a number of seats: bots take the ones nobody has.
+  void _fitSeats() {
+    final b = boardOf(game);
+    if (!isHost || playing || b == null) return;
+    if (maxPlayers > b.seats.last) maxPlayers = math.max(people.length, b.seats.last);
+    final n = math.max(1, people.length);
+    if (mode == 'bots') {
+      final all = b.fit(math.max(2, n + math.max(1, bots.length)));
+      bots = [for (final x in kMpBots.take(math.max(0, all - n))) 'bot:${x.toLowerCase()}'];
+    } else if (n >= 2 && !searching) {
+      bots = [for (final x in kMpBots.take(math.max(0, b.fit(n) - n))) 'bot:${x.toLowerCase()}'];
+    }
+    if (n + bots.length > maxPlayers) maxPlayers = math.min(8, n + bots.length);
+  }
+
   void _addBots() {
     players.removeWhere((k, _) => isBot(k));
     for (final (i, b) in bots.indexed) {
@@ -494,6 +524,7 @@ class Mp extends ChangeNotifier {
     final int room = math.max<int>(0, maxPlayers - math.max<int>(1, people.length));
     bots = [for (final b in kMpBots.take(n.clamp(0, room))) 'bot:${b.toLowerCase()}'];
     if (bots.isEmpty && format == 'coop') format = 'ffa';
+    _fitSeats();
     if (inRoom) _addBots();
     _sendCfg();
     notifyListeners();
@@ -503,6 +534,7 @@ class Mp extends ChangeNotifier {
     if (!isHost || playing) return;
     bots = [for (final x in bots) if (x != b) x];
     if (bots.isEmpty && format == 'coop') format = 'ffa';
+    _fitSeats();
     _addBots();
     _sendCfg();
     notifyListeners();
@@ -628,7 +660,7 @@ class Mp extends ChangeNotifier {
     if (!searching || !isHost) return;
     final now = DateTime.now().millisecondsSinceEpoch, n = people.length;
     final since = _arrivedAt == 0 ? 0 : (now - _arrivedAt) ~/ 1000;
-    if (n >= 2 && readyAll && _arrivedAt > 0 && (n >= maxPlayers ? since >= 2 : since >= 10)) {
+    if (n >= 2 && readyAll && _arrivedAt > 0 && (boardOf(game)?.seats.contains(n) ?? true) && (n >= maxPlayers ? since >= 2 : since >= 10)) {
       hostStart();
     } else if (fillBots && n <= _hadPeople && now - searchSince > 40000) {
       stopSearch();
@@ -679,8 +711,12 @@ class Mp extends ChangeNotifier {
 
   void setGame(String key, String name) {
     if ((inRoom && !isHost) || playing || searching || key == game) return;
+    final was = boardOf(game) != null;
     game = key;
     gameName = name;
+    if (was && mode != 'bots') bots = [];
+    _fitSeats();
+    if (inRoom) _addBots();
     _sendCfg();
     notifyListeners();
   }
@@ -697,6 +733,7 @@ class Mp extends ChangeNotifier {
     maxPlayers = v.clamp(math.max(2, people.length), 8);
     // With bots, a bigger party means more of them.
     if (mode == 'bots') setBots(maxPlayers - math.max(1, people.length));
+    _fitSeats();
     _sendCfg();
     notifyListeners();
   }
@@ -779,12 +816,18 @@ class Mp extends ChangeNotifier {
     final list = byJoin;
     if (list.length < 2) return 'You need at least 2 players.';
     if (!allReady) return 'Wait until everyone is ready.';
+    final b = boardOf(game);
+    if (b != null && !b.seats.contains(list.length)) {
+      return people.length > b.seats.last ? '${b.title} is for ${b.seats.last} at most. Pick another game, or make your party smaller.' : '${b.title} is for ${b.seats.join(', ')} players.';
+    }
+    final late = newGame(game) ? people.where((p) => p.v < 46).firstOrNull : null;
+    if (late != null) return '${nameOf(late.name)} needs the newest VALOWISH for this game.';
     final old = asOne ? people.where((p) => p.v < 45).firstOrNull : null;
     if (old != null) return '${nameOf(old.name)} needs the newest VALOWISH to play in the same round. Or switch to each your own.';
     final names = [for (final p in list.take(maxPlayers)) p.name];
     final m = {
       'seed': math.Random().nextInt(1 << 31), 'game': game, 'name': gameName, 'fee': entry, 'players': names, //
-      'teams': mpTeams(names, format), 'base': math.max(1, botBase?.call(game) ?? 7), 'lv': botLevel, if (asOne) 'tg': bank,
+      'teams': b != null ? const <String, int>{} : mpTeams(names, format), 'base': math.max(1, botBase?.call(game) ?? 7), 'lv': botLevel, if (asOne) 'tg': bank,
     };
     stopSearch();
     _send('start', m);
@@ -826,6 +869,7 @@ class Mp extends ChangeNotifier {
     _gone.clear();
     table = null;
     range = null;
+    _noBoard();
     final tg = '${j['tg'] ?? ''}', id = game.substring(game.indexOf(':') + 1);
     if (tg.isNotEmpty && canTogether(game)) {
       if (id == 'range') {
@@ -833,6 +877,22 @@ class Mp extends ChangeNotifier {
       } else {
         table = TgTable(game: id, seed: seed, players: starters, me: me, start: game.startsWith('gamble:') ? kMpChips : 0, bank: tg, level: botLevel);
       }
+    }
+    if (boardOf(game) case final b?) {
+      board = BoardTable(
+        info: b,
+        names: l,
+        me: l.indexOf(me),
+        seed: seed,
+        level: botLevel,
+        startIn: startAt,
+        stuff: () => boardStuff?.call(b) ?? Future.value(const BoardStuff()),
+        leads: () => isHost,
+        send: (m) => _send('bd', {...m, 'u': me, 'm': seed}),
+        away: (p) => p != me && (_left(p) || finished.contains(p)),
+      )
+        ..nameOf = nameOf
+        ..addListener(_boardMoved);
     }
     chips = kMpChips;
     state = 'playing';
@@ -855,8 +915,46 @@ class Mp extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _noBoard() {
+    final b = board;
+    board = null;
+    if (b == null) return;
+    b.removeListener(_boardMoved);
+    // Not while it's telling its listeners.
+    Future.microtask(b.dispose);
+  }
+
+  /// The table is done: everyone's score is the one on it.
+  void _boardMoved() {
+    final b = board;
+    if (b == null || !playing || b.g == null) return;
+    final s = b.result;
+    for (final (i, p) in b.names.indexed) {
+      if (!finished.contains(p)) scores[p] = s[i];
+    }
+    if (b.over && !finished.contains(me) && !_ending) {
+      _ending = true;
+      // A moment to see how it ended.
+      Future.delayed(const Duration(milliseconds: 4200), () {
+        _ending = false;
+        if (playing && board == b) submit(s[b.me], final_: true);
+      });
+    }
+  }
+
+  bool _ending = false;
+
   void _playBots({bool end = false}) {
     if (!playing) return;
+    if (board case final b?) {
+      final s = b.result;
+      for (final (i, p) in b.names.indexed) {
+        if (!isBot(p)) continue;
+        scores[p] = s[i];
+        if (end) finished.add(p);
+      }
+      return;
+    }
     final sec = (DateTime.now().millisecondsSinceEpoch - startAt) / 1000;
     if (sharing) {
       for (final b in starters.where(isBot)) {
@@ -957,6 +1055,8 @@ class Mp extends ChangeNotifier {
 
   /// 42.1: out of the match with the score you have; the party stays.
   void leaveMatch() {
+    // Leaving a table gives it up; a bot plays on for you.
+    if (playing && board != null && !board!.over) return submit(0, final_: true);
     if (playing) submit(game.startsWith('gamble:') ? chips : scores[me] ?? 0, final_: true);
   }
 
@@ -1032,7 +1132,7 @@ class Mp extends ChangeNotifier {
     final rank = ranking, mine = finished.contains(me) ? scores[me] ?? 0 : 0;
     final xp = mpXp(
       score: mine,
-      base: math.max(1, botBase?.call(game) ?? _botBase),
+      base: boardOf(game) != null ? math.max(1, scores.values.fold(0, math.max)) : math.max(1, botBase?.call(game) ?? _botBase),
       place: math.max(0, rank.indexOf(me)),
       of: rank.length,
       won: w.contains(me),
@@ -1048,6 +1148,7 @@ class Mp extends ChangeNotifier {
     state = 'lobby';
     table = null;
     range = null;
+    _noBoard();
     roomBusy = false;
     ready = isHost;
     _track();
@@ -1111,6 +1212,7 @@ class Mp extends ChangeNotifier {
     code = '';
     table = null;
     range = null;
+    _noBoard();
     state = 'lobby';
     news = null;
     last = null;

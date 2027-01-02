@@ -10,7 +10,10 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'board_list.dart';
-import 'party.dart' show DrawTogether;
+import 'cards.dart';
+import 'discs.dart';
+import 'party.dart';
+import 'races.dart';
 import 'table_game.dart';
 
 /// Things to say at the table: only these, so nobody has to read what strangers
@@ -151,7 +154,23 @@ class BoardTable extends ChangeNotifier {
   String _about(TableGame t) => t is DrawTogether ? '${t.round} ${t.word}' : '';
 
   /// How long the screen shows a move before the clock runs.
-  int _show(TableGame t) => const {'pool': 2500, 'carrom': 2500, 'soccer': 2200, 'slide': 2500, 'blitz': 0}[info.id] ?? 300;
+  int _show(TableGame t) => switch (t) {
+        Holdem() when t.result.isNotEmpty => t.result.length > 1 || t.shownBoard.length == 5 ? 4200 : 2200,
+        Cribbage() when t.up < 0 && t.counted.isNotEmpty && t.crib.isEmpty => 4500,
+        GinRummy() when t.note.contains('+') => 2600,
+        TrickGame() when t.trick.isEmpty && t.before.isNotEmpty => 1300,
+        Truco() when t.trick.isEmpty && t.before.isNotEmpty => 1500,
+        Bluff() when t.called != null => 2200,
+        Ocho() when t.note.contains('points') => 1800,
+        BigTwo() when t.table.isEmpty => 1000,
+        RockCard() when t.before != null && t.shown.isEmpty && t.played.isEmpty => 2600,
+        DeepThoughts() when t.past.isNotEmpty && t.answers.isEmpty => 3200,
+        Pool() || Carrom() || TableSoccer() || SlideDiscs() => 2600,
+        Brawlbots() => 1900,
+        Conquest() => 500,
+        BlitzLeague() => 0,
+        _ => 300,
+      };
 
   void _late() {
     while (_early.isNotEmpty) {
@@ -240,11 +259,8 @@ class BoardTable extends ChangeNotifier {
   }
 
   void _timeOut(TableGame t) {
-    if (info.id == 'draw') {
-      for (final s in [...t.turns]) {
-        final l = t.moves(s);
-        if (l.isNotEmpty && t.turns.contains(s)) _order(s, l.first);
-      }
+    if (t is DrawTogether) {
+      _order(t.artist, t.word.isEmpty ? 'p0' : 't');
       return;
     }
     for (final s in [...t.turns]) {
