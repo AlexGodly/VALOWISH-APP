@@ -146,17 +146,27 @@ class _Turn extends StatelessWidget {
   final double part;
   final Color color;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: Column(children: [
-          Row(children: [
-            Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900, color: Colors.white))),
-            if (left > 0) Text('$left', style: VText.d(24, weight: FontWeight.w900, color: left <= 3 ? VColors.red : color)),
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, b) {
+        // The little standings tag floats at the top left: this line starts
+        // beside it, never under it.
+        final side = (MediaQuery.sizeOf(context).width - b.maxWidth) / 2;
+        final from = math.max(16.0, 226 - side);
+        final tight = b.maxWidth - from < 330;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(from, 4, 16, 8),
+          child: Column(children: [
+            SizedBox(
+              height: 34,
+              child: Row(children: [
+                Expanded(child: Text(text, maxLines: tight ? 2 : 1, overflow: TextOverflow.ellipsis, style: VText.d(tight ? 15 : 20, weight: FontWeight.w900, color: Colors.white).copyWith(height: 1.1))),
+                if (left > 0) Text('$left', style: VText.d(24, weight: FontWeight.w900, color: left <= 3 ? VColors.red : color)),
+              ]),
+            ),
+            const SizedBox(height: 5),
+            ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: part.clamp(0.0, 1.0), minHeight: 5, color: left <= 3 && left > 0 ? VColors.red : color, backgroundColor: Colors.white10)),
           ]),
-          const SizedBox(height: 5),
-          ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: part.clamp(0.0, 1.0), minHeight: 5, color: left <= 3 && left > 0 ? VColors.red : color, backgroundColor: Colors.white10)),
-        ]),
-      );
+        );
+      });
 }
 
 // ---------------------------------------------------------------- one table
