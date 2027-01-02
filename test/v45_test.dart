@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valowish/src/data/app_data.dart';
 import 'package:valowish/src/data/anime_book.dart';
+import 'package:valowish/src/data/card_book.dart';
 import 'package:valowish/src/data/multiplayer.dart';
 import 'package:valowish/src/data/share_profile.dart';
 import 'package:valowish/src/data/together.dart';
@@ -113,6 +114,19 @@ void main() {
     final n = profileStats({'xp': 0, 'cards': {'a': 3, 'b': 1}, 'counts': {'sold': 4}, 'games': {'wordle': {'plays': 7}}});
     expect([n['cards'], n['dupes'], n['sold'], n['trades'], n['plays']], [2, 2, 4, 0, 7]);
     expect(n.containsKey('streak'), false);
+  });
+
+  test('a Rare Pirate token pays without the WishCoins, in the Vault too', () {
+    final b = CardBook(AppData()..root = {'cardBook': <String, dynamic>{'seed': 5}});
+    b.addTokens(rare: 2, pirate: 1);
+    expect(b.canBuyStore(1000000), false);
+    b.armToken('rare', true);
+    b.armToken('pirate', true);
+    expect(b.canBuyStore(1000000), true);
+    expect(b.storeToken(1000000), 'rare');
+    expect(b.storeToken(1000000, vault: true), 'rare');
+    expect(b.payStore(1000000, 'x', vault: true), true);
+    expect(b.rareTokens, 1);
   });
 
   test('a show\'s first characters keep their rarity when the rest comes', () {

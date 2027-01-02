@@ -57,6 +57,7 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/sharp.frag
+    - shaders/line.frag
   assets:
     - assets/branding/valowish-mark-256.png
     - assets/branding/valowish-wordmark.png

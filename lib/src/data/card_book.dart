@@ -828,8 +828,8 @@ class CardBook {
   }
 
   /// Buys a card outside the stores (market, limited drop, vault).
-  bool buyOther(String id, int price, String why, {bool pirate = false}) {
-    if (!(pirate ? payStore(price, why) : stats.spend(price, why))) return false;
+  bool buyOther(String id, int price, String why, {bool pirate = false, bool vault = false}) {
+    if (!(pirate || vault ? payStore(price, why, vault: vault) : stats.spend(price, why))) return false;
     addCards([id]);
     return true;
   }
@@ -895,8 +895,9 @@ class CardBook {
   /// Buys a whole bundle; false when you can't afford it.
   bool buyBundle(Catalog c, CardBundle b) {
     if (boughtFor('bundlesBought', b.id, vaultPeriod().id) || b.items.isEmpty) return false;
-    // 43.0: Pirate tokens don't reach the Vault and its bundles.
-    if (!stats.spend(bundlePrice(c, b), 'Bought the ${b.name} bundle')) return false;
+    // 43.0: Pirate tokens don't reach the Vault and its bundles. 45.0: Rare
+    // Pirate tokens do again, as they always said.
+    if (!payStore(bundlePrice(c, b), 'Bought the ${b.name} bundle', vault: true)) return false;
     addCards(b.items);
     markBought('bundlesBought', b.id, vaultPeriod().id);
     return true;
@@ -1127,7 +1128,8 @@ class CardBook {
 
   /// Which token would pay for a store purchase of [price]: 'pirate' (needs
   /// the WishCoins), 'rare' (doesn't), or '' for none.
-  String storeToken(int price) => pirateArmed && coins >= price
+  /// 45.0: in the Vault ([vault]) only a Rare Pirate token does.
+  String storeToken(int price, {bool vault = false}) => pirateArmed && coins >= price && !vault
       ? 'pirate'
       : rareArmed
           ? 'rare'
@@ -1139,8 +1141,8 @@ class CardBook {
   bool takePirate() => _take('pirate');
 
   /// Pays for a store purchase, with an armed Pirate or Rare Pirate token.
-  bool payStore(int price, String why) {
-    final tk = storeToken(price);
+  bool payStore(int price, String why, {bool vault = false}) {
+    final tk = storeToken(price, vault: vault);
     if (tk.isNotEmpty && _take(tk)) {
       stats.earn(0, '$why (${tk == 'rare' ? 'Rare Pirate token' : 'Pirate token'})', boost: false);
       return true;

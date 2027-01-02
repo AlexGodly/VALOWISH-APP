@@ -164,7 +164,7 @@ String tokenName(String k, [int n = 1]) => switch (k) {
     };
 
 String tokenHelp(String k) => switch (k) {
-      'pirate' => 'Pirate token: while on, purchases in the Store, Night Market, Vault, bundles or the limited drop are free (one token each). You need the WishCoins for the item, but they aren\'t taken.',
+      'pirate' => 'Pirate token: while on, purchases in the Store, Night Market or the limited drop are free (one token each). You need the WishCoins for the item, but they aren\'t taken.',
       'rare' => 'Rare Pirate token: while on, purchases in the Store, Night Market, Vault, bundles or the limited drop are free (one token each), even without the WishCoins.',
       'free' => 'Free Token: while on, each one pays for an opening of anything: packs, singles, cases, crates, Spin and Jackpot.',
       'limited' => 'Limited Token: when your Limited packs of the month are used, each one lets you open one more. You still pay for the pack.',
