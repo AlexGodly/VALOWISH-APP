@@ -47,7 +47,10 @@ String agoText(DateTime t) {
 void _connect(BuildContext context) {
   final s = AppScope.of(context);
   final a = s.riot.active;
-  if (a != null && !a.needsSignIn) RiotChat.instance.connect(s.riot.client, a);
+  if (a == null || a.needsSignIn) return;
+  // Once this page is drawn: connecting tells everyone who listens, and the tab
+  // bar around the page is still being built, which made it disappear.
+  WidgetsBinding.instance.addPostFrameCallback((_) => RiotChat.instance.connect(s.riot.client, a));
 }
 
 /// Invites a friend to your party (works even with risky features off).
