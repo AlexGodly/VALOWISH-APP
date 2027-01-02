@@ -53,7 +53,7 @@ void main() {
     expect(book.tcgOn, isFalse);
     expect(book.dealGames, isEmpty);
     book.setTcg(on: true, games: [for (final g in kTcgGames) g.id]);
-    expect(book.tcgAll, isTrue);
+    expect(book.offGames, isEmpty);
   });
 
   test('the Vault is the same for everyone', () {

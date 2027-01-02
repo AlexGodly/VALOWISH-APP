@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/prints.dart';
 import '../data/people.dart' show nameOf;
 import '../data/card_book.dart';
 import '../data/drop_plan.dart';
@@ -150,10 +151,11 @@ class _MultiSellState extends State<_MultiSell> {
     var sent = 0;
     try {
       while (sent < items.length) {
-        final part = items.sublist(sent, math.min(sent + 50, items.length)), cards = [for (final x in part) '${x['card']}'];
-        book.removeCards(cards);
+        final part = items.sublist(sent, math.min(sent + 50, items.length));
+        // 43.1: with their print numbers.
+        final cards = book.removeCards([for (final x in part) '${x['card']}']);
         try {
-          await _db.rpc('vw_market_list_many', params: {'items': part});
+          await _db.rpc('vw_market_list_many', params: {'items': [for (final (i, x) in part.indexed) {...x, 'card': cards[i]}]});
         } catch (_) {
           book.addCards(cards);
           rethrow;
@@ -377,7 +379,9 @@ Future<bool> listCard(BuildContext context, AppScope s, Item it) async {
   // 17.0: the market decides what cards are worth: start from what it sold for.
   final mv = (await marketValues([it.id]))[it.id];
   if (!context.mounted) return false;
-  final v = await askText(context, title: 'Sell ${it.name.toUpperCase()}', initial: '${mv ?? cardPrice(s.data, it)}', hint: mv == null ? 'Your price in WishCoins (never sold on the market yet)' : 'Your price · market value ${fmt(mv)}', number: true);
+  // 43.1: a low print number asks for more.
+  final number = book.nextOut(it.id), low = number == null ? 1.0 : printBonus(number, Prints.instance.total(it.id) ?? book.printTotal(it.id));
+  final v = await askText(context, title: 'Sell ${it.name.toUpperCase()}', initial: '${((mv ?? cardPrice(s.data, it)) * low).round()}', hint: mv == null ? 'Your price in WishCoins (never sold on the market yet)' : 'Your price · market value ${fmt(mv)}', number: true);
   final price = int.tryParse((v ?? '').replaceAll(RegExp(r'[^0-9]'), ''));
   if (price == null || !context.mounted) return false;
   if (price < 1 || price > kMarketMax) {
@@ -390,14 +394,14 @@ Future<bool> listCard(BuildContext context, AppScope s, Item it) async {
       message: '${it.name} for ${coins(price)}. It leaves your collection while it\'s listed${last ? ' (it\'s your only copy)' : ''}. Take it back any time before someone buys it. When it sells you get ${coins(afterFee(price))}: the market keeps $kMarketFee%.',
       ok: 'List it');
   if (!ok || !context.mounted) return false;
-  book.removeCard(it.id);
+  final card = book.removeCard(it.id);
   try {
-    await _db.rpc('vw_market_list', params: {'card': it.id, 'name': it.name, 'price': price});
+    await _db.rpc('vw_market_list', params: {'card': card, 'name': it.name, 'price': price});
     book.stats.earn(0, 'Put ${it.name} on the market', xp: 500);
     if (context.mounted) toast(context, '${it.name} is on the market for ${coins(price)}');
     return true;
   } catch (e) {
-    book.addCards([it.id]);
+    book.addCards([card]);
     if (context.mounted) toast(context, _err(e));
     return false;
   }
@@ -417,15 +421,17 @@ Future<bool> buyListing(BuildContext context, AppScope s, Map l) async {
   }
   final ok = await confirm(context, title: 'Buy from ${nameOf(l['seller'])}?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left. ${nameOf(l['seller'])} gets the WishCoins, less the market\'s $kMarketFee%.', ok: 'Buy');
   if (!ok || !context.mounted) return false;
+  var card = it.id;
   try {
-    await _db.rpc('vw_market_buy', params: {'listing': '${l['id']}'});
+    final r = asMap(await _db.rpc('vw_market_buy', params: {'listing': '${l['id']}'}));
+    card = withPrint(it.id, (r['print'] as num?)?.toInt());
   } catch (e) {
     if (context.mounted) toast(context, _err(e));
     return false;
   }
-  if (!book.buyOther(it.id, price, 'Bought ${it.name} from @${l['seller']}')) {
+  if (!book.buyOther(card, price, 'Bought ${it.name} from @${l['seller']}')) {
     // Coins changed in between: still give the card, it's paid on the server.
-    book.addCards([it.id]);
+    book.addCards([card]);
   }
   book.stats.bump('bought');
   if (context.mounted) toast(context, 'Added ${it.name} to your collection');
@@ -434,9 +440,9 @@ Future<bool> buyListing(BuildContext context, AppScope s, Map l) async {
 
 Future<bool> cancelListing(BuildContext context, AppScope s, Map l) async {
   try {
-    final r = await _db.rpc('vw_market_cancel', params: {'listing': '${l['id']}'});
-    if (r is String && r.isNotEmpty) {
-      CardBook(s.data).addCards([r]);
+    final r = asMap(await _db.rpc('vw_market_cancel2', params: {'listing': '${l['id']}'}));
+    if ('${r['card'] ?? ''}'.isNotEmpty) {
+      CardBook(s.data).addCards([withPrint('${r['card']}', (r['print'] as num?)?.toInt())]);
       if (context.mounted) toast(context, 'Taken off the market and back in your collection');
       return true;
     }
@@ -474,13 +480,11 @@ Future<bool> sendTrade(BuildContext context, AppScope s, String to, List<String>
     return false;
   }
   // Held until they answer: your cards and WishCoins leave now.
-  for (final id in give) {
-    book.removeCard(id);
-  }
+  final held = [for (final id in give) book.removeCard(id)];
   if (giveCoins > 0) book.stats.transfer(-giveCoins, 'Trade offer to @$to (held)');
   try {
     try {
-      await _db.rpc('vw_trade_offer2', params: {'to_name': to, 'give': give, 'want': want, 'give_coins': giveCoins, 'want_coins': wantCoins});
+      await _db.rpc('vw_trade_offer2', params: {'to_name': to, 'give': held, 'want': want, 'give_coins': giveCoins, 'want_coins': wantCoins});
     } on PostgrestException catch (e) {
       // Older server (before 17.0): card-only trades still work.
       if (e.code != 'PGRST202' || giveCoins + wantCoins > 0) rethrow;
@@ -489,7 +493,7 @@ Future<bool> sendTrade(BuildContext context, AppScope s, String to, List<String>
     if (context.mounted) toast(context, 'Trade offer sent to ${nameOf(to)}');
     return true;
   } catch (e) {
-    book.addCards(give);
+    book.addCards(held);
     if (giveCoins > 0) book.stats.transfer(giveCoins, 'Trade offer to @$to didn\'t go through');
     if (context.mounted) toast(context, _err(e));
     return false;
@@ -517,15 +521,13 @@ Future<bool> acceptTrade(BuildContext context, AppScope s, Map t) async {
       message: 'You give ${want.length} card${want.length == 1 ? '' : 's'}${wantCoins > 0 ? ' and ${coins(wantCoins)}' : ''}, and get ${asList(t['give']).length} card${asList(t['give']).length == 1 ? '' : 's'}${_coinsOf(t, 'give_coins') > 0 ? ' and ${coins(_coinsOf(t, 'give_coins'))}' : ''} from ${nameOf(t['from'])}.',
       ok: 'Accept');
   if (!ok || !context.mounted) return false;
-  for (final id in want) {
-    book.removeCard(id);
-  }
+  final given = [for (final id in want) book.removeCard(id)];
   if (wantCoins > 0) book.stats.transfer(-wantCoins, 'Trade with @${t['from']}');
   try {
-    final raw = await _db.rpc('vw_trade_accept', params: {'trade': '${t['id']}'});
+    final raw = await _db.rpc('vw_trade_accept2', params: {'trade': '${t['id']}', 'given': given});
     // Older servers return just the cards.
     final r = raw is List ? {'cards': raw} : asMap(raw);
-    final got = [for (final x in asList(r['cards'])) '$x'];
+    final got = taggedCards([for (final x in asList(r['cards'])) '$x'], r['prints']);
     book.addCards(got);
     final gc = (r['coins'] as num?)?.toInt() ?? 0;
     if (gc > 0) book.stats.transfer(gc, 'Trade with @${t['from']}');
@@ -534,7 +536,7 @@ Future<bool> acceptTrade(BuildContext context, AppScope s, Map t) async {
     if (context.mounted) toast(context, 'Trade done. The cards are in your collection.');
     return true;
   } catch (e) {
-    book.addCards(want);
+    book.addCards(given);
     if (wantCoins > 0) book.stats.transfer(wantCoins, 'Trade with @${t['from']} didn\'t go through');
     if (context.mounted) toast(context, _err(e));
     return false;
@@ -558,7 +560,7 @@ Future<bool> cancelTrade(BuildContext context, AppScope s, Map t) async {
     if (r is List) {
       book.addCards([for (final x in r) '$x']);
     } else if (r is Map) {
-      book.addCards([for (final x in asList(r['cards'])) '$x']);
+      book.addCards(taggedCards([for (final x in asList(r['cards'])) '$x'], r['prints']));
       final c = (r['coins'] as num?)?.toInt() ?? 0;
       if (c > 0) book.stats.transfer(c, 'Trade offer taken back');
     }
@@ -615,19 +617,17 @@ class _GiftScreenState extends State<_GiftScreen> {
       return;
     }
     setState(() => busy = true);
-    for (final id in cards) {
-      book.removeCard(id);
-    }
+    final sending = [for (final id in cards) book.removeCard(id)];
     book.giveTokens(t);
     if (n > 0) book.stats.transfer(-n, 'Gift to @${widget.username}');
     try {
-      await _db.rpc(t.isEmpty ? 'vw_gift' : 'vw_gift2', params: {'to_name': widget.username, 'coins': n, 'cards': cards, 'note': note.text.trim(), if (t.isNotEmpty) 'tokens': t});
+      await _db.rpc(t.isEmpty ? 'vw_gift' : 'vw_gift2', params: {'to_name': widget.username, 'coins': n, 'cards': sending, 'note': note.text.trim(), if (t.isNotEmpty) 'tokens': t});
       book.stats.bump('gifts');
       if (!mounted) return;
       PackSfx.instance.play('purchase-success', 0.8);
       setState(() => sent = true);
     } catch (e) {
-      book.addCards(cards);
+      book.addCards(sending);
       book.takeTokens(t);
       if (n > 0) book.stats.transfer(n, 'Gift to @${widget.username} didn\'t go through');
       if (mounted) toast(context, e is PostgrestException && e.code == 'PGRST202' ? 'Gifting tokens isn\'t ready on the server yet. Try again later.' : _err(e));

@@ -19,6 +19,7 @@ import '../data/json_util.dart';
 import '../data/minigames.dart';
 import '../data/slice_sort.dart';
 import '../data/store_prefs.dart';
+import '../data/prints.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
@@ -59,6 +60,8 @@ void ensureCardData(AppScope s) {
   final user = s.cloud.user?.id ?? '';
   if (user.isNotEmpty && '${book.raw['seedOf'] ?? ''}' != user) WidgetsBinding.instance.addPostFrameCallback((_) => CardBook(s.data).tieTo(user));
   final tcg = TcgBook.instance, have = book.cards;
+  // 43.1: numbers for new cards.
+  if (marketReady(s)) Prints.instance.look(s.data, () => s.cloud.user != null && s.cloud.status == 'synced');
   tcg.wantAnime = book.animeOn;
   if (book.tcgOn) tcg.ensureMix();
   // 43.0: names and pictures of what you own, asked once per change.

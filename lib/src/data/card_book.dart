@@ -16,6 +16,7 @@ import 'minigames.dart';
 import 'monthly_packs.dart' show stableHash;
 import 'pass_book.dart';
 import 'prices.dart';
+import 'prints.dart';
 import 'tcg_book.dart';
 
 const kCardKinds = [
@@ -74,7 +75,8 @@ void writeCardWorth(AppData d, Catalog c) {
   for (final e in cards.entries) {
     if (!TcgBook.instance.knows(e.key)) continue;
     known++;
-    n += cardPrice(d, cardItem(c, e.key)) * e.value;
+    final p = cardPrice(d, cardItem(c, e.key));
+    n += p * e.value + book.printExtra(e.key, p);
   }
   // Not while most of the names are still on their way.
   if (known < cards.length * 0.9) return;
@@ -387,6 +389,9 @@ class CardBook {
     return Map<String, dynamic>.from(asMap(d.root['cardBook']));
   }
 
+  /// Saves several parts at once.
+  void putAll(Map<String, dynamic> m) => _put(m);
+
   void _put(Map<String, dynamic> m) {
     d.root['cardBook'] = m;
     d.save();
@@ -606,7 +611,9 @@ class CardBook {
 
   // ------------------------------------------------------------ buying
 
-  void _add(Map<String, dynamic> m, String id) {
+  void _add(Map<String, dynamic> m, String tagged) {
+    final (id, number) = splitPrint(tagged);
+    if (number != null) _number(m, id, add: number);
     final cs = Map<String, dynamic>.from(asMap(m['cards']));
     cs[id] = ((cs[id] as num?) ?? 0) + 1;
     m['cards'] = cs;
@@ -721,9 +728,29 @@ class CardBook {
     return got;
   }
 
-  /// Takes copies out of the collection (selling, market, trades).
-  void removeCard(String id, [int n = 1]) {
+  /// A copy's print number (43.1) coming or going with it.
+  void _number(Map<String, dynamic> m, String id, {int? add, int? out}) {
+    final p = Map<String, dynamic>.from(asMap(m['prints'])), l = [...asList(p[id])];
+    if (out != null) l.remove(out);
+    if (add != null && !l.contains(add)) l.add(add);
+    l.isEmpty ? p.remove(id) : p[id] = l;
+    m['prints'] = p;
+  }
+
+  /// Takes copies out of the collection (selling, market, trades). Answers the
+  /// last one with its print number ("card#3"), to send it on with.
+  String removeCard(String tagged, [int n = 1]) {
     final m = raw;
+    final (id, number) = splitPrint(tagged);
+    var gone = tagged;
+    for (var k = 0; k < n; k++) {
+      // Copies without a number yet go first, then the highest number.
+      final l = [for (final x in asList(asMap(m['prints'])[id])) if (x is num) x.toInt()]..sort();
+      final out = number ?? (k == 0 ? nextOut(id) : l.length < count(id) - k || count(id) <= k ? null : l[count(id) - k - 1]);
+      if (out != null) _number(m, id, out: out);
+      gone = withPrint(id, out);
+    }
+    Prints.picked.remove(id);
     final cs = Map<String, dynamic>.from(asMap(m['cards']));
     final left = ((cs[id] as num?) ?? 0).toInt() - n;
     if (left > 0) {
@@ -737,20 +764,27 @@ class CardBook {
       m['dupeAt'] = ds;
     }
     _put(m);
+    return gone;
   }
 
-  /// 42.1: takes out many cards in one save.
-  void removeCards(Iterable<String> ids) {
-    final m = raw;
+  /// 42.1: takes out many cards in one save. Answers them with their print
+  /// numbers, in the same order.
+  List<String> removeCards(Iterable<String> ids) {
+    final m = raw, gone = <String>[];
     final cs = Map<String, dynamic>.from(asMap(m['cards'])), ds = Map<String, dynamic>.from(asMap(m['dupeAt']));
     for (final id in ids) {
-      final left = ((cs[id] as num?) ?? 0).toInt() - 1;
+      final have = ((cs[id] as num?) ?? 0).toInt(), left = have - 1;
+      final l = [for (final x in asList(asMap(m['prints'])[id])) if (x is num) x.toInt()]..sort();
+      final out = l.length < have || have < 1 ? null : l[have - 1];
+      if (out != null) _number(m, id, out: out);
+      gone.add(withPrint(id, out));
       left > 0 ? cs[id] = left : cs.remove(id);
       if (left < 2) ds.remove(id);
     }
     m['cards'] = cs;
     m['dupeAt'] = ds;
     _put(m);
+    return gone;
   }
 
   /// 43.0: cards an admin banned leave the collection for what they are worth in
