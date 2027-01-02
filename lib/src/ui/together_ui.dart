@@ -105,7 +105,8 @@ class _Seats extends StatelessWidget {
           itemCount: l.length,
           separatorBuilder: (_, __) => const SizedBox(width: 8),
           itemBuilder: (_, i) {
-            final p = l[i], (text, c) = line(p), me = p == mp.me, won = glow.contains(p);
+            final p = l[i], me = p == mp.me, won = glow.contains(p);
+            final (text, c) = line(p);
             return AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               width: 116,
