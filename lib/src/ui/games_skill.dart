@@ -1183,7 +1183,7 @@ class Cups extends Skill {
     if (hit != null) {
       cups.remove(hit);
       clean++;
-      final got = 10 + math.min(20, (clean - 1) * 5);
+      final got = 10 + math.min<int>(20, (clean - 1) * 5);
       score += got;
       pop(at(hit) - const Offset(0, 9), '+$got', VColors.gold);
       sfxPlay('coin', volume: 0.45);
@@ -1894,7 +1894,7 @@ class Pairs extends Skill {
       } else if (tiles[pick].$4 == tiles[i].$4) {
         run = time - _last < 4 ? run + 1 : 0;
         _last = time;
-        final got = 10 + math.min(20, run * 2), o = _at(tiles[i]);
+        final got = 10 + math.min<int>(20, run * 2), o = _at(tiles[i]);
         score += got;
         pop(o, '+$got', run > 2 ? VColors.gold : const Color(0xFF17191E));
         sfxPlay('coin', volume: 0.35);
