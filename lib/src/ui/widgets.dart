@@ -497,7 +497,8 @@ class WalletBar extends StatelessWidget {
     final keys = [...order.where(amounts.containsKey), ...amounts.keys.where((k) => !order.contains(k))];
     // The plate is dark on every theme, like its neighbours.
     Widget one(String k) {
-      final (cur, n) = amounts[k]!, c = cur == Currency.vp ? VColors.gold : Colors.white;
+      final (cur, n) = amounts[k]!;
+      final c = cur == Currency.vp ? VColors.gold : Colors.white;
       return Tooltip(
         message: switch (cur) { Currency.vp => 'VALORANT Points', Currency.radianite => 'Radianite Points', Currency.kingdom => 'Kingdom Credits' },
         child: Row(mainAxisSize: MainAxisSize.min, children: [
