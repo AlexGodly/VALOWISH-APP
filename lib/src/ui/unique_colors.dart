@@ -59,6 +59,9 @@ const _hub = <String, int>{
   'section:Skins': 0xFFD4AF37, // gold
   'section:Weapons': 0xFF5E9C3A, // forest
   'section:Ranks': 0xFFE0E0E0, // silver
+  'section:Words': 0xFF7FFFD4, // mint
+  'section:Puzzles': 0xFF9B6BFF, // violet
+  'section:Dailies': 0xFFA3A847, // olive
   'gamble:tables': 0xFFB5651D, // brown
   'gamble:risk': 0xFFB23A48, // crimson
 };
@@ -96,7 +99,8 @@ Color _tone(List<int> deck, int i) {
   final round = i ~/ kDistinct.length;
   if (round == 0) return base;
   final hsl = HSLColor.fromColor(base);
-  return hsl.withLightness((round.isOdd ? hsl.lightness - 0.18 : hsl.lightness + 0.14).clamp(0.25, 0.85)).toColor();
+  // 46.0: each round also leans a bit further round the wheel, so none repeat.
+  return hsl.withHue((hsl.hue + (round - 1) * 9) % 360).withLightness((round.isOdd ? hsl.lightness - 0.18 : hsl.lightness + 0.14).clamp(0.25, 0.85)).toColor();
 }
 
 /// The colour of a Minigames section, card, game, shop tab or gambling game.

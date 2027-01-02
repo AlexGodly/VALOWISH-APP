@@ -24,6 +24,7 @@ import 'minigames_weapons.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'pack_sfx.dart';
 import 'package:flutter/services.dart' show HapticFeedback, LogicalKeyboardKey;
+import 'games_catalog.dart' show kPuzzleGames;
 import 'minigames_guess.dart';
 import 'unique_colors.dart';
 import 'multiplayer_screen.dart' show MultiplayerScreen;
@@ -252,6 +253,8 @@ MiniQ? qFireRate(AppScope s, math.Random r) {
 }
 
 final kMiniGames = <MiniGameDef>[
+  // 46.0: words, puzzles and the VALORANT dailies.
+  ...kPuzzleGames,
   const MiniGameDef('ability', 'Ability Master', 'Name the ability from its icon', Icons.bolt, VColors.red, 'Agents', make: qAbilityMaster),
   const MiniGameDef('agentGuess', 'Agent Guess', 'A mosaic sharpens step by step: who is it?', Icons.blur_on, VColors.violet, 'Agents', make: qAgentGuess),
   const MiniGameDef('kitMaster', 'Kit Master', 'Whose ability? Beat the clock', Icons.timer_outlined, VColors.amber, 'Agents', mode: 'timed', make: qKitMaster),
@@ -266,7 +269,6 @@ final kMiniGames = <MiniGameDef>[
   const MiniGameDef('fireRate', 'Fire Rate', 'Which fires faster? Keep the streak', Icons.speed, VColors.amber, 'Weapons', mode: 'streak', make: qFireRate),
   MiniGameDef('buddy', 'Buddy Match', 'Find the gun buddy pairs', Icons.style_outlined, VColors.green, 'Weapons', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const BuddyMatch()))),
   // 22.0: new guessing games.
-  MiniGameDef('wordle', 'Agent Wordle', 'Guess the agent from role, gender, origin and year clues', Icons.grid_view, VColors.green, 'Agents', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AgentWordle()))),
   const MiniGameDef('emoji', 'Emoji Agent', 'Which agent do the emojis describe?', Icons.emoji_emotions_outlined, VColors.amber, 'Agents', make: qEmojiAgent),
   const MiniGameDef('silhouette', 'Silhouette', 'Name the agent from their shadow', Icons.person_outline, VColors.violet, 'Agents', make: qSilhouette),
   MiniGameDef('abilityTiles', 'Ability Tiles', 'Tiles lift off an ability: whose is it?', Icons.apps, VColors.red, 'Agents', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AbilityTiles()))),
@@ -336,7 +338,7 @@ class MinigamesScreen extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: ShapeDecoration(color: c.withValues(alpha: 0.18), shape: cutShape(cut: 8, side: BorderSide(color: c))),
-                child: Icon(switch (name) { 'Agents' => Icons.person, 'Maps' => Icons.map, 'Skins' => Icons.auto_awesome, 'Weapons' => Icons.gps_fixed, _ => Icons.military_tech }, color: c, size: 22),
+                child: Icon(switch (name) { 'Agents' => Icons.person, 'Maps' => Icons.map, 'Skins' => Icons.auto_awesome, 'Weapons' => Icons.gps_fixed, 'Words' => Icons.abc, 'Puzzles' => Icons.extension, 'VALORANT dailies' => Icons.today, _ => Icons.military_tech }, color: c, size: 22),
               ),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -526,6 +528,9 @@ class MinigamesScreen extends StatelessWidget {
         if (part != 'hub') ...[
         WeekHeader(week: weekKey()),
         WeeklyCards(stats: st),
+        section('Words', 'A new puzzle for each game every day, and as many as you like', uniqueColor('section:Words')),
+        section('Puzzles', 'Numbers, dominoes and tiles', uniqueColor('section:Puzzles')),
+        section('VALORANT dailies', 'Agents, maps and skins, new every day', uniqueColor('section:Dailies')),
         section('Agents', 'Abilities, kits and faces', uniqueColor('section:Agents')),
         section('Maps', 'Callouts and spots', uniqueColor('section:Maps')),
         section('Skins', 'Prices, editions and collections', uniqueColor('section:Skins')),
@@ -603,7 +608,7 @@ class _GameTile extends StatelessWidget {
       final l = _skins(s).where((x) => x.edition == 'Ultra' || x.edition == 'Exclusive').toList();
       if (l.isNotEmpty) skin = l[(def.id.hashCode.abs() + index * 11) % l.length];
     }
-    final mode = switch (def.mode) { 'streak' => 'Streak', 'lives' => 'Two lives', 'timed' => '60 seconds', _ => def.open != null ? 'Challenge' : '10 questions' };
+    final mode = switch (def.mode) { 'streak' => 'Streak', 'lives' => 'Two lives', 'timed' => '60 seconds', 'daily' => 'New every day', 'ranking' => 'Your list', _ => def.open != null ? 'Challenge' : '10 questions' };
     return Material(
       color: VColors.panel,
       shape: cutShape(cut: 12, side: BorderSide(color: def.tint.withValues(alpha: 0.6), width: 1.4)),
@@ -614,6 +619,8 @@ class _GameTile extends StatelessWidget {
           def.open != null ? def.open!(context) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuestionGame(def: def)));
         },
         child: Stack(fit: StackFit.expand, children: [
+          // 46.0: games without a picture of their own: their mark, large.
+          if (skin == null && art.isEmpty) Positioned(right: -18, top: 8, child: Icon(def.icon, size: 150, color: def.tint.withValues(alpha: 0.2))),
           if (skin != null)
             Positioned(right: -24, top: 34, left: 30, height: 96, child: HdArt(child: Art(skin, height: 96)))
           else if (art.isNotEmpty)

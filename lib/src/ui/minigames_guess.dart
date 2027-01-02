@@ -10,6 +10,8 @@ import '../data/game_content.dart' show RankTier;
 import '../data/multiplayer.dart' show Mp, mpLive, mpRng;
 import 'game_stage.dart';
 import 'minigames_screen.dart' show MiniOpt, MiniQ, agentOpt, miniDef, showRunResult;
+import 'games_valorant.dart' show FacePicker;
+import 'puzzle_page.dart' show PuzzleRun;
 import 'net_image.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'theme.dart';
@@ -47,13 +49,17 @@ const kAgentFacts = <String, (String, String, int)>{
   'Vyse': ('Female', 'Unknown', 2024),
   'Tejo': ('Male', 'Colombia', 2025),
   'Waylay': ('Female', 'Thailand', 2025),
+  'Veto': ('Male', 'Senegal', 2025),
+  'Miks': ('Male', 'Croatia', 2026),
+  'Hush': ('Female', 'China', 2026),
 };
 
-const _continent = {
+/// The part of the world of each origin.
+const kContinent = {
   'USA': 'Americas', 'Mexico': 'Americas', 'Brazil': 'Americas', 'Colombia': 'Americas',
-  'Germany': 'Europe', 'Russia': 'Europe', 'UK': 'Europe', 'Sweden': 'Europe', 'France': 'Europe', 'Norway': 'Europe', 'Turkey': 'Europe',
+  'Germany': 'Europe', 'Russia': 'Europe', 'UK': 'Europe', 'Sweden': 'Europe', 'France': 'Europe', 'Norway': 'Europe', 'Turkey': 'Europe', 'Croatia': 'Europe',
   'China': 'Asia', 'South Korea': 'Asia', 'Japan': 'Asia', 'Philippines': 'Asia', 'India': 'Asia', 'Thailand': 'Asia',
-  'Morocco': 'Africa', 'Ghana': 'Africa', 'Australia': 'Oceania',
+  'Morocco': 'Africa', 'Ghana': 'Africa', 'Senegal': 'Africa', 'Australia': 'Oceania',
 };
 
 /// Emoji clues for Emoji Agent.
@@ -85,6 +91,9 @@ const kAgentEmoji = <String, String>{
   'Vyse': '🌹 🌿 🗡️ ⚙️',
   'Tejo': '🚀 🎯 💥 🧓',
   'Waylay': '💫 ⚡ 🌈 🏃',
+  'Veto': '🚫 🧬 🔫 🛡️',
+  'Miks': '🎧 🔊 🎶 💃',
+  'Hush': '🤫 🧠 🪨 🌀',
 };
 
 List<AgentInfo> _agents() => DiscoverData.instance.agents.where((a) => a.icon.isNotEmpty).toList();
@@ -177,7 +186,10 @@ MiniQ? qBuddyName(AppScope s, math.Random r) {
 // ---------------------------------------------------------------- Agent Wordle
 
 class AgentWordle extends StatefulWidget {
-  const AgentWordle({super.key});
+  const AgentWordle({super.key, this.run});
+
+  /// 46.0: the agent of the day, on the page of the daily puzzles.
+  final PuzzleRun? run;
   @override
   State<AgentWordle> createState() => _AgentWordleState();
 }
@@ -194,8 +206,10 @@ class _AgentWordleState extends State<AgentWordle> {
     final ags = _agents();
     if (ags.isEmpty) return;
     setState(() {
-      secret = ags[r.nextInt(ags.length)];
+      final run = widget.run;
+      secret = ags[run?.pick(ags.length) ?? r.nextInt(ags.length)];
       guesses.clear();
+      if (run != null) guesses.addAll([for (final n in (run.saved?['g'] as List? ?? const [])) ...ags.where((a) => a.name == n)]);
       q = '';
       over = false;
     });
@@ -221,6 +235,23 @@ class _AgentWordleState extends State<AgentWordle> {
       q = '';
     });
     final won = a.id == secret!.id;
+    if (widget.run case final run?) {
+      run.keep({'g': [for (final g in guesses) g.name]});
+      if (won || guesses.length >= tries) {
+        over = true;
+        final sec = secret!, f = kAgentFacts[sec.name];
+        run.finish(
+          score: won ? 115 - guesses.length * 15 : _clues * 5,
+          won: won,
+          answer: 'It was ${sec.name}',
+          share: [
+            for (final g in guesses)
+              [g.role == sec.role, kAgentFacts[g.name]?.$1 == f?.$1, kAgentFacts[g.name]?.$2 == f?.$2, kAgentFacts[g.name]?.$3 == f?.$3].map((ok) => ok ? '🟩' : '🟥').join(),
+          ].join('\n'),
+        );
+      }
+      return;
+    }
     // 42.1: in a match, what you found out counts too: a point for each clue your
     // best guess got right.
     mpLive('wordle', won ? (tries + 1 - guesses.length) * 10 : _clues);
@@ -272,7 +303,7 @@ class _AgentWordleState extends State<AgentWordle> {
               ? VColors.muted
               : gf.$2 == f.$2
                   ? VColors.green
-                  : _continent[gf.$2] != null && _continent[gf.$2] == _continent[f.$2]
+                  : kContinent[gf.$2] != null && kContinent[gf.$2] == kContinent[f.$2]
                       ? VColors.amber
                       : VColors.red;
           final year = gf?.$3;
@@ -301,6 +332,16 @@ class _AgentWordleState extends State<AgentWordle> {
     final left = ags.where((a) => ql.isEmpty || a.name.toLowerCase().contains(ql)).toList()..sort((a, b) => a.name.compareTo(b.name));
     final won = sec != null && guesses.isNotEmpty && guesses.last.id == sec.id;
     final tint = miniDef('wordle').tint;
+    if (widget.run != null) {
+      if (sec == null) return const Center(child: CircularProgressIndicator(strokeWidth: 3));
+      return LayoutBuilder(builder: (context, box) {
+        final board = Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 10), child: _board(sec));
+        final pick = FacePicker(agents: ags, used: {for (final g in guesses) g.id}, onPick: over ? null : _guess);
+        return box.maxWidth >= 860
+            ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: Row(children: [Expanded(flex: 6, child: board), Expanded(flex: 5, child: Padding(padding: const EdgeInsets.all(16), child: pick))])))
+            : Column(children: [Expanded(flex: 6, child: board), Expanded(flex: 5, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: pick))]);
+      });
+    }
     return GameStage(
       id: 'wordle',
       title: 'Agent Wordle',
