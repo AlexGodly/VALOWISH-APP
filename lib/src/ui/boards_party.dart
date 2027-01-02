@@ -1084,7 +1084,10 @@ class _WordBoardViewState extends State<WordBoardView> {
                   }
                 }
               : null, icon: Icons.check),
-          if (g.bag.length >= 7) tableButton('Swap', mine ? () => setState(() => (swap, put) = (true, <(int, String)>[])) : null, main: false),
+          if (g.bag.length >= 7) tableButton('Swap', mine ? () => setState(() {
+                          swap = true;
+                          put = [];
+                        }) : null, main: false),
           tableButton('Pass', mine ? () => t.play('pass') : null, main: false),
         ],
       ]),

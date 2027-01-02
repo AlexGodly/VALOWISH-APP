@@ -784,7 +784,12 @@ class _CornerViewState extends State<CornerView> {
   }
 
   void _go(BoardTable t) {
-    if (t.play('$piece:$form:$at')) setState(() => (piece, form, at) = (-1, 0, -1));
+    if (t.play('$piece:$form:$at')) {
+      setState(() {
+        piece = at = -1;
+        form = 0;
+      });
+    }
   }
 }
 
@@ -920,7 +925,7 @@ class BingoView extends StatelessWidget {
   const BingoView(this.t, {super.key});
   final BoardTable t;
   static const _cols = [Color(0xFF3FA9F5), Color(0xFFFF4655), Color(0xFFECE8E1), Color(0xFF3FD18B), Color(0xFFF2B33D)];
-  Widget _ball(int n, double q, {bool big = false}) {
+  Widget _ball(int n, double q) {
     final c = _cols[(n - 1) ~/ 15];
     return Container(
       width: q,

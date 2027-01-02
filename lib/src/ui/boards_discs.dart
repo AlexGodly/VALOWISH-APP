@@ -379,7 +379,7 @@ class _CarromViewState extends State<CarromView> {
               ..strokeWidth = math.max(1, r * 0.12)
               ..color = d.kind == 2 ? const Color(0x66FFFFFF) : const Color(0x55000000));
           },
-          grab: (_, _) => ok ? ((at * 1000).round(), x, y, 2.9) : null,
+          grab: (_, __) => ok ? ((at * 1000).round(), x, y, 2.9) : null,
           shoot: (i, vx, vy) => t.play(ShotGame.shot(i, vx, vy)),
         ),
       ),
@@ -440,7 +440,7 @@ class _SlideViewState extends State<SlideView> {
             _round(c, o, r, const Color(0xFFB9C0C8), shine: 0.7);
             _round(c, o, r * 0.68, seatColor(d.owner));
           },
-          grab: (_, _) => ((at * 1000).round(), 10, y, SlideDiscs.rad),
+          grab: (_, __) => ((at * 1000).round(), 10, y, SlideDiscs.rad),
           shoot: (i, vx, vy) => vx > 0 ? t.play(ShotGame.shot(i, vx, vy)) : null,
         ),
       ),

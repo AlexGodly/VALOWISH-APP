@@ -57,7 +57,10 @@ class BoardTable extends ChangeNotifier {
   /// What was said: (seat, text), the newest last.
   final List<(int, String, int)> said = [];
   final _r = math.Random();
-  static int get _now => DateTime.now().millisecondsSinceEpoch;
+  static int get _now => clock();
+
+  /// The time in milliseconds; tests have their own.
+  static int Function() clock = () => DateTime.now().millisecondsSinceEpoch;
   bool get leading => leads?.call() ?? true;
   bool get solo => send == null;
   bool get over => g?.over ?? false;

@@ -51,6 +51,8 @@ final _views = <String, Widget Function(BoardTable t)>{
   'pool': PoolView.new, 'carrom': CarromView.new, 'slide': SlideView.new, 'soccer': SoccerView.new,
 };
 
+Widget boardView(String id, BoardTable t) => _views[id]!(t);
+
 const _icons = <String, IconData>{
   'chess': Icons.castle_outlined, 'checkers': Icons.adjust, 'reversi': Icons.contrast, 'four': Icons.view_comfy_alt_outlined, 'boxes': Icons.border_all, 'mancala': Icons.scatter_plot_outlined, 'go': Icons.grid_4x4, 'sea': Icons.sailing_outlined, //
   'backgammon': Icons.change_history, 'ludo': Icons.casino_outlined, 'dominoes': Icons.view_week_outlined, 'conquest': Icons.hexagon_outlined, 'corner': Icons.auto_awesome_mosaic_outlined, 'mines': Icons.flag_outlined, 'dice': Icons.casino, 'bingo': Icons.confirmation_number_outlined, 'tycoon': Icons.apartment, //
