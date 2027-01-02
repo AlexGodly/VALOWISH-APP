@@ -183,8 +183,9 @@ class _ProfileChipState extends State<ProfileChip> {
                       ),
                     ),
                   ),
-                  SizedBox(width: narrow ? 7 : 14),
-                  Container(
+                  // The name needs the room on the smallest phones.
+                  if (!widget.fill || MediaQuery.sizeOf(context).width >= 390) SizedBox(width: narrow ? 7 : 14),
+                  if (!widget.fill || MediaQuery.sizeOf(context).width >= 390) Container(
                     width: h * 0.54,
                     height: h * 0.54,
                     decoration: ShapeDecoration(
