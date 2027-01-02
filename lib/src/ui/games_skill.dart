@@ -68,7 +68,7 @@ final kSkills = <SkillInfo>[
   SkillInfo('darts', 'Darts', 'Fifteen darts, stop the lines', Icons.my_location, const ['Tap to stop the line that goes across, then the one that goes up and down.', 'The dart lands where they cross. The thin rings count twice and three times.', 'They get faster every round.'], (r, _) => Darts(r), worth: 0.09),
   SkillInfo('skee', 'Skee Ball', 'Roll it into the high rings', Icons.sports_volleyball_outlined, const ['Move to aim, hold to build up power, let go to roll.', 'The small rings are worth more, and the corners 100.', 'Nine balls.'], (r, _) => Skee(r), worth: 0.16),
   SkillInfo('hoops', 'Hoops', '45 seconds of free throws', Icons.sports_basketball, const ['Swipe up towards the hoop to throw.', 'Three in a row and the ball is on fire: every basket counts 3.', 'After a while the hoop starts to move.'], (r, _) => Hoops(r), worth: 0.9),
-  SkillInfo('cups', 'Cup Pong', 'Land the ball in the cups', Icons.sports_bar_outlined, const ['Swipe towards the cups. How fast you swipe is how far it goes.', 'A cup is gone once you hit it. Clear them all for a new set.', 'Fifteen balls.'], (r, _) => Cups(r), worth: 0.35),
+  SkillInfo('cups', 'Cup Pong', 'Land the ball in the cups', Icons.sports_bar_outlined, const ['Drag back from the ball and let go. How far you drag is how far it flies.', 'A cup is gone once you hit it. Clear them all for a new set.', 'Fifteen balls.'], (r, _) => Cups(r), worth: 0.35),
   SkillInfo('bounce', 'Bounce', 'Keep the ball inside the ring', Icons.blur_circular, const ['Drag around the ring to move your paddle.', 'Every bounce is a point, and the ball gets faster.', 'Pick up the stars for 5 more.'], (r, _) => Bounce(r), worth: 0.9),
   SkillInfo('bubbles', 'Bubble Bay', 'Three of a colour pop', Icons.bubble_chart, const ['Aim and let go to shoot your bubble. It bounces off the sides.', 'Three or more of a colour pop, and what hangs on them falls.', 'New rows come down. Two minutes, or until they reach you.'], (r, _) => Bubbles(r), worth: 0.045),
   SkillInfo('plox', 'Plox', 'Drop pairs, connect four of a colour', Icons.view_agenda, const ['Pairs fall from the top. Move and turn them before they land.', 'Four or more of a colour that touch are cleared.', 'When that makes others fall and clear, it counts for much more.'], (r, _) => Plox(r), worth: 0.03),
@@ -426,12 +426,14 @@ class Bowling extends Skill {
     sfxPlay('hit_1', volume: 0.3);
   }
 
+  double _steps = 0;
   final _world = DiscWorld(w: _w, h: 260, slow: 0.0042, open: true);
   @override
   void tick(double dt) {
     final b = bowl;
     if (b == null) return;
-    for (var i = 0; i < 2; i++) {
+    _steps += dt * 120;
+    for (; _steps >= 1; _steps--) {
       if (b.on) b.vx += pull * (b.vy > 0 ? 1 : 0);
       _world.run([b, for (final p in pins) if (p.on) p], most: 1, every: 99, keep: true, onHit: (p, q) {
         for (final d in [p, q]) {
@@ -1061,7 +1063,9 @@ class Hoops extends Skill {
     if (shot != null || speed.dy > -40) return;
     // Swipes are all sizes: what counts most is the direction.
     final f = (-speed.dy / 260).clamp(0.55, 1.5), vy = -(150 + 58 * f);
-    shot = (_ball, Offset((speed.dx / -speed.dy) * 92 * (0.8 + 0.2 * f), vy), time, false);
+    // Straight at the hoop goes in: this long until it comes down to it.
+    final up = h - 15 - _hy, t = -vy / 155 + math.sqrt(math.max(0, vy * vy / 155 - 2 * up) / 155);
+    shot = (_ball, Offset((speed.dx / -speed.dy) * up / t, vy), time, false);
     sfxPlay('card_whoosh', volume: 0.35);
   }
 
@@ -1192,14 +1196,24 @@ class Cups extends Skill {
   double size(double y) => 1 / (1 + y / 100 * 0.95);
   void _say() {
     left = '${15 - n} left';
-    hint = 'Swipe towards the cups: faster goes further';
+    hint = 'Drag back from the ball and let go to throw';
   }
 
+  Offset? _from;
+  Offset aim = Offset.zero;
+  double get _hard => ((aim.distance - 3) / 30).clamp(0.0, 1.0);
+  @override
+  void down(Offset p) => _from = shot == null ? p : null;
+  @override
+  void move(Offset p) => aim = _from == null ? Offset.zero : _from! - p;
   @override
   void up(Offset p, Offset speed) {
-    if (shot != null || over || speed.dy > -25) return;
-    final v = speed.distance.clamp(40.0, 420.0), dist = 30 + (v - 40) / 380 * 90;
-    shot = (Offset(50 + speed.dx / -speed.dy * dist * 0.62, dist), time, Offset(r.nextDouble() - 0.5, r.nextDouble() - 0.5));
+    final a = aim, hard = _hard;
+    _from = null;
+    aim = Offset.zero;
+    if (shot != null || over || a.dy > -3 || a.distance < 4) return;
+    final dist = 30 + hard * 90, by = at(const Offset(50, -2)).dy, y = at(Offset(50, dist)).dy;
+    shot = (Offset(50 + a.dx / -a.dy * (by - y) / (size(dist) * 1.02), dist), time, Offset(r.nextDouble() - 0.5, r.nextDouble() - 0.5));
     sfxPlay('card_whoosh', volume: 0.3);
   }
 
@@ -1271,6 +1285,7 @@ class Cups extends Skill {
       ball(c, at(p) - Offset(0, math.sin(q * math.pi) * 34 + 6 * q), 4.4 * size(p.dy), const Color(0xFFFFF1D0), shadow: false);
       c.drawOval(Rect.fromCenter(center: at(p), width: 5, height: 2), Paint()..color = const Color(0x55000000));
     } else if (!over) {
+      if (aim.dy < -3) _pullLine(c, at(const Offset(50, -2)), aim, _hard);
       ball(c, at(const Offset(50, -2)), 4.4, const Color(0xFFFFF1D0));
     }
   }
