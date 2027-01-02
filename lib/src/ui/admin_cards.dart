@@ -15,7 +15,8 @@ import '../data/json_util.dart';
 import '../data/monthly_packs.dart';
 import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt, uid;
-import 'admin_screen.dart' show AppSettings, pickPrizeItems;
+import 'admin_picker.dart' show pickPrizeItems;
+import 'admin_screen.dart' show AppSettings;
 import 'card_deck.dart' show DeckTitle;
 import 'card_shape.dart';
 import 'card_shop.dart' show CoinAmount, CollectCard;
@@ -424,7 +425,7 @@ class _CardRulesAdminState extends State<CardRulesAdmin> {
   }
 
   Future<void> _add(AppScope s) async {
-    final r = await pickPrizeItems(context, view == 'ban' ? 'CARDS TO BAN' : 'PICK A CARD', _everyKind(), const []);
+    final r = await pickPrizeItems(context, view == 'ban' ? 'CARDS TO BAN' : 'PICK A CARD', _everyKind(), const [], one: view == 'crop');
     if (r == null || r.isEmpty || !mounted) return;
     if (view == 'crop') return _crop(cardItem(s.catalog, r.last));
     final names = [for (final x in r.take(4)) cardItem(s.catalog, x).name].join(', ');
@@ -709,7 +710,7 @@ class _CardMakerState extends State<_CardMaker> {
 
   /// The picture of a card that exists, for a new one.
   Future<void> _borrow() async {
-    final s = AppScope.of(context), r = await pickPrizeItems(context, 'PICTURE OF A CARD', _everyKind(), const []);
+    final s = AppScope.of(context), r = await pickPrizeItems(context, 'PICTURE OF A CARD', _everyKind(), const [], one: true);
     if (r == null || r.isEmpty || !mounted) return;
     final it = cardItem(s.catalog, r.last), url = it.icon.isNotEmpty ? it.icon : it.small;
     if (!url.startsWith('https://')) return toast(context, 'That card has no picture to use.');

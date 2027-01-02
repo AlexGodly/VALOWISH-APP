@@ -12,11 +12,13 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import '../data/card_book.dart';
 import '../data/minigames.dart';
 import '../data/perf.dart';
+import '../data/share_profile.dart' show kProfileStats;
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart' show CoinAmount, ShopClock;
 import 'pack_rip.dart' show sfxPlay;
 import 'pack_sfx.dart';
 import 'leaderboards.dart' show LevelPlaceChip;
+import 'profile_stats.dart' show kStatLook;
 import 'theme.dart';
 import 'wishcoin.dart';
 
@@ -125,7 +127,7 @@ class MiniHero extends StatelessWidget {
     final toNext = MiniStats.xpFor(lvl + 1) - st.xp;
     final span = MiniStats.xpFor(lvl + 1) - MiniStats.xpFor(lvl);
     final wide = MediaQuery.sizeOf(context).width >= 760;
-    final ring = _LevelRing(level: lvl, progress: st.levelProgress, color: c, size: wide ? 150 : 118);
+    final ring = LevelRing(level: lvl, progress: st.levelProgress, color: c, size: wide ? 150 : 118);
 
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Minigames', style: VText.m(10, color: c)),
@@ -177,18 +179,16 @@ class MiniHero extends StatelessWidget {
       ]),
     ]);
 
+    // The same numbers as on your profile (see [kProfileStats]).
+    final now = <String, int>{
+      'plays': plays,
+      'cards': book.unique,
+      'dupes': book.duplicates,
+      for (final k in const ['valorant', 'sold', 'market', 'bought', 'trades', 'gamble', 'gifts', 'giftsIn']) k: st.count(k),
+    };
     final stats = <(IconData, int, String, Color)>[
-      (Icons.sports_esports_outlined, plays, 'Plays', VColors.violet),
-      (Icons.collections_bookmark_outlined, book.unique, 'Cards', VColors.green),
-      (Icons.copy_all, book.duplicates, 'Duplicates', VColors.amber),
-      (Icons.sports_esports, st.count('valorant'), 'VALORANT games', VColors.red),
-      (Icons.sell_outlined, st.count('sold'), 'Quick sold', VColors.amber),
-      (Icons.storefront_outlined, st.count('market'), 'Sold to players', const VColor(0xFF4FB8E8)),
-      (Icons.shopping_bag_outlined, st.count('bought'), 'Bought from players', VColors.violet),
-      (Icons.swap_horiz, st.count('trades'), 'Trades', VColors.green),
-      (Icons.casino_outlined, st.count('gamble'), 'Gambling plays', const VColor(0xFFFF6FB5)),
-      (Icons.card_giftcard, st.count('gifts'), 'Gifts sent', VColors.gold),
-      (Icons.redeem, st.count('giftsIn'), 'Gifts received', VColors.gold),
+      for (final x in kProfileStats)
+        if (now[x.$1] case final n?) (kStatLook[x.$1]!.$1, n, x.$2, kStatLook[x.$1]!.$2),
     ];
 
     return Container(
@@ -264,8 +264,8 @@ class _StatTile extends StatelessWidget {
       );
 }
 
-class _LevelRing extends StatelessWidget {
-  const _LevelRing({required this.level, required this.progress, required this.color, required this.size});
+class LevelRing extends StatelessWidget {
+  const LevelRing({super.key, required this.level, required this.progress, required this.color, required this.size});
   final int level;
   final double progress, size;
   final Color color;

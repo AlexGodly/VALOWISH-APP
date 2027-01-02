@@ -20,6 +20,7 @@ import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart' show CollectCard;
 import 'badge_sheet.dart' show BadgeChoice;
+import 'admin_picker.dart';
 import 'theme.dart';
 import 'vw_badges.dart';
 import 'widgets.dart';
@@ -830,11 +831,7 @@ class _CodeEditorState extends State<_CodeEditor> {
   int _n(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
   Future<void> _pickItems(String title, List<String> kinds, void Function(List<String>) set, List<String> start) async {
-    final s = AppScope.of(context);
-    for (final k in kinds) {
-      if (!k.startsWith('tcg:')) s.catalog.ensure(k);
-    }
-    final r = await Navigator.of(context).push<List<String>>(MaterialPageRoute(builder: (_) => _ItemPicker(title: title, kinds: kinds, start: start)));
+    final r = await pickPrizeItems(context, title, kinds, start);
     if (r != null) setState(() => set(r));
   }
 
@@ -1040,100 +1037,6 @@ class _CodeEditorState extends State<_CodeEditor> {
         ),
       );
 }
-
-/// 35.0: the same picker for drops.
-Future<List<String>?> pickPrizeItems(BuildContext context, String title, List<String> kinds, List<String> start) {
-  final s = AppScope.of(context);
-  for (final k in kinds) {
-    if (!k.startsWith('tcg:')) s.catalog.ensure(k);
-  }
-  return Navigator.of(context).push<List<String>>(MaterialPageRoute(builder: (_) => _ItemPicker(title: title, kinds: kinds, start: start)));
-}
-
-/// Pick any VALORANT or card-game cards for a gift code. 21.0: card games are
-/// downloaded only when their chip is picked.
-class _ItemPicker extends StatefulWidget {
-  const _ItemPicker({required this.title, required this.kinds, required this.start});
-  final String title;
-  final List<String> kinds, start;
-  @override
-  State<_ItemPicker> createState() => _ItemPickerState();
-}
-
-class _ItemPickerState extends State<_ItemPicker> {
-  late final picked = [...widget.start];
-  String q = '';
-  late String kind = widget.kinds.first;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    return ListenableBuilder(
-      listenable: Listenable.merge([s.catalog, TcgBook.instance]),
-      builder: (context, _) {
-        final ql = q.toLowerCase();
-        final List<Item> l;
-        var loading = false;
-        if (kind.startsWith('tcg:')) {
-          final g = TcgBook.instance.games[tcgGameOf(kind)];
-          if (g == null) {
-            loading = !TcgBook.instance.failed.contains(tcgGameOf(kind));
-            TcgBook.instance.ensure(tcgGameOf(kind));
-            l = const [];
-          } else {
-            final out = <Item>[];
-            for (var i = 0; i < g.length && out.length < 300; i++) {
-              if (ql.isEmpty || g.nameAt(i).toLowerCase().contains(ql)) out.add(g.make(i));
-            }
-            l = out;
-          }
-        } else {
-          l = s.catalog.kind(kind).where((x) => collectible(x) && (ql.isEmpty || x.name.toLowerCase().contains(ql))).take(300).toList();
-        }
-        return Scaffold(
-          appBar: AppBar(title: Text('${widget.title} (${picked.length})'), actions: [TextButton(onPressed: () => Navigator.pop(context, picked), child: const Text('DONE'))]),
-          body: Column(children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search'), onChanged: (v) => setState(() => q = v))),
-            if (widget.kinds.length > 1)
-              SizedBox(
-                height: 40,
-                child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-                  for (final k in widget.kinds) Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(label: Text(_kindLabel(k)), selected: kind == k, onSelected: (_) => setState(() => kind = k))),
-                ]),
-              ),
-            if (loading) const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
-            if (!loading && l.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Muted('No cards here. Try another search.')),
-            Expanded(
-              child: GridView.builder(
-                padding: const EdgeInsets.all(16),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 150, childAspectRatio: 0.7, mainAxisSpacing: 8, crossAxisSpacing: 8),
-                itemCount: l.length,
-                itemBuilder: (c, i) {
-                  final it = l[i];
-                  final on = picked.contains(it.id);
-                  return Stack(children: [
-                    Positioned.fill(child: CollectCard(item: it, menu: false, onTap: () => setState(() => on ? picked.remove(it.id) : picked.add(it.id)))),
-                    if (on) const Positioned(top: 6, right: 6, child: IgnorePointer(child: CircleAvatar(radius: 12, backgroundColor: VColors.green, child: Icon(Icons.check, size: 16, color: VColors.black)))),
-                  ]);
-                },
-              ),
-            ),
-          ]),
-        );
-      },
-    );
-  }
-}
-
-String _kindLabel(String k) => switch (k) {
-      'skins' => 'Skins',
-      'buddies' => 'Buddies',
-      'playercards' => 'Player cards',
-      'sprays' => 'Sprays',
-      'playertitles' => 'Titles',
-      'flex' => 'Flex',
-      _ => tcgGame(tcgGameOf(k))?.name ?? k,
-    };
 
 /// Settings › Admin (only shown to admins).
 class AdminSettings extends StatelessWidget {

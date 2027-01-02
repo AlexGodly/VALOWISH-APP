@@ -16,6 +16,7 @@ import '../platform/updater.dart';
 import '../riot/riot_accounts.dart';
 import '../engine/engine.dart' show fmt;
 import 'theme.dart';
+import 'top_plates.dart';
 import 'ui_sfx.dart';
 import 'net_image.dart';
 
@@ -474,10 +475,12 @@ class CurrencyAmount extends StatelessWidget {
 /// The wallet in the top bar: VP, Radianite and Kingdom Credits. VP is your
 /// tracked balance; Radianite and Kingdom Credits come from the Riot account of
 /// the active profile once its store has been loaded.
+///
+/// 45.0: one more plate of the top bar: against the Riot account's on computers,
+/// hanging under both plates on phones ([wide]).
 class WalletBar extends StatelessWidget {
-  const WalletBar({super.key, this.size = 15, this.wide = false});
-  final double size;
-  /// Phones: a full-width row of its own under the header.
+  const WalletBar({super.key, this.size = 15, this.wide = false, this.height = 56});
+  final double size, height;
   final bool wide;
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => _build(context));
@@ -485,27 +488,53 @@ class WalletBar extends StatelessWidget {
   Widget _build(BuildContext context) {
     final s = AppScope.of(context);
     final w = s.riot.walletFor(s.data.profileId);
-    final byKey = {
-      'vp': CurrencyAmount(Currency.vp, s.data.vp, size: size, color: VColors.gold),
-      if (w != null) 'rp': CurrencyAmount(Currency.radianite, w.radianite, size: size),
-      if (w != null) 'kc': CurrencyAmount(Currency.kingdom, w.kingdom, size: size),
+    final amounts = <String, (Currency, num)>{
+      'vp': (Currency.vp, s.data.vp),
+      if (w != null) 'rp': (Currency.radianite, w.radianite),
+      if (w != null) 'kc': (Currency.kingdom, w.kingdom),
     };
     final order = StorePrefs.instance.get<String>('wallet.order').split(',');
-    final items = [
-      for (final k in order) if (byKey[k] != null) byKey[k]!,
-      for (final e in byKey.entries) if (!order.contains(e.key)) e.value,
-    ];
-    return InkWell(
+    final keys = [...order.where(amounts.containsKey), ...amounts.keys.where((k) => !order.contains(k))];
+    // The plate is dark on every theme, like its neighbours.
+    Widget one(String k) {
+      final (cur, n) = amounts[k]!, c = cur == Currency.vp ? VColors.gold : Colors.white;
+      return Tooltip(
+        message: switch (cur) { Currency.vp => 'VALORANT Points', Currency.radianite => 'Radianite Points', Currency.kingdom => 'Kingdom Credits' },
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          CurrencyIcon(cur, size: size * 0.95, color: c),
+          SizedBox(width: size * 0.32),
+          Text(fmt(n), style: VText.d(size, color: c, weight: FontWeight.w900).copyWith(shadows: kPlateShadow)),
+        ]),
+      );
+    }
+
+    final row = Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final (i, k) in keys.indexed) ...[
+        if (i > 0) Padding(padding: EdgeInsets.symmetric(horizontal: size * (wide ? 0.5 : 0.62)), child: CustomPaint(size: Size(height * 0.13, height * 0.52), painter: const _Slash())),
+        one(k),
+      ],
+    ]);
+    if (wide) {
+      return Material(
+        color: const Color(0xFF12161D),
+        shape: const BeveledRectangleBorder(side: BorderSide(color: Color(0xB3FF4655), width: 1.2), borderRadius: BorderRadius.only(bottomLeft: Radius.circular(8), bottomRight: Radius.circular(8))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _details(context),
+          child: SizedBox(height: height, width: double.infinity, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: FittedBox(fit: BoxFit.scaleDown, child: row))),
+        ),
+      );
+    }
+    return TopPlate(
+      left: false,
+      height: height,
+      accent: VColors.red,
+      tint: const Color(0xFF2A3038),
       onTap: () => _details(context),
-      child: Container(
-        width: wide ? double.infinity : null,
-        padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 10, vertical: wide ? 8 : 6),
-        decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: VColor(0xFF4A3A28))), color: const VColor(0x1AE6C599)),
-        child: wide
-            ? Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: items)
-            : Row(mainAxisSize: MainAxisSize.min, children: [
-                for (var i = 0; i < items.length; i++) ...[if (i > 0) SizedBox(width: size * 0.8), items[i]],
-              ]),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(plateSlant(height) + size * 0.7, 0, size * 0.95, 0),
+        // The plate keeps its height; the amounts shrink when there is no room.
+        child: Center(widthFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: row)),
       ),
     );
   }
@@ -547,6 +576,17 @@ class WalletBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The slanted line between two amounts.
+class _Slash extends CustomPainter {
+  const _Slash();
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawLine(Offset(size.width, 0), Offset(0, size.height), Paint()
+    ..color = const Color(0x40FFFFFF)
+    ..strokeWidth = 1.4);
+  @override
+  bool shouldRepaint(_Slash old) => false;
 }
 
 /// A VP amount with the VP mark.

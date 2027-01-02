@@ -202,7 +202,7 @@ class Mp extends ChangeNotifier {
 
   /// What the party plays: 'mini:<id>' or 'gamble:<id>', its name, the fee and the size.
   String game = '', gameName = '';
-  int fee = 1000, maxPlayers = 4;
+  int fee = 1000, maxPlayers = 5;
 
   final Map<String, MpPlayer> players = {};
 
@@ -310,7 +310,7 @@ class Mp extends ChangeNotifier {
       game = gameKey ?? '';
       gameName = title ?? '';
       fee = entry ?? 1000;
-      maxPlayers = size ?? 4;
+      maxPlayers = size ?? 5;
     } else {
       game = '';
       gameName = '';

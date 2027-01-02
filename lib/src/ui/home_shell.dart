@@ -592,25 +592,45 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       bottom: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
-        child: Row(children: [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           // Whether this account is an admin, for Settings.
           Live(builder: (context, s) {
             AdminState.instance.check(s);
             return const SizedBox.shrink();
           }),
           // 36.0: you, then the Riot account that is open.
-          ValowishChip(name: wide),
+          if (!phoneWallet) ValowishChip(name: wide),
           // The switcher takes the room that's left and shrinks long names. Its
-          // slanted side slides under the one of your plate.
+          // slanted side slides under the one of your plate, and the currencies
+          // stand against it (phones: hang under both).
           Expanded(
-            child: LayoutBuilder(builder: (context, _) {
-              final h = MediaQuery.sizeOf(context).width < 420 ? 44.0 : 56.0;
-              return Transform.translate(offset: Offset(kPlateGap - plateSlant(h), 0), child: const Align(alignment: Alignment.centerLeft, child: ProfileChip()));
+            child: LayoutBuilder(builder: (context, box) {
+              final h = MediaQuery.sizeOf(context).width < 420 ? 44.0 : 56.0, lean = kPlateGap - plateSlant(h);
+              if (!phoneWallet) {
+                final tight = box.maxWidth < 560;
+                return Transform.translate(
+                  offset: Offset(lean, 0),
+                  child: Row(children: [
+                    const Flexible(child: ProfileChip(joined: true)),
+                    Transform.translate(offset: Offset(lean, 0), child: Live(builder: (context, s) => WalletBar(size: tight ? 16 : 19, height: h))),
+                  ]),
+                );
+              }
+              return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  const ValowishChip(name: false),
+                  Expanded(child: Transform.translate(offset: Offset(lean, 0), child: const ProfileChip(fill: true))),
+                ]),
+                // The currencies fold away while you scroll down, like the dock.
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: dockHidden ? const SizedBox(width: double.infinity) : Padding(padding: EdgeInsets.only(top: 3, right: -lean), child: Live(builder: (context, s) => const WalletBar(size: 16, wide: true, height: 30))),
+                ),
+              ]);
             }),
           ),
-          const SizedBox(width: 6),
-          // Wide screens: the wallet sits in the top bar. Phones: its own row below.
-          if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
           const SizedBox(width: 8),
           // 43.0: what is new, your Riot chats and Settings, drawn alike.
           const TopActions(),
@@ -643,15 +663,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ),
             )
           : const SizedBox.shrink()),
-      // The wallet row folds away while you scroll down, like the dock.
-      if (phoneWallet)
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          child: dockHidden
-              ? const SizedBox(width: double.infinity)
-              : Padding(padding: const EdgeInsets.fromLTRB(16, 2, 16, 6), child: Live(builder: (context, s) => const WalletBar(size: 19, wide: true))),
-        ),
     ]);
     final pages = Column(children: [
       Live(builder: (context, s) {

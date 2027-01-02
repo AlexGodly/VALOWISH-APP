@@ -113,6 +113,7 @@ const kProfileTabs = [
   ('overview', 'Overview', 'Everything at a glance'),
   ('valorant', 'VALORANT', 'Stores, loadout, collection, lists, rank and matches'),
   ('cards', 'Cards', 'Your card collection, what you sell and your card stats'),
+  ('stats', 'Stats', 'Your level and every number under it in Minigames'),
   ('friends', 'Friends', 'Who you are friends with. Friends who are hidden from search stay out'),
   ('badges', 'Badges', 'Every badge you show, with a search'),
   ('rankings', 'Rankings', 'Your place on every leaderboard'),
@@ -125,6 +126,24 @@ const kHeadParts = [
   ('head.streak', 'VALORANT streak', 'A tile in your Overview: how many days in a row you played a match'),
   ('head.badges', 'Badge', 'The badge under your name'),
   ('head.status', 'Status', 'Online, idle or busy, and what you play, for your friends'),
+];
+
+/// 45.0: the numbers of the Stats tab, in the usual order (how they look is
+/// kStatLook).
+const kProfileStats = [
+  ('level', 'Level', 'Your level, its name and your XP'),
+  ('streak', 'Day streak', 'Days in a row in Minigames'),
+  ('plays', 'Plays', 'How many minigames you played'),
+  ('cards', 'Cards', 'Different cards you own'),
+  ('dupes', 'Duplicates', 'Copies you have more than once'),
+  ('valorant', 'VALORANT games', 'Matches that paid you WishCoins'),
+  ('sold', 'Quick sold', 'Cards you sold for coins'),
+  ('market', 'Sold to players', 'On the player market'),
+  ('bought', 'Bought from players', 'On the player market'),
+  ('trades', 'Trades', 'Trades you finished'),
+  ('gamble', 'Gambling plays', 'Bets in the Gambling tab'),
+  ('gifts', 'Gifts sent', 'Cards and coins you gave'),
+  ('giftsIn', 'Gifts received', 'Cards and coins you got'),
 ];
 
 /// The sections of the Overview tab, in the usual order.
@@ -145,7 +164,9 @@ class ProfileLayout {
   ProfileLayout(Map j)
       : tabs = _order(j['tabs'], [for (final t in kProfileTabs) t.$1]),
         blocks = _order(j['blocks'], [for (final b in kOverviewBlocks) b.$1]),
+        stats = _order(j['stats'], [for (final x in kProfileStats) x.$1]),
         tabsOff = _set(j['tabsOff']),
+        statsOff = _set(j['statsOff']),
         blocksOff = _set(j['blocksOff']),
         fold = _set(j['fold']),
         _home = '${j['home'] ?? ''}';
@@ -156,11 +177,12 @@ class ProfileLayout {
     return ProfileLayout({...sh, 'tabsOff': [...asList(sh['tabsOff']).where((x) => x != 'cards'), if (off) 'cards']});
   }
 
-  final List<String> tabs, blocks;
-  final Set<String> tabsOff, blocksOff, fold;
+  final List<String> tabs, blocks, stats;
+  final Set<String> tabsOff, blocksOff, statsOff, fold;
   final String _home;
 
   List<String> get shownTabs => [for (final t in tabs) if (!tabsOff.contains(t)) t];
+  List<String> get shownStats => [for (final x in stats) if (!statsOff.contains(x)) x];
   List<String> get shownBlocks => [for (final b in blocks) if (!blocksOff.contains(b)) b];
 
   /// The tab it opens on.
@@ -179,11 +201,13 @@ class ProfileLayout {
 }
 
 /// Changes your layout: only what is given.
-void setLayout(AppData d, {List<String>? tabs, List<String>? blocks, String? home, (String, bool)? tab, (String, bool)? block, (String, bool)? fold}) {
+void setLayout(AppData d, {List<String>? tabs, List<String>? blocks, List<String>? stats, String? home, (String, bool)? tab, (String, bool)? block, (String, bool)? stat, (String, bool)? fold}) {
   final sh = Map<String, dynamic>.from(shareOf(d)), now = ProfileLayout.mine(d);
   List<String> flip(Set<String> s, (String, bool) x, {required bool addWhen}) => (x.$2 == addWhen ? {...s, x.$1} : ({...s}..remove(x.$1))).toList()..sort();
   if (tabs != null) sh['tabs'] = tabs;
   if (blocks != null) sh['blocks'] = blocks;
+  if (stats != null) sh['stats'] = stats;
+  if (stat != null) sh['statsOff'] = flip(now.statsOff, stat, addWhen: false);
   if (home != null) sh['home'] = home;
   if (block != null) sh['blocksOff'] = flip(now.blocksOff, block, addWhen: false);
   if (fold != null) sh['fold'] = flip(now.fold, fold, addWhen: true);
@@ -205,6 +229,7 @@ int hiddenParts(AppData d) {
   return [for (final x in kShareSections) x.$1, for (final x in kCardSections) x.$1].where((k) => !shareSection(d, k)).length +
       l.tabsOff.length +
       l.blocksOff.length +
+      l.statsOff.length +
       asMap(sh['accounts']).entries.where((e) => e.value == false && d.riotProfiles.containsKey(e.key)).length +
       [for (final e in asMap(sh['accSections']).entries) if (d.riotProfiles.containsKey(e.key)) asMap(e.value).length].fold(0, (a, b) => a + b);
 }
@@ -215,6 +240,7 @@ void showEverything(AppData d) {
     ..remove('accSections')
     ..remove('tabsOff')
     ..remove('blocksOff')
+    ..remove('statsOff')
     ..remove('accounts')
     ..['sections'] = <String, dynamic>{};
   d.root['share'] = sh;

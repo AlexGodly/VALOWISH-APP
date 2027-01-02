@@ -36,6 +36,7 @@ import 'online_ui.dart';
 import 'person.dart' show bgOf;
 import 'played_together.dart';
 import 'profile_extra.dart';
+import 'profile_stats.dart' show ProfileStats;
 import 'profile_parts.dart';
 import 'profile_picture.dart';
 import 'profiles.dart' show valowishName;
@@ -70,7 +71,7 @@ Future<Map?> loadProfile(String link, {bool own = false}) async {
   return r;
 }
 
-const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined, 'friends': Icons.group_outlined, 'badges': Icons.military_tech_outlined, 'rankings': Icons.leaderboard_outlined};
+const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined, 'stats': Icons.query_stats, 'friends': Icons.group_outlined, 'badges': Icons.military_tech_outlined, 'rankings': Icons.leaderboard_outlined};
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.link, this.tab = '', this.focus = '', this.embedded = false, this.preview = false});
@@ -307,6 +308,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   '${d['username'] ?? ''}'.isEmpty
                       ? const _Message(icon: Icons.group_outlined, title: 'No friends to show', text: 'This page doesn\'t say who they are.')
                       : FriendsOf('${d['username']}', key: ValueKey('fr${d['username']}'), name: _name(s, d), me: _isMe(s)),
+                ],
+              'stats' => [
+                  cards == null
+                      ? _Message(icon: Icons.query_stats, title: minigamesOn() ? 'No stats to show' : 'Minigames are off', text: minigamesOn() ? (_isMe(s) ? 'Play a minigame and your numbers show here.' : 'They keep their cards and stats hidden, or haven\'t started playing.') : 'Turn Minigames on in Settings to see these numbers.')
+                      : ProfileStats(data: cards, layout: layout, me: _isMe(s), name: _name(s, d), onEdit: _isMe(s) ? () => _edit(s, 'layout') : null),
                 ],
               'badges' => [_badges(s, d)],
               'rankings' => [

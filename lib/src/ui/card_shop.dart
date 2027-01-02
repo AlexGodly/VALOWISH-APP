@@ -1062,7 +1062,7 @@ Future<void> showCardGames(BuildContext context) {
                           onChanged: anime && !book.animeOn ? null : (v) => book.switchGames([g.id], v),
                           secondary: Container(width: 14, height: 14, decoration: BoxDecoration(color: Color(g.color), shape: BoxShape.circle)),
                           title: Text(g.name, style: VText.b(14, weight: FontWeight.w700)),
-                          subtitle: n == 0 ? null : Text(anime ? '$n most loved characters' : '${fmt(n)} cards', style: VText.b(12, color: VColors.muted)),
+                          subtitle: n == 0 ? null : Text(anime ? '$n characters' : '${fmt(n)} cards', style: VText.b(12, color: VColors.muted)),
                         );
                       },
                     ),
@@ -1306,7 +1306,7 @@ class _CardCollectionState extends State<CardCollection> {
   // The filtered, sorted list, kept until a filter or the collection changes
   // (big card games have tens of thousands of cards).
   String _memoKey = '';
-  String _statsKey = '';
+  String _statsKey = '', _grown = '';
   Map<String, (int, int)> _perKind = {};
   List<CardRef> _memoRefs = const [];
   int _dupValue = 0;
@@ -1484,6 +1484,11 @@ class _CardCollectionState extends State<CardCollection> {
     return Live(builder: (context, s) {
       if (widget.fixedKind != null && widget.fixedKind!.startsWith('tcg:')) {
         TcgBook.instance.ensure(tcgGameOf(widget.fixedKind!));
+        // 45.0: a show you open gets all of its characters.
+        if (isAnime(tcgGameOf(widget.fixedKind!)) && _grown != widget.fixedKind) {
+          _grown = widget.fixedKind!;
+          unawaited(TcgBook.instance.whole(tcgGameOf(_grown)));
+        }
       } else {
         ensureCardData(s);
       }
@@ -1789,7 +1794,7 @@ class _CardCollectionState extends State<CardCollection> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(cardGameName(book, kind).toUpperCase(), style: VText.d(24, weight: FontWeight.w900)),
-            Text(total == 0 ? 'Loading the cards…' : '$owned of ${fmt(total)} · ${(owned * 1000 / math.max(1, total)).round() / 10}% complete', style: VText.b(12, color: VColors.muted)),
+            Text(total == 0 ? 'Loading the cards…' : '$owned of ${fmt(total)} · ${(owned * 1000 / math.max(1, total)).round() / 10}% complete${kind.startsWith('tcg:') && TcgBook.instance.growing(tcgGameOf(kind)) ? '. More characters are on their way' : ''}', style: VText.b(12, color: VColors.muted)),
             const SizedBox(height: 8),
             ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: total == 0 ? 0 : owned / total, minHeight: 7, backgroundColor: VColors.line, color: c)),
             const SizedBox(height: 10),
@@ -2726,7 +2731,7 @@ class _CardGamesPageState extends State<CardGamesPage> {
                 PremiumHero(
                   icon: Icons.style,
                   title: 'Card games',
-                  subtitle: anime ? '${shows.length} anime shows, each with its 25 most loved characters. The more loved, the rarer the card.' : '${games.length - 1} card games and VALORANT kinds. Tap one for its cards, progress and filters.',
+                  subtitle: anime ? '${shows.length} anime shows, each with all of its characters. The more loved, the rarer the card.' : '${games.length - 1} card games and VALORANT kinds. Tap one for its cards, progress and filters.',
                   color: VColors.violet,
                 ),
                 const SizedBox(height: 12),

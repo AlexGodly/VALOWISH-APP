@@ -122,7 +122,8 @@ Item? repeatPick(List<Item> pool, List<String> last, math.Random r, {Set<String>
 
 /// The same for a card game (without building every card).
 Item? tcgRepeat(String game, List<String> last, math.Random r, {Set<String> not = const {}}) {
-  final g = TcgBook.instance.dealt(game);
+  // A show's first characters, the same before and after the rest is here.
+  final g = (isAnime(game) ? TcgBook.instance.mix[game] : null) ?? TcgBook.instance.dealt(game);
   if (g == null || g.length == 0) return null;
   if (r.nextDouble() < 0.3) {
     final again = [for (final id in last) if (id.startsWith('tcg:$game:') && !not.contains(id)) id];
@@ -171,8 +172,12 @@ Item? tcgPick(String game, Map<String, int> have, math.Random r, {double newChan
     roll -= e.value;
   }
   Item? any;
+  // 45.0: with every character of a show in its pack, the loved ones stay as
+  // likely as they were among 25; the common card can be anyone.
+  final top = isAnime(game) ? math.min(g.length, 25) : g.length;
   for (var t = 0; t < 60; t++) {
-    final i = r.nextInt(g.length);
+    var i = r.nextInt(top);
+    if (top < g.length && i >= 18) i = 18 + r.nextInt(g.length - 18);
     if (g.tierAt(i) > tier || !g.pictured(i) || CardRules.instance.banned(g.idAt(i))) continue;
     final it = g.itemAt(i);
     any ??= it;

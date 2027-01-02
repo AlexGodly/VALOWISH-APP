@@ -12,7 +12,7 @@ import '../data/json_util.dart';
 import '../data/people.dart' show nameOf;
 import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
-import 'admin_screen.dart' show pickPrizeItems;
+import 'admin_picker.dart' show pickPrizeItems;
 import 'card_deck.dart' show DeckTitle;
 import 'market_cards.dart' show CardThumb;
 import 'person.dart' show openPerson;
