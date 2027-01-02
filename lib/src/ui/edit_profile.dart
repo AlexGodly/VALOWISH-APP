@@ -313,8 +313,19 @@ class _EditProfileState extends State<EditProfile> {
         final b = kOverviewBlocks.firstWhere((x) => x.$1 == k);
         return _Line(lead: _handle(i), icon: kBlockIcons[k]!, color: _blockColors[k]!, title: b.$2, sub: b.$3, on: !l.blocksOff.contains(k), onChanged: !inOne ? null : (v) => setLayout(d, block: (k, v)));
       }, (x) => setLayout(d, blocks: x)),
+      const SizedBox(height: 22),
+      const DeckTitle('TOP OF YOUR PROFILE', icon: Icons.view_day_outlined, color: VColors.violet, sub: 'What stands next to your name'),
+      for (final (k, t, what) in kHeadParts)
+        _Line(
+          icon: switch (k) { 'head.level' => Icons.trending_up, 'head.streak' => Icons.local_fire_department, 'head.badges' => Icons.military_tech_outlined, _ => Icons.circle },
+          color: switch (k) { 'head.streak' => const VColor(0xFFFF8A3D), 'head.badges' => VColors.gold, 'head.level' => VColors.violet, _ => VColors.green },
+          title: t,
+          sub: what,
+          on: !l.blocksOff.contains(k),
+          onChanged: !inOne ? null : (v) => setLayout(d, block: (k, v)),
+        ),
       const SizedBox(height: 8),
-      const Muted('This only changes the Overview. To hide something from every tab, use What to show.', size: 13.5),
+      const Muted('The sections only change the Overview. To hide something from every tab, use What to show.', size: 13.5),
     ];
   }
 

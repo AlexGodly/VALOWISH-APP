@@ -559,13 +559,66 @@ class _Strip extends StatelessWidget {
       );
 }
 
-/// The art a card shows as a background: the wide banner for player cards.
-String bgArt(Item it) => it.kind == 'playercards' && it.hero.isNotEmpty ? it.hero : it.icon;
+/// The three pictures of a player card (43.0): kept as the last part of
+/// "id@x,y,zoom,t". Nothing there: the square one for a picture, the banner for
+/// a background.
+const kCardShapes = [('s', 'Square', Icons.crop_square), ('w', 'Banner', Icons.crop_16_9), ('t', 'Tall', Icons.crop_portrait)];
 
-const kBackgroundPrice = 500;
+String cardShape(String raw) {
+  final i = raw.indexOf('@'), p = i < 0 ? const <String>[] : raw.substring(i + 1).split(',');
+  return p.length > 3 && kCardShapes.any((x) => x.$1 == p[3]) ? p[3] : '';
+}
+
+String _shapeArt(Item it, String shape) => switch (shape) { 's' => it.small, 'w' => it.hero, 't' => it.icon, _ => '' };
+
+/// The art of a player card as a picture, in the shape that was chosen.
+String shapedArt(Item it, String raw) {
+  final a = it.kind == 'playercards' ? _shapeArt(it, cardShape(raw)) : '';
+  return a.isNotEmpty ? a : it.small.isNotEmpty ? it.small : it.icon;
+}
+
+/// The art a card shows as a background: the wide banner for player cards,
+/// unless another shape was chosen ([raw]: the saved background).
+String bgArt(Item it, [String raw = '']) {
+  if (it.kind != 'playercards') return it.icon;
+  final a = _shapeArt(it, cardShape(raw));
+  return a.isNotEmpty ? a : it.hero.isNotEmpty ? it.hero : it.icon;
+}
+
+/// Square, banner or tall, for a player card.
+class ShapePick extends StatelessWidget {
+  const ShapePick({super.key, required this.item, required this.value, required this.onPick});
+  final Item item;
+  final String value;
+  final ValueChanged<String> onPick;
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
+        for (final (k, t, _) in kCardShapes)
+          if (_shapeArt(item, k).isNotEmpty)
+            Semantics(
+              button: true,
+              selected: value == k,
+              child: InkWell(
+                onTap: () => onPick(k),
+                child: Container(
+                  width: 104,
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 7),
+                  decoration: ShapeDecoration(color: value == k ? VColors.red.withValues(alpha: 0.16) : VColors.panel, shape: cutShape(cut: 9, side: BorderSide(color: value == k ? VColors.red : VColors.line, width: value == k ? 1.8 : 1))),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(height: 66, child: Center(child: AspectRatio(aspectRatio: switch (k) { 's' => 1, 'w' => 452 / 128, _ => 268 / 640 }, child: webImage(_shapeArt(item, k), fit: BoxFit.cover)))),
+                    const SizedBox(height: 7),
+                    Text(t, style: VText.b(13, weight: FontWeight.w800, color: value == k ? VColors.text : VColors.muted)),
+                  ]),
+                ),
+              ),
+            ),
+      ]);
+}
+
+const kBackgroundPrice = 5000;
 
 /// 18.0.1: pick one of your collected cards as your collector profile's
-/// background. Each new one costs 500 WishCoins once; switching back is free.
+/// background. Each new one costs 5,000 WishCoins once; switching back is free.
 class CollectorBackgroundPicker extends StatefulWidget {
   const CollectorBackgroundPicker({super.key});
   @override
@@ -731,8 +784,8 @@ class _CollectorBackgroundPickerState extends State<CollectorBackgroundPicker> {
   return (id: raw.substring(0, i), x: at(0, 0).clamp(-1.0, 1.0), y: at(1, 0).clamp(-1.0, 1.0), z: at(2, 1).clamp(1.0, 4.0));
 }
 
-String encodeBg(String id, double x, double y, double z) =>
-    (x == 0 && y == 0 && z == 1) ? id : '$id@${x.toStringAsFixed(2)},${y.toStringAsFixed(2)},${z.toStringAsFixed(2)}';
+String encodeBg(String id, double x, double y, double z, [String shape = '']) =>
+    (x == 0 && y == 0 && z == 1 && shape.isEmpty) ? id : '$id@${x.toStringAsFixed(2)},${y.toStringAsFixed(2)},${z.toStringAsFixed(2)}${shape.isEmpty ? '' : ',$shape'}';
 
 /// 35.0: the large copy of a background (2560 wide), made on GitHub within the
 /// hour after someone picks it. Until then the picture is sharpened here.
@@ -766,7 +819,7 @@ class BgImage extends StatelessWidget {
           final a = Alignment(bg.x, bg.y);
           return Transform.scale(scale: bg.z, alignment: a, child: SizedBox(width: w, height: h, child: webImage(url, fit: BoxFit.cover, alignment: a, errorBuilder: _none)));
         }
-        if (item.kind == 'playercards' || moved || live) return SharpCover(url: url, hd: hdBackground(item.id), x: bg.x, y: bg.y, z: bg.z, live: live);
+        if (item.kind == 'playercards' || moved || live) return SharpCover(url: url, hd: item.kind == 'playercards' && url != bgArt(item) ? '' : hdBackground(item.id), x: bg.x, y: bg.y, z: bg.z, live: live);
         final card = item.kind.startsWith('tcg:');
         final narrow = w <= 560;
         final artH = h * (card ? (narrow ? 0.64 : 0.92) : 0.8);
@@ -802,13 +855,14 @@ class CollectorBackgroundAdjust extends StatefulWidget {
 
 class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
   double x = 0, y = 0, z = 1, startZ = 1;
-  String id = '';
+  String id = '', shape = '';
   bool ready = false, moving = false;
 
   void _load(AppScope s) {
     if (ready) return;
     final b = parseBg(myBackground(s));
     id = b.id;
+    shape = cardShape(myBackground(s));
     x = b.x;
     y = b.y;
     z = b.z;
@@ -820,7 +874,7 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
     final s = AppScope.of(context);
     _load(s);
     final it = cardItem(s.catalog, id);
-    final url = bgArt(it);
+    final url = bgArt(it, encodeBg(id, x, y, z, shape));
     final w = math.min(MediaQuery.sizeOf(context).width - 32, 760.0);
     final h = w * 0.42;
     return Scaffold(
@@ -832,15 +886,16 @@ class _CollectorBackgroundAdjustState extends State<CollectorBackgroundAdjust> {
         }), child: const Text('RESET')),
         TextButton(
           onPressed: () {
-            setMyBackground(s, encodeBg(id, x, y, z));
+            setMyBackground(s, encodeBg(id, x, y, z, shape));
             Navigator.pop(context);
           },
           child: const Text('SAVE'),
         ),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Muted('Drag the picture to move it, pinch or use the slider to zoom. This is how your profile header looks to everyone.', size: 12),
+        const Muted('Drag the picture to move it, pinch or use the slider to zoom. This is how your profile header looks to everyone.', size: 13),
         const SizedBox(height: 12),
+        if (it.kind == 'playercards') ...[ShapePick(item: it, value: shape.isEmpty ? 'w' : shape, onPick: (v) => setState(() => shape = v == 'w' ? '' : v)), const SizedBox(height: 16)],
         Center(
           child: GestureDetector(
             onScaleStart: (_) => setState(() {

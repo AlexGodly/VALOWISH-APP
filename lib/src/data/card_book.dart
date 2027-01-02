@@ -63,6 +63,24 @@ int baseCardPrice(AppData d, Item it) {
 
 int sellPrice(AppData d, Item it) => math.max(25, (cardPrice(d, it) * 0.1).round());
 
+/// 43.0: what the whole collection is worth, for the leaderboard: one number,
+/// saved when it moved by more than a hundredth.
+void writeCardWorth(AppData d, Catalog c) {
+  final book = CardBook(d), cards = book.cards;
+  if (cards.isEmpty || c.kind('skins').isEmpty) return;
+  var n = 0, known = 0;
+  for (final e in cards.entries) {
+    if (!TcgBook.instance.knows(e.key)) continue;
+    known++;
+    n += cardPrice(d, cardItem(c, e.key)) * e.value;
+  }
+  // Not while most of the names are still on their way.
+  if (known < cards.length * 0.9) return;
+  final was = (book.raw['worth'] as num?)?.toInt() ?? 0;
+  if ((n - was).abs() * 100 <= was) return;
+  book.putRaw('worth', n);
+}
+
 /// Duplicates gain value the longer you hold them (15.0): +25% a week, up to 3×
 /// after 8 weeks. The last copy of a card sells for the base price.
 double heldBonus(String since) {

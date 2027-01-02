@@ -7,7 +7,7 @@ import '../data/share_profile.dart' show setLook;
 import '../data/vw_friends.dart';
 import 'net_image.dart';
 import 'profiles.dart' show orderedRiotProfiles;
-import 'collectors.dart' show parseBg, encodeBg;
+import 'collectors.dart' show parseBg, encodeBg, cardShape, shapedArt, ShapePick;
 import 'dart:math' as math;
 import 'theme.dart';
 import 'widgets.dart';
@@ -50,19 +50,17 @@ void setMyBackground(AppScope s, String v) {
 /// other collected card (skins, buddies, sprays, card games…) is its full id.
 String pictureArt(AppScope s, String pfp) {
   // 27.2: a picture can carry its crop ("id@x,y,zoom"); the art is the id's.
-  final at = pfp.indexOf('@');
+  final raw = pfp, at = pfp.indexOf('@');
   if (at >= 0) pfp = pfp.substring(0, at);
   if (pfp.isEmpty) return '';
   if (pfp.contains(':')) {
     final kind = pfp.startsWith('tcg:') ? '' : pfp.split(':').first;
     if (kind.isNotEmpty) s.catalog.ensure(kind);
     TcgBook.instance.ensureCards([pfp]);
-    final it = cardItem(s.catalog, pfp);
-    return it.small.isNotEmpty ? it.small : it.icon;
+    return shapedArt(cardItem(s.catalog, pfp), raw);
   }
   s.catalog.ensure('playercards');
-  final it = s.catalog.item('playercards:${pfp.toLowerCase()}');
-  return it.small.isNotEmpty ? it.small : it.icon;
+  return shapedArt(s.catalog.item('playercards:${pfp.toLowerCase()}'), raw);
 }
 
 /// The name of a picture's card ('' when unknown).
@@ -104,10 +102,11 @@ class _PicturePickerState extends State<PicturePicker> {
     ));
   }
 
-  /// 18.0.1: cards you collected in Minigames are a picture for 500 WishCoins.
-  static const kCollectedPicture = 500;
+  /// Cards you collected are a picture for 5,000 WishCoins (43.0), others for
+  /// what the card is worth.
+  static const kCollectedPicture = 5000;
   bool _collected(AppScope s, String id) => CardBook(s.data).count('playercards:$id') > 0;
-  int _price(AppScope s, Item it) => _collected(s, it.id.split(':').last) ? kCollectedPicture : cardPrice(s.data, it);
+  int _price(AppScope s, Item it) => _collected(s, it.id.split(':').last) ? kCollectedPicture : math.max(kCollectedPicture, cardPrice(s.data, it));
 
   /// 14.1: your Riot accounts' cards (worn or owned) and cards in your
   /// pictures you unlocked are free; any other card is unlocked with WishCoins
@@ -131,7 +130,7 @@ class _PicturePickerState extends State<PicturePicker> {
     await _set(s, id, name);
   }
 
-  /// Any collected card as your picture: 500 once, then free.
+  /// Any collected card as your picture: paid once, then free.
   Future<void> _pickAny(AppScope s, Item it) async {
     final book = CardBook(s.data);
     if (!book.pictureUnlocked(it.id)) {
@@ -274,7 +273,7 @@ class _PicturePickerState extends State<PicturePicker> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 sliver: SliverList.list(children: [
-                  Muted('Your picture shows on your profile and everywhere you do: friends, search, trades, parties and leaderboards. Your Riot accounts\' cards are free, any card you collected in Minigames (every kind and card game) costs 500 WishCoins, and any other player card is unlocked once at its card price. After you pick, crop and move it.', size: 12),
+                  Muted('Your picture shows on your profile and everywhere you do: friends, search, trades, parties and leaderboards. Your Riot accounts\' cards are free, any card you collected in Minigames (every kind and card game) costs ${fmt(kCollectedPicture)} WishCoins, and any other player card is unlocked once for what the card is worth. Player cards come as a square, a banner or tall. After you pick, crop and move it.', size: 13),
                   const SizedBox(height: 10),
                   // 27.2: one search and the filters for every section.
                   TextField(
@@ -317,13 +316,13 @@ class _PicturePickerState extends State<PicturePicker> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverGrid.count(crossAxisCount: cols, mainAxisSpacing: 6, crossAxisSpacing: 6, children: [for (final m in mine) _tile(s, m.$1, mineIds, label: m.$2)]),
                 ),
-              // 24.0.1: any card you collected, of every kind and card game, for 500.
+              // 24.0.1: any card you collected, of every kind and card game.
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
                 sliver: SliverList.list(children: [
-                  Text('YOUR COLLECTED CARDS · ${collected.length}', style: VText.d(18, weight: FontWeight.w900)),
+                  Text('YOUR COLLECTED CARDS, ${collected.length}', style: VText.d(18, weight: FontWeight.w900)),
                   const SizedBox(height: 4),
-                  const Muted('Skins, buddies, sprays, flex and cards from every card game you collected in Minigames: 500 WishCoins each, once.', size: 11),
+                  Muted('Skins, buddies, sprays, flex and cards from every card game you collected in Minigames: ${fmt(kCollectedPicture)} WishCoins each, once.', size: 12),
                   if (collected.isEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Muted('Collect cards in Minigames to use them here.', size: 12)),
                 ]),
               ),
@@ -339,7 +338,7 @@ class _PicturePickerState extends State<PicturePicker> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
                 sliver: SliverList.list(children: [
-                  Text('EVERY CARD IN THE GAME · ${all.length}', style: VText.d(18, weight: FontWeight.w900)),
+                  Text('EVERY CARD IN THE GAME, ${all.length}', style: VText.d(18, weight: FontWeight.w900)),
                   const SizedBox(height: 6),
                   Row(children: [
                     const Expanded(child: Muted('Use the search at the top.', size: 11)),
@@ -362,7 +361,7 @@ class _PicturePickerState extends State<PicturePicker> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(children: [
-                      for (final o in const [('all', 'All'), ('free', 'Free for me'), ('collected', 'My collected cards · 500'), ('locked', 'Locked')])
+                      for (final o in const [('all', 'All'), ('free', 'Free for me'), ('collected', 'My collected cards'), ('locked', 'Locked')])
                         Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(visualDensity: VisualDensity.compact, label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1))),
                     ]),
                   ),
@@ -428,13 +427,15 @@ class PictureAdjust extends StatefulWidget {
 class _PictureAdjustState extends State<PictureAdjust> {
   late final c = parseBg(widget.pfp);
   late double x = c.x, y = c.y, z = c.z;
+  late String shape = cardShape(widget.pfp);
   double startZ = 1;
 
   @override
   Widget build(BuildContext context) {
     final id = pictureId(widget.pfp);
     final size = math.min(MediaQuery.sizeOf(context).width - 64, 320.0);
-    final cur = encodeBg(id, x, y, z);
+    final cur = encodeBg(id, x, y, z, shape);
+    final s = AppScope.of(context), it = id.contains(':') ? cardItem(s.catalog, id) : s.catalog.item('playercards:${id.toLowerCase()}');
     return Scaffold(
       appBar: AppBar(title: Text(widget.title), actions: [
         TextButton(onPressed: () => setState(() {
@@ -448,8 +449,9 @@ class _PictureAdjustState extends State<PictureAdjust> {
         }, child: const Text('SAVE')),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Muted('Drag the picture to move it, pinch or use the slider to zoom. Everyone sees the same crop.', size: 12),
+        const Muted('Drag the picture to move it, pinch or use the slider to zoom. Everyone sees the same crop.', size: 13),
         const SizedBox(height: 16),
+        if (it.kind == 'playercards' && it.known) ...[ShapePick(item: it, value: shape.isEmpty ? 's' : shape, onPick: (v) => setState(() => shape = v == 's' ? '' : v)), const SizedBox(height: 18)],
         Center(
           child: GestureDetector(
             onScaleStart: (_) => startZ = z,

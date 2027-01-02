@@ -87,7 +87,7 @@ Future<void> showBadges(BuildContext context, {required String name, required Li
             listenable: BadgeDefs.instance,
             builder: (context, _) => LayoutBuilder(builder: (context, box) {
               final two = box.maxWidth >= 540 && badges.length > 1, w = two ? (box.maxWidth - 10) / 2 : box.maxWidth;
-              return Wrap(spacing: 10, runSpacing: 10, children: [for (final b in badges) SizedBox(width: w, child: _BadgeTile(b))]);
+              return Wrap(spacing: 10, runSpacing: 10, children: [for (final b in badges) SizedBox(width: w, child: BadgeTile(b))]);
             }),
           ),
           if (onEdit != null) ...[
@@ -113,8 +113,8 @@ Color _colorOf(String id) => switch (id) {
       _ => VColors.red,
     };
 
-class _BadgeTile extends StatelessWidget {
-  const _BadgeTile(this.id);
+class BadgeTile extends StatelessWidget {
+  const BadgeTile(this.id, {super.key});
   final String id;
   @override
   Widget build(BuildContext context) {

@@ -21,6 +21,7 @@ import 'card_market.dart' show TradesPanel;
 import 'card_shop.dart' show CoinAmount, CollectCard, openCardViewer, pagePad;
 import 'friends_list.dart' show FriendRow;
 import 'multiplayer_screen.dart' show answerInvite;
+import 'online_ui.dart' show answerAsk;
 import 'pack_rip.dart' show sfxPlay;
 import 'person.dart';
 import 'premium_tabs.dart' show TabCount, TabPlate;
@@ -502,6 +503,7 @@ class NoticeTile extends StatelessWidget {
     final prizes = PrizeStrip.of(n.m);
     final Item? sold = n.kind == 'sold' && n.m['card'] != null ? cardItem(s.catalog, '${n.m['card']}') : null;
     final live = n.kind == 'party' && Notices.instance.invites.any((x) => x.id == n.id);
+    final wants = n.kind == 'party' && Notices.instance.asks.any((x) => x.id == n.id);
     return Dismissible(
       key: ValueKey(n.id),
       direction: DismissDirection.endToStart,
@@ -554,6 +556,15 @@ class NoticeTile extends StatelessWidget {
             )
           else if (!prizes.isEmpty)
             Padding(padding: const EdgeInsets.only(top: 11), child: prizes),
+          if (wants)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Row(children: [
+                Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => answerAsk(context, n, true), icon: const Icon(Icons.check, size: 18), label: const Text('LET THEM IN'))),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton(onPressed: () => answerAsk(context, n, false), child: const Text('NOT NOW'))),
+              ]),
+            ),
           if (live)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -711,6 +722,7 @@ class _Banner extends StatelessWidget {
     final (title, body) = Notices.words(n);
     final party = n.kind == 'party' && n.m['code'] != null;
     final asks = n.kind == 'friend' && VwFriends.instance.isIncoming(n.from);
+    final wants = n.kind == 'party' && n.m['ask'] != null && n.m['code'] == null;
     BuildContext nav() => appNavigatorKey.currentContext ?? context;
     return Positioned(
       left: 0,
@@ -756,7 +768,7 @@ class _Banner extends StatelessWidget {
                             ),
                             IconButton(tooltip: 'Close', visualDensity: VisualDensity.compact, onPressed: _closeBanner, icon: const Icon(Icons.close, size: 18, color: VColors.muted)),
                           ]),
-                          if (party || asks)
+                          if (party || asks || wants)
                             Padding(
                               padding: const EdgeInsets.only(top: 10),
                               child: Row(children: [
@@ -765,10 +777,10 @@ class _Banner extends StatelessWidget {
                                     style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black),
                                     onPressed: () {
                                       _closeBanner();
-                                      asks ? _friend(n.from, true) : answerInvite(nav(), n, true);
+                                      asks ? _friend(n.from, true) : wants ? answerAsk(nav(), n, true) : answerInvite(nav(), n, true);
                                     },
-                                    icon: Icon(asks ? Icons.check : Icons.login, size: 18),
-                                    label: const Text('ACCEPT'),
+                                    icon: Icon(asks || wants ? Icons.check : Icons.login, size: 18),
+                                    label: Text(wants ? 'LET THEM IN' : 'ACCEPT'),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -776,7 +788,7 @@ class _Banner extends StatelessWidget {
                                   child: OutlinedButton(
                                     onPressed: () {
                                       _closeBanner();
-                                      asks ? _friend(n.from, false) : answerInvite(nav(), n, false);
+                                      asks ? _friend(n.from, false) : wants ? answerAsk(nav(), n, false) : answerInvite(nav(), n, false);
                                     },
                                     child: const Text('DENY'),
                                   ),

@@ -494,7 +494,10 @@ class _ShopClockState extends State<ShopClock> {
 // ---------------------------------------------------------------- shop screen
 
 class CardShopScreen extends StatefulWidget {
-  const CardShopScreen({super.key, this.tab = 'store'});
+  const CardShopScreen({super.key, this.tab = 'store', this.embedded = false});
+
+  /// Inside a tab, without its own top bar.
+  final bool embedded;
   final String tab;
   @override
   State<CardShopScreen> createState() => _CardShopScreenState();
@@ -518,7 +521,8 @@ class _CardShopScreenState extends State<CardShopScreen> {
       ensureCardData(s);
       final book = CardBook(s.data);
       return Scaffold(
-        appBar: AppBar(
+        backgroundColor: widget.embedded ? Colors.transparent : null,
+        appBar: widget.embedded ? null : AppBar(
           title: const Text('WISHCOIN SHOP'),
           actions: [
             Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17))),

@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/json_util.dart';
+import '../data/online.dart';
 import '../data/people.dart';
 import '../data/share_profile.dart';
 import '../data/vw_friends.dart';
 import 'card_deck.dart' show DeckTitle;
 import 'cosmetics.dart' show TagChip;
 import 'edit_profile.dart' show showEditProfile;
-import 'net_image.dart';
+import 'online_ui.dart';
 import 'person.dart';
 import 'profile_page.dart' show friendAnswer;
 import 'profile_picture.dart' show PicArt, pictureArt;
@@ -72,13 +73,14 @@ class _FriendRowState extends State<FriendRow> {
     final s = AppScope.of(context), vf = VwFriends.instance;
     final u = '${info['username'] ?? ''}';
     final pfp = '${info['pfp'] ?? info['card'] ?? ''}'.toLowerCase();
-    final card = pfp.isEmpty || pfp.contains(':') ? null : s.catalog.item('playercards:${pfp.split('@').first}');
     final art = pictureArt(s, pfp);
     final name = '${info['name'] ?? ''}'.isNotEmpty ? '${info['name']}' : nameOf(u);
     final since = DateTime.tryParse('${info['since'] ?? ''}');
     final working = busy;
     Widget act(IconData i, String tip, VoidCallback f, {Color? c}) => IconButton(tooltip: tip, onPressed: working ? null : f, icon: Icon(i, size: 20, color: c ?? VColors.muted));
+    final mate = vf.isFriend(u);
     final actions = <Widget>[
+      if (!working && mate && (kind == 'friends' || kind == 'search')) Padding(padding: const EdgeInsets.only(right: 4), child: AskToJoin(u, small: true)),
       if (working) const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
       if (!working && kind == 'incoming') ...[
         FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 14)), onPressed: () => _act(() => vf.answer(u, true).then((_) => null)), child: const Text('ACCEPT')),
@@ -122,9 +124,9 @@ class _FriendRowState extends State<FriendRow> {
       if (kind == 'friends' && since != null) 'friends since ${since.day} ${kMonthShort[since.month - 1]} ${since.year}',
       if (kind == 'search' && (info['accounts'] as num? ?? 0) > 0) '${info['accounts']} Riot account${info['accounts'] == 1 ? '' : 's'}',
     ];
-    Widget pic(double size) => art.isNotEmpty
+    Widget pic(double size) => WithStatus(u, child: art.isNotEmpty
         ? CutClip(cut: size * 0.12, child: SizedBox(width: size, height: size, child: PicArt(pfp: pfp)))
-        : Container(width: size, height: size, color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(size * 0.44, weight: FontWeight.w900, color: VColors.white)));
+        : Container(width: size, height: size, color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(size * 0.44, weight: FontWeight.w900, color: VColors.white))));
     if (widget.tall) {
       return Material(
         color: VColors.panel,
@@ -135,14 +137,8 @@ class _FriendRowState extends State<FriendRow> {
           child: SizedBox(
             height: 176,
             child: Stack(children: [
-              // Their own background, or their player card.
-              if ('${info['bg'] ?? ''}'.isNotEmpty)
-                Positioned(left: 0, right: 0, top: 0, height: 116, child: IgnorePointer(child: bgOf(context, '${info['bg']}')))
-              else if (card != null && card.known && card.hero.isNotEmpty)
-                Positioned(left: 0, right: 0, top: 0, height: 116, child: webImage(card.hero, fit: BoxFit.cover))
-              // A picture that isn't a player card: itself, large and dim.
-              else if (art.isNotEmpty)
-                Positioned(left: 0, right: 0, top: 0, height: 116, child: ClipRect(child: Opacity(opacity: 0.5, child: FittedBox(fit: BoxFit.cover, child: SizedBox(width: 120, height: 120, child: PicArt(pfp: pfp)))))),
+              // 43.0: the background of their profile.
+              Positioned(left: 0, right: 0, top: 0, height: 116, child: '${info['bg'] ?? ''}'.isNotEmpty ? IgnorePointer(child: bgOf(context, '${info['bg']}')) : const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3A1A22), Color(0xFF16202B)])))),
               Positioned(
                 left: 0,
                 right: 0,
@@ -160,6 +156,7 @@ class _FriendRowState extends State<FriendRow> {
                   Expanded(
                     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(23, weight: FontWeight.w900)),
+                      if (mate) DoingNow(u),
                       for (final l in line) Text(l[0].toUpperCase() + l.substring(1), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.muted)),
                     ]),
                   ),
@@ -181,34 +178,28 @@ class _FriendRowState extends State<FriendRow> {
         child: InkWell(
           onTap: () => openPerson(context, u),
           child: SizedBox(
-            height: 66,
+            height: 70,
             child: Stack(children: [
-              if (card != null && card.known && card.hero.isNotEmpty) Positioned.fill(child: Opacity(opacity: 0.32, child: webImage(card.hero, fit: BoxFit.cover))),
+              if ('${info['bg'] ?? ''}'.isNotEmpty) Positioned.fill(child: IgnorePointer(child: Opacity(opacity: 0.75, child: bgOf(context, '${info['bg']}')))),
               Positioned.fill(
                 child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.panel.withValues(alpha: 0.95), VColors.panel.withValues(alpha: 0.35)]))),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
                 child: Row(children: [
-                  SizedBox(
-                    width: 50,
-                    height: 50,
-                    child: art.isNotEmpty
-                        ? CutClip(cut: 6, child: PicArt(pfp: pfp))
-                        : Container(color: VColors.red, alignment: Alignment.center, child: Text(u.isEmpty ? '?' : u[0].toUpperCase(), style: VText.d(22, weight: FontWeight.w900, color: VColors.white))),
-                  ),
-                  const SizedBox(width: 10),
+                  pic(50),
+                  const SizedBox(width: 13),
                   Expanded(
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900))),
                         if (asList(info['badges']).isNotEmpty) ...[const SizedBox(width: 6), VwBadgeRow(data: {'badges': info['badges']}, compact: true)],
                       ]),
-                      Text(
-                        line.join(', '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: VText.b(12, color: kind == 'incoming' ? VColors.text : VColors.muted),
+                      ListenableBuilder(
+                        listenable: Online.instance,
+                        builder: (context, _) => mate && Online.instance.of(u).here
+                            ? DoingNow(u)
+                            : Text(line.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, color: kind == 'incoming' ? VColors.text : VColors.muted)),
                       ),
                     ]),
                   ),
@@ -238,9 +229,21 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
 
   VwFriends get vf => VwFriends.instance;
 
+  /// Whoever is online comes first, then who plays something you could join.
+  List<Map> _here(List<Map> l) {
+    int at(Map m) {
+      final f = Online.instance.of('${m['username']}');
+      return f.kind.isNotEmpty ? 0 : f.status == 'online' ? 1 : f.here ? 2 : 3;
+    }
+
+    final n = {for (final (i, m) in l.indexed) m: i};
+    return [...l]..sort((a, b) => at(a) != at(b) ? at(a).compareTo(at(b)) : n[a]!.compareTo(n[b]!));
+  }
+
   @override
   void initState() {
     super.initState();
+    Online.instance.look(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) vf.load(migrateFrom: AppScope.of(context).data);
     });
@@ -270,6 +273,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
 
   @override
   void dispose() {
+    Online.instance.look(false);
     _deb?.cancel();
     super.dispose();
   }
@@ -285,10 +289,10 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: vf,
+        listenable: Listenable.merge([vf, Online.instance]),
         builder: (context, _) {
           final s = AppScope.of(context), sh = shareOf(s.data);
-          final shown = switch (tab) { 'incoming' => vf.incoming, 'sent' => vf.sent, 'blocked' => vf.blocked, _ => vf.friends };
+          final shown = switch (tab) { 'incoming' => vf.incoming, 'sent' => vf.sent, 'blocked' => vf.blocked, _ => _here(vf.friends) };
           if (MediaQuery.sizeOf(context).width >= 1000) return _wide(context, sh);
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             TextField(
@@ -400,7 +404,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
               Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => _send(q), icon: const Icon(Icons.person_add_alt_1, size: 16), label: Text('SEND A REQUEST TO @$q'))),
             const SizedBox(height: 22),
           ],
-          DeckTitle('FRIENDS', icon: Icons.group_outlined, color: VColors.red, sub: '${vf.friends.length} friend${vf.friends.length == 1 ? '' : 's'}'),
+          DeckTitle('FRIENDS', icon: Icons.group_outlined, color: VColors.red, sub: '${vf.friends.length} friend${vf.friends.length == 1 ? '' : 's'}${Online.instance.onlineNow == 0 ? '' : ', ${Online.instance.onlineNow} online'}'),
           if (vf.error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(vf.error!, style: VText.b(13, color: VColors.amber))),
           if (vf.loading && !vf.loaded) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
           if (vf.loaded && vf.friends.isEmpty)
@@ -414,7 +418,7 @@ class _ValowishFriendsViewState extends State<ValowishFriendsView> {
               ]),
             )
           else
-            _cards(vf.friends, 'friends'),
+            _cards(_here(vf.friends), 'friends'),
         ]),
       ),
       const SizedBox(width: 18),

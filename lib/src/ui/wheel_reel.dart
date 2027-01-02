@@ -283,7 +283,8 @@ class _TokenChip extends StatelessWidget {
 // ---------------------------------------------------------------- screens
 
 class WheelReelScreen extends StatefulWidget {
-  const WheelReelScreen({super.key, this.start = 'wheel'});
+  const WheelReelScreen({super.key, this.start = 'wheel', this.embedded = false});
+  final bool embedded;
   final String start;
   @override
   State<WheelReelScreen> createState() => _WheelReelScreenState();
@@ -293,7 +294,10 @@ class _WheelReelScreenState extends State<WheelReelScreen> {
   late String kind = widget.start;
   @override
   Widget build(BuildContext context) => Scaffold(
+        backgroundColor: widget.embedded ? Colors.transparent : null,
         appBar: AppBar(
+          toolbarHeight: widget.embedded ? 0 : null,
+          backgroundColor: widget.embedded ? Colors.transparent : null,
           title: const Text('WHEEL & REEL'),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(48),

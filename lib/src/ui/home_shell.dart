@@ -3,10 +3,13 @@ import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
+import 'online_ui.dart' show enterParty;
+import 'minigames_tabs.dart';
 import 'special_drops.dart' show applyCardRules;
 import 'admin_screen.dart' show AppBanner, AdminState, AppSettings, openAdmin;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
+import '../data/online.dart';
 import '../data/rewards.dart';
 import '../data/card_rules.dart';
 import '../data/ratings.dart';
@@ -164,6 +167,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     final s = AppScope.of(context);
     Notices.instance.sync(s.data, uid: s.cloud.user?.id ?? '', username: s.cloud.username.toLowerCase(), front: front);
+    Notices.instance.onEnter ??= enterParty;
+    Online.instance
+      ..activeRiot ??= (() => s.riot.active?.puuid ?? '')
+      ..sync(s.data, s.content, uid: s.cloud.user?.id ?? '', front: front);
     _syncMe();
     if (s.cloud.user == null && Mp.instance.inRoom) Mp.instance.leave();
   }
@@ -386,7 +393,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       5 => const PlanScreen(),
       6 => RiotScreen(visible: index == 6),
       7 => const ValowishScreen(),
-      8 => minigamesOn() ? const MinigamesScreen(embedded: true) : const SizedBox.shrink(),
+      8 => minigamesOn() ? const MinigamesTabs() : const SizedBox.shrink(),
       _ => i < _fixed.length ? ToolPage(_fixed[i].tool!) : CustomTabPage(_main[i].custom!, key: ValueKey(_main[i].custom)),
     };
   }

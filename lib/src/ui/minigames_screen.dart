@@ -266,8 +266,12 @@ void ensureMiniData(AppScope s) {
 // ---------------------------------------------------------------- hub
 
 class MinigamesScreen extends StatelessWidget {
-  const MinigamesScreen({super.key, this.embedded = false});
+  const MinigamesScreen({super.key, this.embedded = false, this.part = ''});
   final bool embedded;
+
+  /// 43.0: 'hub' (you, your WishCoins and where to go), 'play' (every
+  /// minigame) or '' for both on one page.
+  final String part;
 
   static void _push(BuildContext context, Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
@@ -437,6 +441,8 @@ class MinigamesScreen extends StatelessWidget {
 
 
       final body = ListView(padding: pagePad(context, top: 8), children: [
+        if (part == 'play') dailyFive,
+        if (part != 'play') ...[
         // 35.0: your collector profile and what you received, always at the top.
         const HubTop(),
         const SizedBox(height: 10),
@@ -476,6 +482,8 @@ class MinigamesScreen extends StatelessWidget {
         const SizedBox(height: 10),
         // 18.0: gift codes.
         RedeemBanner(onTap: () => redeemCode(context)),
+        ],
+        if (part != 'hub') ...[
         WeekHeader(week: weekKey()),
         WeeklyCards(stats: st),
         section('Agents', 'Abilities, kits and faces', uniqueColor('section:Agents')),
@@ -488,8 +496,9 @@ class MinigamesScreen extends StatelessWidget {
           _ExtraTile(Icons.quiz_outlined, 'Quiz Show', 'Type the answer from clues', VColors.violet, () => _push(context, const QuizShow())),
           _ExtraTile(Icons.today, 'Daily five', 'Five questions a day', VColors.red, () => _push(context, const DailyFive())),
         ], 2),
+        ],
         const SizedBox(height: 12),
-        const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 10),
+        const Muted('WishCoins and cards are just for fun: they have no real value and unlock nothing in VALORANT.', size: 12),
       ]);
       if (embedded) return body;
       return Scaffold(appBar: AppBar(title: const Text('MINIGAMES')), body: body);

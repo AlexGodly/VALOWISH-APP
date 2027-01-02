@@ -130,7 +130,7 @@ class TabLayout {
   static Set<String> get shownNow => real(() => {for (final (id, on) in of('main')) if (on) id});
 
   /// Pages whose tabs can be arranged ('main' is the dock and the sidebar).
-  static const pages = ['main', 'Store', 'Collection', 'Discover', 'Plan', 'Riot', 'VALOWISH'];
+  static const pages = ['main', 'Store', 'Collection', 'Discover', 'Plan', 'Riot', 'VALOWISH', 'Minigames'];
 
   static const _tools = [
     TabInfo('mygear', 'My Gear', Icons.checkroom),
@@ -146,6 +146,8 @@ class TabLayout {
   /// Your own order always wins.
   static const _usual = {
     'main': 'store,live,battlepass,riot,valowish,minigames,plan,discover,collection',
+    // 43.0: you first, then how you play, then people, then the account itself.
+    'Riot': 'myinfo,matches,stats,advanced,tools,friends,inbox,requests,find,accounts,riot,mail,purchases,servers',
     'Collection': 'mygear,owned,wishlist,weapons,favorites,priority,browse,extras,tierlists,bundleprog,skinlines,loadouts,lists,rate',
   };
 
@@ -230,9 +232,24 @@ class TabLayout {
     'VALOWISH': const [
       TabInfo('profile', 'My profile', Icons.person_outline),
       TabInfo('friends', 'Friends', Icons.people_alt_outlined),
+      TabInfo('boards', 'Leaderboards', Icons.leaderboard_outlined),
+      TabInfo('cards', 'My cards', Icons.style_outlined),
+      TabInfo('market', 'Market', Icons.storefront_outlined),
+      TabInfo('party', 'Multiplayer', Icons.groups),
       TabInfo('notifications', 'Notifications', Icons.notifications_none),
-      TabInfo('party', 'Party', Icons.groups),
       TabInfo('badges', 'Badges', Icons.military_tech_outlined),
+    ],
+    'Minigames': const [
+      TabInfo('hub', 'Home', Icons.home_outlined),
+      TabInfo('play', 'Minigames', Icons.videogame_asset_outlined),
+      TabInfo('shop', 'Shop', Icons.storefront),
+      TabInfo('gamble', 'Gambling', Icons.casino_outlined),
+      TabInfo('spins', 'Wheel and reel', Icons.album_outlined),
+      TabInfo('multi', 'Multiplayer', Icons.groups),
+      TabInfo('cards', 'My cards', Icons.style_outlined),
+      TabInfo('market', 'Market', Icons.sell_outlined),
+      TabInfo('boards', 'Leaderboards', Icons.leaderboard_outlined),
+      TabInfo('earn', 'Earn', Icons.savings_outlined),
     ],
   };
 

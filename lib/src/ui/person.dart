@@ -46,7 +46,7 @@ Widget bgOf(BuildContext context, String raw) {
   TcgBook.instance.ensureCards([bg.id]);
   if (bg.id.contains(':') && !bg.id.startsWith('tcg:')) s.catalog.ensure(bg.id.split(':').first);
   final it = cardItem(s.catalog, bg.id);
-  return it.known && bgArt(it).isNotEmpty ? BgImage(item: it, url: bgArt(it), bg: bg) : const SizedBox.shrink();
+  return it.known && bgArt(it, raw).isNotEmpty ? BgImage(item: it, url: bgArt(it, raw), bg: bg) : const SizedBox.shrink();
 }
 
 /// Opens someone's profile, on a tab when you came from there.

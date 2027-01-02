@@ -55,6 +55,8 @@ class StorePrefs extends ChangeNotifier {
     // note about your profile's VALORANT tab.
     'shop.seen': '{}',
     'profile.note41': false,
+    // 43.0: the top of a profile: 0 a strip, 1 as usual, 2 the whole picture.
+    'profile.head': 1,
     // 41.0: the app's icon (Settings › App icon) and each place it is used.
     'icon.mark': 'insignia',
     'icon.color': 'coral',
@@ -160,7 +162,7 @@ class StorePrefs extends ChangeNotifier {
     'collection.view': 'scroll',
     // 33.0: the theme, your tabs (order and hidden ones), and the Riot link.
     'look.theme': 'valowish',
-    'tabs.main': '', 'tabs.Store': '', 'tabs.Collection': '', 'tabs.Discover': '', 'tabs.Plan': '', 'tabs.Profile': '', 'tabs.Social': '', 'tabs.Riot': '', 'tabs.VALOWISH': '', 'tabs.v36': false,
+    'tabs.main': '', 'tabs.Store': '', 'tabs.Collection': '', 'tabs.Discover': '', 'tabs.Plan': '', 'tabs.Profile': '', 'tabs.Social': '', 'tabs.Riot': '', 'tabs.VALOWISH': '', 'tabs.Minigames': '', 'tabs.v36': false,
     'tabs.labels': false,
     // 34.0: main tabs you made (JSON), and whether hidden tabs stop completely.
     'tabs.custom': '',

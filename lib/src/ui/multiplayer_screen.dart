@@ -21,6 +21,7 @@ import 'minigames_screen.dart' show kMiniGames, miniDef, miniArt, QuestionGame;
 import 'net_image.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'pack_sfx.dart';
+import 'online_ui.dart' show enterParty;
 import 'person.dart';
 import 'profile_picture.dart' show PicArt, myPicture, pictureId;
 import 'theme.dart';
@@ -139,6 +140,12 @@ Future<void> joinParty(BuildContext context, String code) async {
 /// JOIN or NOT NOW on an invite.
 Future<void> answerInvite(BuildContext context, Notice n, bool yes) async {
   final code = '${n.m['code'] ?? ''}';
+  // 43.0: you asked to join, and they said yes.
+  if (n.m['ask'] != null) {
+    if (yes) return enterParty(n);
+    Notices.instance.change(n.id, {'answer': 'no', 'read': true});
+    return;
+  }
   if (yes) {
     await joinParty(context, code);
     if (Mp.instance.code == code) Notices.instance.change(n.id, {'answer': 'yes', 'read': true});

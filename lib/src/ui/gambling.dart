@@ -95,7 +95,8 @@ final kGambleGames = <GameDef>[
 // ---------------------------------------------------------------- hub
 
 class GamblingHub extends StatelessWidget {
-  const GamblingHub({super.key});
+  const GamblingHub({super.key, this.embedded = false});
+  final bool embedded;
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
@@ -110,8 +111,8 @@ class GamblingHub extends StatelessWidget {
               children: [for (final g in l) RepaintBoundary(child: _GameTile(g: g))],
             );
         return Scaffold(
-          backgroundColor: const VColor(0xFF07090D),
-          appBar: AppBar(title: const Text('GAMBLING'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17)))]),
+          backgroundColor: embedded ? Colors.transparent : const VColor(0xFF07090D),
+          appBar: embedded ? null : AppBar(title: const Text('GAMBLING'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17)))]),
           body: ListView(padding: pagePad(context), children: [
             PremiumHero(
               icon: Icons.casino,

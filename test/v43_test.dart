@@ -6,12 +6,15 @@ import 'package:valowish/src/data/card_rules.dart';
 import 'package:valowish/src/data/catalog.dart';
 import 'package:valowish/src/data/drop_plan.dart';
 import 'package:valowish/src/data/monthly_packs.dart';
+import 'package:valowish/src/data/online.dart';
 import 'package:valowish/src/data/tcg_book.dart';
+import 'package:valowish/src/ui/collectors.dart' show bgArt, cardShape, encodeBg, parseBg, shapedArt;
+import 'package:valowish/src/ui/profile_extra.dart' show valorantStreak;
 
 /// VALOWISH 43.0: the new economy, packs from every game, drops and bans.
 class Cards extends Catalog {
   Item _it(String kind, int i) => Item(id: kind == 'skins' ? 's$i' : '$kind:$i', kind: kind, name: '$kind $i', weapon: ['Vandal', 'Phantom', 'Operator', 'Sheriff', 'Ghost'][i % 5], tierName: ['Select Edition', 'Deluxe Edition', 'Premium Edition', 'Exclusive Edition', 'Ultra Edition'][i % 5], icon: 'https://x/$kind$i.png');
-  late final Map<String, List<Item>> all = {for (final k in ['skins', ...kAccessoryKinds]) k: [for (var i = 0; i < 90; i++) _it(k, i)]};
+  late final Map<String, List<Item>> all = {for (final k in ['skins', ...kAccessoryKinds]) k: [for (var i = 0; i < 210; i++) _it(k, i)]};
   @override
   List<Item> kind(String k) => all[k] ?? const [];
   @override
@@ -137,7 +140,8 @@ void main() {
     final d = player(9, {'cards': {'s1': 3, 's2': 1}}), book = CardBook(d), had = book.coins;
     CardRules.instance.setForTest([{'kind': 'ban', 'id': 's1', 'body': {}}]);
     final worth = cardPrice(d, c.item('s1')) * 3;
-    expect(book.settleBans(c), (['s1'], <String>[], worth));
+    final (out, back, pay) = book.settleBans(c);
+    expect([out, back, pay], [['s1'], <String>[], worth]);
     expect([book.count('s1'), book.count('s2'), book.coins], [0, 1, had + worth]);
     expect(book.settleBans(c).$3, 0);
     for (final p in monthlyPacks(d, c, singles: false)) {
@@ -158,5 +162,29 @@ void main() {
     expect(baseCardPrice(player(1), it), 15000);
     CardRules.instance.setForTest(const []);
     expect(tcgGame('own-abc'), isNull);
+  });
+
+  test('what a friend plays, in words', () {
+    final v = {'sessionLoopState': 'INGAME', 'queueId': 'competitive', 'matchMap': '/Game/Maps/Ascent/Ascent', 'partySize': 3, 'maxPartySize': 5, 'partyOwnerMatchScoreAllyTeam': 7, 'partyOwnerMatchScoreEnemyTeam': 4};
+    final a = valorantAct(v, mode: (q) => 'Competitive', map: (p) => 'Ascent');
+    expect(FriendState('online', a).text, 'VALORANT, Competitive on Ascent, 7 - 4, party of 3 of 5');
+    expect(valorantAct(null), isEmpty);
+    expect(const FriendState('online', {'k': 'mp', 'g': 'Higher or lower', 'n': 2, 'm': 2, 'play': true}).full, isTrue);
+    expect(const FriendState('idle', {}).text, 'Idle');
+  });
+
+  test('the VALORANT streak ends after a missed day', () {
+    final now = DateTime.utc(2027, 1, 2, 12);
+    expect(valorantStreak({'n': 5, 'day': '2027-01-01'}, now), 5);
+    expect(valorantStreak({'n': 5, 'day': '2026-12-31'}, now), 0);
+    expect(valorantStreak(null, now), 0);
+  });
+
+  test('a player card can be square, a banner or tall', () {
+    final it = Item(id: 'playercards:x', kind: 'playercards', name: 'X', icon: 'tall', small: 'square', hero: 'wide');
+    expect([shapedArt(it, 'x'), bgArt(it, 'playercards:x')], ['square', 'wide']);
+    final raw = encodeBg('x', 0, 0, 1, 't');
+    expect([cardShape(raw), parseBg(raw).id, shapedArt(it, raw), bgArt(it, raw)], ['t', 'x', 'tall', 'tall']);
+    expect(encodeBg('x', 0, 0, 1), 'x');
   });
 }

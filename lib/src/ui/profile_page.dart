@@ -30,11 +30,12 @@ import 'card_shop.dart' show CoinAmount, CollectCard, ensureCardData, openCardVi
 import 'collectors.dart';
 import 'multiplayer_screen.dart' show inviteToParty;
 import 'compare_profiles.dart';
-import 'leaderboards.dart' show LevelPlaceChip;
 import 'net_image.dart';
 import 'notices_screen.dart' show agoText;
+import 'online_ui.dart';
 import 'person.dart' show bgOf;
 import 'played_together.dart';
+import 'profile_extra.dart';
 import 'profile_parts.dart';
 import 'profile_picture.dart';
 import 'profiles.dart' show valowishName;
@@ -69,7 +70,7 @@ Future<Map?> loadProfile(String link, {bool own = false}) async {
   return r;
 }
 
-const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined, 'friends': Icons.group_outlined};
+const kTabIcons = <String, IconData>{'overview': Icons.dashboard_outlined, 'valorant': Icons.gps_fixed, 'cards': Icons.style_outlined, 'friends': Icons.group_outlined, 'badges': Icons.military_tech_outlined, 'rankings': Icons.leaderboard_outlined};
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.link, this.tab = '', this.focus = '', this.embedded = false, this.preview = false});
@@ -209,7 +210,7 @@ class _ProfilePageState extends State<ProfilePage> {
       'packs': (cb['packs'] as num?)?.toInt() ?? 0,
       // The same map until a card changes, so the tab isn't worked out again.
       'cards': cb['cards'] ?? const <String, dynamic>{},
-      for (final k in const ['recent', 'checkIn']) if (cb[k] != null) k: cb[k],
+      for (final k in const ['recent', 'checkIn', 'playStreak']) if (cb[k] != null) k: cb[k],
       for (final k in const ['games', 'streak', 'counts']) if (mg[k] != null) k: mg[k],
     };
   }
@@ -293,7 +294,7 @@ class _ProfilePageState extends State<ProfilePage> {
         listenable: Listenable.merge([s.catalog, TcgBook.instance, VwFriends.instance, Ratings.instance]),
         builder: (context, _) {
           final cards = d['cards'] is Map && minigamesOn() ? asMap(d['cards']) : null;
-          final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_hero(s, d), const SizedBox(height: 12), _actions(s, d), ..._hidden(s), const SizedBox(height: 12), if (layout.shownTabs.length > 1 || d['riotOnly'] == true) ...[_bar(), const SizedBox(height: 14)]]);
+          final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_hero(s, d), if (!_isMe(s) && '${d['username'] ?? ''}'.isNotEmpty && !layout.blocksOff.contains('head.status') && VwFriends.instance.isFriend('${d['username']}'.toLowerCase())) DoingNow('${d['username']}'.toLowerCase(), big: true), const SizedBox(height: 12), _actions(s, d), ..._hidden(s), const SizedBox(height: 12), if (layout.shownTabs.length > 1 || d['riotOnly'] == true) ...[_bar(), const SizedBox(height: 14)]]);
           if (tab == 'cards' && cards != null) {
             return CollectorProfile(username: '${d['username'] ?? ''}', name: _name(s, d), data: cards, header: head, isMe: _isMe(s), onReload: _load);
           }
@@ -306,6 +307,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   '${d['username'] ?? ''}'.isEmpty
                       ? const _Message(icon: Icons.group_outlined, title: 'No friends to show', text: 'This page doesn\'t say who they are.')
                       : FriendsOf('${d['username']}', key: ValueKey('fr${d['username']}'), name: _name(s, d), me: _isMe(s)),
+                ],
+              'badges' => [_badges(s, d)],
+              'rankings' => [
+                  '${d['username'] ?? ''}'.isEmpty ? const _Message(icon: Icons.leaderboard_outlined, title: 'No rankings to show', text: 'This page doesn\'t say who they are.') : ProfileRankings('${d['username']}', key: ValueKey('rk${d['username']}'), name: _name(s, d), me: _isMe(s)),
                 ],
               'cards' => [_Message(icon: Icons.style_outlined, title: minigamesOn() ? 'No cards to show' : 'Minigames are off', text: minigamesOn() ? (_isMe(s) ? 'Open a pack in Minigames and your cards show here.' : 'They keep their cards hidden, or haven\'t started collecting.') : 'Turn Minigames on in Settings to see card collections.')],
               _ => _overview(s, d, cards),
@@ -333,13 +338,31 @@ class _ProfilePageState extends State<ProfilePage> {
     final narrow = MediaQuery.sizeOf(context).width < 560;
     final cards = asMap(d['cards']);
     final u = '${d['username'] ?? ''}', name = _name(s, d);
-    final lvl = cards['xp'] is num ? MiniStats.levelFor((cards['xp'] as num).toInt()) : 0;
-    // Yours follow what you just chose, before the server has it.
-    final all = me ? MyBadges.instance.of(s.cloud.username) : null;
-    final badges = all != null ? shownBadges(s.data, all) : [for (final b in asList(d['badges'])) '$b'];
+    bool has(String k) => !layout.blocksOff.contains(k);
+    final lvl = has('head.level') && cards['xp'] is num ? MiniStats.levelFor((cards['xp'] as num).toInt()) : 0;
+    final streak = has('head.streak') ? valorantStreak(cards['playStreak']) : 0;
+    final (all, badges) = _badgesOf(s, d);
     final bg = me ? myBackground(s) : '${d['bg'] ?? ''}';
-    return Container(
-      height: narrow ? 236 : 300,
+    // 43.0: folded to a strip, as it was, or opened to see the whole picture.
+    final size = StorePrefs.instance.get<int>('profile.head'), w = MediaQuery.sizeOf(context).width;
+    final height = size == 0 ? (narrow ? 112.0 : 136.0) : size == 2 ? (w * (narrow ? 1.05 : 0.5)).clamp(300.0, narrow ? 460.0 : 680.0) : (narrow ? 236.0 : 300.0);
+    final strip = size == 0;
+    final pic = strip ? (narrow ? 64.0 : 84.0) : (narrow ? 80.0 : 108.0);
+    void resize(int to) => setState(() => StorePrefs.instance.put('profile.head', to));
+    Widget fold(IconData icon, String tip, int to) => Tooltip(
+          message: tip,
+          child: Material(
+            color: const Color(0x99000000),
+            shape: cutShape(cut: 6, side: const BorderSide(color: Color(0x55FFFFFF))),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(onTap: () => resize(to), child: Padding(padding: const EdgeInsets.all(7), child: Icon(icon, size: 20, color: Colors.white))),
+          ),
+        );
+    final picture = collectorPic(s, me ? myPicture(s) : '${d['pfp'] ?? ''}', size: pic, border: VColors.red);
+    return AnimatedContainer(
+      duration: Duration(milliseconds: liteEffects ? 0 : 260),
+      curve: Curves.easeOutCubic,
+      height: height,
       decoration: ShapeDecoration(
         shape: cutShape(cut: 18, side: BorderSide(color: VColors.red.withValues(alpha: 0.65), width: 1.4)),
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A1016), Color(0xFF10161D), Color(0xFF160E12)]),
@@ -349,66 +372,60 @@ class _ProfilePageState extends State<ProfilePage> {
       // The words sit on a picture, so this header stays dark on every theme.
       child: Stack(fit: StackFit.expand, children: [
         bgOf(context, bg),
-        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x26000000), Color(0x33000000), Color(0xEB0A0D12)], stops: [0, 0.42, 1]))),
+        DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: const [Color(0x1A000000), Color(0x26000000), Color(0xEB0A0D12)], stops: [0, size == 2 ? 0.62 : 0.42, 1]))),
         Positioned(
-          left: 18,
-          right: 18,
-          bottom: 16,
+          right: 12,
+          top: 12,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (size > 0) fold(Icons.unfold_less, 'Make it smaller', size - 1),
+            if (size > 0 && size < 2) const SizedBox(width: 7),
+            if (size < 2) fold(Icons.unfold_more, size == 0 ? 'Make it bigger' : 'See the whole background', size + 1),
+          ]),
+        ),
+        Positioned(
+          left: strip ? 14 : 18,
+          right: strip ? (size > 0 && size < 2 ? 96 : 58) : 18,
+          bottom: strip ? 14 : 16,
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Stack(clipBehavior: Clip.none, children: [
-              collectorPic(s, me ? myPicture(s) : '${d['pfp'] ?? ''}', size: narrow ? 80 : 108, border: VColors.red),
-              if (me)
-                Positioned(
-                  right: -8,
-                  bottom: -8,
-                  child: Material(
-                    color: VColors.red,
-                    shape: const CircleBorder(),
-                    child: InkWell(customBorder: const CircleBorder(), onTap: () => _edit(s), child: const Padding(padding: EdgeInsets.all(7), child: Icon(Icons.edit, size: 15, color: Colors.white))),
-                  ),
-                ),
-            ]),
+            if (u.isNotEmpty && has('head.status')) WithStatus(u.toLowerCase(), me: me, size: 17, onTap: me ? () => chooseStatus(context) : null, child: picture) else picture,
             const SizedBox(width: 16),
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(narrow ? 30 : 44, weight: FontWeight.w900, color: Colors.white).copyWith(shadows: const [Shadow(color: Color(0xDD000000), blurRadius: 10)]))),
+                  Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(strip ? (narrow ? 23 : 30) : (narrow ? 26 : 37), weight: FontWeight.w900, color: Colors.white).copyWith(shadows: const [Shadow(color: Color(0xDD000000), blurRadius: 10)]))),
                   if (lvl > 0) ...[
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 9),
                     Tooltip(
                       message: 'VALOWISH Level',
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(9, 1, 9, 2),
-                        decoration: ShapeDecoration(shape: cutShape(cut: 5), gradient: const LinearGradient(colors: [Color(0xFFE6C599), Color(0xFF9C6B12)])),
-                        child: Text.rich(
-                          TextSpan(children: [
-                            TextSpan(text: 'Lv. ', style: VText.b(12, weight: FontWeight.w800, color: Colors.black87)),
-                            TextSpan(text: '$lvl', style: VText.d(20, weight: FontWeight.w900, color: Colors.black)),
-                          ]),
-                          semanticsLabel: 'VALOWISH Level $lvl',
-                        ),
+                        padding: const EdgeInsets.fromLTRB(7, 1, 7, 2),
+                        decoration: ShapeDecoration(shape: cutShape(cut: 4), gradient: const LinearGradient(colors: [Color(0xFFE6C599), Color(0xFF9C6B12)])),
+                        child: Text('Lv. $lvl', semanticsLabel: 'VALOWISH Level $lvl', style: VText.b(12, weight: FontWeight.w900, color: Colors.black)),
                       ),
                     ),
                   ],
                 ]),
-                if (u.isNotEmpty && u != name) Text('@$u', style: VText.b(13, weight: FontWeight.w600, color: Colors.white70)),
-                if (u.isNotEmpty && lvl > 0) Padding(padding: const EdgeInsets.only(top: 6), child: LevelPlaceChip(u, onDark: true)),
-                if (badges.isNotEmpty || d['joined'] != null)
+                if (u.isNotEmpty && u != name && !(strip && narrow)) Text('@$u', style: VText.b(12.5, weight: FontWeight.w600, color: Colors.white70)),
+                if (streak > 0 || has('head.badges') && (badges.isNotEmpty || d['joined'] != null))
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: VwBadgeRow(
-                      data: {'badges': badges, 'joined': d['joined']},
-                      compact: true,
-                      onDark: true,
-                      onTap: () => showBadges(
-                        context,
-                        name: name,
-                        badges: badges,
-                        picture: collectorPic(s, me ? myPicture(s) : '${d['pfp'] ?? ''}', size: 54, border: VColors.red),
-                        hidden: all == null ? 0 : all.length - badges.length,
-                        onEdit: me && !widget.preview ? () => _edit(s) : null,
-                      ),
-                    ),
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Wrap(spacing: 7, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      if (streak > 0) StreakPlate(streak),
+                      if (has('head.badges') && (badges.isNotEmpty || d['joined'] != null))
+                        VwBadgeRow(
+                          data: {'badges': badges, if (!strip) 'joined': d['joined']},
+                          compact: true,
+                          onDark: true,
+                          onTap: () => showBadges(
+                            context,
+                            name: name,
+                            badges: badges,
+                            picture: collectorPic(s, me ? myPicture(s) : '${d['pfp'] ?? ''}', size: 54, border: VColors.red),
+                            hidden: all == null ? 0 : all.length - badges.length,
+                            onEdit: me && !widget.preview ? () => _edit(s) : null,
+                          ),
+                        ),
+                    ]),
                   ),
               ]),
             ),
@@ -416,6 +433,18 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ]),
     );
+  }
+
+  /// All your badges (null for someone else), and the ones that show. Yours
+  /// follow what you just chose, before the server has it.
+  (List<String>?, List<String>) _badgesOf(AppScope s, Map d) {
+    final all = _isMe(s) ? MyBadges.instance.of(s.cloud.username) : null;
+    return (all, all != null ? shownBadges(s.data, all) : [for (final b in asList(d['badges'])) '$b']);
+  }
+
+  Widget _badges(AppScope s, Map d) {
+    final (all, badges) = _badgesOf(s, d);
+    return ProfileBadges(key: ValueKey('bd${d['username']}'), badges: badges, name: _name(s, d), me: _isMe(s), hidden: all == null ? 0 : all.length - badges.length, onEdit: _isMe(s) ? () => _edit(s) : null);
   }
 
   /// The buttons under the header. On a phone the first two and a menu, in one row.
