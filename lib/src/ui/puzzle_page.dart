@@ -246,7 +246,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
               ],
             ),
             body: DecoratedBox(
-              decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.9), radius: 1.2, colors: [g.tint.withValues(alpha: 0.13), VColors.bg])),
+              decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.9), radius: 1.2, colors: [Color.alphaBlend(g.tint.withValues(alpha: 0.17), VColors.bg), VColors.bg])),
               child: Column(children: [
                 if (!match && (def.daily && def.endless || def.levels.length > 1))
                   Padding(
