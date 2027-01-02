@@ -21,11 +21,41 @@ class PCard {
   final int rank; // 2..14 (11 J, 12 Q, 13 K, 14 A)
   final int suit; // 0 ♠ 1 ♥ 2 ♦ 3 ♣
   String get r => switch (rank) { 11 => 'J', 12 => 'Q', 13 => 'K', 14 => 'A', _ => '$rank' };
-  String get s => const ['♠', '♥', '♦', '♣'][suit];
   bool get red => suit == 1 || suit == 2;
 }
 
 List<PCard> newDeck() => [for (var s = 0; s < 4; s++) for (var r = 2; r <= 14; r++) PCard(r, s)]..shuffle(_r);
+
+/// 46.0: a suit, drawn, so it looks the same everywhere.
+class SuitMark extends StatelessWidget {
+  const SuitMark(this.suit, this.size, this.color, {super.key});
+  final int suit;
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: _SuitPaint(suit, color));
+}
+
+class _SuitPaint extends CustomPainter {
+  _SuitPaint(this.suit, this.color);
+  final int suit;
+  final Color color;
+  static final _paths = [
+    // Spade, heart, diamond, club.
+    Path()..moveTo(50, 4)..cubicTo(56, 24, 92, 40, 92, 62)..cubicTo(92, 78, 72, 84, 57, 72)..cubicTo(58, 84, 62, 91, 68, 96)..lineTo(32, 96)..cubicTo(38, 91, 42, 84, 43, 72)..cubicTo(28, 84, 8, 78, 8, 62)..cubicTo(8, 40, 44, 24, 50, 4)..close(),
+    Path()..moveTo(50, 94)..cubicTo(42, 74, 6, 58, 6, 32)..cubicTo(6, 8, 40, 2, 50, 26)..cubicTo(60, 2, 94, 8, 94, 32)..cubicTo(94, 58, 58, 74, 50, 94)..close(),
+    Path()..moveTo(50, 3)..cubicTo(58, 20, 72, 38, 86, 50)..cubicTo(72, 62, 58, 80, 50, 97)..cubicTo(42, 80, 28, 62, 14, 50)..cubicTo(28, 38, 42, 20, 50, 3)..close(),
+    Path()..addOval(const Rect.fromLTRB(29, 4, 71, 46))..addOval(const Rect.fromLTRB(5, 38, 47, 80))..addOval(const Rect.fromLTRB(53, 38, 95, 80))..moveTo(44, 40)..lineTo(56, 40)..cubicTo(54, 72, 59, 88, 68, 96)..lineTo(32, 96)..cubicTo(41, 88, 46, 72, 44, 40)..close(),
+  ];
+  @override
+  void paint(Canvas c, Size s) {
+    c.scale(s.width / 100);
+    c.drawPath(_paths[suit], Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_SuitPaint o) => o.suit != suit || o.color != color;
+}
 
 /// 28.1: a premium playing card. It slides in from the shoe when it first
 /// shows (with a whoosh), and turns over in 3D when it's revealed. Corner
@@ -190,7 +220,7 @@ class _CardFront extends StatelessWidget {
     final c = card.red ? const VColor(0xFFD7263D) : const VColor(0xFF15181D);
     final idx = Column(mainAxisSize: MainAxisSize.min, children: [
       Text(card.r, style: TextStyle(color: c, fontSize: w * 0.2, fontWeight: FontWeight.w900, height: 1)),
-      Text(card.s, style: TextStyle(color: c, fontSize: w * 0.16, height: 1)),
+      Padding(padding: EdgeInsets.only(top: w * 0.02), child: SuitMark(card.suit, w * 0.15, c)),
     ]);
     Widget center;
     if (card.rank >= 11 && card.rank <= 13) {
@@ -205,11 +235,11 @@ class _CardFront extends StatelessWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(card.rank == 13 ? Icons.workspace_premium : card.rank == 12 ? Icons.auto_awesome : Icons.shield, color: const VColor(0xFFB8860B), size: w * 0.26),
           Text(card.r, style: TextStyle(color: c, fontSize: w * 0.34, fontWeight: FontWeight.w900, height: 1)),
-          Text(card.s, style: TextStyle(color: c, fontSize: w * 0.18, height: 1)),
+          SuitMark(card.suit, w * 0.17, c),
         ]),
       );
     } else if (card.rank == 14) {
-      center = Center(child: Text(card.s, style: TextStyle(color: c, fontSize: w * 0.6, height: 1, shadows: [Shadow(color: c.withValues(alpha: 0.3), blurRadius: 6)])));
+      center = Center(child: SuitMark(card.suit, w * 0.5, c));
     } else {
       final pts = _layouts[card.rank]!;
       center = Padding(
@@ -219,7 +249,7 @@ class _CardFront extends StatelessWidget {
                 Positioned(
                   left: p.$1 * b.maxWidth - w * 0.11,
                   top: p.$2 * b.maxHeight - w * 0.12,
-                  child: Transform.rotate(angle: p.$2 > 0.55 ? math.pi : 0, child: Text(card.s, style: TextStyle(color: c, fontSize: w * 0.22, height: 1))),
+                  child: Transform.rotate(angle: p.$2 > 0.55 ? math.pi : 0, child: SuitMark(card.suit, w * 0.21, c)),
                 ),
             ])),
       );

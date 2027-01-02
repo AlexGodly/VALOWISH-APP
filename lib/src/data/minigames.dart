@@ -82,7 +82,7 @@ class MiniStats {
   }
 
   /// Saves a finished run. Returns what it earned (no WishCoins past the day's cap).
-  ({int xp, int coins, bool best, bool cooldown}) record(String id, {required int score, int right = 0, int total = 0, String title = ''}) {
+  ({int xp, int coins, bool best, bool cooldown}) record(String id, {required int score, int right = 0, int total = 0, String title = '', int? pay}) {
     final m = raw;
     final games = Map<String, dynamic>.from(asMap(m['games']));
     final g = Map<String, dynamic>.from(asMap(games[id]));
@@ -90,10 +90,12 @@ class MiniStats {
     final isBest = score > oldBest;
     final cd = paidLeft(id) <= 0;
     // XP has no limit; only WishCoins stop at the game's daily cap.
-    final gainXp = (10 + score * 4) * 100;
+    // 46.0: games that count in hundreds say what their score is worth.
+    final worth = pay ?? score;
+    final gainXp = (10 + worth * 4) * 100;
     // 14.1: coins buy collectible cards, so runs pay more.
     // 18.0: minigames pay more.
-    var gainCoins = cd ? 0 : (25 + score * 12 + (isBest ? 75 : 0)).toInt();
+    var gainCoins = cd ? 0 : (25 + worth * 12 + (isBest ? 75 : 0)).toInt();
     final oldLevel = level;
     final newLevel = levelFor(xp + gainXp);
     final levelBonus = newLevel > oldLevel ? levelReward(newLevel) : 0;

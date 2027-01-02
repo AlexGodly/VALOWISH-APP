@@ -303,6 +303,24 @@ void ensureMiniData(AppScope s) {
 
 // ---------------------------------------------------------------- hub
 
+/// 46.0: one kind of game at a time ('' is all of them).
+final _section = ValueNotifier<String>('');
+
+class _SectionChips extends StatelessWidget {
+  const _SectionChips();
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: _section,
+        builder: (_, on, __) => Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final x in ['', ...{for (final g in kMiniGames) g.section}])
+              PremiumChip(label: Text(x.isEmpty ? 'All ${kMiniGames.length} games' : x), selected: on == x, selectedColor: x.isEmpty ? VColors.gold : uniqueColor(x == 'VALORANT dailies' ? 'section:Dailies' : 'section:$x'), onSelected: (_) => _section.value = x),
+          ]),
+        ),
+      );
+}
+
 class MinigamesScreen extends StatelessWidget {
   const MinigamesScreen({super.key, this.embedded = false, this.part = ''});
   final bool embedded;
@@ -333,7 +351,7 @@ class MinigamesScreen extends StatelessWidget {
 
       Widget section(String name, String sub, Color c) {
         final games = kMiniGames.where((g) => g.section == name).toList();
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return ValueListenableBuilder(valueListenable: _section, builder: (_, on, child) => on.isEmpty || on == name ? child! : const SizedBox.shrink(), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // 30.0: a premium header for each section, with its plays and games.
           Padding(
             padding: const EdgeInsets.only(top: 22, bottom: 10),
@@ -373,7 +391,7 @@ class MinigamesScreen extends StatelessWidget {
               itemBuilder: (c, i) => SizedBox(width: 210, child: _GameTile(def: games[i], stats: st.game(games[i].id), index: i)),
             ),
           ),
-        ]);
+        ]));
       }
 
       // 29.0: the level showcase.
@@ -532,6 +550,7 @@ class MinigamesScreen extends StatelessWidget {
         if (part != 'hub') ...[
         WeekHeader(week: weekKey()),
         WeeklyCards(stats: st),
+        const _SectionChips(),
         section('Words', 'A new puzzle for each game every day, and as many as you like', uniqueColor('section:Words')),
         section('Puzzles', 'Numbers, dominoes and tiles', uniqueColor('section:Puzzles')),
         section('VALORANT dailies', 'Agents, maps and skins, new every day', uniqueColor('section:Dailies')),
@@ -663,8 +682,8 @@ class _GameTile extends StatelessWidget {
                 if (plays == 0)
                   Text('Not played yet', style: VText.b(12, color: VColors.green, weight: FontWeight.w700))
                 else ...[
-                  Text('Best $best', style: VText.b(12.5, weight: FontWeight.w800, color: VColors.white)),
-                  if (total > 0) Text('   ${(right * 100 / total).round()}% right', style: VText.b(12, color: VColors.muted)),
+                  Text(def.mode == 'table' ? 'Won $right of $total' : 'Best ${fmt(best)}', style: VText.b(12.5, weight: FontWeight.w800, color: VColors.white)),
+                  if (total > 0 && def.mode != 'table') Text('   ${(right * 100 / total).round()}% right', style: VText.b(12, color: VColors.muted)),
                 ],
                 const Spacer(),
                 if (left < 99) Row(mainAxisSize: MainAxisSize.min, children: [WishCoin(size: 14, dim: left == 0), const SizedBox(width: 3), Text(left == 0 ? 'XP only' : '$left left', style: VText.b(12, color: left == 0 ? VColors.amber : VColors.gold))]),
@@ -757,7 +776,7 @@ class HubTop extends StatelessWidget {
 }
 
 /// The end of a run: score, best, what it earned, play again.
-Future<void> showRunResult(BuildContext context, {required String game, required String title, required int score, int right = 0, int total = 0, String unit = 'points', VoidCallback? again}) async {
+Future<void> showRunResult(BuildContext context, {required String game, required String title, required int score, int right = 0, int total = 0, String unit = 'points', int? pay, VoidCallback? again}) async {
   // 23.0: in a multiplayer match the score goes to the room instead.
   if (Mp.instance.playingMini(game)) {
     Mp.instance.submit(score, final_: true);
@@ -766,7 +785,7 @@ Future<void> showRunResult(BuildContext context, {required String game, required
   }
   final s = AppScope.of(context);
   final st = MiniStats(s.data);
-  final r = st.record(game, score: score, right: right, total: total, title: title);
+  final r = st.record(game, score: score, right: right, total: total, title: title, pay: pay);
   final best = (st.game(game)['best'] as num?)?.toInt() ?? score;
   if (!context.mounted) return;
   // 30.0: a premium result card with its sound.

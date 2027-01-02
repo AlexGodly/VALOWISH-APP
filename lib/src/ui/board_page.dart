@@ -96,7 +96,7 @@ class _BoardPageState extends State<BoardPage> {
   final bool match = Mp.instance.playing && Mp.instance.board?.info.id != null;
   BoardTable? t;
   static final Map<String, (int, int)> _last = {};
-  late int seats = _last[info.id]?.$1 ?? (info.seats.contains(4) && !info.coop ? 4 : info.seats.first);
+  late int seats = _last[info.id]?.$1 ?? (info.coop ? 3 : info.seats.contains(4) ? 4 : info.seats.first);
   late int level = _last[info.id]?.$2 ?? 1;
   bool paid = false, looking = false;
   ({int xp, int coins, bool best, bool cooldown})? got;

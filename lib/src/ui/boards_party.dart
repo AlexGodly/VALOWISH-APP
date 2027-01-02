@@ -65,7 +65,7 @@ class StoryBox extends StatelessWidget {
   final List<String> lines;
   final IconData icon;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Center(child: Container(
         constraints: const BoxConstraints(maxWidth: 620),
         margin: const EdgeInsets.all(12),
         decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line))),
@@ -83,8 +83,11 @@ class StoryBox extends StatelessWidget {
               ),
           ],
         ),
-      );
+      ));
 }
+
+/// Bots don't listen.
+bool _company(BoardTable t) => t.names.where((n) => !BoardTable.bot(n)).length > 1;
 
 Widget _talkButton(BuildContext context, BoardTable t) => tableButton('Say something', () => showTalk(context, t), main: false, icon: Icons.forum_outlined);
 
@@ -162,7 +165,7 @@ class WerewolfView extends StatelessWidget {
         TableActions([
           if (mine && g.moves(me).contains('ready')) tableButton(night ? 'Sleep' : 'I\'m ready to vote', () => t.play('ready'), icon: night ? Icons.bedtime : Icons.how_to_vote),
           if (mine && g.moves(me).contains('-')) tableButton('Nobody', () => t.play('-'), main: false),
-          if (alive && !night) _talkButton(context, t),
+          if (alive && !night && _company(t)) _talkButton(context, t),
         ]),
       ]),
     );
@@ -230,7 +233,7 @@ class _SocietyViewState extends State<SocietyView> {
           tableButton('Help the mission', () => t.play('good'), icon: Icons.check),
           if (spy) tableButton('Make it fail', () => t.play('bad'), color: VColors.red, icon: Icons.dangerous_outlined),
         ],
-        _talkButton(context, t),
+        if (_company(t)) _talkButton(context, t),
       ]),
     ]);
   }
@@ -284,7 +287,7 @@ class _IslandViewState extends State<IslandView> {
           if (can.any((m) => m.startsWith('give'))) tableButton('Share', () => setState(() => act = act == 'give' ? '' : 'give'), main: false, icon: Icons.volunteer_activism_outlined),
           tableButton('Steal', () => setState(() => act = act == 'steal' ? '' : 'steal'), main: false, icon: Icons.back_hand_outlined),
         ],
-        _talkButton(context, t),
+        if (_company(t)) _talkButton(context, t),
       ]),
     ]);
   }
@@ -704,12 +707,12 @@ class _WhichAgentViewState extends State<WhichAgentView> {
       if (mine && pick.isNotEmpty)
         TableActions([tableButton('It\'s $pick', () => t.play('g$pick'), icon: Icons.check), tableButton('Not yet', () => setState(() => pick = ''), main: false)])
       else if (mine) ...[
-        SizedBox(height: 44, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3), children: [for (final k in q.keys) Padding(padding: const EdgeInsets.only(right: 7), child: PremiumChip(label: Text(k[0].toUpperCase() + k.substring(1)), selected: fact == k, selectedColor: VColors.gold, onSelected: (_) => setState(() => fact = k)))])),
+        SizedBox(height: 44, child: Center(child: ListView(shrinkWrap: true, scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3), children: [for (final k in q.keys) Padding(padding: const EdgeInsets.only(right: 7), child: PremiumChip(label: Text(k[0].toUpperCase() + k.substring(1)), selected: fact == k, selectedColor: VColors.gold, onSelected: (_) => setState(() => fact = k)))]))),
         SizedBox(
           height: 52,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 3, 12, 7), children: [
+          child: Center(child: ListView(shrinkWrap: true, scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 3, 12, 7), children: [
             for (final v in q[fact] ?? const <String>[]) Padding(padding: const EdgeInsets.only(right: 7), child: OutlinedButton(onPressed: asked.contains('$fact=$v') ? null : () => t.play('q$fact=$v'), child: Text('$v?'))),
-          ]),
+          ])),
         ),
       ] else
         const SizedBox(height: 96),
@@ -1035,7 +1038,7 @@ class _WordBoardViewState extends State<WordBoardView> {
                   if (g.at[i].isNotEmpty) return LetterTile(g.at[i], q, lit: g.last.contains(i));
                   if (i == at) return Icon(down ? Icons.arrow_downward : Icons.arrow_forward, size: q * 0.72, color: VColors.gold);
                   final k = g.bonus(i);
-                  return k == 0 || q < 25 ? null : Center(child: Text(i == n * n ~/ 2 ? '★' : '${k > 10 ? k - 10 : k}${k > 10 ? 'W' : 'L'}', style: VText.d(q * 0.42, weight: FontWeight.w900, color: Colors.white70)));
+                  return k == 0 || q < 25 ? null : Center(child: i == n * n ~/ 2 ? Icon(Icons.star, size: q * 0.7, color: Colors.white70) : Text('${k > 10 ? k - 10 : k}${k > 10 ? 'W' : 'L'}', style: VText.d(q * 0.42, weight: FontWeight.w900, color: Colors.white70)));
                 },
               ),
             ),

@@ -578,7 +578,7 @@ class TableSoccer extends ShotGame {
   void _line() {
     discs = [Disc(90, 50, 2.9, 0, mass: 0.45)];
     for (var s = 0; s < 2; s++) {
-      for (final (x, y) in const [(12.0, 50.0), (38.0, 24.0), (38.0, 76.0), (66.0, 38.0), (66.0, 62.0)]) {
+      for (final (x, y) in const [(12.0, 50.0), (34.0, 41.0), (34.0, 59.0), (64.0, 30.0), (64.0, 70.0)]) {
         discs.add(Disc(s == 0 ? x : 180 - x, y, cap, 1, owner: s));
       }
     }

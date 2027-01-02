@@ -116,6 +116,8 @@ class _SkillRunState extends State<_SkillRun> with SingleTickerProviderStateMixi
       final dt = math.min(0.05, (t - _last).inMicroseconds / 1e6);
       _last = t;
       if (done || Mp.instance.intro) return;
+      // Alone, the time starts with your first touch.
+      if (!started && !Mp.instance.playing) return;
       g.time += dt;
       g.tick(dt);
       if (g.limit > 0 && g.time >= g.limit) g.over = true;
@@ -129,21 +131,25 @@ class _SkillRunState extends State<_SkillRun> with SingleTickerProviderStateMixi
       ..start();
   }
 
-  bool _key(KeyEvent e) => e is! KeyUpEvent && mounted && !done && ModalRoute.of(context)?.isCurrent != false && g.key(e.logicalKey);
+  bool _begin() {
+    if (started || Mp.instance.playing) return false;
+    setState(() => started = true);
+    return true;
+  }
+
+  bool _key(KeyEvent e) => e is! KeyUpEvent && mounted && !done && ModalRoute.of(context)?.isCurrent != false && started | Mp.instance.playing && g.key(e.logicalKey);
 
   Future<void> _end() async {
     done = true;
     setState(() {});
     await Future<void>.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
-    final match = Mp.instance.playingMini(widget.info.id), pay = (g.score * widget.info.worth).round();
+    final pay = (g.score * widget.info.worth).round();
     await showRunResult(context,
         game: widget.info.id,
         title: widget.info.title,
-        score: match ? g.score : pay,
-        right: 1,
-        total: 1,
-        unit: match ? 'points' : 'for ${g.score} points',
+        score: g.score,
+        pay: pay,
         again: () => setState(() {
               g = _new();
               done = started = false;
@@ -220,6 +226,7 @@ class _SkillRunState extends State<_SkillRun> with SingleTickerProviderStateMixi
                       behavior: HitTestBehavior.opaque,
                       onPointerDown: (e) {
                         if (done || Mp.instance.intro) return;
+                        if (_begin()) return;
                         started = true;
                         _at = _was = e.localPosition / k;
                         _downAt = g.time;
@@ -230,20 +237,40 @@ class _SkillRunState extends State<_SkillRun> with SingleTickerProviderStateMixi
                       },
                       onPointerHover: (e) => done ? null : g.move(e.localPosition / k),
                       onPointerMove: (e) {
-                        if (done) return;
+                        if (done || _trail.isEmpty) return;
                         _at = e.localPosition / k;
                         _trail.add((g.time, _at));
                         _trail.removeWhere((x) => g.time - x.$1 > 0.12 && _trail.length > 2);
                         g.move(_at);
                       },
                       onPointerUp: (e) {
-                        if (done) return;
+                        if (done || _trail.isEmpty) return;
                         final a = _trail.first, d = g.time - a.$1, all = math.max(0.03, g.time - _downAt);
                         g.up(e.localPosition / k, d > 0.02 ? (_at - a.$2) / d : (_at - _was) / all);
                       },
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
-                        child: CustomPaint(size: s, painter: _SkillPaint(g, k, frame)),
+                        child: Stack(children: [
+                          CustomPaint(size: s, painter: _SkillPaint(g, k, frame)),
+                          if (!started && !Mp.instance.playing)
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: const Color(0xAA06080C),
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(18),
+                                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                      Container(width: 76, height: 76, decoration: const BoxDecoration(color: VColors.red, shape: BoxShape.circle), child: const Icon(Icons.play_arrow, size: 50, color: Colors.white)),
+                                      const SizedBox(height: 14),
+                                      Text('Tap to start', style: VText.d(30, weight: FontWeight.w900, color: Colors.white)),
+                                      const SizedBox(height: 10),
+                                      ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: Text(widget.info.how.join('\n'), textAlign: TextAlign.center, style: VText.b(14.5, color: Colors.white70))),
+                                    ]),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ]),
                       ),
                     );
                   },

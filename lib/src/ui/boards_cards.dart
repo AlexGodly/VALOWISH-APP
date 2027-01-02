@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import '../engine/engine.dart' show fmt;
 import '../games/board_match.dart';
 import '../games/cards.dart';
-import '../games/table_game.dart' show cardRank, cardSuit, kCardRanks, kCardSuits;
+import '../games/table_game.dart' show cardRank, cardSuit, kCardRanks;
 import 'board_page.dart';
 import 'boards_grid.dart';
-import 'gambling_more.dart' show CardView, PCard;
+import 'gambling_more.dart' show CardView, PCard, SuitMark;
 import 'theme.dart';
 
 /// Our cards in the look of the gambling tables.
@@ -95,7 +95,7 @@ class Felt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.fromLTRB(10, 4, 10, 6),
-        constraints: const BoxConstraints(maxWidth: 1040),
+        width: math.min(1040, MediaQuery.sizeOf(context).width - 20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
           gradient: RadialGradient(radius: 0.95, colors: [Color.lerp(color, Colors.white, 0.1)!, color, Color.lerp(color, Colors.black, 0.5)!], stops: const [0, 0.5, 1]),
@@ -311,7 +311,7 @@ class _HoldemViewState extends State<HoldemView> {
               child: out
                   ? const Icon(Icons.close, color: Colors.white38)
                   : Stack(children: [
-                      for (var i = 0; i < 2; i++) Positioned(left: i * 17.0, child: showing ? _mini(g.shown[s][i]) : const CardBack(28)),
+                      for (var i = 0; i < 2; i++) Positioned(left: i * 17.0, child: showing ? miniCard(g.shown[s][i]) : const CardBack(28)),
                     ]),
             ),
             const SizedBox(width: 6),
@@ -371,11 +371,11 @@ class _HoldemViewState extends State<HoldemView> {
         ]),
       ),
       if (raise)
-        Row(children: [
+        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: Row(children: [
           const SizedBox(width: 14),
           Expanded(child: Slider(value: v, min: low.toDouble(), max: math.max(low, all).toDouble(), divisions: all > low ? math.max(1, (all - low) ~/ 10) : null, onChanged: all > low ? (x) => setState(() => to = x) : null)),
           SizedBox(width: 84, child: Text(v.round() >= all ? 'All in' : fmt(v.round()), style: VText.d(21, weight: FontWeight.w900, color: VColors.gold))),
-        ]),
+        ])),
       TableActions([
         if (can.contains('fold')) tableButton('Fold', () => t.play('fold'), main: false, icon: Icons.close),
         tableButton(owe > 0 ? 'Call ${fmt(math.min(owe, g.chips[me]))}' : 'Check', mine ? () => t.play('call') : null, icon: Icons.check),
@@ -384,16 +384,18 @@ class _HoldemViewState extends State<HoldemView> {
     ]);
   }
 
-  Widget _mini(int c) => Container(
+}
+
+/// A card as small as it can still be read.
+Widget miniCard(int c) => Container(
         width: 28,
         height: 40,
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(3), border: Border.all(color: const Color(0x66000000))),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Text(kCardRanks[cardRank(c)], style: VText.d(16, weight: FontWeight.w900, color: cardSuit(c) == 1 || cardSuit(c) == 2 ? const Color(0xFFD02B35) : const Color(0xFF14171D))),
-          Text(kCardSuits[cardSuit(c)], style: TextStyle(fontSize: 13, height: 1, color: cardSuit(c) == 1 || cardSuit(c) == 2 ? const Color(0xFFD02B35) : const Color(0xFF14171D))),
+          SuitMark(const [3, 2, 1, 0][cardSuit(c)], 13, cardSuit(c) == 1 || cardSuit(c) == 2 ? const Color(0xFFD02B35) : const Color(0xFF14171D)),
         ]),
       );
-}
 
 // ---------------------------------------------------------------- gin rummy
 
@@ -509,14 +511,16 @@ class _TrickViewState extends State<TrickView> {
     final hearts = g is Hearts ? g : null, spades = g is Spades ? g : null;
     final passing = hearts?.passing != null, bidding = spades?.bidding ?? false;
     final ok = mine && !passing && !bidding ? g.playable(me).toSet() : const <int>{};
-    final hand = [...g.hands[me]]..sort();
+    // Red and black in turn.
+    int key(int c) => const [0, 1, 3, 2][cardSuit(c)] * 13 + cardRank(c);
+    final hand = [...g.hands[me]]..sort((a, b) => key(a).compareTo(key(b)));
     give.removeWhere((c) => !hand.contains(c));
     // A full trick stays until the next card.
     final show = g.trick.isNotEmpty ? g.trick : g.before;
     Widget spot(int k) {
       final s = (me + k) % 4, c = show[s];
       return Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(width: w + 8, height: w * 1.4, child: c == null ? null : PopIn(key: ValueKey('t$s$c'), child: playCard(c, w, dim: g.trick.isEmpty && g.beforeWon != s))),
+        SizedBox(width: w + 8, height: w * 1.4, child: c == null ? Container(margin: const EdgeInsets.symmetric(horizontal: 4), decoration: BoxDecoration(borderRadius: BorderRadius.circular(w * 0.09), border: Border.all(color: Colors.white24, width: 1.5))) : PopIn(key: ValueKey('t$s$c'), child: playCard(c, w, dim: g.trick.isEmpty && g.beforeWon != s))),
         Text(seatName(t, s), style: VText.b(12.5, weight: FontWeight.w800, color: seatColor(s))),
       ]);
     }
@@ -614,7 +618,8 @@ class _CribbageViewState extends State<CribbageView> {
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   laying ? CardBack(w) : playCard(g.up, w),
                   const SizedBox(width: 18),
-                  Flexible(
+                  SizedBox(
+                    width: math.min(420, MediaQuery.sizeOf(context).width - w - 90),
                     child: g.line.isEmpty && g.counted.isNotEmpty
                         ? SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [for (final c in g.counted.map((c) => c.split(':'))) Text('${seatName(t, int.parse(c[0]))}, ${c[1]}: ${c[2]}', style: VText.b(14.5, weight: FontWeight.w700, color: seatColor(int.parse(c[0]))))]))
                         : Shrink(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -882,7 +887,9 @@ class _BluffViewState extends State<BluffView> {
           color: const Color(0xFF3B1F4D),
           child: Shrink(child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (called != null) ...[
-              Text('${seatName(t, called.$1)} called ${seatName(t, called.$2)}: ${called.$3.map((c) => '${kCardRanks[cardRank(c)]}${kCardSuits[cardSuit(c)]}').join(' ')}', textAlign: TextAlign.center, style: VText.b(15, weight: FontWeight.w800, color: VColors.gold)),
+              Text('${seatName(t, called.$1)} called ${seatName(t, called.$2)}. ${g.note}', textAlign: TextAlign.center, style: VText.b(15, weight: FontWeight.w800, color: VColors.gold)),
+              const SizedBox(height: 6),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final c in called.$3) Padding(padding: const EdgeInsets.all(3), child: miniCard(c))]),
               const SizedBox(height: 10),
             ],
             SizedBox(
