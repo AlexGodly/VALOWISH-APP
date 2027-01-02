@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart' show Item;
-import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
+import '../data/tcg_book.dart' show cardItem, TcgBook;
 import '../data/identity.dart';
 import '../data/share_profile.dart' show setLook;
 import '../data/vw_friends.dart';

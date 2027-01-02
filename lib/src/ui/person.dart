@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/rewards.dart';
 import '../data/multiplayer.dart' show isBot, kMpBots;
 import '../data/people.dart';
-import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
+import '../data/tcg_book.dart' show cardItem, TcgBook;
 import 'collectors.dart' show collectorPic, BgImage, bgArt, parseBg;
 import 'profile_page.dart' show openProfile;
 import 'theme.dart';

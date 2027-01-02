@@ -1067,6 +1067,15 @@ Set<String> freshPositions(Map<String, int> before, List<String> got) {
   return out;
 }
 
+Color editionColor(String e) => switch (e) {
+      'Select' => const VColor(0xff5a9fe2),
+      'Deluxe' => const VColor(0xff009587),
+      'Premium' => const VColor(0xffd1548d),
+      'Exclusive' => const VColor(0xfff5955b),
+      'Ultra' => const VColor(0xfffad663),
+      _ => VColors.muted,
+    };
+
 class PackOpenScreen extends StatefulWidget {
   const PackOpenScreen({super.key, required this.title, required this.paid, required this.ids, required this.fresh});
   final String title;

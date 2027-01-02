@@ -48,7 +48,7 @@ Widget _pad(List<Widget> children) => ListView(padding: const EdgeInsets.fromLTR
 
 /// A text or number field that keeps its own words.
 class _Field extends StatefulWidget {
-  const _Field({super.key, required this.label, required this.value, required this.onChanged, this.hint = '', this.digits = false, this.lines = 1, this.max = 200});
+  const _Field({required this.label, required this.value, required this.onChanged, this.hint = '', this.digits = false, this.lines = 1, this.max = 200});
   final String label, value, hint;
   final bool digits;
   final int lines, max;
