@@ -604,10 +604,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           Expanded(
             child: LayoutBuilder(builder: (context, box) {
               final h = MediaQuery.sizeOf(context).width < 420 ? 44.0 : 56.0;
+              final wallet = Live(builder: (context, s) => WalletBar(size: box.maxWidth < 820 ? 16 : box.maxWidth < 1000 ? 19 : 21, height: h));
               return PlateStrip(height: h, width: box.maxWidth, children: [
-                ValowishChip(name: wide),
-                phoneWallet ? const Expanded(child: ProfileChip(fill: true)) : const Flexible(child: ProfileChip()),
-                if (!phoneWallet) Live(builder: (context, s) => WalletBar(size: box.maxWidth < 820 ? 16 : 19, height: h)),
+                // 46.0: on computers the strip is as wide as the window: the three
+                // big plates share the room.
+                box.maxWidth >= 1000 ? Expanded(flex: 10, child: ValowishChip(name: wide)) : ValowishChip(name: wide),
+                const Expanded(flex: 13, child: ProfileChip(fill: true)),
+                if (!phoneWallet) box.maxWidth >= 1000 ? Expanded(flex: 11, child: wallet) : wallet,
                 ...topActions(context, h),
               ]);
             }),

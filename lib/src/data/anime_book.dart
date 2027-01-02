@@ -29,10 +29,12 @@ class AnimeApi {
   static const _url = 'https://graphql.anilist.co', perRequest = 5;
 
   /// AniList gives 25 characters a page, and up to 8 pages of a show at once.
-  /// That is every character of nearly every show. The few with more (One Piece)
-  /// get the rest when someone opens them.
+  /// That is every character of nearly every show. 46.0: the rest of the few with
+  /// more (One Piece) is a file on the website, so packs and shops deal everyone.
   static const perPage = 25, pages = 8, perShow = perPage * pages;
   static const _pics = 'https://s4.anilist.co/file/anilistcdn/character/';
+
+  static const _site = 'https://alexgodly.github.io/VALOWISH/data/tcg/ani';
 
   /// AniList answers 30 questions a minute: one every 2.2 seconds at most.
   static const gap = Duration(milliseconds: 2200);
@@ -43,7 +45,7 @@ class AnimeApi {
   Future<void> _turn = Future.value();
   http.Client client = http.Client();
 
-  static String _key(String game) => 'tcg.ani.2.$game';
+  static String _key(String game) => 'tcg.ani.3.$game';
   static int showId(String game) => int.tryParse(game.substring(kAnimeStart.length)) ?? 0;
 
   Map? _saved(String game) {
@@ -132,14 +134,32 @@ class AnimeApi {
     final j = await _ask('{${[for (final g in l) _ask8(g, 1)].join(' ')}}');
     final out = <String, List<AnimeCharacter>>{};
     for (final g in l) {
-      final (now, more) = _pages(j?['m${showId(g)}'] as Map?, 1);
+      var (now, more) = _pages(j?['m${showId(g)}'] as Map?, 1);
       if (now.isEmpty) continue;
+      if (more) {
+        final rest = await _rest(g);
+        if (rest.isNotEmpty) {
+          final first = {for (final c in now) c.id};
+          now = [...now, for (final c in rest) if (!first.contains(c.id)) c];
+          more = false;
+        }
+      }
       final have = {for (final c in now) c.id}, was = _saved(g), page = (was?['page'] as num?)?.toInt() ?? 0;
       final all = [...now, for (final c in _rows(was?['rows'])) if (!have.contains(c.id)) c];
       out[g] = all;
       await _save(g, all, page: page > pages ? page : pages, head: now.length, more: more && (page <= pages || was?['more'] == true), renew: true);
     }
     return out;
+  }
+
+  /// The characters after the first [perShow], from the website's file.
+  Future<List<AnimeCharacter>> _rest(String game) async {
+    try {
+      final r = await client.get(Uri.parse('$_site/${showId(game)}.json')).timeout(const Duration(seconds: 15));
+      return r.statusCode == 200 ? _rows((jsonDecode(utf8.decode(r.bodyBytes)) as Map)['rows']) : const [];
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// The next [perShow] characters of a show with more than that. Null when it

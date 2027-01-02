@@ -15,7 +15,7 @@ import 'gambling_premium.dart';
 import 'pack_sfx.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'theme.dart';
-import '../data/multiplayer.dart' show Mp, mpRng;
+import '../data/multiplayer.dart' show Mp;
 import 'unique_colors.dart';
 import 'widgets.dart';
 import 'wishcoin.dart';
@@ -1130,7 +1130,8 @@ class _RussianRouletteGameState extends State<RussianRouletteGame> with TickerPr
       live = true;
       bang = false;
       pulled = 0;
-      bullet = mpRng().nextInt(6);
+      // 46.0: a new place every round, in a match too (it was the match's one number).
+      bullet = math.Random().nextInt(6);
       win = null;
       msg = '';
     });
