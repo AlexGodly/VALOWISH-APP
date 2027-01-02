@@ -701,7 +701,7 @@ class _CardMaker extends StatefulWidget {
 
 class _CardMakerState extends State<_CardMaker> {
   static const _inks = ['#ff4655', '#ff8a3d', '#e6a817', '#f4e04d', '#2fbf8a', '#12b5a6', '#3fa9ff', '#5b6cff', '#8a5cf6', '#e4508f', '#f2efe6', '#c0c6cc', '#5d6670', '#1d2530', '#12161d', '#3a1020', '#10233f', '#0f2f26'];
-  late final Map<String, dynamic> b = {'name': '', 'tier': 1, 'pic': '', 'frame': widget.id == null ? 'classic' : 'plain', 'c1': '${CardRules.instance.games[widget.game]?['color'] ?? _colors.first}', 'c2': '#12161d', ...asMap(CardRules.instance.cards[widget.id])};
+  late final Map<String, dynamic> b = {'name': '', 'tier': 1, 'pic': '', 'frame': widget.id == null ? 'classic' : 'plain', 'c1': '${CardRules.instance.games[widget.game]?['color'] ?? _colors.first}'.toLowerCase(), 'c2': '#12161d', ...asMap(CardRules.instance.cards[widget.id])};
   int _look = 0;
   bool busy = false;
 

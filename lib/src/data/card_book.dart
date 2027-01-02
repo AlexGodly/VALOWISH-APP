@@ -1461,21 +1461,35 @@ class CardBook {
 
   /// The anime shows you have a card of.
   List<String> get ownedShows {
+    _lookOwned();
+    return _ownedShows;
+  }
+
+  /// Every card game you have a card of: switched off, its cards stay in your
+  /// collection.
+  Set<String> get ownedGames {
+    _lookOwned();
+    return _ownedGames;
+  }
+
+  void _lookOwned() {
     final c = cards;
     if (!identical(c, _showsOf)) {
       _showsOf = c;
-      final have = {for (final id in c.keys) if (id.startsWith('tcg:$kAnimeStart')) tcgGameOf(id)};
+      final have = {for (final id in c.keys) if (id.startsWith('tcg:')) tcgGameOf(id)};
+      _ownedGames = have;
       _ownedShows = [for (final s in TcgBook.instance.shows) if (have.contains(s.id)) s.id];
       if (TcgBook.instance.shows.isEmpty) _showsOf = null;
     }
-    return _ownedShows;
   }
+
+  static Set<String> _ownedGames = const {};
 
   static Object? _showsOf;
   static List<String> _ownedShows = const [];
 
   /// Every kind of card the collection shows: VALORANT's, then each game turned on.
-  List<(String, String)> get kinds => [...kCardKinds, for (final g in activeGames) ('tcg:$g', tcgGame(g)!.name), if (tcgOn) for (final g in ownedShows) ('tcg:$g', tcgGame(g)!.name)];
+  List<(String, String)> get kinds => [...kCardKinds, if (tcgOn) for (final g in kTcgGames) if (gameOn(g.id) || ownedGames.contains(g.id)) ('tcg:${g.id}', g.name), if (tcgOn) for (final g in ownedShows) ('tcg:$g', tcgGame(g)!.name)];
 
   /// Today's 8 "any card" slots (card games on): a card of any game, VALORANT
   /// being one of them.

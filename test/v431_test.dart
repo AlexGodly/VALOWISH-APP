@@ -61,6 +61,11 @@ void main() {
     expect(b.gameOn('ani-21'), isFalse);
     expect(b.soloGames, isNot(contains('yugioh')));
     expect(b.soloGames, contains('pokemon'));
+    // Cards of a game that is off stay in the collection.
+    b.addCards(['tcg:yugioh:1']);
+    expect([for (final k in b.kinds) k.$1], contains('tcg:yugioh'));
+    b.removeCard('tcg:yugioh:1');
+    expect([for (final k in b.kinds) k.$1], isNot(contains('tcg:yugioh')));
   });
 
   test('anime shows are card games of their own', () {

@@ -49,7 +49,7 @@ import 'streak_alert_switches.dart';
 import 'ui_sfx.dart';
 import 'limited_packs.dart' show GameCover, LimitedPacksTab;
 import 'special_drops.dart' show SpecialDrops;
-import 'market_cards.dart' show showCardMenu;
+import 'market_cards.dart' show CardThumb, showCardMenu;
 import 'notices_screen.dart' show NoticeSettings;
 import 'premium_tabs.dart';
 
@@ -2615,7 +2615,7 @@ class CardGamePack extends StatelessWidget {
                   alignment: const Alignment(0, -0.15),
                   child: FractionallySizedBox(
                     widthFactor: 0.62,
-                    child: Transform.rotate(angle: -0.06, child: AspectRatio(aspectRatio: 0.72, child: IgnorePointer(child: CollectCard(item: front)))),
+                    child: Transform.rotate(angle: -0.06, child: AspectRatio(aspectRatio: 0.72, child: IgnorePointer(child: CardSides.instance.sideways(front) ? LayoutBuilder(builder: (context, b) => CardThumb(front!, width: b.maxWidth)) : CollectCard(item: front)))),
                   ),
                 )
               else if (kindKey.startsWith('tcg:'))
