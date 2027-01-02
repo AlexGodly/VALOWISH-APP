@@ -476,8 +476,8 @@ class CurrencyAmount extends StatelessWidget {
 /// tracked balance; Radianite and Kingdom Credits come from the Riot account of
 /// the active profile once its store has been loaded.
 ///
-/// 45.0: one more plate of the top bar: against the Riot account's on computers,
-/// hanging under both plates on phones ([wide]).
+/// 45.0: one more plate of the top bar, against the Riot account's, on computers.
+/// Phones have a row of its own under the header ([wide]).
 class WalletBar extends StatelessWidget {
   const WalletBar({super.key, this.size = 15, this.wide = false, this.height = 56});
   final double size, height;
@@ -495,6 +495,18 @@ class WalletBar extends StatelessWidget {
     };
     final order = StorePrefs.instance.get<String>('wallet.order').split(',');
     final keys = [...order.where(amounts.containsKey), ...amounts.keys.where((k) => !order.contains(k))];
+    // Phones: the row it always was.
+    if (wide) {
+      return InkWell(
+        onTap: () => _details(context),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: ShapeDecoration(shape: cutShape(cut: 6, side: const BorderSide(color: VColor(0xFF4A3A28))), color: const VColor(0x1AE6C599)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [for (final k in keys) CurrencyAmount(amounts[k]!.$1, amounts[k]!.$2, size: size, color: k == 'vp' ? VColors.gold : VColors.text)]),
+        ),
+      );
+    }
     // The plate is dark on every theme, like its neighbours.
     Widget one(String k) {
       final (cur, n) = amounts[k]!;
@@ -511,21 +523,10 @@ class WalletBar extends StatelessWidget {
 
     final row = Row(mainAxisSize: MainAxisSize.min, children: [
       for (final (i, k) in keys.indexed) ...[
-        if (i > 0) Padding(padding: EdgeInsets.symmetric(horizontal: size * (wide ? 0.5 : 0.62)), child: CustomPaint(size: Size(height * 0.13, height * 0.52), painter: const _Slash())),
+        if (i > 0) Padding(padding: EdgeInsets.symmetric(horizontal: size * 0.62), child: CustomPaint(size: Size(height * 0.13, height * 0.52), painter: const _Slash())),
         one(k),
       ],
     ]);
-    if (wide) {
-      return Material(
-        color: const Color(0xFF12161D),
-        shape: const BeveledRectangleBorder(side: BorderSide(color: Color(0xB3FF4655), width: 1.2), borderRadius: BorderRadius.only(bottomLeft: Radius.circular(8), bottomRight: Radius.circular(8))),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _details(context),
-          child: SizedBox(height: height, width: double.infinity, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: FittedBox(fit: BoxFit.scaleDown, child: row))),
-        ),
-      );
-    }
     return TopPlate(
       left: false,
       height: height,

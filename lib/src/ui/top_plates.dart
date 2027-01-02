@@ -91,11 +91,8 @@ class _PlateInk extends CustomPainter {
 }
 
 class TopPlate extends StatelessWidget {
-  const TopPlate({super.key, required this.left, required this.height, required this.accent, required this.tint, required this.child, this.art, this.onTap, this.both = false, this.cut, this.edge});
+  const TopPlate({super.key, required this.left, required this.height, required this.accent, required this.tint, required this.child, this.art, this.onTap, this.both = false, this.edge});
   final bool left, both;
-
-  /// How much of its corner is cut (0: something hangs right below it).
-  final double? cut;
 
   /// The edge, when it isn't [accent].
   final List<Color>? edge;
@@ -111,7 +108,7 @@ class TopPlate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = PlateShape(left: left, both: both, cut: cut ?? height * 0.2);
+    final shape = PlateShape(left: left, both: both, cut: height * 0.2);
     // The words sit on a picture: dark on every theme.
     return SizedBox(
       height: height,
