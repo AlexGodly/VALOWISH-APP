@@ -130,7 +130,8 @@ class Ocho extends CardGame {
   @override
   String bot(int seat, int level, math.Random r) {
     final l = moves(seat);
-    if (level == 0) return l[r.nextInt(l.length)];
+    final ok = [for (final m in l) if (m[0] == 'c') m];
+    if (level == 0 && ok.isNotEmpty) return ok[r.nextInt(ok.length)];
     int of(int k) => hands[seat].where((c) => !wild(c) && c ~/ 13 == k).length;
     final low = [for (var s = 0; s < seats; s++) if (s != seat) hands[s].length].reduce(math.min);
     double rate(String m) {

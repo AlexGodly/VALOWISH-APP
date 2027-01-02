@@ -1084,6 +1084,7 @@ class Brawlbots extends TogetherGameBase {
   ((int, int), int) ray((int, int) from, int dx, int dy, List<(int, int)> who, int me) {
     final n = math.max(dx.abs(), dy.abs());
     var last = from;
+    if (n == 0) return (from, -1);
     for (var i = 1; i < 40; i++) {
       // Whole numbers only, so every device agrees.
       final p = (from.$1 + _div(dx * i, n), from.$2 + _div(dy * i, n));
