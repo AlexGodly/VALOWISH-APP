@@ -19,6 +19,7 @@ import 'profiles.dart';
 import 'shell_tabs.dart';
 import 'tab_host.dart';
 import 'shop_history_screen.dart';
+import 'plan_screen.dart' show PlanScreen;
 import 'riot_screens.dart';
 import 'reveal_card.dart';
 import 'skin_page.dart';
@@ -103,6 +104,7 @@ class _StoreTabsState extends State<StoreTabs> {
         ('reviews', 'STORE REVIEWS', Icons.task_alt),
         ('history', 'STORE HISTORY', Icons.calendar_month),
         ('purchases', 'PURCHASES', Icons.receipt_long_outlined),
+        ('spent', 'MONEY SPENT', Icons.payments_outlined),
       ];
       final tabs = TabLayout.arrange(context, 'Store', every, (t) => TabInfo(t.$1, t.$2.split(' · ').first, t.$3), make: (t) => (t.id, t.label.toUpperCase(), t.icon));
       if (tab.contains(':') ? !tabs.any((t) => t.$1 == tab) : !every.any((t) => t.$1 == tab)) tab = widget.only == 'night' ? 'night' : 'daily';
@@ -129,6 +131,8 @@ class _StoreTabsState extends State<StoreTabs> {
         body = const StoreReviewsView();
       } else if (tab == 'purchases') {
         body = const PurchasesView();
+      } else if (tab == 'spent') {
+        body = const PlanScreen(only: 'spent');
       } else if (tab == 'night') {
         final current = store != null && store.nightMarket.isNotEmpty;
         final offers = current ? store.nightMarket : saved?.offers ?? const <StoreOffer>[];

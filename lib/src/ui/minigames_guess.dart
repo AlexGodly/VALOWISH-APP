@@ -8,7 +8,8 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import '../data/discover_data.dart';
 import '../data/game_content.dart' show RankTier;
 import '../data/multiplayer.dart' show Mp, mpLive, mpRng;
-import 'minigames_screen.dart' show MiniQ, MiniOpt, showRunResult, gamePad, confirmLeaveRun;
+import 'game_stage.dart';
+import 'minigames_screen.dart' show MiniOpt, MiniQ, agentOpt, miniDef, showRunResult;
 import 'net_image.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'theme.dart';
@@ -103,9 +104,15 @@ MiniQ? qSilhouette(AppScope s, math.Random r) {
   final (opts, i) = _pick(MiniOpt(a.name, image: a.icon, round: true), [for (final w in wrong) MiniOpt(w.name, image: w.icon, round: true)], 4, r);
   return MiniQ(
     title: 'Whose silhouette is this?',
-    prompt: SizedBox(
-      height: 190,
-      child: ColorFiltered(colorFilter: const ColorFilter.mode(VColors.black, BlendMode.srcIn), child: webImage(a.portrait, fit: BoxFit.contain)),
+    // A light behind them, so the shadow stands out.
+    prompt: inScene(
+      (h) => Container(
+        height: h,
+        width: h * 1.3,
+        decoration: BoxDecoration(gradient: RadialGradient(radius: 0.62, colors: [VColors.white.withValues(alpha: 0.5), Colors.transparent])),
+        child: ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFF05070A), BlendMode.srcIn), child: webImage(a.portrait, fit: BoxFit.contain, filterQuality: FilterQuality.high)),
+      ),
+      most: 620,
     ),
     options: opts,
     answer: i,
@@ -119,10 +126,10 @@ MiniQ? qEmojiAgent(AppScope s, math.Random r) {
   if (ags.length < 4) return null;
   final a = ags[r.nextInt(ags.length)];
   final wrong = _agents().where((x) => x.id != a.id).toList()..shuffle(r);
-  final (opts, i) = _pick(MiniOpt(a.name, image: a.icon, round: true), [for (final w in wrong) MiniOpt(w.name, image: w.icon, round: true)], 4, r);
+  final (opts, i) = _pick(agentOpt(a), [for (final w in wrong) agentOpt(w)], 4, r);
   return MiniQ(
     title: 'Which agent do these emojis describe?',
-    prompt: Padding(padding: const EdgeInsets.symmetric(vertical: 18), child: Text(kAgentEmoji[a.name]!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 42, letterSpacing: 6))),
+    prompt: inScene((h) => FittedBox(fit: BoxFit.scaleDown, child: Text(kAgentEmoji[a.name]!, style: TextStyle(fontSize: (h * 0.42).clamp(44, 92).toDouble(), letterSpacing: 10))), usual: 110),
     options: opts,
     answer: i,
     grid: true,
@@ -142,14 +149,15 @@ MiniQ? qSkinZoom(AppScope s, math.Random r) {
   final ax = r.nextDouble() * 1.4 - 0.7, ay = r.nextDouble() * 0.8 - 0.4;
   return MiniQ(
     title: 'Which skin is this close-up from?',
-    prompt: ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        height: 170,
+    prompt: inScene(
+      (h) => Container(
+        height: h,
         width: double.infinity,
-        color: VColors.black26,
+        clipBehavior: Clip.antiAlias,
+        decoration: ShapeDecoration(color: const Color(0xFF0B0F15), shape: cutShape(cut: 14)),
         child: FittedBox(fit: BoxFit.cover, alignment: Alignment(ax, ay), clipBehavior: Clip.hardEdge, child: SizedBox(width: 1500, height: 520, child: webImage([for (final c in it.chromas.take(1)) c.render, it.icon].firstWhere((u) => u.isNotEmpty), fallbacks: [it.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2048))),
       ),
+      most: 460,
     ),
     options: opts,
     answer: i,
@@ -163,7 +171,7 @@ MiniQ? qBuddyName(AppScope s, math.Random r) {
   final it = l[r.nextInt(l.length)];
   final wrong = l.where((x) => x.id != it.id).toList()..shuffle(r);
   final (opts, i) = _pick(MiniOpt(it.name), [for (final w in wrong) MiniOpt(w.name)], 6, r);
-  return MiniQ(title: 'What is this gun buddy called?', prompt: SizedBox(height: 120, child: webImage(it.icon, fit: BoxFit.contain)), options: opts, answer: i, explain: 'It\'s the ${it.name}.');
+  return MiniQ(title: 'What is this gun buddy called?', prompt: inScene((h) => Art(it, height: h), most: 300), options: opts, answer: i, explain: 'It\'s the ${it.name}.');
 }
 
 // ---------------------------------------------------------------- Agent Wordle
@@ -208,7 +216,10 @@ class _AgentWordleState extends State<AgentWordle> {
   void _guess(AgentInfo a) {
     if (over || secret == null || guesses.any((g) => g.id == a.id)) return;
     sfxPlay('card_flip', volume: 0.5);
-    setState(() => guesses.add(a));
+    setState(() {
+      guesses.add(a);
+      q = '';
+    });
     final won = a.id == secret!.id;
     // 42.1: in a match, what you found out counts too: a point for each clue your
     // best guess got right.
@@ -223,108 +234,118 @@ class _AgentWordleState extends State<AgentWordle> {
     }
   }
 
-  Widget _cell(String text, Color c, {Widget? child, String? arrow}) => Expanded(
+  /// One clue of a guess. [c] null: a try you still have.
+  Widget _cell(double h, Color? c, {String text = '', Widget? child, IconData? arrow}) => Expanded(
         child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 450),
+          key: ValueKey('$text$c${child != null}'),
+          tween: Tween(begin: c == null ? 1 : 0, end: 1),
+          duration: const Duration(milliseconds: 420),
           builder: (context, v, ch) => Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateX((1 - v) * math.pi / 2), child: ch),
           child: Container(
-            height: 58,
-            margin: const EdgeInsets.all(2),
-            padding: const EdgeInsets.all(4),
-            decoration: ShapeDecoration(color: c.withValues(alpha: 0.28), shape: cutShape(cut: 5, side: BorderSide(color: c))),
+            height: h,
+            margin: const EdgeInsets.symmetric(horizontal: 2.5),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: ShapeDecoration(
+              color: c == null ? VColors.white.withValues(alpha: 0.035) : Color.alphaBlend(c.withValues(alpha: 0.42), const Color(0xFF12181F)),
+              shape: cutShape(cut: 7, side: BorderSide(color: c ?? VColors.white.withValues(alpha: 0.09))),
+            ),
             child: Center(
               child: child ??
-                  Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: VText.b(11, weight: FontWeight.w800)),
-                    if (arrow != null) Text(arrow, style: VText.b(12, weight: FontWeight.w900)),
-                  ]),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(text.replaceFirst(' ', '\n'), textAlign: TextAlign.center, style: VText.b(14, weight: FontWeight.w700, height: 1.1)),
+                      if (arrow != null) Icon(arrow, size: 17, color: VColors.white),
+                    ]),
+                  ),
             ),
           ),
         ),
       );
+
+  Widget _board(AgentInfo sec) => LayoutBuilder(builder: (context, box) {
+        final f = kAgentFacts[sec.name], h = ((box.maxHeight - 26 - tries * 6) / tries).clamp(30.0, 84.0);
+        Widget row(AgentInfo g) {
+          final gf = kAgentFacts[g.name];
+          Color same(bool ok) => ok ? VColors.green : VColors.red;
+          final originColor = gf == null || f == null
+              ? VColors.muted
+              : gf.$2 == f.$2
+                  ? VColors.green
+                  : _continent[gf.$2] != null && _continent[gf.$2] == _continent[f.$2]
+                      ? VColors.amber
+                      : VColors.red;
+          final year = gf?.$3;
+          final yearColor = year == null || f == null ? VColors.muted : year == f.$3 ? VColors.green : (year - f.$3).abs() == 1 ? VColors.amber : VColors.red;
+          return Row(children: [
+            _cell(h, same(g.id == sec.id), child: Tooltip(message: g.name, child: Padding(padding: const EdgeInsets.all(3), child: webImage(g.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high)))),
+            _cell(h, same(g.role == sec.role), text: g.role),
+            _cell(h, gf == null || f == null ? VColors.muted : same(gf.$1 == f.$1), text: gf?.$1 ?? '?'),
+            _cell(h, originColor, text: gf?.$2 ?? '?'),
+            _cell(h, yearColor, text: year?.toString() ?? '?', arrow: year == null || f == null || year == f.$3 ? null : (year < f.$3 ? Icons.arrow_upward : Icons.arrow_downward)),
+          ]);
+        }
+
+        return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          SizedBox(height: 24, child: Row(children: [for (final t in const ['Agent', 'Role', 'Gender', 'Origin', 'Year']) Expanded(child: Center(child: Text(t, style: VText.b(12.5, color: VColors.muted))))])),
+          for (var i = 0; i < tries; i++) Padding(padding: const EdgeInsets.only(top: 6), child: i < guesses.length ? row(guesses[i]) : Row(children: [for (var k = 0; k < 5; k++) _cell(h, null)])),
+        ]);
+      });
 
   @override
   Widget build(BuildContext context) {
     final ags = _agents();
     if (secret == null && ags.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _new());
     final sec = secret;
-    final f = sec == null ? null : kAgentFacts[sec.name];
-    final ql = q.toLowerCase();
-    final left = ags.where((a) => !guesses.any((g) => g.id == a.id) && (ql.isEmpty || a.name.toLowerCase().contains(ql))).toList()..sort((a, b) => a.name.compareTo(b.name));
-    return PopScope(
-      canPop: over || guesses.isEmpty,
-      onPopInvokedWithResult: (did, _) async {
-        if (!did && await confirmLeaveRun(context) && context.mounted) {
-          setState(() => over = true);
-          Navigator.pop(context);
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(title: const Text('AGENT WORDLE')),
-        body: sec == null
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(padding: gamePad(context), children: [
-                Row(children: [
-                  Badge2('${guesses.length} / $tries GUESSES', VColors.violet),
-                  const Spacer(),
-                  const Muted('Green: right · Amber: close · Red: wrong', size: 11),
-                ]),
-                const SizedBox(height: 10),
-                Row(children: [for (final h in const ['AGENT', 'ROLE', 'GENDER', 'ORIGIN', 'RELEASE']) Expanded(child: Center(child: Text(h, style: VText.m(9))))]),
-                for (final g in guesses.reversed)
-                  Builder(builder: (context) {
-                    final gf = kAgentFacts[g.name];
-                    Color same(bool ok) => ok ? VColors.green : VColors.red;
-                    final origin = gf?.$2 ?? '?';
-                    final originColor = gf == null || f == null
-                        ? VColors.muted
-                        : gf.$2 == f.$2
-                            ? VColors.green
-                            : _continent[gf.$2] != null && _continent[gf.$2] == _continent[f.$2]
-                                ? VColors.amber
-                                : VColors.red;
-                    final year = gf?.$3;
-                    final yearColor = year == null || f == null ? VColors.muted : year == f.$3 ? VColors.green : (year - f.$3).abs() == 1 ? VColors.amber : VColors.red;
-                    return Row(children: [
-                      _cell(g.name, same(g.id == sec.id), child: Column(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: 30, height: 30, child: ClipOval(child: webImage(g.icon, fit: BoxFit.cover))), Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, weight: FontWeight.w800))])),
-                      _cell(g.role, same(g.role == sec.role)),
-                      _cell(gf?.$1 ?? '?', gf == null || f == null ? VColors.muted : same(gf.$1 == f.$1)),
-                      _cell(origin, originColor),
-                      _cell(year?.toString() ?? '?', yearColor, arrow: year == null || f == null || year == f.$3 ? null : (year < f.$3 ? '▲' : '▼')),
+    final ql = q.trim().toLowerCase();
+    final left = ags.where((a) => ql.isEmpty || a.name.toLowerCase().contains(ql)).toList()..sort((a, b) => a.name.compareTo(b.name));
+    final won = sec != null && guesses.isNotEmpty && guesses.last.id == sec.id;
+    final tint = miniDef('wordle').tint;
+    return GameStage(
+      id: 'wordle',
+      title: 'Agent Wordle',
+      goal: 'Green is right, amber is close, red is wrong',
+      tint: tint,
+      loading: sec == null,
+      canLeave: over || guesses.isEmpty,
+      onLeave: () => setState(() => over = true),
+      steps: [for (final g in guesses) g.id == sec?.id],
+      step: guesses.length,
+      stepCount: tries,
+      stats: [
+        GStat('Tries left', '${tries - guesses.length}', color: tries - guesses.length <= 2 ? VColors.red : VColors.white),
+        GStat('Best clues', '$_clues of 4', color: VColors.green),
+      ],
+      sceneShare: 0.46,
+      scene: sec == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 10), child: _board(sec)),
+      side: sec == null
+          ? null
+          : over
+              ? Column(children: [
+                  SizedBox(width: 130, height: 130, child: webImage(sec.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high)),
+                  const SizedBox(height: 10),
+                  Text(won ? 'You got it, ${sec.name}!' : 'It was ${sec.name}', textAlign: TextAlign.center, style: VText.d(30, weight: FontWeight.w900, color: won ? VColors.green : VColors.red)),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  TextField(
+                    key: ValueKey(guesses.length),
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Type an agent', isDense: true),
+                    onChanged: (v) => setState(() => q = v),
+                    // Enter takes the only one left.
+                    onSubmitted: (_) {
+                      final l = left.where((a) => !guesses.contains(a)).toList();
+                      if (l.length == 1) _guess(l.single);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  LayoutBuilder(builder: (context, box) {
+                    final n = (box.maxWidth / 82).floor().clamp(4, 8), w = (box.maxWidth - (n - 1) * 7) / n - 0.01;
+                    return Wrap(spacing: 7, runSpacing: 7, children: [
+                      for (final a in left) SizedBox(width: w, height: w + 20, child: FaceTile(a.icon, a.name, mark: guesses.any((g) => g.id == a.id) ? false : null, onTap: () => _guess(a))),
                     ]);
                   }),
-                const SizedBox(height: 14),
-                if (over)
-                  Center(
-                    child: Column(children: [
-                      SizedBox(width: 90, height: 90, child: ClipOval(child: webImage(sec.icon, fit: BoxFit.cover))),
-                      const SizedBox(height: 6),
-                      Text(guesses.last.id == sec.id ? 'YOU GOT IT: ${sec.name.toUpperCase()}' : 'IT WAS ${sec.name.toUpperCase()}', style: VText.d(22, weight: FontWeight.w900, color: guesses.last.id == sec.id ? VColors.green : VColors.red)),
-                    ]),
-                  )
-                else ...[
-                  TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Type an agent'), onChanged: (v) => setState(() => q = v)),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final a in left)
-                      InkWell(
-                        onTap: () => _guess(a),
-                        child: Container(
-                          width: 78,
-                          padding: const EdgeInsets.all(6),
-                          decoration: ShapeDecoration(color: VColors.panel, shape: cutShape(cut: 5, side: const BorderSide(color: VColors.line))),
-                          child: Column(children: [
-                            SizedBox(width: 44, height: 44, child: ClipOval(child: webImage(a.icon, fit: BoxFit.cover))),
-                            const SizedBox(height: 4),
-                            Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, weight: FontWeight.w700)),
-                          ]),
-                        ),
-                      ),
-                  ]),
-                ],
-              ]),
-      ),
+                ]),
     );
   }
 }
@@ -347,6 +368,7 @@ class _AbilityTilesState extends State<AbilityTiles> {
   final Set<int> shown = {};
   final Set<String> wrong = {};
   bool reveal = false, over = false;
+  final List<bool?> marks = [];
 
   @override
   void initState() {
@@ -359,6 +381,7 @@ class _AbilityTilesState extends State<AbilityTiles> {
       round = 0;
       score = 0;
       right = 0;
+      marks.clear();
       over = false;
     });
     _next();
@@ -406,6 +429,7 @@ class _AbilityTilesState extends State<AbilityTiles> {
     if (reveal) {
       Future.delayed(const Duration(milliseconds: 1400), () {
         if (!mounted) return;
+        marks.add(!wrong.contains(a.id));
         if (++round >= rounds) {
           over = true;
           showRunResult(context, game: 'abilityTiles', title: 'Ability Tiles', score: score, right: right, total: rounds, again: _start);
@@ -418,73 +442,79 @@ class _AbilityTilesState extends State<AbilityTiles> {
 
   @override
   Widget build(BuildContext context) {
-    final ab = ability;
-    final size = math.min(260.0, MediaQuery.sizeOf(context).width - 80);
-    return PopScope(
-      canPop: over || round == 0,
-      onPopInvokedWithResult: (did, _) async {
-        if (!did && await confirmLeaveRun(context) && context.mounted) {
-          setState(() => over = true);
-          Navigator.pop(context);
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(title: const Text('ABILITY TILES')),
-        body: ab == null
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(padding: gamePad(context), children: [
-                Row(children: [Badge2('ROUND ${math.min(round + 1, rounds)} / $rounds', VColors.amber), const Spacer(), Text('$score pts', style: VText.d(20, weight: FontWeight.w900, color: VColors.gold))]),
-                const SizedBox(height: 14),
-                Center(
-                  child: SizedBox(
-                    width: size,
-                    height: size,
-                    child: Stack(children: [
-                      Positioned.fill(child: Container(color: VColors.black26, padding: EdgeInsets.all(size * 0.12), child: webImage(ab.icon, fit: BoxFit.contain))),
-                      for (var k = 0; k < 16; k++)
-                        Positioned(
-                          left: (k % 4) * size / 4,
-                          top: (k ~/ 4) * size / 4,
-                          width: size / 4,
-                          height: size / 4,
+    final ab = ability, tint = miniDef('abilityTiles').tint, worth = 16 - shown.length;
+    return GameStage(
+      id: 'abilityTiles',
+      title: 'Ability Tiles',
+      goal: 'Fewer tiles lifted, more points',
+      tint: tint,
+      loading: ab == null,
+      canLeave: over || round == 0,
+      onLeave: () => setState(() => over = true),
+      keys: reveal || ab == null ? const {} : answerKeys(opts.length, (i) => _tap(opts[i])),
+      steps: marks,
+      step: round,
+      stepCount: rounds,
+      stats: [
+        GStat('Worth now', '$worth', color: worth <= 5 ? VColors.red : VColors.white),
+        GStat('Guesses', '${3 - wrong.length}', color: wrong.length >= 2 ? VColors.red : VColors.white, hot: wrong.length >= 2),
+        GStat('Points', '$score', color: VColors.gold),
+      ],
+      scene: ab == null
+          ? const SizedBox.shrink()
+          : GameScene(
+              question: 'Whose ability is under the tiles?',
+              reveal: reveal ? '${ab.name} is ${agent!.name}\'s.' : null,
+              right: reveal && wrong.length < 3,
+              child: inScene((h) {
+                final size = h.clamp(120.0, 420.0);
+                return SizedBox(
+                  width: size,
+                  height: size,
+                  child: Stack(children: [
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(gradient: RadialGradient(colors: [Color.alphaBlend(tint.withValues(alpha: 0.5), const Color(0xFF151C25)), const Color(0xFF10161D)])),
+                        padding: EdgeInsets.all(size * 0.14),
+                        child: webImage(ab.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high),
+                      ),
+                    ),
+                    for (var k = 0; k < 16; k++)
+                      Positioned(
+                        left: (k % 4) * size / 4,
+                        top: (k ~/ 4) * size / 4,
+                        width: size / 4,
+                        height: size / 4,
+                        child: IgnorePointer(
                           child: AnimatedOpacity(
                             duration: const Duration(milliseconds: 300),
                             opacity: reveal || shown.contains(k) ? 0 : 1,
-                            child: Container(margin: const EdgeInsets.all(1.5), decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 4, side: const BorderSide(color: VColors.lineHi)))),
+                            child: AnimatedScale(
+                              duration: const Duration(milliseconds: 300),
+                              scale: reveal || shown.contains(k) ? 1.25 : 1,
+                              child: Container(
+                                margin: const EdgeInsets.all(1.5),
+                                decoration: ShapeDecoration(
+                                  shape: cutShape(cut: size * 0.025, side: const BorderSide(color: VColors.lineHi)),
+                                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A3542), Color(0xFF1A222C)]),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                    ]),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Center(child: Text(reveal ? '${ab.name} · ${agent!.name}' : 'Whose ability? ${16 - shown.length} points left · ${3 - wrong.length} guesses', style: VText.b(13, color: reveal ? VColors.green : VColors.muted, weight: FontWeight.w700))),
-                const SizedBox(height: 12),
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 1.5,
-                  children: [
-                    for (final a in opts)
-                      InkWell(
-                        onTap: () => _tap(a),
-                        child: Container(
-                          decoration: ShapeDecoration(
-                            color: reveal && a.id == agent!.id ? VColors.green.withValues(alpha: 0.25) : wrong.contains(a.id) ? VColors.red.withValues(alpha: 0.2) : VColors.panel,
-                            shape: cutShape(cut: 6, side: BorderSide(color: reveal && a.id == agent!.id ? VColors.green : wrong.contains(a.id) ? VColors.red : VColors.line)),
-                          ),
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            SizedBox(width: 38, height: 38, child: ClipOval(child: webImage(a.icon, fit: BoxFit.cover))),
-                            Text(a.name, style: VText.b(11, weight: FontWeight.w800)),
-                          ]),
                         ),
                       ),
-                  ],
-                ),
-              ]),
-      ),
+                  ]),
+                );
+              }, usual: 240, most: 420),
+            ),
+      side: ab == null
+          ? null
+          : LayoutBuilder(builder: (context, box) {
+              final w = (box.maxWidth - 20) / 3 - 0.01;
+              return Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final a in opts) SizedBox(width: w, height: (w * 1.12).clamp(110.0, 210.0), child: FaceTile(a.icon, a.name, big: true, mark: reveal && a.id == agent!.id ? true : wrong.contains(a.id) ? false : null, onTap: () => _tap(a))),
+              ]);
+            }),
     );
   }
 }
@@ -499,10 +529,10 @@ MiniQ? qAgentBio(AppScope s, math.Random r) {
   if (ags.length < 4) return null;
   final a = ags[r.nextInt(ags.length)];
   final wrong = ags.where((x) => x.id != a.id).toList()..shuffle(r);
-  final (opts, i) = _pick(MiniOpt(a.name, image: a.icon, round: true), [for (final w in wrong) MiniOpt(w.name, image: w.icon, round: true)], 4, r);
+  final (opts, i) = _pick(agentOpt(a), [for (final w in wrong) agentOpt(w)], 4, r);
   return MiniQ(
     title: 'Whose bio is this?',
-    prompt: Padding(padding: const EdgeInsets.all(8), child: Text('“${_hideName(a.description, a.name)}”', textAlign: TextAlign.center, style: VText.b(15, weight: FontWeight.w600).copyWith(fontStyle: FontStyle.italic, height: 1.4))),
+    prompt: SceneText('“${_hideName(a.description, a.name)}”'),
     options: opts,
     answer: i,
     grid: true,
@@ -516,10 +546,10 @@ MiniQ? qAbilityQuote(AppScope s, math.Random r) {
   if (all.length < 8) return null;
   final (a, ab) = all[r.nextInt(all.length)];
   final wrong = all.where((x) => x.$2.name != ab.name).toList()..shuffle(r);
-  final (opts, i) = _pick(MiniOpt('${ab.name} · ${a.name}', image: ab.icon), [for (final w in wrong) MiniOpt('${w.$2.name} · ${w.$1.name}', image: w.$2.icon)], 4, r);
+  final (opts, i) = _pick(MiniOpt('${ab.name}, ${a.name}', image: ab.icon), [for (final w in wrong) MiniOpt('${w.$2.name}, ${w.$1.name}', image: w.$2.icon)], 4, r);
   return MiniQ(
     title: 'Which ability does this describe?',
-    prompt: Padding(padding: const EdgeInsets.all(8), child: Text('“${_hideName(_hideName(ab.description, ab.name), a.name)}”', textAlign: TextAlign.center, style: VText.b(14, weight: FontWeight.w600).copyWith(fontStyle: FontStyle.italic, height: 1.4))),
+    prompt: SceneText('“${_hideName(_hideName(ab.description, ab.name), a.name)}”'),
     options: opts,
     answer: i,
     explain: 'That\'s ${a.name}\'s ${ab.name}.',
@@ -543,7 +573,7 @@ MiniQ? qRankBadge(AppScope s, math.Random r) {
   final i0 = l.indexOf(t);
   final near = [for (var k = 0; k < l.length; k++) if (k != i0) l[k]]..sort((a, b) => (l.indexOf(a) - i0).abs().compareTo((l.indexOf(b) - i0).abs()));
   final (opts, i) = _pick(MiniOpt(_title(t.name)), [for (final w in near.take(6).toList()..shuffle(r)) MiniOpt(_title(w.name))], 4, r);
-  return MiniQ(title: 'Which rank is this badge?', prompt: SizedBox(height: 130, child: webImage(t.icon, fit: BoxFit.contain)), options: opts, answer: i, explain: 'That\'s ${_title(t.name)}.');
+  return MiniQ(title: 'Which rank is this badge?', prompt: inScene((h) => SizedBox(height: h, child: webImage(t.icon, fit: BoxFit.contain, filterQuality: FilterQuality.high)), most: 250), options: opts, answer: i, explain: 'That\'s ${_title(t.name)}.');
 }
 
 /// Higher Rank: which badge is the higher rank? Keep the streak.

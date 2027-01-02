@@ -174,6 +174,7 @@ class TabLayout {
       TabInfo('reviews', 'Store reviews', Icons.task_alt),
       TabInfo('history', 'Store history', Icons.calendar_month),
       TabInfo('purchases', 'Purchases', Icons.receipt_long_outlined),
+      TabInfo('spent', 'Money spent', Icons.payments_outlined),
     ],
     'Collection': const [
       TabInfo('owned', 'Locker', Icons.inventory_2_outlined),

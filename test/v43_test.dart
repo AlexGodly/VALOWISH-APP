@@ -7,6 +7,7 @@ import 'package:valowish/src/data/catalog.dart';
 import 'package:valowish/src/data/drop_plan.dart';
 import 'package:valowish/src/data/monthly_packs.dart';
 import 'package:valowish/src/data/online.dart';
+import 'package:valowish/src/data/discover_data.dart' show plainText;
 import 'package:valowish/src/data/settings_file.dart';
 import 'package:valowish/src/data/store_prefs.dart';
 import 'package:valowish/src/data/tab_layout.dart';
@@ -215,5 +216,10 @@ void main() {
     expect(l.single['name'], 'Mine 2');
     expect(TabLayout.same(l.single['layout'] as Map, TabLayout.bare), isTrue);
     expect(presetsFrom(f, const [], room: 0), isEmpty);
+  });
+
+  test('the game\'s own marks never reach the screen', () {
+    expect(plainText('EQUIP a <teal>smoke</>. <whitebold>FIRE</> to throw.'), 'EQUIP a smoke. FIRE to throw.');
+    expect(plainText('2 < 3'), '2 < 3');
   });
 }
