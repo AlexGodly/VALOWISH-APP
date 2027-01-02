@@ -492,12 +492,14 @@ class _AbilityTilesState extends State<AbilityTiles> {
                             child: AnimatedScale(
                               duration: const Duration(milliseconds: 300),
                               scale: reveal || shown.contains(k) ? 1.25 : 1,
+                              // Nothing of the picture may show between the tiles.
                               child: Container(
-                                margin: const EdgeInsets.all(1.5),
-                                decoration: ShapeDecoration(
+                                color: const Color(0xFF12181F),
+                                padding: const EdgeInsets.all(1.5),
+                                child: DecoratedBox(decoration: ShapeDecoration(
                                   shape: cutShape(cut: size * 0.025, side: const BorderSide(color: VColors.lineHi)),
                                   gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A3542), Color(0xFF1A222C)]),
-                                ),
+                                )),
                               ),
                             ),
                           ),
@@ -521,7 +523,7 @@ class _AbilityTilesState extends State<AbilityTiles> {
 
 // ---------------------------------------------------------------- 23.0: quotes and ranks
 
-String _hideName(String text, String name) => text.replaceAll(RegExp(RegExp.escape(name), caseSensitive: false), '▇▇▇');
+String _hideName(String text, String name) => text.replaceAll(RegExp(RegExp.escape(name), caseSensitive: false), '_____');
 
 /// Agent Bio: the agent's official description, name hidden.
 MiniQ? qAgentBio(AppScope s, math.Random r) {

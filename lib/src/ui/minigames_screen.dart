@@ -912,6 +912,12 @@ class _QuestionGameState extends State<QuestionGame> {
     for (var t = 0; t < 10 && n == null; t++) {
       n = def.make!(s, r);
     }
+    // The game's data is still on its way: look again soon.
+    if (n == null) {
+      Future.delayed(const Duration(milliseconds: 700), () {
+        if (mounted && !over && q == null) _next();
+      });
+    }
     setState(() {
       q = n;
       picked = -1;
@@ -1650,7 +1656,7 @@ class _PriceLadderState extends State<PriceLadder> {
       bare: true,
       scene: LayoutBuilder(builder: (context, box) {
         // Once it's over they stand in the right order.
-        final l = done ? sorted : set, wide = box.maxWidth > box.maxHeight * 1.6;
+        final l = done ? sorted : set, wide = box.maxHeight < 420 && box.maxWidth > 700;
         Widget line(List<Item> x) => Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, it) in x.indexed) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: card(it))]]));
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: wide ? [line(l)] : box.maxWidth < 560 ? [for (final (i, x) in l.indexed) ...[if (i > 0) const SizedBox(height: 9), line([x])]] : [line(l.take(2).toList()), const SizedBox(height: 12), line(l.skip(2).toList())]);
       }),
