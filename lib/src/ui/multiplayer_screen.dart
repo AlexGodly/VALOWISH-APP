@@ -29,6 +29,7 @@ import 'theme.dart';
 import 'together_ui.dart';
 import 'unique_colors.dart';
 import 'lobby_look.dart';
+import 'notices_screen.dart';
 import 'widgets.dart';
 import 'wishcoin.dart' show WishCoin;
 
@@ -118,6 +119,7 @@ Future<bool> _mayLeave(BuildContext context) async {
 }
 
 void _openLobby(BuildContext context) {
+  closeInviteBanner();
   if (_lobbyUp > 0) {
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.settings.name == 'mp-lobby' || r.isFirst);
     return;
