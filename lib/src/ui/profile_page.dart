@@ -841,7 +841,7 @@ class _ProfilePageState extends State<ProfilePage> {
         );
     final streak = asMap(cards?['checkIn'])['n'];
     // 43.1: the VALORANT streak is here now, next to the check-in one.
-    final played = layout.blocksOff.contains('head.streak') ? 0 : valorantStreak(cards?['playStreak']);
+    final daysPlayed = layout.blocksOff.contains('head.streak') ? 0 : valorantStreak(cards?['playStreak']);
     final tiles = <Widget>[
       if (vp.isNotEmpty) sum('VP', vp, VColors.red, image: kVpIcon),
       if (rad.isNotEmpty) sum('Radianite', rad, const VColor(0xFF7FE0D0), image: kRadIcon),
@@ -852,7 +852,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (cardsWorth > 0) ProfileTile('Cards worth', CoinAmount(cardsWorth, size: 19), icon: Icons.savings_outlined, color: VColors.green, onTap: () => to('cards')),
       if (cards?['coins'] is num) ProfileTile('WishCoins', CoinAmount((cards!['coins'] as num).toInt(), size: 19), icon: Icons.toll, color: VColors.gold, onTap: () => to('cards')),
       if (streak is num) ProfileTile('Check-in streak', ProfileTile.number('$streak day${streak == 1 ? '' : 's'}'), icon: Icons.local_fire_department, color: VColors.amber, onTap: () => to('cards')),
-      if (played > 0) ProfileTile('VALORANT streak', ProfileTile.number('$played day${played == 1 ? '' : 's'}'), icon: Icons.local_fire_department, color: const VColor(0xFFFF6B3D), sub: 'a match every day'),
+      if (daysPlayed > 0) ProfileTile('VALORANT streak', ProfileTile.number('$daysPlayed day${daysPlayed == 1 ? '' : 's'}'), icon: Icons.local_fire_department, color: const VColor(0xFFFF6B3D), sub: 'a match every day'),
     ];
     if (tiles.isEmpty && riots.isEmpty && favs.isEmpty) {
       return [_Message(icon: Icons.auto_awesome_outlined, title: 'Nothing here yet', text: _isMe(s) ? 'Add a Riot account or open a pack in Minigames, and your profile fills up.' : 'They haven\'t added anything yet, or keep it hidden.')];

@@ -3,9 +3,10 @@
 // few words in the card itself, so nothing is stored but the picture's link.
 import 'package:flutter/material.dart';
 
+import '../data/card_book.dart' show cardRarity;
 import '../data/card_rules.dart';
 import '../data/catalog.dart';
-import 'card_shop.dart' show cardPic, cardRarity;
+import 'card_shop.dart' show cardPic;
 import 'theme.dart';
 
 const kMadeFrames = [('classic', 'Classic'), ('full', 'Full picture'), ('neon', 'Neon'), ('plain', 'Picture only')];

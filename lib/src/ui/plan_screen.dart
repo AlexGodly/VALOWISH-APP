@@ -454,13 +454,14 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
     void put(List<String> to, String moved) => d.orderPriority(to, moved);
     void move(String id, int to) => put([...l]..remove(id)..insert(to, id), id);
     Future<void> add() async {
-      final id = await pickSkin(context, title: 'ADD TO PRIORITY');
-      if (id == null || !mounted) return;
-      if (d.priority.contains(id)) return toast(context, 'That skin is in your Priority list already.');
-      if (d.owns(id)) return toast(context, 'You own that skin already.');
-      d.toggle('priority', id);
+      final r = await pickItems(context, title: 'ADD TO PRIORITY', already: {...d.priority, ...d.owned});
+      final add = [for (final id in r ?? const <String>[]) if (!d.priority.contains(id) && !d.owns(id)) id];
+      if (add.isEmpty || !mounted) return;
+      for (final id in add) {
+        d.toggle('priority', id);
+      }
       // New skins start at the bottom: move them up from there.
-      put([...l, id], id);
+      put([...l, ...add], add.first);
     }
 
     final narrow = MediaQuery.sizeOf(context).width < 620;
