@@ -579,7 +579,8 @@ class MiniGolf extends Skill {
     }
     if (_end.$2) {
       strokes++;
-      (putt.x, putt.y) = _safe;
+      putt.x = _safe.$1;
+      putt.y = _safe.$2;
       pop(_p(putt.x, putt.y), 'Splash! +1 stroke', const Color(0xFF7FD0FF));
     }
     if (strokes >= 7) {
@@ -828,7 +829,8 @@ class Darts extends Skill {
       _off = time - 0.35;
       sfxPlay('reveal_tap', volume: 0.3);
     } else {
-      final o = Offset(x, _swing), (v, t) = worth(o);
+      final o = Offset(x, _swing);
+      final (v, t) = worth(o);
       stuck.add(o);
       score += v;
       pop(_mid + o - const Offset(0, 6), t, v > 24 ? VColors.gold : Colors.white);
@@ -1650,7 +1652,8 @@ class Plox extends Skill {
       y = ny;
       return;
     }
-    final a = y.ceil(), (dx, dy) = _d[turn];
+    final a = y.ceil();
+    final (dx, dy) = _d[turn];
     // Each falls on its own from here.
     final two = [(x, a, cur.$1), (x + dx, a + dy, cur.$2)]..sort((p, q) => q.$2.compareTo(p.$2));
     for (final (cx, cy, col) in two) {
