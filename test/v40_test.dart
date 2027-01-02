@@ -128,7 +128,7 @@ void main() {
     MiniStats.setEvent(1, null);
   });
 
-  test('four leaderboards, level first', () => expect([for (final b in leaderboardList()) b.$1], ['level', 'wishcoins', 'rank', 'worth']));
+  test('the leaderboards, level first', () => expect([for (final b in leaderboardList()) b.$1], ['level', 'wishcoins', 'rank', 'peak', 'worth', 'cards', 'unique', 'cardworth']));
 
   test('friends who have a card, in words', () {
     expect(friendsWithText(const []), 'None of your friends has it yet');

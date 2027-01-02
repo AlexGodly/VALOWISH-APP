@@ -25,7 +25,7 @@ void main() {
 
   test('a layout keeps your order, and new parts go where they usually are', () {
     final l = ProfileLayout({'tabs': ['cards', 'overview'], 'tabsOff': ['cards'], 'home': 'cards', 'blocks': ['cards', 'totals', 'gone']});
-    expect(l.tabs, ['cards', 'valorant', 'overview', 'friends']);
+    expect(l.tabs, ['cards', 'valorant', 'overview', 'friends', 'badges', 'rankings']);
     expect(l.shownTabs, ['valorant', 'overview', 'friends']);
     expect(l.home, 'valorant'); // The one that opened first is hidden.
     expect(l.blocks.toSet(), {for (final b in kOverviewBlocks) b.$1});
@@ -38,7 +38,7 @@ void main() {
     final d = AppData()..root['share'] = {'on': true, 'all': true};
     setLayout(d, tab: ('cards', false));
     expect((d.root['cardBook'] as Map)['private'], isTrue);
-    expect(ProfileLayout.mine(d).shownTabs, ['overview', 'valorant', 'friends']);
+    expect(ProfileLayout.mine(d).shownTabs, ['overview', 'valorant', 'friends', 'badges', 'rankings']);
     setLayout(d, tab: ('valorant', false), block: ('stores', false), fold: ('p1', true));
     expect(shareOf(d)['tabsOff'], ['valorant']);
     expect(ProfileLayout.mine(d).fold, {'p1'});

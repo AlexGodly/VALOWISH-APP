@@ -63,7 +63,7 @@ import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
 import 'special_dock.dart';
-import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
+import 'minigames_screen.dart' show kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'top_plates.dart' show kPlateGap, plateSlant;
