@@ -79,10 +79,10 @@ String valowishName(AppScope s) => s.data.name.isNotEmpty ? s.data.name : (s.clo
 /// 10.0: the full Riot ID (name and tag), and a swipe left or right on it goes
 /// to the next or previous account, in the switcher's order.
 class ProfileChip extends StatefulWidget {
-  const ProfileChip({super.key, this.joined = false});
+  const ProfileChip({super.key, this.fill = false});
 
-  /// Computers: the currencies stand against its right side.
-  final bool joined;
+  /// 45.0: phones: it takes the room there is, so the strip is as wide as the screen.
+  final bool fill;
   @override
   State<ProfileChip> createState() => _ProfileChipState();
 }
@@ -144,20 +144,21 @@ class _ProfileChipState extends State<ProfileChip> {
             const riot = Center(child: VIcon(VGlyph.riot, size: 20, color: VColors.red, active: true));
             return TopPlate(
               left: false,
-              both: widget.joined,
+              both: true,
               height: h,
               accent: accent,
               tint: const Color(0xFF7A2323),
               onTap: () => showProfileSwitcher(context),
               art: banner.isEmpty ? null : webImage(banner, fit: BoxFit.cover, alignment: Alignment.center, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(plateSlant(h) + 5, 0, (narrow ? 7 : 11) + (widget.joined ? plateSlant(h) : 0), 0),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                padding: EdgeInsets.fromLTRB(plateSlant(h) + 5, 0, (narrow ? 5 : 9) + plateSlant(h), 0),
+                child: Row(mainAxisSize: widget.fill ? MainAxisSize.max : MainAxisSize.min, children: [
                   PlatePic(size: h * 0.74, color: accent, child: thumb.isEmpty ? riot : webImage(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => riot)),
                   SizedBox(width: narrow ? 8 : 12),
                   Flexible(
+                    fit: widget.fill ? FlexFit.tight : FlexFit.loose,
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: narrow ? 160 : 300, minWidth: narrow || widget.joined ? 0 : 120),
+                      constraints: BoxConstraints(maxWidth: widget.fill ? double.infinity : 300),
                       child: ClipRect(
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 220),

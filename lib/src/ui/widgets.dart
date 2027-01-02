@@ -529,12 +529,13 @@ class WalletBar extends StatelessWidget {
     ]);
     return TopPlate(
       left: false,
+      both: true,
       height: height,
       accent: VColors.red,
       tint: const Color(0xFF2A3038),
       onTap: () => _details(context),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(plateSlant(height) + size * 0.7, 0, size * 0.95, 0),
+        padding: EdgeInsets.fromLTRB(plateSlant(height) + size * 0.55, 0, plateSlant(height) + size * 0.55, 0),
         // The plate keeps its height; the amounts shrink when there is no room.
         child: Center(widthFactor: 1, child: FittedBox(fit: BoxFit.scaleDown, child: row)),
       ),
