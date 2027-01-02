@@ -32,7 +32,7 @@
 - **Settings as files.** Export one section, or your tab presets, and import any of them with one button. It sees what the file is for.
 - **Money spent** is in the Store, next to Purchases, and the Riot tabs are in a better order.
 - **Phone notifications open to their full text.**
-- The tab bar could disappear on some pages of the website. Fixed.
+- The tabs disappeared on the Riot Friends, Inbox and Requests pages. Fixed.
 
 ## For admins
 - Special drops with your own cards, odds, price and dates. Ban cards: owners get what they are worth, and the card back if it returns. Choose how a card's picture is cropped. Make your own card games.
