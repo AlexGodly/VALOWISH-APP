@@ -48,7 +48,7 @@ class _Choice {
 
 List<_Choice>? _all;
 List<_Choice> _choices() => _all ??= [
-      for (final g in kMiniGames) _Choice('mini:${g.id}', g.title, g.sub, g.icon, g.tint, g.section),
+      for (final g in kMiniGames) if (g.mode != 'ranking' && g.mode != 'explore') _Choice('mini:${g.id}', g.title, g.sub, g.icon, g.tint, g.section),
       for (final g in kGambleGames) _Choice('gamble:${g.id}', g.name, g.blurb, g.icon, g.tint, 'Gambling'),
     ];
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../data/discover_data.dart';
 import '../games/game_files.dart';
+import 'games_lore.dart';
 import 'games_puzzles.dart';
 import 'games_valorant.dart';
 import 'games_words.dart';
@@ -69,4 +70,5 @@ final kPuzzleGames = <MiniGameDef>[
   _p('closeup', 'Weapon of the Day', 'Name the skin from a close-up', Icons.center_focus_strong, 'VALORANT dailies'),
   _p('dots', 'Dot Agent', 'An agent made of turning dots', Icons.blur_on, 'VALORANT dailies'),
   MiniGameDef('ranking', 'Agent Ranking', 'Rank every agent, and see what everyone thinks', Icons.leaderboard_outlined, VColors.gold, 'VALORANT dailies', mode: 'ranking', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AgentRanking()))),
+  MiniGameDef('lore', 'Agent Relations', 'Who knows whom, and the story so far', Icons.hub_outlined, VColors.gold, 'VALORANT dailies', mode: 'explore', open: (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const AgentLore()))),
 ];

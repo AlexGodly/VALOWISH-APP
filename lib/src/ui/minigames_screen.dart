@@ -635,7 +635,7 @@ class _GameTile extends StatelessWidget {
       final l = _skins(s).where((x) => x.edition == 'Ultra' || x.edition == 'Exclusive').toList();
       if (l.isNotEmpty) skin = l[(def.id.hashCode.abs() + index * 11) % l.length];
     }
-    final mode = switch (def.mode) { 'streak' => 'Streak', 'lives' => 'Two lives', 'timed' => '60 seconds', 'daily' => 'New every day', 'table' => 'With bots or friends', 'skill' => 'Beat your best', 'ranking' => 'Your list', _ => def.open != null ? 'Challenge' : '10 questions' };
+    final mode = switch (def.mode) { 'streak' => 'Streak', 'lives' => 'Two lives', 'timed' => '60 seconds', 'daily' => 'New every day', 'table' => 'With bots or friends', 'skill' => 'Beat your best', 'ranking' => 'Your list', 'explore' => 'Look around', _ => def.open != null ? 'Challenge' : '10 questions' };
     return Material(
       color: VColors.panel,
       shape: cutShape(cut: 12, side: BorderSide(color: def.tint.withValues(alpha: 0.6), width: 1.4)),
