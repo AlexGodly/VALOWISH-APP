@@ -63,7 +63,7 @@ void ensureCardData(AppScope s) {
   if (user.isNotEmpty && '${book.raw['seedOf'] ?? ''}' != user) WidgetsBinding.instance.addPostFrameCallback((_) => CardBook(s.data).tieTo(user));
   final tcg = TcgBook.instance, have = book.cards;
   // 43.1: numbers for new cards.
-  if (marketReady(s)) Prints.instance.look(s.data, () => s.cloud.user != null && s.cloud.status == 'synced');
+  if (marketReady(s)) Prints.instance.look(s.data, () => s.cloud.user != null && s.cloud.status == 'synced', () => s.cloud.user != null && s.cloud.status != 'conflict' && s.cloud.status != 'checking');
   tcg.wantAnime = book.animeOn;
   if (book.tcgOn) tcg.ensureMix();
   // 43.0: names and pictures of what you own, asked once per change.

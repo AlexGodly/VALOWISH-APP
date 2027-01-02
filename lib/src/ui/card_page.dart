@@ -17,6 +17,7 @@ import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_deck.dart' show DeckTitle;
 import 'card_market.dart';
+import 'card_shape.dart';
 import 'card_shop.dart';
 import 'card_sources.dart';
 import 'friends_selling.dart';
@@ -73,6 +74,7 @@ class _CardPageState extends State<CardPage> {
   void dispose() {
     Prints.instance.removeListener(_numbers);
     Prints.picked.clear();
+    Prints.open = '';
     _soon?.cancel();
     pc.dispose();
     super.dispose();
@@ -83,6 +85,7 @@ class _CardPageState extends State<CardPage> {
     if (!mounted || !marketReady(AppScope.of(context))) return;
     final id = widget.items[page].id, mine = CardBook(AppScope.of(context).data).has(id);
     if (mine && !theirs) {
+      Prints.open = id;
       ensureCardData(AppScope.of(context));
       Prints.instance.ask(AppScope.of(context).data, id);
     }
@@ -193,8 +196,9 @@ class _CardPageState extends State<CardPage> {
 
   Widget _card(Item it, int count, double w, CardBook book) {
     final tcg = it.kind.startsWith('tcg:');
-    return CardTilt(
-      color: cardColor(it),
+    return ListenableBuilder(
+      listenable: CardSides.instance,
+      builder: (context, child) => CardTilt(color: cardColor(it), gap: CardSides.instance.sideways(it) ? w * (1 / 0.72 - 0.72) / 2 : 0, child: child!),
       child: SizedBox(
         width: w,
         height: w / 0.72,
@@ -496,7 +500,10 @@ class _CardPageState extends State<CardPage> {
 /// A card that leans towards the mouse or your finger, with a light that moves
 /// across it. Still in the lightest performance mode.
 class CardTilt extends StatefulWidget {
-  const CardTilt({super.key, required this.child, required this.color});
+  const CardTilt({super.key, required this.child, required this.color, this.gap = 0});
+
+  /// Empty over and under the card: it lies on its side (43.1).
+  final double gap;
   final Widget child;
   final Color color;
   @override
@@ -537,7 +544,11 @@ class _CardTiltState extends State<CardTilt> {
                   ..setEntry(3, 2, 0.0011)
                   ..rotateX(-o.dy * 0.13)
                   ..rotateY(o.dx * 0.17),
-                child: DecoratedBox(
+                child: Stack(children: [
+                  Positioned.fill(
+                    top: widget.gap,
+                    bottom: widget.gap,
+                    child: DecoratedBox(
                   // 39.1: shadows of a plain box: the phone's graphics chip draws
                   // those directly, instead of blurring a shape again every frame.
                   decoration: BoxDecoration(
@@ -547,10 +558,13 @@ class _CardTiltState extends State<CardTilt> {
                       if (!liteEffects && !smallPhone) BoxShadow(color: widget.color.withValues(alpha: 0.42), blurRadius: 46),
                     ],
                   ),
-                  child: Stack(children: [
+                    ),
+                  ),
                     child!,
                     if (at != null)
                       Positioned.fill(
+                        top: widget.gap,
+                        bottom: widget.gap,
                         child: IgnorePointer(
                           child: ClipPath(
                             clipper: ShapeBorderClipper(shape: cutShape(cut: 10)),
@@ -559,7 +573,6 @@ class _CardTiltState extends State<CardTilt> {
                         ),
                       ),
                   ]),
-                ),
               ),
               child: widget.child,
             ),

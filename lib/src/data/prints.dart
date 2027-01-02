@@ -81,22 +81,26 @@ class Prints extends ChangeNotifier {
   /// The copy picked on a card's page, for what you do with it next.
   static final Map<String, int> picked = {};
 
+  /// The card whose page is open gets its numbers first.
+  static String open = '';
+
   final Map<String, int> _totals = {};
   Timer? _soon;
   bool _busy = false, _off = false;
   Object? _last;
 
   /// Looks a moment later, so opening many packs asks once. [ready]: signed in
-  /// and in sync, so two devices don't number the same card.
-  void look(AppData d, bool Function() ready) {
+  /// and in sync, so two devices don't number the same card; [still]: signed in
+  /// while it goes on (its own saves are on their way then).
+  void look(AppData d, bool Function() ready, bool Function() still) {
     if (_off || _busy || _soon != null || identical(d.root['cardBook'], _last)) return;
     _soon = Timer(const Duration(seconds: 4), () async {
       _soon = null;
       if (!ready()) return;
       _busy = true;
       try {
-        await _settle(d, ready);
-        _last = d.root['cardBook'];
+        await _settle(d, still);
+        if (CardBook(d).unnumbered(1).isEmpty) _last = d.root['cardBook'];
       } on PostgrestException catch (e) {
         // Not on the server (yet): not asked again until the next start.
         if (e.code == 'PGRST202') _off = true;
@@ -120,23 +124,38 @@ class Prints extends ChangeNotifier {
       m['printsIn'] = true;
       book.putAll(m);
     }
-    for (var round = 0; round < 60 && ready(); round++) {
-      final need = book.unnumbered(250);
-      if (need.isEmpty) break;
-      final r = asMap(await db.rpc('vw_print_take', params: {'cards': need}));
-      if (r.isEmpty) break;
+    // 250 cards a question, and one save for a thousand of them.
+    final all = book.unnumbered(40000).entries.toList();
+    final gain = <String, (int, int)>{};
+    void keep() {
+      if (gain.isEmpty) return;
       final m = book.raw, p = Map<String, dynamic>.from(asMap(m['prints'])), t = Map<String, dynamic>.from(asMap(m['printTotals']));
-      for (final e in need.entries) {
-        final n = (r[e.key] as num?)?.toInt();
-        if (n == null) continue;
-        _totals[e.key] = n;
-        p[e.key] = [...asList(p[e.key]), for (var k = n - e.value + 1; k <= n; k++) k];
+      for (final e in gain.entries) {
+        final (n, k) = e.value;
+        p[e.key] = [...asList(p[e.key]), for (var i = n - k + 1; i <= n; i++) i];
         if (n >= 10 && asList(p[e.key]).any((x) => x is num && x <= 100)) t[e.key] = n;
       }
       m['prints'] = p;
       m['printTotals'] = t;
       book.putAll(m);
+      gain.clear();
       notifyListeners();
+    }
+
+    try {
+      for (var i = 0; i < all.length && ready(); i += 250) {
+        final need = Map.fromEntries(all.skip(i).take(250));
+        final r = asMap(await db.rpc('vw_print_take', params: {'cards': need}));
+        for (final e in need.entries) {
+          final n = (r[e.key] as num?)?.toInt();
+          if (n == null) continue;
+          _totals[e.key] = n;
+          gain[e.key] = (n, e.value);
+        }
+        if (i == 0 || gain.length >= 1000) keep();
+      }
+    } finally {
+      keep();
     }
   }
 
@@ -168,7 +187,7 @@ extension PrintNeeds on CardBook {
       final k = e.value - asList(p[e.key]).length;
       if (k > 0 && !CardRules.instance.banned(e.key)) out.add((e.key, math.min(k, 200)));
     }
-    out.sort((a, b) => '${got[a.$1] ?? '9'}'.compareTo('${got[b.$1] ?? '9'}'));
+    out.sort((a, b) => a.$1 == Prints.open ? -1 : b.$1 == Prints.open ? 1 : '${got[a.$1] ?? '9'}'.compareTo('${got[b.$1] ?? '9'}'));
     return {for (final x in out.take(most)) x.$1: x.$2};
   }
 }
