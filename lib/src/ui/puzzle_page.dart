@@ -169,7 +169,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(won ? 'Solved' : 'Not today', style: VText.d(40, weight: FontWeight.w900, color: won ? c : VColors.white)),
               if (answer.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(answer, textAlign: TextAlign.center, style: VText.b(16, color: VColors.white70))),
-              if (share.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 14), child: Text(share, textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, height: 1.25))),
+              if (share.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 14), child: ShareGrid(share)),
               const SizedBox(height: 18),
               Row(children: [stat('$score', 'points'), stat('${d.streak(id)}', 'day streak'), stat('${d.best(id)}', 'best streak'), stat(played == 0 ? '0%' : '${(d.wins(id) * 100 / played).round()}%', 'solved')]),
               if (paid > 0) ...[
@@ -402,6 +402,20 @@ class _TypeKeysState extends State<TypeKeys> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// The squares of a result, drawn.
+class ShareGrid extends StatelessWidget {
+  const ShareGrid(this.text, {super.key});
+  final String text;
+  static const _c = {0x1F7E9: Color(0xFF3FA868), 0x1F7E8: Color(0xFFD9A12E), 0x1F7E6: Color(0xFF3D8BFF), 0x1F7EA: Color(0xFF9B6BFF), 0x1F7E5: Color(0xFFE0483E), 0x1F7E7: Color(0xFFFF8A3D), 0x2B1B: Color(0xFF323B47), 0x2B1C: Color(0xFFE8E3DA)};
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final l in text.split('\n'))
+          l.runes.isNotEmpty && l.runes.every((r) => _c.containsKey(r) || r == 0xFE0F)
+              ? Row(mainAxisSize: MainAxisSize.min, children: [for (final r in l.runes) if (_c[r] case final c?) Container(width: 19, height: 19, margin: const EdgeInsets.all(1.5), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)))])
+              : Text(l, textAlign: TextAlign.center, style: VText.b(16, weight: FontWeight.w700)),
+      ]);
 }
 
 /// A short message over a puzzle that goes away by itself.
