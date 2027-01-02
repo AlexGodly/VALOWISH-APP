@@ -45,12 +45,12 @@ String _err(Object e) {
 
 List<Map<String, dynamic>> _rows(dynamic r) => [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
 
-/// Card games used by these card ids get downloaded (only those).
-void _ensureGames(Iterable<String> ids) {
-  for (final g in {for (final id in ids) if (id.startsWith('tcg:')) tcgGameOf(id)}) {
-    if (tcgGame(g) != null) TcgBook.instance.ensure(g);
-  }
-}
+/// The names and pictures of these cards, when they aren't here yet.
+void _ensureGames(Iterable<String> ids) => TcgBook.instance.ensureCards(ids);
+
+/// The highest price on the market, and what it keeps of each sale.
+const kMarketMax = 100000000, kMarketFee = 5;
+int afterFee(int price) => price - (price * kMarketFee / 100).ceil();
 
 // ---------------------------------------------------------------- market
 
@@ -62,7 +62,7 @@ Future<void> openMultiSell(BuildContext context, VoidCallback done) async {
     return;
   }
   final book = CardBook(s.data);
-  final picked = await pickCards(context, s, book.cards, title: 'CARDS TO SELL', max: math.max(1, book.cards.values.fold<int>(0, (a, n) => a + n)), what: PickFor.sell);
+  final picked = await pickCards(context, s, book.cards, title: 'Cards to sell', max: math.max(1, book.cards.values.fold<int>(0, (a, n) => a + n)), what: PickFor.sell);
   if (picked == null || picked.isEmpty || !context.mounted) return;
   final r = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _MultiSell(ids: picked)));
   if (r == true) done();
@@ -129,7 +129,7 @@ class _MultiSellState extends State<_MultiSell> {
 
   int _value(AppScope s, String id) => values[id] ?? cardPrice(s.data, cardItem(s.catalog, id));
   int _n(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-  int get _total => ids.fold(0, (a, id) => a + ctl[id]!.fold(0, (b, c) => b + _n(c).clamp(1, 1000000)));
+  int get _total => ids.fold(0, (a, id) => a + ctl[id]!.fold(0, (b, c) => b + _n(c).clamp(1, kMarketMax)));
 
   void _setAll(String id, String v) {
     for (final c in ctl[id]!.skip(1)) {
@@ -142,7 +142,7 @@ class _MultiSellState extends State<_MultiSell> {
     final book = CardBook(s.data);
     final items = [
       for (final id in ids)
-        for (final c in ctl[id]!) {'card': id, 'name': cardItem(s.catalog, id).name, 'price': _n(c).clamp(1, 1000000)},
+        for (final c in ctl[id]!) {'card': id, 'name': cardItem(s.catalog, id).name, 'price': _n(c).clamp(1, kMarketMax)},
     ];
     setState(() => busy = true);
     // 42.1: any number of cards, sent 50 at a time. What didn't get there
@@ -188,7 +188,7 @@ class _MultiSellState extends State<_MultiSell> {
     final wide = MediaQuery.sizeOf(context).width >= 760;
     final market = ids.fold<int>(0, (a, id) => a + _value(s, id) * copies[id]!);
     return Scaffold(
-      appBar: AppBar(title: Text('SELL $n CARD${n == 1 ? '' : 'S'}')),
+      appBar: AppBar(title: Text('Sell $n card${n == 1 ? '' : 's'}')),
       body: ListView(padding: pagePad(context, top: 8), children: [
         // Summary: what you're listing and what it comes to.
         Container(
@@ -201,12 +201,13 @@ class _MultiSellState extends State<_MultiSell> {
             Row(children: [
               const Icon(Icons.storefront, color: VColors.green),
               const SizedBox(width: 8),
-              Expanded(child: Text('YOUR LISTING', style: VText.d(20, weight: FontWeight.w900))),
+              Expanded(child: Text('Your listing', style: VText.d(20, weight: FontWeight.w900))),
               Text('${ids.length} card${ids.length == 1 ? '' : 's'} · $n cop${n == 1 ? 'y' : 'ies'}', style: VText.b(12, color: VColors.muted)),
             ]),
             const SizedBox(height: 12),
             Wrap(spacing: 22, runSpacing: 10, children: [
               _stat('YOU ASK', CoinAmount(_total, size: 20)),
+              _stat('You get ($kMarketFee% fee)', CoinAmount(afterFee(_total), size: 16, color: VColors.green)),
               _stat('MARKET VALUE', CoinAmount(market, size: 16, color: VColors.muted)),
               _stat('XP FOR LISTING', Text('+${fmt(500 * n)} XP', style: VText.d(16, weight: FontWeight.w900, color: VColors.green))),
             ]),
@@ -221,12 +222,12 @@ class _MultiSellState extends State<_MultiSell> {
                     }
                   }
                 }),
-                label: const Text('ALL AT MARKET VALUE'),
+                label: const Text('All at market value'),
               ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.price_change_outlined, size: 18),
                 onPressed: () async {
-                  final v = await askText(context, title: 'ONE PRICE FOR ALL', hint: 'WishCoins', number: true);
+                  final v = await askText(context, title: 'One price for all', hint: 'WishCoins', number: true);
                   final p = int.tryParse((v ?? '').replaceAll(RegExp(r'[^0-9]'), ''));
                   if (p == null) return;
                   setState(() {
@@ -237,7 +238,7 @@ class _MultiSellState extends State<_MultiSell> {
                     }
                   });
                 },
-                label: const Text('ONE PRICE FOR ALL'),
+                label: const Text('One price for all'),
               ),
             ]),
           ]),
@@ -255,14 +256,14 @@ class _MultiSellState extends State<_MultiSell> {
         if (ids.length > _shown)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _shown += 40), icon: const Icon(Icons.expand_more), label: Text('SHOW MORE (${fmt(ids.length - _shown)} LEFT)'))),
+            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _shown += 40), icon: const Icon(Icons.expand_more), label: Text('Show more (${fmt(ids.length - _shown)} left)'))),
           ),
         const SizedBox(height: 14),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 16)),
           onPressed: busy || !loaded ? null : _list,
           icon: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.storefront),
-          label: Text('PUT $n ON THE MARKET · ${fmt(_total)} WISHCOINS', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
+          label: Text('Put $n on the market · ${fmt(_total)} WishCoins', style: VText.d(16, weight: FontWeight.w900, color: VColors.black)),
         ),
         const SizedBox(height: 6),
         const Muted('The cards leave your collection while they\'re listed. Take any back before it sells.', size: 11),
@@ -376,18 +377,18 @@ Future<bool> listCard(BuildContext context, AppScope s, Item it) async {
   // 17.0: the market decides what cards are worth: start from what it sold for.
   final mv = (await marketValues([it.id]))[it.id];
   if (!context.mounted) return false;
-  final v = await askText(context, title: 'SELL ${it.name.toUpperCase()}', initial: '${mv ?? cardPrice(s.data, it)}', hint: mv == null ? 'Your price in WishCoins (never sold on the market yet)' : 'Your price · market value ${fmt(mv)}', number: true);
+  final v = await askText(context, title: 'Sell ${it.name.toUpperCase()}', initial: '${mv ?? cardPrice(s.data, it)}', hint: mv == null ? 'Your price in WishCoins (never sold on the market yet)' : 'Your price · market value ${fmt(mv)}', number: true);
   final price = int.tryParse((v ?? '').replaceAll(RegExp(r'[^0-9]'), ''));
   if (price == null || !context.mounted) return false;
-  if (price < 1 || price > 1000000) {
-    toast(context, 'Pick a price from 1 to 1,000,000 WishCoins.');
+  if (price < 1 || price > kMarketMax) {
+    toast(context, 'Pick a price from 1 to ${fmt(kMarketMax)} WishCoins.');
     return false;
   }
   final last = book.count(it.id) == 1;
   final ok = await confirm(context,
-      title: 'PUT IT ON THE MARKET?',
-      message: '${it.name} for ${coins(price)}. It leaves your collection while it\'s listed${last ? ' (it\'s your only copy)' : ''}. Take it back any time before someone buys it.',
-      ok: 'LIST IT');
+      title: 'Put it on the market?',
+      message: '${it.name} for ${coins(price)}. It leaves your collection while it\'s listed${last ? ' (it\'s your only copy)' : ''}. Take it back any time before someone buys it. When it sells you get ${coins(afterFee(price))}: the market keeps $kMarketFee%.',
+      ok: 'List it');
   if (!ok || !context.mounted) return false;
   book.removeCard(it.id);
   try {
@@ -414,7 +415,7 @@ Future<bool> buyListing(BuildContext context, AppScope s, Map l) async {
     toast(context, 'You need ${coins(price - book.coins)} more.');
     return false;
   }
-  final ok = await confirm(context, title: 'BUY FROM ${nameOf(l['seller'])}?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left. ${nameOf(l['seller'])} gets the WishCoins.', ok: 'BUY');
+  final ok = await confirm(context, title: 'Buy from ${nameOf(l['seller'])}?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left. ${nameOf(l['seller'])} gets the WishCoins, less the market\'s $kMarketFee%.', ok: 'Buy');
   if (!ok || !context.mounted) return false;
   try {
     await _db.rpc('vw_market_buy', params: {'listing': '${l['id']}'});
@@ -512,9 +513,9 @@ Future<bool> acceptTrade(BuildContext context, AppScope s, Map t) async {
     return false;
   }
   final ok = await confirm(context,
-      title: 'ACCEPT THIS TRADE?',
+      title: 'Accept this trade?',
       message: 'You give ${want.length} card${want.length == 1 ? '' : 's'}${wantCoins > 0 ? ' and ${coins(wantCoins)}' : ''}, and get ${asList(t['give']).length} card${asList(t['give']).length == 1 ? '' : 's'}${_coinsOf(t, 'give_coins') > 0 ? ' and ${coins(_coinsOf(t, 'give_coins'))}' : ''} from ${nameOf(t['from'])}.',
-      ok: 'ACCEPT');
+      ok: 'Accept');
   if (!ok || !context.mounted) return false;
   for (final id in want) {
     book.removeCard(id);
@@ -659,7 +660,7 @@ class _GiftScreenState extends State<_GiftScreen> {
                 empty: 'ADD CARDS',
                 color: VColors.red,
                 onPick: () async {
-                  final r = await pickCards(context, s, book.cards, title: 'CARDS TO GIFT', max: 50, start: cards, what: PickFor.gift);
+                  final r = await pickCards(context, s, book.cards, title: 'Cards to gift', max: 50, start: cards, what: PickFor.gift);
                   if (r != null) setState(() => cards = r);
                 },
               )),
@@ -689,9 +690,9 @@ class _GiftScreenState extends State<_GiftScreen> {
               ])),
         ];
         return Scaffold(
-          appBar: AppBar(title: const Text('SEND A GIFT')),
+          appBar: AppBar(title: const Text('Send a gift')),
           bottomNavigationBar: _SendBar(
-            label: 'SEND GIFT',
+            label: 'Send gift',
             icon: Icons.card_giftcard,
             color: const Color(0xFF7D4FD6),
             busy: busy,
@@ -748,11 +749,11 @@ class _GiftScreenState extends State<_GiftScreen> {
                 child: const Icon(Icons.redeem, size: 62, color: Colors.white),
               ),
               const SizedBox(height: 22),
-              Text('GIFT SENT', style: VText.d(36, weight: FontWeight.w900)),
+              Text('Gift sent', style: VText.d(36, weight: FontWeight.w900)),
               const SizedBox(height: 6),
               Text('${nameOf(widget.username)} gets it the next time they open Minigames.', textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted)),
               const SizedBox(height: 22),
-              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('DONE')),
+              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
             ]),
           ),
         ),
@@ -954,9 +955,9 @@ class _CardPickerState extends State<_CardPicker> {
           ),
           const SizedBox(height: 10),
           Row(children: [
-            Expanded(child: Text('${fmt(items.length)} CARD${items.length == 1 ? '' : 'S'}', style: VText.m(10))),
-            if (own && dupes > 0) TextButton.icon(onPressed: () => _addAll(items, spares: true), icon: const Icon(Icons.library_add_outlined, size: 17), label: const Text('ADD DUPLICATES')),
-            TextButton.icon(onPressed: items.isEmpty ? null : () => _addAll(items, spares: false), icon: const Icon(Icons.done_all, size: 17), label: const Text('ONE OF EACH')),
+            Expanded(child: Text('${fmt(items.length)} card${items.length == 1 ? '' : 's'}', style: VText.m(10))),
+            if (own && dupes > 0) TextButton.icon(onPressed: () => _addAll(items, spares: true), icon: const Icon(Icons.library_add_outlined, size: 17), label: const Text('Add duplicates')),
+            TextButton.icon(onPressed: items.isEmpty ? null : () => _addAll(items, spares: false), icon: const Icon(Icons.done_all, size: 17), label: const Text('One of each')),
           ]),
           if (own) _keep(),
           const SizedBox(height: 10),
@@ -1021,7 +1022,7 @@ class _CardPickerState extends State<_CardPicker> {
             FilledButton.icon(
               onPressed: total == 0 && widget.start.isEmpty ? null : () => Navigator.pop(context, _result),
               icon: const Icon(Icons.check, size: 18),
-              label: Text(total == 0 ? 'DONE' : 'DONE ($total)'),
+              label: Text(total == 0 ? 'Done' : 'Done ($total)'),
             ),
           ]),
           const SizedBox(height: 12),
@@ -1105,7 +1106,7 @@ class _CardPickerState extends State<_CardPicker> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(4)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.shield, size: 11, color: Color(0xFF3FD18B)), const SizedBox(width: 3), Text('KEPT', style: VText.m(8, color: Colors.white))]),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.shield, size: 11, color: Color(0xFF3FD18B)), const SizedBox(width: 3), Text('Kept', style: VText.m(8, color: Colors.white))]),
                   ),
                 ),
               ),
@@ -1254,7 +1255,7 @@ class _PickedCards extends StatelessWidget {
                     color: color.withValues(alpha: 0.07),
                     shape: cutShape(cut: 10, side: BorderSide(color: color.withValues(alpha: 0.4))),
                     clipBehavior: Clip.antiAlias,
-                    child: InkWell(onTap: onPick, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.edit_outlined, color: color), const SizedBox(height: 8), Text('CHANGE', style: VText.d(14, weight: FontWeight.w800))])),
+                    child: InkWell(onTap: onPick, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.edit_outlined, color: color), const SizedBox(height: 8), Text('Change', style: VText.d(14, weight: FontWeight.w800))])),
                   ),
           ),
         ),
@@ -1317,35 +1318,35 @@ class _TradeOfferScreenState extends State<_TradeOfferScreen> {
               ]),
             );
         final a = side(
-          title: 'YOU GIVE',
+          title: 'You give',
           sub: give.isEmpty ? 'Up to 50 of your cards' : '${give.length} card${give.length == 1 ? '' : 's'}',
           icon: Icons.north_east,
           c: VColors.red,
           ids: give,
           value: gw,
           pick: () async {
-            final r = await pickCards(context, s, book.cards, title: 'YOU GIVE', start: give, max: 50, what: PickFor.give);
+            final r = await pickCards(context, s, book.cards, title: 'You give', start: give, max: 50, what: PickFor.give);
             if (r != null) setState(() => give = r);
           },
           coinsField: CoinField(c: giveC, max: book.coins, onChanged: () => setState(() {})),
         );
         final b = side(
-          title: 'YOU GET',
+          title: 'You get',
           sub: want.isEmpty ? 'Up to 50 of ${nameOf(widget.username)}\'s cards' : '${want.length} card${want.length == 1 ? '' : 's'} from ${nameOf(widget.username)}',
           icon: Icons.south_west,
           c: VColors.green,
           ids: want,
           value: ww,
           pick: () async {
-            final r = await pickCards(context, s, widget.theirs, title: 'YOU GET', start: want, max: 50, what: PickFor.get);
+            final r = await pickCards(context, s, widget.theirs, title: 'You get', start: want, max: 50, what: PickFor.get);
             if (r != null) setState(() => want = r);
           },
           coinsField: CoinField(c: wantC, onChanged: () => setState(() {}), label: 'WishCoins you ask for'),
         );
         return Scaffold(
-          appBar: AppBar(title: const Text('OFFER A TRADE')),
+          appBar: AppBar(title: const Text('Offer a trade')),
           bottomNavigationBar: _SendBar(
-            label: 'SEND TRADE OFFER',
+            label: 'Send trade offer',
             icon: Icons.swap_horiz,
             color: VColors.red,
             busy: busy,
@@ -1394,7 +1395,7 @@ class _TradeScale extends StatelessWidget {
         Row(children: [
           me,
           const SizedBox(width: 12),
-          Expanded(child: Text('YOU', style: VText.d(18, weight: FontWeight.w900))),
+          Expanded(child: Text('You', style: VText.d(18, weight: FontWeight.w900))),
           const Icon(Icons.swap_horiz, color: VColors.gold, size: 30),
           Expanded(child: Text(nameOf(name), textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(18, weight: FontWeight.w900))),
           const SizedBox(width: 12),
@@ -1512,9 +1513,9 @@ class _TradesPanelState extends State<TradesPanel> {
                 const SizedBox(height: 10),
                 Text(show == 'in' ? 'No offers for you' : show == 'out' ? 'No offers sent' : 'No trades waiting', style: VText.d(20, weight: FontWeight.w900)),
                 const SizedBox(height: 4),
-                const Muted('Open a collector\'s profile and tap OFFER A TRADE.'),
+                const Muted('Open a collector\'s profile and tap Offer a trade.'),
                 const SizedBox(height: 12),
-                FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorsScreen())), icon: const Icon(Icons.people_alt_outlined, size: 18), label: const Text('FIND A COLLECTOR')),
+                FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollectorsScreen())), icon: const Icon(Icons.people_alt_outlined, size: 18), label: const Text('Find a collector')),
               ]),
             )
           else
@@ -1556,12 +1557,12 @@ class _TradeActionsState extends State<_TradeActions> {
     ButtonStyle st(Color c, Color on) => FilledButton.styleFrom(backgroundColor: c, foregroundColor: on, padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12));
     if (busy) return const Padding(padding: EdgeInsets.all(12), child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))));
     if (!incoming) {
-      return SizedBox(width: double.infinity, child: OutlinedButton.icon(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => _do((s) => cancelTrade(context, s, t)), icon: const Icon(Icons.undo, size: 18), label: const Text('TAKE BACK OFFER')));
+      return SizedBox(width: double.infinity, child: OutlinedButton.icon(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => _do((s) => cancelTrade(context, s, t)), icon: const Icon(Icons.undo, size: 18), label: const Text('Take back offer')));
     }
     return Row(children: [
-      Expanded(flex: 3, child: FilledButton.icon(style: st(VColors.green, Colors.black), onPressed: () => _do((s) => acceptTrade(context, s, t)), icon: const Icon(Icons.check, size: 19), label: const Text('ACCEPT'))),
+      Expanded(flex: 3, child: FilledButton.icon(style: st(VColors.green, Colors.black), onPressed: () => _do((s) => acceptTrade(context, s, t)), icon: const Icon(Icons.check, size: 19), label: const Text('Accept'))),
       const SizedBox(width: 8),
-      Expanded(flex: 2, child: OutlinedButton.icon(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => _do((s) => declineTrade(context, t)), icon: const Icon(Icons.close, size: 18), label: const Text('DECLINE'))),
+      Expanded(flex: 2, child: OutlinedButton.icon(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => _do((s) => declineTrade(context, t)), icon: const Icon(Icons.close, size: 18), label: const Text('Decline'))),
     ]);
   }
 }
@@ -1628,9 +1629,9 @@ class TradeCard extends StatelessWidget {
                       height: w / 0.72,
                       child: Stack(fit: StackFit.expand, children: [
                         CollectCard(item: list[i], big: true, count: n[list[i].id]!, onTap: () => openCardViewer(context, list, i)),
-                        if (getting && !book.has(list[i].id)) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('NEW FOR YOU', VColors.green))),
-                        if (!getting && incoming && book.count(list[i].id) < n[list[i].id]!) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('YOU DON\'T HAVE IT', VColors.red))),
-                        if (!getting && incoming && book.count(list[i].id) == n[list[i].id]!) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('YOUR LAST ONE', VColors.amber))),
+                        if (getting && !book.has(list[i].id)) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('New for you', VColors.green))),
+                        if (!getting && incoming && book.count(list[i].id) < n[list[i].id]!) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('You don\'t have it', VColors.red))),
+                        if (!getting && incoming && book.count(list[i].id) == n[list[i].id]!) const Positioned(left: 8, bottom: 40, child: IgnorePointer(child: Badge2('Your last one', VColors.amber))),
                       ]),
                     ),
                   if (shown < list.length)
@@ -1643,7 +1644,7 @@ class TradeCard extends StatelessWidget {
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: () => openTrade(context, t),
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text('+${list.length - shown}', style: VText.d(34, weight: FontWeight.w900, color: c)), const SizedBox(height: 4), Text('SEE THEM ALL', style: VText.d(13, weight: FontWeight.w800))]),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text('+${list.length - shown}', style: VText.d(34, weight: FontWeight.w900, color: c)), const SizedBox(height: 4), Text('See them all', style: VText.d(13, weight: FontWeight.w800))]),
                         ),
                       ),
                     ),
@@ -1697,7 +1698,7 @@ Future<void> openTrade(BuildContext context, Map t) => Navigator.of(context).pus
       builder: (_) => Builder(builder: (context) {
         final s = AppScope.of(context);
         return Scaffold(
-          appBar: AppBar(title: const Text('TRADE')),
+          appBar: AppBar(title: const Text('Trade')),
           bottomNavigationBar: Container(
             decoration: const BoxDecoration(color: VColors.panel, border: Border(top: BorderSide(color: VColors.lineHi))),
             child: SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: _TradeActions(t, onDone: () => Navigator.of(context).pop()))))),
@@ -1733,11 +1734,7 @@ class _LimitedDropState extends State<LimitedDrop> {
   Future<void> _load({bool force = true}) async {
     await plan.load(force: force);
     // 40.0: an admin can pick the day's cards; without that it's the usual ones.
-    if (mounted && widget.tcg && plan.picked(true) == null) {
-      for (final p in tcgDropPlan()) {
-        TcgBook.instance.ensure(p.game);
-      }
-    }
+    if (mounted && widget.tcg && plan.picked(true) == null) await TcgBook.instance.ensureMix();
   }
 
   /// The admin's price, or twice what the card is worth.
@@ -1801,22 +1798,22 @@ class _LimitedDropState extends State<LimitedDrop> {
                   if (y == null) return null;
                   final lf = y.stock - plan.soldOf(y.id);
                   final g = plan.mine(y.id) || book.boughtFor(_key, y.id, day);
-                  return (price: price(s, c), where: 'LIMITED DROP PRICE', done: g || lf <= 0, doneLabel: g ? 'YOU GOT ONE' : 'SOLD OUT', label: 'BUY', buy: () => _buy(s, book, c, y.stock));
+                  return (price: price(s, c), where: 'LIMITED DROP PRICE', done: g || lf <= 0, doneLabel: g ? 'YOU GOT ONE' : 'SOLD OUT', label: 'Buy', buy: () => _buy(s, book, c, y.stock));
                 }),
                 tag: Container(
                   margin: const EdgeInsets.only(left: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   color: left <= 0 ? VColors.line : left <= 2 ? VColors.red : VColors.amber,
-                  child: Text(left <= 0 ? 'SOLD OUT' : '$left OF ${x.stock} LEFT', style: VText.b(8, weight: FontWeight.w900, color: left <= 0 ? VColors.text : VColors.black)),
+                  child: Text(left <= 0 ? 'Sold out' : '$left of ${x.stock} left', style: VText.b(8, weight: FontWeight.w900, color: left <= 0 ? VColors.text : VColors.black)),
                 ),
                 footer: Padding(
                   padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
                   child: SizedBox(
                     width: double.infinity,
                     child: got
-                        ? const Center(child: Badge2('YOU GOT ONE', VColors.green, small: true))
+                        ? const Center(child: Badge2('You got one', VColors.green, small: true))
                         : left <= 0
-                            ? const Center(child: Badge2('SOLD OUT', VColors.line, small: true))
+                            ? const Center(child: Badge2('Sold out', VColors.line, small: true))
                             : FilledButton(
                                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= p ? VColors.amber : VColors.line),
                                 onPressed: () => _buy(s, book, it, x.stock),
@@ -1836,49 +1833,64 @@ class _LimitedDropState extends State<LimitedDrop> {
 String _date(DateTime t) => '${t.day}/${t.month}/${t.year}';
 
 /// Store › Vault & Bundles: every 2 months, on sale for the first month.
-class VaultTab extends StatelessWidget {
+class VaultTab extends StatefulWidget {
   const VaultTab({super.key});
+  @override
+  State<VaultTab> createState() => _VaultTabState();
+}
+
+class _VaultTabState extends State<VaultTab> {
+  final stock = VaultStock.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    stock.load();
+    TcgBook.instance.ensureMix();
+  }
 
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
         final p = vaultPeriod();
-        final vault = vaultItems(s.catalog, s.data);
+        final vault = vaultItems(s.catalog);
+        final tv = book.tcgOn ? tcgVaultItems() : const <String>[];
+        final gb = book.tcgOn ? book.gameBundles() : const <CardBundle>[];
         final vb = book.valorantBundles(s.catalog);
-        final cb = book.cardBundles(s.catalog);
+        final cb = book.tcgOn ? book.cardBundles(s.catalog) : const <CardBundle>[];
         int secs() => vaultPeriod().closes.difference(DateTime.now().toUtc()).inSeconds;
         int opensIn() => vaultPeriod().opens.difference(DateTime.now().toUtc()).inSeconds;
         return ListenableBuilder(
-          listenable: TcgBook.instance,
+          listenable: Listenable.merge([TcgBook.instance, stock]),
           builder: (context, _) => ListView(padding: pagePad(context), children: [
             PremiumHero(
               icon: Icons.diamond,
               title: p.open ? 'THE VAULT IS OPEN' : 'THE VAULT IS CLOSED',
               subtitle: p.open
-                  ? 'Every 2 months: 10 rare cards and new bundles, on sale until ${_date(p.closes)}. Very expensive, one of each.'
-                  : 'It opens again on ${_date(p.opens)} with 10 new rare cards and new bundles. Have a look at what was in it.',
+                  ? 'The same for every player, with ${stock.stock} of each card and bundle for everyone together. On sale until ${_date(p.closes)}, one of each per player.'
+                  : 'It opens again on ${_date(p.opens)} with new rare cards and bundles. Have a look at what was in it.',
               color: VColors.gold,
               trailing: ShopClock(seconds: p.open ? secs : opensIn, color: VColors.gold),
-              stats: [('YOUR WISHCOINS', fmt(book.coins)), ('RARE CARDS', '${vault.length}'), ('BUNDLES', '${vb.length + cb.length}')],
+              stats: [('YOUR WISHCOINS', fmt(book.coins)), ('RARE CARDS', '${vault.length + tv.length}'), ('BUNDLES', '${vb.length + cb.length + gb.length}')],
             ),
             const SizedBox(height: 16),
-            _sectionTitle('THE VAULT', '10 rare cards · ${kVaultMultiplier}× their store price'),
+            _sectionTitle('THE VAULT', 'Rare weapon skins for ${kVaultMultiplier} times what they are worth'),
             _vaultGrid(context, s, book, vault, 'vaultBought', p),
             if (book.tcgOn) ...[
               const SizedBox(height: 22),
-              _sectionTitle('CARD GAME VAULT', '10 of the rarest cards from your card games · ${kVaultMultiplier}× their price'),
-              _vaultGrid(context, s, book, book.tcgVaultItems(), 'tcgVaultBought', p),
+              _sectionTitle('CARD GAME VAULT', 'The rarest cards of 10 card games for ${kVaultMultiplier} times what they are worth'),
+              _vaultGrid(context, s, book, tv, 'tcgVaultBought', p),
             ],
             const SizedBox(height: 22),
-            _sectionTitle('VALORANT BUNDLES', 'Whole bundles at once, picked for you · ${kBundleMultiplier}× what is inside'),
+            _sectionTitle('VALORANT BUNDLES', 'Whole bundles for ${kBundleMultiplier} times what is inside'),
             if (vb.isEmpty) const Muted('Loading bundles…') else _bundles(context, [for (final b in vb) _bundle(context, s, book, b, p.open)]),
-            const SizedBox(height: 22),
-            _sectionTitle('CARD BUNDLES', book.dealGames.isEmpty ? '8 VALORANT cards each · turn on other card games in Settings to mix them in' : '8 cards each from VALORANT and your card games'),
-            _bundles(context, [for (final b in cb) _bundle(context, s, book, b, p.open)]),
-            if (book.tcgOn) ...[
+            if (cb.isNotEmpty) ...[
               const SizedBox(height: 22),
-              _sectionTitle('CARD GAME BUNDLES', 'One bundle of 8 cards for each of your card games'),
-              _bundles(context, [for (final b in book.gameBundles()) _bundle(context, s, book, b, p.open)]),
+              _sectionTitle('CARD BUNDLES', '8 cards each, from every card game in the app'),
+              _bundles(context, [for (final b in cb) _bundle(context, s, book, b, p.open)]),
+              const SizedBox(height: 22),
+              _sectionTitle('CARD GAME BUNDLES', '8 cards of a single game, for 3 games picked at random'),
+              _bundles(context, [for (final b in gb) _bundle(context, s, book, b, p.open)]),
             ],
           ]),
         );
@@ -1891,17 +1903,18 @@ class VaultTab extends StatelessWidget {
         () {
           final it = cardItem(s.catalog, id);
           final price = vaultPrice(s.data, it);
-          final got = book.boughtFor(key, id, p.id);
+          final got = stock.mine(id) || book.boughtFor(key, id, p.id), left = stock.left(id);
           return RevealCard(enabled: mgRevealOn(), scope: '$key:${p.id}', cardKey: '${vault.indexOf(id)}', item: it, minHeight: 0, child: CollectCard(
             item: it,
             count: book.count(id),
+            tag: _left(left),
             onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id),
                 buyOf: (c) => (
                       price: vaultPrice(s.data, c),
                       where: p.open ? 'VAULT PRICE' : 'THE VAULT IS CLOSED',
-                      done: book.boughtFor(key, c.id, p.id) || !p.open,
-                      doneLabel: p.open ? 'BOUGHT' : 'CLOSED',
-                      label: 'BUY',
+                      done: stock.mine(c.id) || book.boughtFor(key, c.id, p.id) || stock.left(c.id) <= 0 || !p.open,
+                      doneLabel: !p.open ? 'CLOSED' : stock.mine(c.id) || book.boughtFor(key, c.id, p.id) ? 'BOUGHT' : 'SOLD OUT',
+                      label: 'Buy',
                       buy: () => _buyVault(context, s, c, key, p.id),
                     )),
             footer: Padding(
@@ -1909,7 +1922,9 @@ class VaultTab extends StatelessWidget {
               child: SizedBox(
                 width: double.infinity,
                 child: got
-                    ? const Center(child: Badge2('BOUGHT', VColors.green, small: true))
+                    ? const Center(child: Badge2('Bought', VColors.green, small: true))
+                    : p.open && left <= 0
+                    ? const Center(child: Badge2('Sold out', VColors.line, small: true))
                     : FilledButton(
                         style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: p.open && book.coins >= price ? VColors.gold : VColors.line),
                         onPressed: !p.open
@@ -1927,29 +1942,55 @@ class VaultTab extends StatelessWidget {
   Future<void> _buyVault(BuildContext context, AppScope s, Item it, String key, String period) async {
     final book = CardBook(s.data);
     final price = vaultPrice(s.data, it);
-    if (!book.canBuyStore(price)) {
-      toast(context, 'You need ${coins(price - book.coins)} more.');
-      return;
-    }
-    final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', token: book.storeToken(price));
-    if (!ok || !context.mounted) return;
-    if (book.buyOther(it.id, price, 'Bought ${it.name} from the Vault', pirate: true)) {
+    if (!_can(context, s, book, price)) return;
+    final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', note: 'One per player while there are some left.');
+    if (!ok || !context.mounted || !await _take(context, it.id)) return;
+    if (book.buyOther(it.id, price, 'Bought ${it.name} from the Vault')) {
       book.markBought(key, it.id, period);
-      await showPurchased(context, [it]);
+      if (context.mounted) await showPurchased(context, [it]);
     }
   }
+
+  bool _can(BuildContext context, AppScope s, CardBook book, int price) {
+    if (!marketReady(s)) {
+      toast(context, 'Log in to your VALOWISH account to buy from the Vault.');
+      return false;
+    }
+    if (book.coins < price) {
+      toast(context, 'You need ${coins(price - book.coins)} more.');
+      return false;
+    }
+    return true;
+  }
+
+  /// Takes one of the shared stock; false (with the reason) when it's gone.
+  Future<bool> _take(BuildContext context, String id) async {
+    try {
+      await stock.take(id);
+      return true;
+    } catch (e) {
+      if (context.mounted) toast(context, _err(e));
+      stock.load(force: true);
+      return false;
+    }
+  }
+
+  /// How many are left for everyone.
+  Widget _left(int n) => Container(
+        margin: const EdgeInsets.only(left: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        color: n <= 0 ? VColors.line : n == 1 ? VColors.red : VColors.gold,
+        child: Text(n <= 0 ? 'Sold out' : '$n of ${stock.stock} left', style: VText.b(8, weight: FontWeight.w900, color: n <= 0 ? VColors.text : VColors.black)),
+      );
 
   Future<void> _buyBundle(BuildContext context, AppScope s, CardBundle b) async {
     final book = CardBook(s.data);
     final items = [for (final id in b.items) cardItem(s.catalog, id)];
     final price = book.bundlePrice(s.catalog, b);
-    if (!book.canBuyStore(price)) {
-      toast(context, 'You need ${coins(price - book.coins)} more.');
-      return;
-    }
-    final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', token: book.storeToken(price));
-    if (!ok || !context.mounted) return;
-    if (book.buyBundle(s.catalog, b)) await showPurchased(context, items);
+    if (!_can(context, s, book, price)) return;
+    final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', note: 'One per player while there are some left.');
+    if (!ok || !context.mounted || !await _take(context, b.id)) return;
+    if (book.buyBundle(s.catalog, b) && context.mounted) await showPurchased(context, items);
   }
 
   /// 19.0.2: bundles side by side on big screens (2 or 3 a row), one per row on phones.
@@ -1963,7 +2004,7 @@ class VaultTab extends StatelessWidget {
   Widget _bundle(BuildContext context, AppScope s, CardBook book, CardBundle b, bool open) {
     final items = [for (final id in b.items) cardItem(s.catalog, id)];
     final price = book.bundlePrice(s.catalog, b);
-    final got = book.boughtFor('bundlesBought', b.id, vaultPeriod().id);
+    final got = stock.mine(b.id) || book.boughtFor('bundlesBought', b.id, vaultPeriod().id), left = stock.left(b.id);
     final have = items.where((x) => book.has(x.id)).length;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1976,10 +2017,13 @@ class VaultTab extends StatelessWidget {
           Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(b.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-              Text('${items.length} cards · you have $have', style: VText.b(12, color: VColors.muted)),
+              Text('${items.length} cards, you have $have', style: VText.b(12, color: VColors.muted)),
+              if (!got) Text(left <= 0 ? 'Sold out' : '$left of ${stock.stock} left for everyone', style: VText.b(12, weight: FontWeight.w800, color: left <= 1 ? VColors.red : VColors.gold)),
             ])),
             got
-                ? const Badge2('BOUGHT', VColors.green, small: true)
+                ? const Badge2('Bought', VColors.green, small: true)
+                : open && left <= 0
+                ? const Badge2('Sold out', VColors.line, small: true)
                 : FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: open && book.coins >= price ? VColors.violet : VColors.line),
                     onPressed: !open
@@ -2007,10 +2051,10 @@ class VaultTab extends StatelessWidget {
                     onTap: () => openCardViewer(context, items, i,
                         buyOf: (_) => (
                               price: price,
-                              where: open ? 'THE WHOLE ${b.name.toUpperCase()} BUNDLE (${items.length} CARDS)' : 'BUNDLES ARE CLOSED',
-                              done: book.boughtFor('bundlesBought', b.id, vaultPeriod().id) || !open,
-                              doneLabel: open ? 'BUNDLE BOUGHT' : 'CLOSED',
-                              label: 'BUY THE BUNDLE',
+                              where: open ? 'The whole ${b.name.toUpperCase()} bundle (${items.length} cards)' : 'BUNDLES ARE CLOSED',
+                              done: got || left <= 0 || !open,
+                              doneLabel: !open ? 'CLOSED' : got ? 'BUNDLE BOUGHT' : 'SOLD OUT',
+                              label: 'Buy the bundle',
                               buy: () => _buyBundle(context, s, b),
                             )),
                   ),

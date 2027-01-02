@@ -43,7 +43,7 @@ Future<void> shareListLink(BuildContext context, {required String kind, String r
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('SHARE ${title.toUpperCase()}'),
+      title: Text('Share ${title.toUpperCase()}'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Muted('Anyone with this link sees this ${_what(kind)} as it is now, with ${s.data.isRiotProfile ? 'your Riot account ${s.data.profileName}' : 'your VALOWISH name'} and badges. Changes you make show up there too.', size: 12),
         const SizedBox(height: 12),
@@ -65,16 +65,16 @@ Future<void> shareListLink(BuildContext context, {required String kind, String r
               if (ctx.mounted) toast(ctx, 'Couldn\'t turn the link off. Try again.');
             }
           },
-          child: const Text('STOP SHARING'),
+          child: const Text('Stop sharing'),
         ),
-        TextButton(onPressed: () => Share.share('My VALOWISH $title: $url').ignore(), child: const Text('SHARE')),
+        TextButton(onPressed: () => Share.share('My VALOWISH $title: $url').ignore(), child: const Text('Share')),
         FilledButton(
           onPressed: () {
             Clipboard.setData(ClipboardData(text: url));
             Navigator.pop(ctx);
             toast(context, 'Link copied');
           },
-          child: const Text('COPY LINK'),
+          child: const Text('Copy link'),
         ),
       ],
     ),
@@ -108,7 +108,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VColors.bg,
-      appBar: AppBar(title: const Text('SHARED LIST'), actions: [
+      appBar: AppBar(title: const Text('Shared list'), actions: [
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: () => setState(() => _load = _get())),
       ]),
       body: FutureBuilder<Map>(
@@ -119,7 +119,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
             return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Muted('Couldn\'t open this link. Check your connection.'),
               const SizedBox(height: 8),
-              TextButton(onPressed: () => setState(() => _load = _get()), child: const Text('TRY AGAIN')),
+              TextButton(onPressed: () => setState(() => _load = _get()), child: const Text('Try again')),
             ]));
           }
           final r = snap.data ?? const {};
@@ -241,7 +241,7 @@ class _SharedListScreenState extends State<SharedListScreen> {
       children.add(Muted('${ids.length} item${ids.length == 1 ? '' : 's'}', size: 11));
       children.add(const SizedBox(height: 8));
       children.add(shown.isEmpty
-          ? const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('Nothing matches.')))
+          ? const Padding(padding: EdgeInsets.all(24), child: Center(child: EmptyPlate('Nothing matches.')))
           : Wrap(spacing: 8, runSpacing: 8, children: [for (final (n, id) in shown) itemTile(id, rank: kind == 'priority' ? n : null)]));
     }
     return Center(

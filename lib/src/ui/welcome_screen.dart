@@ -71,7 +71,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       },
       child: Scaffold(
         backgroundColor: VColors.bg,
-        appBar: mode.isEmpty ? null : AppBar(leading: BackButton(onPressed: () => setState(() => mode = '')), title: Text(mode == 'signup' ? 'CREATE ACCOUNT' : 'LOG IN')),
+        appBar: mode.isEmpty ? null : AppBar(leading: BackButton(onPressed: () => setState(() => mode = '')), title: Text(mode == 'signup' ? 'Create account' : 'Log in')),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -80,7 +80,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 if (mode.isEmpty) ...[
                   Center(child: Image.asset('assets/branding/valowish-mark-256.png', width: 84, height: 84, errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome, size: 64, color: VColors.red))),
                   const SizedBox(height: 14),
-                  Text('WELCOME TO VALOWISH', textAlign: TextAlign.center, style: VText.d(32, weight: FontWeight.w900)),
+                  Text('Welcome to VALOWISH', textAlign: TextAlign.center, style: VText.d(32, weight: FontWeight.w900)),
                   const SizedBox(height: 6),
                   Text('Your VALORANT wishlist, store, collection and stats in one place.', textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted)),
                   const SizedBox(height: 26),
@@ -90,11 +90,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   const SizedBox(height: 8),
                   const Muted('Your Riot account is separate: sign in with Riot later to load your store, Locker and matches.', size: 11),
                 ] else ...[
-                  Text(mode == 'signup' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK', style: VText.d(26, weight: FontWeight.w900)),
+                  Text(mode == 'signup' ? 'Create your account' : 'Welcome back', style: VText.d(26, weight: FontWeight.w900)),
                   const SizedBox(height: 10),
                   CloudCard(key: ValueKey(mode), startSigningUp: mode == 'signup', onSignedIn: _done),
                   const SizedBox(height: 10),
-                  TextButton(onPressed: _done, child: const Text('CONTINUE WITHOUT AN ACCOUNT')),
+                  TextButton(onPressed: _done, child: const Text('Continue without an account')),
                 ],
               ]),
             ),

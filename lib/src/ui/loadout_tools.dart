@@ -302,7 +302,7 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
         Row(children: [
           const Icon(Icons.verified_user_outlined, color: VColors.green, size: 20),
           const SizedBox(width: 8),
-          Expanded(child: Text('ON YOUR ACCOUNT NOW', style: VText.d(18, weight: FontWeight.w900))),
+          Expanded(child: Text('On your account now', style: VText.d(18, weight: FontWeight.w900))),
           IconButton(tooltip: 'Reload', onPressed: busy ? null : _load, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh)),
         ]),
         if (error != null) Text(error!, style: VText.b(12, color: VColors.amber)),
@@ -325,7 +325,7 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
                     decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 6, side: BorderSide(color: e[w.name] == null ? VColors.line : VColors.green.withValues(alpha: 0.35)))),
                     child: Column(children: [
                       Expanded(child: e[w.name] == null
-                          ? Center(child: Text('STANDARD', style: VText.m(8)))
+                          ? Center(child: Text('Standard', style: VText.m(8)))
                           : Builder(builder: (context) {
                               final it = s.catalog.item(e[w.name]!);
                               final ch = it.chromas.where((c) => c.id == '${extras['${w.name}:chroma'] ?? ''}').firstOrNull;
@@ -340,7 +340,7 @@ class _AccountLoadoutCardState extends State<AccountLoadoutCard> {
             ]);
           }),
           const SizedBox(height: 8),
-          OutlinedButton.icon(onPressed: e.isEmpty ? null : () => widget.onSave({...e, ...extras}), icon: const Icon(Icons.save_alt, size: 18), label: const Text('SAVE AS A LOADOUT')),
+          OutlinedButton.icon(onPressed: e.isEmpty ? null : () => widget.onSave({...e, ...extras}), icon: const Icon(Icons.save_alt, size: 18), label: const Text('Save as a loadout')),
         ],
       ]),
     );

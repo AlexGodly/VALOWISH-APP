@@ -51,7 +51,7 @@ Future<void> shareProfileLink(BuildContext context, String link, {String name = 
                   Share.share('${me ? 'My profile' : name} on VALOWISH: $link');
                 },
                 icon: const Icon(Icons.ios_share, size: 18),
-                label: const Text('SHARE'),
+                label: const Text('Share'),
               ),
             ),
             const SizedBox(width: 8),
@@ -63,7 +63,7 @@ Future<void> shareProfileLink(BuildContext context, String link, {String name = 
                   toast(context, 'Link copied');
                 },
                 icon: const Icon(Icons.copy, size: 18),
-                label: const Text('COPY'),
+                label: const Text('Copy'),
               ),
             ),
           ]),
@@ -130,9 +130,9 @@ Future<void> _oldLists(BuildContext context, AppScope s) async {
       ),
       actionsOverflowButtonSpacing: 6,
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, 'later'), child: const Text('DECIDE LATER')),
-        OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: VColors.red), onPressed: () => Navigator.pop(c, 'delete'), child: const Text('START FRESH')),
-        FilledButton(onPressed: () => Navigator.pop(c, 'move'), child: const Text('MOVE MY LISTS')),
+        TextButton(onPressed: () => Navigator.pop(c, 'later'), child: const Text('Decide later')),
+        OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: VColors.red), onPressed: () => Navigator.pop(c, 'delete'), child: const Text('Start fresh')),
+        FilledButton(onPressed: () => Navigator.pop(c, 'move'), child: const Text('Move my lists')),
       ],
     ),
   );
@@ -141,7 +141,7 @@ Future<void> _oldLists(BuildContext context, AppScope s) async {
     d.moveOwnLists(to);
     toast(context, 'Your lists are in $toName now');
   } else if (pick == 'delete') {
-    if (await confirm(context, title: 'DELETE THEM FOREVER?', message: '${what.join(', ')}. They are deleted from this device, your VALOWISH account and your other devices, and can\'t be brought back.', ok: 'DELETE', danger: true)) {
+    if (await confirm(context, title: 'Delete them forever?', message: '${what.join(', ')}. They are deleted from this device, your VALOWISH account and your other devices, and can\'t be brought back.', ok: 'Delete', danger: true)) {
       d.deleteOwnLists();
       if (context.mounted) toast(context, 'Deleted');
     } else if (context.mounted) {

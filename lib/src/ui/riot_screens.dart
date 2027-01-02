@@ -34,14 +34,14 @@ Future<void> riotSignIn(BuildContext context, {bool newAccount = false}) async {
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('ADD IT IN THE APP'),
+        title: const Text('Add it in the app'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: const [
           RiotLinkBar(),
           Text('Your Riot accounts come from the VALOWISH app, with no Riot login here. Log in to the same VALOWISH account in both, add your Riot account in the app on your phone or computer, and it shows here by itself while the app is open.'),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('CLOSE')),
-          FilledButton(onPressed: () => launchUrl(Uri.parse('https://alexgodly.github.io/VALOWISH/#download')), child: const Text('GET THE APP')),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+          FilledButton(onPressed: () => launchUrl(Uri.parse('https://alexgodly.github.io/VALOWISH/#download')), child: const Text('Get the app')),
         ],
       ),
     );
@@ -137,7 +137,7 @@ class _PasteSignInState extends State<_PasteSignIn> {
     return AlertDialog(
       backgroundColor: VColors.panel,
       shape: cutShape(cut: 14, side: const BorderSide(color: VColors.line)),
-      title: Text('SIGN IN WITH RIOT', style: VText.d(26, weight: FontWeight.w900)),
+      title: Text('Sign in with Riot', style: VText.d(26, weight: FontWeight.w900)),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -150,12 +150,12 @@ class _PasteSignInState extends State<_PasteSignIn> {
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => launchUrl(Uri.parse(kRiotLoginUrl), mode: LaunchMode.externalApplication),
                 icon: const Icon(Icons.open_in_new, size: 18),
-                label: const Text('OPEN RIOT LOGIN'),
+                label: const Text('Open Riot login'),
               ),
               FilledButton.icon(
                 onPressed: _busy ? null : _paste,
                 icon: const Icon(Icons.content_paste, size: 18),
-                label: const Text('PASTE & SIGN IN'),
+                label: const Text('Paste & sign in'),
               ),
             ]),
             const SizedBox(height: 12),
@@ -172,20 +172,20 @@ class _PasteSignInState extends State<_PasteSignIn> {
               Row(children: [
                 const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                 const SizedBox(width: 10),
-                Text('SIGNING IN…', style: VText.m(11, color: VColors.text)),
+                Text('Signing in…', style: VText.m(11, color: VColors.text)),
               ])
             else if (_error != null)
               Text(_error!, style: VText.b(12, color: VColors.amber))
             else if (_ctl.text.trim().isNotEmpty)
-              Text(valid ? 'LOGIN FOUND · PRESS SIGN IN' : 'NO LOGIN IN THIS ADDRESS YET', style: VText.m(11, color: valid ? VColors.green : VColors.amber)),
+              Text(valid ? 'Login found · press sign in' : 'No login in this address yet', style: VText.m(11, color: valid ? VColors.green : VColors.amber)),
             const SizedBox(height: 8),
             const Muted('To add a different account, sign out on Riot\'s page first. The login lasts about an hour; after that, sign in again the same way.', size: 11),
           ]),
         ),
       ),
       actions: [
-        OutlinedButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('CANCEL')),
-        FilledButton(onPressed: _busy ? null : _signIn, child: const Text('SIGN IN')),
+        OutlinedButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: _busy ? null : _signIn, child: const Text('Sign in')),
       ],
     );
   }
@@ -214,7 +214,7 @@ class WebPageGone extends StatelessWidget {
             const SizedBox(height: 4),
             const Text('Your phone ended it, most likely to free memory. Open it again, and close other apps if it keeps happening.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: VColors.muted)),
             const SizedBox(height: 14),
-            FilledButton(onPressed: onRetry, child: const Text('OPEN IT AGAIN')),
+            FilledButton(onPressed: onRetry, child: const Text('Open it again')),
           ]),
         ),
       );
@@ -284,7 +284,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('RIOT LOGIN'),
+        title: const Text('Riot login'),
         bottom: _loading && !_gone ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2)) : null,
       ),
       body: Column(children: [
@@ -293,7 +293,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
           color: VColors.panel2,
           padding: const EdgeInsets.all(10),
           child: const Text('This is Riot\'s own sign-in page. VALOWISH never sees your password. '
-              'Tick STAY SIGNED IN on it and VALOWISH keeps you signed in from now on.',
+              'Tick Stay signed in on it and VALOWISH keeps you signed in from now on.',
               style: TextStyle(fontSize: 12, color: VColors.muted)),
         ),
         Expanded(child: _gone ? WebPageGone(onRetry: () => setState(() {
@@ -310,7 +310,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
                 Navigator.of(context).pop(_kSignedIn);
               }
             },
-            child: const Text('PAGE NOT SHOWING? USE MY BROWSER INSTEAD'),
+            child: const Text('Page not showing? Use my browser instead'),
           ),
         ),
       ]),
@@ -338,7 +338,7 @@ class _RiotLoginPageState extends State<RiotLoginPage> {
   final mins = ((a.expiresAt - DateTime.now().millisecondsSinceEpoch) / 60000).floor();
   final left = mins >= 60 ? '${mins ~/ 60}h ${mins % 60}m' : '${mins}m';
   return (
-    status: 'SIGNED IN FOR $left',
+    status: 'Signed in for $left',
     detail: inAppRiotLogin
         ? 'This login can\'t renew itself. Sign in again here with STAY SIGNED IN ticked and you won\'t have to again.'
         : 'Signed in through your browser, which can\'t keep the session: after about an hour you\'ll need to sign in again.',
@@ -359,7 +359,7 @@ class RiotAccountsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('RIOT ACCOUNTS')),
+      appBar: AppBar(title: const Text('Riot accounts')),
       body: Live(builder: (context, s) {
         final r = s.riot;
         final book = PriceBook.instance;
@@ -371,7 +371,7 @@ class RiotAccountsScreen extends StatelessWidget {
               if (r.accounts.length > 1)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text('HOLD AND DRAG ≡ TO REORDER · PROFILE AND THE TOP-BAR SWITCHER USE THE SAME ORDER', style: VText.m(10)),
+                  child: Text('Hold and drag ≡ to reorder · profile and the top-bar switcher use the same order', style: VText.m(10)),
                 ),
               // Same order as Profile → Riot accounts and the profile switcher.
               ReorderableListView(
@@ -402,7 +402,7 @@ class RiotAccountsScreen extends StatelessWidget {
               FilledButton.icon(
                 onPressed: r.busy ? null : () => riotSignIn(context, newAccount: true),
                 icon: const Icon(Icons.person_add_alt),
-                label: Text(r.accounts.isEmpty ? 'SIGN IN WITH RIOT' : 'ADD ANOTHER ACCOUNT'),
+                label: Text(r.accounts.isEmpty ? 'Sign in with Riot' : 'Add another account'),
               ),
               const SizedBox(height: 18),
               const Eyebrow('options'),
@@ -448,7 +448,7 @@ class RiotAccountsScreen extends StatelessWidget {
                 child: TextButton.icon(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountSafetyScreen())),
                   icon: const Icon(Icons.shield_outlined, size: 18),
-                  label: const Text('IS MY ACCOUNT SAFE?'),
+                  label: const Text('Is my account safe?'),
                 ),
               ),
             ])),
@@ -564,14 +564,14 @@ class _AccountCardState extends State<_AccountCard> {
                     Flexible(child: Text(c.nick.isNotEmpty ? c.nick : a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(22, weight: FontWeight.w900))),
                   ]),
                   if (c.nick.isNotEmpty) Text(a.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10, color: VColors.text)),
-                  Text('${a.region.toUpperCase()} SERVER${current ? ' · ACTIVE PROFILE' : ''}', style: VText.m(10)),
+                  Text('${a.region.toUpperCase()} server${current ? ' · active profile' : ''}', style: VText.m(10)),
                 ])),
                 PopupMenuButton<String>(
                   tooltip: 'Account options',
                   onSelected: (v) async {
                     switch (v) {
                       case 'rename':
-                        final name = await askText(context, title: 'NICKNAME', initial: c.nick, hint: 'Shown on this card, e.g. Main or Smurf (empty = Riot ID)');
+                        final name = await askText(context, title: 'Nickname', initial: c.nick, hint: 'Shown on this card, e.g. Main or Smurf (empty = Riot ID)');
                         if (name != null) AccountCards.instance.update(a.puuid, (x) => x.copyWith(nick: name.trim()));
                       case 'pin':
                         // Moves the account to the top of your order (everywhere).
@@ -587,7 +587,7 @@ class _AccountCardState extends State<_AccountCard> {
                         final e = await AccountCards.instance.refresh(r.client, a);
                         if (context.mounted) toast(context, e ?? 'Details updated');
                       case 'remove':
-                        if (await confirm(context, title: 'REMOVE ${a.riotId}?', ok: 'REMOVE', danger: true,
+                        if (await confirm(context, title: 'Remove ${a.riotId}?', ok: 'Remove', danger: true,
                             message: 'Signs this account out on this device and forgets its Riot session. Your VALOWISH data stays.')) {
                           r.remove(a.puuid);
                         }
@@ -610,18 +610,18 @@ class _AccountCardState extends State<_AccountCard> {
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: _Fact(label: 'LEVEL', child: Text(c.level == null ? '—' : '${c.level}', style: VText.d(20, weight: FontWeight.w900)))),
+              Expanded(child: _Fact(label: 'Level', child: Text(c.level == null ? '—' : '${c.level}', style: VText.d(20, weight: FontWeight.w900)))),
               Expanded(
                 child: _Fact(
-                  label: 'RANK',
+                  label: 'Rank',
                   child: Row(children: [
                     if (rank != null && rank.icon.isNotEmpty) Padding(padding: const EdgeInsets.only(right: 6), child: webImage(rank.icon, width: 22, height: 22)),
-                    Flexible(child: Text(rank?.name ?? (c.tier == null ? '—' : 'UNRANKED'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                    Flexible(child: Text(rank?.name ?? (c.tier == null ? '—' : 'Unranked'), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: VText.d(16, color: rank == null ? VColors.text : Color(rank.color), weight: FontWeight.w800))),
                   ]),
                 ),
               ),
-              Expanded(child: _Fact(label: 'SERVER', child: Text(a.region.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)))),
+              Expanded(child: _Fact(label: 'Server', child: Text(a.region.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)))),
               if (busy) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
             ]),
             const SizedBox(height: 10),
@@ -639,7 +639,7 @@ class _AccountCardState extends State<_AccountCard> {
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (st.action != null) FilledButton(onPressed: r.busy ? null : () => riotSignIn(context), child: Text(st.action!)),
-              if (!current) OutlinedButton(onPressed: () => activateProfile(s, a.puuid), child: const Text('USE THIS ACCOUNT')),
+              if (!current) OutlinedButton(onPressed: () => activateProfile(s, a.puuid), child: const Text('Use this account')),
               if (current && !a.needsSignIn)
                 OutlinedButton.icon(
                   onPressed: r.busy
@@ -649,9 +649,9 @@ class _AccountCardState extends State<_AccountCard> {
                           if (context.mounted) toast(context, e ?? 'Store reloaded');
                         },
                   icon: r.busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, size: 18),
-                  label: const Text('RELOAD STORE'),
+                  label: const Text('Reload store'),
                 ),
-              OutlinedButton.icon(onPressed: () => openAlertSettings(context, a.puuid), icon: const Icon(Icons.notifications_outlined, size: 18), label: const Text('ALERTS')),
+              OutlinedButton.icon(onPressed: () => openAlertSettings(context, a.puuid), icon: const Icon(Icons.notifications_outlined, size: 18), label: const Text('Alerts')),
               // 27.3: sign in to this account again, any time.
               OutlinedButton.icon(
                 onPressed: () async {
@@ -659,7 +659,7 @@ class _AccountCardState extends State<_AccountCard> {
                   await riotSignIn(context, newAccount: true);
                 },
                 icon: const Icon(Icons.login, size: 18),
-                label: const Text('SIGN IN AGAIN'),
+                label: const Text('Sign in again'),
               ),
             ]),
           ]),
@@ -705,7 +705,7 @@ class _SignInTipsState extends State<SignInTips> {
           Row(children: [
             const Icon(Icons.tips_and_updates_outlined, color: VColors.gold),
             const SizedBox(width: 8),
-            Expanded(child: Text('STAY SIGNED IN LONGER', style: VText.d(18, weight: FontWeight.w900))),
+            Expanded(child: Text('Stay signed in longer', style: VText.d(18, weight: FontWeight.w900))),
           ]),
           const SizedBox(height: 8),
           for (final t in const [
@@ -727,9 +727,9 @@ class _SignInTipsState extends State<SignInTips> {
                 (await SharedPreferences.getInstance()).setBool('valowish_signin_tips_hidden', true);
                 if (mounted) setState(() => hidden = true);
               },
-              child: const Text('DON\'T SHOW AGAIN'),
+              child: const Text('Don\'t show again'),
             ),
-            TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountSafetyScreen())), child: const Text('IS MY ACCOUNT SAFE?')),
+            TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountSafetyScreen())), child: const Text('Is my account safe?')),
           ]),
         ]),
       ),
@@ -762,7 +762,7 @@ class AccountSafetyScreen extends StatelessWidget {
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('IS MY ACCOUNT SAFE?')),
+      appBar: AppBar(title: const Text('Is my account safe?')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),

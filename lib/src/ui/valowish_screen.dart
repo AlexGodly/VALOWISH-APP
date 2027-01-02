@@ -7,8 +7,10 @@ import '../data/perf.dart' show minigamesOn;
 import '../data/tab_layout.dart';
 import '../data/vw_friends.dart';
 import 'admin_screen.dart' show BadgesView;
-import 'card_shop.dart' show pagePad;
+import 'card_shop.dart' show CardCollection, pagePad;
 import 'friends_list.dart';
+import 'leaderboards.dart' show LeaderboardsScreen;
+import 'market_tab.dart' show MarketTab;
 import 'multiplayer_screen.dart' show MultiplayerScreen;
 import 'notices_screen.dart' show NoticesScreen;
 import 'page_tabs.dart';
@@ -79,6 +81,9 @@ class _ValowishScreenState extends State<ValowishScreen> {
       'notifications' => const NoticesScreen(embedded: true),
       'party' when minigamesOn() => const MultiplayerScreen(embedded: true),
       'badges' => const BadgesView(),
+      'boards' => const LeaderboardsScreen(embedded: true),
+      'cards' when minigamesOn() => const CardCollection(embedded: true),
+      'market' when minigamesOn() => const MarketTab(),
       _ => ProfilePage(key: ValueKey('me ${s.cloud.username}'), link: s.cloud.username, embedded: true),
     };
   }
@@ -91,7 +96,7 @@ class _ValowishScreenState extends State<ValowishScreen> {
           builder: (context, _) {
             final tabs = TabLayout.arrange<TabInfo>(context, 'VALOWISH', [
               for (final t in TabLayout.catalog['VALOWISH']!)
-                if (t.id != 'party' || minigamesOn()) t,
+                if (!const ['party', 'cards', 'market'].contains(t.id) || minigamesOn()) t,
             ], (t) => t, make: (t) => t);
             if (!tabs.any((t) => t.id == tab)) tab = tabs.firstOrNull?.id ?? 'profile';
             return TabbedPage(
@@ -127,7 +132,7 @@ class _LogIn extends StatelessWidget {
               FilledButton(
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16)),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
-                child: Text('LOG IN OR CREATE AN ACCOUNT', style: VText.d(17, weight: FontWeight.w900, color: Colors.white)),
+                child: Text('Log in or create an account', style: VText.d(17, weight: FontWeight.w900, color: Colors.white)),
               ),
             ]),
           ),

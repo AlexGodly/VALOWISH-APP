@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/perf.dart';
 import 'admin_screen.dart' show AdminState, AdminSettings, AppSettings;
+import 'settings_files.dart';
 import 'settings_index.dart';
 import 'window_settings.dart';
 import '../platform/app_window.dart' show AppWindow, GraphicsCard;
@@ -152,8 +153,10 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     if (results.isNotEmpty) _go(results.first);
                   },
                 )
-              : const Text('SETTINGS'),
+              : const Text('Settings'),
           actions: [
+            if (!searching)
+              IconButton(tooltip: 'Import a settings file', icon: const Icon(Icons.file_download_outlined), onPressed: () => importAnyFile(context)),
             IconButton(
               tooltip: searching ? 'Close search' : 'Search settings',
               icon: Icon(searching ? Icons.close : Icons.search),
@@ -179,7 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: results.isEmpty
-                      ? const Padding(padding: EdgeInsets.all(24), child: Muted('No setting matches that. Try another word.'))
+                      ? const Padding(padding: EdgeInsets.all(24), child: EmptyPlate('No setting matches that. Try another word.'))
                       : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 40), children: [
                           for (final e in results)
                             Card(
@@ -200,7 +203,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           var n = 0;
           // Not lazy, and the scroll offset is kept per tab: sections no longer
           // rebuild while you scroll, so the page stops jumping back up.
-          Widget page(List<Widget> children) => Center(
+          Widget page(List<Widget> children) => Align(
+                alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 860),
                   child: SingleChildScrollView(
@@ -212,7 +216,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               );
           return TabBarView(controller: tabs, children: [
             page([
-              SettingsSection(id: 'account', title: 'VALOWISH ACCOUNT', icon: Icons.cloud_outlined, initiallyOpen: true, children: [
+              SettingsSection(id: 'account', title: 'VALOWISH account', icon: Icons.cloud_outlined, initiallyOpen: true, children: [
                   Panel(
                     accent: s.cloud.user == null ? VColors.amber : VColors.green,
                     child: ListTile(
@@ -229,7 +233,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                   const SizedBox(height: 8),
                   const CloudCard(),
               ]),
-              SettingsSection(id: 'riot', title: 'RIOT ACCOUNTS', icon: Icons.switch_account_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'riot', title: 'Riot accounts', icon: Icons.switch_account_outlined, initiallyOpen: false, children: [
                   const Panel(child: RiotLinkSwitch()),
                   const SizedBox(height: 8),
                   Panel(
@@ -254,7 +258,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       ])),
                       FilledButton(
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RiotAccountsScreen(), settings: const RouteSettings(name: 'Riot accounts'))),
-                        child: const Text('MANAGE'),
+                        child: const Text('Manage'),
                       ),
                     ]),
                     if (s.data.isRiotProfile) ...[
@@ -271,11 +275,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         alignment: Alignment.centerLeft,
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.restart_alt, size: 18),
-                          label: const Text('RESET TO MY RIOT ACCOUNT'),
+                          label: const Text('Reset to my Riot account'),
                           onPressed: r.busy || !riotLive(s)
                               ? null
                               : () async {
-                                  if (!await confirm(context, title: 'RESET TO YOUR RIOT ACCOUNT?', ok: 'RESET',
+                                  if (!await confirm(context, title: 'Reset to your Riot account?', ok: 'Reset',
                                       message: 'Your Locker and VP become exactly what ${s.data.profileName} has in VALORANT. Skins you added or removed by hand are undone. Wishlist, Priority and everything else stay.')) {
                                     return;
                                   }
@@ -293,10 +297,10 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 builder: (context, _) {
                   AdminState.instance.check(AppScope.of(context));
                   if (!AdminState.instance.isAdmin) return const SizedBox.shrink();
-                  return const SettingsSection(id: 'admin', title: 'ADMIN', icon: Icons.admin_panel_settings_outlined, initiallyOpen: true, children: [Panel(child: AdminSettings())]);
+                  return const SettingsSection(id: 'admin', title: 'Admin', icon: Icons.admin_panel_settings_outlined, initiallyOpen: true, children: [Panel(child: AdminSettings())]);
                 },
               ),
-              SettingsSection(id: 'backup', title: 'BACKUP', icon: Icons.backup_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'backup', title: 'Backup', icon: Icons.backup_outlined, initiallyOpen: false, children: [
                   Panel(child: Column(children: [
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -343,7 +347,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               ]),
             ]),
             page([
-              SettingsSection(id: 'store', title: 'DAILY STORE', icon: Icons.storefront, initiallyOpen: true, children: [
+              SettingsSection(id: 'store', title: 'Daily store', icon: Icons.storefront, initiallyOpen: true, children: [
                   Panel(child: Column(children: [
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -391,7 +395,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ),
                   ])),
               ]),
-              SettingsSection(id: 'bundles', title: 'BUNDLE EDITING', icon: Icons.inventory_2_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'bundles', title: 'Bundle editing', icon: Icons.inventory_2_outlined, initiallyOpen: false, children: [
                   Live(builder: (context, s) {
                     final d = s.data;
                     final edited = asMap(d.db['bundleContents']).entries.where((e) => e.value is List && (e.value as List).isNotEmpty).length;
@@ -405,21 +409,21 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       ),
                       if (edited > 0)
                         Row(children: [
-                          Expanded(child: Text('$edited BUNDLE${edited == 1 ? '' : 'S'} EDITED BY YOU', style: VText.m(10))),
+                          Expanded(child: Text('$edited bundle${edited == 1 ? '' : 's'} edited by you', style: VText.m(10))),
                           TextButton(
                             onPressed: () async {
-                              if (!await confirm(context, title: 'RESET ALL BUNDLE EDITS?', message: 'Every bundle goes back to the contents and prices VALOWISH found. This can\'t be undone.', ok: 'RESET', danger: true)) return;
+                              if (!await confirm(context, title: 'Reset all bundle edits?', message: 'Every bundle goes back to the contents and prices VALOWISH found. This can\'t be undone.', ok: 'Reset', danger: true)) return;
                               d.db['bundleContents'] = <String, dynamic>{};
                               d.db['bundleEdits'] = <String, dynamic>{};
                               d.save();
                             },
-                            child: const Text('RESET ALL'),
+                            child: const Text('Reset all'),
                           ),
                         ]),
                     ]));
                   }),
               ]),
-              SettingsSection(id: 'notifications', title: 'NOTIFICATIONS AND STORE ALERTS', icon: Icons.notifications_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'notifications', title: 'Notifications and store alerts', icon: Icons.notifications_outlined, initiallyOpen: false, children: [
                   const SocialNotifySettings(),
                   const SizedBox(height: 8),
                   const StreakAlertSwitches(),
@@ -487,18 +491,18 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           title: const Text('Store reset', style: TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: const Text('Every day when your VALORANT store gets new offers (00:00 UTC)', style: TextStyle(fontSize: 11, color: VColors.muted)),
                         ),
-                        Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: n.test, child: const Text('SEND A TEST NOTIFICATION'))),
+                        Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: n.test, child: const Text('Send a test notification'))),
                       ]));
                     },
                   ),
               ]),
             ]),
             page([
-              SettingsSection(id: 'minigames', title: 'MINIGAMES', icon: Icons.sports_esports_outlined, initiallyOpen: false, children: const [Panel(child: MinigameSettings())]),
+              SettingsSection(id: 'minigames', title: 'Minigames', icon: Icons.sports_esports_outlined, initiallyOpen: false, children: const [Panel(child: MinigameSettings())]),
             ]),
             page([
-              SettingsSection(id: 'instalock', title: 'INSTALOCKER', icon: Icons.bolt, initiallyOpen: false, children: const [InstalockerSettings()]),
-              SettingsSection(id: 'live', title: 'LIVE GAME', icon: Icons.sensors, initiallyOpen: false, children: [
+              SettingsSection(id: 'instalock', title: 'Instalocker', icon: Icons.bolt, initiallyOpen: false, children: const [InstalockerSettings()]),
+              SettingsSection(id: 'live', title: 'Live game', icon: Icons.sensors, initiallyOpen: false, children: [
                   ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(children: [
                       InfoSwitch(
                         icon: Icons.sensors,
@@ -544,7 +548,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       ),
                   ]))),
               ]),
-              SettingsSection(id: 'overwolf', title: 'LIVE BOARD & ADD-ON', icon: Icons.extension_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'overwolf', title: 'Live board & add-on', icon: Icons.extension_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(
                     listenable: Listenable.merge([LiveBoard.instance, StorePrefs.instance]),
                     builder: (context, _) {
@@ -588,11 +592,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                               Icon(LiveBoard.instance.addonConnected ? Icons.check_circle : Icons.radio_button_unchecked,
                                   size: 16, color: LiveBoard.instance.addonConnected ? VColors.green : VColors.muted),
                               const SizedBox(width: 8),
-                              Text(LiveBoard.instance.addonConnected ? 'ADD-ON CONNECTED TO THIS PC' : 'ADD-ON NOT CONNECTED YET',
+                              Text(LiveBoard.instance.addonConnected ? 'Add-on connected to this PC' : 'Add-on not connected yet',
                                   style: VText.m(10, color: LiveBoard.instance.addonConnected ? VColors.green : VColors.muted, spacing: 1)),
                             ]),
                             const SizedBox(height: 10),
-                            Text('YOUR LIVE CODE', style: VText.m(10, color: VColors.muted, spacing: 2)),
+                            Text('Your live code', style: VText.m(10, color: VColors.muted, spacing: 2)),
                             const SizedBox(height: 4),
                             if (code.isEmpty)
                               const Muted('Log in to your VALOWISH account to get your code: it links the add-on to your phone.', size: 12)
@@ -615,12 +619,12 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                               FilledButton.icon(
                                 onPressed: () => launchUrl(Uri.parse(kOverwolfAddonDownload), mode: LaunchMode.externalApplication),
                                 icon: const Icon(Icons.download, size: 18),
-                                label: Text('DOWNLOAD ADD-ON $kAppVersionLabel'),
+                                label: Text('Download add-on $kAppVersionLabel'),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () => launchUrl(Uri.parse(kOverwolfAddonUrl), mode: LaunchMode.externalApplication),
                                 icon: const Icon(Icons.format_list_numbered, size: 18),
-                                label: const Text('HOW TO INSTALL'),
+                                label: const Text('How to install'),
                               ),
                             ]),
                           ],
@@ -629,11 +633,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     },
                   ),
               ]),
-              if (!kIsWeb) SettingsSection(id: 'discord', title: 'DISCORD STATUS', icon: Icons.discord, initiallyOpen: false, children: const [DiscordSettings()]),
+              if (!kIsWeb) SettingsSection(id: 'discord', title: 'Discord status', icon: Icons.discord, initiallyOpen: false, children: const [DiscordSettings()]),
             ]),
             page([
-              SettingsSection(id: 'social', title: 'FRIENDS & CHAT', icon: Icons.forum_outlined, initiallyOpen: false, children: const [_KeepChats()]),
-              SettingsSection(id: 'safety', title: 'SAFETY', icon: Icons.shield_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'social', title: 'Friends & chat', icon: Icons.forum_outlined, initiallyOpen: false, children: const [_KeepChats()]),
+              SettingsSection(id: 'safety', title: 'Safety', icon: Icons.shield_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(listenable: StorePrefs.instance, builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       InfoSwitch(
                         icon: Icons.shield_outlined,
@@ -660,9 +664,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             ]),
             page([
               // 33.0: themes and your own tabs.
-              SettingsSection(id: 'look', title: 'THEME', icon: Icons.palette_outlined, initiallyOpen: true, children: const [LookPicker()]),
-              SettingsSection(id: 'icon', title: 'APP ICON', icon: Icons.apps_outlined, initiallyOpen: true, children: const [AppIconPicker()]),
-              SettingsSection(id: 'tabs', title: 'YOUR TABS', icon: Icons.view_carousel_outlined, initiallyOpen: true, children: [
+              SettingsSection(id: 'look', title: 'Theme', icon: Icons.palette_outlined, initiallyOpen: true, children: const [LookPicker()]),
+              SettingsSection(id: 'icon', title: 'App icon', icon: Icons.apps_outlined, initiallyOpen: true, children: const [AppIconPicker()]),
+              SettingsSection(id: 'tabs', title: 'Your tabs', icon: Icons.view_carousel_outlined, initiallyOpen: true, children: [
                 Panel(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const Muted('Move, add and hide tabs, make main tabs of your own, and switch between layouts with presets.', size: 12),
@@ -670,14 +674,14 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     const SizedBox(height: 10),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final p in TabLayout.pages)
-                        ActionChip(label: Text(p == 'main' ? 'DOCK & SIDEBAR' : p.toUpperCase()), onPressed: () => openTabEditor(context, p)),
-                      ActionChip(avatar: const Icon(Icons.dashboard_customize_outlined, size: 17, color: VColors.gold), side: const BorderSide(color: VColors.gold), label: const Text('PRESETS'), onPressed: () => openTabPresets(context)),
+                        ActionChip(label: Text(p == 'main' ? 'Dock & sidebar' : p.toUpperCase()), onPressed: () => openTabEditor(context, p)),
+                      ActionChip(avatar: const Icon(Icons.dashboard_customize_outlined, size: 17, color: VColors.gold), side: const BorderSide(color: VColors.gold), label: const Text('Presets'), onPressed: () => openTabPresets(context)),
                     ]),
                   ]),
                 ),
               ]),
               // 27.0: every sound, each with its own switch.
-              SettingsSection(id: 'sounds', title: 'SOUNDS', icon: Icons.volume_up_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'sounds', title: 'Sounds', icon: Icons.volume_up_outlined, initiallyOpen: false, children: [
                 ListenableBuilder(
                   listenable: StorePrefs.instance,
                   builder: (context, _) => Panel(
@@ -692,18 +696,18 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         ),
                       const SizedBox(height: 6),
                       Row(children: [
-                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, true); } }, icon: const Icon(Icons.volume_up, size: 18), label: const Text('ALL ON')),
-                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, false); } }, icon: const Icon(Icons.volume_off, size: 18), label: const Text('ALL OFF')),
+                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, true); } }, icon: const Icon(Icons.volume_up, size: 18), label: const Text('All on')),
+                        TextButton.icon(onPressed: () { for (final k in UiSfx.kinds) { StorePrefs.instance.put(k.$1, false); } }, icon: const Icon(Icons.volume_off, size: 18), label: const Text('All off')),
                       ]),
                     ]),
                   ),
                 ),
               ]),
-              SettingsSection(id: 'performance', title: 'PERFORMANCE', icon: Icons.speed, initiallyOpen: true, children: [
+              SettingsSection(id: 'performance', title: 'Performance', icon: Icons.speed, initiallyOpen: true, children: [
                 ListenableBuilder(
                   listenable: StorePrefs.instance,
                   builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('PERFORMANCE MODE', style: VText.m(10, color: VColors.text)),
+                    Text('Performance mode', style: VText.m(10, color: VColors.text)),
                     const Muted('How much of your device VALOWISH may use.', size: 11),
                     const SizedBox(height: 4),
                     for (final o in [
@@ -730,18 +734,18 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 if (GraphicsCard.supported) const Padding(padding: EdgeInsets.only(top: 8), child: GraphicsCardPicker()),
               ]),
               // 34.0: computers only.
-              if (AppWindow.supported) SettingsSection(id: 'window', title: 'WINDOW', icon: Icons.desktop_windows_outlined, initiallyOpen: true, children: const [WindowSettings()]),
-              SettingsSection(id: 'interface', title: 'INTERFACE', icon: Icons.aspect_ratio, initiallyOpen: true, children: [
+              if (AppWindow.supported) SettingsSection(id: 'window', title: 'Window', icon: Icons.desktop_windows_outlined, initiallyOpen: true, children: const [WindowSettings()]),
+              SettingsSection(id: 'interface', title: 'Interface', icon: Icons.aspect_ratio, initiallyOpen: true, children: [
                   ListenableBuilder(
                     listenable: StorePrefs.instance,
                     builder: (context, _) => Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('GUI SCALE', style: VText.m(10, color: VColors.text)),
+                      Text('Gui scale', style: VText.m(10, color: VColors.text)),
                       const Muted('How big everything is, like Minecraft\'s GUI scale. Auto makes the computer app the size of the phone app.', size: 11),
                       const SizedBox(height: 6),
                       Wrap(spacing: 6, runSpacing: 6, children: [
                         for (final o in kUiScales)
                           PremiumChip(
-                            label: Text(o.$1 == 'auto' ? 'AUTO' : '${o.$2} · ${(double.parse(o.$1) * 100).round()}%'),
+                            label: Text(o.$1 == 'auto' ? 'Auto' : '${o.$2} · ${(double.parse(o.$1) * 100).round()}%'),
                             selected: StorePrefs.instance.get<String>('ui.scale') == o.$1,
                             onSelected: (_) => StorePrefs.instance.put('ui.scale', o.$1),
                           ),
@@ -749,7 +753,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       const SizedBox(height: 8),
                       const _ScaleSlider(),
                       const SizedBox(height: 14),
-                      Text('LOADING SCREEN AT LAUNCH', style: VText.m(10, color: VColors.text)),
+                      Text('Loading screen at launch', style: VText.m(10, color: VColors.text)),
                       const SizedBox(height: 6),
                       for (final o in const [
                         ('default', 'Default', 'The full VALOWISH loading screen.'),
@@ -769,7 +773,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ])),
                   ),
               ]),
-              SettingsSection(id: 'reminders', title: 'REMINDERS', icon: Icons.lightbulb_outline, initiallyOpen: false, children: [
+              SettingsSection(id: 'reminders', title: 'Reminders', icon: Icons.lightbulb_outline, initiallyOpen: false, children: [
                   Panel(child: Column(children: [
                     FutureBuilder<SharedPreferences>(
                       future: SharedPreferences.getInstance(),
@@ -790,7 +794,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ),
                   ])),
               ]),
-              SettingsSection(id: 'offline', title: 'OFFLINE & STORAGE', icon: Icons.offline_pin_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'offline', title: 'Offline & storage', icon: Icons.offline_pin_outlined, initiallyOpen: false, children: [
                   Panel(
                     padding: EdgeInsets.zero,
                     child: ListenableBuilder(
@@ -809,7 +813,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ),
                   ),
               ]),
-              SettingsSection(id: 'catalog', title: 'GAME CATALOG', icon: Icons.dataset_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'catalog', title: 'Game catalog', icon: Icons.dataset_outlined, initiallyOpen: false, children: [
                   Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${s.catalog.kind('skins').length} skins loaded', style: const TextStyle(fontWeight: FontWeight.w800)),
                     const Muted('From valorant-api.com (unofficial, public). Refreshed automatically every 18 hours.', size: 11),
@@ -819,17 +823,17 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         await s.catalog.ensure('skins', force: true);
                         if (context.mounted) toast(context, s.catalog.error ?? 'Catalog refreshed');
                       },
-                      child: Text(s.catalog.isLoading('skins') ? 'REFRESHING…' : 'REFRESH NOW'),
+                      child: Text(s.catalog.isLoading('skins') ? 'Refreshing…' : 'Refresh now'),
                     ),
                   ])),
               ]),
-              SettingsSection(id: 'updates', title: 'UPDATES', icon: Icons.system_update_outlined, initiallyOpen: true, children: [
+              SettingsSection(id: 'updates', title: 'Updates', icon: Icons.system_update_outlined, initiallyOpen: true, children: [
                   Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text('Version $kAppVersionLabel', style: const TextStyle(fontWeight: FontWeight.w800))),
                       s.updater.checking
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : OutlinedButton(onPressed: () => s.updater.check(), child: const Text('CHECK FOR UPDATES')),
+                          : OutlinedButton(onPressed: () => s.updater.check(), child: const Text('Check for updates')),
                     ]),
                     if (s.updater.message != null) Padding(padding: const EdgeInsets.only(top: 6), child: Muted(s.updater.message!)),
                     if (s.updater.available)
@@ -838,7 +842,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         child: FilledButton.icon(
                           onPressed: () => launchUrl(Uri.parse(s.updater.url), mode: LaunchMode.externalApplication),
                           icon: const Icon(Icons.open_in_new, size: 18),
-                          label: Text('DOWNLOAD ${s.updater.latestName.toUpperCase()}'),
+                          label: Text('Download ${s.updater.latestName.toUpperCase()}'),
                         ),
                       ),
                     const SizedBox(height: 6),
@@ -874,7 +878,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               ]),
             ]),
             page([
-              SettingsSection(id: 'about', title: 'ABOUT', icon: Icons.info_outline, initiallyOpen: true, children: [
+              SettingsSection(id: 'about', title: 'About', icon: Icons.info_outline, initiallyOpen: true, children: [
                   Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('VALOWISH', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, letterSpacing: 2)),
                     Muted('Version $kAppVersionLabel · matches website v$kWebsiteVersion'),
@@ -882,8 +886,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     const Muted('By Alex Godly. Unofficial fan project — not affiliated with or endorsed by Riot Games.', size: 11),
                     const SizedBox(height: 10),
                     Wrap(spacing: 8, runSpacing: 8, children: [
-                      OutlinedButton(onPressed: () => launchUrl(Uri.parse(kWebsiteUrl), mode: LaunchMode.externalApplication), child: const Text('OPEN WEBSITE')),
-                      OutlinedButton(onPressed: () => launchUrl(Uri.parse('$kRepoUrl/releases/latest'), mode: LaunchMode.externalApplication), child: const Text('LATEST RELEASE')),
+                      OutlinedButton(onPressed: () => launchUrl(Uri.parse(kWebsiteUrl), mode: LaunchMode.externalApplication), child: const Text('Open website')),
+                      OutlinedButton(onPressed: () => launchUrl(Uri.parse('$kRepoUrl/releases/latest'), mode: LaunchMode.externalApplication), child: const Text('Latest release')),
                     ]),
                     // 18.0.1: the Discord server (admins change the link in Admin › App settings).
                     ListenableBuilder(
@@ -904,7 +908,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                               const Icon(Icons.discord, color: VColor(0xFF5865F2), size: 30),
                               const SizedBox(width: 12),
                               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text('JOIN THE DISCORD', style: VText.d(18, weight: FontWeight.w900)),
+                                Text('Join the Discord', style: VText.d(18, weight: FontWeight.w900)),
                                 const Muted('News, updates, help and the VALOWISH community.', size: 11),
                               ])),
                               const SizedBox(width: 8),
@@ -912,7 +916,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                 style: FilledButton.styleFrom(backgroundColor: const VColor(0xFF5865F2)),
                                 onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
                                 icon: const Icon(Icons.open_in_new, size: 16),
-                                label: const Text('JOIN'),
+                                label: const Text('Join'),
                               ),
                             ]),
                           ),
@@ -930,7 +934,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         const Icon(Icons.local_cafe, color: VColor(0xFF29ABE0), size: 30),
                         const SizedBox(width: 12),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('SUPPORT VALOWISH', style: VText.d(18, weight: FontWeight.w900)),
+                          Text('Support VALOWISH', style: VText.d(18, weight: FontWeight.w900)),
                           const Muted('VALOWISH is free. If it helps you, you can buy me a coffee on Ko-fi.', size: 11),
                         ])),
                         const SizedBox(width: 8),
@@ -938,13 +942,13 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           style: FilledButton.styleFrom(backgroundColor: const VColor(0xFF29ABE0)),
                           onPressed: () => launchUrl(Uri.parse('https://ko-fi.com/alexgodly'), mode: LaunchMode.externalApplication),
                           icon: const Icon(Icons.favorite, size: 16),
-                          label: const Text('DONATE'),
+                          label: const Text('Donate'),
                         ),
                       ]),
                     ),
                   ])),
               ]),
-              SettingsSection(id: 'servers', title: 'VALORANT SERVERS', icon: Icons.dns_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'servers', title: 'VALORANT servers', icon: Icons.dns_outlined, initiallyOpen: false, children: [
                   Panel(
                     padding: EdgeInsets.zero,
                     child: ListTile(
@@ -956,7 +960,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ),
                   ),
               ]),
-              SettingsSection(id: 'crashes', title: 'CRASH REPORTS', icon: Icons.bug_report_outlined, initiallyOpen: false, children: [
+              SettingsSection(id: 'crashes', title: 'Crash reports', icon: Icons.bug_report_outlined, initiallyOpen: false, children: [
                   ListenableBuilder(
                     listenable: CrashLog.instance,
                     builder: (context, _) {
@@ -968,7 +972,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         ])),
                         OutlinedButton(
                           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CrashReportsScreen())),
-                          child: const Text('VIEW'),
+                          child: const Text('View'),
                         ),
                       ]));
                     },
@@ -977,7 +981,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               const SizedBox(height: 16),
               const Panel(child: Muted('Your data is saved on this device and, when you log in (Profile), synced with the VALOWISH website account.', size: 11)),
               const SizedBox(height: 8),
-              const Center(child: Text('ALEX GODLY', style: TextStyle(color: VColors.muted, fontSize: 10, letterSpacing: 3))),
+              const Center(child: Text('Alex godly', style: TextStyle(color: VColors.muted, fontSize: 10, letterSpacing: 3))),
             ]),
           ]);
         }),
@@ -1047,7 +1051,7 @@ class _SettingsSectionState extends State<SettingsSection> {
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: open
-                ? Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children))
+                ? Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...widget.children, SectionExport(id: widget.id, title: widget.title)]))
                 : const SizedBox(width: double.infinity),
           ),
         ]),
@@ -1066,26 +1070,26 @@ class CrashReportsScreen extends StatelessWidget {
       builder: (context, _) {
         final log = CrashLog.instance;
         return Scaffold(
-          appBar: AppBar(title: const Text('CRASH REPORTS'), actions: [
+          appBar: AppBar(title: const Text('Crash reports'), actions: [
             if (log.entries.isNotEmpty)
               TextButton(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: log.entries.map((e) => e.report()).join('\n\n────────\n\n')));
                   if (context.mounted) toast(context, 'All reports copied');
                 },
-                child: const Text('COPY ALL'),
+                child: const Text('Copy all'),
               ),
             if (log.entries.isNotEmpty)
               IconButton(
                 tooltip: 'Clear',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  if (await confirm(context, title: 'CLEAR CRASH REPORTS?', ok: 'CLEAR', message: 'Deletes every saved report on this device.')) log.clear();
+                  if (await confirm(context, title: 'Clear crash reports?', ok: 'Clear', message: 'Deletes every saved report on this device.')) log.clear();
                 },
               ),
           ]),
           body: log.entries.isEmpty
-              ? const Center(child: Muted('Nothing here. VALOWISH has not crashed on this device since 1.5.'))
+              ? const Center(child: EmptyPlate('Nothing here. VALOWISH has not crashed on this device since 1.5.'))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   itemCount: log.entries.length,
@@ -1098,7 +1102,7 @@ class CrashReportsScreen extends StatelessWidget {
                         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                         child: ExpansionTile(
                           tilePadding: EdgeInsets.zero,
-                          title: Text(e.closed ? 'CLOSED UNEXPECTEDLY' : 'ERROR', style: VText.d(16, weight: FontWeight.w900, color: e.closed ? VColors.red : VColors.amber)),
+                          title: Text(e.closed ? 'Closed unexpectedly' : 'Error', style: VText.d(16, weight: FontWeight.w900, color: e.closed ? VColors.red : VColors.amber)),
                           subtitle: Muted('${e.at.toLocal().toString().substring(0, 16)} · ${e.version}${e.screen.isEmpty ? '' : ' · ${e.screen}'}\n${e.message}', size: 11),
                           children: [
                             Align(alignment: Alignment.centerLeft, child: SelectableText(e.report(), style: VText.m(10, color: VColors.text))),
@@ -1110,7 +1114,7 @@ class CrashReportsScreen extends StatelessWidget {
                                   if (context.mounted) toast(context, 'Report copied');
                                 },
                                 icon: const Icon(Icons.copy, size: 16),
-                                label: const Text('COPY'),
+                                label: const Text('Copy'),
                               ),
                             ),
                           ],
@@ -1159,7 +1163,7 @@ class _KeepChatsState extends State<_KeepChats> {
           onChanged: on == null
               ? null
               : (v) async {
-                  if (!v && !await confirm(context, title: 'DELETE SAVED CHATS?', message: 'Turning this off deletes the chats saved on this device.', ok: 'TURN OFF', danger: true)) return;
+                  if (!v && !await confirm(context, title: 'Delete saved chats?', message: 'Turning this off deletes the chats saved on this device.', ok: 'Turn off', danger: true)) return;
                   await RiotChat.instance.setKeepChats(v);
                   if (mounted) setState(() => on = v);
                 },
@@ -1197,7 +1201,7 @@ class _ScaleSliderState extends State<_ScaleSlider> {
           },
         ),
       ),
-      TextButton(onPressed: () => StorePrefs.instance.put('ui.scale', '1.0'), child: const Text('RESET')),
+      TextButton(onPressed: () => StorePrefs.instance.put('ui.scale', '1.0'), child: const Text('Reset')),
     ]);
   }
 }
@@ -1227,7 +1231,7 @@ class _BetaLocked extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(color: VColors.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10), border: Border.all(color: VColors.amber.withValues(alpha: 0.6))),
-              child: Text('CURRENTLY IN BETA', style: VText.b(9, weight: FontWeight.w900, color: VColors.amber)),
+              child: Text('Currently in beta', style: VText.b(9, weight: FontWeight.w900, color: VColors.amber)),
             ),
             const SizedBox(width: 10),
             const Icon(Icons.lock, size: 18, color: VColors.muted),

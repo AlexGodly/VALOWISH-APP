@@ -458,7 +458,7 @@ class BrowserBar extends StatelessWidget {
               ),
             )
           else
-            Expanded(child: Text('$count RESULT${count == 1 ? '' : 'S'}', style: VText.m(11))),
+            Expanded(child: Text('$count result${count == 1 ? '' : 's'}', style: VText.m(11))),
           const SizedBox(width: 4),
           // All / Owned / In rotation / Not in rotation, folded into one button.
           if (showRotation)
@@ -701,7 +701,7 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
               child: Row(children: [
-                Expanded(child: Text('SORT & FILTER', style: VText.d(22, weight: FontWeight.w900))),
+                Expanded(child: Text('Sort & filter', style: VText.d(22, weight: FontWeight.w900))),
                 IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
               ]),
             ),
@@ -792,7 +792,7 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
                         maxP = null;
                         by = SortBy.standard;
                         asc = true;
-                      }), child: const Text('RESET'))),
+                      }), child: const Text('Reset'))),
                   const SizedBox(width: 10),
                   Expanded(child: FilledButton(onPressed: () {
                     prefs.weapons = w;
@@ -805,7 +805,7 @@ Future<void> showFilterSheet(BuildContext context, BrowserPrefs prefs, List<Weap
                     prefs.sort = by;
                     prefs.ascending = asc;
                     Navigator.pop(c);
-                  }, child: Text('APPLY${n > 0 ? ' ($n)' : ''}'))),
+                  }, child: Text('Apply${n > 0 ? ' ($n)' : ''}'))),
                 ]),
               ),
             ),

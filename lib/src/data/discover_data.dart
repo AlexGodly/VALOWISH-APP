@@ -11,6 +11,9 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+/// VALORANT marks words of its texts for the game (`<teal>…</>`): not for us.
+String plainText(String t) => t.replaceAll(RegExp(r'<[^<>]*>'), '').replaceAll(RegExp(r'[ \t]{2,}'), ' ').trim();
+
 class Ability {
   const Ability(this.slot, this.name, this.description, this.icon);
   final String slot, name, description, icon;
@@ -39,10 +42,10 @@ class AgentInfo {
         'abilities': [for (final a in abilities) [a.slot, a.name, a.description, a.icon]],
       };
   factory AgentInfo.fromJson(Map j) => AgentInfo(
-        id: '${j['id']}', name: '${j['name']}', role: '${j['role']}', roleIcon: '${j['roleIcon']}', description: '${j['description']}',
+        id: '${j['id']}', name: '${j['name']}', role: '${j['role']}', roleIcon: '${j['roleIcon']}', description: plainText('${j['description']}'),
         icon: '${j['icon']}', portrait: '${j['portrait']}', background: '${j['background']}',
         colors: [for (final c in (j['colors'] as List? ?? const [])) (c as num).toInt()],
-        abilities: [for (final a in (j['abilities'] as List? ?? const []).whereType<List>()) Ability('${a[0]}', '${a[1]}', '${a[2]}', '${a[3]}')],
+        abilities: [for (final a in (j['abilities'] as List? ?? const []).whereType<List>()) Ability('${a[0]}', plainText('${a[1]}'), plainText('${a[2]}'), '${a[3]}')],
       );
 }
 

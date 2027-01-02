@@ -102,7 +102,7 @@ class _VctScreenState extends State<VctScreen> {
     };
     return Scaffold(
       appBar: AppBar(title: const Text('VCT'), actions: [
-        TextButton.icon(onPressed: () => openEsports(context), icon: const Icon(Icons.inventory_2_outlined, size: 16), label: const Text('VCT COLLECTION')),
+        TextButton.icon(onPressed: () => openEsports(context), icon: const Icon(Icons.inventory_2_outlined, size: 16), label: const Text('VCT collection')),
       ]),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -117,7 +117,7 @@ class _VctScreenState extends State<VctScreen> {
             SizedBox(
               height: 38,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: 'ALL', selected: league.isEmpty, onTap: () => setState(() => league = ''))),
+                Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: 'All', selected: league.isEmpty, onTap: () => setState(() => league = ''))),
                 for (final l in leagues) Padding(padding: const EdgeInsets.only(right: 6), child: CutChip(label: l.toUpperCase(), selected: league == l, onTap: () => setState(() => league = l))),
               ]),
             ),
@@ -147,7 +147,7 @@ class _MatchCard extends StatelessWidget {
             if (!right) const SizedBox(width: 8),
             Flexible(
               child: Column(crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-                Text(x?.code.isNotEmpty == true ? x!.code : (x?.name ?? 'TBD'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text(x?.code.isNotEmpty == true ? x!.code : (x?.name ?? 'Tbd'), maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: VText.d(18, weight: FontWeight.w900, color: x?.outcome == 'loss' ? VColors.muted : VColors.text)),
                 Text(x?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(10, color: VColors.muted)),
               ]),
@@ -176,7 +176,7 @@ class _MatchCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: ShapeDecoration(color: VColors.red, shape: cutShape(cut: 4)),
-                    child: Text('LIVE', style: VText.m(9, color: VColors.white)),
+                    child: Text('Live', style: VText.m(9, color: VColors.white)),
                   )
                 else
                   Text(when, style: VText.m(9)),
@@ -187,8 +187,8 @@ class _MatchCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Column(children: [
-                    Text(m.live || m.done ? '${a?.wins ?? 0} : ${b?.wins ?? 0}' : 'VS', style: VText.d(24, weight: FontWeight.w900, color: m.live ? VColors.red : VColors.text)),
-                    if (m.bestOf > 0) Text('BO${m.bestOf}', style: VText.m(9)),
+                    Text(m.live || m.done ? '${a?.wins ?? 0} : ${b?.wins ?? 0}' : 'Vs', style: VText.d(24, weight: FontWeight.w900, color: m.live ? VColors.red : VColors.text)),
+                    if (m.bestOf > 0) Text('Bo${m.bestOf}', style: VText.m(9)),
                   ]),
                 ),
                 team(b, right: true),

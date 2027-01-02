@@ -21,6 +21,7 @@ import 'card_market.dart' show TradesPanel;
 import 'card_shop.dart' show CoinAmount, CollectCard, openCardViewer, pagePad;
 import 'friends_list.dart' show FriendRow;
 import 'multiplayer_screen.dart' show answerInvite;
+import 'online_ui.dart' show answerAsk;
 import 'pack_rip.dart' show sfxPlay;
 import 'person.dart';
 import 'premium_tabs.dart' show TabCount, TabPlate;
@@ -172,7 +173,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
               PopupMenuButton<String>(
                 onSelected: (v) async {
                   if (v == 'read') n.markRead();
-                  if (v == 'clear' && await confirm(context, title: 'CLEAR THE HISTORY?', message: 'Removes ${tab == 'all' ? 'every notification' : 'this tab\'s notifications'}. What you received stays yours, and offers and requests waiting for you stay too.', ok: 'CLEAR')) n.clear(tab == 'all' ? null : tab);
+                  if (v == 'clear' && await confirm(context, title: 'Clear the history?', message: 'Removes ${tab == 'all' ? 'every notification' : 'this tab\'s notifications'}. What you received stays yours, and offers and requests waiting for you stay too.', ok: 'Clear')) n.clear(tab == 'all' ? null : tab);
                 },
                 itemBuilder: (_) => const [PopupMenuItem(value: 'read', child: Text('Mark all as read')), PopupMenuItem(value: 'clear', child: Text('Clear the history'))],
               ),
@@ -214,7 +215,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
               final side = pagePad(context).left;
               return Scaffold(
                 backgroundColor: widget.embedded ? Colors.transparent : null,
-                appBar: widget.embedded ? null : AppBar(title: const Text('NOTIFICATIONS')),
+                appBar: widget.embedded ? null : AppBar(title: const Text('Notifications')),
                 body: Padding(
                   padding: EdgeInsets.fromLTRB(side, widget.embedded ? 12 : 6, side, 0),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -243,7 +244,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
             }
             return Scaffold(
               backgroundColor: widget.embedded ? Colors.transparent : null,
-              appBar: widget.embedded ? null : AppBar(title: const Text('NOTIFICATIONS'), actions: tools),
+              appBar: widget.embedded ? null : AppBar(title: const Text('Notifications'), actions: tools),
               body: RefreshIndicator(
                 onRefresh: () => n.refresh(force: true),
                 child: ListView(
@@ -268,7 +269,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
   List<Widget> _body(BuildContext context, AppScope s, Notices n, {bool wide = false}) {
     for (final x in n.all) {
       for (final id in [...x.cards, '${x.m['card'] ?? ''}']) {
-        if (id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(id));
+        TcgBook.instance.ensureCards([id]);
       }
     }
     // One timeline: history and drops together, newest first.
@@ -308,7 +309,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
                     tab = 'friend';
                     _look();
                   }),
-              child: Text('SEE ALL ${f.incoming.length} REQUESTS')));
+              child: Text('See all ${f.incoming.length} requests')));
         }
         out.add(const SizedBox(height: 10));
       }
@@ -329,7 +330,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
           style: FilledButton.styleFrom(backgroundColor: VColors.violet, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
           onPressed: () => redeemCode(context),
           icon: const Icon(Icons.redeem),
-          label: const Text('REDEEM A CODE'),
+          label: const Text('Redeem a code'),
         ),
       ));
     }
@@ -453,7 +454,7 @@ class PrizeStrip extends StatelessWidget {
     if (isEmpty) return const SizedBox.shrink();
     final s = AppScope.of(context);
     for (final id in cards) {
-      if (id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(id));
+      TcgBook.instance.ensureCards([id]);
     }
     Widget chip(Widget icon, String t, Color c) => Container(
           padding: const EdgeInsets.fromLTRB(8, 5, 11, 5),
@@ -502,6 +503,7 @@ class NoticeTile extends StatelessWidget {
     final prizes = PrizeStrip.of(n.m);
     final Item? sold = n.kind == 'sold' && n.m['card'] != null ? cardItem(s.catalog, '${n.m['card']}') : null;
     final live = n.kind == 'party' && Notices.instance.invites.any((x) => x.id == n.id);
+    final wants = n.kind == 'party' && Notices.instance.asks.any((x) => x.id == n.id);
     return Dismissible(
       key: ValueKey(n.id),
       direction: DismissDirection.endToStart,
@@ -554,13 +556,22 @@ class NoticeTile extends StatelessWidget {
             )
           else if (!prizes.isEmpty)
             Padding(padding: const EdgeInsets.only(top: 11), child: prizes),
+          if (wants)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Row(children: [
+                Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => answerAsk(context, n, true), icon: const Icon(Icons.check, size: 18), label: const Text('Let them in'))),
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton(onPressed: () => answerAsk(context, n, false), child: const Text('Not now'))),
+              ]),
+            ),
           if (live)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Row(children: [
-                Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => answerInvite(context, n, true), icon: const Icon(Icons.login, size: 18), label: const Text('JOIN'))),
+                Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => answerInvite(context, n, true), icon: const Icon(Icons.login, size: 18), label: const Text('Join'))),
                 const SizedBox(width: 8),
-                Expanded(child: OutlinedButton(onPressed: () => answerInvite(context, n, false), child: const Text('NOT NOW'))),
+                Expanded(child: OutlinedButton(onPressed: () => answerInvite(context, n, false), child: const Text('Not now'))),
               ]),
             ),
         ]),
@@ -646,7 +657,7 @@ class _DropCardState extends State<DropCard> {
                   toast(context, 'Code copied');
                 },
               ),
-              FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.violet, foregroundColor: Colors.white), onPressed: over ? null : () => redeemCode(context, known: code), child: const Text('REDEEM')),
+              FilledButton(style: FilledButton.styleFrom(backgroundColor: VColors.violet, foregroundColor: Colors.white), onPressed: over ? null : () => redeemCode(context, known: code), child: const Text('Redeem')),
             ]),
           ),
         if (reward.isNotEmpty)
@@ -657,7 +668,7 @@ class _DropCardState extends State<DropCard> {
                     style: FilledButton.styleFrom(backgroundColor: VColors.gold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
                     onPressed: busy ? null : _claim,
                     icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.redeem),
-                    label: Text('CLAIM', style: VText.d(18, weight: FontWeight.w900, color: Colors.black)),
+                    label: Text('Claim', style: VText.d(18, weight: FontWeight.w900, color: Colors.black)),
                   )
                 : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Icon(claimed ? Icons.check_circle : Icons.timer_off_outlined, size: 18, color: claimed ? VColors.green : VColors.muted),
@@ -711,6 +722,7 @@ class _Banner extends StatelessWidget {
     final (title, body) = Notices.words(n);
     final party = n.kind == 'party' && n.m['code'] != null;
     final asks = n.kind == 'friend' && VwFriends.instance.isIncoming(n.from);
+    final wants = n.kind == 'party' && n.m['ask'] != null && n.m['code'] == null;
     BuildContext nav() => appNavigatorKey.currentContext ?? context;
     return Positioned(
       left: 0,
@@ -756,7 +768,7 @@ class _Banner extends StatelessWidget {
                             ),
                             IconButton(tooltip: 'Close', visualDensity: VisualDensity.compact, onPressed: _closeBanner, icon: const Icon(Icons.close, size: 18, color: VColors.muted)),
                           ]),
-                          if (party || asks)
+                          if (party || asks || wants)
                             Padding(
                               padding: const EdgeInsets.only(top: 10),
                               child: Row(children: [
@@ -765,10 +777,10 @@ class _Banner extends StatelessWidget {
                                     style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black),
                                     onPressed: () {
                                       _closeBanner();
-                                      asks ? _friend(n.from, true) : answerInvite(nav(), n, true);
+                                      asks ? _friend(n.from, true) : wants ? answerAsk(nav(), n, true) : answerInvite(nav(), n, true);
                                     },
-                                    icon: Icon(asks ? Icons.check : Icons.login, size: 18),
-                                    label: const Text('ACCEPT'),
+                                    icon: Icon(asks || wants ? Icons.check : Icons.login, size: 18),
+                                    label: Text(wants ? 'Let them in' : 'Accept'),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -776,9 +788,9 @@ class _Banner extends StatelessWidget {
                                   child: OutlinedButton(
                                     onPressed: () {
                                       _closeBanner();
-                                      asks ? _friend(n.from, false) : answerInvite(nav(), n, false);
+                                      asks ? _friend(n.from, false) : wants ? answerAsk(nav(), n, false) : answerInvite(nav(), n, false);
                                     },
-                                    child: const Text('DENY'),
+                                    child: const Text('Deny'),
                                   ),
                                 ),
                               ]),

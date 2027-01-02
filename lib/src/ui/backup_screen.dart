@@ -86,7 +86,7 @@ class _BackupScreenState extends State<BackupScreen> {
       return;
     }
     final ok = await confirm(context,
-        title: 'RESTORE THIS BACKUP?', ok: 'RESTORE', message: 'Everything in VALOWISH is replaced by this backup (all profiles). A backup of what you have now is made first, so you can go back.');
+        title: 'Restore this backup?', ok: 'Restore', message: 'Everything in VALOWISH is replaced by this backup (all profiles). A backup of what you have now is made first, so you can go back.');
     if (!ok || !mounted) return;
     await write(s.data.root, label: 'before-restore');
     s.data.replace(Map<String, dynamic>.from(data));
@@ -103,7 +103,7 @@ class _BackupScreenState extends State<BackupScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('YOUR DATA, SAVED ON THIS DEVICE', style: VText.d(20, weight: FontWeight.w900)),
+            Text('Your data, saved on this device', style: VText.d(20, weight: FontWeight.w900)),
             const SizedBox(height: 4),
             const Muted('Wishlist, Priority, Locker edits, plans, rules, tier lists, loadouts, presets and purchases for every profile.', size: 12),
             const SizedBox(height: 12),
@@ -115,11 +115,11 @@ class _BackupScreenState extends State<BackupScreen> {
                   _load();
                 },
                 icon: const Icon(Icons.save_outlined),
-                label: const Text('BACK UP NOW'),
+                label: const Text('Back up now'),
               ),
               OutlinedButton.icon(
                 onPressed: () async {
-                  final t = await askText(context, title: 'IMPORT A BACKUP', hint: 'Paste the backup text');
+                  final t = await askText(context, title: 'Import a backup', hint: 'Paste the backup text');
                   if (t == null || t.trim().isEmpty) return;
                   try {
                     await _restore(jsonDecode(t) as Map);
@@ -128,7 +128,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   }
                 },
                 icon: const Icon(Icons.download_outlined),
-                label: const Text('IMPORT'),
+                label: const Text('Import'),
               ),
             ]),
           ]),
@@ -141,7 +141,7 @@ class _BackupScreenState extends State<BackupScreen> {
         if (loading)
           const Center(child: CircularProgressIndicator())
         else if (files.isEmpty)
-          const Muted('No backups yet.', size: 12)
+          const EmptyPlate('No backups yet.')
         else
           Panel(
             padding: EdgeInsets.zero,
@@ -288,10 +288,10 @@ class _AutoBackupPanelState extends State<AutoBackupPanel> {
         Row(children: [
           Icon(on ? Icons.event_repeat : Icons.event_busy, color: on ? VColors.green : VColors.muted),
           const SizedBox(width: 10),
-          Expanded(child: Text('AUTOMATIC BACKUPS', style: VText.d(20, weight: FontWeight.w900))),
+          Expanded(child: Text('Automatic backups', style: VText.d(20, weight: FontWeight.w900))),
         ]),
         const SizedBox(height: 10),
-        Text('HOW OFTEN', style: VText.m(9)),
+        Text('How often', style: VText.m(9)),
         const SizedBox(height: 4),
         DropdownButtonFormField<String>(
           initialValue: freq,
@@ -301,7 +301,7 @@ class _AutoBackupPanelState extends State<AutoBackupPanel> {
         ),
         if (on) ...[
           const SizedBox(height: 12),
-          Text('EACH BACKUP', style: VText.m(9)),
+          Text('Each backup', style: VText.m(9)),
           const SizedBox(height: 4),
           PremiumSwitch<String>(
             segments: const [
@@ -320,7 +320,7 @@ class _AutoBackupPanelState extends State<AutoBackupPanel> {
             ]),
           ],
           const SizedBox(height: 8),
-          Text('WHERE', style: VText.m(9)),
+          Text('Where', style: VText.m(9)),
           const SizedBox(height: 4),
           Text(folder.isEmpty ? 'VALOWISH\'s own folder on this device (listed below)' : folder, style: VText.b(13, weight: FontWeight.w700)),
           const SizedBox(height: 6),
@@ -331,9 +331,9 @@ class _AutoBackupPanelState extends State<AutoBackupPanel> {
                 if (d != null) await _set(AutoBackupPrefs.kFolder, d);
               },
               icon: const Icon(Icons.folder_open, size: 18),
-              label: const Text('CHOOSE A FOLDER'),
+              label: const Text('Choose a folder'),
             ),
-            if (folder.isNotEmpty) TextButton(onPressed: () => _set(AutoBackupPrefs.kFolder, ''), child: const Text('USE VALOWISH\'S FOLDER')),
+            if (folder.isNotEmpty) TextButton(onPressed: () => _set(AutoBackupPrefs.kFolder, ''), child: const Text('Use valowish\'s folder')),
             FilledButton.icon(
               onPressed: () async {
                 await x.remove(AutoBackupPrefs.kLast);
@@ -346,7 +346,7 @@ class _AutoBackupPanelState extends State<AutoBackupPanel> {
                 widget.onDone?.call();
               },
               icon: const Icon(Icons.play_arrow, size: 18),
-              label: const Text('RUN NOW'),
+              label: const Text('Run now'),
             ),
           ]),
           const SizedBox(height: 10),

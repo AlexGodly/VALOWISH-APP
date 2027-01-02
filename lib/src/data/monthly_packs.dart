@@ -9,6 +9,7 @@ import 'dart:math' as math;
 
 import 'app_data.dart';
 import 'card_book.dart';
+import 'card_rules.dart';
 import 'catalog.dart';
 import 'prices.dart';
 import 'tcg_book.dart';
@@ -103,7 +104,10 @@ PackRarity rarityForTier(int tier) => switch (tier) {
     };
 
 class MonthlyPack {
-  MonthlyPack({required this.id, required this.month, required this.index, required this.single, required this.name, required this.cards, required this.tiers, required this.weights, required this.price, required this.palette, required this.game, this.spin = false, this.kind = ''});
+  MonthlyPack({required this.id, required this.month, required this.index, required this.single, required this.name, required this.cards, required this.tiers, required this.weights, required this.price, required this.palette, required this.game, this.spin = false, this.kind = '', this.drop});
+
+  /// 43.0: a special drop an admin made, with its own rules.
+  final SpecialDrop? drop;
 
   /// 19.1: 'case' or 'crate' ('' for packs, singles and spin).
   final String kind;
@@ -129,7 +133,7 @@ class MonthlyPack {
   /// otherwise the card game's id.
   final String game;
 
-  int get cardsPerOpen => single ? 1 : 10;
+  int get cardsPerOpen => drop?.per ?? (single ? 1 : 10);
   String get best => cards.first;
   late final double _sum = weights.fold(0.0, (a, b) => a + b);
   double chance(int i) => weights[i] / _sum;
@@ -174,7 +178,7 @@ class MonthlyPack {
     final n = cards.length;
     final out = <String>[];
     for (var s = 0; s < 6; s++) {
-      out.add(cards[n - 1 - r.nextInt(math.min(40, n))]);
+      out.add(cards[n - 1 - r.nextInt(math.max(1, math.min(40, n)))]);
     }
     for (var s = 0; s < 3; s++) {
       out.add(cards[_weighted(r, n ~/ 2, n, luck)]);
@@ -184,142 +188,126 @@ class MonthlyPack {
   }
 }
 
-/// 40.0: the 10 card games this player's packs come from this month, so every
-/// player finds other cards, and nobody downloads every game to open a pack.
-List<String> _games(AppData d) => CardBook(d).monthGames;
+/// 43.0: the card games this player's packs come from: all of them (or the ones
+/// you picked), a handful of each, so nobody downloads every game to open a pack.
+List<TcgGame> _games(AppData d) => [for (final g in CardBook(d).dealGames) TcgBook.instance.mix[g]!];
 
-/// Builds this month's 10 packs or 10 singles. 40.0: every player has their own. Card-game packs are left out
-/// until that game's cards are downloaded.
-List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) {
-  final m = month ?? monthKey(), me = CardBook(d).who, own = _games(d);
-  final val = <Item>[
-    // Player titles aren't in Packs or Singles.
-    for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
-      for (final it in c.kind(k))
-        if (collectible(it)) it,
-  ]..sort((a, b) => a.id.compareTo(b.id));
-  if (val.length < 200) return const [];
-  final out = <MonthlyPack>[];
-  // Names and colours are dealt from shuffled lists, so no two of the month's
-  // packs share a word or a colour.
-  List<int> deal(int n, String salt) {
-    final l = List<int>.generate(n, (k) => k);
-    final r = math.Random(stableHash('$m:$me:$salt:${singles ? 's' : 'p'}'));
-    for (var k = n - 1; k > 0; k--) {
-      final j = r.nextInt(k + 1);
-      final t = l[k];
-      l[k] = l[j];
-      l[j] = t;
-    }
-    return l;
+/// Every VALORANT card packs can hold (titles aren't in them).
+List<Item> _valorant(Catalog c, {bool skinsOnly = false}) => <Item>[
+      for (final k in skinsOnly ? const ['skins'] : ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
+        for (final it in c.kind(k))
+          if (collectible(it)) it,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+
+/// What one pack is dealt from. [solo]: a single game picked at random, which
+/// can be VALORANT; otherwise every game at once, VALORANT being just one of
+/// them (it counts for a few, it has thousands of cards). Answers the cards and
+/// the pack's [MonthlyPack.game].
+(List<Item>, String) _poolOf(List<Item> val, List<TcgGame> games, String tag, int size, {bool solo = false}) {
+  if (games.isEmpty) return (val, '');
+  final r = math.Random(stableHash('$tag:pool'));
+  if (solo) {
+    final big = [for (final g in games) if (g.dealt.length >= size + 10) g];
+    final k = r.nextInt(big.length + 1);
+    return k == big.length ? (val, '') : (PackPool(const [], [big[k]]), big[k].info.id);
   }
+  final share = math.min(val.length, math.max(60, games.fold<int>(0, (n, g) => n + g.dealt.length) ~/ 12));
+  return (PackPool(_some(val, share, r), games), 'all');
+}
 
-  final n1 = deal(_first.length, 'n1'), n2 = deal(_second.length, 'n2'), cols = deal(_palettes.length, 'col');
-  // 10 regular, 4 All cards (VALORANT mixed with card games) and 4 Card
-  // games (card games only, no VALORANT).
-  for (var i = 0; i < 18; i++) {
-    final seed = stableHash('$m:$me:${singles ? 's' : 'p'}:$i');
-    final r = math.Random(seed);
-    // Packs 9 and 10 (and singles 9 and 10) come from a card game.
-    var game = '';
-    List<Item> pool = val;
-    if (i >= 14) {
-      // Card games only: three card games picked for the month.
-      final ids = <String>[];
-      for (var k = 0; ids.length < math.min(3, own.length) && k < 60; k++) {
-        final g = own[stableHash('$m:$me:only$k:${singles ? 's' : 'p'}:$i') % own.length];
-        if (!ids.contains(g)) ids.add(g);
-      }
-      if (_skip(ids, val: false)) continue;
-      final games = [for (final g in ids) TcgBook.instance.games[g]];
-      if (games.any((g) => g == null)) {
-        for (final g in ids) {
-          _want(g);
-        }
-        continue;
-      }
-      game = 'games';
-      pool = PackPool(const [], [for (final g in games) g!]);
-    } else if (i >= 10) {
-      // All cards: VALORANT plus two card games picked for the month.
-      final g1 = own[stableHash('$m:$me:mix1:${singles ? 's' : 'p'}:$i') % own.length];
-      var g2 = own[stableHash('$m:$me:mix2:${singles ? 's' : 'p'}:$i') % own.length];
-      if (g2 == g1) g2 = own[(own.indexOf(g1) + 1) % own.length];
-      if (_skip([g1, g2])) continue;
-      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
-      if (a == null || b == null) {
-        _want(g1);
-        _want(g2);
-        continue;
-      }
-      game = 'all';
-      pool = PackPool(val, [a, b]);
-    } else if (i >= 8) {
-      game = own[stableHash('$m:$me:game:${singles ? 's' : 'p'}:$i') % own.length];
-      if (_skip([game], val: false)) continue;
-      final g = TcgBook.instance.games[game];
-      if (g == null) {
-        _want(game);
-        continue;
-      }
-      pool = PackPool(const [], [g]);
-      if (pool.length < 120) continue;
-    } else if (_skip(const [])) {
-      continue;
-    }
-    final size = singles ? 40 : 100;
-    final idx = List<int>.generate(pool.length, (k) => k);
-    for (var k = 0; k < size; k++) {
-      final j = k + r.nextInt(idx.length - k);
-      final t = idx[k];
-      idx[k] = idx[j];
-      idx[j] = t;
-    }
-    final picked = [for (var k = 0; k < size; k++) pool[idx[k]]];
-    int value(Item it) => baseCardPrice(d, it);
-    picked.sort((a, b) {
+/// [n] random cards of a list, without touching it.
+List<Item> _some(List<Item> from, int n, math.Random r) {
+  final idx = List<int>.generate(from.length, (k) => k);
+  for (var k = 0; k < n; k++) {
+    final j = k + r.nextInt(idx.length - k), t = idx[k];
+    idx[k] = idx[j];
+    idx[j] = t;
+  }
+  return [for (var k = 0; k < n; k++) from[idx[k]]];
+}
+
+/// How a kind of pack is built: how many cards, how many of them are ranked
+/// (1 top card, then 2, 3, 4 a tier lower each; the rest are common cards), how
+/// fast the odds grow, and what it costs from its best card and the average.
+typedef _Recipe = ({int size, int ranked, int rest, double growth, double best, double avg, int step, int times});
+const _pack = (size: 100, ranked: 91, rest: 14, growth: 1.75, best: 0.8, avg: 6.0, step: 500, times: 6);
+const _one = (size: 40, ranked: 36, rest: 9, growth: 1.95, best: 0.25, avg: 1.1, step: 100, times: 5);
+const _case = (size: 50, ranked: 45, rest: 14, growth: 2.0, best: 0.25, avg: 1.1, step: 100, times: 5);
+const _crate = (size: 50, ranked: 45, rest: 14, growth: 1.9, best: 0.25, avg: 1.1, step: 100, times: 5);
+const _spinOf = (size: 50, ranked: 45, rest: 14, growth: 2.4, best: 0.15, avg: 0.55, step: 100, times: 5);
+const _grid = (size: 20, ranked: 15, rest: 14, growth: 2.6, best: 0.2, avg: 0.65, step: 100, times: 5);
+
+MonthlyPack _build(AppData d, _Recipe k, (List<Item>, String) from, {required String tag, required String id, required String month, required int index, required String name, required (int, int, int) palette, bool spin = false, String kind = ''}) {
+  int value(Item it) => baseCardPrice(d, it);
+  final picked = _some(from.$1, math.min(k.size, from.$1.length), math.Random(stableHash(tag)))
+    ..sort((a, b) {
       final v = value(b).compareTo(value(a));
       return v != 0 ? v : a.id.compareTo(b.id);
     });
-    // Tiers: 1 card, then 2, 3, 4… until the last few, which are random cards.
-    final tiers = <int>[];
-    var tier = 1, left = 1;
-    final structured = singles ? 36 : 91;
-    for (var k = 0; k < size; k++) {
-      if (k >= structured) {
-        tiers.add(singles ? 9 : 14);
-        continue;
-      }
-      tiers.add(tier);
-      left--;
-      if (left == 0) {
-        tier++;
-        left = tier;
-      }
+  final tiers = <int>[];
+  var tier = 1, left = 1;
+  for (var i = 0; i < picked.length; i++) {
+    if (i >= k.ranked) {
+      tiers.add(k.rest);
+      continue;
     }
-    // Rare tiers are very hard to hit: each tier down is far more likely.
-    final growth = singles ? 1.95 : 1.75;
-    final weights = [for (final t in tiers) math.pow(growth, t - 1).toDouble()];
-    final avg = picked.fold<int>(0, (a, it) => a + value(it)) / picked.length;
-    final best = value(picked.first);
-    final price = singles
-        ? ((best * 0.5 + avg * 0.9) / 100).round().clamp(15, 250) * 100
-        : ((best * 1.5 + avg * 6) / 500).round().clamp(10, 100) * 500;
-    out.add(MonthlyPack(
-      id: '$m-${singles ? 's' : 'p'}$i',
-      month: m,
-      index: i,
-      single: singles,
-      name: '${_first[n1[i]]} ${_second[n2[i]]}',
-      cards: [for (final it in picked) it.id],
-      tiers: tiers,
-      weights: weights,
-      price: price,
-      palette: _palettes[cols[i % cols.length]],
-      game: game,
-    ));
+    tiers.add(tier);
+    if (--left == 0) left = ++tier;
   }
-  return out;
+  final avg = picked.fold<int>(0, (a, it) => a + value(it)) / picked.length;
+  // One very dear card doesn't make a pack out of reach.
+  final best = math.min(6000, value(picked.first));
+  final keep = [for (var i = 0; i < picked.length; i++) if (!CardRules.instance.banned(picked[i].id)) i];
+  return MonthlyPack(
+    id: id,
+    month: month,
+    index: index,
+    single: k.size != 100,
+    spin: spin,
+    kind: kind,
+    name: name,
+    cards: [for (final i in keep) picked[i].id],
+    tiers: [for (final i in keep) tiers[i]],
+    // Rare tiers are very hard to hit: each tier down is far more likely.
+    weights: [for (final i in keep) math.pow(k.growth, tiers[i] - 1).toDouble()],
+    price: ((best * k.best + avg * k.avg) * k.times / k.step).round() * k.step,
+    palette: palette,
+    game: from.$2,
+  );
+}
+
+/// Numbers 0 to n in an order made from [salt], so no two packs share a name.
+List<int> _deal(int n, String salt) {
+  final l = List<int>.generate(n, (k) => k), r = math.Random(stableHash(salt));
+  for (var k = n - 1; k > 0; k--) {
+    final j = r.nextInt(k + 1), t = l[k];
+    l[k] = l[j];
+    l[j] = t;
+  }
+  return l;
+}
+
+/// This month's 18 packs or singles, yours alone. 15 mix every card game, 3
+/// hold a single one.
+List<MonthlyPack> _monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) {
+  final m = month ?? monthKey(), me = CardBook(d).who, t = singles ? 's' : 'p';
+  final val = _valorant(c), games = _games(d);
+  if (val.length < 200) return const [];
+  final n1 = _deal(_first.length, '$m:$me:n1:$t'), n2 = _deal(_second.length, '$m:$me:n2:$t'), cols = _deal(_palettes.length, '$m:$me:col:$t');
+  return [
+    for (var i = 0; i < 18; i++)
+      _build(
+        d,
+        singles ? _one : _pack,
+        _poolOf(val, games, '$m:$me:$t:$i', singles ? 40 : 100, solo: i % 6 == 5),
+        tag: '$m:$me:$t:$i',
+        id: '$m-$t$i',
+        month: m,
+        index: i,
+        name: '${_first[n1[i]]} ${_second[n2[i]]}',
+        palette: _palettes[cols[i % cols.length]],
+      ),
+  ];
 }
 
 /// 19.0: the old packs are Limited packs; 27.4: 5 openings a month in all,
@@ -350,10 +338,125 @@ extension MonthlyBook on CardBook {
     final r = math.Random();
     final luck = takeLuck();
     final pulls = [for (var k = 0; k < n; k++) p.roll(r, luck: luck)];
+    FreshPull.look(this, pulls);
     addCards([for (final l in pulls) ...l]);
     bumpRaw(p.single ? 'singles' : 'packs', n);
     return pulls;
   }
+
+  // ------------------------------------------------------------ 43.0 special drops
+
+  /// What [n] openings cost, after the tokens that are switched on.
+  int costOf(MonthlyPack p, int n) => p.drop != null && !p.drop!.tokens
+      ? p.price * n
+      : openingCost(CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind), p.price, n, deal: p.drop == null && (p.spin || p.kind == 'jackpot') && n == 5 ? p.price * 3 : null);
+
+  /// The openings tokens pay for.
+  int freeOf(MonthlyPack p, int n) => p.drop != null && !p.drop!.tokens ? 0 : freeOpenings(CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind), n);
+
+  /// Opens any of them [n] times.
+  List<List<String>>? openAny(MonthlyPack p, int n) => p.drop != null ? openDrop(p, n) : p.spin || p.kind == 'jackpot' ? openSpin(p, n) : openMonthly(p, n);
+
+  /// A demo: nothing is paid, nothing is kept.
+  List<List<String>> demoOf(MonthlyPack p, int n) {
+    final r = math.Random(), pulls = p.drop != null ? rollDrop(p, n) : [for (var k = 0; k < n; k++) p.roll(r)];
+    FreshPull.look(this, pulls);
+    return pulls;
+  }
+
+  int dropOpened(String id) => (rawMap('dropOpens')[id] as num?)?.toInt() ?? 0;
+
+  /// How many times you can still open it; null for as often as you like.
+  int? dropLeft(SpecialDrop x) => x.limit <= 0 ? null : math.max(0, x.limit - dropOpened(x.id));
+
+  /// The cards it could still give you (without duplicates, only new ones).
+  List<String> dropPool(MonthlyPack p) => p.drop!.duplicates ? p.cards : [for (final id in p.cards) if (!has(id)) id];
+
+  /// Why it can't be opened [n] times now, or '' when it can.
+  String dropBlock(MonthlyPack p, int n) {
+    final x = p.drop!, left = dropLeft(x);
+    if (!x.live) return x.soon ? 'This drop hasn\'t started yet.' : 'This drop is over.';
+    if (left != null && left < n) return left == 0 ? 'You opened this drop as often as you can.' : 'You can open it $left more time${left == 1 ? '' : 's'}.';
+    final pool = dropPool(p).length;
+    if (!x.duplicates && pool == 0) return 'You have every card of this drop.';
+    if (!x.duplicates && pool < n * x.per) return 'Only $pool card${pool == 1 ? '' : 's'} you don\'t have ${pool == 1 ? 'is' : 'are'} left in it.';
+    return coins < p.price * n && !x.tokens ? 'You don\'t have enough WishCoins.' : '';
+  }
+
+  List<List<String>>? openDrop(MonthlyPack p, int n) {
+    final x = p.drop!;
+    if (dropBlock(p, n).isNotEmpty) return null;
+    final why = '${p.name}${n > 1 ? ' ×$n' : ''}', cat = CardBook.openingKind(spin: false, single: p.single, kind: p.kind);
+    if (!(x.tokens ? payOpenings(cat, p.price, n, why) : stats.spend(p.price * n, why))) return null;
+    final pulls = rollDrop(p, n, luck: x.tokens && takeLuck());
+    FreshPull.look(this, pulls);
+    addCards([for (final l in pulls) ...l]);
+    final m = Map<String, dynamic>.from(rawMap('dropOpens'));
+    m[x.id] = dropOpened(x.id) + n;
+    putRaw('dropOpens', m);
+    bumpRaw(p.single ? 'singles' : 'packs', n);
+    return pulls;
+  }
+
+  /// Draws [n] openings by the drop's own odds.
+  List<List<String>> rollDrop(MonthlyPack p, int n, {bool luck = false}) {
+    final r = math.Random(), pool = {...dropPool(p)};
+    if (pool.isEmpty) pool.addAll(p.cards);
+    String one() {
+      final idx = [for (var i = 0; i < p.cards.length; i++) if (pool.contains(p.cards[i])) i];
+      int pick() {
+        var x = r.nextDouble() * idx.fold<double>(0, (a, i) => a + p.weights[i]);
+        for (final i in idx) {
+          x -= p.weights[i];
+          if (x <= 0) return i;
+        }
+        return idx.last;
+      }
+
+      var i = pick();
+      if (luck) {
+        final j = pick();
+        if (p.weights[j] < p.weights[i]) i = j;
+      }
+      if (!p.drop!.duplicates && pool.length > 1) pool.remove(p.cards[i]);
+      return p.cards[i];
+    }
+
+    return [
+      for (var k = 0; k < n; k++)
+        // The best card of an opening comes last.
+        [for (var c = 0; c < p.cardsPerOpen; c++) one()]..sort((a, b) => p.cards.indexOf(b).compareTo(p.cards.indexOf(a))),
+    ];
+  }
+}
+
+/// 43.0: which cards of the last opening weren't in the collection before it.
+class FreshPull {
+  static Set<String> _ids = const {};
+  static bool has(String id) => _ids.contains(id);
+  static void look(CardBook b, List<List<String>> pulls) => _ids = {for (final l in pulls) for (final id in l) if (!b.has(id)) id};
+}
+
+/// A special drop as something the shop can show and open. Null while none of
+/// its cards is known here, or all of them are banned.
+MonthlyPack? dropPack(SpecialDrop x) {
+  final l = [for (final c in x.cards) if (!CardRules.instance.banned(c.id) && TcgBook.instance.knows(c.id)) c]..sort((a, b) => a.tier != b.tier ? a.tier.compareTo(b.tier) : a.weight.compareTo(b.weight));
+  if (l.isEmpty) return null;
+  return MonthlyPack(
+    id: 'drop:${x.id}',
+    month: 'drop',
+    index: 0,
+    single: x.kind != 'pack',
+    kind: const ['case', 'crate', 'jackpot'].contains(x.kind) ? x.kind : '',
+    name: x.name,
+    cards: [for (final c in l) c.id],
+    tiers: [for (final c in l) c.tier],
+    weights: [for (final c in l) c.weight <= 0 ? 0.0001 : c.weight],
+    price: x.price,
+    palette: _palettes[stableHash(x.id) % _palettes.length],
+    game: 'all',
+    drop: x,
+  );
 }
 
 /// Monday (UTC) of this week, as the Spin collections' key.
@@ -371,66 +474,18 @@ Duration untilNextWeek([DateTime? at]) {
 
 const kSpinNames = ['Blackout', 'Gilded', 'Overclock', 'Wildfire', 'Afterglow', 'Static', 'Hyperion', 'Riptide', 'Monolith', 'Prism', 'Undertow', 'Firestorm', 'Halcyon', 'Ironclad', 'Kingpin', 'Lotus', 'Outlaw', 'Specter'];
 
-/// 19.0.2: Spin: 6 collections of 50 cards every week (VALORANT, without
-/// titles). 1 top card, then 2, 3… a tier lower, the rest random; each spin
-/// lands 1 card, with the rare ones very hard to hit.
+/// 19.0.2: Spin: 6 collections of 50 cards every week; each spin lands 1 card,
+/// with the rare ones very hard to hit. One of them holds a single game.
 List<MonthlyPack> _spinCollections(AppData d, Catalog c, {String? week}) {
   final wk = week ?? weekKey(), me = CardBook(d).who;
-  final pool = <Item>[
-    for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
-      for (final it in c.kind(k))
-        if (collectible(it)) it,
-  ]..sort((a, b) => a.id.compareTo(b.id));
-  if (pool.length < 200) return const [];
-  final names = List<int>.generate(kSpinNames.length, (k) => k);
-  final cols = List<int>.generate(_palettes.length, (k) => k);
-  final rr = math.Random(stableHash('$wk:$me:spin:deal'));
-  names.shuffle(rr);
-  cols.shuffle(rr);
-  final out = <MonthlyPack>[];
-  for (var i = 0; i < 6; i++) {
-    final r = math.Random(stableHash('$wk:$me:spin:$i'));
-    final idx = List<int>.generate(pool.length, (k) => k);
-    for (var k = 0; k < 50; k++) {
-      final j = k + r.nextInt(idx.length - k);
-      final t = idx[k];
-      idx[k] = idx[j];
-      idx[j] = t;
-    }
-    final picked = [for (var k = 0; k < 50; k++) pool[idx[k]]]
-      ..sort((a, b) {
-        final v = baseCardPrice(d, b).compareTo(baseCardPrice(d, a));
-        return v != 0 ? v : a.id.compareTo(b.id);
-      });
-    final tiers = <int>[];
-    var tier = 1, left = 1;
-    for (var k = 0; k < 50; k++) {
-      if (k >= 45) {
-        tiers.add(14);
-        continue;
-      }
-      tiers.add(tier);
-      if (--left == 0) left = ++tier;
-    }
-    final avg = picked.fold<int>(0, (a, it) => a + baseCardPrice(d, it)) / picked.length;
-    final best = baseCardPrice(d, picked.first);
-    out.add(MonthlyPack(
-      id: '$wk-spin$i',
-      month: wk,
-      index: i,
-      single: true,
-      spin: true,
-      name: kSpinNames[names[i]],
-      cards: [for (final it in picked) it.id],
-      tiers: tiers,
-      // Spins are cheap, so rare cards only show up once in a while.
-      weights: [for (final t in tiers) math.pow(2.4, t - 1).toDouble()],
-      price: ((best * 0.2 + avg * 0.6) / 100).round().clamp(8, 150) * 100,
-      palette: _palettes[cols[i % cols.length]],
-      game: '',
-    ));
-  }
-  return out;
+  final val = _valorant(c), games = _games(d);
+  if (val.length < 200) return const [];
+  final names = _deal(kSpinNames.length, '$wk:$me:spin:n'), cols = _deal(_palettes.length, '$wk:$me:spin:c');
+  return [
+    for (var i = 0; i < 6; i++)
+      _build(d, _spinOf, _poolOf(val, games, '$wk:$me:spin:$i', 50, solo: i == 5),
+          tag: '$wk:$me:spin:$i', id: '$wk-spin$i', month: wk, index: i, spin: true, name: kSpinNames[names[i]], palette: _palettes[cols[i % cols.length]]),
+  ];
 }
 
 extension SpinBook on CardBook {
@@ -440,87 +495,25 @@ extension SpinBook on CardBook {
     final r = math.Random();
     final luck = takeLuck();
     final pulls = [for (var k = 0; k < n; k++) p.roll(r, luck: luck)];
+    FreshPull.look(this, pulls);
     addCards([for (final l in pulls) ...l]);
     bumpRaw('spins', n);
     return pulls;
   }
 }
 
-/// 19.0.2: your own weekly packs or singles: 2 of each, made just for you
-/// ([who] is your account), new every Monday. One is VALORANT, the other
-/// mixes VALORANT with two card games.
+/// 19.0.2: your own weekly packs or singles: 4 of each, made just for you
+/// ([who] is your account), new every Monday, mixed from every card game.
 List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, required String who, String? week}) {
-  final wk = week ?? weekKey();
-  final own = _games(d);
-  final val = <Item>[
-    for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
-      for (final it in c.kind(k))
-        if (collectible(it)) it,
-  ]..sort((a, b) => a.id.compareTo(b.id));
+  final wk = week ?? weekKey(), tag = '$wk:me:$who:${singles ? 's' : 'p'}';
+  final val = _valorant(c), games = _games(d);
   if (val.length < 200) return const [];
-  final out = <MonthlyPack>[];
-  final tag = '$wk:me:$who:${singles ? 's' : 'p'}';
-  // 27.4: four a week (two VALORANT, two mixed with card games).
-  for (var i = 0; i < 4; i++) {
-    List<Item> pool = val;
-    var game = '';
-    if (i.isOdd) {
-      final gx = i == 1 ? '' : ':$i';
-      final g1 = own[stableHash('$tag:g1$gx') % own.length];
-      var g2 = own[stableHash('$tag:g2$gx') % own.length];
-      if (g2 == g1) g2 = own[(own.indexOf(g1) + 1) % own.length];
-      if (_skip([g1, g2])) continue;
-      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
-      if (a == null || b == null) {
-        _want(g1);
-        _want(g2);
-        continue;
-      }
-      game = 'all';
-      pool = PackPool(val, [a, b]);
-    }
-    final r = math.Random(stableHash('$tag:$i'));
-    final size = singles ? 40 : 100;
-    final idx = List<int>.generate(pool.length, (k) => k);
-    for (var k = 0; k < size; k++) {
-      final j = k + r.nextInt(idx.length - k);
-      final t = idx[k];
-      idx[k] = idx[j];
-      idx[j] = t;
-    }
-    final picked = [for (var k = 0; k < size; k++) pool[idx[k]]]
-      ..sort((a, b) {
-        final v = baseCardPrice(d, b).compareTo(baseCardPrice(d, a));
-        return v != 0 ? v : a.id.compareTo(b.id);
-      });
-    final tiers = <int>[];
-    var tier = 1, left = 1;
-    final structured = singles ? 36 : 91;
-    for (var k = 0; k < size; k++) {
-      if (k >= structured) {
-        tiers.add(singles ? 9 : 14);
-        continue;
-      }
-      tiers.add(tier);
-      if (--left == 0) left = ++tier;
-    }
-    final avg = picked.fold<int>(0, (a, it) => a + baseCardPrice(d, it)) / picked.length;
-    final best = baseCardPrice(d, picked.first);
-    out.add(MonthlyPack(
-      id: '$wk-me-${singles ? 's' : 'p'}$i',
-      month: wk,
-      index: 100 + i,
-      single: singles,
-      name: '${i == 0 ? 'Your' : 'Your Mixed'} ${_second[stableHash('$tag:n$i') % _second.length]}',
-      cards: [for (final it in picked) it.id],
-      tiers: tiers,
-      weights: [for (final t in tiers) math.pow(singles ? 1.95 : 1.75, t - 1).toDouble()],
-      price: singles ? ((best * 0.5 + avg * 0.9) / 100).round().clamp(15, 250) * 100 : ((best * 1.5 + avg * 6) / 500).round().clamp(10, 100) * 500,
-      palette: _palettes[stableHash('$tag:c$i') % _palettes.length],
-      game: game,
-    ));
-  }
-  return out;
+  final n2 = _deal(_second.length, '$tag:n'), cols = _deal(_palettes.length, '$tag:c');
+  return [
+    for (var i = 0; i < 4; i++)
+      _build(d, singles ? _one : _pack, _poolOf(val, games, '$tag:$i', singles ? 40 : 100),
+          tag: '$tag:$i', id: '$wk-me-${singles ? 's' : 'p'}$i', month: wk, index: 100 + i, name: 'Your ${_second[n2[i]]}', palette: _palettes[cols[i % cols.length]]),
+  ];
 }
 
 // ---------------------------------------------------------------- 19.1: cases and crates
@@ -528,104 +521,32 @@ List<MonthlyPack> _personalPacks(AppData d, Catalog c, {required bool singles, r
 const _caseNames = ['Recon', 'Vanguard', 'Phantom', 'Operator', 'Breach', 'Spectre', 'Bulldog', 'Guardian', 'Outlaw', 'Judge', 'Ares', 'Odin', 'Marshal', 'Stinger', 'Bucky', 'Sheriff', 'Ghost', 'Frenzy', 'Shorty', 'Classic'];
 const _crateNames = ['Supply Drop', 'Cargo', 'Armory', 'Stockpile', 'Bunker', 'Depot', 'Field Kit', 'Arsenal', 'Payload', 'Outpost', 'Vault Box', 'Lockbox', 'Footlocker', 'Air Drop', 'Strongbox', 'War Chest', 'Munitions', 'Ammo Crate', 'Safehouse', 'Hideout'];
 
-/// Cases are weapon skins (like CS cases); crates hold any VALORANT cosmetic.
-List<Item> _boxPool(Catalog c, String kind) => <Item>[
-      for (final k in kind == 'case' ? const ['skins'] : ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
-        for (final it in c.kind(k))
-          if (collectible(it)) it,
-    ]..sort((a, b) => a.id.compareTo(b.id));
-
-MonthlyPack? _box(AppData d, List<Item> pool, String tag, String kind, int index, String name, (int, int, int) palette, String game) {
-  if (pool.length < 60) return null;
-  final r = math.Random(stableHash(tag));
-  final idx = List<int>.generate(pool.length, (k) => k);
-  for (var k = 0; k < 50; k++) {
-    final j = k + r.nextInt(idx.length - k);
-    final t = idx[k];
-    idx[k] = idx[j];
-    idx[j] = t;
-  }
-  final picked = [for (var k = 0; k < 50; k++) pool[idx[k]]]
-    ..sort((a, b) {
-      final v = baseCardPrice(d, b).compareTo(baseCardPrice(d, a));
-      return v != 0 ? v : a.id.compareTo(b.id);
-    });
-  // 1 rare item, then 2 a tier lower, then 3… (45 items), then 5 random ones.
-  final tiers = <int>[];
-  var tier = 1, left = 1;
-  for (var k = 0; k < 50; k++) {
-    if (k >= 45) {
-      tiers.add(14);
-      continue;
-    }
-    tiers.add(tier);
-    if (--left == 0) left = ++tier;
-  }
-  final avg = picked.fold<int>(0, (a, it) => a + baseCardPrice(d, it)) / picked.length;
-  final best = baseCardPrice(d, picked.first);
-  return MonthlyPack(
-    id: tag.replaceAll(':', '-'),
-    month: tag.split(':').first,
-    index: index,
-    single: true,
-    kind: kind,
-    name: name,
-    cards: [for (final it in picked) it.id],
-    tiers: tiers,
-    weights: [for (final t in tiers) math.pow(kind == 'case' ? 2.0 : 1.9, t - 1).toDouble()],
-    price: ((best * 0.5 + avg * 0.9) / 100).round().clamp(12, 250) * 100,
-    palette: palette,
-    game: game,
-  );
-}
-
-/// 10 cases or crates for the month, only yours.
+/// 10 cases or crates for the month, only yours: 8 mixed, 2 of a single game.
 List<MonthlyPack> _monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) {
-  final m = month ?? monthKey(), me = CardBook(d).who;
-  final pool = _boxPool(c, kind);
-  if (pool.length < 200) return const [];
+  final m = month ?? monthKey(), me = CardBook(d).who, t = '$m:$me:$kind';
+  final val = _valorant(c, skinsOnly: kind == 'case'), games = _games(d);
+  if (val.length < 200) return const [];
   final names = kind == 'case' ? _caseNames : _crateNames;
-  final ni = List<int>.generate(names.length, (k) => k), ci = List<int>.generate(_palettes.length, (k) => k);
-  final rr = math.Random(stableHash('$m:$me:$kind:deal'));
-  ni.shuffle(rr);
-  ci.shuffle(rr);
+  final ni = _deal(names.length, '$t:n'), ci = _deal(_palettes.length, '$t:c');
   return [
     for (var i = 0; i < 10; i++)
-      if (_box(d, pool, '$m:$me:$kind:$i', kind, i, '${names[ni[i]]} ${kind == 'case' ? 'Case' : ''}'.trim(), _palettes[ci[i % ci.length]], '') case final b?) b,
+      _build(d, kind == 'case' ? _case : _crate, _poolOf(val, games, '$t:$i', 50, solo: i % 5 == 4),
+          tag: '$t:$i', id: '$m-$kind-$i', month: m, index: i, kind: kind, name: '${names[ni[i]]} ${kind == 'case' ? 'Case' : ''}'.trim(), palette: _palettes[ci[i % ci.length]]),
   ];
 }
 
-/// 6 cases or crates made just for you each week: 4 VALORANT, 2 mixed with
-/// two card games.
+/// 6 cases or crates made just for you each week, mixed from every game.
 List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required String who, String? week}) {
-  final wk = week ?? weekKey();
-  final own = _games(d);
-  final val = _boxPool(c, kind);
+  final wk = week ?? weekKey(), t = '$wk:$kind:me:$who';
+  final val = _valorant(c, skinsOnly: kind == 'case'), games = _games(d);
   if (val.length < 200) return const [];
   final names = kind == 'case' ? _caseNames : _crateNames;
-  final out = <MonthlyPack>[];
-  for (var i = 0; i < 6; i++) {
-    final tag = '$wk:$kind:me:$who:$i';
-    List<Item> pool = val;
-    var game = '';
-    if (i >= 4) {
-      final g1 = own[stableHash('$tag:g1') % own.length];
-      var g2 = own[stableHash('$tag:g2') % own.length];
-      if (g2 == g1) g2 = own[(own.indexOf(g1) + 1) % own.length];
-      if (_skip([g1, g2])) continue;
-      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
-      if (a == null || b == null) {
-        _want(g1);
-        _want(g2);
-        continue;
-      }
-      game = 'all';
-      pool = PackPool(val, [a, b]);
-    }
-    final b = _box(d, pool, tag, kind, 100 + i, 'Your ${names[stableHash('$tag:n') % names.length]}${kind == 'case' ? ' Case' : ''}', _palettes[stableHash('$tag:c') % _palettes.length], game);
-    if (b != null) out.add(b);
-  }
-  return out;
+  final ni = _deal(names.length, '$t:n'), ci = _deal(_palettes.length, '$t:c');
+  return [
+    for (var i = 0; i < 6; i++)
+      _build(d, kind == 'case' ? _case : _crate, _poolOf(val, games, '$t:$i', 50),
+          tag: '$t:$i', id: '$wk-my$kind-$i', month: wk, index: 100 + i, kind: kind, name: 'Your ${names[ni[i]]}${kind == 'case' ? ' Case' : ''}', palette: _palettes[ci[i % ci.length]]),
+  ];
 }
 
 // ---------------------------------------------------------------- 19.1.1: cached
@@ -635,66 +556,24 @@ List<MonthlyPack> _personalBoxes(AppData d, Catalog c, String kind, {required St
 /// stays smooth while it redraws.
 final Map<String, List<MonthlyPack>> _memo = {};
 
-/// 39.1: a card's page looks through the packs without downloading the card
-/// games it doesn't have: those packs are counted here instead.
-bool _quiet = false;
-String _only = '';
-final Set<String> _missing = {};
-/// A pack of these card games ([val]: and of VALORANT) can't hold it.
-bool _skip(List<String> games, {bool val = true}) => _quiet && (_only.isEmpty ? !val : !games.contains(_only));
-void _want(String game) => _quiet ? _missing.add(game) : TcgBook.instance.ensure(game);
-
-/// [make], with only the card games on this device. Answers the packs, and the
-/// card games that are needed for the rest.
-///
-/// [game]: the card game of the card that is looked for ('' for VALORANT), so
-/// packs that can't hold it aren't worked out at all.
-(List<MonthlyPack>, Set<String>) packsOnDevice(String game, List<MonthlyPack> Function() make) {
-  _quiet = true;
-  _only = game;
-  _missing.clear();
-  try {
-    return (make(), {..._missing});
-  } finally {
-    _quiet = false;
-  }
-}
-
-final Map<String, Set<String>> _gaps = {};
-
 String _sig(Catalog c) {
   var n = 0;
   for (final k in ['skins', ...kAccessoryKinds]) {
     n = n * 31 + c.kind(k).length;
   }
-  return '$n|${TcgBook.instance.games.length}|${kTcgGames.length}|${PriceBook.instance.riot.length}|${PriceBook.instance.shared.length}';
+  return '$n|${TcgBook.mixSlot()}|${TcgBook.instance.mix.length}|${CardRules.instance.version}|${PriceBook.instance.riot.length}|${PriceBook.instance.shared.length}';
 }
 
 List<MonthlyPack> _cached(String key, Catalog c, List<MonthlyPack> Function() make) {
-  // 24.0: wait for the list of card games, so packs don't change once it arrives.
-  if (!TcgBook.instance.indexReady) {
-    TcgBook.instance.loadIndexOnce();
+  // 24.0: wait for the card games, so packs don't change once they arrive.
+  if (!TcgBook.instance.mixReady && !TcgBook.instance.mixFailed) {
+    TcgBook.instance.ensureMix();
     return const [];
   }
   final k = '$key|${_sig(c)}';
   final hit = _memo[k];
   if (hit != null) return hit;
-  // What is missing card games isn't kept for the shop, which downloads them.
-  final quiet = _memo['$k|quiet|$_only'];
-  if (_quiet && quiet != null) {
-    _missing.addAll(_gaps['$k|quiet|$_only'] ?? const {});
-    return quiet;
-  }
-  final before = {..._missing};
-  _missing.clear();
   final v = make();
-  if (_quiet) {
-    _memo['$k|quiet|$_only'] = v;
-    _gaps['$k|quiet|$_only'] = {..._missing};
-    _missing.addAll(before);
-    return v;
-  }
-  _missing.addAll(before);
   // Empty results (still loading) aren't kept.
   if (v.isNotEmpty) {
     if (_memo.length > 40) _memo.clear();
@@ -704,112 +583,46 @@ List<MonthlyPack> _cached(String key, Catalog c, List<MonthlyPack> Function() ma
 }
 
 List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) =>
-    _cached('mp|${CardBook(d).who}|$singles|${month ?? monthKey()}', c, () => _monthlyPacks(d, c, singles: singles, month: month));
+    _cached('mp|${CardBook(d).who}:${CardBook(d).dealGames.length}|$singles|${month ?? monthKey()}', c, () => _monthlyPacks(d, c, singles: singles, month: month));
 
-List<MonthlyPack> spinCollections(AppData d, Catalog c, {String? week}) => _cached('spin|${CardBook(d).who}|${week ?? weekKey()}', c, () => _spinCollections(d, c, week: week));
+List<MonthlyPack> spinCollections(AppData d, Catalog c, {String? week}) => _cached('spin|${CardBook(d).who}:${CardBook(d).dealGames.length}|${week ?? weekKey()}', c, () => _spinCollections(d, c, week: week));
 
 List<MonthlyPack> personalPacks(AppData d, Catalog c, {required bool singles, required String who, String? week}) =>
-    _cached('pp|${CardBook(d).who}|$singles|$who|${week ?? weekKey()}', c, () => _personalPacks(d, c, singles: singles, who: who, week: week));
+    _cached('pp|${CardBook(d).who}:${CardBook(d).dealGames.length}|$singles|$who|${week ?? weekKey()}', c, () => _personalPacks(d, c, singles: singles, who: who, week: week));
 
-List<MonthlyPack> monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) => _cached('mb|${CardBook(d).who}|$kind|${month ?? monthKey()}', c, () => _monthlyBoxes(d, c, kind, month: month));
+List<MonthlyPack> monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) => _cached('mb|${CardBook(d).who}:${CardBook(d).dealGames.length}|$kind|${month ?? monthKey()}', c, () => _monthlyBoxes(d, c, kind, month: month));
 
 List<MonthlyPack> personalBoxes(AppData d, Catalog c, String kind, {required String who, String? week}) =>
-    _cached('pb|${CardBook(d).who}|$kind|$who|${week ?? weekKey()}', c, () => _personalBoxes(d, c, kind, who: who, week: week));
+    _cached('pb|${CardBook(d).who}:${CardBook(d).dealGames.length}|$kind|$who|${week ?? weekKey()}', c, () => _personalBoxes(d, c, kind, who: who, week: week));
 
 // ---------------------------------------------------------------- 19.1.1: jackpot
 
 const _jackpotNames = ['Golden Hour', 'Neon Jackpot', 'High Roller', 'Lucky Strike', 'Big Win', 'Ace High', 'Royal Flush', 'Wildcard', 'Double Down'];
 
 /// Jackpot (the old weekly spin): 6 grids of 20 items every week, plus 2
-/// just for you (one VALORANT, one mixed with two card games). 1 top item,
-/// then 2, 3, 4 and 5 a tier lower each, then 5 random ones; a highlight
-/// jumps around the grid and lands on your item.
-List<Item> _jackpotPool(Catalog c) => <Item>[
-      for (final k in ['skins', ...kAccessoryKinds.where((k) => k != 'playertitles')])
-        for (final it in c.kind(k))
-          if (collectible(it)) it,
-    ]..sort((a, b) => a.id.compareTo(b.id));
-
-MonthlyPack _jackpot(AppData d, List<Item> pool, String tag, String id, String wk, int index, String name, (int, int, int) palette, String game) {
-  final r = math.Random(stableHash(tag));
-  final idx = List<int>.generate(pool.length, (k) => k);
-  for (var k = 0; k < 20; k++) {
-    final j = k + r.nextInt(idx.length - k);
-    final t = idx[k];
-    idx[k] = idx[j];
-    idx[j] = t;
-  }
-  final picked = [for (var k = 0; k < 20; k++) pool[idx[k]]]
-    ..sort((a, b) {
-      final v = baseCardPrice(d, b).compareTo(baseCardPrice(d, a));
-      return v != 0 ? v : a.id.compareTo(b.id);
-    });
-  final tiers = <int>[];
-  var tier = 1, left = 1;
-  for (var k = 0; k < 20; k++) {
-    if (k >= 15) {
-      tiers.add(14);
-      continue;
-    }
-    tiers.add(tier);
-    if (--left == 0) left = ++tier;
-  }
-  final avg = picked.fold<int>(0, (a, it) => a + baseCardPrice(d, it)) / picked.length;
-  return MonthlyPack(
-    id: id,
-    month: wk,
-    index: index,
-    single: true,
-    kind: 'jackpot',
-    name: name,
-    cards: [for (final it in picked) it.id],
-    tiers: tiers,
-    weights: [for (final t in tiers) math.pow(2.6, t - 1).toDouble()],
-    price: ((baseCardPrice(d, picked.first) * 0.25 + avg * 0.7) / 100).round().clamp(8, 150) * 100,
-    palette: palette,
-    game: game,
-  );
-}
-
+/// just for you; a highlight jumps around the grid and lands on your item.
 List<MonthlyPack> _jackpots(AppData d, Catalog c, {String? week}) {
-  final wk = week ?? weekKey(), me = CardBook(d).who;
-  final pool = _jackpotPool(c);
-  if (pool.length < 200) return const [];
+  final wk = week ?? weekKey(), t = '$wk:${CardBook(d).who}:jackpot';
+  final val = _valorant(c), games = _games(d);
+  if (val.length < 200) return const [];
+  final ni = _deal(_jackpotNames.length, '$t:n'), ci = _deal(_palettes.length, '$t:c');
   return [
     for (var i = 0; i < 6; i++)
-      _jackpot(d, pool, '$wk:$me:jackpot:$i', '$wk-jackpot$i', wk, i, _jackpotNames[(stableHash('$wk:$me:jn') + i) % _jackpotNames.length], _palettes[(stableHash('$wk:$me:jc') + i * 5) % _palettes.length], ''),
+      _build(d, _grid, _poolOf(val, games, '$t:$i', 20, solo: i == 5), tag: '$t:$i', id: '$wk-jackpot$i', month: wk, index: i, kind: 'jackpot', name: _jackpotNames[ni[i]], palette: _palettes[ci[i]]),
   ];
 }
 
 List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, String? week}) {
-  final wk = week ?? weekKey();
-  final own = _games(d);
-  final val = _jackpotPool(c);
+  final wk = week ?? weekKey(), t = '$wk:jackpot:me:$who';
+  final val = _valorant(c), games = _games(d);
   if (val.length < 200) return const [];
-  final out = <MonthlyPack>[];
-  for (var i = 0; i < 2; i++) {
-    final tag = '$wk:jackpot:me:$who:$i';
-    List<Item> pool = val;
-    var game = '';
-    if (i == 1) {
-      final g1 = own[stableHash('$tag:g1') % own.length];
-      var g2 = own[stableHash('$tag:g2') % own.length];
-      if (g2 == g1) g2 = own[(own.indexOf(g1) + 1) % own.length];
-      if (_skip([g1, g2])) continue;
-      final a = TcgBook.instance.games[g1], b = TcgBook.instance.games[g2];
-      if (a == null || b == null) {
-        _want(g1);
-        _want(g2);
-        continue;
-      }
-      game = 'all';
-      pool = PackPool(val, [a, b]);
-    }
-    out.add(_jackpot(d, pool, tag, '$wk-myjackpot$i', wk, 100 + i, 'Your ${_jackpotNames[stableHash('$tag:n') % _jackpotNames.length]}', _palettes[stableHash('$tag:c') % _palettes.length], game));
-  }
-  return out;
+  final ni = _deal(_jackpotNames.length, '$t:n'), ci = _deal(_palettes.length, '$t:c');
+  return [
+    for (var i = 0; i < 2; i++)
+      _build(d, _grid, _poolOf(val, games, '$t:$i', 20), tag: '$t:$i', id: '$wk-myjackpot$i', month: wk, index: 100 + i, kind: 'jackpot', name: 'Your ${_jackpotNames[ni[i]]}', palette: _palettes[ci[i]]),
+  ];
 }
 
-List<MonthlyPack> jackpots(AppData d, Catalog c, {String? week}) => _cached('jp6|${CardBook(d).who}|${week ?? weekKey()}', c, () => _jackpots(d, c, week: week));
+List<MonthlyPack> jackpots(AppData d, Catalog c, {String? week}) => _cached('jp6|${CardBook(d).who}:${CardBook(d).dealGames.length}|${week ?? weekKey()}', c, () => _jackpots(d, c, week: week));
 List<MonthlyPack> personalJackpots(AppData d, Catalog c, {required String who, String? week}) =>
-    _cached('pjp|${CardBook(d).who}|$who|${week ?? weekKey()}', c, () => _personalJackpots(d, c, who: who, week: week));
+    _cached('pjp|${CardBook(d).who}:${CardBook(d).dealGames.length}|$who|${week ?? weekKey()}', c, () => _personalJackpots(d, c, who: who, week: week));

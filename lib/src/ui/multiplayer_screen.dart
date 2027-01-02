@@ -21,6 +21,7 @@ import 'minigames_screen.dart' show kMiniGames, miniDef, miniArt, QuestionGame;
 import 'net_image.dart';
 import 'pack_rip.dart' show sfxPlay;
 import 'pack_sfx.dart';
+import 'online_ui.dart' show enterParty;
 import 'person.dart';
 import 'profile_picture.dart' show PicArt, myPicture, pictureId;
 import 'theme.dart';
@@ -103,7 +104,7 @@ bool _signedIn(BuildContext context, AppScope s) {
 Future<bool> _mayLeave(BuildContext context) async {
   final mp = Mp.instance;
   if (!mp.inRoom || (!mp.playing && mp.people.length < 2)) return true;
-  return confirm(context, title: 'LEAVE YOUR PARTY?', message: mp.playing ? (mp.entry > 0 ? 'You\'re in a match: leaving now loses your entry fee.' : 'You\'re in a match.') : 'You\'re in a party with ${mp.people.length - 1} other${mp.people.length == 2 ? '' : 's'}.', ok: 'LEAVE');
+  return confirm(context, title: 'Leave your party?', message: mp.playing ? (mp.entry > 0 ? 'You\'re in a match: leaving now loses your entry fee.' : 'You\'re in a match.') : 'You\'re in a party with ${mp.people.length - 1} other${mp.people.length == 2 ? '' : 's'}.', ok: 'Leave');
 }
 
 void _openLobby(BuildContext context) {
@@ -139,6 +140,12 @@ Future<void> joinParty(BuildContext context, String code) async {
 /// JOIN or NOT NOW on an invite.
 Future<void> answerInvite(BuildContext context, Notice n, bool yes) async {
   final code = '${n.m['code'] ?? ''}';
+  // 43.0: you asked to join, and they said yes.
+  if (n.m['ask'] != null) {
+    if (yes) return enterParty(n);
+    Notices.instance.change(n.id, {'answer': 'no', 'read': true});
+    return;
+  }
   if (yes) {
     await joinParty(context, code);
     if (Mp.instance.code == code) Notices.instance.change(n.id, {'answer': 'yes', 'read': true});
@@ -186,7 +193,7 @@ Future<int?> _customFee(BuildContext context, int now) async {
     builder: (d) {
       void done() => Navigator.pop(d, int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')));
       return AlertDialog(
-        title: const Text('YOUR OWN ENTRY FEE'),
+        title: const Text('Your own entry fee'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           TextField(
             controller: c,
@@ -198,7 +205,7 @@ Future<int?> _customFee(BuildContext context, int now) async {
           const SizedBox(height: 8),
           const Muted('0 makes it free. Up to 10,000,000. Everyone pays it when the match starts and the winner takes the pot.', size: 12),
         ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('CANCEL')), FilledButton(onPressed: done, child: const Text('SET FEE'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), FilledButton(onPressed: done, child: const Text('Set fee'))],
       );
     },
   );
@@ -261,16 +268,16 @@ class _MultiplayerScreenState extends State<MultiplayerScreen> {
                   textAlign: TextAlign.center,
                   maxLength: 6,
                   style: VText.d(26, weight: FontWeight.w900, spacing: 7),
-                  decoration: const InputDecoration(hintText: 'ABC123', counterText: ''),
+                  decoration: const InputDecoration(hintText: 'Abc123', counterText: ''),
                   onSubmitted: (v) => joinParty(context, v),
                 ),
                 const SizedBox(height: 10),
-                OutlinedButton.icon(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => joinParty(context, codeC.text), icon: const Icon(Icons.login, size: 18), label: const Text('JOIN WITH THE CODE')),
+                OutlinedButton.icon(style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => joinParty(context, codeC.text), icon: const Icon(Icons.login, size: 18), label: const Text('Join with the code')),
               ]),
             );
             return Scaffold(
               backgroundColor: widget.embedded ? Colors.transparent : null,
-              appBar: widget.embedded ? null : AppBar(title: const Text('MULTIPLAYER'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(coins, size: 17)))]),
+              appBar: widget.embedded ? null : AppBar(title: const Text('Multiplayer'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(coins, size: 17)))]),
               body: ListView(controller: _scroll, padding: pagePad(context, top: widget.embedded ? 14 : 4, bottom: widget.embedded ? 180 : 90), children: [
                 if (mp.error != null && !mp.inRoom) _News(mp.error!, VColors.amber, onClose: () {
                   mp.error = null;
@@ -341,9 +348,9 @@ class _InviteCard extends StatelessWidget {
             ),
           ]),
           Row(mainAxisSize: MainAxisSize.min, children: [
-            OutlinedButton(onPressed: () => answerInvite(context, n, false), child: const Text('DENY')),
+            OutlinedButton(onPressed: () => answerInvite(context, n, false), child: const Text('Deny')),
             const SizedBox(width: 8),
-            FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => answerInvite(context, n, true), icon: const Icon(Icons.login, size: 18), label: const Text('ACCEPT')),
+            FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: VColors.green, foregroundColor: Colors.black), onPressed: () => answerInvite(context, n, true), icon: const Icon(Icons.login, size: 18), label: const Text('Accept')),
           ]),
         ]),
       );
@@ -565,7 +572,7 @@ class _MpLobbyState extends State<MpLobby> {
     final s = AppScope.of(context);
     if (!mp.inRoom) {
       return Scaffold(
-        appBar: AppBar(title: const Text('PARTY')),
+        appBar: AppBar(title: const Text('Party')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(30),
@@ -574,7 +581,7 @@ class _MpLobbyState extends State<MpLobby> {
               const SizedBox(height: 12),
               Text(mp.error ?? 'You left the party.', textAlign: TextAlign.center, style: VText.d(20, weight: FontWeight.w900)),
               const SizedBox(height: 14),
-              FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('BACK')),
+              FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
             ]),
           ),
         ),
@@ -603,7 +610,7 @@ class _MpLobbyState extends State<MpLobby> {
       ];
       return Scaffold(
         appBar: AppBar(
-          title: const Text('PARTY'),
+          title: const Text('Party'),
           actions: [
             Center(child: CoinAmount(coins, size: 17)),
             const SizedBox(width: 6),
@@ -630,7 +637,7 @@ class _MatchButtons extends StatelessWidget {
             style: small ? FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 40)) : null,
             onPressed: onBack,
             icon: Icon(Icons.play_arrow, size: small ? 17 : 20),
-            label: FittedBox(child: Text(small ? 'GAME' : 'BACK TO THE GAME')),
+            label: FittedBox(child: Text(small ? 'Game' : 'Back to the game')),
           ),
         ),
         SizedBox(width: small ? 7 : 9),
@@ -639,7 +646,7 @@ class _MatchButtons extends StatelessWidget {
             style: small ? OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 40)) : null,
             onPressed: _askLeaveMatch,
             icon: Icon(Icons.logout, size: small ? 16 : 19, color: VColors.red),
-            label: FittedBox(child: Text(small ? 'LEAVE' : 'LEAVE THE MATCH')),
+            label: FittedBox(child: Text(small ? 'Leave' : 'Leave the match')),
           ),
         ),
       ]);
@@ -651,9 +658,9 @@ Future<void> _askLeaveMatch() async {
   if (c == null || !mp.playing || mp.finished.contains(mp.me)) return;
   final wait = mp.stillPlaying.length;
   final ok = await confirm(c,
-      title: 'LEAVE THE MATCH?',
+      title: 'Leave the match?',
       message: 'Your score stays at ${fmt(mp.myScore)}${mp.game.startsWith('gamble:') ? ' chips' : ''}. ${wait == 0 ? mp.starters.any(isBot) ? 'Only bots are left, so the result shows right away.' : 'Nobody else is playing anymore, so the result shows right away.' : 'You can do something else, and the result comes when ${wait == 1 ? '${nameOf(mp.stillPlaying.first)} is' : 'the other $wait are'} done.'} You stay in the party.',
-      ok: 'LEAVE');
+      ok: 'Leave');
   if (ok) mp.leaveMatch();
 }
 
@@ -689,7 +696,7 @@ class _DoneWaiting extends StatelessWidget {
           Expanded(child: Text(l.isEmpty ? 'You\'re done' : 'You\'re done. Still playing: ${l.map(nameOf).join(', ')}', style: VText.b(14, weight: FontWeight.w700))),
         ]),
         const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: onAway, icon: const Icon(Icons.open_in_new, size: 18), label: const Text('DO SOMETHING ELSE MEANWHILE')),
+        OutlinedButton.icon(onPressed: onAway, icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Do something else meanwhile')),
         const SizedBox(height: 6),
         const Muted('You hear the result wherever you are, and what you win is yours.', size: 12.5),
       ]),
@@ -796,7 +803,7 @@ class _MatchPage extends StatelessWidget {
   const _MatchPage();
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('MATCH')),
+        appBar: AppBar(title: const Text('Match')),
         body: ListView(padding: pagePad(context, top: 8, bottom: 30), children: [
           Center(
             child: ConstrainedBox(
@@ -1254,10 +1261,10 @@ class _PartyPillState extends State<PartyPill> {
                                     final nav = appNavigatorKey.currentContext;
                                     if (nav != null) _openLobby(nav);
                                   },
-                                  child: const Text('OPEN THE PARTY'),
+                                  child: const Text('Open the party'),
                                 )
                               : inGame
-                                  ? OutlinedButton.icon(onPressed: _askLeaveMatch, icon: const Icon(Icons.logout, size: 17, color: VColors.red), label: const Text('LEAVE THE MATCH'))
+                                  ? OutlinedButton.icon(onPressed: _askLeaveMatch, icon: const Icon(Icons.logout, size: 17, color: VColors.red), label: const Text('Leave the match'))
                                   : const _MatchButtons(onBack: _backToGame, small: true),
                         ),
                       ],

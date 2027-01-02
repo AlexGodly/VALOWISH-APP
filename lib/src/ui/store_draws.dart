@@ -87,7 +87,7 @@ class _StoreDrawsScreenState extends State<StoreDrawsScreen> {
       final open = draws.where((x) => x['id'] == openId).firstOrNull ?? (openId == null ? null : draws.firstOrNull);
       final body = ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
         Row(children: [
-          Expanded(child: Text('STORE DRAWS', style: VText.d(28, weight: FontWeight.w900))),
+          Expanded(child: Text('Store draws', style: VText.d(28, weight: FontWeight.w900))),
           IconButton(tooltip: 'Filters', icon: Badge(isLabelVisible: pool != 'all' || editions.length < 5, smallSize: 8, child: const Icon(Icons.tune)), onPressed: () => _filters(s)),
         ]),
         const Muted('Draw a store from every skin in the game and reveal it card by card, just like the real one. Nothing is bought.', size: 12),
@@ -102,7 +102,7 @@ class _StoreDrawsScreenState extends State<StoreDrawsScreen> {
           style: FilledButton.styleFrom(backgroundColor: kind == 'night' ? VColors.violet : VColors.red, padding: const EdgeInsets.symmetric(vertical: 16)),
           onPressed: s.catalog.kind('skins').isEmpty ? null : () => _draw(s),
           icon: const Icon(Icons.casino_outlined),
-          label: Text(kind == 'night' ? 'DRAW A NIGHT MARKET' : 'DRAW A DAILY STORE'),
+          label: Text(kind == 'night' ? 'Draw a night market' : 'Draw a daily store'),
         ),
         const SizedBox(height: 4),
         Center(child: Muted('${_pool(s).length} skins in the draw${pool == 'all' ? '' : pool == 'wishlist' ? ' (your wishlist)' : ' (not owned)'}', size: 11)),
@@ -110,15 +110,15 @@ class _StoreDrawsScreenState extends State<StoreDrawsScreen> {
         if (draws.isNotEmpty) ...[
           const SizedBox(height: 20),
           Row(children: [
-            Expanded(child: Text('YOUR DRAWS · ${draws.length}', style: VText.m(10))),
+            Expanded(child: Text('Your draws · ${draws.length}', style: VText.m(10))),
             TextButton(
               onPressed: () async {
-                if (await confirm(context, title: 'CLEAR YOUR DRAWS?', message: 'Removes every saved draw.', ok: 'CLEAR', danger: true)) {
+                if (await confirm(context, title: 'Clear your draws?', message: 'Removes every saved draw.', ok: 'Clear', danger: true)) {
                   _saveDraws(s.data, []);
                   setState(() => openId = null);
                 }
               },
-              child: const Text('CLEAR'),
+              child: const Text('Clear'),
             ),
           ]),
           ..._stats(s, draws),
@@ -127,7 +127,7 @@ class _StoreDrawsScreenState extends State<StoreDrawsScreen> {
         ],
       ]);
       if (widget.embedded) return body;
-      return Scaffold(appBar: AppBar(title: const Text('STORE DRAWS')), body: body);
+      return Scaffold(appBar: AppBar(title: const Text('Store draws')), body: body);
     });
   }
 
@@ -217,7 +217,7 @@ class _StoreDrawsScreenState extends State<StoreDrawsScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('WHAT CAN BE DRAWN', style: VText.d(20, weight: FontWeight.w900)),
+              Text('What can be drawn', style: VText.d(20, weight: FontWeight.w900)),
               const SizedBox(height: 10),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final x in const [('all', 'Every skin'), ('wishlist', 'My wishlist'), ('notOwned', 'Not owned')])
@@ -227,7 +227,7 @@ class _StoreDrawsScreenState extends State<StoreDrawsScreen> {
                   }),
               ]),
               const SizedBox(height: 12),
-              Text('EDITIONS', style: VText.m(10)),
+              Text('Editions', style: VText.m(10)),
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final e in _editions)
@@ -271,7 +271,7 @@ class _DrawView extends StatelessWidget {
         final color = night ? VColors.violet : VColors.red;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (night)
-            nightBanner(title: 'NIGHT MARKET', sub: 'A drawn Night Market · six discounted offers', stats: [
+            nightBanner(title: 'Night market', sub: 'A drawn Night Market · six discounted offers', stats: [
               ('YOU PAY', '${fmt(pay)} VP'),
               ('YOU SAVE', '${fmt(full - pay)} VP'),
               ('REVEALED', '$revealed / ${keys.length}'),
@@ -279,11 +279,11 @@ class _DrawView extends StatelessWidget {
           else
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('DRAWN STORE', style: VText.m(10)),
-                Text('DAILY STORE', style: VText.d(28, weight: FontWeight.w900)),
+                Text('Drawn store', style: VText.m(10)),
+                Text('Daily store', style: VText.d(28, weight: FontWeight.w900)),
               ])),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('TOTAL', style: VText.m(9)),
+                Text('Total', style: VText.m(9)),
                 Text('${fmt(full)} VP', style: VText.d(20, color: VColors.gold, weight: FontWeight.w800)),
               ]),
             ]),
@@ -292,7 +292,7 @@ class _DrawView extends StatelessWidget {
             if (revealed < keys.length)
               revealAllButton(() => revealAll(scope, keys))
             else
-              OutlinedButton.icon(onPressed: () => sp.hideAgain(scope), icon: const Icon(Icons.replay, size: 16), label: const Text('HIDE AGAIN')),
+              OutlinedButton.icon(onPressed: () => sp.hideAgain(scope), icon: const Icon(Icons.replay, size: 16), label: const Text('Hide again')),
           ]),
           const SizedBox(height: 8),
           RevealProgress(scope: scope, keys: keys, color: color),

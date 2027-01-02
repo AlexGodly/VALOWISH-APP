@@ -274,7 +274,7 @@ class _DropEditorState extends State<_DropEditor> {
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
               onPressed: busy ? null : _send,
               icon: Icon(widget.editing ? Icons.save_outlined : Icons.send),
-              label: Text(widget.editing ? 'SAVE CHANGES' : 'SEND TO ${kind == 'all' ? 'EVERYONE' : kind == 'users' ? '${users.length} USER${users.length == 1 ? '' : 'S'}' : '${badges.length} BADGE${badges.length == 1 ? '' : 'S'}'}'),
+              label: Text(widget.editing ? 'SAVE CHANGES' : 'Send to ${kind == 'all' ? 'everyone' : kind == 'users' ? '${users.length} USER${users.length == 1 ? '' : 's'}' : '${badges.length} BADGE${badges.length == 1 ? '' : 's'}'}'),
             ),
           ),
         ),

@@ -13,7 +13,7 @@ class StoreHistoryScreen extends StatelessWidget {
   const StoreHistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('STORE REVIEWS')), body: const StoreReviewsView());
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Store reviews')), body: const StoreReviewsView());
 }
 
 /// Store → Store reviews: every store you opened, day by day, with VALOWISH's
@@ -119,7 +119,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
             return;
           }
           if (kc == 0 && d.vp < price &&
-              !await confirm(context, title: 'VP BALANCE LOW', ok: 'BUY ANYWAY',
+              !await confirm(context, title: 'VP balance low', ok: 'Buy anyway',
                   message: '${it.name} costs ${vpText(price)} and your tracked balance is ${vpText(d.vp)}. Record the purchase anyway?')) {
             return;
           }
@@ -128,7 +128,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
         }
 
         Future<void> undo() async {
-          final ok = await confirm(context, title: 'UNDO THIS PURCHASE?', ok: 'UNDO PURCHASE',
+          final ok = await confirm(context, title: 'Undo this purchase?', ok: 'Undo purchase',
               message: 'Takes it out of your Locker, adds the VP back and puts it back on the lists it was on.');
           if (ok) d.revertPurchase('${record!['id']}');
         }
@@ -161,12 +161,12 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
               Expanded(
                 child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (v != null) Badge2(v.label, Color(v.color), small: true),
-                  if (bought && rec != null) Text(good ? 'FOLLOWED THE CALL' : 'AGAINST THE CALL', style: VText.m(8, color: good ? VColors.green : VColors.red)),
-                  if (!bought && good) Text('SKIPPED A BUY CALL', style: VText.m(8, color: VColors.red)),
+                  if (bought && rec != null) Text(good ? 'Followed the call' : 'Against the call', style: VText.m(8, color: good ? VColors.green : VColors.red)),
+                  if (!bought && good) Text('Skipped a buy call', style: VText.m(8, color: VColors.red)),
                 ]),
               ),
               bought
-                  ? InkWell(onTap: record['id'] == null ? null : undo, child: const Badge2('✓ BOUGHT', VColors.green, small: true))
+                  ? InkWell(onTap: record['id'] == null ? null : undo, child: const Badge2('✓ Bought', VColors.green, small: true))
                   : OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         visualDensity: VisualDensity.compact,
@@ -176,7 +176,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                       ),
                       onPressed: buy,
                       icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                      label: const Text('BOUGHT IT'),
+                      label: const Text('Bought it'),
                     ),
             ]),
           ]),
@@ -217,9 +217,9 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                       if (dt != null) Text(wd[dt.weekday - 1], style: VText.m(9, color: done ? VColors.green : VColors.red)),
                       Text(date, style: VText.d(22, weight: FontWeight.w900)),
                       Text([
-                        '$offers OFFER${offers == 1 ? '' : 'S'}',
-                        if (n > 0) '$n BOUGHT',
-                        if (done && c['preset'] != null) 'RULES: ${'${c['preset']}'.toUpperCase()}',
+                        '$offers offer${offers == 1 ? '' : 's'}',
+                        if (n > 0) '$n bought',
+                        if (done && c['preset'] != null) 'Rules: ${'${c['preset']}'.toUpperCase()}',
                       ].join(' · '), style: VText.m(9)),
                     ])),
                     done
@@ -227,7 +227,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                             style: OutlinedButton.styleFrom(foregroundColor: VColors.green, side: const BorderSide(color: VColors.green), visualDensity: VisualDensity.compact),
                             onPressed: () => d.toggleReviewedOn(date, const {}, ''),
                             icon: const Icon(Icons.task_alt, size: 16),
-                            label: const Text('REVIEWED'),
+                            label: const Text('Reviewed'),
                           )
                         : FilledButton.icon(
                             style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
@@ -236,7 +236,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                               d.toggleReviewedOn(date, {for (final r in ev.results) r.id: r.verdict}, d.activePreset['name'] as String);
                             },
                             icon: const Icon(Icons.task_alt, size: 16),
-                            label: const Text('MARK REVIEWED'),
+                            label: const Text('Mark reviewed'),
                           ),
                     Icon(open ? Icons.expand_less : Icons.expand_more, color: VColors.muted),
                   ]),
@@ -268,16 +268,16 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
         Row(children: [
           Text('// ', style: VText.m(11, color: VColors.red)),
-          Expanded(child: Text('STORE REVIEWS', style: VText.d(24, weight: FontWeight.w900))),
+          Expanded(child: Text('Store reviews', style: VText.d(24, weight: FontWeight.w900))),
           if (shown.isNotEmpty)
             TextButton(
               onPressed: () => setState(() => closed.length >= shown.length / 2 ? closed.clear() : closed.addAll([for (final c in shown) '${c['date']}'])),
-              child: Text(closed.length >= shown.length / 2 ? 'OPEN ALL' : 'CLOSE ALL'),
+              child: Text(closed.length >= shown.length / 2 ? 'Open all' : 'Close all'),
             ),
         ]),
         const Muted('Each store you opened, with VALOWISH\'s call on every offer. Mark what you bought and review the day to keep your track record.', size: 11),
         const SizedBox(height: 10),
-        Text('YOUR TRACK RECORD', style: VText.m(10, color: VColors.text)),
+        Text('Your track record', style: VText.m(10, color: VColors.text)),
         const SizedBox(height: 6),
         Row(children: [
           stat('$followed', 'RECOMMENDED & BOUGHT', VColors.green),
@@ -290,7 +290,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
         if (followRate != null) ...[
           const SizedBox(height: 8),
           Row(children: [
-            Text('BUY CALLS FOLLOWED ${(followRate * 100).round()}%', style: VText.m(9, color: VColors.text)),
+            Text('Buy calls followed ${(followRate * 100).round()}%', style: VText.m(9, color: VColors.text)),
             const SizedBox(width: 8),
             Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(value: followRate, minHeight: 6, backgroundColor: VColors.line, color: VColors.green))),
           ]),
@@ -325,9 +325,9 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
         ]),
         const SizedBox(height: 10),
         if (checks.isEmpty)
-          const Panel(child: Muted('No stores yet. Each day you open your Daily Store, it shows up here to review.'))
+          const EmptyPlate('No stores yet. Each day you open your Daily Store, it shows up here to review.')
         else if (shown.isEmpty)
-          const Panel(child: Muted('No days match these filters.')),
+          const EmptyPlate('No days match these filters.'),
         for (final c in shown.take(120)) day(c),
         const Muted('Store rotations are random: VALOWISH doesn\'t predict when a skin comes back. Every purchase, with undo: Store → Purchases.', size: 10),
       ]);

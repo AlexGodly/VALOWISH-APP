@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/game_content.dart';
 import '../data/queues.dart';
+import '../data/online.dart';
 import '../riot/live_match.dart';
 import '../riot/riot_accounts.dart';
 import '../riot/riot_chat.dart';
@@ -227,7 +228,7 @@ class DiscordRpc extends ChangeNotifier {
     unawaited(Queues.instance.ensure().catchError((_) {}));
     _p = await SharedPreferences.getInstance();
     // The selected account's chat connection carries VALORANT's own status.
-    ChatWatch.extraWant = (puuid) => _on && puuid == _riot?.active?.puuid;
+    ChatWatch.extraWant = (puuid) => (_on || Online.instance.wantsGame) && puuid == _riot?.active?.puuid;
     ChatWatch.instance.settingsChanged();
   }
 

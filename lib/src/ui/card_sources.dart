@@ -69,12 +69,8 @@ String _in(Duration d) => d.inDays >= 1 ? '${d.inDays} day${d.inDays == 1 ? '' :
 String _left(int seconds) => _in(Duration(seconds: seconds < 0 ? 0 : seconds));
 
 class SourcesFound {
-  const SourcesFound(this.list, this.missing);
+  const SourcesFound(this.list);
   final List<CardSource> list;
-
-  /// Card games that aren't on this device, so the packs mixed with them
-  /// couldn't be looked through.
-  final Set<String> missing;
 
   static final Map<String, SourcesFound> _known = {};
   static String _key(AppScope s, String id) => '$id|${CardBook.dayKey()}|${TcgBook.instance.games.length}|${s.catalog.kind('skins').length}|${CardBook(s.data).dealGames.length}';
@@ -85,7 +81,7 @@ class SourcesFound {
     final key = _key(s, it.id), hit = _known[key];
     if (hit != null) return hit;
     final book = CardBook(s.data), c = s.catalog, d = s.data, id = it.id, tcg = id.startsWith('tcg:');
-    final value = cardPrice(d, it), out = <CardSource>[], missing = <String>{};
+    final value = cardPrice(d, it), out = <CardSource>[];
     final sp = StorePrefs.instance, day = CardBook.dayKey();
     // Cards you haven't turned over yet stay a surprise.
     bool hidden(String scope, int i) => mgRevealOn() && !sp.isRevealed(scope, '$i');
@@ -95,9 +91,7 @@ class SourcesFound {
     final who = s.cloud.user?.id ?? 'this-device';
 
     void packs(String tab, String what, List<MonthlyPack> Function() make, Duration left) {
-      final (l, gaps) = packsOnDevice(tcgGameOf(id), make);
-      missing.addAll(gaps);
-      for (final p in l) {
+      for (final p in make()) {
         if (!p.cards.contains(id)) continue;
         out.add(CardSource(tab, p.name, '$what, ${chanceText(p.chanceOf(id))} each time, ${_in(left)} left', price: p.price, chance: p.chanceOf(id), pack: p));
       }
@@ -109,12 +103,13 @@ class SourcesFound {
       }
     }
 
-    await DropPlan.instance.load();
+    await Future.wait([DropPlan.instance.load(), VaultStock.instance.load(), if (book.tcgOn) TcgBook.instance.ensureMix()]);
     final steps = <void Function()>[
       () {
         final st = book.dailyStore(c), any = book.anySlots(c);
+        final val = [...st.skins.take(2), ...st.accessories.take(2)].indexOf(id);
         final i = st.skins.indexOf(id), j = st.accessories.indexOf(id), k = any.indexOf(id);
-        if (i >= 0 && !hidden('coin:$day:skins', i) || j >= 0 && !hidden('coin:$day:acc', j) || k >= 0 && !hidden('coin:$day:any', k)) {
+        if ((book.tcgOn ? val >= 0 && !hidden('coin:$day:val', val) : i >= 0 && !hidden('coin:$day:skins', i) || j >= 0 && !hidden('coin:$day:acc', j)) || k >= 0 && !hidden('coin:$day:any', k)) {
           out.add(CardSource('store', 'Daily Store', book.boughtToday.contains(id) ? 'You bought it today' : today, price: (value * kStoreMarkup).round()));
         }
       },
@@ -130,7 +125,7 @@ class SourcesFound {
         if (i >= 0 && !hidden('${tcg ? 'tcgDropBought' : 'dropBought'}:$day', i)) out.add(CardSource('drops', 'Limited drop', 'One each while stock lasts, today only', price: l[i].price ?? value * 2));
       },
       () {
-        final l = tcg ? book.tcgVaultItems() : vaultItems(c, d), i = l.indexOf(id);
+        final l = tcg ? tcgVaultItems() : vaultItems(c), i = l.indexOf(id);
         if (i >= 0 && !hidden('${tcg ? 'tcgVaultBought' : 'vaultBought'}:${period.id}', i)) out.add(CardSource('vault', 'The Vault', vaultSub, price: vaultPrice(d, it), closed: !period.open));
       },
       if (!tcg) () => bundles(book.valorantBundles(c)),
@@ -141,15 +136,15 @@ class SourcesFound {
         () => packs(one ? 'singles' : 'rip', one ? 'Your weekly single' : 'Your weekly pack of 10', () => personalPacks(d, c, singles: one, who: who), untilNextWeek()),
       ],
       for (final kind in const ['case', 'crate']) ...[
-        if (!tcg) () => packs('${kind}s', kind == 'case' ? 'Case' : 'Crate', () => monthlyBoxes(d, c, kind), untilNextMonth()),
+        () => packs('${kind}s', kind == 'case' ? 'Case' : 'Crate', () => monthlyBoxes(d, c, kind), untilNextMonth()),
         () => packs('${kind}s', kind == 'case' ? 'Your weekly case' : 'Your weekly crate', () => personalBoxes(d, c, kind, who: who), untilNextWeek()),
       ],
-      if (!tcg) () => packs('packages', 'Spin', () => spinCollections(d, c), untilNextWeek()),
-      if (!tcg) () => packs('jackpot', 'Jackpot', () => jackpots(d, c), untilNextWeek()),
+      () => packs('packages', 'Spin', () => spinCollections(d, c), untilNextWeek()),
+      () => packs('jackpot', 'Jackpot', () => jackpots(d, c), untilNextWeek()),
       () => packs('jackpot', 'Your weekly jackpot', () => personalJackpots(d, c, who: who), untilNextWeek()),
     ];
     for (final step in steps) {
-      if (stop?.call() ?? false) return SourcesFound(sortSources(out), missing);
+      if (stop?.call() ?? false) return SourcesFound(sortSources(out));
       try {
         step();
       } catch (_) {}
@@ -160,11 +155,13 @@ class SourcesFound {
       final game = tcgGameOf(id);
       if (!tcg) {
         out.add(CardSource('packs', 'Limited packs', it.kind == 'skins' ? 'Can hold any weapon skin, good ones are very rare' : 'Can hold any accessory', price: [for (final p in kPacks) if (it.kind == 'skins' ? p.skins > 0 : p.accessories > 0) p.price].reduce((a, b) => a < b ? a : b)));
-      } else if (book.activeGames.contains(game)) {
+      } else if (book.soloGames.contains(game)) {
         out.add(CardSource('packs', '${tcgGame(game)?.name ?? 'Card game'} Limited pack', '3 cards of this game, can hold any of them', price: tcgLimitedPack(game).price));
+      } else if (TcgBook.instance.mix[game]?.indexOf(id) != null) {
+        out.add(CardSource('packs', 'Limited packs', 'Can hold cards of every card game, good ones are very rare', price: kPacks.firstWhere((p) => p.id == 'cards').price));
       }
     }
-    final r = SourcesFound(sortSources(out), missing);
+    final r = SourcesFound(sortSources(out));
     if (_known.length > 60) _known.clear();
     return _known[key] = r;
   }
@@ -180,7 +177,7 @@ class WhereToGet extends StatefulWidget {
 
 class _WhereToGetState extends State<WhereToGet> {
   SourcesFound? found;
-  bool all = false, loading = false;
+  bool all = false;
   static const _first = 5;
 
   @override
@@ -206,39 +203,15 @@ class _WhereToGetState extends State<WhereToGet> {
     if (mounted) setState(() => found = r);
   }
 
-  /// Downloads the card games the other packs are mixed with, one at a time.
-  Future<void> _load() async {
-    final l = found!.missing.toList();
-    setState(() => loading = true);
-    for (final g in l) {
-      if (!mounted) return;
-      TcgBook.instance.ensure(g);
-      for (var i = 0; i < 120 && mounted && !TcgBook.instance.loaded(g) && !TcgBook.instance.failed.contains(g); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      }
-    }
-    await _find();
-    if (mounted) setState(() => loading = false);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final l = found?.list ?? const <CardSource>[], gaps = found?.missing.length ?? 0;
+    final l = found?.list ?? const <CardSource>[];
     final real = l.where((x) => x.tab != 'packs' && !x.closed).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DeckTitle('WHERE TO GET IT', icon: Icons.shopping_bag_outlined, color: VColors.red, sub: found == null ? 'Looking through the shop…' : real == 0 ? 'Not in a store or pack right now' : 'In $real place${real == 1 ? '' : 's'} in the WishCoin shop'),
       if (found == null) const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: LinearProgressIndicator(minHeight: 3)),
       for (final x in all ? l : l.take(_first)) Padding(padding: const EdgeInsets.only(bottom: 8), child: _row(x)),
-      if (l.length > _first) TextButton(onPressed: () => setState(() => all = !all), child: Text(all ? 'SHOW LESS' : 'SHOW ALL ${l.length}')),
-      if (gaps > 0)
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Row(children: [
-            Expanded(child: Text(loading ? 'Getting the card games…' : 'Some packs are mixed with $gaps card game${gaps == 1 ? '' : 's'} that ${gaps == 1 ? 'isn\'t' : 'aren\'t'} on this device yet.', style: VText.b(13, color: VColors.muted))),
-            const SizedBox(width: 10),
-            loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : OutlinedButton(onPressed: _load, child: const Text('CHECK THEM')),
-          ]),
-        ),
+      if (l.length > _first) TextButton(onPressed: () => setState(() => all = !all), child: Text(all ? 'Show less' : 'Show all ${l.length}')),
     ]);
   }
 

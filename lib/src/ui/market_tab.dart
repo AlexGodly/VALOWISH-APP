@@ -24,7 +24,6 @@ import 'widgets.dart';
 
 SupabaseClient get _db => Supabase.instance.client;
 
-const kMarketMax = 1000000;
 const kMarketSorts = [
   ('new', 'Newest', Icons.schedule),
   ('old', 'Oldest', Icons.history),
@@ -150,9 +149,7 @@ class _MarketTabState extends State<MarketTab> {
         final r = [for (final x in asList(await _db.rpc('vw_market_search4', params: f.ask(coins: CardBook(s.data).coins, lim: lim, off: l.length)))) if (x is Map) Map<String, dynamic>.from(x)];
         if (!mounted || mineAsk != _ask) return;
         l = [...l, ...r];
-        for (final g in {for (final x in r) if ('${x['card']}'.startsWith('tcg:')) tcgGameOf('${x['card']}')}) {
-          if (tcgGame(g) != null) await TcgBook.instance.ensure(g);
-        }
+        await TcgBook.instance.ensureCards([for (final x in r) '${x['card']}']);
         if (!mounted || mineAsk != _ask) return;
         setState(() {
           found = l;
@@ -180,10 +177,7 @@ class _MarketTabState extends State<MarketTab> {
     try {
       final r = asMap(await _db.rpc('vw_market_suggest', params: {'q': q}));
       if (!mounted || ctl.text.trim() != q) return;
-      for (final x in asList(r['cards'])) {
-        final id = '${asMap(x)['card']}';
-        if (id.startsWith('tcg:') && tcgGame(tcgGameOf(id)) != null) TcgBook.instance.ensure(tcgGameOf(id));
-      }
+      TcgBook.instance.ensureCards([for (final x in asList(r['cards'])) '${asMap(x)['card']}']);
       setState(() {
         _suggested = q;
         cards = [for (final x in asList(r['cards'])) if (x is Map) x];
@@ -420,7 +414,7 @@ class _MarketTabState extends State<MarketTab> {
               padding: const EdgeInsets.fromLTRB(18, 16, 12, 14),
               decoration: BoxDecoration(gradient: LinearGradient(colors: [kMarketBlue.withValues(alpha: 0.28), VColors.bg]), border: const Border(bottom: BorderSide(color: VColors.line))),
               child: Row(children: [
-                Expanded(child: Text('FILTERS', style: VText.d(27, weight: FontWeight.w900))),
+                Expanded(child: Text('Filters', style: VText.d(27, weight: FontWeight.w900))),
                 if (f.active > 0)
                   TextButton(
                     onPressed: () => up(() {
@@ -429,10 +423,10 @@ class _MarketTabState extends State<MarketTab> {
                       hi.clear();
                       who.clear();
                     }),
-                    child: const Text('CLEAR'),
+                    child: const Text('Clear'),
                   ),
                 const SizedBox(width: 6),
-                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('SHOW CARDS')),
+                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Show cards')),
               ]),
             ),
             Expanded(
@@ -448,7 +442,7 @@ class _MarketTabState extends State<MarketTab> {
                   Row(children: [price(lo, 'From', (n) => f.min = n ?? 0), const SizedBox(width: 10), price(hi, 'Up to', (n) => f.max = n == null || n <= 0 ? kMarketMax : n)]),
                   const SizedBox(height: 10),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final (t, a, b) in const [('Under 500', 0, 500), ('500 to 2,000', 500, 2000), ('2,000 to 10,000', 2000, 10000), ('10,000 and up', 10000, kMarketMax)])
+                    for (final (t, a, b) in const [('Under 10,000', 0, 10000), ('10,000 to 50,000', 10000, 50000), ('50,000 to 250,000', 50000, 250000), ('250,000 and up', 250000, kMarketMax)])
                       pick(t, f.min == a && f.max == b, () => f.min == a && f.max == b ? band(0, kMarketMax) : band(a, b)),
                   ]),
                 ]),
@@ -531,7 +525,7 @@ class _MarketTabState extends State<MarketTab> {
       if (found == null)
         const Padding(padding: EdgeInsets.all(34), child: Center(child: CircularProgressIndicator()))
       else if (failed && l.isEmpty)
-        Column(children: [const ProfileEmpty(Icons.cloud_off_outlined, 'The market didn\'t answer', 'Check your connection and try again.'), OutlinedButton(onPressed: _search, child: const Text('TRY AGAIN'))])
+        Column(children: [const ProfileEmpty(Icons.cloud_off_outlined, 'The market didn\'t answer', 'Check your connection and try again.'), OutlinedButton(onPressed: _search, child: const Text('Try again'))])
       else if (l.isEmpty)
         Column(children: [
           ProfileEmpty(Icons.search_off, none ? 'Nobody else sells right now' : 'Nobody sells that right now', none ? 'Put some of your own cards up under Your listings.' : 'Try another word, or take off a filter.'),
@@ -541,7 +535,7 @@ class _MarketTabState extends State<MarketTab> {
                 setState(f.clear);
                 _search();
               },
-              child: const Text('CLEAR THE FILTERS'),
+              child: const Text('Clear the filters'),
             ),
         ])
       else
@@ -549,7 +543,7 @@ class _MarketTabState extends State<MarketTab> {
       if (l.isNotEmpty && more)
         Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: Center(child: loading ? const CircularProgressIndicator() : OutlinedButton.icon(onPressed: () => _search(next: true), icon: const Icon(Icons.expand_more), label: const Text('SHOW MORE'))),
+          child: Center(child: loading ? const CircularProgressIndicator() : OutlinedButton.icon(onPressed: () => _search(next: true), icon: const Icon(Icons.expand_more), label: const Text('Show more'))),
         ),
     ];
   }
@@ -589,7 +583,7 @@ class _MarketTabState extends State<MarketTab> {
             _sizeMenu(),
           ])),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('SELL CARDS'), onPressed: () => openMultiSell(context, _changed)),
+        FilledButton.icon(icon: const Icon(Icons.sell_outlined, size: 18), label: const Text('Sell cards'), onPressed: () => openMultiSell(context, _changed)),
       ]),
       const SizedBox(height: 14),
       if (mine == null)
@@ -601,7 +595,7 @@ class _MarketTabState extends State<MarketTab> {
         if (l.length > _mineShown)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _mineShown += 60), icon: const Icon(Icons.expand_more), label: Text('SHOW MORE (${fmt(l.length - _mineShown)} LEFT)'))),
+            child: Center(child: OutlinedButton.icon(onPressed: () => setState(() => _mineShown += 60), icon: const Icon(Icons.expand_more), label: Text('Show more (${fmt(l.length - _mineShown)} left)'))),
           ),
       ],
     ];
@@ -621,7 +615,7 @@ class _MarketTabState extends State<MarketTab> {
               if (widget.search == null)
                 PremiumHero(
                   icon: Icons.storefront,
-                  title: 'PLAYER MARKET',
+                  title: 'Player market',
                   subtitle: 'Players sell any card at their own price. When yours sells, the WishCoins come to you.',
                   color: kMarketBlue,
                   stats: [
@@ -635,7 +629,7 @@ class _MarketTabState extends State<MarketTab> {
               else ...[
                 // 18.0.1: Market (other players), Your listings and Trades.
                 CutTabs(
-                  tabs: [('discover', 'DISCOVER'), ('market', 'BROWSE'), ('live', 'LIVE SALES'), ('top', 'TOP TRADERS'), ('economy', 'ECONOMY'), ('mine', 'YOUR LISTINGS${mine == null ? '' : ' (${mine!.length})'}'), ('history', 'HISTORY'), ('trades', 'TRADES')],
+                  tabs: [('discover', 'DISCOVER'), ('market', 'BROWSE'), ('live', 'LIVE SALES'), ('top', 'TOP TRADERS'), ('economy', 'ECONOMY'), ('mine', 'Your listings${mine == null ? '' : ' (${mine!.length})'}'), ('history', 'HISTORY'), ('trades', 'TRADES')],
                   icons: const {'discover': Icons.explore_outlined, 'market': Icons.storefront, 'live': Icons.sensors, 'top': Icons.emoji_events_outlined, 'economy': Icons.query_stats, 'mine': Icons.sell_outlined, 'history': Icons.receipt_long_outlined, 'trades': Icons.swap_horiz},
                   value: view,
                   onChanged: (v) {

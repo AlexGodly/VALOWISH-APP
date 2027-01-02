@@ -11,11 +11,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback, KeyDownEvent, LogicalKeyboardKey;
 
 import '../data/card_book.dart';
+import '../data/card_rules.dart';
 import '../data/catalog.dart' show Item;
 import '../data/monthly_packs.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
-import 'card_shop.dart' show CoinAmount, coins, pagePad, gridCols, DrawnCard;
+import 'card_deck.dart' show deckKindName;
+import 'card_shop.dart' show CoinAmount, coins, cropped, pagePad, gridCols, DrawnCard;
 import 'net_image.dart';
 import 'pack_sfx.dart';
 import 'reveal_card.dart' show RevealSfx;
@@ -80,7 +82,7 @@ PackLook _lookOf(AppScope s, MonthlyPack p) {
     palette: p.palette,
     name: p.name,
     kind: p.spin ? 'SPIN' : p.single ? 'SINGLES' : 'PACKS',
-    line: p.spin ? 'Spin collection' : p.game.isEmpty ? 'VALORANT collection' : p.game == 'all' ? 'VALORANT and card games' : p.game == 'games' ? 'Card games only' : tcgGame(p.game)?.name ?? '',
+    line: p.spin ? 'Spin collection' : p.game.isEmpty ? 'VALORANT collection' : p.game == 'all' ? 'Every card game' : tcgGame(p.game)?.name ?? '',
     count: p.spin ? 50 : p.single ? 1 : 10,
     art: _faceArt(best),
     tall: _tallArt(best),
@@ -200,7 +202,7 @@ class _PackWrapperState extends State<PackWrapper> with SingleTickerProviderStat
               decoration: BoxDecoration(color: VColors.black.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(w * 0.02)),
               child: Column(children: [
                 Text('${p.count}', style: VText.d(w * 0.09, color: VColors.white, weight: FontWeight.w900, height: 1)),
-                Text(p.count == 1 ? 'CARD' : 'CARDS', style: VText.d(w * 0.045, color: VColors.white, weight: FontWeight.w800)),
+                Text(p.count == 1 ? 'Card' : 'Cards', style: VText.d(w * 0.045, color: VColors.white, weight: FontWeight.w800)),
               ]),
             ),
           ),
@@ -326,12 +328,33 @@ class PackCardBack extends StatelessWidget {
 
 /// A pulled card's face, framed in its rarity colour.
 class PackCardFace extends StatelessWidget {
-  const PackCardFace({super.key, required this.item, required this.rarity, required this.width});
+  const PackCardFace({super.key, required this.item, required this.rarity, required this.width, this.fresh = false, this.crop});
+
+  /// Shown instead of the saved one while an admin picks it.
+  final CardCrop? crop;
+
+  /// Marked NEW: it wasn't in the collection before.
+  final bool fresh;
   final Item item;
   final PackRarity rarity;
   final double width;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => fresh
+      ? Stack(children: [
+          _face(context),
+          Positioned(
+            left: width * 0.05,
+            top: width * 0.05,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: width * 0.05, vertical: width * 0.02),
+              decoration: BoxDecoration(color: VColors.green, borderRadius: BorderRadius.circular(width * 0.03), boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 6)]),
+              child: Text('New', style: VText.d(math.max(10, width * 0.085), weight: FontWeight.w900, color: VColors.black, height: 1)),
+            ),
+          ),
+        ])
+      : _face(context);
+
+  Widget _face(BuildContext context) {
     final h = width * 1.4;
     final col = _c(rarity.color);
     final art = _faceArt(item);
@@ -348,7 +371,7 @@ class PackCardFace extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: tall && art.isNotEmpty
           ? Stack(fit: StackFit.expand, children: [
-              webImage(art, fit: BoxFit.cover, errorBuilder: (_, __, ___) => item.kind.startsWith('tcg:') ? DrawnCard(item) : const SizedBox.shrink()),
+              cropped(item.id, crop: crop, webImage(art, fit: BoxFit.cover, errorBuilder: (_, __, ___) => item.kind.startsWith('tcg:') ? DrawnCard(item) : const SizedBox.shrink())),
               if (item.kind == 'playercards') Positioned(left: 0, right: 0, bottom: 0, child: _nameBar(col)),
             ])
           : Column(children: [
@@ -364,7 +387,7 @@ class PackCardFace extends StatelessWidget {
                   padding: EdgeInsets.all(width * 0.07),
                   child: item.kind == 'playertitles' || art.isEmpty
                       ? Center(child: Text('"${item.name}"', textAlign: TextAlign.center, style: VText.d(width * 0.11, weight: FontWeight.w900)))
-                      : Center(child: webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                      : cropped(item.id, crop: crop, Center(child: webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
                 ),
               ),
               _nameBar(col),
@@ -500,6 +523,17 @@ class _RarityChip extends StatelessWidget {
       );
 }
 
+/// "New card": it wasn't in your collection before this opening.
+class _NewChip extends StatelessWidget {
+  const _NewChip();
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(color: VColors.green, borderRadius: BorderRadius.circular(20)),
+        child: Text('New card', style: VText.b(12, color: VColors.black, weight: FontWeight.w900)),
+      );
+}
+
 class _Pill extends StatelessWidget {
   const _Pill({required this.child});
   final Widget child;
@@ -605,17 +639,17 @@ class MonthlyPacksTab extends StatelessWidget {
                 Icon(singles ? Icons.style : Icons.inventory_2, size: 34, color: singles ? VColors.gold : VColors.red),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${singles ? 'SINGLES' : 'PACKS'} · ${months[now.month - 1].toUpperCase()} ${now.year}', style: VText.d(w < 500 ? 20 : 26, weight: FontWeight.w900)),
+                  Text('${singles ? 'Singles' : 'Packs'} · ${months[now.month - 1].toUpperCase()} ${now.year}', style: VText.d(w < 500 ? 20 : 26, weight: FontWeight.w900)),
                   Text(
                     singles
-                        ? '18 singles this month, dealt only to you: 10 regular, 4 All cards and 4 Card games. Each pull lands 1 card from its 40, and the top cards are very rare.'
-                        : '18 packs this month, dealt only to you: 10 regular, 4 All cards and 4 Card games, 100 cards in each. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
+                        ? '18 singles this month, dealt only to you, from every card game in the app. 3 of them hold a single game. Each pull lands 1 card of its 40, and the top cards are very rare.'
+                        : '18 packs this month, dealt only to you, 100 cards in each from every card game in the app. 3 of them hold a single game. Every pack gives 10 cards: tear it open and flip them one by one. The top cards are extremely rare.',
                     style: VText.b(12, color: VColors.muted),
                   ),
                 ])),
                 const SizedBox(width: 8),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('NEW ${singles ? 'SINGLES' : 'PACKS'} IN', style: VText.m(8)),
+                  Text('New ${singles ? 'singles' : 'packs'} in', style: VText.m(8)),
                   Text('${left.inDays}D ${left.inHours % 24}H', style: VText.d(20, weight: FontWeight.w900, color: singles ? VColors.gold : VColors.red)),
                 ]),
               ]),
@@ -630,10 +664,10 @@ class MonthlyPacksTab extends StatelessWidget {
                 Row(children: [
                   const Icon(Icons.person, size: 18, color: VColors.gold),
                   const SizedBox(width: 6),
-                  Expanded(child: Text('YOUR ${singles ? 'SINGLES' : 'PACKS'} THIS WEEK', style: VText.d(18, weight: FontWeight.w900))),
-                  Text('NEW IN ${wk.inDays}D ${wk.inHours % 24}H', style: VText.m(9, color: VColors.gold)),
+                  Expanded(child: Text('Your ${singles ? 'singles' : 'packs'} this week', style: VText.d(18, weight: FontWeight.w900))),
+                  Text('New in ${wk.inDays}d ${wk.inHours % 24}h', style: VText.m(9, color: VColors.gold)),
                 ]),
-                const Muted('Two VALORANT, two mixed with card games. New every Monday.', size: 11),
+                const Muted('Mixed from every card game. New every Monday.', size: 12),
                 const SizedBox(height: 8),
                 GridView.count(
                   crossAxisCount: cols,
@@ -642,10 +676,10 @@ class MonthlyPacksTab extends StatelessWidget {
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
                   childAspectRatio: singles ? 0.6 : 0.56,
-                  children: [for (final p in mine) RepaintBoundary(child: _PackTile(pack: p, affordable: book.coins >= p.price))],
+                  children: [for (final p in mine) RepaintBoundary(child: _PackTile(pack: p, all: mine, affordable: book.coins >= p.price))],
                 ),
                 const SizedBox(height: 18),
-                Text('YOUR ${singles ? 'SINGLES' : 'PACKS'} THIS MONTH', style: VText.d(18, weight: FontWeight.w900)),
+                Text('Your ${singles ? 'singles' : 'packs'} this month', style: VText.d(18, weight: FontWeight.w900)),
                 const SizedBox(height: 8),
               ]);
             }),
@@ -659,18 +693,17 @@ class MonthlyPacksTab extends StatelessWidget {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 childAspectRatio: singles ? 0.6 : 0.56,
-                children: [for (final p in packs) RepaintBoundary(child: _PackTile(pack: p, affordable: book.coins >= p.price))],
+                children: [for (final p in packs) RepaintBoundary(child: _PackTile(pack: p, all: packs, affordable: book.coins >= p.price))],
               ),
-            if (packs.isNotEmpty && packs.length < 18)
-              Padding(padding: const EdgeInsets.only(top: 10), child: Muted('${18 - packs.length} ${singles ? 'singles' : 'packs'} with card-game cards are still downloading them.', size: 11)),
           ]);
         }),
       );
 }
 
 class _PackTile extends StatelessWidget {
-  const _PackTile({required this.pack, required this.affordable});
+  const _PackTile({required this.pack, required this.affordable, this.all = const []});
   final MonthlyPack pack;
+  final List<MonthlyPack> all;
   final bool affordable;
   @override
   Widget build(BuildContext context) => Material(
@@ -678,11 +711,11 @@ class _PackTile extends StatelessWidget {
         shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: pack))),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: pack, all: all))),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Column(children: [
-              Text(pack.index >= 100 ? 'THIS WEEK' : pack.game == 'all' ? 'ALL CARDS' : pack.game == 'games' ? 'CARD GAMES' : pack.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(8, color: pack.game == 'all' ? VColors.gold : pack.game == 'games' ? const VColor(0xFF4FB8E8) : VColors.muted)),
+              Text(pack.index >= 100 ? 'This week' : pack.game == 'all' ? 'Every card game' : pack.game.isEmpty ? 'Only VALORANT' : 'Only ${(tcgGame(pack.game)?.name ?? 'One game').toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: pack.game == 'all' ? VColors.gold : VColors.muted)),
               Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
               const SizedBox(height: 6),
               Expanded(
@@ -703,7 +736,7 @@ class _PackTile extends StatelessWidget {
               Row(children: [
                 CoinAmount(pack.price, size: 15, color: affordable ? VColors.gold : VColors.muted),
                 const Spacer(),
-                Text('View', style: VText.b(12, color: VColors.muted)),
+                PackCount(pack),
                 const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
               ]),
             ]),
@@ -714,14 +747,76 @@ class _PackTile extends StatelessWidget {
 
 // ---------------------------------------------------------------- detail
 
-class PackDetailScreen extends StatefulWidget {
-  const PackDetailScreen({super.key, required this.pack});
+/// How much of a pack you have: 12/100, with a mark once you have it all.
+class PackCount extends StatelessWidget {
+  const PackCount(this.pack, {super.key});
   final MonthlyPack pack;
+  @override
+  Widget build(BuildContext context) {
+    final book = CardBook(AppScope.of(context).data), have = pack.cards.where(book.has).length, all = have == pack.cards.length;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (all) const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.check_circle, size: 15, color: VColors.green)),
+      Text('$have/${pack.cards.length}', style: VText.b(12, weight: FontWeight.w800, color: all ? VColors.green : have > 0 ? VColors.text : VColors.muted)),
+    ]);
+  }
+}
+
+/// A pack, single, case, crate, Spin or Jackpot. 43.0: swipe (or use the
+/// arrows) for the next one of the same shelf ([all]).
+class PackDetailScreen extends StatefulWidget {
+  const PackDetailScreen({super.key, required this.pack, this.all = const []});
+  final MonthlyPack pack;
+  final List<MonthlyPack> all;
   @override
   State<PackDetailScreen> createState() => _PackDetailScreenState();
 }
 
-class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerProviderStateMixin {
+class _PackDetailScreenState extends State<PackDetailScreen> {
+  late final List<MonthlyPack> all = widget.all.any((p) => p.id == widget.pack.id) ? widget.all : [widget.pack];
+  late int at = all.indexWhere((p) => p.id == widget.pack.id);
+  late final PageController pages = PageController(initialPage: at);
+
+  @override
+  void dispose() {
+    pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int by) {
+    final to = at + by;
+    if (to < 0 || to >= all.length) return;
+    pages.animateToPage(to, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: VColors.bg,
+        body: CallbackShortcuts(
+          bindings: {const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(-1), const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(1)},
+          child: Focus(
+            autofocus: true,
+            child: PageView.builder(
+              controller: pages,
+              itemCount: all.length,
+              onPageChanged: (i) => setState(() => at = i),
+              itemBuilder: (context, i) => _PackPage(key: ValueKey(all[i].id), pack: all[i], at: i, of: all.length, go: _go),
+            ),
+          ),
+        ),
+      );
+}
+
+class _PackPage extends StatefulWidget {
+  const _PackPage({super.key, required this.pack, required this.at, required this.of, required this.go});
+  final MonthlyPack pack;
+  final int at, of;
+  final void Function(int by) go;
+  @override
+  State<_PackPage> createState() => _PackPageState();
+}
+
+class _PackPageState extends State<_PackPage> with SingleTickerProviderStateMixin {
+  String show = 'all';
   int qty = 1;
   String q = '', sort = 'rarity';
   Set<int> levels = {};
@@ -739,17 +834,14 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
     final book = CardBook(s.data);
     List<List<String>>? pulls;
     if (demo) {
-      final r = math.Random();
-      pulls = [for (var k = 0; k < qty; k++) p.roll(r)];
+      pulls = book.demoOf(p, qty);
     } else {
+      final no = p.drop == null ? '' : book.dropBlock(p, qty);
+      if (no.isNotEmpty) return toast(context, no);
       // 27.4: keys, tickets and Free Tokens pay for openings first.
-      final cat = CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind);
-      final cost = book.openingCost(cat, p.price, qty, deal: (p.spin || p.kind == 'jackpot') && qty == 5 ? p.price * 3 : null);
-      if (book.coins < cost) {
-        toast(context, 'You need ${coins(cost - book.coins)} more. Play minigames or check Earn WishCoins.');
-        return;
-      }
-      pulls = p.spin || p.kind == 'jackpot' ? book.openSpin(p, qty) : book.openMonthly(p, qty);
+      final cost = book.costOf(p, qty);
+      if (book.coins < cost) return toast(context, 'You need ${coins(cost - book.coins)} more. Play minigames or check Earn WishCoins.');
+      pulls = book.openAny(p, qty);
       if (pulls == null) return;
     }
     if (!mounted) return;
@@ -781,16 +873,25 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
         final words = q.toLowerCase().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
         for (var i = 0; i < p.cards.length; i++) {
           final it = cardItem(s.catalog, p.cards[i]);
-          if (!words.every('${it.name} ${it.weapon}'.toLowerCase().contains)) continue;
+          if (!words.every('${it.name} ${it.weapon} ${it.theme} ${deckKindName(it.kind)}'.toLowerCase().contains)) continue;
+          if (show == 'have' && !book.has(it.id) || show == 'missing' && book.has(it.id)) continue;
           if (levels.isNotEmpty && !levels.contains(rarityForTier(p.tiers[i]).level)) continue;
           idx.add(i);
         }
         if (sort == 'name') idx.sort((a, b) => cardItem(s.catalog, p.cards[a]).name.compareTo(cardItem(s.catalog, p.cards[b]).name));
         if (sort == 'common') idx.sort((a, b) => b.compareTo(a));
+        if (sort == 'value') {
+          final v = {for (final i in idx) i: cardPrice(s.data, cardItem(s.catalog, p.cards[i]))};
+          idx.sort((a, b) => v[b]!.compareTo(v[a]!));
+        }
+        if (sort == 'missing') {
+          final h = {for (final i in idx) i: book.has(p.cards[i]) ? 1 : 0};
+          idx.sort((a, b) => h[a] != h[b] ? h[a]!.compareTo(h[b]!) : a.compareTo(b));
+        }
+        final have = p.cards.where(book.has).length, x = p.drop;
+        final most = x == null ? 99 : math.max(1, math.min(book.dropLeft(x) ?? 99, x.duplicates ? 99 : book.dropPool(p).length ~/ x.per));
         final cols = gridCols(context, 150, min: 3);
-        return Scaffold(
-          backgroundColor: VColors.bg,
-          body: CustomScrollView(slivers: [
+        return CustomScrollView(slivers: [
             SliverToBoxAdapter(
               child: Container(
                 decoration: _stageDeco(p),
@@ -804,23 +905,35 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                         Row(children: [
                           IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back)),
                           const Spacer(),
+                          if (widget.of > 1) ...[
+                            IconButton(tooltip: 'Previous', onPressed: widget.at > 0 ? () => widget.go(-1) : null, icon: const Icon(Icons.chevron_left), color: VColors.white, disabledColor: VColors.white24),
+                            Text('${widget.at + 1} of ${widget.of}', style: VText.b(13, weight: FontWeight.w800, color: VColors.white)),
+                            IconButton(tooltip: 'Next', onPressed: widget.at < widget.of - 1 ? () => widget.go(1) : null, icon: const Icon(Icons.chevron_right), color: VColors.white, disabledColor: VColors.white24),
+                            const Spacer(),
+                          ],
                           CoinAmount(book.coins, size: 16),
                         ]),
-                        Text(p.kind == 'jackpot' ? 'JACKPOT' : p.kind == 'case' ? 'WEAPON CASE' : p.kind == 'crate' ? 'SUPPLY CRATE' : p.spin ? 'SPIN COLLECTION' : p.single ? 'SINGLE PULL' : 'CARDS FROM', style: VText.m(10, color: VColors.white70)),
+                        Text(x != null ? 'Special drop' : p.kind == 'jackpot' ? 'Jackpot' : p.kind == 'case' ? 'Weapon case' : p.kind == 'crate' ? 'Supply crate' : p.spin ? 'Spin collection' : p.single ? 'Single pull' : 'Cards from', style: VText.m(10, color: VColors.white70)),
                         Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(w < 500 ? 26 : 34, color: VColors.white, weight: FontWeight.w900)),
                         const SizedBox(height: 8),
                         Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
                           _Pill(child: CoinAmount(p.price, size: 12, color: VColors.white)),
-                          _Pill(child: Text(p.kind == 'jackpot' ? '1 item per spin' : p.kind == 'case' ? '1 skin per case' : p.kind == 'crate' ? '1 item per crate' : p.single ? '1 card per pull' : '10 cards')),
-                          _Pill(child: Text('${p.cards.length} card set')),
-                          _Pill(child: Text('Top card ${(topChance * 100).toStringAsFixed(topChance < 0.0001 ? 4 : 3)}%')),
+                          _Pill(child: Text(p.kind == 'jackpot' ? '1 item per spin' : p.kind == 'case' ? '1 skin per case' : p.kind == 'crate' ? '1 item per crate' : p.single ? '1 card per pull' : '${p.cardsPerOpen} card${p.cardsPerOpen == 1 ? '' : 's'}')),
+                          _Pill(child: Text('$have of ${p.cards.length} collected')),
+                          _Pill(child: Text('Top card ${(topChance * 100).toStringAsFixed(topChance < 0.0001 ? 4 : topChance >= 0.01 ? 1 : 3)}%')),
+                          if (x != null && !x.duplicates) const _Pill(child: Text('No duplicates')),
+                          if (x != null && !x.tokens) const _Pill(child: Text('Tokens don\'t work here')),
+                          if (x != null && x.limit > 0) _Pill(child: Text('${book.dropLeft(x)} of ${x.limit} openings left')),
+                          if (x?.end != null) _Pill(child: Text('Until ${_when(x!.end!)}')),
                         ]),
+                        if (x != null && x.about.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(x.about, textAlign: TextAlign.center, style: VText.b(13.5, color: VColors.white70))),
+                        if (x != null && !x.duplicates) Padding(padding: const EdgeInsets.only(top: 6), child: Text('You only get cards you don\'t have yet.', textAlign: TextAlign.center, style: VText.b(13, weight: FontWeight.w800, color: VColors.green))),
                         const SizedBox(height: 16),
                         AnimatedBuilder(
                           animation: bob,
                           builder: (context, child) => Transform.translate(offset: Offset(0, -6 + 12 * Curves.easeInOut.transform(bob.value)), child: child),
                           // Several packs: they stack up behind.
-                          child: p.kind.isNotEmpty ? boxArt(p, math.min(340.0, w * 0.6)) : SizedBox(
+                          child: x != null && x.picture.isNotEmpty ? ClipPath(clipper: const ShapeBorderClipper(shape: BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14)))), child: SizedBox(height: 260, child: webImage(x.picture, fit: BoxFit.contain, errorBuilder: (_, __, ___) => PackWrapper(pack: p, width: pw)))) : p.kind.isNotEmpty ? boxArt(p, math.min(340.0, w * 0.6)) : SizedBox(
                             width: pw + (qty - 1) * 14,
                             height: pw * (p.single ? 1.5 : 1.62) + (qty - 1) * 6,
                             child: Stack(children: [
@@ -843,7 +956,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                                   _open();
                                 },
                                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  Text('OPEN ×$n  ', style: VText.d(16, color: VColors.white, weight: FontWeight.w900)),
+                                  Text('Open ×$n  ', style: VText.d(16, color: VColors.white, weight: FontWeight.w900)),
                                   _CostLabel(book: book, p: p, n: n),
                                 ]),
                               ),
@@ -853,7 +966,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               IconButton(onPressed: qty > 1 ? () => setState(() => qty = p.kind == 'crate' ? 1 : qty - 1) : null, icon: const Icon(Icons.remove, color: VColors.white)),
                               Text('$qty', style: VText.d(18, color: VColors.white, weight: FontWeight.w900)),
-                              IconButton(onPressed: qty < (p.kind == 'crate' ? 10 : p.kind == 'case' || p.kind == 'jackpot' ? 5 : p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty = p.kind == 'crate' ? 10 : qty + 1) : null, icon: const Icon(Icons.add, color: VColors.white)),
+                              IconButton(onPressed: qty < math.min(most, p.kind == 'crate' ? 10 : p.kind == 'case' || p.kind == 'jackpot' ? 5 : p.spin ? 5 : p.single ? 7 : 4) ? () => setState(() => qty = p.kind == 'crate' ? 10 : qty + 1) : null, icon: const Icon(Icons.add, color: VColors.white)),
                             ]),
                           ),
                           if (p.kind != 'crate')
@@ -861,16 +974,16 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                             style: FilledButton.styleFrom(backgroundColor: VColors.red, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16)),
                             onPressed: () => _open(),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              Text(p.kind == 'jackpot' ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.kind == 'case' ? 'OPEN $qty CASE${qty == 1 ? '' : 'S'}  ' : p.kind == 'crate' ? 'OPEN $qty CRATE${qty == 1 ? '' : 'S'}  ' : p.spin ? (qty == 5 ? 'SPIN 5 · PAY FOR 3  ' : 'SPIN $qty  ') : p.single ? 'OPEN $qty SINGLE${qty == 1 ? '' : 'S'}  ' : 'RIP $qty PACK${qty == 1 ? '' : 'S'}  ', style: VText.d(16, color: VColors.white, weight: FontWeight.w900)),
+                              Text(p.kind == 'jackpot' ? (qty == 5 && x == null ? 'Spin 5, pay for 3  ' : 'Spin $qty  ') : p.kind == 'case' ? 'Open $qty case${qty == 1 ? '' : 's'}  ' : p.kind == 'crate' ? 'Open $qty crate${qty == 1 ? '' : 's'}  ' : p.spin ? (qty == 5 && x == null ? 'Spin 5, pay for 3  ' : 'Spin $qty  ') : p.single ? 'Open $qty single${qty == 1 ? '' : 's'}  ' : 'Rip $qty pack${qty == 1 ? '' : 's'}  ', style: VText.d(16, color: VColors.white, weight: FontWeight.w900)),
                               _CostLabel(book: book, p: p, n: qty),
                             ]),
                           ),
-                          LuckToggle(cat: CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind)),
+                          if (x == null || x.tokens) LuckToggle(cat: CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind)),
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white38), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16)),
                             onPressed: () => _open(demo: true),
                             icon: const Icon(Icons.replay, size: 18),
-                            label: Text(p.single && p.kind.isEmpty ? 'DEMO SPIN' : 'DEMO OPEN'),
+                            label: Text(p.single && p.kind.isEmpty ? 'Demo spin' : 'Demo open'),
                           ),
                         ]),
                       ]),
@@ -883,11 +996,14 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
               padding: pagePad(context, top: 16, bottom: 10),
               sliver: SliverList.list(children: [
                 Row(children: [
-                  Expanded(child: Text(p.kind == 'jackpot' ? 'JACKPOT CONTENTS' : p.kind == 'case' ? 'CASE CONTENTS' : p.kind == 'crate' ? 'CRATE CONTENTS' : p.spin ? 'SPIN CONTENTS' : p.single ? 'SINGLE PULL CONTENTS' : 'PACK CONTENTS', style: VText.d(20, weight: FontWeight.w900))),
-                  Text('${p.cards.length} cards${p.single ? '' : ' · 10 per pack'}', style: VText.m(10)),
+                  Expanded(child: Text(p.kind == 'jackpot' ? 'Jackpot contents' : p.kind == 'case' ? 'Case contents' : p.kind == 'crate' ? 'Crate contents' : p.spin ? 'Spin contents' : p.single ? 'Single pull contents' : 'Pack contents', style: VText.d(20, weight: FontWeight.w900))),
+                  if (have == p.cards.length) const Padding(padding: EdgeInsets.only(right: 5), child: Icon(Icons.check_circle, size: 18, color: VColors.green)),
+                  Text('$have of ${p.cards.length} collected', style: VText.b(14, weight: FontWeight.w900, color: have == p.cards.length ? VColors.green : VColors.text)),
                 ]),
-                const SizedBox(height: 4),
-                Muted(p.single ? 'The chance shown is for each pull.' : 'Slots 1 to 6 are common cards, 7 to 9 come from the lower half, and slot 10 can be anything: its chance is shown on each card.', size: 11),
+                const SizedBox(height: 7),
+                ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: have / p.cards.length, minHeight: 6, backgroundColor: VColors.line, color: VColors.green)),
+                const SizedBox(height: 7),
+                Muted(x != null || p.single ? 'The chance shown is for each ${p.single ? 'pull' : 'card'}.' : 'Slots 1 to 6 are common cards, 7 to 9 come from the lower half, and slot 10 can be anything: its chance is shown on each card.', size: 12),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search cards', isDense: true), onChanged: (v) => setState(() => q = v))),
@@ -899,9 +1015,16 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'rarity', child: Text('Rarest first')),
                       PopupMenuItem(value: 'common', child: Text('Most common first')),
+                      PopupMenuItem(value: 'missing', child: Text('Cards I don\'t have first')),
+                      PopupMenuItem(value: 'value', child: Text('Most valuable first')),
                       PopupMenuItem(value: 'name', child: Text('A to Z')),
                     ],
                   ),
+                ]),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final (k, t, n) in [('all', 'All', p.cards.length), ('have', 'Collected', have), ('missing', 'Missing', p.cards.length - have)])
+                    PremiumChip(visualDensity: VisualDensity.compact, showCheckmark: false, label: Text('$t $n'), selected: show == k, onSelected: (_) => setState(() => show = k)),
                 ]),
                 const SizedBox(height: 6),
                 SingleChildScrollView(
@@ -939,10 +1062,10 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                       Row(children: [
                         Text(ch >= 1 ? '${ch.toStringAsFixed(1)}%' : ch >= 0.01 ? '${ch.toStringAsFixed(2)}%' : '${ch.toStringAsFixed(4)}%', style: VText.b(11, weight: FontWeight.w800, color: _c(r.color))),
                         const Spacer(),
-                        if (book.has(it.id)) const Icon(Icons.check_circle, size: 14, color: VColors.green),
+                        if (book.count(it.id) > 1) Text('×${book.count(it.id)}', style: VText.b(12, weight: FontWeight.w900, color: VColors.green)),
                       ]),
                       const SizedBox(height: 3),
-                      Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: PackCardFace(item: it, rarity: r, width: math.min(b.maxWidth, b.maxHeight / 1.4))))),
+                      Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: _Owned(on: book.has(it.id), child: PackCardFace(item: it, rarity: r, width: math.min(b.maxWidth, b.maxHeight / 1.4)))))),
                       const SizedBox(height: 3),
                       Text(r.name.toUpperCase(), style: VText.m(8, color: _c(r.color))),
                     ]),
@@ -950,12 +1073,39 @@ class _PackDetailScreenState extends State<PackDetailScreen> with SingleTickerPr
                 },
               ),
             ),
-          ]),
-        );
+          ]);
       });
 }
 
 // ---------------------------------------------------------------- rip a pack
+
+String _when(DateTime t) {
+  final l = t.toLocal();
+  return '${l.day}/${l.month} ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+}
+
+/// A card you have, with a check mark nobody can miss.
+class _Owned extends StatelessWidget {
+  const _Owned({required this.on, required this.child});
+  final bool on;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => !on
+      ? child
+      : Stack(clipBehavior: Clip.none, children: [
+          child,
+          Positioned(
+            right: -5,
+            top: -5,
+            child: Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(color: VColors.green, shape: BoxShape.circle, border: Border.all(color: VColors.bg, width: 2.5)),
+              child: const Icon(Icons.check, size: 17, color: VColors.black),
+            ),
+          ),
+        ]);
+}
 
 class PackRipScreen extends StatefulWidget {
   const PackRipScreen({super.key, required this.pack, required this.pulls, this.demo = false});
@@ -1284,11 +1434,12 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                         duration: const Duration(milliseconds: 250),
                         child: Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
                           _RarityChip(r),
+                          if (FreshPull.has(it.id)) const _NewChip(),
                           _Pill(child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Worth '), CoinAmount(cardPrice(s.data, it), size: 11, color: VColors.white)])),
                         ]),
                       ),
                     ] else ...[
-                      Text('CARDS FROM', style: VText.m(9, color: VColors.white70)),
+                      Text('Cards from', style: VText.m(9, color: VColors.white70)),
                       Text(p.name.toUpperCase(), textAlign: TextAlign.center, style: VText.d(22, color: VColors.white, weight: FontWeight.w900)),
                       if (stage == _Stage.peel)
                         Padding(
@@ -1353,7 +1504,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                   child: Row(children: [
                     Text('Revealed ${revealed.length}/${cards.length}', style: VText.b(12, color: VColors.muted, weight: FontWeight.w700)),
                     const Spacer(),
-                    if (widget.demo) const Badge2('DEMO', VColors.amber, small: true),
+                    if (widget.demo) const Badge2('Demo', VColors.amber, small: true),
                     const SizedBox(width: 8),
                     Text('Total pulled ', style: VText.b(12, color: VColors.muted)),
                     CoinAmount(_value(s, revIdx), size: 13),
@@ -1370,7 +1521,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
                           final itx = cardItem(s.catalog, cards[i]);
                           return GestureDetector(
                             onTap: shown ? () => showTiltCard(context, itx, p.rarityOf(cards[i])) : null,
-                            child: shown ? PackCardFace(item: itx, rarity: p.rarityOf(cards[i]), width: ww) : Opacity(opacity: 0.35, child: PackCardBack(width: ww)),
+                            child: shown ? PackCardFace(item: itx, rarity: p.rarityOf(cards[i]), width: ww, fresh: FreshPull.has(cards[i])) : Opacity(opacity: 0.35, child: PackCardBack(width: ww)),
                           );
                         }),
                       ),
@@ -1392,18 +1543,18 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
       case _Stage.ripping:
         return const SizedBox(height: 48);
       case _Stage.peel:
-        return FilledButton.icon(style: st(VColors.red), onPressed: _doRip, icon: const Icon(Icons.content_cut, size: 18), label: const Text('TEAR IT OPEN'));
+        return FilledButton.icon(style: st(VColors.red), onPressed: _doRip, icon: const Icon(Icons.content_cut, size: 18), label: const Text('Tear it open'));
       case _Stage.cards:
-        if (_isLast) return FilledButton.icon(style: st(VColors.red), onPressed: _flip, icon: const Icon(Icons.flip, size: 18), label: const Text('FLIP IT!'));
-        return FilledButton(style: st(VColors.green), onPressed: flipped ? _next : null, child: const Text('VIEW NEXT CARD'));
+        if (_isLast) return FilledButton.icon(style: st(VColors.red), onPressed: _flip, icon: const Icon(Icons.flip, size: 18), label: const Text('Flip it!'));
+        return FilledButton(style: st(VColors.green), onPressed: flipped ? _next : null, child: const Text('View next card'));
       case _Stage.done:
         if (packIndex < widget.pulls.length - 1) {
           return FilledButton(style: st(VColors.red), onPressed: () => setState(() {
                 packIndex++;
                 _startPack();
-              }), child: Text('OPEN NEXT PACK (${packIndex + 2}/${widget.pulls.length})'));
+              }), child: Text('Open next pack (${packIndex + 2}/${widget.pulls.length})'));
         }
-        return FilledButton(style: st(VColors.green), onPressed: () => Navigator.pop(context), child: Text(widget.demo ? 'DEMO DONE · GO BACK' : 'FINISHED · GO BACK'));
+        return FilledButton(style: st(VColors.green), onPressed: () => Navigator.pop(context), child: Text(widget.demo ? 'Demo done · go back' : 'Finished · go back'));
     }
   }
 
@@ -1499,7 +1650,7 @@ class _PackRipScreenState extends State<PackRipScreen> with TickerProviderStateM
         final showFront = flip.value >= 0.5 || flipped;
         final sv = Curves.easeInCubic.transform(slide.value);
         final glow = flipped && r.level >= 2 ? _c(r.color) : null;
-        Widget top = showFront ? PackCardFace(item: it, rarity: r, width: cw) : PackCardBack(width: cw);
+        Widget top = showFront ? PackCardFace(item: it, rarity: r, width: cw, fresh: FreshPull.has(it.id)) : PackCardBack(width: cw);
         if (flipped && _isLast) top = TiltCard(glow: glow, child: top);
         // 27.3: the charge is drawn on the card, so it moves, tilts and flips with it.
         // 28.3: no charge or storm effects (they slowed phones down); the sounds stay.
@@ -1825,6 +1976,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                     duration: const Duration(milliseconds: 300),
                     child: Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
                       _RarityChip(wr),
+                      if (FreshPull.has(win.id)) const _NewChip(),
                       _Pill(child: Row(mainAxisSize: MainAxisSize.min, children: [const Text('Worth '), CoinAmount(cardPrice(s.data, win), size: 11, color: VColors.white)])),
                     ]),
                   ),
@@ -1854,7 +2006,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                           final scale = (p.spin ? 1 - math.min(ad, 3) * 0.04 : 1 - math.min(ad, 3) * 0.13) * (isWin ? 1 + 0.16 * Curves.easeOutBack.transform(pop.value) : 1);
                           final it = cardItem(s.catalog, reel[k]);
                           final r = p.rarityOf(reel[k]);
-                          Widget face = PackCardFace(item: it, rarity: r, width: cw);
+                          Widget face = PackCardFace(item: it, rarity: r, width: cw, fresh: isWin && FreshPull.has(it.id));
                           if (isWin) face = TiltCard(glow: wr.level >= 1 ? _c(wr.color) : null, child: face);
                           return Positioned(
                             left: center + d * cw * (p.spin ? 1.06 : 0.82) - cw / 2,
@@ -1899,7 +2051,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: VColors.green, padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
                             onPressed: () => Navigator.pop(context),
-                            child: Text(widget.demo ? 'DEMO DONE · GO BACK' : 'DONE'),
+                            child: Text(widget.demo ? 'Demo done · go back' : 'Done'),
                           ),
                         ])
                       : const SizedBox(height: 48),
@@ -1930,7 +2082,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                       angle: (k.isEven ? -1 : 1) * (0.12 + (k ~/ 2) * 0.05),
                       child: GestureDetector(
                         onTap: () => showTiltCard(context, cardItem(s.catalog, results[k]), p.rarityOf(results[k])),
-                        child: PackCardFace(item: cardItem(s.catalog, results[k]), rarity: p.rarityOf(results[k]), width: math.min(90, size.width * 0.16)),
+                        child: PackCardFace(item: cardItem(s.catalog, results[k]), rarity: p.rarityOf(results[k]), width: math.min(90, size.width * 0.16), fresh: FreshPull.has(results[k])),
                       ),
                     ),
                   ),
@@ -1963,7 +2115,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                                       glow: p.rarityOf(results[k]).level >= 2 ? _c(p.rarityOf(results[k]).color) : null,
                                       child: GestureDetector(
                                         onTap: () => showTiltCard(context, cardItem(s.catalog, results[k]), p.rarityOf(results[k])),
-                                        child: PackCardFace(item: cardItem(s.catalog, results[k]), rarity: p.rarityOf(results[k]), width: fw),
+                                        child: PackCardFace(item: cardItem(s.catalog, results[k]), rarity: p.rarityOf(results[k]), width: fw, fresh: FreshPull.has(results[k])),
                                       ),
                                     ),
                                   ),
@@ -1992,7 +2144,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
                   icon: Icon(PackSfx.muted ? Icons.volume_off : Icons.volume_up),
                 ),
               ),
-              if (widget.demo) const Positioned(right: 64, top: 18, child: Badge2('DEMO', VColors.amber, small: true)),
+              if (widget.demo) const Positioned(right: 64, top: 18, child: Badge2('Demo', VColors.amber, small: true)),
               if (!finished)
                 Positioned(
                   right: 10,
@@ -2018,7 +2170,7 @@ class _SingleSpinScreenState extends State<SingleSpinScreen> with TickerProvider
 class SpinTab extends StatelessWidget {
   const SpinTab({super.key});
   @override
-  Widget build(BuildContext context) => Live(builder: (context, s) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: TcgBook.instance, builder: (context, _) => Live(builder: (context, s) {
         for (final k in ['skins', ...kAccessoryKinds]) {
           s.catalog.ensure(k);
         }
@@ -2037,12 +2189,12 @@ class SpinTab extends StatelessWidget {
               const Icon(Icons.redeem, size: 34, color: VColors.violet),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('SPIN', style: VText.d(w < 500 ? 22 : 28, weight: FontWeight.w900)),
+                Text('Spin', style: VText.d(w < 500 ? 22 : 28, weight: FontWeight.w900)),
                 Text('6 collections of 50 cards, dealt only to you, new every Monday. Each spin lands 1 card, and the top ones are very rare. Spin 1, or 5 for the price of 3.', style: VText.b(12, color: VColors.muted)),
               ])),
               const SizedBox(width: 8),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('NEW SPINS IN', style: VText.m(8)),
+                Text('New spins in', style: VText.m(8)),
                 Text('${left.inDays}D ${left.inHours % 24}H', style: VText.d(20, weight: FontWeight.w900, color: VColors.violet)),
               ]),
             ]),
@@ -2065,11 +2217,11 @@ class SpinTab extends StatelessWidget {
                     shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line)),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: p))),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: p, all: list))),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
                         child: Column(children: [
-                          Text('SPIN COLLECTION', style: VText.m(8, color: VColors.violet)),
+                          Text('Spin collection', style: VText.m(8, color: VColors.violet)),
                           Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
                           const SizedBox(height: 6),
                           Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: PackWrapper(pack: p, width: math.min(b.maxWidth * 0.7, b.maxHeight / 1.52), shine: false)))),
@@ -2077,7 +2229,7 @@ class SpinTab extends StatelessWidget {
                           Row(children: [
                             CoinAmount(p.price, size: 15, color: book.coins >= p.price ? VColors.gold : VColors.muted),
                             const Spacer(),
-                            Text('${p.cards.where(book.has).length}/50', style: VText.b(12, color: VColors.muted)),
+                            PackCount(p),
                             const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
                           ]),
                         ]),
@@ -2087,7 +2239,7 @@ class SpinTab extends StatelessWidget {
               ],
             ),
         ]);
-      });
+      }));
 }
 
 // ---------------------------------------------------------------- 3D viewer
@@ -2206,11 +2358,11 @@ class _Card3DState extends State<_Card3D> with SingleTickerProviderStateMixin {
             ),
             const SizedBox(height: 18),
             Wrap(spacing: 10, children: [
-              FilledButton.icon(onPressed: _flip, icon: const Icon(Icons.flip, size: 18), label: const Text('FLIP')),
+              FilledButton.icon(onPressed: _flip, icon: const Icon(Icons.flip, size: 18), label: const Text('Flip')),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(foregroundColor: VColors.white, side: const BorderSide(color: VColors.white38)),
                 onPressed: () => Navigator.pop(context),
-                child: const Text('CLOSE'),
+                child: const Text('Close'),
               ),
             ]),
             const SizedBox(height: 10),
@@ -2245,13 +2397,11 @@ class _CostLabel extends StatelessWidget {
   final int n;
   @override
   Widget build(BuildContext context) {
-    final cat = CardBook.openingKind(spin: p.spin, single: p.single, kind: p.kind);
-    final cost = book.openingCost(cat, p.price, n, deal: (p.spin || p.kind == 'jackpot') && n == 5 ? p.price * 3 : null);
-    final f = book.freeOpenings(cat, n);
-    if (cost == 0) return Text('FREE', style: VText.d(15, color: const VColor(0xFFFFD1E8), weight: FontWeight.w900));
+    final cost = book.costOf(p, n), f = book.freeOf(p, n);
+    if (cost == 0) return Text('Free', style: VText.d(15, color: const VColor(0xFFFFD1E8), weight: FontWeight.w900));
     return Row(mainAxisSize: MainAxisSize.min, children: [
       CoinAmount(cost, size: 14, color: VColors.white),
-      if (f > 0) Text('  +$f FREE', style: VText.b(11, color: const VColor(0xFFFFD1E8), weight: FontWeight.w900)),
+      if (f > 0) Text('  +$f free', style: VText.b(11, color: const VColor(0xFFFFD1E8), weight: FontWeight.w900)),
     ]);
   }
 }

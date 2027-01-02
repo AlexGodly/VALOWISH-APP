@@ -56,7 +56,7 @@ class _GameCommandsScreenState extends State<GameCommandsScreen> {
     final body = ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 160 : 60), children: [
       if (!widget.embedded) ...[
         Row(children: [
-          Expanded(child: Text('IN-GAME COMMANDS', style: VText.d(30, weight: FontWeight.w900))),
+          Expanded(child: Text('In-game commands', style: VText.d(30, weight: FontWeight.w900))),
           _tag(Icons.terminal, '${kGameCommands.length}', color: VColors.red),
         ]),
         const Muted('Chat commands and shortcuts you can use in a VALORANT match. Tap one to copy it.'),
@@ -79,12 +79,12 @@ class _GameCommandsScreenState extends State<GameCommandsScreen> {
         ]),
       ),
       const SizedBox(height: 8),
-      if (list.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Muted('No command matches.'))),
+      if (list.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: EmptyPlate('No command matches.'))),
       for (final c in list) _CommandCard(c: c),
       const SizedBox(height: 8),
       const Muted('Commands change with patches. "Works today" ones are widely confirmed; the others may have changed or come from players, not Riot.', size: 11),
     ]);
-    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('IN-GAME COMMANDS')), body: body);
+    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('In-game commands')), body: body);
   }
 }
 
@@ -165,7 +165,7 @@ class GameCommandPage extends StatelessWidget {
         ]);
     final related = [for (final x in kGameCommands) if (x != c && x.category == c.category) x];
     return Scaffold(
-      appBar: AppBar(title: const Text('IN-GAME COMMAND')),
+      appBar: AppBar(title: const Text('In-game command')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -189,9 +189,9 @@ class GameCommandPage extends StatelessWidget {
               _tag(_statusIcon(c.status), kCommandStatus[c.status]!, color: _statusColor(c.status)),
             ]),
             const SizedBox(height: 12),
-            FilledButton.tonalIcon(onPressed: () => _copy(context, c.command), icon: const Icon(Icons.copy), label: const Text('COPY')),
+            FilledButton.tonalIcon(onPressed: () => _copy(context, c.command), icon: const Icon(Icons.copy), label: const Text('Copy')),
             if (c.example.isNotEmpty)
-              TextButton.icon(onPressed: () => _copy(context, c.example), icon: const Icon(Icons.copy_all, size: 16), label: const Text('COPY THE EXAMPLE')),
+              TextButton.icon(onPressed: () => _copy(context, c.example), icon: const Icon(Icons.copy_all, size: 16), label: const Text('Copy the example')),
           ]),
         ),
         if (c.status != 'confirmed')
@@ -221,7 +221,7 @@ class GameCommandPage extends StatelessWidget {
         if (c.needs.isNotEmpty) section(Icons.verified_user_outlined, 'Requirements', bullets(c.needs)),
         if (c.notes.isNotEmpty) section(Icons.lightbulb_outline, 'Good to know', bullets(c.notes)),
         if (related.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(2, 16, 0, 8), child: Text('MORE ${c.category.toUpperCase()}', style: VText.m(11))),
+          Padding(padding: const EdgeInsets.fromLTRB(2, 16, 0, 8), child: Text('More ${c.category.toUpperCase()}', style: VText.m(11))),
           for (final x in related) _CommandCard(c: x),
         ],
       ]),

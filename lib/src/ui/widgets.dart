@@ -76,12 +76,18 @@ class Live extends StatelessWidget {
 
 String vpText(num? v) => v == null ? '? VP' : '${fmt(v)} VP';
 
+String firstUp(String t) => t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
+
 class Eyebrow extends StatelessWidget {
   const Eyebrow(this.text, {super.key, this.color = VColors.red});
   final String text;
   final Color color;
   @override
-  Widget build(BuildContext context) => Text('// ${text.toUpperCase()}', style: VText.m(11, color: color, spacing: 2));
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Transform(transform: Matrix4.skewX(-0.35), child: Container(width: 4, height: 13, color: color)),
+        const SizedBox(width: 9),
+        Flexible(child: Text(firstUp(softCase(text)), style: VText.b(13.5, color: VColors.text, weight: FontWeight.w700, height: 1.2))),
+      ]);
 }
 
 /// A VALORANT-style panel: dark, with a cut corner and an optional colored edge.
@@ -107,6 +113,8 @@ class Panel extends StatelessWidget {
         ),
       ),
       child: Stack(children: [
+        // A hair of light along the top edge, as on a real plate.
+        Positioned(left: 1, right: cut + 2, top: 1, height: 1, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [VColors.white.withValues(alpha: 0.16), VColors.white.withValues(alpha: 0)])))),
         if (accent != null) Positioned(left: 0, top: cut, bottom: 0, child: Container(width: 3, color: accent)),
         Padding(padding: padding, child: child),
       ]),
@@ -129,7 +137,86 @@ class Muted extends StatelessWidget {
   final String text;
   final double size;
   @override
-  Widget build(BuildContext context) => Text(text, style: VText.b(size, color: VColors.muted));
+  Widget build(BuildContext context) => Text(text, style: VText.b(size < 12.5 ? 12.5 : size, color: VColors.muted));
+}
+
+/// 43.0: a place with nothing in it yet: what it is, and what puts something
+/// there. The icon follows from the words.
+class EmptyPlate extends StatelessWidget {
+  const EmptyPlate(this.text, {super.key, this.icon, this.action});
+
+  /// The first sentence is the title.
+  final String text;
+  final IconData? icon;
+  final Widget? action;
+
+  static IconData iconFor(String t) {
+    final s = t.toLowerCase();
+    for (final (words, icon) in const [
+      (['filter', 'match that', 'matches', 'no match ', 'has that name', 'hits'], Icons.search_off),
+      (['bundle', 'reserved'], Icons.inventory_2_outlined),
+      (['purchase', 'top-up', 'bought', 'spent'], Icons.receipt_long_outlined),
+      (['store', 'day', 'recorded'], Icons.calendar_month_outlined),
+      (['conversation', 'message'], Icons.forum_outlined),
+      (['request', 'friend', 'collector'], Icons.people_alt_outlined),
+      (['account'], Icons.switch_account_outlined),
+      (['backup', 'saved'], Icons.save_outlined),
+      (['battle pass', 'mission', 'ranked', 'badge', 'mastery'], Icons.military_tech_outlined),
+      (['match'], Icons.sports_esports_outlined),
+      (['loadout', 'skin', 'weapon', 'tier list', 'arsenal'], Icons.gps_fixed),
+      (['plan', 'rule'], Icons.event_note_outlined),
+    ]) {
+      if (words.any(s.contains)) return icon;
+    }
+    return Icons.inbox_outlined;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = text.indexOf(RegExp(r'[.!?] '));
+    final head = i < 0 ? text.replaceFirst(RegExp(r'\.$'), '') : text.substring(0, i), more = i < 0 ? '' : text.substring(i + 2);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 26, 20, 26),
+      decoration: ShapeDecoration(
+        shape: cutShape(cut: 16, side: BorderSide(color: VColors.white.withValues(alpha: 0.1))),
+        gradient: RadialGradient(center: const Alignment(0, -0.6), radius: 1.1, colors: [VColors.red.withValues(alpha: 0.1), VColors.panel.withValues(alpha: 0.55)]),
+      ),
+      width: double.infinity,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 54,
+          height: 54,
+          decoration: ShapeDecoration(color: VColors.red.withValues(alpha: 0.14), shape: cutShape(cut: 12, side: BorderSide(color: VColors.red.withValues(alpha: 0.55)))),
+          child: Icon(icon ?? iconFor(text), size: 27, color: VColors.red),
+        ),
+        const SizedBox(height: 14),
+        Text(head, textAlign: TextAlign.center, style: VText.d(23, weight: FontWeight.w900)),
+        if (more.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: Text(more, textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted))),
+        ],
+        if (action != null) ...[const SizedBox(height: 16), action!],
+      ]),
+    );
+  }
+}
+
+/// 43.0: something is on its way.
+class WaitPlate extends StatelessWidget {
+  const WaitPlate(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(width: 30, height: 30, child: CircularProgressIndicator(strokeWidth: 3)),
+            const SizedBox(height: 14),
+            Text(text.replaceAll('…', ''), textAlign: TextAlign.center, style: VText.b(14, color: VColors.muted)),
+          ]),
+        ),
+      );
 }
 
 /// A label chip with VALORANT's slanted edge.
@@ -182,7 +269,7 @@ class Art extends StatelessWidget {
       height: height,
       child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.image_not_supported_outlined, size: (height * 0.3).clamp(12, 28), color: VColors.dim),
-        if (height >= 50) Text('NO ARTWORK YET', style: VText.m(8, color: VColors.dim)),
+        if (height >= 50) Text('No artwork yet', style: VText.m(8, color: VColors.dim)),
       ])),
     );
     // Other pictures of the same item, in case the main one can't be had (or
@@ -432,7 +519,7 @@ class WalletBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('WALLET', style: VText.d(22, weight: FontWeight.w900)),
+            Text('Wallet', style: VText.d(22, weight: FontWeight.w900)),
             const SizedBox(height: 12),
             for (final (c, name, v) in [
               (Currency.vp, 'VALORANT Points', s.data.vp),
@@ -479,8 +566,8 @@ class VpText extends StatelessWidget {
 /// "WIN RATE THIS ACT" as it reads in a sentence; VP, RR and the like stay.
 String softCase(String t) {
   if (t != t.toUpperCase()) return t;
-  const keep = {'VP', 'RP', 'RR', 'KC', 'XP', 'ACS', 'ADR', 'KDA', 'K/D', 'K/D/A', 'KD', 'HS', 'VALORANT', 'VALOWISH', 'KAST', 'MVP', 'MMR', 'FPS', 'TCG', 'EU', 'NA', 'AP', 'KR', 'BR', 'V25', 'V26', 'V27', 'I', 'II', 'III', 'IV', 'V', 'VI', 'UTC', 'CS2', '3D'};
-  final out = [for (final w in t.split(' ')) keep.contains(w.replaceAll(RegExp('[(),:]'), '')) ? w : w == 'WISHCOINS' ? 'WishCoins' : w == 'WISHCOIN' ? 'WishCoin' : w.toLowerCase()].join(' ');
+  const keep = {'VP', 'RP', 'RR', 'KC', 'XP', 'ACS', 'ADR', 'KDA', 'K/D', 'K/D/A', 'KD', 'HS', 'VALORANT', 'VALOWISH', 'KAST', 'MVP', 'MMR', 'FPS', 'TCG', 'EU', 'NA', 'AP', 'KR', 'BR', 'V25', 'V26', 'V27', 'PC', 'USD', 'EUR', 'VCT', 'RAM', 'I', 'II', 'III', 'IV', 'V', 'VI', 'UTC', 'CS2', '3D'};
+  final out = [for (final w in t.split(' ')) keep.contains(w.replaceAll(RegExp('[(),:]'), '')) ? w : w == 'WISHCOINS' ? 'WishCoins' : w == 'WISHCOIN' ? 'WishCoin' : w == 'RIOT' ? 'Riot' : w.toLowerCase()].join(' ');
   final i = out.indexOf(RegExp('[a-zA-Z]'));
   return i < 0 ? out : out.replaceRange(i, i + 1, out[i].toUpperCase());
 }
@@ -513,8 +600,8 @@ class ScreenTitle extends StatelessWidget {
         padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).width < 700 ? 8 : 14),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (eyebrow != null) ...[Eyebrow(eyebrow!), const SizedBox(height: 2)],
-            Text(title.toUpperCase(), style: VText.d(MediaQuery.sizeOf(context).width < 700 ? 28 : 40, weight: FontWeight.w900, spacing: 0.5, height: 0.95)),
+            Text(firstUp(softCase(title)), style: VText.d(MediaQuery.sizeOf(context).width < 700 ? 29 : 38, weight: FontWeight.w900, spacing: 0.3)),
+            if (eyebrow != null) ...[const SizedBox(height: 3), Text(firstUp(softCase(eyebrow!)), style: VText.b(14, color: VColors.muted))],
           ])),
           if (trailing != null) trailing!,
         ]),
@@ -542,10 +629,10 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
     context: context,
     builder: (c) => AlertDialog(
       backgroundColor: VColors.panel,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+      title: Text(softCase(title), style: VText.d(24, weight: FontWeight.w900)),
       content: Text(message),
       actions: [
-        OutlinedButton(onPressed: () => Navigator.pop(c, false), child: const Text('CANCEL')),
+        OutlinedButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(ok)),
       ],
     ),
@@ -559,12 +646,12 @@ Future<String?> askText(BuildContext context, {required String title, String ini
     context: context,
     builder: (c) => AlertDialog(
       backgroundColor: VColors.panel,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+      title: Text(softCase(title), style: VText.d(24, weight: FontWeight.w900)),
       content: TextField(controller: ctl, autofocus: true, keyboardType: number ? TextInputType.number : TextInputType.text,
           decoration: InputDecoration(hintText: hint), onSubmitted: (v) => Navigator.pop(c, v)),
       actions: [
-        OutlinedButton(onPressed: () => Navigator.pop(c), child: const Text('CANCEL')),
-        FilledButton(onPressed: () => Navigator.pop(c, ctl.text), child: const Text('SAVE')),
+        OutlinedButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, ctl.text), child: const Text('Save')),
       ],
     ),
   );
@@ -735,8 +822,8 @@ class MultiPickButton extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                 child: Row(children: [
                   Expanded(child: Text(label.toUpperCase(), style: VText.d(20, weight: FontWeight.w900))),
-                  TextButton(onPressed: () => set(picked.clear), child: const Text('ALL')),
-                  FilledButton(onPressed: () => Navigator.pop(c), child: const Text('DONE')),
+                  TextButton(onPressed: () => set(picked.clear), child: const Text('All')),
+                  FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done')),
                 ]),
               ),
               Flexible(

@@ -19,7 +19,7 @@ class StoreDisplayMenu extends StatelessWidget {
       icon: Icon(Icons.visibility_outlined, color: color),
       onSelected: (k) => p.put(k, !p.on(k)),
       itemBuilder: (_) => [
-        PopupMenuItem(enabled: false, height: 30, child: Text('SHOW ON OFFERS', style: VText.m(10))),
+        PopupMenuItem(enabled: false, height: 30, child: Text('Show on offers', style: VText.m(10))),
         CheckedPopupMenuItem(value: 'rate.$scope', checked: p.on('rate.$scope'), enabled: p.on('rate.show') && p.on('rate.cards'), child: const Text('Ratings')),
         CheckedPopupMenuItem(value: 'wish.$scope', checked: p.on('wish.$scope'), child: const Text('Wished items')),
       ],

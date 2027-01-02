@@ -9,6 +9,7 @@ import 'collection_screen.dart';
 import 'discover_screen.dart';
 import 'live_screen.dart';
 import 'minigames_screen.dart' show MinigamesScreen;
+import 'minigames_tabs.dart';
 import 'plan_screen.dart';
 import 'riot_screen.dart';
 import 'shell_tabs.dart';
@@ -37,6 +38,7 @@ class TabHost extends StatelessWidget {
       'Plan' => PlanScreen(only: tab),
       'Riot' => RiotScreen(only: tab, visible: visible),
       'VALOWISH' => ValowishScreen(only: tab),
+      'Minigames' when minigamesOn() => MinigamesTabs(only: tab),
       'Main' => switch (tab) {
           'live' => LiveScreen(visible: visible),
           'battlepass' => const BattlePassScreen(),
@@ -80,7 +82,7 @@ class _CustomTabPageState extends State<CustomTabPage> {
             const SizedBox(height: 6),
             const Muted('This tab is empty. Add any tab of VALOWISH to it.'),
             const SizedBox(height: 14),
-            FilledButton.icon(onPressed: () => addTabsTo(context, widget.page), icon: const Icon(Icons.add), label: const Text('ADD TABS')),
+            FilledButton.icon(onPressed: () => addTabsTo(context, widget.page), icon: const Icon(Icons.add), label: const Text('Add tabs')),
           ]),
         ),
       );

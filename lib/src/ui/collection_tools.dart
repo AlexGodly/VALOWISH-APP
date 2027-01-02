@@ -35,14 +35,14 @@ class GoalsPanel extends StatelessWidget {
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('SAVINGS GOALS', style: VText.d(18, weight: FontWeight.w900))),
+          Expanded(child: Text('Savings goals', style: VText.d(18, weight: FontWeight.w900))),
           TextButton.icon(
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('NEW GOAL'),
+            label: const Text('New goal'),
             onPressed: () async {
-              final name = await askText(context, title: 'GOAL NAME', hint: 'Dream Vandal');
+              final name = await askText(context, title: 'Goal name', hint: 'Dream Vandal');
               if (name == null || name.trim().isEmpty || !context.mounted) return;
-              final t = num.tryParse((await askText(context, title: 'VP TARGET', hint: '1775', number: true)) ?? '');
+              final t = num.tryParse((await askText(context, title: 'VP target', hint: '1775', number: true)) ?? '');
               if (t == null || t < 1) return;
               save([...goals, {'id': uid(), 'name': name.trim(), 'target': t, 'saved': 0}], 'Goal created');
             },
@@ -80,7 +80,7 @@ class GoalsPanel extends StatelessWidget {
                 current: g['saved'] as num? ?? 0,
                 max: target,
                 amounts: quick.isEmpty ? const <num>[100, 500, 1000] : quick,
-                editorTitle: 'QUICK ADDS · ${'${g['name']}'.toUpperCase()}',
+                editorTitle: 'Quick adds · ${'${g['name']}'.toUpperCase()}',
                 onSet: setSaved,
                 onSaveAmounts: (list) {
                   Map<String, dynamic> withQuick(Map<String, dynamic> x) {
@@ -96,9 +96,9 @@ class GoalsPanel extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   icon: const Icon(Icons.edit_note, size: 18),
-                  label: const Text('SET SAVED AMOUNT'),
+                  label: const Text('Set saved amount'),
                   onPressed: () async {
-                    final v = num.tryParse((await askText(context, title: 'SAVED SO FAR (VP)', initial: '${g['saved'] ?? 0}', number: true)) ?? '');
+                    final v = num.tryParse((await askText(context, title: 'Saved so far (VP)', initial: '${g['saved'] ?? 0}', number: true)) ?? '');
                     if (v != null) setSaved(v);
                   },
                 ),
@@ -123,9 +123,9 @@ class BundleReservePanel extends StatelessWidget {
     final list = d.bundleReserve;
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('BUNDLE RESERVE', style: VText.d(18, weight: FontWeight.w900)),
+        Text('Bundle reserve', style: VText.d(18, weight: FontWeight.w900)),
         const Muted('Bundles you\'re saving up for. Add them from any bundle page.', size: 11),
-        if (list.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Nothing reserved yet.', size: 12)),
+        if (list.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: EmptyPlate('Nothing reserved yet.')),
         for (final r in list)
           Builder(builder: (context) {
             final b = s.catalog.item('${r['bundleId']}');
@@ -173,12 +173,12 @@ class TierListsScreen extends StatelessWidget {
     final d = AppScope.of(context).data;
     final lists = d.records('tierLists');
     return Scaffold(
-      appBar: AppBar(title: const Text('TIER LISTS')),
+      appBar: AppBar(title: const Text('Tier lists')),
       floatingActionButton: aboveDock(context, FloatingActionButton.extended(
         icon: const Icon(Icons.add),
-        label: const Text('NEW TIER LIST'),
+        label: const Text('New tier list'),
         onPressed: () async {
-          final name = await askText(context, title: 'TIER LIST NAME', hint: 'My skins');
+          final name = await askText(context, title: 'Tier list name', hint: 'My skins');
           if (name == null || name.trim().isEmpty) return;
           final t = {'id': uid(), 'name': name.trim(), 'kinds': ['skins'], 'linkedToPriority': false, 'tiers': _defaultTiers()};
           d.setRecords('tierLists', [...lists, t], 'Tier list created');
@@ -186,7 +186,7 @@ class TierListsScreen extends StatelessWidget {
         },
       )),
       body: lists.isEmpty
-          ? const Center(child: Muted('No tier lists yet. Make one to rank your skins S to D.'))
+          ? const Center(child: EmptyPlate('No tier lists yet. Make one to rank your skins S to D.'))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
               for (final t in lists)
                 Padding(
@@ -252,15 +252,15 @@ class TierListEditor extends StatelessWidget {
         PopupMenuButton<String>(
           onSelected: (v) async {
             if (v == 'rename') {
-              final n = await askText(context, title: 'RENAME', initial: '${t['name']}');
+              final n = await askText(context, title: 'Rename', initial: '${t['name']}');
               if (n != null && n.trim().isNotEmpty) save({...t, 'name': n.trim()}, 'Tier list renamed');
             } else if (v == 'tier') {
-              final n = await askText(context, title: 'NEW TIER', hint: 'S+');
+              final n = await askText(context, title: 'New tier', hint: 'S+');
               if (n != null && n.trim().isNotEmpty) {
                 setTiers([...tiers, {'label': n.trim().length > 20 ? n.trim().substring(0, 20) : n.trim(), 'color': _tierColors[tiers.length % _tierColors.length], 'items': <String>[]}], 'Tier added');
               }
             } else if (v == 'delete') {
-              if (await confirm(context, title: 'DELETE ${t['name']}?', ok: 'DELETE', message: 'Deletes this tier list. Your skins and lists stay.')) {
+              if (await confirm(context, title: 'Delete ${t['name']}?', ok: 'Delete', message: 'Deletes this tier list. Your skins and lists stay.')) {
                 d.setRecords('tierLists', lists.where((x) => x['id'] != id).toList(), 'Tier list deleted');
                 if (context.mounted) Navigator.pop(context);
               }
@@ -289,10 +289,10 @@ class TierListEditor extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 GestureDetector(
                   onTap: () async {
-                    final n = await askText(context, title: 'TIER NAME', initial: '${tiers[ti]['label']}');
+                    final n = await askText(context, title: 'Tier name', initial: '${tiers[ti]['label']}');
                     if (n == null) return;
                     if (n.trim().isEmpty) {
-                      if (await confirm(context, title: 'REMOVE TIER?', ok: 'REMOVE', message: 'Its skins go back to unranked.')) {
+                      if (await confirm(context, title: 'Remove tier?', ok: 'Remove', message: 'Its skins go back to unranked.')) {
                         setTiers([for (var i = 0; i < tiers.length; i++) if (i != ti) tiers[i]], 'Tier removed');
                       }
                       return;
@@ -348,7 +348,7 @@ class TierListEditor extends StatelessWidget {
                           style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
                           onPressed: () async {
                             // Any cosmetic type, many at once.
-                            final picked = await pickItems(context, title: 'ADD TO ${tiers[ti]['label']}',
+                            final picked = await pickItems(context, title: 'Add to ${tiers[ti]['label']}',
                                 kinds: const ['skins', 'buddies', 'playercards', 'sprays', 'playertitles', 'flex', 'agents', 'bundles'],
                                 already: {for (final r in tiers) ...itemsOf(r)});
                             if (picked == null || picked.isEmpty) return;
@@ -424,7 +424,7 @@ class LoadoutsScreen extends StatelessWidget {
               if (cardItem.known) ...[SizedBox(width: 40, height: 96, child: Art(cardItem, height: 96)), const SizedBox(width: 10)],
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${l['name']}'.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(20, weight: FontWeight.w900)),
-                Text('${skins.length} WEAPON${skins.length == 1 ? '' : 'S'} · ${fmt(t.$1)} VP · ${fmt(t.$2)} VP TO BUY', style: VText.m(9)),
+                Text('${skins.length} weapon${skins.length == 1 ? '' : 's'} · ${fmt(t.$1)} VP · ${fmt(t.$2)} VP to buy', style: VText.m(9)),
                 const SizedBox(height: 6),
                 SizedBox(height: 60, child: hero == null ? const Align(alignment: Alignment.centerLeft, child: Muted('Empty: tap to build it', size: 11)) : Art(hero, height: 60)),
               ])),
@@ -435,7 +435,7 @@ class LoadoutsScreen extends StatelessWidget {
       }
 
       return Scaffold(
-        appBar: AppBar(title: const Text('LOADOUTS'), actions: [
+        appBar: AppBar(title: const Text('Loadouts'), actions: [
           IconButton(
             tooltip: 'Loadout randomizer',
             icon: const Icon(Icons.casino_outlined),
@@ -446,22 +446,22 @@ class LoadoutsScreen extends StatelessWidget {
           if (riotLoadoutReady(s)) ...[AccountLoadoutCard(onSave: (equipped) => create(fromEquipped: true, equipped: equipped)), const SizedBox(height: 16)],
           Row(children: [
             Text('// ', style: VText.m(11, color: VColors.red)),
-            Expanded(child: Text('YOUR LOADOUTS · ${list.length}', style: VText.d(22, weight: FontWeight.w900))),
+            Expanded(child: Text('Your loadouts · ${list.length}', style: VText.d(22, weight: FontWeight.w900))),
           ]),
           const Muted('Each loadout works like My Gear: player card, title, sprays, flex and every weapon with its variant, level and buddy. Any item, owned or not.', size: 11),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.icon(onPressed: create, icon: const Icon(Icons.add), label: const Text('NEW LOADOUT')),
+            FilledButton.icon(onPressed: create, icon: const Icon(Icons.add), label: const Text('New loadout')),
             if (gearPresets(s).isNotEmpty)
-              OutlinedButton.icon(onPressed: () => _fromPreset(context, s, list, save), icon: const Icon(Icons.bookmark_outline), label: const Text('FROM A MY GEAR PRESET')),
+              OutlinedButton.icon(onPressed: () => _fromPreset(context, s, list, save), icon: const Icon(Icons.bookmark_outline), label: const Text('From a my gear preset')),
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GearRandomizer())),
               icon: const Icon(Icons.casino_outlined),
-              label: const Text('RANDOMIZER'),
+              label: const Text('Randomizer'),
             ),
           ]),
           const SizedBox(height: 12),
-          if (list.isEmpty) const Panel(child: Muted('No loadouts yet. Make one, save what you have equipped, or start from a My Gear preset.')),
+          if (list.isEmpty) const EmptyPlate('No loadouts yet. Make one, save what you have equipped, or start from a My Gear preset.'),
           GridView.count(
             crossAxisCount: w >= 1000 ? 3 : w >= 650 ? 2 : 1,
             shrinkWrap: true,
@@ -488,7 +488,7 @@ Future<void> _fromPreset(BuildContext context, AppScope s, List<Map<String, dyna
     context: context,
     showDragHandle: true,
     builder: (c) => ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-      Text('MY GEAR PRESETS', style: VText.d(20, weight: FontWeight.w900)),
+      Text('My gear presets', style: VText.d(20, weight: FontWeight.w900)),
       const SizedBox(height: 6),
       for (final x in presets)
         ListTile(
@@ -531,7 +531,7 @@ class TotalsRow extends StatelessWidget {
             FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
                 child: rp == null ? Text('—', style: VText.d(18, color: VColors.muted)) : CurrencyAmount(Currency.radianite, rp!, size: 18)),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(child: Text(PriceBook.instance.rpVariants ? 'RADIANITE TO MAX' : 'RADIANITE · LEVELS ONLY', style: VText.m(8), overflow: TextOverflow.ellipsis)),
+              Flexible(child: Text(PriceBook.instance.rpVariants ? 'Radianite to max' : 'Radianite · levels only', style: VText.m(8), overflow: TextOverflow.ellipsis)),
               const Icon(Icons.tune, size: 10, color: VColors.muted),
             ]),
           ]),
@@ -551,7 +551,7 @@ class RpOptionsSheet extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('RADIANITE TO MAX', style: VText.d(20, weight: FontWeight.w900)),
+              Text('Radianite to max', style: VText.d(20, weight: FontWeight.w900)),
               const SizedBox(height: 4),
               const Muted('The Radianite needed to unlock every level of these skins. Levels and chromas you already unlocked on your Riot account aren\'t counted.', size: 12),
               SwitchListTile(

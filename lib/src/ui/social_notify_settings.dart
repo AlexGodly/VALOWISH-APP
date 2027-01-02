@@ -77,7 +77,7 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
     final android = !kIsWeb && Platform.isAndroid, ios = !kIsWeb && Platform.isIOS, desktop = DesktopTray.supported;
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('RIOT MESSAGES & FRIENDS', style: VText.d(18, weight: FontWeight.w900)),
+        Text('Riot messages & friends', style: VText.d(18, weight: FontWeight.w900)),
         const SizedBox(height: 2),
         const Muted('From every Riot account on this device, not only the one you\'re on.', size: 11),
         const SizedBox(height: 6),
@@ -122,7 +122,7 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
             child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('WHEN', style: VText.m(10, color: VColors.muted, spacing: 1)),
+              Text('When', style: VText.m(10, color: VColors.muted, spacing: 1)),
               PremiumChip(label: const Text('They open VALORANT'), selected: when == 'valorant', onSelected: (_) => _set(SocialNotifyPrefs.kWhen, 'valorant')),
               PremiumChip(label: const Text('They come online'), selected: when == 'online', onSelected: (_) => _set(SocialNotifyPrefs.kWhen, 'online')),
             ]),
@@ -130,7 +130,7 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
             child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('WHO', style: VText.m(10, color: VColors.muted, spacing: 1)),
+              Text('Who', style: VText.m(10, color: VColors.muted, spacing: 1)),
               PremiumChip(label: Text('Players I choose · ${chosen.length}'), selected: who == 'chosen', onSelected: (_) => _set(SocialNotifyPrefs.kWho, 'chosen')),
               PremiumChip(label: const Text('Every friend'), selected: who == 'all', onSelected: (_) => _set(SocialNotifyPrefs.kWho, 'all')),
             ]),
@@ -146,7 +146,7 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
                     await _load();
                   },
                   icon: const Icon(Icons.person_add_alt, size: 18),
-                  label: const Text('CHOOSE PLAYERS'),
+                  label: const Text('Choose players'),
                 ),
               ),
             ),
@@ -170,7 +170,7 @@ class _SocialNotifySettingsState extends State<SocialNotifySettings> {
               OutlinedButton.icon(
                 onPressed: BackgroundService.hideNotification,
                 icon: const Icon(Icons.notifications_off_outlined, size: 18),
-                label: const Text('HIDE THE BACKGROUND NOTIFICATION'),
+                label: const Text('Hide the background notification'),
               ),
               const SizedBox(height: 4),
               const Muted('Opens Android\'s setting for it: switch it off. VALOWISH keeps working in the background, and your message and friend notifications still show.', size: 11),
@@ -215,7 +215,7 @@ class _ChooseAlertPlayersState extends State<ChooseAlertPlayers> {
       builder: (context, _) {
         final all = knownFriends().where((x) => q.isEmpty || x.$1.riotId.toLowerCase().contains(q)).toList();
         return Scaffold(
-          appBar: AppBar(title: Text('ALERT ME FOR · ${chosen.length}', style: VText.d(20, weight: FontWeight.w900))),
+          appBar: AppBar(title: Text('Alert me for · ${chosen.length}', style: VText.d(20, weight: FontWeight.w900))),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),

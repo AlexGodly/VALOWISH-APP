@@ -145,7 +145,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                 onPressed: widget.onOpenMatches,
                 icon: const Icon(Icons.sports_esports_outlined),
-                label: Text('SEE ALL ${all.length} RECENT MATCHES'),
+                label: Text('See all ${all.length} recent matches'),
               ),
             ],
           ],
@@ -180,7 +180,7 @@ class _MyInfoTabState extends State<MyInfoTab> {
                 child: OutlinedButton.icon(
                   onPressed: r.moreBusy ? null : r.loadMoreMatches,
                   icon: r.moreBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.expand_more),
-                  label: const Text('LOAD 20 MORE MATCHES'),
+                  label: const Text('Load 20 more matches'),
                 ),
               ),
           ],
@@ -352,10 +352,10 @@ class _LevelPanelState extends State<LevelPanel> {
         ]),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          _chip('${fmtInt(x.toNext)} XP', 'LEFT TO LEVEL ${x.level + 1}', VColors.gold),
+          _chip('${fmtInt(x.toNext)} XP', 'Left to level ${x.level + 1}', VColors.gold),
           _chip(matchesLeft == null ? '—' : '≈ $matchesLeft', 'MATCHES TO LEVEL UP', VColors.text),
           _chip(recent.isEmpty ? '—' : '+${fmtInt(avg)} XP', 'AVERAGE PER MATCH', VColors.green),
-          _chip('+${fmtInt(gained)} XP', 'LAST ${recent.length} MATCHES', VColors.text),
+          _chip('+${fmtInt(gained)} XP', 'Last ${recent.length} matches', VColors.text),
           _chip('$levelUps', 'LEVEL UPS IN THEM', VColors.text),
           _chip(firstWinReady ? 'READY' : day(firstWin), 'FIRST WIN BONUS', firstWinReady ? VColors.green : VColors.muted),
         ]),
@@ -423,7 +423,7 @@ class _LevelPanelState extends State<LevelPanel> {
               child: TextButton.icon(
                 onPressed: () => setState(() => all = !all),
                 icon: Icon(all ? Icons.expand_less : Icons.expand_more),
-                label: Text(all ? 'SHOW LESS' : 'SHOW ALL ${recent.length} MATCHES'),
+                label: Text(all ? 'Show less' : 'Show all ${recent.length} matches'),
               ),
             ),
         ],
@@ -698,8 +698,8 @@ class _CombatStatsState extends State<_CombatStats> {
               );
             }),
         if (names.length > 8)
-          TextButton(onPressed: () => setState(() => allWeapons = !allWeapons), child: Text(allWeapons ? 'SHOW FEWER' : 'SHOW ALL ${names.length} WEAPONS')),
-        if (names.isEmpty) const Muted('No weapon data in these matches.'),
+          TextButton(onPressed: () => setState(() => allWeapons = !allWeapons), child: Text(allWeapons ? 'Show fewer' : 'Show all ${names.length} weapons')),
+        if (names.isEmpty) const EmptyPlate('No weapon data in these matches.'),
         ]);
       });
     }
@@ -758,9 +758,9 @@ class _CombatStatsState extends State<_CombatStats> {
                           ]),
                           const SizedBox(height: 2),
                           Text([
-                            '$casts CASTS',
-                            if (g.$4 > 0) '${(casts / g.$4).toStringAsFixed(1)} / MATCH',
-                            if (kills > 0) '$kills KILL${kills == 1 ? '' : 'S'}',
+                            '$casts casts',
+                            if (g.$4 > 0) '${(casts / g.$4).toStringAsFixed(1)} / match',
+                            if (kills > 0) '$kills kill${kills == 1 ? '' : 's'}',
                           ].join(', '), style: VText.b(12.5, color: kills > 0 ? VColors.gold : VColors.text)),
                         ]),
                       ),
@@ -769,7 +769,7 @@ class _CombatStatsState extends State<_CombatStats> {
                 }),
             ]),
           ),
-        if (agents.isEmpty) const Muted('No ability data in these matches.'),
+        if (agents.isEmpty) const EmptyPlate('No ability data in these matches.'),
       ]);
     }
 
@@ -844,7 +844,7 @@ class _EngagementMap extends StatelessWidget {
     final fk = eng.where((e) => e.kill).length, fd = eng.where((e) => !e.kill).length;
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('FIRST ENGAGEMENT MAP', style: VText.d(16, weight: FontWeight.w900)),
+        Text('First engagement map', style: VText.d(16, weight: FontWeight.w900)),
         const Muted('Where you got the first kill (green) or died first (red) in a round.', size: 10),
         const SizedBox(height: 8),
         SizedBox(
@@ -878,7 +878,7 @@ class _EngagementMap extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         PremiumSwitch<String>(
-          segments: const [ButtonSegment(value: 'all', label: Text('ALL')), ButtonSegment(value: 'attack', label: Text('ATTACK')), ButtonSegment(value: 'defense', label: Text('DEFENSE'))],
+          segments: const [ButtonSegment(value: 'all', label: Text('All')), ButtonSegment(value: 'attack', label: Text('Attack')), ButtonSegment(value: 'defense', label: Text('Defense'))],
           selected: {side},
           onSelectionChanged: (v) => onSide(v.first),
         ),
@@ -921,9 +921,9 @@ class _EngagementMap extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: StatTile(rounds == 0 ? '—' : '${(100 * fk / rounds).round()}%', 'FIRST KILL RATE · $fk / $rounds ROUNDS')),
+          Expanded(child: StatTile(rounds == 0 ? '—' : '${(100 * fk / rounds).round()}%', 'First kill rate · $fk / $rounds rounds')),
           const SizedBox(width: 6),
-          Expanded(child: StatTile(fk + fd == 0 ? '—' : '${(100 * fk / (fk + fd)).round()}%', 'OPENING DUELS WON · $fk / ${fk + fd}')),
+          Expanded(child: StatTile(fk + fd == 0 ? '—' : '${(100 * fk / (fk + fd)).round()}%', 'Opening duels won · $fk / ${fk + fd}')),
         ]),
       ]),
     );
@@ -1056,11 +1056,11 @@ class _DetailsState extends State<_Details> {
       for (final t in teams) _Team(x: x, team: t, s: s, partyColor: partyColor),
       // 2. The stats, folded: tap one to open it.
       if (rounds.isNotEmpty)
-        _fold('rounds', 'ROUNDS AND FLOW', '${rounds.where((r) => r.won).length}–${rounds.where((r) => !r.won).length} · LEAD +${x.biggestLead} · ${x.comebacks} COMEBACK${x.comebacks == 1 ? '' : 'S'}', [
+        _fold('rounds', 'ROUNDS AND FLOW', '${rounds.where((r) => r.won).length}–${rounds.where((r) => !r.won).length} · lead +${x.biggestLead} · ${x.comebacks} comeback${x.comebacks == 1 ? '' : 's'}', [
         SizedBox(
           height: 34,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            Padding(padding: const EdgeInsets.only(right: 4), child: PremiumChip(label: const Text('ALL'), selected: round == null, onSelected: (_) => setState(() => round = null))),
+            Padding(padding: const EdgeInsets.only(right: 4), child: PremiumChip(label: const Text('All'), selected: round == null, onSelected: (_) => setState(() => round = null))),
             for (final r in rounds)
               Padding(
                 padding: const EdgeInsets.only(right: 3),
@@ -1083,7 +1083,7 @@ class _DetailsState extends State<_Details> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'ROUND ${sel.n + 1} · ${sel.won ? 'WON' : 'LOST'}${sel.attack == null ? '' : sel.attack! ? ' · ATTACK' : ' · DEFENSE'} · ${sel.kills} KILL${sel.kills == 1 ? '' : 'S'} · '
+              'Round ${sel.n + 1} · ${sel.won ? 'won' : 'lost'}${sel.attack == null ? '' : sel.attack! ? ' · attack' : ' · defense'} · ${sel.kills} kill${sel.kills == 1 ? '' : 's'} · '
               'YOUR LOADOUT ${sel.loadout} vs ENEMY AVG ${sel.enemyLoadout.round()} · SPENT ${sel.spent} · KEPT ${sel.remaining}${sel.result.isEmpty ? '' : ' · ${sel.result.toUpperCase()}'}',
               style: VText.b(12.5, color: VColors.text),
             ),
@@ -1101,7 +1101,7 @@ class _DetailsState extends State<_Details> {
         ]),
         ]),
       if (rounds.isNotEmpty)
-        _fold('buys', 'ROUND BUYS', 'ECO ${buyLine('eco')} · HALF ${buyLine('half')} · FULL ${buyLine('full')}', [
+        _fold('buys', 'ROUND BUYS', 'Eco ${buyLine('eco')} · half ${buyLine('half')} · full ${buyLine('full')}', [
           SizedBox(height: 100, child: CustomPaint(painter: _BuyPainter(rounds, round), size: Size.infinite)),
           const SizedBox(height: 4),
           Wrap(spacing: 10, runSpacing: 4, children: [
@@ -1144,7 +1144,7 @@ class _DetailsState extends State<_Details> {
           ('DEFUSES', '${x.defuses}'),
         ]),
       ]),
-      _fold('shots', 'WHERE YOUR SHOTS LANDED', '${x.shots == 0 ? 0 : (100 * x.head / x.shots).round()}% HEADSHOTS', [
+      _fold('shots', 'WHERE YOUR SHOTS LANDED', '${x.shots == 0 ? 0 : (100 * x.head / x.shots).round()}% headshots', [
       Row(children: [
         SizedBox(width: 90, height: 170, child: CustomPaint(painter: _BodyPainter(x.head, x.body, x.legs))),
         const SizedBox(width: 14),
@@ -1174,7 +1174,7 @@ class _DetailsState extends State<_Details> {
           ),
         ]),
       if (rounds.isNotEmpty)
-        _fold('timeline', 'KILLS PER ROUND', '${rounds.where((r) => r.kills >= 3).length} ROUNDS WITH 3+', [
+        _fold('timeline', 'KILLS PER ROUND', '${rounds.where((r) => r.kills >= 3).length} rounds with 3+', [
         SizedBox(
           height: 70,
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -1193,7 +1193,7 @@ class _DetailsState extends State<_Details> {
         ),
         ]),
       if (x.casts.values.any((v) => v > 0))
-        _fold('casts', 'MY ABILITY CASTS', '${x.casts.values.fold<int>(0, (a, b) => a + b)} CASTS', [
+        _fold('casts', 'MY ABILITY CASTS', '${x.casts.values.fold<int>(0, (a, b) => a + b)} casts', [
         Row(children: [
           for (final c in const [('grenadeCasts', 'Grenade', 'C'), ('ability1Casts', 'Ability1', 'Q'), ('ability2Casts', 'Ability2', 'E'), ('ultimateCasts', 'Ultimate', 'X')])
             Expanded(
@@ -1244,7 +1244,7 @@ class _Team extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Text(mine ? 'YOUR TEAM' : 'OPPONENTS', style: VText.d(16, weight: FontWeight.w900, color: mine ? VColors.green : VColors.red)),
+            Text(mine ? 'Your team' : 'Opponents', style: VText.d(16, weight: FontWeight.w900, color: mine ? VColors.green : VColors.red)),
             const Spacer(),
             Text('${x.match.teamRounds[team] ?? 0} rounds', style: VText.b(12.5, color: VColors.muted)),
           ]),
@@ -1280,10 +1280,10 @@ class _Team extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Wrap(spacing: 4, runSpacing: 2, children: [
-                            if (p.puuid == x.me && AppScope.of(context).data.riotProfiles.containsKey(x.me)) const Badge2('YOU', VColors.red, small: true),
+                            if (p.puuid == x.me && AppScope.of(context).data.riotProfiles.containsKey(x.me)) const Badge2('You', VColors.red, small: true),
                             if (partyColor[p.party] != null) Badge2(stackName(x.match.parties[p.party]!.length), partyColor[p.party]!, small: true),
-                            if (p.puuid == x.matchMvp) const Badge2('MATCH MVP', VColors.gold, small: true)
-                            else if (p.puuid == x.teamMvp && mine) const Badge2('TEAM MVP', VColors.gold, small: true),
+                            if (p.puuid == x.matchMvp) const Badge2('Match MVP', VColors.gold, small: true)
+                            else if (p.puuid == x.teamMvp && mine) const Badge2('Team MVP', VColors.gold, small: true),
                           ]),
                         ),
                     ]),

@@ -66,7 +66,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
   Future<void> _import(Playbook pb) async {
     final clip = (await Clipboard.getData('text/plain'))?.text ?? '';
     if (!mounted) return;
-    final t = await askText(context, title: 'PASTE A SHARED PLAN', initial: clip.contains('VWPLAN:') || clip.contains('plan=') ? clip : '', hint: 'A VALOWISH plan code or link');
+    final t = await askText(context, title: 'Paste a shared plan', initial: clip.contains('VWPLAN:') || clip.contains('plan=') ? clip : '', hint: 'A VALOWISH plan code or link');
     if (t == null || !mounted) return;
     final p = Plan.fromShareCode(t);
     if (p == null) return toast(context, 'That isn\'t a VALOWISH plan');
@@ -94,7 +94,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
     if (!mounted || pick == null) return;
     switch (pick) {
       case 'rename':
-        final n = await askText(context, title: 'RENAME', initial: p.name);
+        final n = await askText(context, title: 'Rename', initial: p.name);
         if (n != null) {
           p.name = n.trim();
           pb.save(p);
@@ -116,7 +116,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
         Clipboard.setData(ClipboardData(text: p.shareCode));
         if (mounted) toast(context, 'Copied. Anyone can paste it in VALOWISH › Playbook › Paste a plan');
       case 'delete':
-        if (await confirm(context, title: 'DELETE THIS PLAN?', message: '"${p.name}" is deleted for good.', ok: 'DELETE', danger: true)) pb.remove(p.id);
+        if (await confirm(context, title: 'Delete this plan?', message: '"${p.name}" is deleted for good.', ok: 'Delete', danger: true)) pb.remove(p.id);
     }
     if (mounted) setState(() {});
   }
@@ -174,7 +174,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
         }
         final body = ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 160 : 100), children: [
           Row(children: [
-            Expanded(child: Text('PLAYBOOK', style: VText.d(26, weight: FontWeight.w900))),
+            Expanded(child: Text('Playbook', style: VText.d(26, weight: FontWeight.w900))),
             IconButton(tooltip: 'Paste a shared plan', icon: const Icon(Icons.link), onPressed: () => _import(pb)),
             IconButton.filled(tooltip: 'New plan', icon: const Icon(Icons.add), onPressed: () => openPlan(context, map: widget.map)),
           ]),
@@ -188,7 +188,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                   padding: const EdgeInsets.only(left: 6),
                   child: GestureDetector(
                     onLongPress: () async {
-                      if (!await confirm(context, title: 'DELETE FOLDER "${f.toUpperCase()}"?', message: 'Its plans stay, without a folder.', ok: 'DELETE')) return;
+                      if (!await confirm(context, title: 'Delete folder "${f.toUpperCase()}"?', message: 'Its plans stay, without a folder.', ok: 'Delete')) return;
                       for (final p in pb.plans.where((p) => p.folder == f)) {
                         p.folder = '';
                         pb.save(p);
@@ -205,7 +205,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                   avatar: const Icon(Icons.create_new_folder_outlined, size: 16),
                   label: const Text('New folder'),
                   onPressed: () async {
-                    final n = await askText(context, title: 'NEW FOLDER', hint: 'e.g. Ascent A executes');
+                    final n = await askText(context, title: 'New folder', hint: 'e.g. Ascent A executes');
                     if (n == null || n.trim().isEmpty) return;
                     pb.setFolders([...pb.folders.where((x) => x != n.trim()), n.trim()]);
                     setState(() => folder = n.trim());
@@ -287,7 +287,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                 PopupMenuItem(value: 'created', child: Text('Newest')),
                 PopupMenuItem(value: 'name', child: Text('Name: A to Z')),
               ],
-              child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [const Icon(Icons.sort, size: 18), const SizedBox(width: 6), Text('SORT', style: VText.m(10))])),
+              child: Padding(padding: const EdgeInsets.all(8), child: Row(children: [const Icon(Icons.sort, size: 18), const SizedBox(width: 6), Text('Sort', style: VText.m(10))])),
             ),
             const Spacer(),
             PremiumSwitch<bool>(
@@ -303,11 +303,11 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
               child: Column(children: [
                 const Icon(Icons.map_outlined, size: 48, color: VColors.muted),
                 const SizedBox(height: 10),
-                Text(filtering && before > 0 ? 'NOTHING MATCHES' : 'NO PLANS YET', style: VText.d(20, weight: FontWeight.w900)),
+                Text(filtering && before > 0 ? 'Nothing matches' : 'No plans yet', style: VText.d(20, weight: FontWeight.w900)),
                 const SizedBox(height: 4),
                 const Muted('Plan a round on any map: place agents and abilities, draw, and play it step by step.', size: 12),
                 const SizedBox(height: 12),
-                FilledButton.icon(onPressed: () => openPlan(context, map: widget.map), icon: const Icon(Icons.add), label: const Text('NEW PLAN')),
+                FilledButton.icon(onPressed: () => openPlan(context, map: widget.map), icon: const Icon(Icons.add), label: const Text('New plan')),
               ]),
             ),
           for (final e in byMap.entries) ...[
@@ -325,7 +325,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
               for (final p in e.value) Padding(padding: const EdgeInsets.only(bottom: 8), child: _card(pb, p, false)),
           ],
         ]);
-        return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('PLAYBOOK')), body: body);
+        return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('Playbook')), body: body);
       },
     );
   }
@@ -506,10 +506,10 @@ class _PlanEditorState extends State<PlanEditor> {
             context: context,
             builder: (context) => AlertDialog(
               backgroundColor: VColors.panel,
-              title: const Text('SAVE THIS PLAN?'),
+              title: const Text('Save this plan?'),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(context, 'drop'), child: const Text('DON\'T SAVE')),
-                FilledButton(onPressed: () => Navigator.pop(context, 'save'), child: const Text('SAVE')),
+                TextButton(onPressed: () => Navigator.pop(context, 'drop'), child: const Text('Don\'t save')),
+                FilledButton(onPressed: () => Navigator.pop(context, 'save'), child: const Text('Save')),
               ],
             ),
           );
@@ -522,7 +522,7 @@ class _PlanEditorState extends State<PlanEditor> {
           appBar: AppBar(
             title: GestureDetector(
               onTap: () async {
-                final n = await askText(context, title: 'NAME THIS PLAN', initial: plan.name.isEmpty ? (_map?.name ?? '') : plan.name);
+                final n = await askText(context, title: 'Name this plan', initial: plan.name.isEmpty ? (_map?.name ?? '') : plan.name);
                 if (n != null) setState(() => plan.name = n.trim());
               },
               child: Text((plan.name.isEmpty ? _map?.name ?? 'New plan' : plan.name).toUpperCase()),
@@ -715,7 +715,7 @@ class _PlanEditorState extends State<PlanEditor> {
                     onLongPress: plan.steps.length < 2
                         ? null
                         : () async {
-                            if (!await confirm(context, title: 'DELETE STEP ${i + 1}?', message: 'Everything placed in this step is removed.', ok: 'DELETE', danger: true)) return;
+                            if (!await confirm(context, title: 'Delete step ${i + 1}?', message: 'Everything placed in this step is removed.', ok: 'Delete', danger: true)) return;
                             _change(() {
                               plan.steps.removeAt(i);
                               step = step.clamp(0, plan.steps.length - 1);
@@ -767,7 +767,7 @@ class _PlanEditorState extends State<PlanEditor> {
             IconButton(tooltip: 'Turn', icon: const Icon(Icons.rotate_right), onPressed: () => _change(() => it.angle += 0.3927)),
           if (it.kind == 'text')
             IconButton(tooltip: 'Edit text', icon: const Icon(Icons.edit_outlined), onPressed: () async {
-              final t = await askText(context, title: 'TEXT', initial: it.text);
+              final t = await askText(context, title: 'Text', initial: it.text);
               if (t != null) _change(() => it.text = t);
             }),
           if (it.kind == 'agent' || it.kind == 'ability' || it.kind == 'tool')
@@ -901,11 +901,11 @@ class _PlanEditorState extends State<PlanEditor> {
           Expanded(
             child: OutlinedButton.icon(
               onPressed: () async {
-                final t = await askText(context, title: 'ADD TEXT', hint: 'e.g. Wait for the flash');
+                final t = await askText(context, title: 'Add text', hint: 'e.g. Wait for the flash');
                 if (t != null && t.trim().isNotEmpty) _add(PlanItem(id: _id(), kind: 'text', text: t.trim(), color: team == 'enemy' ? 0xFFFF4655 : 0xFF4DA3FF));
               },
               icon: const Icon(Icons.title, size: 18),
-              label: const Text('TEXT'),
+              label: const Text('Text'),
             ),
           ),
           const SizedBox(width: 8),
@@ -913,7 +913,7 @@ class _PlanEditorState extends State<PlanEditor> {
             child: OutlinedButton.icon(
               onPressed: _addImage,
               icon: const Icon(Icons.image_outlined, size: 18),
-              label: const Text('IMAGE'),
+              label: const Text('Image'),
             ),
           ),
         ]),
@@ -952,7 +952,7 @@ class _PlanEditorState extends State<PlanEditor> {
     );
     if (!mounted || how == null) return;
     if (how == 'link') {
-      final u = await askText(context, title: 'IMAGE LINK', hint: 'https://…');
+      final u = await askText(context, title: 'Image link', hint: 'https://…');
       if (u != null && u.startsWith('http')) _add(PlanItem(id: _id(), kind: 'image', ref: u.trim()));
       return;
     }
@@ -1137,9 +1137,9 @@ class _PlanEditorState extends State<PlanEditor> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('MORE', style: VText.d(22, weight: FontWeight.w900)),
+                  Text('More', style: VText.d(22, weight: FontWeight.w900)),
                   const SizedBox(height: 10),
-                  Text('PLAN', style: VText.m(10)),
+                  Text('Plan', style: VText.m(10)),
                   const SizedBox(height: 6),
                   Row(children: [
                     Expanded(
@@ -1149,7 +1149,7 @@ class _PlanEditorState extends State<PlanEditor> {
                           Navigator.pop(context);
                         },
                         icon: const Icon(Icons.swap_horiz),
-                        label: Text(plan.side == 'defense' ? 'MAKE IT ATTACK' : 'MAKE IT DEFENSE'),
+                        label: Text(plan.side == 'defense' ? 'Make it attack' : 'Make it defense'),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1160,12 +1160,12 @@ class _PlanEditorState extends State<PlanEditor> {
                           _duplicatePlan();
                         },
                         icon: const Icon(Icons.copy_all_outlined),
-                        label: const Text('DUPLICATE PLAN'),
+                        label: const Text('Duplicate plan'),
                       ),
                     ),
                   ]),
                   const SizedBox(height: 14),
-                  Text('PLAYBACK SPEED', style: VText.m(10)),
+                  Text('Playback speed', style: VText.m(10)),
                   const SizedBox(height: 6),
                   PremiumSwitch<double>(
                     segments: const [ButtonSegment(value: 0.5, label: Text('0.5x')), ButtonSegment(value: 1, label: Text('1x')), ButtonSegment(value: 2, label: Text('2x'))],
@@ -1173,7 +1173,7 @@ class _PlanEditorState extends State<PlanEditor> {
                     onSelectionChanged: (v) => setT(() => setState(() => speed = v.first)),
                   ),
                   const SizedBox(height: 14),
-                  Text('ICON SIZE', style: VText.m(10)),
+                  Text('Icon size', style: VText.m(10)),
                   const SizedBox(height: 6),
                   PremiumSwitch<double>(
                     segments: const [ButtonSegment(value: 0.75, label: Text('Small')), ButtonSegment(value: 1, label: Text('Medium')), ButtonSegment(value: 1.35, label: Text('Large'))],
@@ -1184,7 +1184,7 @@ class _PlanEditorState extends State<PlanEditor> {
                     },
                   ),
                   const SizedBox(height: 14),
-                  Text('CLEAR', style: VText.m(10)),
+                  Text('Clear', style: VText.m(10)),
                   const SizedBox(height: 6),
                   PremiumSwitch<bool>(
                     segments: const [ButtonSegment(value: false, label: Text('This step')), ButtonSegment(value: true, label: Text('All steps'))],
@@ -1199,7 +1199,7 @@ class _PlanEditorState extends State<PlanEditor> {
                   const SizedBox(height: 8),
                   TextButton.icon(
                     onPressed: () async {
-                      if (!await confirm(context, title: 'CLEAR EVERYTHING?', message: 'Every step goes back to an empty map. Undo can bring it back.', ok: 'CLEAR', danger: true)) return;
+                      if (!await confirm(context, title: 'Clear everything?', message: 'Every step goes back to an empty map. Undo can bring it back.', ok: 'Clear', danger: true)) return;
                       _change(() {
                         plan.steps = [[]];
                         step = 0;
@@ -1207,7 +1207,7 @@ class _PlanEditorState extends State<PlanEditor> {
                       if (context.mounted) Navigator.pop(context);
                     },
                     icon: const Icon(Icons.delete_sweep_outlined, color: VColors.red),
-                    label: const Text('CLEAR EVERYTHING', style: TextStyle(color: VColors.red)),
+                    label: const Text('Clear everything', style: TextStyle(color: VColors.red)),
                   ),
                 ]),
               ),

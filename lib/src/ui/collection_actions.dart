@@ -41,7 +41,7 @@ void undoable(AppData d, String label, void Function() change) {
     ..showSnackBar(SnackBar(
       content: Text(label),
       duration: const Duration(seconds: 6),
-      action: SnackBarAction(label: 'UNDO', onPressed: () => _restore(d, snap)),
+      action: SnackBarAction(label: 'Undo', onPressed: () => _restore(d, snap)),
     ));
 }
 
@@ -181,12 +181,12 @@ class _SelectionBar extends StatelessWidget {
                 listenable: sel,
                 builder: (context, _) => Row(children: [
                   IconButton(tooltip: 'Stop selecting', icon: const Icon(Icons.close), onPressed: sel.clear),
-                  Expanded(child: Text('${sel.ids.length} SELECTED', style: VText.d(16, weight: FontWeight.w900))),
-                  TextButton(onPressed: () => sel.selectAll(context), child: const Text('ALL')),
+                  Expanded(child: Text('${sel.ids.length} selected', style: VText.d(16, weight: FontWeight.w900))),
+                  TextButton(onPressed: () => sel.selectAll(context), child: const Text('All')),
                   FilledButton.icon(
                     onPressed: () => showBatchActions(context),
                     icon: const Icon(Icons.bolt, size: 18),
-                    label: const Text('ACTIONS'),
+                    label: const Text('Actions'),
                   ),
                 ]),
               ),
@@ -221,7 +221,7 @@ Future<void> showBatchActions(BuildContext context) async {
     builder: (c) => SafeArea(
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('${ids.length} ITEMS', style: VText.d(20, weight: FontWeight.w900))),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('${ids.length} items', style: VText.d(20, weight: FontWeight.w900))),
           act(c, Icons.favorite, 'Add to Wishlist', () => undoable(d, 'Added to your Wishlist', () => d.addAll('wishlist', ids))),
           act(c, Icons.heart_broken_outlined, 'Remove from Wishlist', () => undoable(d, 'Removed from your Wishlist', () => _removeAll(d, 'wishlist', ids))),
           act(c, Icons.format_list_numbered, 'Add to Priority', () => undoable(d, 'Added to Priority', () {
@@ -293,12 +293,12 @@ Future<void> showItemActions(BuildContext context, Item it) {
             row(Icons.build_outlined, 'Add to Custom… (list, loadout, preset, plan)', () => showAddToCustom(context, it)),
             row(Icons.science_outlined, 'Add to a buying plan', () => d.addToPlan([it.id])),
             if (it.kind == 'skins') row(Icons.compare_arrows, 'Compare with…', () async {
-              final other = await pickItems(context, title: 'COMPARE WITH', kinds: const ['skins'], max: 2);
+              final other = await pickItems(context, title: 'Compare with', kinds: const ['skins'], max: 2);
               if (other != null && other.isNotEmpty && context.mounted) openCompare(context, [it.id, ...other]);
             }),
             row(Icons.sell_outlined, 'Set my price…', () async {
               final cur = asMap(d.db['prices'])[it.id];
-              final v = await askText(context, title: 'MY PRICE FOR ${it.name.toUpperCase()}', initial: cur == null ? '' : '$cur', number: true, hint: 'VP · leave empty for the real price');
+              final v = await askText(context, title: 'My price for ${it.name.toUpperCase()}', initial: cur == null ? '' : '$cur', number: true, hint: 'VP · leave empty for the real price');
               if (v == null) return;
               final n = num.tryParse(v.replaceAll(',', '').trim());
               d.setCustomPrice(it.id, n == null || n < 0 ? null : n);
@@ -326,7 +326,7 @@ Future<void> addToLoadout(BuildContext context, Item it) async {
   final id = await showModalBottomSheet<String>(
     context: context,
     builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      ListTile(title: Text('PUT ${it.name.toUpperCase()} IN…', style: VText.d(18, weight: FontWeight.w900))),
+      ListTile(title: Text('Put ${it.name.toUpperCase()} in…', style: VText.d(18, weight: FontWeight.w900))),
       for (final l in lists) ListTile(leading: const Icon(Icons.view_quilt_outlined), title: Text('${l['name']}'), onTap: () => Navigator.pop(c, '${l['id']}')),
     ])),
   );
@@ -351,7 +351,7 @@ Future<void> addToTierList(BuildContext context, List<String> ids) async {
     builder: (c) => SafeArea(
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('ADD ${ids.length} TO…', style: VText.d(20, weight: FontWeight.w900))),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text('Add ${ids.length} to…', style: VText.d(20, weight: FontWeight.w900))),
           for (final l in lists) ...[
             Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 4), child: Text('${l['name']}'.toUpperCase(), style: VText.m(11, color: VColors.text))),
             Padding(
@@ -541,15 +541,15 @@ class _MultiPickerState extends State<_MultiPicker> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
-                if (picked.isNotEmpty) TextButton(onPressed: () => setState(picked.clear), child: const Text('CLEAR')),
+                if (picked.isNotEmpty) TextButton(onPressed: () => setState(picked.clear), child: const Text('Clear')),
                 TextButton(onPressed: () => setState(() {
                   for (final x in pool) {
                     if (picked.length >= widget.max) break;
                     if (!picked.contains(x.id) && !widget.already.contains(x.id)) picked.add(x.id);
                   }
-                }), child: const Text('ALL SHOWN')),
+                }), child: const Text('All shown')),
                 const Spacer(),
-                FilledButton(onPressed: picked.isEmpty ? null : () => Navigator.pop(context, picked), child: Text('ADD (${picked.length})')),
+                FilledButton(onPressed: picked.isEmpty ? null : () => Navigator.pop(context, picked), child: Text('Add (${picked.length})')),
               ]),
             ),
           ),
@@ -600,13 +600,13 @@ class _CompareScreenState extends State<CompareScreen> {
       ];
       final w = MediaQuery.sizeOf(context).width;
       return Scaffold(
-        appBar: AppBar(title: const Text('COMPARE'), actions: [
+        appBar: AppBar(title: const Text('Compare'), actions: [
           if (ids.length < 3)
             IconButton(
               tooltip: 'Add a skin',
               icon: const Icon(Icons.add),
               onPressed: () async {
-                final more = await pickItems(context, title: 'ADD TO COMPARE', kinds: const ['skins'], max: 3 - ids.length, already: ids.toSet());
+                final more = await pickItems(context, title: 'Add to compare', kinds: const ['skins'], max: 3 - ids.length, already: ids.toSet());
                 if (more != null) setState(() => ids = [...ids, ...more].take(3).toList());
               },
             ),

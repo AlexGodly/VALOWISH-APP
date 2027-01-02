@@ -13,7 +13,7 @@ import 'net_image.dart';
 /// Colors that mark players who queued together.
 const List<Color> kPartyColors = [VColor(0xFFF2B33D), VColor(0xFF4FD1E8), VColor(0xFFB98CFF), VColor(0xFF3FD18B), VColor(0xFFFF7FBF), VColor(0xFFFF8A3D)];
 
-String stackName(int n) => switch (n) { 2 => 'DUO', 3 => 'TRIO', 4 => '4-STACK', 5 => '5-STACK', _ => '$n-STACK' };
+String stackName(int n) => switch (n) { 2 => 'DUO', 3 => 'TRIO', 4 => '4-STACK', 5 => '5-STACK', _ => '$n-stack' };
 
 String queueName(String q) => Queues.instance.name(q).toUpperCase();
 
@@ -38,15 +38,15 @@ class RiotProfileSection extends StatelessWidget {
       if (matches) ...[
       if (this.rank) const SizedBox(height: 18),
       Row(children: [
-        Expanded(child: Text('RECENT MATCHES', style: VText.d(24, weight: FontWeight.w900))),
+        Expanded(child: Text('Recent matches', style: VText.d(24, weight: FontWeight.w900))),
         if (r.profileBusy)
           const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
         else
           IconButton(tooltip: 'Reload', onPressed: () => r.loadProfile(s.content, force: true), icon: const Icon(Icons.refresh, color: VColors.muted)),
       ]),
-      Text('PARTY MARKERS SHOW WHO QUEUED TOGETHER', style: VText.m(10)),
+      Text('Party markers show who queued together', style: VText.m(10)),
       const SizedBox(height: 8),
-      if (r.matches.isEmpty && !r.profileBusy) const Muted('No recent matches.'),
+      if (r.matches.isEmpty && !r.profileBusy) const EmptyPlate('No recent matches.'),
       for (final m in r.matches) ...[
         _MatchRow(match: m, me: a.puuid),
         const SizedBox(height: 8),
@@ -73,8 +73,8 @@ class _RankCard extends StatelessWidget {
         SizedBox(width: 84, height: 84, child: cur == null || cur.icon.isEmpty ? const SizedBox.shrink() : webImage(cur.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('CURRENT RANK', style: VText.m(10)),
-          Text((cur?.name ?? 'UNRANKED').toUpperCase(), style: VText.d(30, weight: FontWeight.w900, color: color == VColors.muted ? VColors.text : color)),
+          Text('Current rank', style: VText.m(10)),
+          Text((cur?.name ?? 'Unranked').toUpperCase(), style: VText.d(30, weight: FontWeight.w900, color: color == VColors.muted ? VColors.text : color)),
           const SizedBox(height: 6),
           Row(children: [
             Expanded(child: Bar(rank.rr / 100, color)),
@@ -87,8 +87,8 @@ class _RankCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           Text([
-            if (peak != null) 'PEAK ${peak.name.toUpperCase()}',
-            if (rank.games > 0) 'THIS ACT ${rank.wins}W ${losses}L',
+            if (peak != null) 'Peak ${peak.name.toUpperCase()}',
+            if (rank.games > 0) 'This act ${rank.wins}W ${losses}L',
           ].join('  ·  '), style: VText.m(10)),
         ])),
       ]),
@@ -144,9 +144,9 @@ class _MatchRow extends StatelessWidget {
               Text('${queueName(match.queue)} · ${p.kills}/${p.deaths}/${p.assists} · ${p.acs.round()} ACS', style: VText.m(10, color: VColors.text)),
               const SizedBox(height: 4),
               Wrap(spacing: 4, runSpacing: 2, children: [
-                if (myParty != null) Badge2('YOU · ${stackName(myParty.length)}', kPartyColors[0], small: true),
-                for (final n in allyStacks) Badge2('ALLY ${stackName(n)}', kPartyColors[1], small: true),
-                for (final n in enemyStacks) Badge2('ENEMY ${stackName(n)}', VColors.red, small: true),
+                if (myParty != null) Badge2('You · ${stackName(myParty.length)}', kPartyColors[0], small: true),
+                for (final n in allyStacks) Badge2('Ally ${stackName(n)}', kPartyColors[1], small: true),
+                for (final n in enemyStacks) Badge2('Enemy ${stackName(n)}', VColors.red, small: true),
               ]),
             ])),
             Padding(
@@ -184,9 +184,9 @@ class MatchScreen extends StatelessWidget {
             child: SizedBox(height: 140, child: webImage(map.extra, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
           ),
         const SizedBox(height: 12),
-        Text('${queueName(match.queue)} · ${match.start.toLocal().toString().substring(0, 16)} · ${(match.lengthMs / 60000).round()} MIN', style: VText.m(11)),
+        Text('${queueName(match.queue)} · ${match.start.toLocal().toString().substring(0, 16)} · ${(match.lengthMs / 60000).round()} min', style: VText.m(11)),
         const SizedBox(height: 6),
-        if (parties.isEmpty) const Muted('Everyone queued solo.') else Text('${parties.length} PART${parties.length == 1 ? 'Y' : 'IES'} IN THIS MATCH', style: VText.d(16, weight: FontWeight.w800)),
+        if (parties.isEmpty) const Muted('Everyone queued solo.') else Text('${parties.length} part${parties.length == 1 ? 'y' : 'ies'} in this match', style: VText.d(16, weight: FontWeight.w800)),
         const SizedBox(height: 12),
         VwLobby([for (final x in match.players) if (x.puuid != me && x.name.isNotEmpty) x.puuid]),
         for (final t in teams) ...[
@@ -215,9 +215,9 @@ class _TeamBlock extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(mine ? 'YOUR TEAM' : 'ENEMY TEAM', style: VText.d(18, weight: FontWeight.w900, color: color)),
+          Text(mine ? 'Your team' : 'Enemy team', style: VText.d(18, weight: FontWeight.w900, color: color)),
           const Spacer(),
-          if (team.isNotEmpty) Text('${match.teamRounds[team] ?? 0} ROUNDS${won ? ' · WON' : ''}', style: VText.m(11)),
+          if (team.isNotEmpty) Text('${match.teamRounds[team] ?? 0} rounds${won ? ' · won' : ''}', style: VText.m(11)),
         ]),
         const SizedBox(height: 6),
         for (final pl in players)
@@ -238,7 +238,7 @@ class _TeamBlock extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(pl.name.isEmpty ? 'Hidden player' : pl.riotId, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13, weight: FontWeight.w600)),
                 if (partyColor[pl.party] != null)
-                  Text('PARTY · ${stackName(match.parties[pl.party]!.length)}', style: VText.m(9, color: partyColor[pl.party]!)),
+                  Text('Party · ${stackName(match.parties[pl.party]!.length)}', style: VText.m(9, color: partyColor[pl.party]!)),
               ])),
               if (pl.puuid != me && pl.name.isNotEmpty) VwMark(pl.puuid, size: 28),
               if (pl.tier > 2)

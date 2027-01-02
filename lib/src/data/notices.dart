@@ -15,6 +15,7 @@ import '../platform/notifications.dart';
 import 'app_data.dart';
 import 'card_book.dart';
 import 'json_util.dart';
+import 'online.dart';
 import 'people.dart';
 import 'perf.dart';
 import 'store_prefs.dart';
@@ -83,6 +84,12 @@ class Notices extends ChangeNotifier {
   /// The invites you can still answer.
   List<Notice> get invites => [for (final n in all) if (n.kind == 'party' && n.m['code'] != null && n.m['answer'] == null && DateTime.now().difference(n.at).inMinutes < kInviteMinutes) n];
 
+  /// 43.0: friends who ask to join your party, and you can still let in.
+  List<Notice> get asks => [for (final n in all) if (n.kind == 'party' && n.m['ask'] != null && n.m['code'] == null && n.m['answer'] == null && DateTime.now().difference(n.at).inMinutes < kInviteMinutes) n];
+
+  /// Someone let you into their party (set by the app).
+  void Function(Notice n)? onEnter;
+
   SupabaseClient get _db => Supabase.instance.client;
   bool get ready => _data != null && _uid.isNotEmpty;
 
@@ -149,6 +156,8 @@ class Notices extends ChangeNotifier {
       return;
     }
     if (_front) {
+      // 43.0: do not disturb: it waits in the list.
+      if (Online.instance.quiet) return;
       onNew?.call(n);
     } else if (StorePrefs.instance.on('notice.system')) {
       final (t, b) = words(n);
@@ -399,6 +408,27 @@ class Notices extends ChangeNotifier {
             final fee = (info['fee'] as num?)?.toInt() ?? 0;
             add('party', {'from': from, 'code': '${info['code']}', 'title': '@$from invites you to play', 'body': '${info['title'] ?? 'A game'} · ${fee == 0 ? 'free entry' : '${_n(fee)} WishCoins entry'}', 'game': '${info['game'] ?? ''}'}, at: at);
           }
+          continue;
+        case 'ask':
+          final fresh = at == null || DateTime.now().difference(at).inMinutes < kInviteMinutes;
+          if (fresh && kindOn('party')) {
+            for (final o in asks) {
+              if (o.from == from) remove(o.id);
+            }
+            add('party', {'from': from, 'ask': '${info['kind']}', 'title': '@$from asks to join your party', 'body': info['kind'] == 'val' ? 'Your VALORANT party' : 'Your VALOWISH party'}, at: at);
+          }
+          continue;
+        case 'ask_yes':
+          final fresh = at == null || DateTime.now().difference(at).inMinutes < kInviteMinutes;
+          final n = add('party', {'from': from, 'ask': '${info['kind']}', 'code': '${info['code'] ?? ''}', 'title': '@$from let you into their party', 'body': info['kind'] == 'val' ? 'Code ${info['code']} in VALORANT' : 'A VALOWISH party'}, at: at, quiet: fresh && _front && onEnter != null);
+          if (fresh && _front) onEnter?.call(n);
+          continue;
+        case 'ask_no':
+          add('party', {'from': from, 'title': '@$from can\'t take you right now'}, at: at);
+          continue;
+        case 'ban':
+          book.addCards(ids);
+          add('drop', {'title': 'A card left the game', 'body': 'You were selling ${ids.length == 1 ? 'a card' : '${ids.length} cards'} that ${ids.length == 1 ? 'was' : 'were'} taken out of the game. You get what ${ids.length == 1 ? 'it is' : 'they are'} worth.'}, at: at);
           continue;
         case 'party_no':
           add('party', {'from': from, 'title': '@$from can\'t join right now', 'read': true}, at: at);

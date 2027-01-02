@@ -337,10 +337,10 @@ class _BlackjackGameState extends State<BlackjackGame> {
     var paid = 0;
     String t;
     if (m > 21) {
-      t = 'BUST · LOST ${fmt(stake)}';
+      t = 'Bust · lost ${fmt(stake)}';
     } else if (blackjack && !(d == 21 && dealer.length == 2)) {
       paid = (stake * 2.5).round();
-      t = 'BLACKJACK! +${fmt(paid - stake)}';
+      t = 'Blackjack! +${fmt(paid - stake)}';
     } else if (d > 21 || m > d) {
       paid = stake * 2;
       t = '+${fmt(stake)}';
@@ -348,7 +348,7 @@ class _BlackjackGameState extends State<BlackjackGame> {
       paid = stake;
       t = 'PUSH · BET BACK';
     } else {
-      t = 'DEALER WINS · LOST ${fmt(stake)}';
+      t = 'Dealer wins · lost ${fmt(stake)}';
     }
     settle(context, stake, paid, 'Blackjack');
     setState(() {
@@ -368,14 +368,14 @@ class _BlackjackGameState extends State<BlackjackGame> {
         if (!live) BetPicker(bet: bet, color: const VColor(0xFF2FD18B), onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
         if (!live)
-          SizedBox(width: double.infinity, child: FilledButton(style: playStyle(const VColor(0xFF2FD18B)), onPressed: _deal, child: const Text('DEAL')))
+          SizedBox(width: double.infinity, child: FilledButton(style: playStyle(const VColor(0xFF2FD18B)), onPressed: _deal, child: const Text('Deal')))
         else
           Row(children: [
-            Expanded(child: FilledButton(style: playStyle(const VColor(0xFF2FD18B)), onPressed: _hit, child: const Text('HIT'))),
+            Expanded(child: FilledButton(style: playStyle(const VColor(0xFF2FD18B)), onPressed: _hit, child: const Text('Hit'))),
             const SizedBox(width: 6),
-            Expanded(child: FilledButton(style: playStyle(VColors.gold), onPressed: () => _finish(), child: const Text('STAND'))),
+            Expanded(child: FilledButton(style: playStyle(VColors.gold), onPressed: () => _finish(), child: const Text('Stand'))),
             const SizedBox(width: 6),
-            Expanded(child: FilledButton(style: playStyle(VColors.violet), onPressed: me.length == 2 ? _double : null, child: const Text('DOUBLE'))),
+            Expanded(child: FilledButton(style: playStyle(VColors.violet), onPressed: me.length == 2 ? _double : null, child: const Text('Double'))),
           ]),
       ]),
       child: Stack(children: [
@@ -383,7 +383,7 @@ class _BlackjackGameState extends State<BlackjackGame> {
         Center(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('DEALER  ', style: VText.m(11, color: VColors.white70)),
+              Text('Dealer  ', style: VText.m(11, color: VColors.white70)),
               if (dealer.isNotEmpty) scorePill(live ? '${total([dealer.first])} + ?' : '${total(dealer)}', VColors.red),
             ]),
             const SizedBox(height: 8),
@@ -393,15 +393,15 @@ class _BlackjackGameState extends State<BlackjackGame> {
             ),
             const SizedBox(height: 26),
             // The felt marking.
-            Text('BLACKJACK PAYS 3 TO 2', style: VText.d(13, weight: FontWeight.w900, color: const VColor(0xFFFFD25A).withValues(alpha: 0.55), spacing: 3)),
-            Text('DEALER STANDS ON 17', style: VText.m(9, color: VColors.white38)),
+            Text('Blackjack pays 3 to 2', style: VText.d(13, weight: FontWeight.w900, color: const VColor(0xFFFFD25A).withValues(alpha: 0.55), spacing: 3)),
+            Text('Dealer stands on 17', style: VText.m(9, color: VColors.white38)),
             const SizedBox(height: 22),
             SizedBox(
               height: cw * 1.4 + 8,
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < me.length; i++) CardView(key: ValueKey('m$round-$i'), card: me[i], width: cw, dealDelay: i < 2 ? i * 360 : 0)]),
             ),
             const SizedBox(height: 8),
-            if (me.isNotEmpty) scorePill('YOU ${total(me)}', total(me) > 21 ? VColors.red : const VColor(0xFF2FD18B)),
+            if (me.isNotEmpty) scorePill('You ${total(me)}', total(me) > 21 ? VColors.red : const VColor(0xFF2FD18B)),
             const SizedBox(height: 10),
             ResultLine(text: msg, win: win),
           ]),
@@ -512,7 +512,7 @@ class _PokerGameState extends State<PokerGame> {
     setState(() {
       stage = 'show';
       win = best;
-      msg = best ? '${_handNames[mine.first].toUpperCase()} · +${fmt(paid - bet)}' : '${_handNames[mine.first].toUpperCase()} · LOST ${fmt(bet)}';
+      msg = best ? '${_handNames[mine.first].toUpperCase()} · +${fmt(paid - bet)}' : '${_handNames[mine.first].toUpperCase()} · lost ${fmt(bet)}';
     });
   }
 
@@ -532,7 +532,7 @@ class _PokerGameState extends State<PokerGame> {
           child: FilledButton(
             style: playStyle(const VColor(0xFF4FB8E8)),
             onPressed: stage == 'draw' ? _draw : _deal,
-            child: Text(stage == 'draw' ? (swap.isEmpty ? 'KEEP ALL · SHOWDOWN' : 'SWAP ${swap.length} · SHOWDOWN') : 'DEAL (ANTE)'),
+            child: Text(stage == 'draw' ? (swap.isEmpty ? 'Keep all · showdown' : 'Swap ${swap.length} · showdown') : 'Deal (ante)'),
           ),
         ),
       ]),
@@ -624,7 +624,7 @@ class _MinesGameState extends State<MinesGame> {
         live = false;
         boom = true;
         win = false;
-        msg = 'BOOM · LOST ${fmt(bet)}';
+        msg = 'Boom · lost ${fmt(bet)}';
       });
       return;
     }
@@ -654,7 +654,7 @@ class _MinesGameState extends State<MinesGame> {
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         if (!live)
           Row(children: [
-            Text('MINES $mines', style: VText.b(13, weight: FontWeight.w800)),
+            Text('Mines $mines', style: VText.b(13, weight: FontWeight.w800)),
             Expanded(child: Slider(value: mines.toDouble(), min: 1, max: 20, divisions: 19, onChanged: (v) => setState(() => mines = v.round()))),
           ]),
         if (!live) BetPicker(bet: bet, color: VColors.amber, onChanged: (v) => setState(() => bet = v)),
@@ -662,8 +662,8 @@ class _MinesGameState extends State<MinesGame> {
         SizedBox(
           width: double.infinity,
           child: live
-              ? FilledButton(style: playStyle(VColors.green), onPressed: open.isEmpty ? null : _cash, child: Text('CASH OUT ${mult.toStringAsFixed(2)}× · ${fmt((bet * mult).round())}'))
-              : FilledButton(style: playStyle(VColors.amber), onPressed: _start, child: const Text('START')),
+              ? FilledButton(style: playStyle(VColors.green), onPressed: open.isEmpty ? null : _cash, child: Text('Cash out ${mult.toStringAsFixed(2)}× · ${fmt((bet * mult).round())}'))
+              : FilledButton(style: playStyle(VColors.amber), onPressed: _start, child: const Text('Start')),
         ),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -764,7 +764,7 @@ class _CrashGameState extends State<CrashGame> {
           live = false;
           crashed = true;
           win = false;
-          msg = 'CRASHED AT ${crashAt.toStringAsFixed(2)}× · LOST ${fmt(bet)}';
+          msg = 'Crashed at ${crashAt.toStringAsFixed(2)}× · lost ${fmt(bet)}';
           history.insert(0, crashAt);
         });
         return;
@@ -786,7 +786,7 @@ class _CrashGameState extends State<CrashGame> {
     setState(() {
       live = false;
       win = true;
-      msg = 'CASHED ${m.toStringAsFixed(2)}× · +${fmt(paid - bet)}';
+      msg = 'Cashed ${m.toStringAsFixed(2)}× · +${fmt(paid - bet)}';
       history.insert(0, crashAt);
     });
   }
@@ -798,7 +798,7 @@ class _CrashGameState extends State<CrashGame> {
         bottom: Column(mainAxisSize: MainAxisSize.min, children: [
           if (!live) ...[
             Row(children: [
-              Text(auto <= 1 ? 'AUTO CASH-OUT OFF' : 'AUTO AT ${auto.toStringAsFixed(1)}×', style: VText.b(12, weight: FontWeight.w800)),
+              Text(auto <= 1 ? 'Auto cash-out off' : 'Auto at ${auto.toStringAsFixed(1)}×', style: VText.b(12, weight: FontWeight.w800)),
               Expanded(child: Slider(value: auto.clamp(1.0, 10.0), min: 1, max: 10, divisions: 90, onChanged: (v) => setState(() => auto = v))),
             ]),
             BetPicker(bet: bet, color: VColors.red, onChanged: (v) => setState(() => bet = v)),
@@ -807,8 +807,8 @@ class _CrashGameState extends State<CrashGame> {
           SizedBox(
             width: double.infinity,
             child: live
-                ? FilledButton(style: playStyle(VColors.green), onPressed: _cash, child: Text('CASH OUT · ${fmt((bet * m).round())}'))
-                : FilledButton(style: playStyle(VColors.red), onPressed: _start, child: const Text('LAUNCH')),
+                ? FilledButton(style: playStyle(VColors.green), onPressed: _cash, child: Text('Cash out · ${fmt((bet * m).round())}'))
+                : FilledButton(style: playStyle(VColors.red), onPressed: _start, child: const Text('Launch')),
           ),
         ]),
         child: Padding(
@@ -961,7 +961,7 @@ class _TowerGameState extends State<TowerGame> {
       setState(() {
         live = false;
         win = false;
-        msg = 'TRAPPED · LOST ${fmt(bet)}';
+        msg = 'Trapped · lost ${fmt(bet)}';
       });
       return;
     }
@@ -992,8 +992,8 @@ class _TowerGameState extends State<TowerGame> {
           SizedBox(
             width: double.infinity,
             child: live
-                ? FilledButton(style: playStyle(VColors.green), onPressed: floor == 0 ? null : _cash, child: Text('CASH OUT ${mult.toStringAsFixed(2)}×'))
-                : FilledButton(style: playStyle(VColors.violet), onPressed: _start, child: const Text('START CLIMBING')),
+                ? FilledButton(style: playStyle(VColors.green), onPressed: floor == 0 ? null : _cash, child: Text('Cash out ${mult.toStringAsFixed(2)}×'))
+                : FilledButton(style: playStyle(VColors.violet), onPressed: _start, child: const Text('Start climbing')),
           ),
         ]),
         child: SingleChildScrollView(
@@ -1040,7 +1040,7 @@ class _TowerGameState extends State<TowerGame> {
               ),
               Container(width: 340, height: 10, decoration: const BoxDecoration(color: VColor(0xFF3A3050), borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)))),
               const SizedBox(height: 10),
-              if (live && floor > 0) scorePill('FLOOR $floor · ${mult.toStringAsFixed(2)}×', VColors.gold),
+              if (live && floor > 0) scorePill('Floor $floor · ${mult.toStringAsFixed(2)}×', VColors.gold),
               const SizedBox(height: 6),
               ResultLine(text: msg, win: win),
             ]),
@@ -1154,7 +1154,7 @@ class _PlinkoGameState extends State<PlinkoGame> with SingleTickerProviderStateM
       busy = false;
       bucket = b;
       win = paid >= bet;
-      msg = paid >= bet ? '${_plinkoMults[b]}× · +${fmt(paid - bet)}' : '${_plinkoMults[b]}× · BACK ${fmt(paid)}';
+      msg = paid >= bet ? '${_plinkoMults[b]}× · +${fmt(paid - bet)}' : '${_plinkoMults[b]}× · back ${fmt(paid)}';
     });
   }
 
@@ -1167,7 +1167,7 @@ class _PlinkoGameState extends State<PlinkoGame> with SingleTickerProviderStateM
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         BetPicker(bet: bet, enabled: !busy, color: const VColor(0xFF4FB8E8), onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(const VColor(0xFF4FB8E8)), onPressed: busy ? null : _drop, child: const Text('DROP BALL'))),
+        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(const VColor(0xFF4FB8E8)), onPressed: busy ? null : _drop, child: const Text('Drop ball'))),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         SizedBox(
@@ -1298,7 +1298,7 @@ class _HiLoGameState extends State<HiLoGame> {
         cur = next;
         live = false;
         win = false;
-        msg = 'WRONG · LOST ${fmt(bet)}';
+        msg = 'Wrong · lost ${fmt(bet)}';
       });
       return;
     }
@@ -1331,16 +1331,16 @@ class _HiLoGameState extends State<HiLoGame> {
         if (!live) BetPicker(bet: bet, color: VColors.green, onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
         if (!live)
-          SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.green), onPressed: _start, child: const Text('DEAL')))
+          SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.green), onPressed: _start, child: const Text('Deal')))
         else
           Column(children: [
             Row(children: [
-              Expanded(child: FilledButton(style: playStyle(const VColor(0xFF4FB8E8)), onPressed: _p(true) > 0 ? () => _guess(true) : null, child: Text('HIGHER ${(0.97 / math.max(0.01, _p(true))).toStringAsFixed(2)}×'))),
+              Expanded(child: FilledButton(style: playStyle(const VColor(0xFF4FB8E8)), onPressed: _p(true) > 0 ? () => _guess(true) : null, child: Text('Higher ${(0.97 / math.max(0.01, _p(true))).toStringAsFixed(2)}×'))),
               const SizedBox(width: 8),
-              Expanded(child: FilledButton(style: playStyle(VColors.red), onPressed: _p(false) > 0 ? () => _guess(false) : null, child: Text('LOWER ${(0.97 / math.max(0.01, _p(false))).toStringAsFixed(2)}×'))),
+              Expanded(child: FilledButton(style: playStyle(VColors.red), onPressed: _p(false) > 0 ? () => _guess(false) : null, child: Text('Lower ${(0.97 / math.max(0.01, _p(false))).toStringAsFixed(2)}×'))),
             ]),
             const SizedBox(height: 8),
-            SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.gold), onPressed: streak == 0 ? null : _cash, child: Text('CASH OUT ${mult.toStringAsFixed(2)}× · ${fmt((bet * mult).round())}'))),
+            SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.gold), onPressed: streak == 0 ? null : _cash, child: Text('Cash out ${mult.toStringAsFixed(2)}× · ${fmt((bet * mult).round())}'))),
           ]),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1351,7 +1351,7 @@ class _HiLoGameState extends State<HiLoGame> {
             CardView(key: ValueKey('${c.rank}${c.suit}${deck.length}'), card: c, width: 150),
           ]),
         const SizedBox(height: 14),
-        if (live) Text('STREAK $streak · ${mult.toStringAsFixed(2)}×', style: VText.d(20, weight: FontWeight.w900, color: VColors.gold)),
+        if (live) Text('Streak $streak · ${mult.toStringAsFixed(2)}×', style: VText.d(20, weight: FontWeight.w900, color: VColors.gold)),
         ResultLine(text: msg, win: win),
         Text('Equal cards lose. Each right guess multiplies your win; cash out any time.', textAlign: TextAlign.center, style: VText.b(12, color: VColors.white60)),
       ]),

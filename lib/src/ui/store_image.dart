@@ -39,7 +39,7 @@ Future<void> chooseStoreImage(BuildContext context, {String current = 'daily'}) 
     showDragHandle: true,
     builder: (c) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('SHARE PICTURE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),
+        const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Share picture', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),
         for (final o in const [
           ('daily', Icons.storefront, 'Daily Store', 'Today\'s four offers'),
           ('night', Icons.nightlight_round, 'Night Market', 'Your six discounted offers'),
@@ -139,7 +139,7 @@ class _StoreImageScreenState extends State<StoreImageScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(switch (widget.kind) { 'night' => 'NIGHT MARKET PICTURE', 'accessories' => 'ACCESSORIES PICTURE', 'all' => 'ALL-IN-ONE PICTURE', _ => 'STORE IMAGE' })),
+      appBar: AppBar(title: Text(switch (widget.kind) { 'night' => 'Night market picture', 'accessories' => 'Accessories picture', 'all' => 'All-in-one picture', _ => 'Store image' })),
       body: Column(children: [
         Expanded(
           child: SingleChildScrollView(
@@ -163,7 +163,7 @@ class _StoreImageScreenState extends State<StoreImageScreen> {
                   builder: (context, _) {
                     final on = imageSections();
                     return Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
-                      const Padding(padding: EdgeInsets.only(top: 10, right: 4), child: Text('IN THE PICTURE:', style: TextStyle(fontSize: 11, color: VColors.muted))),
+                      const Padding(padding: EdgeInsets.only(top: 10, right: 4), child: Text('In the picture:', style: TextStyle(fontSize: 11, color: VColors.muted))),
                       for (final k in kImageSections)
                         PremiumChip(
                           label: Text(k.$2),
@@ -187,7 +187,7 @@ class _StoreImageScreenState extends State<StoreImageScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _busy ? null : () => _run(share: false),
                     icon: const Icon(Icons.download),
-                    label: const Text('DOWNLOAD'),
+                    label: const Text('Download'),
                   ),
                 ),
                 if (_phone) ...[
@@ -196,7 +196,7 @@ class _StoreImageScreenState extends State<StoreImageScreen> {
                     child: FilledButton.icon(
                       onPressed: _busy ? null : () => _run(share: true),
                       icon: const Icon(Icons.share),
-                      label: const Text('DOWNLOAD + SHARE'),
+                      label: const Text('Download + share'),
                     ),
                   ),
                 ],
@@ -347,7 +347,7 @@ class StoreImageCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             if (p.on('img.edition') && !o.kc) EditionChip(it, size: big ? 18 : small ? 10 : 13),
-            if (o.kc) Text((kKindNames[it.kind] ?? 'ACCESSORY').toUpperCase(), style: VText.m(big ? 15 : small ? 9 : 12, color: VColors.gold)),
+            if (o.kc) Text((kKindNames[it.kind] ?? 'Accessory').toUpperCase(), style: VText.m(big ? 15 : small ? 9 : 12, color: VColors.gold)),
             const Spacer(),
             if (recs[o.id] != null) ...[Badge2(recs[o.id]!.label, Color(recs[o.id]!.color)), const SizedBox(width: 8)],
             if (p.on('img.rank') && rank[o.id] != null) Text('#${rank[o.id]}', style: VText.d(big ? 28 : small ? 14 : 20, color: VColors.gold)),
@@ -384,7 +384,7 @@ class StoreImageCard extends StatelessWidget {
       final rows = n == 0 ? 1 : (n / cols).ceil();
       final w = (box.maxWidth - gap * (cols - 1)) / cols;
       final h = (box.maxHeight - gap * (rows - 1)) / rows;
-      if (n == 0) return Center(child: Text('NO OFFERS YET', style: VText.d(28, color: VColors.muted)));
+      if (n == 0) return Center(child: Text('No offers yet', style: VText.d(28, color: VColors.muted)));
       return Wrap(spacing: gap, runSpacing: gap, children: [for (final o in sec.offers) card(o, w, h)]);
     }
 
@@ -431,11 +431,11 @@ class StoreImageCard extends StatelessWidget {
           if (p.on('img.wish')) ...[
             const Icon(Icons.favorite, color: VColors.red, size: 18),
             const SizedBox(width: 6),
-            Text('ON MY WISHLIST', style: VText.m(14)),
+            Text('On my wishlist', style: VText.m(14)),
           ],
           const Spacer(),
           if (p.on('img.total') && single != null && (vp > 0 || kc > 0)) ...[
-            Text('TOTAL ', style: VText.m(16)),
+            Text('Total ', style: VText.m(16)),
             Text(vp > 0 ? '${fmt(vp)} VP' : '${fmt(kc)} KC', style: VText.d(26, color: VColors.gold)),
             const SizedBox(width: 24),
           ],

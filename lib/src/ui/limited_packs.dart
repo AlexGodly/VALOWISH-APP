@@ -61,7 +61,7 @@ class _GameCoverState extends State<GameCover> {
   return (v(0.10, 0.8), v(h.lightness.clamp(0.32, 0.46)), v(0.78));
 }
 
-const _own = {'skin': Color(0xFFFF4655), 'mixed': Color(0xFFE6A817), 'accessory': Color(0xFF2FBF8A), 'vault': Color(0xFF8A5CF6), 'cards': Color(0xFF2E9BD6), 'allin': Color(0xFFE4508F)};
+const _own = {'skin': Color(0xFFFF4655), 'mixed': Color(0xFFE6A817), 'accessory': Color(0xFF2FBF8A), 'vault': Color(0xFF8A5CF6), 'cards': Color(0xFF2E9BD6), 'big': Color(0xFF12B5A6), 'allin': Color(0xFFE4508F)};
 
 PackLook limitedLook(Catalog c, CardPack p) {
   if (p.game.isNotEmpty) {
@@ -74,13 +74,13 @@ PackLook limitedLook(Catalog c, CardPack p) {
   }
   final skins = p.id == 'accessory' ? c.kind('playercards') : c.kind('skins').where((x) => x.edition == (p.id == 'vault' ? 'Ultra' : 'Exclusive')).toList();
   final it = skins.isEmpty ? null : skins[stableHash('lp-${p.id}') % skins.length];
-  final game = p.id == 'cards' ? _covers['pokemon'] ?? '' : '';
+  final game = p.id == 'cards' ? _covers['pokemon'] ?? '' : p.id == 'big' ? _covers['onepiece'] ?? '' : '';
   final art = game.isNotEmpty ? game : it == null ? '' : it.icon.isNotEmpty ? it.icon : it.small;
   return PackLook(
     palette: _palette(_own[p.id] ?? VColors.red),
     name: p.title.replaceFirst(' pack', ''),
     kind: 'LIMITED',
-    line: p.tcg == 0 ? 'VALORANT' : p.skins == 0 ? 'Your card games' : 'VALORANT and card games',
+    line: p.tcg == 0 ? 'VALORANT' : p.skins == 0 ? 'Every card game' : 'VALORANT and card games',
     count: p.skins + p.accessories + p.tcg,
     art: art,
     tall: game.isNotEmpty || p.id == 'accessory',
@@ -112,7 +112,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
     final left = untilNextMonth(), opens = book.limitedLeft('');
     final words = q.toLowerCase().split(' ').where((w) => w.isNotEmpty).toList();
     // The mixed packs, then one for every card game you have on.
-    final all = [...kPacks.where((p) => p.tcg == 0 || book.tcgOn), if (book.tcgOn) for (final g in book.tcgGames) tcgLimitedPack(g)];
+    final all = [...kPacks.where((p) => p.tcg == 0 || book.tcgOn), if (book.tcgOn) for (final g in book.soloGames) tcgLimitedPack(g)];
     final packs = [
       for (final p in all)
         if (show == 'all' || (show == 'games') == p.game.isNotEmpty)
@@ -127,7 +127,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
         top: pad.top,
         PremiumHero(
           icon: Icons.inventory_2_outlined,
-          title: 'LIMITED PACKS',
+          title: 'Limited packs',
           subtitle: 'Open $kLimitedOpensPerMonth a month, across every Limited pack. Good cards are extremely rare, and packs can hold cards you already have.',
           color: VColors.amber,
           stats: [('YOUR WISHCOINS', fmt(book.coins)), ('LEFT THIS MONTH', '$opens OF $kLimitedOpensPerMonth'), ('RESETS IN', '${left.inDays}D ${left.inHours % 24}H')],
@@ -184,7 +184,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
 
     return Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('WEAPON SKIN ODDS', style: VText.d(16, weight: FontWeight.w800)),
+          Text('Weapon skin odds', style: VText.d(16, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           for (final e in kLimitedSkinOdds.entries)
             Row(children: [
@@ -195,12 +195,12 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
           const SizedBox(height: 6),
           const Muted('The Vault pack\'s first skin is always Premium or better.', size: 12),
           const SizedBox(height: 14),
-          Text('ACCESSORY ODDS', style: VText.d(16, weight: FontWeight.w800)),
+          Text('Accessory odds', style: VText.d(16, weight: FontWeight.w800)),
           const SizedBox(height: 4),
           Muted('Each accessory is a ${kAccessoryKinds.length}-way pick: ${kAccessoryKinds.map((k) => kCardKinds.where((x) => x.$1 == k).firstOrNull?.$2 ?? k).join(', ')}, ${pct(1000 ~/ kAccessoryKinds.length, 1000)} each.', size: 12),
           if (book.tcgOn) ...[
             const SizedBox(height: 14),
-            Text('CARD GAME ODDS', style: VText.d(16, weight: FontWeight.w800)),
+            Text('Card game odds', style: VText.d(16, weight: FontWeight.w800)),
             const SizedBox(height: 6),
             for (final e in kLimitedTcgOdds.entries)
               Row(children: [
@@ -217,8 +217,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
 
   /// Downloads the lists this pack needs, with a note while it does.
   Future<bool> _bring(BuildContext context, CardBook book, CardPack p) async {
-    final need = p.game.isNotEmpty ? [p.game] : book.dealGames;
-    if (need.any(TcgBook.instance.loaded) && (p.game.isNotEmpty || book.dealReady != null)) return true;
+    if (p.game.isEmpty ? TcgBook.instance.mixReady : TcgBook.instance.loaded(p.game)) return true;
     final nav = Navigator.of(context, rootNavigator: true);
     unawaited(showDialog<void>(
       context: context,
@@ -234,9 +233,13 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
         ),
       ),
     ));
-    final got = await Future.wait([for (final g in need) TcgBook.instance.bring(g)]);
+    if (p.game.isEmpty) {
+      await TcgBook.instance.ensureMix();
+    } else {
+      await TcgBook.instance.bring(p.game);
+    }
     nav.pop();
-    final ok = got.any((x) => x);
+    final ok = p.game.isEmpty ? TcgBook.instance.mixReady : TcgBook.instance.dealt(p.game) != null;
     if (!ok && context.mounted) toast(context, 'These cards couldn\'t be loaded. No WishCoins were taken.');
     return ok;
   }
@@ -248,7 +251,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
       return toast(context, 'You opened $kLimitedOpensPerMonth Limited packs this month. More in ${d.inDays}d ${d.inHours % 24}h.');
     }
     if (book.coins < p.price) return toast(context, 'You need ${coins(p.price - book.coins)} more for the ${p.title}.');
-    final ok = await confirm(context, title: 'OPEN ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'OPEN');
+    final ok = await confirm(context, title: 'Open ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'Open');
     if (!ok || !context.mounted) return;
     // 40.0: the card game's list comes when you open its pack.
     if (p.tcg > 0 && !await _bring(context, book, p)) return;
@@ -258,7 +261,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
     final got = book.openPack(s.catalog, p, luck: luck);
     if (got != null) book.countLimited(p.id);
     if (got != null && luck) book.takeLuck();
-    if (got == null) return toast(context, p.tcg > 0 && book.readyGames.isEmpty ? 'Your card games are still loading, try again in a moment' : 'Still loading the cards, try again in a moment');
+    if (got == null) return toast(context, p.tcg > 0 && !TcgBook.instance.mixReady ? 'Your card games are still loading, try again in a moment' : 'Still loading the cards, try again in a moment');
     final fresh = <String>{};
     final seen = <String>{};
     for (final id in got) {

@@ -119,7 +119,7 @@ class _SkinLinesPageState extends State<SkinLinesPage> {
       final ownedAll = all.fold<int>(0, (x, l) => x + l.owned(d)), totalAll = all.fold<int>(0, (x, l) => x + l.items.length);
       final started = all.where((l) => l.owned(d) > 0).length, complete = all.where((l) => l.owned(d) == l.items.length).length;
       return Scaffold(
-        appBar: AppBar(title: const Text('SKIN LINES')),
+        appBar: AppBar(title: const Text('Skin lines')),
         body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 60 + MediaQuery.paddingOf(context).bottom), children: [
           Row(children: [
             Expanded(child: StatTile('$started', 'LINES STARTED')),
@@ -148,7 +148,7 @@ class _SkinLinesPageState extends State<SkinLinesPage> {
             ]),
           ),
           const SizedBox(height: 6),
-          Text('${rows.length} SKIN LINES', style: VText.m(10)),
+          Text('${rows.length} skin lines', style: VText.m(10)),
           const SizedBox(height: 6),
           if (all.isEmpty) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
           if (all.isNotEmpty && rows.isEmpty)
@@ -220,7 +220,7 @@ class SkinLineCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(it.weapon.isEmpty ? it.name : it.weapon, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700)),
-                      Text(own ? 'OWNED' : (p == null ? priceLabel(d, it) : '${fmt(p)} VP'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      Text(own ? 'Owned' : (p == null ? priceLabel(d, it) : '${fmt(p)} VP'), maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: VText.b(10, color: own ? VColors.green : VColors.gold)),
                     ]),
                   ),
@@ -262,8 +262,8 @@ class _SkinLinesInsightsState extends State<SkinLinesInsights> {
       final complete = rows.where((r) => r.$2 == r.$1.items.length).length;
       return Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Eyebrow('// SKIN LINES'),
-          Text('SKIN LINE PROGRESS', style: VText.d(20, weight: FontWeight.w900)),
+          const Eyebrow('// Skin lines'),
+          Text('Skin line progress', style: VText.d(20, weight: FontWeight.w900)),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(child: StatTile('${started.length}/${all.length}', 'LINES STARTED')),
@@ -273,7 +273,7 @@ class _SkinLinesInsightsState extends State<SkinLinesInsights> {
             Expanded(child: StatTile(totalAll == 0 ? '—' : '${(ownedAll * 100 / totalAll).round()}%', 'OF ALL LINES')),
           ]),
           const SizedBox(height: 10),
-          Text('TOTAL: $ownedAll OF $totalAll SKINS FROM SKIN LINES', style: VText.m(10)),
+          Text('Total: $ownedAll of $totalAll skins from skin lines', style: VText.m(10)),
           const SizedBox(height: 4),
           LinearProgressIndicator(value: totalAll == 0 ? 0 : ownedAll / totalAll, minHeight: 6, backgroundColor: VColors.panel2, color: VColors.red),
           const SizedBox(height: 12),
@@ -292,7 +292,7 @@ class _SkinLinesInsightsState extends State<SkinLinesInsights> {
           OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SkinLinesPage())),
             icon: const Icon(Icons.collections_bookmark_outlined, size: 18),
-            label: const Text('SKIN LINE COLLECTOR'),
+            label: const Text('Skin line collector'),
           ),
         ]),
       );

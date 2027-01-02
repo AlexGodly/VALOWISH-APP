@@ -98,7 +98,7 @@ class _CardPageState extends State<CardPage> {
           backgroundColor: VColors.bg,
           appBar: AppBar(
             backgroundColor: VColors.bg,
-            title: Text(theirs ? '${widget.owner.trim() == 'They' ? 'THEIR' : '${widget.owner.toUpperCase()}\'S'} CARDS' : 'CARD'),
+            title: Text(theirs ? '${widget.owner.trim() == 'They' ? 'Their' : '${widget.owner}\'s'} cards' : 'Card'),
             actions: [if (n > 1) Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Text('${page + 1} of $n', style: VText.b(14, weight: FontWeight.w800, color: VColors.muted))))],
           ),
           bottomNavigationBar: wide ? null : _bar(s, now),
@@ -277,7 +277,7 @@ class _CardPageState extends State<CardPage> {
           listenable: CardEconomy.instance,
           builder: (context, _) {
             final base = baseCardPrice(s.data, it);
-            return ValueChart([for (final x in CardEconomy.instance.history(it.id, days: days)) (x * base).round()]);
+            return ValueChart([for (final x in CardEconomy.instance.history(it.id, days: days)) (x * base * kWorth).round()]);
           },
         ),
       ),
@@ -357,7 +357,7 @@ class _CardPageState extends State<CardPage> {
           icon: Icons.bolt,
           label: 'Quick sell 1 for ${fmt(book.sellValue(it, 1))}',
           run: () async {
-            if (n == 1 && !await confirm(context, title: 'SELL YOUR ONLY COPY?', message: '${it.name} leaves your collection for ${coins(book.sellValue(it, 1))}.', ok: 'SELL', danger: true)) return;
+            if (n == 1 && !await confirm(context, title: 'Sell your only copy?', message: '${it.name} leaves your collection for ${coins(book.sellValue(it, 1))}.', ok: 'Sell', danger: true)) return;
             if (mounted) toast(context, '+${coins(book.sell(it, 1))}');
           },
         ),

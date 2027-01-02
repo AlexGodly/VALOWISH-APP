@@ -122,9 +122,9 @@ class _FriendsWithState extends State<FriendsWith> {
       if (mine > 0) ...[
         const SizedBox(height: 8),
         Row(children: [
-          Expanded(child: SizedBox(height: 46, child: OutlinedButton.icon(onPressed: () => giftCard(context, s, it), icon: const Icon(Icons.card_giftcard, size: 19), label: const FittedBox(child: Text('GIFT IT'))))),
+          Expanded(child: SizedBox(height: 46, child: OutlinedButton.icon(onPressed: () => giftCard(context, s, it), icon: const Icon(Icons.card_giftcard, size: 19), label: const FittedBox(child: Text('Gift it'))))),
           const SizedBox(width: 8),
-          Expanded(child: SizedBox(height: 46, child: OutlinedButton.icon(onPressed: () => tradeCard(context, s, it), icon: const Icon(Icons.swap_horiz, size: 19), label: const FittedBox(child: Text('TRADE IT'))))),
+          Expanded(child: SizedBox(height: 46, child: OutlinedButton.icon(onPressed: () => tradeCard(context, s, it), icon: const Icon(Icons.swap_horiz, size: 19), label: const FittedBox(child: Text('Trade it'))))),
         ]),
       ],
     ]);
@@ -189,7 +189,7 @@ class _FriendsWithSheetState extends State<_FriendsWithSheet> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search these friends', isDense: true)),
               ),
-              if (shown.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('No friend has that name.'))),
+              if (shown.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: EmptyPlate('No friend has that name.'))),
               Flexible(
                 child: ListView.builder(
                   shrinkWrap: true,
@@ -223,7 +223,7 @@ class _FriendsWithSheetState extends State<_FriendsWithSheet> {
                                 child: FilledButton(
                                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 13)),
                                   onPressed: () => _do((c) => tradeCard(c, s, it, who: x.user, want: true)),
-                                  child: const Text('TRADE FOR IT'),
+                                  child: const Text('Trade for it'),
                                 ),
                               ),
                             ]),

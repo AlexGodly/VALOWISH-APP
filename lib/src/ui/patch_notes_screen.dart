@@ -36,7 +36,7 @@ class _PatchNotesPageState extends State<PatchNotesPage> {
         builder: (context, _) {
           final p = PatchNotes.instance;
           return Scaffold(
-            appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('PATCH NOTES')),
+            appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('Patch notes')),
             body: RefreshIndicator(
               color: VColors.red,
               onRefresh: () => p.load(force: true),
@@ -66,8 +66,8 @@ class _PatchNotesPageState extends State<PatchNotesPage> {
                               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Row(children: [
-                                  Text('PATCH ${n.version}', style: VText.d(22, color: i == 0 ? VColors.red : VColors.text, weight: FontWeight.w900)),
-                                  if (i == 0) ...[const SizedBox(width: 8), Text('LATEST', style: VText.m(9, color: VColors.red))],
+                                  Text('Patch ${n.version}', style: VText.d(22, color: i == 0 ? VColors.red : VColors.text, weight: FontWeight.w900)),
+                                  if (i == 0) ...[const SizedBox(width: 8), Text('Latest', style: VText.m(9, color: VColors.red))],
                                   const Spacer(),
                                   Text(_date(n.date).toUpperCase(), style: VText.m(10)),
                                 ]),
@@ -103,7 +103,7 @@ class PatchNotePage extends StatelessWidget {
     final n = note;
     return Scaffold(
       appBar: AppBar(
-        title: Text('PATCH ${n.version}'),
+        title: Text('Patch ${n.version}'),
         actions: [
           if (n.url.isNotEmpty)
             IconButton(tooltip: 'Open on playvalorant.com', icon: const Icon(Icons.open_in_new),

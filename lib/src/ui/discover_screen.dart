@@ -197,7 +197,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 120), children: [
           ScreenTitle('Discover', eyebrow: 'the game, all of it', trailing: PremiumSwitch<bool>(
             compact: true,
-            segments: const [ButtonSegment(value: false, label: Text('DEFAULT')), ButtonSegment(value: true, label: Text('SIMPLE'))],
+            segments: const [ButtonSegment(value: false, label: Text('Default')), ButtonSegment(value: true, label: Text('Simple'))],
             selected: {simple},
             onSelectionChanged: (v) => DiscoverLook.set(v.first),
           )),
@@ -236,7 +236,7 @@ class _SearchResults extends StatelessWidget {
     final skins = s.catalog.kind('skins').where((x) => !x.isDefault && hit(x.name)).take(40).toList();
     final bundles = s.catalog.kind('bundles').where((x) => hit(x.name)).take(20).toList();
     if (agents.isEmpty && maps.isEmpty && weapons.isEmpty && skins.isEmpty && bundles.isEmpty) {
-      return const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('Nothing matches that.')));
+      return const Padding(padding: EdgeInsets.all(24), child: Center(child: EmptyPlate('Nothing matches that.')));
     }
     Widget head(String t, int n) => Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Eyebrow('$t · $n'));
     Widget row(Widget lead, String title, String sub, VoidCallback onTap) => InkWell(
@@ -257,7 +257,7 @@ class _SearchResults extends StatelessWidget {
     Widget img(String url) => url.isEmpty ? const SizedBox.shrink() : webImage(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink());
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (agents.isNotEmpty) ...[head('agents', agents.length), for (final a in agents) row(img(a.icon), a.name, a.role.toUpperCase(), () => _push(context, AgentPage(agent: a)))],
-      if (maps.isNotEmpty) ...[head('maps', maps.length), for (final m in maps) row(img(m.listImage), m.name, '${m.callouts.length} CALLOUTS', () => _push(context, MapPage(map: m)))],
+      if (maps.isNotEmpty) ...[head('maps', maps.length), for (final m in maps) row(img(m.listImage), m.name, '${m.callouts.length} callouts', () => _push(context, MapPage(map: m)))],
       if (weapons.isNotEmpty) ...[
         head('weapons', weapons.length),
         for (final w in weapons) row(img(w.icon), w.name, (kWeaponGroupNames[w.category] ?? w.category).toUpperCase(), () => _push(context, WeaponPage(weapon: w))),
@@ -368,7 +368,7 @@ class _PictureTile extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Row(children: [
-            Flexible(child: Text(title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(22, weight: FontWeight.w900))),
+            Flexible(child: Text(softCase(title), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(24, weight: FontWeight.w900))),
             const Icon(Icons.chevron_right, color: VColors.muted),
           ]),
         ]),
@@ -490,7 +490,7 @@ class _LatestPatch extends StatelessWidget {
           Text(c.$2, maxLines: 4, overflow: TextOverflow.ellipsis, style: VText.b(14, color: const VColor(0xFFC4CCD2))),
         ],
         const SizedBox(height: 10),
-        Row(children: [Text('READ THE FULL NOTES', style: VText.d(17, weight: FontWeight.w800)), const Icon(Icons.chevron_right, color: VColors.muted)]),
+        Row(children: [Text('Read the full notes', style: VText.d(17, weight: FontWeight.w800)), const Icon(Icons.chevron_right, color: VColors.muted)]),
       ]),
     );
   }
@@ -555,7 +555,7 @@ class _DefaultHome extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text(title, style: VText.d(22, weight: FontWeight.w900))),
-              TextButton(onPressed: all, child: Text('ALL $count')),
+              TextButton(onPressed: all, child: Text('All $count')),
             ]),
             const SizedBox(height: 6),
             child,
@@ -723,13 +723,13 @@ class SpotlightCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 120, 14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text('SPOTLIGHT · AGENT OF THE DAY', style: VText.m(10, color: VColors.text)),
+                  Text('Spotlight · agent of the day', style: VText.m(10, color: VColors.text)),
                   const SizedBox(height: 4),
                   Text(a.name.toUpperCase(), style: VText.d(38, weight: FontWeight.w900, height: 0.95)),
                   const SizedBox(height: 4),
                   Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     if (a.roleIcon.isNotEmpty) webImage(a.roleIcon, width: 14, height: 14, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                    Text(a.role.toUpperCase(), style: VText.m(11, color: VColors.text)),
+                    Text(a.role, style: VText.m(11, color: VColors.text)),
                     if (owned) const TagChip('Owned', color: VColors.green),
                   ]),
                   const SizedBox(height: 8),
@@ -738,7 +738,7 @@ class SpotlightCard extends StatelessWidget {
                       Tooltip(message: ab.name, child: webImage(ab.icon, width: 26, height: 26, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                   ]),
                   const SizedBox(height: 10),
-                  Text('TIP: ${_roleTips[a.role] ?? 'Learn one lineup or setup for each map you play most.'}', style: VText.b(13, color: VColors.text, height: 1.35)),
+                  Text('Tip: ${_roleTips[a.role] ?? 'Learn one lineup or setup for each map you play most.'}', style: VText.b(13, color: VColors.text, height: 1.35)),
                   if (skin != null) ...[
                     const SizedBox(height: 10),
                     InkWell(
@@ -833,7 +833,7 @@ class _WeaponsPageState extends State<WeaponsPage> {
               ),
             );
         return Scaffold(
-          appBar: AppBar(title: Text('WEAPONS · ${dd.weapons.length}'), actions: [
+          appBar: AppBar(title: Text('Weapons · ${dd.weapons.length}'), actions: [
             PopupMenuButton<String>(
               tooltip: 'Sort',
               icon: const Icon(Icons.sort),
@@ -1049,14 +1049,14 @@ class _WeaponPageState extends State<WeaponPage> {
                 ])),
               ]),
               const SizedBox(height: 10),
-              Text('SHOTS TO KILL', style: VText.m(10)),
+              Text('Shots to kill', style: VText.m(10)),
               const SizedBox(height: 4),
               Row(children: [
                 for (final (label, d) in [('Head', r.head), ('Body', r.body), ('Legs', r.leg)])
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${stk(d * (w.pellets > 1 ? w.pellets : 1), 150)} / ${stk(d * (w.pellets > 1 ? w.pellets : 1), 125)}', style: VText.d(20, weight: FontWeight.w900)),
-                      Text(label.toUpperCase(), style: VText.m(9)),
+                      Text(softCase(label), style: VText.m(9)),
                     ]),
                   ),
               ]),
@@ -1129,7 +1129,7 @@ class _WeaponPageState extends State<WeaponPage> {
         FilledButton.icon(
           onPressed: () => _push(context, WeaponWishlistPage(weapon: w.name)),
           icon: const Icon(Icons.grid_view),
-          label: Text('${skins.length} ${w.name.toUpperCase()} SKINS'),
+          label: Text('${skins.length} ${w.name.toUpperCase()} skins'),
         ),
         const SizedBox(height: 10),
         SizedBox(
@@ -1194,7 +1194,7 @@ class AgentCard extends StatelessWidget {
               left: 8, right: 8, bottom: 6,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(agent.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w900)),
-                Text(agent.role.toUpperCase(), style: VText.m(8, color: VColors.text)),
+                Text(agent.role, style: VText.m(8, color: VColors.text)),
               ]),
             ),
             if (owned) const Positioned(right: 6, top: 6, child: Icon(Icons.check_circle, size: 16, color: VColors.green)),
@@ -1222,7 +1222,7 @@ class _AgentsPageState extends State<AgentsPage> {
           final list = dd.agents.where((a) => role.isEmpty || a.role == role).toList();
           final w = MediaQuery.sizeOf(context).width;
           return Scaffold(
-            appBar: AppBar(title: Text('AGENTS · ${dd.agents.length}')),
+            appBar: AppBar(title: Text('Agents · ${dd.agents.length}')),
             body: CustomScrollView(slivers: [
               SliverToBoxAdapter(
                 child: SizedBox(
@@ -1230,7 +1230,7 @@ class _AgentsPageState extends State<AgentsPage> {
                   child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 4), children: [
                     for (final r in ['', ...kRoleOrder])
                       Padding(padding: const EdgeInsets.only(right: 6), child: PremiumChip(
-                        label: Text(r.isEmpty ? 'ALL' : r.toUpperCase()),
+                        label: Text(r.isEmpty ? 'All' : r.toUpperCase()),
                         selected: role == r,
                         onSelected: (_) => setState(() => role = r),
                       )),
@@ -1265,7 +1265,7 @@ class _AgentsPageState extends State<AgentsPage> {
                             const SizedBox(width: 12),
                             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(a.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-                              Text(a.role.toUpperCase(), style: VText.m(10)),
+                              Text(a.role, style: VText.m(10)),
                               const SizedBox(height: 4),
                               Row(children: [
                                 for (final ab in a.abilities.where((x) => x.icon.isNotEmpty).take(4))
@@ -1311,7 +1311,7 @@ class AgentPage extends StatelessWidget {
         Row(children: [
           if (a.roleIcon.isNotEmpty) webImage(a.roleIcon, width: 18, height: 18, color: VColors.text, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           const SizedBox(width: 6),
-          Text(a.role.toUpperCase(), style: VText.m(12, color: VColors.text)),
+          Text(a.role, style: VText.m(12, color: VColors.text)),
           const Spacer(),
           if (riot) TagChip(owned ? 'Owned' : 'Not unlocked', color: owned ? VColors.green : VColors.muted),
         ]),
@@ -1366,7 +1366,7 @@ class MapCard extends StatelessWidget {
                 colors: [VColor(0x00080B10), VColor(0xCC080B10)]))),
             Positioned(left: 12, bottom: 8, right: 12, child: Row(children: [
               Expanded(child: Text(map.name.toUpperCase(), style: VText.d(22, weight: FontWeight.w900))),
-              Text('${map.callouts.length} CALLOUTS', style: VText.m(9, color: VColors.text)),
+              Text('${map.callouts.length} callouts', style: VText.m(9, color: VColors.text)),
             ])),
           ]),
         ),
@@ -1383,7 +1383,7 @@ class MapsPage extends StatelessWidget {
           final simple = DiscoverLook.simple.value;
           final w = MediaQuery.sizeOf(context).width;
           return Scaffold(
-            appBar: AppBar(title: Text('MAPS · ${dd.maps.length}')),
+            appBar: AppBar(title: Text('Maps · ${dd.maps.length}')),
             body: GridView.count(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
               crossAxisCount: simple ? (w >= 900 ? 2 : 1) : (w >= 900 ? 3 : 2),
@@ -1421,7 +1421,7 @@ class _MapPageState extends State<MapPage> {
         if (m.sites.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: FilledButton.tonalIcon(onPressed: () => openPlan(context, map: m.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('NEW STRAT')),
+            child: FilledButton.tonalIcon(onPressed: () => openPlan(context, map: m.id), icon: const Icon(Icons.draw_outlined, size: 18), label: const Text('New strat')),
           ),
         ClipPath(
           clipper: ShapeBorderClipper(shape: cutShape(cut: 14)),
@@ -1479,7 +1479,7 @@ class _MapPageState extends State<MapPage> {
         ),
         const SizedBox(height: 12),
         for (final k in keys) ...[
-          Padding(padding: const EdgeInsets.only(top: 8, bottom: 6), child: Text(k.toUpperCase(), style: VText.m(10, color: VColors.red))),
+          Padding(padding: const EdgeInsets.only(top: 8, bottom: 6), child: Text(firstUp(k), style: VText.m(10, color: VColors.red))),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final c in areas[k]!)
               PremiumChip(
@@ -1553,7 +1553,7 @@ class _BundlesPageState extends State<BundlesPage> {
         final list = all.where((b) => q.isEmpty || b.name.toLowerCase().contains(q.toLowerCase())).toList();
         final w = MediaQuery.sizeOf(context).width;
         return Scaffold(
-          appBar: AppBar(title: Text('BUNDLES · ${all.length}')),
+          appBar: AppBar(title: Text('Bundles · ${all.length}')),
           body: CustomScrollView(slivers: [
             SliverToBoxAdapter(child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1633,7 +1633,7 @@ class AccessoryTiles extends StatelessWidget {
                           Expanded(child: Text(k.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(16, weight: FontWeight.w900))),
                         ]),
                         Text(
-                          !s.catalog.has(k.$1) ? 'LOADING…' : owned == null ? '${fmt(all.length)} ITEMS' : '${fmt(owned)} / ${fmt(all.length)} OWNED',
+                          !s.catalog.has(k.$1) ? 'Loading…' : owned == null ? '${fmt(all.length)} items' : '${fmt(owned)} / ${fmt(all.length)} owned',
                           style: VText.m(9, color: VColors.text),
                         ),
                         if (owned != null && all.isNotEmpty)
@@ -1659,7 +1659,7 @@ class _AccessoriesHub extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         return Scaffold(
-          appBar: AppBar(title: const Text('ACCESSORIES')),
+          appBar: AppBar(title: const Text('Accessories')),
           body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
             const AccessoryTiles(),
             for (final (i, k) in AccessoriesPage.kinds.indexed)
@@ -1678,8 +1678,8 @@ class _AccessoriesHub extends StatelessWidget {
                       Row(children: [
                         Icon(k.$3, size: 18, color: VColors.red),
                         const SizedBox(width: 8),
-                        Expanded(child: Text('${k.$2} · PICKS OF THE DAY', style: VText.d(18, weight: FontWeight.w900))),
-                        TextButton(onPressed: () => _push(context, AccessoriesPage(start: k.$1)), child: Text('ALL ${fmt(s.catalog.kind(k.$1).length)}')),
+                        Expanded(child: Text('${k.$2} · picks of the day', style: VText.d(18, weight: FontWeight.w900))),
+                        TextButton(onPressed: () => _push(context, AccessoriesPage(start: k.$1)), child: Text('All ${fmt(s.catalog.kind(k.$1).length)}')),
                       ]),
                       const SizedBox(height: 6),
                       SizedBox(
@@ -1728,7 +1728,7 @@ class _AccessoriesPageState extends State<AccessoriesPage> {
       final all = s.catalog.kind(kind);
       final items = applyBrowser(all, prefs, s.data, query: q);
       return Scaffold(
-        appBar: AppBar(title: const Text('ACCESSORIES')),
+        appBar: AppBar(title: const Text('Accessories')),
         body: CustomScrollView(slivers: [
           SliverToBoxAdapter(
             child: SizedBox(

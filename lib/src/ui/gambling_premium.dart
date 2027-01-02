@@ -26,7 +26,7 @@ class _History extends StatelessWidget {
       : SizedBox(
           height: 28,
           child: ListView(scrollDirection: Axis.horizontal, shrinkWrap: true, children: [
-            Center(child: Text('LAST  ', style: VText.m(8))),
+            Center(child: Text('Last  ', style: VText.m(8))),
             for (final w in items) Padding(padding: const EdgeInsets.only(right: 5), child: w),
           ]),
         );
@@ -78,7 +78,7 @@ class _CoinFlipGameState extends State<CoinFlipGame> with SingleTickerProviderSt
     setState(() {
       busy = false;
       win = w;
-      msg = w ? '+${fmt(bet)}' : 'LOST ${fmt(bet)}';
+      msg = w ? '+${fmt(bet)}' : 'Lost ${fmt(bet)}';
       last.insert(0, landedHeads);
       if (last.length > 12) last.removeLast();
     });
@@ -111,7 +111,7 @@ class _CoinFlipGameState extends State<CoinFlipGame> with SingleTickerProviderSt
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         SizedBox(width: 30, height: 30, child: FittedBox(child: _CoinFace(heads: h, size: 60))),
                         const SizedBox(width: 8),
-                        Text(h ? 'HEADS' : 'TAILS', style: VText.d(16, weight: FontWeight.w900)),
+                        Text(h ? 'Heads' : 'Tails', style: VText.d(16, weight: FontWeight.w900)),
                       ]),
                     ),
                   ),
@@ -122,7 +122,7 @@ class _CoinFlipGameState extends State<CoinFlipGame> with SingleTickerProviderSt
         const SizedBox(height: 8),
         BetPicker(bet: bet, enabled: !busy, onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.gold), onPressed: busy ? null : _flip, child: const Text('FLIP · WIN 2×'))),
+        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.gold), onPressed: busy ? null : _flip, child: const Text('Flip · win 2×'))),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         _History(items: [for (final h in last) _pill(h ? 'H' : 'T', h ? const VColor(0xFFB8860B) : const VColor(0xFF5A6270))]),
@@ -172,7 +172,7 @@ class _CoinFlipGameState extends State<CoinFlipGame> with SingleTickerProviderSt
           ),
         ),
         ResultLine(text: msg, win: win),
-        if (win != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(landedHeads ? 'HEADS' : 'TAILS', style: VText.m(12))),
+        if (win != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(landedHeads ? 'Heads' : 'Tails', style: VText.m(12))),
       ]),
     );
   }
@@ -449,7 +449,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
       face = result;
       busy = false;
       win = w;
-      msg = w ? '+${fmt(paid - bet)}' : 'LOST ${fmt(bet)}';
+      msg = w ? '+${fmt(paid - bet)}' : 'Lost ${fmt(bet)}';
       last.insert(0, result);
       if (last.length > 12) last.removeLast();
       // Keep the angles small for the next roll.
@@ -470,7 +470,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
       color: VColors.red,
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         PremiumSwitch<String>(
-          segments: const [ButtonSegment(value: 'number', label: Text('NUMBER')), ButtonSegment(value: 'oddeven', label: Text('ODD/EVEN')), ButtonSegment(value: 'highlow', label: Text('HIGH/LOW'))],
+          segments: const [ButtonSegment(value: 'number', label: Text('Number')), ButtonSegment(value: 'oddeven', label: Text('Odd/even')), ButtonSegment(value: 'highlow', label: Text('High/low'))],
           selected: {mode},
           onSelectionChanged: busy
               ? null
@@ -498,12 +498,12 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
               )
           else
             for (final o in mode == 'oddeven' ? const ['odd', 'even'] : const ['high', 'low'])
-              PremiumChip(label: Text(o == 'high' ? 'HIGH (4-6)' : o == 'low' ? 'LOW (1-3)' : o.toUpperCase()), selected: side == o, onSelected: busy ? null : (_) => setState(() => side = o)),
+              PremiumChip(label: Text(o == 'high' ? 'High (4-6)' : o == 'low' ? 'Low (1-3)' : o.toUpperCase()), selected: side == o, onSelected: busy ? null : (_) => setState(() => side = o)),
         ]),
         const SizedBox(height: 8),
         BetPicker(bet: bet, enabled: !busy, color: VColors.red, onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.red), onPressed: busy ? null : _roll, child: Text('ROLL · WIN $mult×'))),
+        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.red), onPressed: busy ? null : _roll, child: Text('Roll · win $mult×'))),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         _History(items: [for (final n in last) _pill('$n', n == 1 ? VColors.red : const VColor(0xFF3A414D))]),
@@ -587,7 +587,7 @@ class _DiceGameState extends State<DiceGame> with SingleTickerProviderStateMixin
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: (win! ? VColors.green : VColors.red).withValues(alpha: 0.18), borderRadius: BorderRadius.circular(40), border: Border.all(color: win! ? VColors.green : VColors.red)),
-                          child: Text('ROLLED $face', style: VText.d(18, weight: FontWeight.w900, color: win! ? VColors.green : VColors.white)),
+                          child: Text('Rolled $face', style: VText.d(18, weight: FontWeight.w900, color: win! ? VColors.green : VColors.white)),
                         ),
                       ),
                     ),
@@ -658,11 +658,11 @@ class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderSt
       };
 
   String get betLabel => switch (kind) {
-        'number' => 'NUMBER $number',
+        'number' => 'Number $number',
         'dozen1' => '1st 12',
         'dozen2' => '2nd 12',
         'dozen3' => '3rd 12',
-        'col1' || 'col2' || 'col3' => 'COLUMN ${kind.substring(3)}',
+        'col1' || 'col2' || 'col3' => 'Column ${kind.substring(3)}',
         'low' => '1-18',
         'high' => '19-36',
         _ => kind.toUpperCase(),
@@ -725,7 +725,7 @@ class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderSt
       busy = false;
       result = n;
       win = w;
-      msg = w ? '+${fmt(bet * mult - bet)}' : 'LOST ${fmt(bet)}';
+      msg = w ? '+${fmt(bet * mult - bet)}' : 'Lost ${fmt(bet)}';
       last.insert(0, n);
       if (last.length > 14) last.removeLast();
       wheel0 = wheel1 % 1;
@@ -754,7 +754,7 @@ class _RouletteGameState extends State<RouletteGame> with SingleTickerProviderSt
         const SizedBox(height: 8),
         BetPicker(bet: bet, enabled: !busy, color: VColors.green, onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.green), onPressed: busy ? null : _spin, child: Text('SPIN · $betLabel · WIN $mult×'))),
+        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.green), onPressed: busy ? null : _spin, child: Text('Spin · $betLabel · win $mult×'))),
       ]),
       child: SingleChildScrollView(
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1105,10 +1105,10 @@ class _SlotsGameState extends State<SlotsGame> with TickerProviderStateMixin {
         msg = '+${fmt(paid - bet)}';
       } else if (paid > 0) {
         win = true;
-        msg = 'BACK ${fmt(paid)}';
+        msg = 'Back ${fmt(paid)}';
       } else {
         win = false;
-        msg = 'LOST ${fmt(bet)}';
+        msg = 'Lost ${fmt(bet)}';
       }
     });
   }
@@ -1124,7 +1124,7 @@ class _SlotsGameState extends State<SlotsGame> with TickerProviderStateMixin {
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         BetPicker(bet: bet, enabled: !busy, color: VColors.violet, onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.violet), onPressed: busy ? null : _spin, child: const Text('SPIN'))),
+        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.violet), onPressed: busy ? null : _spin, child: const Text('Spin'))),
       ]),
       child: SingleChildScrollView(
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1142,7 +1142,7 @@ class _SlotsGameState extends State<SlotsGame> with TickerProviderStateMixin {
                 boxShadow: [BoxShadow(color: VColors.violet.withValues(alpha: 0.5), blurRadius: 30)],
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('VALOWISH SLOTS', style: VText.d(18, weight: FontWeight.w900, color: const VColor(0xFFFFE08A), spacing: 3)),
+                Text('VALOWISH slots', style: VText.d(18, weight: FontWeight.w900, color: const VColor(0xFFFFE08A), spacing: 3)),
                 const SizedBox(height: 8),
                 Stack(alignment: Alignment.center, children: [
                   Row(mainAxisSize: MainAxisSize.min, children: [

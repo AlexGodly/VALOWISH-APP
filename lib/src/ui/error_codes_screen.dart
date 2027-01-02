@@ -83,7 +83,7 @@ class _ErrorCodesScreenState extends State<ErrorCodesScreen> {
         );
     final body = ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, widget.embedded ? 160 : 60), children: [
       if (!widget.embedded) ...[
-        Text('ERROR CODES', style: VText.d(30, weight: FontWeight.w900)),
+        Text('Error codes', style: VText.d(30, weight: FontWeight.w900)),
         const Muted('VALORANT (VAL) and Riot Vanguard (VAN) errors: what they mean and how to fix them.'),
         const SizedBox(height: 10),
       ],
@@ -109,20 +109,20 @@ class _ErrorCodesScreenState extends State<ErrorCodesScreen> {
         const SizedBox(width: 6),
         Text('${list.length} result${list.length == 1 ? '' : 's'}', style: VText.b(13, color: VColors.muted, weight: FontWeight.w700)),
         const Spacer(),
-        TextButton.icon(onPressed: () => launchUrl(Uri.parse(kRiotStatus), mode: LaunchMode.externalApplication), icon: const Icon(Icons.monitor_heart_outlined, size: 16), label: const Text('SERVER STATUS')),
+        TextButton.icon(onPressed: () => launchUrl(Uri.parse(kRiotStatus), mode: LaunchMode.externalApplication), icon: const Icon(Icons.monitor_heart_outlined, size: 16), label: const Text('Server status')),
       ]),
       if (list.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 30),
           child: Column(children: [
-            const Muted('No error matches. Check the code, or look on Riot\'s pages.'),
+            const EmptyPlate('No error matches. Check the code, or look on Riot\'s pages.'),
             const SizedBox(height: 10),
-            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(kVanSource), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('RIOT\'S ERROR PAGES')),
+            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(kVanSource), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new, size: 16), label: const Text('Riot\'s error pages')),
           ]),
         ),
       for (final e in list) _ErrorCard(e: e),
     ]);
-    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('ERROR CODES')), body: body);
+    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('Error codes')), body: body);
   }
 }
 
@@ -218,7 +218,7 @@ class _ErrorCodePageState extends State<ErrorCodePage> {
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('ERROR DETAILS'), actions: [
+      appBar: AppBar(title: const Text('Error details'), actions: [
         IconButton(
           tooltip: 'Copy the fix',
           icon: const Icon(Icons.copy_all_outlined),
@@ -290,13 +290,13 @@ class _ErrorCodePageState extends State<ErrorCodePage> {
           Icons.support_agent,
           'Still stuck?',
           Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.tonalIcon(onPressed: () => launchUrl(Uri.parse(kRiotStatus), mode: LaunchMode.externalApplication), icon: const Icon(Icons.monitor_heart_outlined, size: 16), label: const Text('SERVER STATUS')),
-            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(source), mode: LaunchMode.externalApplication), icon: const Icon(Icons.description_outlined, size: 16), label: Text(e.family == 'VAN' ? 'RIOT\'S VANGUARD ERRORS' : 'RIOT\'S ERROR CODES')),
-            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(kRiotTicket), mode: LaunchMode.externalApplication), icon: const Icon(Icons.mail_outline, size: 16), label: const Text('ASK RIOT SUPPORT')),
+            FilledButton.tonalIcon(onPressed: () => launchUrl(Uri.parse(kRiotStatus), mode: LaunchMode.externalApplication), icon: const Icon(Icons.monitor_heart_outlined, size: 16), label: const Text('Server status')),
+            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(source), mode: LaunchMode.externalApplication), icon: const Icon(Icons.description_outlined, size: 16), label: Text(e.family == 'VAN' ? 'Riot\'s Vanguard errors' : 'Riot\'s error codes')),
+            OutlinedButton.icon(onPressed: () => launchUrl(Uri.parse(kRiotTicket), mode: LaunchMode.externalApplication), icon: const Icon(Icons.mail_outline, size: 16), label: const Text('Ask Riot support')),
           ]),
         ),
         if (similar.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(2, 16, 0, 8), child: Text('SIMILAR ERRORS', style: VText.m(11))),
+          Padding(padding: const EdgeInsets.fromLTRB(2, 16, 0, 8), child: Text('Similar errors', style: VText.m(11))),
           for (final x in similar) _ErrorCard(e: x),
         ],
       ]),

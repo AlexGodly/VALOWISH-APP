@@ -47,7 +47,10 @@ String agoText(DateTime t) {
 void _connect(BuildContext context) {
   final s = AppScope.of(context);
   final a = s.riot.active;
-  if (a != null && !a.needsSignIn) RiotChat.instance.connect(s.riot.client, a);
+  if (a == null || a.needsSignIn) return;
+  // Once this page is drawn: connecting tells everyone who listens, and the tab
+  // bar around the page is still being built, which made it disappear.
+  WidgetsBinding.instance.addPostFrameCallback((_) => RiotChat.instance.connect(s.riot.client, a));
 }
 
 /// Invites a friend to your party (works even with risky features off).
@@ -73,7 +76,7 @@ Future<void> invitePlayer(BuildContext context, String name, String tag) async {
 }
 
 Future<void> confirmUnfriend(BuildContext context, RiotFriend f) async {
-  final ok = await confirm(context, title: 'UNFRIEND ${f.name.toUpperCase()}?', message: '${f.riotId} will be removed from your Riot friends list, in the game too.', ok: 'UNFRIEND', danger: true);
+  final ok = await confirm(context, title: 'Unfriend ${f.name.toUpperCase()}?', message: '${f.riotId} will be removed from your Riot friends list, in the game too.', ok: 'Unfriend', danger: true);
   if (ok && context.mounted) {
     RiotChat.instance.removeFriend(f);
     toast(context, 'Removed ${f.riotId}');
@@ -81,7 +84,7 @@ Future<void> confirmUnfriend(BuildContext context, RiotFriend f) async {
 }
 
 Future<void> confirmBlock(BuildContext context, RiotFriend f) async {
-  final ok = await confirm(context, title: 'BLOCK ${f.name.toUpperCase()}?', message: '${f.riotId} will be removed from your friends and blocked: they can\'t message you or send you requests. You can unblock them in the Riot Client.', ok: 'BLOCK', danger: true);
+  final ok = await confirm(context, title: 'Block ${f.name.toUpperCase()}?', message: '${f.riotId} will be removed from your friends and blocked: they can\'t message you or send you requests. You can unblock them in the Riot Client.', ok: 'Block', danger: true);
   if (ok && context.mounted) {
     RiotChat.instance.blockPlayer(f);
     toast(context, 'Blocked ${f.riotId}');
@@ -409,7 +412,7 @@ class _FriendsViewState extends State<FriendsView> {
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 const Icon(Icons.groups_2_outlined, size: 16, color: VColors.red),
-                Text(withMe ? 'YOUR PARTY' : 'PARTY', style: VText.d(15, weight: FontWeight.w900)),
+                Text(withMe ? 'Your party' : 'Party', style: VText.d(15, weight: FontWeight.w900)),
                 _tag('$size/${lead.partyMax}', VColors.text),
                 _tag(open ? 'OPEN' : 'CLOSED', open ? VColors.green : VColors.muted),
                 if (leaderPuuid.isNotEmpty)
@@ -462,7 +465,7 @@ class _FriendsViewState extends State<FriendsView> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c.error!, style: VText.b(13)),
               const SizedBox(height: 8),
-              FilledButton(onPressed: () => c.connect(s.riot.client, s.riot.active!), child: const Text('TRY AGAIN')),
+              FilledButton(onPressed: () => c.connect(s.riot.client, s.riot.active!), child: const Text('Try again')),
             ]),
           );
         }
@@ -607,15 +610,15 @@ class _InboxViewState extends State<InboxView> {
           ),
           const SizedBox(height: 8),
           Row(children: [
-            CutChip(label: 'ALL ${all.length}', selected: !unreadOnly, onTap: () => setState(() => unreadOnly = false)),
+            CutChip(label: 'All ${all.length}', selected: !unreadOnly, onTap: () => setState(() => unreadOnly = false)),
             const SizedBox(width: 6),
-            CutChip(label: 'UNREAD ${c.unreadTotal}', selected: unreadOnly, onTap: () => setState(() => unreadOnly = true)),
+            CutChip(label: 'Unread ${c.unreadTotal}', selected: unreadOnly, onTap: () => setState(() => unreadOnly = true)),
           ]),
           const SizedBox(height: 10),
           if (all.isEmpty)
             const Padding(
               padding: EdgeInsets.all(30),
-              child: Center(child: Muted('No conversations yet. Messages from your friends show up here, and stay on this device after you close the app.', size: 12)),
+              child: Center(child: EmptyPlate('No conversations yet. Messages from your friends show up here, and stay on this device after you close the app.')),
             )
           else if (convs.isEmpty)
             Padding(padding: const EdgeInsets.all(20), child: Center(child: Muted(unreadOnly ? 'No unread chats.' : 'Nothing matches "$q".', size: 12))),
@@ -754,7 +757,7 @@ class _RequestsViewState extends State<RequestsView> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FilledButton.icon(
             onPressed: () async {
-              final id = await askText(context, title: 'ADD FRIEND', hint: 'Name#TAG');
+              final id = await askText(context, title: 'Add friend', hint: 'Name#TAG');
               if (id == null || !id.contains('#')) return;
               final i = id.lastIndexOf('#');
               c.addFriend(id.substring(0, i).trim(), id.substring(i + 1).trim());
@@ -762,25 +765,25 @@ class _RequestsViewState extends State<RequestsView> {
               setState(() => tab = 'out');
             },
             icon: const Icon(Icons.person_add_alt_1),
-            label: const Text('ADD FRIEND BY RIOT ID'),
+            label: const Text('Add friend by Riot ID'),
           ),
           const SizedBox(height: 12),
           CutTabs(tabs: [('in', 'Incoming ${incoming.length}'), ('out', 'Sent ${sent.length}')], value: tab, onChanged: (v) => setState(() => tab = v)),
           const SizedBox(height: 10),
           if (tab == 'in') ...[
-            if (incoming.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('No friend requests.', size: 12))),
+            if (incoming.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: EmptyPlate('No friend requests.'))),
             for (final f in incoming)
               _row(
                 f,
                 Row(mainAxisSize: MainAxisSize.min, children: [
-                  TextButton(onPressed: () => c.answerRequest(f, false), child: const Text('DECLINE')),
-                  FilledButton(onPressed: () => c.answerRequest(f, true), child: const Text('ACCEPT')),
+                  TextButton(onPressed: () => c.answerRequest(f, false), child: const Text('Decline')),
+                  FilledButton(onPressed: () => c.answerRequest(f, true), child: const Text('Accept')),
                 ]),
                 icon: Icons.person_add_alt_1,
                 color: VColors.amber,
               ),
           ] else ...[
-            if (sent.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Muted('No pending requests you sent.', size: 12))),
+            if (sent.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: EmptyPlate('No pending requests you sent.'))),
             for (final f in sent)
               _row(
                 f,
@@ -789,7 +792,7 @@ class _RequestsViewState extends State<RequestsView> {
                     c.removeFriend(f);
                     toast(context, 'Request to ${f.riotId} cancelled');
                   },
-                  child: const Text('CANCEL'),
+                  child: const Text('Cancel'),
                 ),
                 icon: Icons.schedule_send,
                 color: VColors.muted,
@@ -884,7 +887,7 @@ class _ChatScreenState extends State<ChatScreen> {
             onSelected: (v) async {
               if (v == 'unfriend') await confirmUnfriend(context, f);
               if (v == 'block') await confirmBlock(context, f);
-              if (v == 'forget' && context.mounted && await confirm(context, title: 'DELETE THIS CHAT?', message: 'Deletes this conversation from this device. Riot may still show recent messages.', ok: 'DELETE', danger: true)) {
+              if (v == 'forget' && context.mounted && await confirm(context, title: 'Delete this chat?', message: 'Deletes this conversation from this device. Riot may still show recent messages.', ok: 'Delete', danger: true)) {
                 RiotChat.instance.forgetChat(f.puuid);
               }
               if ((v == 'unfriend' || v == 'block') && context.mounted && RiotChat.instance.friends[f.puuid] == null) Navigator.of(context).maybePop();
@@ -910,7 +913,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.forum_outlined, size: 40, color: VColors.dim),
                     const SizedBox(height: 8),
-                    Text('SAY HI TO ${f.name.toUpperCase()}', style: VText.d(18, weight: FontWeight.w900, color: VColors.muted)),
+                    Text('Say hi to ${f.name.toUpperCase()}', style: VText.d(18, weight: FontWeight.w900, color: VColors.muted)),
                     const Muted('Messages here are your Riot chat: they show in the game too.', size: 11),
                   ]),
                 );

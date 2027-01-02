@@ -88,7 +88,7 @@ class _EditProfileState extends State<EditProfile> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('EDIT PROFILE')),
+        appBar: AppBar(title: const Text('Edit profile')),
         body: Live(builder: (context, s) {
           if (!ready) {
             ready = true;
@@ -222,7 +222,7 @@ class _EditProfileState extends State<EditProfile> {
           ),
         ),
         const SizedBox(width: 10),
-        Padding(padding: const EdgeInsets.only(top: 4), child: FilledButton(onPressed: busy || cleanName(name.text) == s.data.name ? null : () => _saveName(s), child: const Text('SAVE'))),
+        Padding(padding: const EdgeInsets.only(top: 4), child: FilledButton(onPressed: busy || cleanName(name.text) == s.data.name ? null : () => _saveName(s), child: const Text('Save'))),
       ]),
       const SizedBox(height: 18),
       const DeckTitle('PICTURE', icon: Icons.account_box_outlined, color: VColor(0xFF4FB8E8), sub: 'Any player card, skin, agent or card you like'),
@@ -231,9 +231,9 @@ class _EditProfileState extends State<EditProfile> {
         const SizedBox(width: 15),
         Expanded(
           child: Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.icon(onPressed: () => go(const PicturePicker()), icon: const Icon(Icons.image_outlined, size: 18), label: const Text('CHANGE')),
-            if (own.isNotEmpty) OutlinedButton.icon(onPressed: () => go(PictureAdjust(pfp: own, onSave: (v) => setMyPicture(s, v))), icon: const Icon(Icons.crop, size: 18), label: const Text('CROP')),
-            if (own.isNotEmpty) TextButton(onPressed: () => setMyPicture(s, ''), child: const Text('USE MY RIOT CARD')),
+            FilledButton.icon(onPressed: () => go(const PicturePicker()), icon: const Icon(Icons.image_outlined, size: 18), label: const Text('Change')),
+            if (own.isNotEmpty) OutlinedButton.icon(onPressed: () => go(PictureAdjust(pfp: own, onSave: (v) => setMyPicture(s, v))), icon: const Icon(Icons.crop, size: 18), label: const Text('Crop')),
+            if (own.isNotEmpty) TextButton(onPressed: () => setMyPicture(s, ''), child: const Text('Use my Riot card')),
           ]),
         ),
       ]),
@@ -249,9 +249,9 @@ class _EditProfileState extends State<EditProfile> {
       ),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        FilledButton.icon(onPressed: () => go(const CollectorBackgroundPicker()), icon: const Icon(Icons.wallpaper, size: 18), label: const Text('CHANGE')),
-        if (bg.id.isNotEmpty) OutlinedButton.icon(onPressed: () => go(const CollectorBackgroundAdjust()), icon: const Icon(Icons.crop, size: 18), label: const Text('CROP')),
-        if (bg.id.isNotEmpty) TextButton(onPressed: () => setMyBackground(s, ''), child: const Text('REMOVE')),
+        FilledButton.icon(onPressed: () => go(const CollectorBackgroundPicker()), icon: const Icon(Icons.wallpaper, size: 18), label: const Text('Change')),
+        if (bg.id.isNotEmpty) OutlinedButton.icon(onPressed: () => go(const CollectorBackgroundAdjust()), icon: const Icon(Icons.crop, size: 18), label: const Text('Crop')),
+        if (bg.id.isNotEmpty) TextButton(onPressed: () => setMyBackground(s, ''), child: const Text('Remove')),
       ]),
       const SizedBox(height: 22),
       const BadgeChoice(),
@@ -313,8 +313,19 @@ class _EditProfileState extends State<EditProfile> {
         final b = kOverviewBlocks.firstWhere((x) => x.$1 == k);
         return _Line(lead: _handle(i), icon: kBlockIcons[k]!, color: _blockColors[k]!, title: b.$2, sub: b.$3, on: !l.blocksOff.contains(k), onChanged: !inOne ? null : (v) => setLayout(d, block: (k, v)));
       }, (x) => setLayout(d, blocks: x)),
+      const SizedBox(height: 22),
+      const DeckTitle('TOP OF YOUR PROFILE', icon: Icons.view_day_outlined, color: VColors.violet, sub: 'What stands next to your name'),
+      for (final (k, t, what) in kHeadParts)
+        _Line(
+          icon: switch (k) { 'head.level' => Icons.trending_up, 'head.streak' => Icons.local_fire_department, 'head.badges' => Icons.military_tech_outlined, _ => Icons.circle },
+          color: switch (k) { 'head.streak' => const VColor(0xFFFF8A3D), 'head.badges' => VColors.gold, 'head.level' => VColors.violet, _ => VColors.green },
+          title: t,
+          sub: what,
+          on: !l.blocksOff.contains(k),
+          onChanged: !inOne ? null : (v) => setLayout(d, block: (k, v)),
+        ),
       const SizedBox(height: 8),
-      const Muted('This only changes the Overview. To hide something from every tab, use What to show.', size: 13.5),
+      const Muted('The sections only change the Overview. To hide something from every tab, use What to show.', size: 13.5),
     ];
   }
 
@@ -351,14 +362,14 @@ class _EditProfileState extends State<EditProfile> {
                         style: TextButton.styleFrom(foregroundColor: fold ? VColors.gold : Colors.white70, padding: const EdgeInsets.symmetric(horizontal: 8)),
                         onPressed: !inOne ? null : () => setLayout(d, fold: (k, !fold)),
                         icon: Icon(fold ? Icons.unfold_more : Icons.unfold_less, size: 17),
-                        label: Text(fold ? 'FOLDED' : 'FOLD'),
+                        label: Text(fold ? 'Folded' : 'Fold'),
                       ),
                     Expanded(
                       child: TextButton.icon(
                         style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8)),
                         onPressed: () => setState(() => o ? open.remove(k) : open.add(k)),
                         icon: Icon(o ? Icons.expand_less : Icons.tune, size: 18, color: VColors.red),
-                        label: FittedBox(fit: BoxFit.scaleDown, child: Text(own == 0 ? 'WHAT IT SHOWS' : '$own HIDDEN')),
+                        label: FittedBox(fit: BoxFit.scaleDown, child: Text(own == 0 ? 'What it shows' : '$own hidden')),
                       ),
                     ),
                     Switch(value: on, onChanged: !inOne ? null : (v) => setShare(s, account: k, accountOn: v)),
@@ -422,7 +433,7 @@ class _EditProfileState extends State<EditProfile> {
                           if (account == null || shareSection(d, r.$1)) setSection(s, r.$1, n == 0, account: account);
                         }
                       },
-                child: Text(n == 0 ? 'SHOW ALL' : 'HIDE ALL'),
+                child: Text(n == 0 ? 'Show all' : 'Hide all'),
               ),
             ]),
           ),
@@ -448,7 +459,7 @@ class _EditProfileState extends State<EditProfile> {
     final off = ProfileLayout.mine(s.data).tabsOff.contains('cards');
     final all = [for (final g in kShareGroups) _group(s, g.$1, g.$2), _group(s, 'CARDS', kCardSections, dead: off)];
     return [
-      DeckTitle('WHAT TO SHOW', icon: Icons.visibility_outlined, color: VColors.green, sub: 'For every Riot account. Hidden things never leave our server', trailing: s.data.riotProfiles.length > 1 ? OutlinedButton(onPressed: () => setState(() => tab = 'accounts'), child: const Text('ONE ACCOUNT')) : null),
+      DeckTitle('WHAT TO SHOW', icon: Icons.visibility_outlined, color: VColors.green, sub: 'For every Riot account. Hidden things never leave our server', trailing: s.data.riotProfiles.length > 1 ? OutlinedButton(onPressed: () => setState(() => tab = 'accounts'), child: const Text('One account')) : null),
       LayoutBuilder(builder: (context, c) {
         if (c.maxWidth < 760) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: all);
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -503,9 +514,9 @@ class _EditProfileState extends State<EditProfile> {
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () async {
-              if (await confirm(context, title: 'NEW LINK?', ok: 'NEW LINK', message: 'The old link stops working. Anyone you shared it with needs the new one.')) setShare(s, newLink: true);
+              if (await confirm(context, title: 'New link?', ok: 'New link', message: 'The old link stops working. Anyone you shared it with needs the new one.')) setShare(s, newLink: true);
             },
-            child: const Text('MAKE A NEW RANDOM LINK'),
+            child: const Text('Make a new random link'),
           ),
         ),
       const SizedBox(height: 20),
@@ -521,7 +532,7 @@ class _EditProfileState extends State<EditProfile> {
       ),
       if (d.oldListsWaiting) ...[
         const SizedBox(height: 20),
-        DeckTitle('YOUR OLDER LISTS', icon: Icons.inventory_2_outlined, color: VColors.gold, sub: 'Lists that no Riot account uses', trailing: OutlinedButton(onPressed: () => askOldLists(context), child: const Text('OPEN'))),
+        DeckTitle('YOUR OLDER LISTS', icon: Icons.inventory_2_outlined, color: VColors.gold, sub: 'Lists that no Riot account uses', trailing: OutlinedButton(onPressed: () => askOldLists(context), child: const Text('Open'))),
       ],
     ];
   }
@@ -575,7 +586,7 @@ class RefreshAccounts extends StatelessWidget {
                 onDone?.call();
               },
               icon: const Icon(Icons.refresh, size: 18),
-              label: Text(s.riot.accounts.length > 1 ? 'REFRESH ALL ACCOUNTS' : 'REFRESH'),
+              label: Text(s.riot.accounts.length > 1 ? 'Refresh all accounts' : 'Refresh'),
             ),
           );
         },

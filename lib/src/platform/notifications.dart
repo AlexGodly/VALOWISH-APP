@@ -87,11 +87,20 @@ class AppNotifications extends ChangeNotifier {
     return true;
   }
 
-  NotificationDetails _details(String key) {
+  /// 43.0: opened, a notification shows its whole title and text, on every
+  /// phone: Android cuts both to one line unless it is told otherwise. The title
+  /// is repeated in the text when it is too long for its own line.
+  static BigTextStyleInformation fullText(String title, String body) => BigTextStyleInformation(
+        title.length > 34 ? '$title\n$body' : body,
+        contentTitle: title,
+      );
+
+  NotificationDetails _details(String key, String title, String body, {int slot = 0}) {
     final channel = const {'update': 'Updates', 'reset': 'Store reset', 'wishlist': 'Wishlist in your store', 'night': 'Night Market', 'patch': 'VALORANT patch notes',
           'daily': 'Daily Store', 'premium': 'Premium skins in your store', 'reminder': 'Store reminder', 'bundle': 'New bundles', 'mailbox': 'Riot Messages', 'news': 'VALOWISH news', 'match': 'Match found', 'streak.check': 'Check-in streak', 'streak.mini': 'Minigames streak', 'streak.play': 'VALORANT streak'}[key] ?? 'Test';
     return NotificationDetails(
-      android: AndroidNotificationDetails(key, channel, channelDescription: channel, importance: Importance.defaultImportance),
+      // A group of its own: Android puts four loose ones in a pile, each cut short.
+      android: AndroidNotificationDetails(key, channel, channelDescription: channel, importance: Importance.defaultImportance, groupKey: 'vw.$key.$slot', styleInformation: fullText(title, body)),
       iOS: const DarwinNotificationDetails(),
       macOS: const DarwinNotificationDetails(),
       linux: const LinuxNotificationDetails(),
@@ -105,7 +114,7 @@ class AppNotifications extends ChangeNotifier {
     await init();
     if (!_ready) return;
     try {
-      await _plugin.show((_ids[key] ?? 0) + slot * 1000, title, body, _details(key));
+      await _plugin.show((_ids[key] ?? 0) + slot * 1000, title, body, _details(key, title, body, slot: slot));
     } catch (_) {}
   }
 
@@ -123,7 +132,7 @@ class AppNotifications extends ChangeNotifier {
         body,
         NotificationDetails(
           android: AndroidNotificationDetails(channel, name,
-              channelDescription: name, importance: Importance.high, priority: Priority.high, groupKey: group, category: channel == 'chat' ? AndroidNotificationCategory.message : AndroidNotificationCategory.social),
+              channelDescription: name, importance: Importance.high, priority: Priority.high, groupKey: group, styleInformation: fullText(title, body), category: channel == 'chat' ? AndroidNotificationCategory.message : AndroidNotificationCategory.social),
           iOS: DarwinNotificationDetails(threadIdentifier: group),
           macOS: DarwinNotificationDetails(threadIdentifier: group),
           linux: const LinuxNotificationDetails(),
@@ -148,7 +157,7 @@ class AppNotifications extends ChangeNotifier {
         title,
         body.isEmpty ? null : body,
         NotificationDetails(
-          android: AndroidNotificationDetails('mini.$kind', name, channelDescription: name, importance: high ? Importance.high : Importance.defaultImportance, priority: high ? Priority.high : Priority.defaultPriority, groupKey: 'mini'),
+          android: AndroidNotificationDetails('mini.$kind', name, channelDescription: name, importance: high ? Importance.high : Importance.defaultImportance, priority: high ? Priority.high : Priority.defaultPriority, groupKey: 'mini.$kind', styleInformation: fullText(title, body)),
           iOS: const DarwinNotificationDetails(threadIdentifier: 'mini'),
           macOS: const DarwinNotificationDetails(threadIdentifier: 'mini'),
           linux: const LinuxNotificationDetails(),
@@ -175,7 +184,7 @@ class AppNotifications extends ChangeNotifier {
       return;
     }
     try {
-      await _plugin.zonedSchedule(_ids[key] ?? 0, title, body, tz.TZDateTime.from(when.toUtc(), tz.UTC), _details(key), androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle);
+      await _plugin.zonedSchedule(_ids[key] ?? 0, title, body, tz.TZDateTime.from(when.toUtc(), tz.UTC), _details(key, title, body), androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle);
     } catch (_) {}
   }
 
@@ -217,7 +226,7 @@ class AppNotifications extends ChangeNotifier {
         'VALORANT store reset',
         'Your daily store has new offers. Open VALOWISH to check them.',
         tz.TZDateTime.from(next, tz.UTC),
-        _details('reset'),
+        _details('reset', 'VALORANT store reset', 'Your daily store has new offers. Open VALOWISH to check them.'),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
       );

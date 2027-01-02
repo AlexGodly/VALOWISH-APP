@@ -58,7 +58,7 @@ class PassCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(PassBook.label(pass).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(14, weight: FontWeight.w800)),
             Row(children: [
-              Text(event ? 'EVENT PASS' : 'BATTLE PASS', style: VText.m(9, color: color)),
+              Text(event ? 'Event pass' : 'Battle pass', style: VText.m(9, color: color)),
               const Spacer(),
               Text('${fmt(owned)} / ${fmt(items.length)}', style: VText.m(10, color: VColors.text)),
             ]),
@@ -86,7 +86,7 @@ class _BattlePassesPageState extends State<BattlePassesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('BATTLE PASSES')),
+      appBar: AppBar(title: const Text('Battle passes')),
       body: ListenableBuilder(
         listenable: PassBook.instance,
         builder: (context, _) => Live(builder: (context, s) {
@@ -109,7 +109,7 @@ class _BattlePassesPageState extends State<BattlePassesPage> {
               ),
             ),
             if (all.isEmpty)
-              const SliverFillRemaining(child: Center(child: Muted('Loading battle passes…')))
+              const SliverFillRemaining(child: WaitPlate('Loading battle passes…'))
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
@@ -199,8 +199,8 @@ class PassInsights extends StatelessWidget {
         rows.sort((a, b) => (b.$2 / b.$3).compareTo(a.$2 / a.$3));
         return Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Eyebrow('// BATTLE PASSES'),
-            Text('BATTLE PASS COLLECTION', style: VText.d(20, weight: FontWeight.w900)),
+            const Eyebrow('// Battle passes'),
+            Text('Battle pass collection', style: VText.d(20, weight: FontWeight.w900)),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: StatTile('${fmt(owned)} / ${fmt(total)}', 'ITEMS OWNED')),
@@ -210,11 +210,11 @@ class PassInsights extends StatelessWidget {
               Expanded(child: StatTile(total == 0 ? '—' : '${(100 * owned / total).round()}%', 'COMPLETION', color: VColors.green)),
             ]),
             const SizedBox(height: 8),
-            CompletionBarLite(label: 'ALL BATTLE PASS ITEMS', owned: owned, total: total),
+            CompletionBarLite(label: 'All battle pass items', owned: owned, total: total),
             for (final r in rows.take(5)) CompletionBarLite(label: PassBook.label(r.$1).toUpperCase(), owned: r.$2, total: r.$3, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PassPage(pass: r.$1)))),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BattlePassesPage())), child: const Text('ALL BATTLE PASSES')),
+              child: TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BattlePassesPage())), child: const Text('All battle passes')),
             ),
           ]),
         );

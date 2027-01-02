@@ -95,7 +95,8 @@ final kGambleGames = <GameDef>[
 // ---------------------------------------------------------------- hub
 
 class GamblingHub extends StatelessWidget {
-  const GamblingHub({super.key});
+  const GamblingHub({super.key, this.embedded = false});
+  final bool embedded;
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
@@ -110,22 +111,22 @@ class GamblingHub extends StatelessWidget {
               children: [for (final g in l) RepaintBoundary(child: _GameTile(g: g))],
             );
         return Scaffold(
-          backgroundColor: const VColor(0xFF07090D),
-          appBar: AppBar(title: const Text('GAMBLING'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17)))]),
+          backgroundColor: embedded ? Colors.transparent : const VColor(0xFF07090D),
+          appBar: embedded ? null : AppBar(title: const Text('Gambling'), actions: [Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17)))]),
           body: ListView(padding: pagePad(context), children: [
             PremiumHero(
               icon: Icons.casino,
-              title: 'GAMBLING',
+              title: 'Gambling',
               subtitle: 'Bet WishCoins on 15 games. Just for fun: WishCoins have no real value and can\'t be bought or cashed out.',
               color: VColors.gold,
               stats: [('YOUR WISHCOINS', fmt(book.coins))],
             ),
             const SizedBox(height: 16),
-            Row(children: [Container(width: 4, height: 22, color: uniqueColor('gamble:tables')), const SizedBox(width: 8), Text('TABLE GAMES', style: VText.d(20, weight: FontWeight.w900))]),
+            Row(children: [Container(width: 4, height: 22, color: uniqueColor('gamble:tables')), const SizedBox(width: 8), Text('Table games', style: VText.d(20, weight: FontWeight.w900))]),
             const SizedBox(height: 8),
             grid(kGambleGames.where((g) => !g.risk)),
             const SizedBox(height: 18),
-            Row(children: [Container(width: 4, height: 22, color: uniqueColor('gamble:risk')), const SizedBox(width: 8), Text('RISK GAMES', style: VText.d(20, weight: FontWeight.w900))]),
+            Row(children: [Container(width: 4, height: 22, color: uniqueColor('gamble:risk')), const SizedBox(width: 8), Text('Risk games', style: VText.d(20, weight: FontWeight.w900))]),
             const SizedBox(height: 8),
             grid(kGambleGames.where((g) => g.risk)),
           ]),
@@ -184,7 +185,7 @@ class GambleTable extends StatelessWidget {
               if (Mp.instance.tournament) ...[
                 Center(child: Text('${Mp.instance.secondsLeft ~/ 60}:${(Mp.instance.secondsLeft % 60).toString().padLeft(2, '0')}  ', style: VText.d(18, weight: FontWeight.w900, color: Mp.instance.secondsLeft <= 20 ? VColors.red : VColors.white))),
                 Center(child: Text('${fmt(Mp.instance.chips)} chips', style: VText.d(17, weight: FontWeight.w900, color: VColors.gold))),
-                TextButton(onPressed: () => Mp.instance.submit(Mp.instance.chips, final_: true), child: const Text('FINISH')),
+                TextButton(onPressed: () => Mp.instance.submit(Mp.instance.chips, final_: true), child: const Text('Finish')),
               ] else
                 Padding(padding: const EdgeInsets.only(right: 14), child: Center(child: CoinAmount(book.coins, size: 17))),
             ],
@@ -276,7 +277,7 @@ class BetPicker extends StatelessWidget {
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Text('YOUR BET', style: VText.m(9)),
+          Text('Your bet', style: VText.m(9)),
           const SizedBox(width: 10),
           const WishCoin(size: 22),
           const SizedBox(width: 6),
@@ -299,7 +300,7 @@ class BetPicker extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 8),
                 child: GestureDetector(onTap: enabled ? () => set(c.$1) : null, child: Opacity(opacity: enabled ? 1 : 0.5, child: CasinoChip(label: c.$2, color: c.$3, selected: bet == c.$1))),
               ),
-            GestureDetector(onTap: enabled ? () => set(coins) : null, child: Opacity(opacity: enabled ? 1 : 0.5, child: CasinoChip(label: 'MAX', color: const VColor(0xFFB8860B), selected: bet == coins))),
+            GestureDetector(onTap: enabled ? () => set(coins) : null, child: Opacity(opacity: enabled ? 1 : 0.5, child: CasinoChip(label: 'Max', color: const VColor(0xFFB8860B), selected: bet == coins))),
           ]),
         ),
       ]),
@@ -445,7 +446,7 @@ class _WheelGameState extends State<WheelGame> with SingleTickerProviderStateMix
       landed = i;
       busy = false;
       win = paid > 0;
-      msg = paid > bet ? '${_wheelMults[i]}× · +${fmt(paid - bet)}' : paid > 0 ? '${_wheelMults[i]}× · BACK ${fmt(paid)}' : 'LOST ${fmt(bet)}';
+      msg = paid > bet ? '${_wheelMults[i]}× · +${fmt(paid - bet)}' : paid > 0 ? '${_wheelMults[i]}× · back ${fmt(paid)}' : 'Lost ${fmt(bet)}';
     });
   }
 
@@ -458,7 +459,7 @@ class _WheelGameState extends State<WheelGame> with SingleTickerProviderStateMix
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         BetPicker(bet: bet, enabled: !busy, onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.gold), onPressed: busy ? null : _spin, child: const Text('SPIN THE WHEEL'))),
+        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.gold), onPressed: busy ? null : _spin, child: const Text('Spin the wheel'))),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         AnimatedBuilder(
@@ -609,7 +610,7 @@ class _LuckyNumberGameState extends State<LuckyNumberGame> {
     setState(() {
       busy = false;
       win = mult > 0;
-      msg = mult > 0 ? '$mult× · +${fmt(bet * mult - bet)}' : 'LOST ${fmt(bet)}';
+      msg = mult > 0 ? '$mult× · +${fmt(bet * mult - bet)}' : 'Lost ${fmt(bet)}';
     });
   }
 
@@ -619,13 +620,13 @@ class _LuckyNumberGameState extends State<LuckyNumberGame> {
         color: const VColor(0xFFFF6EC7),
         bottom: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
-            Text('YOUR NUMBER', style: VText.m(10)),
+            Text('Your number', style: VText.m(10)),
             Expanded(child: Slider(value: pick.toDouble(), min: 1, max: 100, divisions: 99, onChanged: busy ? null : (v) => setState(() => pick = v.round()))),
             Text('$pick', style: VText.d(22, weight: FontWeight.w900)),
           ]),
           BetPicker(bet: bet, enabled: !busy, color: const VColor(0xFFFF6EC7), onChanged: (v) => setState(() => bet = v)),
           const SizedBox(height: 10),
-          SizedBox(width: double.infinity, child: FilledButton(style: playStyle(const VColor(0xFFFF6EC7)), onPressed: busy ? null : _draw, child: const Text('DRAW'))),
+          SizedBox(width: double.infinity, child: FilledButton(style: playStyle(const VColor(0xFFFF6EC7)), onPressed: busy ? null : _draw, child: const Text('Draw'))),
         ]),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -763,7 +764,7 @@ class _ChestGameState extends State<ChestGame> {
     setState(() {
       opened = i;
       win = paid > 0;
-      msg = paid > bet ? '${prizes[i]}× · +${fmt(paid - bet)}' : paid > 0 ? '${prizes[i]}× · BACK ${fmt(paid)}' : 'EMPTY · LOST ${fmt(bet)}';
+      msg = paid > bet ? '${prizes[i]}× · +${fmt(paid - bet)}' : paid > 0 ? '${prizes[i]}× · back ${fmt(paid)}' : 'Empty · lost ${fmt(bet)}';
     });
   }
 
@@ -777,7 +778,7 @@ class _ChestGameState extends State<ChestGame> {
       bottom: Column(mainAxisSize: MainAxisSize.min, children: [
         BetPicker(bet: bet, enabled: !waiting, color: VColors.amber, onChanged: (v) => setState(() => bet = v)),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.amber), onPressed: waiting ? null : _deal, child: Text(waiting ? 'PICK A CHEST' : 'PLACE BET'))),
+        SizedBox(width: double.infinity, child: FilledButton(style: playStyle(VColors.amber), onPressed: waiting ? null : _deal, child: Text(waiting ? 'Pick a chest' : 'Place bet'))),
       ]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -853,7 +854,7 @@ class _ChestState extends State<_Chest> with TickerProviderStateMixin {
                     opacity: ((_lid.value - 0.3) / 0.7).clamp(0.0, 1.0),
                     child: Column(children: [
                       if (good) Container(width: w * 0.9, height: w * 0.4, decoration: BoxDecoration(gradient: RadialGradient(colors: [const VColor(0xFFFFE08A).withValues(alpha: widget.mine ? 0.8 : 0.35), Colors.transparent]))),
-                      Text(widget.prize == null ? '' : widget.prize == 0 ? 'EMPTY' : '${widget.prize}×', style: VText.d(w * 0.2, weight: FontWeight.w900, color: good ? (widget.mine ? VColors.white : VColors.white70) : VColors.white38).copyWith(shadows: [Shadow(color: good ? const VColor(0xFFFFC94D) : VColors.black, blurRadius: 12)])),
+                      Text(widget.prize == null ? '' : widget.prize == 0 ? 'Empty' : '${widget.prize}×', style: VText.d(w * 0.2, weight: FontWeight.w900, color: good ? (widget.mine ? VColors.white : VColors.white70) : VColors.white38).copyWith(shadows: [Shadow(color: good ? const VColor(0xFFFFC94D) : VColors.black, blurRadius: 12)])),
                     ]),
                   ),
                 ),
@@ -956,7 +957,7 @@ class _SplatGameState extends State<SplatGame> {
         live = false;
         splat = true;
         win = false;
-        msg = 'SPLAT! LOST ${fmt(bet)}';
+        msg = 'Splat! Lost ${fmt(bet)}';
       });
       return;
     }
@@ -985,12 +986,12 @@ class _SplatGameState extends State<SplatGame> {
           BetPicker(bet: bet, enabled: !live, color: const VColor(0xFFFF6EC7), onChanged: (v) => setState(() => bet = v)),
           const SizedBox(height: 10),
           if (!live)
-            SizedBox(width: double.infinity, child: FilledButton(style: playStyle(const VColor(0xFFFF6EC7)), onPressed: _start, child: const Text('LOAD THE PAINT')))
+            SizedBox(width: double.infinity, child: FilledButton(style: playStyle(const VColor(0xFFFF6EC7)), onPressed: _start, child: const Text('Load the paint')))
           else
             Row(children: [
-              Expanded(child: FilledButton(style: playStyle(const VColor(0xFFFF6EC7)), onPressed: _pull, child: Text('PULL (${multFor(pulled + 1).toStringAsFixed(2)}×)'))),
+              Expanded(child: FilledButton(style: playStyle(const VColor(0xFFFF6EC7)), onPressed: _pull, child: Text('Pull (${multFor(pulled + 1).toStringAsFixed(2)}×)'))),
               const SizedBox(width: 8),
-              Expanded(child: FilledButton(style: playStyle(VColors.green), onPressed: pulled == 0 ? null : _cash, child: Text('CASH OUT ${multFor(pulled).toStringAsFixed(2)}×'))),
+              Expanded(child: FilledButton(style: playStyle(VColors.green), onPressed: pulled == 0 ? null : _cash, child: Text('Cash out ${multFor(pulled).toStringAsFixed(2)}×'))),
             ]),
         ]),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -1152,7 +1153,7 @@ class _RussianRouletteGameState extends State<RussianRouletteGame> with TickerPr
         bang = true;
         busy = false;
         win = false;
-        msg = 'BANG! LOST ${fmt(bet)}';
+        msg = 'Bang! Lost ${fmt(bet)}';
       });
       return;
     }
@@ -1178,7 +1179,7 @@ class _RussianRouletteGameState extends State<RussianRouletteGame> with TickerPr
     setState(() {
       live = false;
       win = true;
-      msg = 'SURVIVED ${pulled}× · ${multFor(pulled).toStringAsFixed(2)}× · +${fmt(paid - bet)}';
+      msg = 'Survived ${pulled}× · ${multFor(pulled).toStringAsFixed(2)}× · +${fmt(paid - bet)}';
     });
   }
 
@@ -1190,12 +1191,12 @@ class _RussianRouletteGameState extends State<RussianRouletteGame> with TickerPr
           BetPicker(bet: bet, enabled: !live, color: _c, onChanged: (v) => setState(() => bet = v)),
           const SizedBox(height: 10),
           if (!live)
-            SizedBox(width: double.infinity, child: FilledButton(style: playStyle(_c), onPressed: busy ? null : _start, child: const Text('LOAD & SPIN THE CYLINDER')))
+            SizedBox(width: double.infinity, child: FilledButton(style: playStyle(_c), onPressed: busy ? null : _start, child: const Text('Load & spin the cylinder')))
           else
             Row(children: [
-              Expanded(child: FilledButton(style: playStyle(_c), onPressed: busy ? null : _pull, child: Text('PULL THE TRIGGER (${multFor(pulled + 1).toStringAsFixed(2)}×)'))),
+              Expanded(child: FilledButton(style: playStyle(_c), onPressed: busy ? null : _pull, child: Text('Pull the trigger (${multFor(pulled + 1).toStringAsFixed(2)}×)'))),
               const SizedBox(width: 8),
-              Expanded(child: FilledButton(style: playStyle(VColors.green), onPressed: pulled == 0 || busy ? null : _cash, child: Text('CASH OUT ${multFor(pulled).toStringAsFixed(2)}×'))),
+              Expanded(child: FilledButton(style: playStyle(VColors.green), onPressed: pulled == 0 || busy ? null : _cash, child: Text('Cash out ${multFor(pulled).toStringAsFixed(2)}×'))),
             ]),
         ]),
         child: AnimatedBuilder(

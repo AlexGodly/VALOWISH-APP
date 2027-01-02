@@ -114,6 +114,17 @@ const kProfileTabs = [
   ('valorant', 'VALORANT', 'Stores, loadout, collection, lists, rank and matches'),
   ('cards', 'Cards', 'Your card collection, what you sell and your card stats'),
   ('friends', 'Friends', 'Who you are friends with. Friends who are hidden from search stay out'),
+  ('badges', 'Badges', 'Every badge you show, with a search'),
+  ('rankings', 'Rankings', 'Your place on every leaderboard'),
+];
+
+/// 43.0: the parts of the top of a profile you can switch off (kept with the
+/// sections you hide).
+const kHeadParts = [
+  ('head.level', 'Level', 'Your VALOWISH level next to your name'),
+  ('head.streak', 'VALORANT streak', 'How many days in a row you played a match'),
+  ('head.badges', 'Badge', 'The badge under your name'),
+  ('head.status', 'Status', 'Online, idle or busy, and what you play, for your friends'),
 ];
 
 /// The sections of the Overview tab, in the usual order.

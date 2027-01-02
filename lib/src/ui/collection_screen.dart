@@ -189,11 +189,11 @@ class _CollectionScreenState extends State<CollectionScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
               child: Row(children: [
-                Text('LOOK', style: VText.m(10)),
+                Text('Look', style: VText.m(10)),
                 const SizedBox(width: 8),
                 PremiumSwitch<bool>(
                   compact: true,
-                  segments: const [ButtonSegment(value: false, label: Text('DEFAULT')), ButtonSegment(value: true, label: Text('BY WEAPON'))],
+                  segments: const [ButtonSegment(value: false, label: Text('Default')), ButtonSegment(value: true, label: Text('By weapon'))],
                   selected: {vaultLook},
                   onSelectionChanged: (v) => _setVaultLook(v.first),
                 ),
@@ -224,9 +224,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Row(children: [
-              Text(only ? TabLayout.find('Collection:$tab')?.label.toUpperCase() ?? 'COLLECTION' : 'COLLECTION', style: VText.d(28, weight: FontWeight.w900)),
+              Text(only ? TabLayout.find('Collection:$tab')?.label.toUpperCase() ?? 'Collection' : 'Collection', style: VText.d(28, weight: FontWeight.w900)),
               const Spacer(),
-              Text('${d.owned.length} OWNED · ${d.wishlist.length} WANTED', style: VText.m(10)),
+              Text('${d.owned.length} owned · ${d.wishlist.length} wanted', style: VText.m(10)),
             ]),
           ),
         ),
@@ -251,11 +251,11 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: Row(children: [
-                    Text('LOOK', style: VText.m(10)),
+                    Text('Look', style: VText.m(10)),
                     const SizedBox(width: 8),
                     PremiumSwitch<bool>(
                       compact: true,
-                      segments: const [ButtonSegment(value: false, label: Text('DEFAULT')), ButtonSegment(value: true, label: Text('BY WEAPON'))],
+                      segments: const [ButtonSegment(value: false, label: Text('Default')), ButtonSegment(value: true, label: Text('By weapon'))],
                       selected: {vaultLook},
                       onSelectionChanged: (v) => _setVaultLook(v.first),
                     ),
@@ -289,11 +289,11 @@ class _CollectionScreenState extends State<CollectionScreen> {
         else if (items.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Muted(
+            child: Center(child: Padding(padding: const EdgeInsets.all(24), child: !s.catalog.has('skins') && tab == 'browse' && s.catalog.error == null ? const WaitPlate('Loading skins') : EmptyPlate(
               !s.catalog.has('skins') && tab == 'browse'
-                  ? (s.catalog.error ?? 'Loading skins…')
+                  ? s.catalog.error!
                   : base.isEmpty
-                      ? (tab == 'extras' ? 'No ${_noun.$2} yet.' : 'Nothing here yet. Use ALL SKINS to find skins.')
+                      ? (tab == 'extras' ? 'No ${_noun.$2} yet.' : 'Nothing here yet. Use All skins to find skins.')
                       : 'No ${_noun.$1} matches these filters.',
             ))),
           )
@@ -348,7 +348,7 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
           TotalsRow(count: d.wishlist.where((i) => !i.contains(':')).length, vp: cost, rp: rpMax, worthLabel: 'VP TO GET ALL'),
           Row(children: [
             Expanded(child: Text('${left.length} still to get${unknown > 0 ? ' · $unknown unpriced' : ''}', style: VText.m(9))),
-            Text(d.vp <= 0 ? '' : need > 0 ? 'NEED ${fmt(need)}' : 'COVERED', style: VText.m(10, color: need > 0 ? VColors.amber : VColors.green)),
+            Text(d.vp <= 0 ? '' : need > 0 ? 'Need ${fmt(need)}' : 'Covered', style: VText.m(10, color: need > 0 ? VColors.amber : VColors.green)),
             Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: VColors.muted),
           ]),
           if (open) ...[
@@ -360,7 +360,7 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
                 for (final e in top) Padding(padding: const EdgeInsets.only(right: 6), child: TagChip('${e.key} · ${e.value}')),
               ]),
             ),
-            CompletionBar(label: 'WISHLIST PROGRESS', owned: d.wishlist.where(d.owns).length, total: d.wishlist.length, compact: true),
+            CompletionBar(label: 'Wishlist progress', owned: d.wishlist.where(d.owns).length, total: d.wishlist.length, compact: true),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -375,7 +375,7 @@ class _WishlistSummaryState extends State<_WishlistSummary> {
                   ),
                 ),
                 icon: const Icon(Icons.insights, size: 16),
-                label: const Text('PROGRESS BY CATEGORY AND WEAPON'),
+                label: const Text('Progress by category and weapon'),
               ),
             ),
           ],
@@ -398,7 +398,7 @@ class _PriorityListState extends State<_PriorityList> {
   final Set<String> picked = {};
 
   Future<int?> _askPosition(BuildContext context, int max, int now) async {
-    final v = await askText(context, title: 'MOVE TO POSITION', initial: '$now', number: true, hint: '1 – $max');
+    final v = await askText(context, title: 'Move to position', initial: '$now', number: true, hint: '1 – $max');
     final n = int.tryParse((v ?? '').trim());
     if (n == null) return null;
     return n.clamp(1, max) - 1;
@@ -428,20 +428,20 @@ class _PriorityListState extends State<_PriorityList> {
               accent: VColors.red,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
-                Text('${picked.length} PICKED', style: VText.d(15, weight: FontWeight.w900)),
-                TextButton(onPressed: () => d.movePriorityGroup(group, 0), child: const Text('TOP')),
-                TextButton(onPressed: () => d.movePriorityGroup(group, ids.length), child: const Text('BOTTOM')),
+                Text('${picked.length} picked', style: VText.d(15, weight: FontWeight.w900)),
+                TextButton(onPressed: () => d.movePriorityGroup(group, 0), child: const Text('Top')),
+                TextButton(onPressed: () => d.movePriorityGroup(group, ids.length), child: const Text('Bottom')),
                 TextButton(onPressed: () async {
                   final to = await _askPosition(context, ids.length - group.length + 1, ids.indexOf(group.first) + 1);
                   if (to != null) d.movePriorityGroup(group, to);
-                }, child: const Text('POSITION…')),
+                }, child: const Text('Position…')),
                 TextButton(onPressed: () {
                   undoable(d, 'Removed ${group.length} from Priority', () {
                     d.db['priority'] = ids.where((x) => !group.contains(x)).toList();
                     d.save();
                   });
                   setState(picked.clear);
-                }, child: const Text('REMOVE')),
+                }, child: const Text('Remove')),
                 IconButton(tooltip: 'Done', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(picked.clear)),
               ]),
             ),

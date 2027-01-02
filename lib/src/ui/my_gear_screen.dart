@@ -304,7 +304,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
       }
       return Scaffold(
         appBar: AppBar(
-          title: Text(_lo ? '${rec?['name'] ?? (_preset ? 'PRESET' : 'LOADOUT')}'.toUpperCase() : 'MY GEAR'),
+          title: Text(_lo ? '${rec?['name'] ?? (_preset ? 'Preset' : 'Loadout')}'.toUpperCase() : 'My gear'),
           actions: [
             if (busy) const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
             if (!busy && ready && !_lo) IconButton(tooltip: 'Reload from your account', icon: const Icon(Icons.refresh), onPressed: _load),
@@ -372,7 +372,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     if (rec == null) return const [];
     final items = asMap(rec['items']);
     Future<void> equip() async {
-      final ok = await confirm(context, title: 'EQUIP ${'${rec['name']}'.toUpperCase()}?', ok: 'EQUIP',
+      final ok = await confirm(context, title: 'Equip ${'${rec['name']}'.toUpperCase()}?', ok: 'Equip',
           message: 'Puts it on ${s.riot.active!.riotId}: skins, variants, buddies, card, title and sprays you own. What you don\'t own is skipped.');
       if (!ok) return;
       try {
@@ -384,7 +384,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     }
 
     Future<void> rename() async {
-      final n = await askText(context, title: 'RENAME', initial: '${rec['name']}');
+      final n = await askText(context, title: 'Rename', initial: '${rec['name']}');
       if (n == null || n.trim().isEmpty) return;
       if (_preset) {
         setGearPresets(s, [for (final x in gearPresets(s)) x['id'] == widget.presetId ? {...x, 'name': n.trim()} : x]);
@@ -405,7 +405,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
     }
 
     Future<void> delete() async {
-      if (!await confirm(context, title: 'DELETE ${'${rec['name']}'.toUpperCase()}?', ok: 'DELETE', message: _preset ? 'Only the preset is removed.' : 'Only the loadout is removed.')) return;
+      if (!await confirm(context, title: 'Delete ${'${rec['name']}'.toUpperCase()}?', ok: 'Delete', message: _preset ? 'Only the preset is removed.' : 'Only the loadout is removed.')) return;
       if (_preset) {
         setGearPresets(s, [for (final x in gearPresets(s)) if (x['id'] != widget.presetId) x]);
       } else {
@@ -496,7 +496,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
 
   /// Loadout or preset: roll every item at once (any item).
   Future<void> _randomAll(AppScope s) async {
-    if (!await confirm(context, title: 'RANDOMIZE EVERYTHING?', ok: 'ROLL', message: 'Card, title, the four spray slots and every weapon\'s skin, variant and buddy get rolled. Banned items are left out.')) return;
+    if (!await confirm(context, title: 'Randomize everything?', ok: 'Roll', message: 'Card, title, the four spray slots and every weapon\'s skin, variant and buddy get rolled. Banned items are left out.')) return;
     await _apply('Random roll', (lo) {
       final id = lo['Identity'] as Map;
       id['PlayerCardID'] = pickOne(randomPool(s, 'playercards', owned: false))?.uuid ?? id['PlayerCardID'];
@@ -751,7 +751,7 @@ class _MyGearScreenState extends State<MyGearScreen> with SingleTickerProviderSt
 
   Future<void> _savePreset(BuildContext context, AppScope s, Map lo) async {
     final list = gearPresets(s);
-    final name = await askText(context, title: 'PRESET NAME', initial: 'Preset ${list.length + 1}');
+    final name = await askText(context, title: 'Preset name', initial: 'Preset ${list.length + 1}');
     if (name == null || name.trim().isEmpty) return;
     setGearPresets(s, [...list, presetFrom(lo, name.trim())]);
     if (context.mounted) toast(context, 'Preset "${name.trim()}" saved');
@@ -917,7 +917,7 @@ class _PresetsState extends State<_Presets> {
     return ListView(padding: pagePad(context, top: 16, bottom: 80), children: [
       PremiumHero(
         icon: Icons.bookmarks_outlined,
-        title: 'PRESETS',
+        title: 'Presets',
         subtitle: 'Your card, title, expressions and every gun with its skin, variant, level and buddy, saved together. They follow your VALOWISH account.',
         color: VColors.red,
         stats: [('SAVED', '${all.length}')],
@@ -935,7 +935,7 @@ class _PresetsState extends State<_Presets> {
         ),
         OutlinedButton.icon(
           onPressed: () async {
-            final name = await askText(context, title: 'PRESET NAME', initial: 'Preset ${all.length + 1}');
+            final name = await askText(context, title: 'Preset name', initial: 'Preset ${all.length + 1}');
             if (name == null || name.trim().isEmpty) return;
             setGearPresets(s, [...gearPresets(s), presetFrom(widget.loadout, name.trim())]);
             setState(() {});
@@ -980,18 +980,18 @@ class _PresetsState extends State<_Presets> {
         }),
         if (!widget.any)
           act(Icons.sync_alt, 'Replace with what\'s equipped', () async {
-            if (!await confirm(context, title: 'REPLACE ${'${p['name']}'.toUpperCase()}?', ok: 'REPLACE', message: 'The preset becomes what you have equipped now.')) return;
+            if (!await confirm(context, title: 'Replace ${'${p['name']}'.toUpperCase()}?', ok: 'Replace', message: 'The preset becomes what you have equipped now.')) return;
             setGearPresets(s, [for (final x in gearPresets(s)) x['id'] == p['id'] ? {...presetFrom(widget.loadout, '${p['name']}'), 'id': p['id']} : x]);
             setState(() {});
           }),
         act(Icons.drive_file_rename_outline, 'Rename', () async {
-          final n = await askText(context, title: 'RENAME', initial: '${p['name']}');
+          final n = await askText(context, title: 'Rename', initial: '${p['name']}');
           if (n == null || n.trim().isEmpty) return;
           setGearPresets(s, [for (final x in gearPresets(s)) x['id'] == p['id'] ? {...x, 'name': n.trim()} : x]);
           setState(() {});
         }),
         act(Icons.delete_outline, 'Delete', () async {
-          if (!await confirm(context, title: 'DELETE ${'${p['name']}'.toUpperCase()}?', ok: 'DELETE', message: 'Only the preset is removed.')) return;
+          if (!await confirm(context, title: 'Delete ${'${p['name']}'.toUpperCase()}?', ok: 'Delete', message: 'Only the preset is removed.')) return;
           setGearPresets(s, [for (final x in gearPresets(s)) if (x['id'] != p['id']) x]);
           setState(() {});
         }, color: VColors.red),
@@ -1422,7 +1422,7 @@ class _GearInfoState extends State<_GearInfo> {
           const SizedBox(height: 8),
           TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search what you own'), onChanged: (v) => setState(() => query = v.trim().toLowerCase())),
           const SizedBox(height: 10),
-          if (browse.isEmpty) const Muted('Nothing here yet.', size: 12),
+          if (browse.isEmpty) const EmptyPlate('Nothing here yet.'),
           // 11.2: bigger cards (2 on phones, more on wider screens).
           LayoutBuilder(builder: (context, box) {
             final cols = math.max(2, (box.maxWidth / 230).floor());

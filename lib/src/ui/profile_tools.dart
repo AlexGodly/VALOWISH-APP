@@ -161,7 +161,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                   const PopupMenuItem(value: '', child: Text('All modes')),
                   for (final q in queues) PopupMenuItem(value: q, child: Text(queueName(q))),
                 ],
-                child: Chip(label: Text(queue.isEmpty ? 'ALL' : queueName(queue).toUpperCase()), avatar: const Icon(Icons.unfold_more, size: 16)),
+                child: Chip(label: Text(queue.isEmpty ? 'All' : queueName(queue).toUpperCase()), avatar: const Icon(Icons.unfold_more, size: 16)),
               ),
             ]),
           ),
@@ -218,7 +218,7 @@ class _StatisticsViewState extends State<StatisticsView> {
             const SizedBox(height: 18),
             Row(children: [
               Expanded(child: Text('Maps', style: VText.d(22, weight: FontWeight.w900))),
-              Text(queue.isEmpty ? 'ALL MODES' : queueName(queue).toUpperCase(), style: VText.m(10)),
+              Text(queue.isEmpty ? 'All modes' : queueName(queue).toUpperCase(), style: VText.m(10)),
             ]),
             const SizedBox(height: 8),
             for (final e in maps)
@@ -460,7 +460,7 @@ class _RankedRewindScreenState extends State<RankedRewindScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('RANKED REWIND')),
+      appBar: AppBar(title: const Text('Ranked rewind')),
       body: ListenableBuilder(
         listenable: DiscoverData.instance,
         builder: (context, _) => games == null
@@ -514,7 +514,7 @@ class _RankCalculatorScreenState extends State<RankCalculatorScreen> {
     return Live(builder: (context, s) {
       final rank = s.riot.rankInfo;
       final ranks = [for (final r in s.content.ranks) if (r.tier >= 3) r];
-      if (rank == null || games == null) return Scaffold(appBar: AppBar(title: const Text('RANK-UP CALCULATOR')), body: const Center(child: CircularProgressIndicator()));
+      if (rank == null || games == null) return Scaffold(appBar: AppBar(title: const Text('Rank-up calculator')), body: const Center(child: CircularProgressIndicator()));
       final cur = rank.tier, rr = rank.rr;
       final tgt = target ?? math.min(cur + 1, ranks.isEmpty ? cur + 1 : ranks.last.tier);
       // Immortal and up don't reset at 100: their RR keeps adding up.
@@ -542,7 +542,7 @@ class _RankCalculatorScreenState extends State<RankCalculatorScreen> {
       }
 
       return Scaffold(
-        appBar: AppBar(title: const Text('RANK-UP CALCULATOR')),
+        appBar: AppBar(title: const Text('Rank-up calculator')),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
           Row(children: [
             Expanded(child: Text('Target rank', style: VText.d(20, weight: FontWeight.w900))),
@@ -612,7 +612,7 @@ class _RankCalculatorScreenState extends State<RankCalculatorScreen> {
                   child: LinearProgressIndicator(value: e.confidence, minHeight: 4, color: e.confidence > 0.7 ? VColors.green : e.confidence > 0.4 ? VColors.amber : VColors.red, backgroundColor: VColors.panel2),
                 ),
                 const SizedBox(height: 3),
-                Text('CONFIDENCE ${(e.confidence * 100).round()}% · ${earned.length} MATCHES READ', style: VText.m(8)),
+                Text('Confidence ${(e.confidence * 100).round()}% · ${earned.length} matches read', style: VText.m(8)),
                 if (streak >= 2) ...[
                   const SizedBox(height: 8),
                   Text('🔥 $streak wins in a row at about +${avgWin.round()} RR a win', style: VText.b(13, weight: FontWeight.w700)),
@@ -718,7 +718,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     s.catalog.ensure('playercards');
     final b = board;
     return Scaffold(
-      appBar: AppBar(title: const Text('LEADERBOARD')),
+      appBar: AppBar(title: const Text('Leaderboard')),
       body: b == null
           ? (error != null ? _need(error!) : const Center(child: CircularProgressIndicator()))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
@@ -779,7 +779,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 ),
                 ),
               if (b.entries.length < b.total && query.isEmpty)
-                Center(child: OutlinedButton(onPressed: busy ? null : () => _load(more: true), child: Text(busy ? 'LOADING…' : 'LOAD 100 MORE'))),
+                Center(child: OutlinedButton(onPressed: busy ? null : () => _load(more: true), child: Text(busy ? 'Loading…' : 'Load 100 more'))),
             ]),
     );
   }
@@ -828,7 +828,7 @@ class _PremierScreenState extends State<PremierScreen> {
     final s = AppScope.of(context);
     final p = info;
     return Scaffold(
-      appBar: AppBar(title: const Text('PREMIER')),
+      appBar: AppBar(title: const Text('Premier')),
       body: p == null
           ? (error != null ? _need(error!) : const Center(child: CircularProgressIndicator()))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: p.inTeam ? _team(s, p) : _noTeam(p)),
@@ -909,7 +909,7 @@ class _PremierScreenState extends State<PremierScreen> {
       const SizedBox(height: 14),
       Text('Team matches', style: VText.d(20, weight: FontWeight.w900)),
       const SizedBox(height: 8),
-      if (p.matches.isEmpty) const Panel(child: Muted('No matches yet. Your team\'s matches this season show up here.')),
+      if (p.matches.isEmpty) const EmptyPlate('No matches yet. Your team\'s matches this season show up here.'),
       for (final m in p.matches.take(20))
         Panel(
           padding: const EdgeInsets.all(10),
@@ -1033,13 +1033,13 @@ class _RankHistoryScreenState extends State<RankHistoryScreen> {
                         ]),
                       ),
                       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text('PEAK', style: VText.m(8)),
+                        Text('Peak', style: VText.m(8)),
                         RankBadge(tier: act.peakTier, size: 24, label: false),
                       ]),
                     ]),
                   ),
                 ),
-              if (acts.isEmpty) const Muted('No ranked acts yet.'),
+              if (acts.isEmpty) const EmptyPlate('No ranked acts yet.'),
             ]),
     );
   }

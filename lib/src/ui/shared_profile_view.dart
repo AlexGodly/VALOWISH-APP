@@ -316,7 +316,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
                         sub = 'matches';
                       })),
                   icon: const Icon(Icons.sports_esports_outlined, size: 18),
-                  label: Text(wide ? 'LATEST MATCHES' : 'MATCHES'),
+                  label: Text(wide ? 'Latest matches' : 'Matches'),
                 ),
             ]),
           ),
@@ -666,7 +666,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
             for (final p in ps.take(_lines * 2))
               _purchase(s, p),
           ]));
-          if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${ps.length - _lines * 2} LEFT)'))));
+          if (ps.length > _lines * 2) out.add(Padding(padding: const EdgeInsets.only(top: 10), child: OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('Show more (${ps.length - _lines * 2} left)'))));
         }
       case 'overview':
         out.addAll(_numbers);
@@ -773,7 +773,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
     for (final x in hits.take(_lines)) {
       out.add(SkinLineCard(line: x.$1, owned: x.$2, have: have));
     }
-    if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${hits.length - _lines} LEFT)')));
+    if (hits.length > _lines) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('Show more (${hits.length - _lines} left)')));
     return out;
   }
 
@@ -821,7 +821,7 @@ class _SharedProfileViewState extends State<SharedProfileView> {
           ),
       ]);
     }), icon: Icons.inventory_2_outlined, color: _blue));
-    if (l.length > _lines * 2) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('SHOW MORE (${l.length - _lines * 2} LEFT)')));
+    if (l.length > _lines * 2) out.add(OutlinedButton(onPressed: () => setState(() => _lines += 20), child: Text('Show more (${l.length - _lines * 2} left)')));
     return out;
   }
 

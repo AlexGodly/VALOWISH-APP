@@ -162,9 +162,9 @@ class CardThumb extends StatelessWidget {
         height: width / 0.72,
         clipBehavior: Clip.antiAlias,
         decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 5, side: BorderSide(color: cardColor(it).withValues(alpha: 0.7)))),
-        child: it.kind.startsWith('tcg:')
+        child: cropped(it.id, it.kind.startsWith('tcg:')
             ? (it.icon.isEmpty && it.small.isEmpty ? DrawnCard(it) : cardPic(it.small.isNotEmpty ? it.small : it.icon, fit: BoxFit.cover, missing: DrawnCard(it)))
-            : Padding(padding: EdgeInsets.all(it.kind == 'playercards' ? 0 : 3), child: ItemArt(it)),
+            : Padding(padding: EdgeInsets.all(it.kind == 'playercards' ? 0 : 3), child: ItemArt(it))),
       );
 }
 
@@ -225,7 +225,7 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
                         where: '',
                         done: false,
                         doneLabel: 'BOUGHT',
-                        label: 'BUY',
+                        label: 'Buy',
                         buy: () async {
                           if (await buyListing(context, s, l)) {
                             changed();
@@ -258,12 +258,12 @@ Widget listingCard(BuildContext context, AppScope s, Map l, VoidCallback changed
               onPressed: () async {
                 if (await cancelListing(context, s, l)) changed();
               },
-              child: FittedBox(child: Row(mainAxisSize: MainAxisSize.min, children: [CoinAmount(price, size: 14), const SizedBox(width: 9), const Text('TAKE BACK')])),
+              child: FittedBox(child: Row(mainAxisSize: MainAxisSize.min, children: [CoinAmount(price, size: 14), const SizedBox(width: 9), const Text('Take back')])),
             )
           : FilledButton(
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), backgroundColor: book.coins >= price ? VColors.red : VColors.line),
               onPressed: buy,
-              child: FittedBox(child: Row(mainAxisSize: MainAxisSize.min, children: [CoinAmount(price, size: 17, color: Colors.white), const SizedBox(width: 9), Text('BUY', style: VText.d(15, weight: FontWeight.w900, color: Colors.white))])),
+              child: FittedBox(child: Row(mainAxisSize: MainAxisSize.min, children: [CoinAmount(price, size: 17, color: Colors.white), const SizedBox(width: 9), Text('Buy', style: VText.d(15, weight: FontWeight.w900, color: Colors.white))])),
             ),
     ),
   ]);
@@ -302,7 +302,7 @@ List<CardAction> cardActions(BuildContext context, AppScope s, Item it) {
 /// The market, looking for this card.
 Future<void> searchMarket(BuildContext context, Item it) => Navigator.of(context).push(MaterialPageRoute(
       settings: const RouteSettings(name: 'Market search'),
-      builder: (_) => Scaffold(appBar: AppBar(title: const Text('PLAYER MARKET')), body: MarketTab(search: it.name)),
+      builder: (_) => Scaffold(appBar: AppBar(title: const Text('Player market')), body: MarketTab(search: it.name)),
     ));
 
 /// Hold (phones) or right click (computers): what to do with a card. [at]: where
@@ -411,7 +411,7 @@ class _PickFriendState extends State<_PickFriend> {
                 else if (f.friends.isEmpty)
                   Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 20), child: Muted(f.error ?? 'Add friends in the VALOWISH tab first. You can also trade and gift from anyone\'s profile.', size: 14))
                 else if (l.isEmpty)
-                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('No friend has that name.')))
+                  const Padding(padding: EdgeInsets.all(24), child: Center(child: EmptyPlate('No friend has that name.')))
                 else
                   Flexible(
                     child: ListView.builder(

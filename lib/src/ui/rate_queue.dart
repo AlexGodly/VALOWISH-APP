@@ -128,7 +128,7 @@ class _RateQueueState extends State<RateQueue> {
             const SizedBox(height: 10),
             modes(),
             const SizedBox(height: 10),
-            if (ratedItems.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('You haven\'t rated anything here yet.'))),
+            if (ratedItems.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: EmptyPlate('You haven\'t rated anything here yet.'))),
             for (final r in ratedItems)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -168,7 +168,7 @@ class _RateQueueState extends State<RateQueue> {
             const SizedBox(height: 30),
             const Icon(Icons.emoji_events_outlined, size: 48, color: VColors.gold),
             const SizedBox(height: 8),
-            Text(unrated.isEmpty ? 'EVERYTHING HERE IS RATED' : 'ALL DONE, ${skipped.length} SKIPPED', textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),
+            Text(unrated.isEmpty ? 'Everything here is rated' : 'All done, ${skipped.length} skipped', textAlign: TextAlign.center, style: VText.d(22, weight: FontWeight.w900)),
             if (skipped.isNotEmpty) Center(child: TextButton(onPressed: () => setState(skipped.clear), child: const Text('Rate the skipped ones'))),
           ]);
         }
@@ -312,7 +312,7 @@ class _RateEverythingScreenState extends State<RateEverythingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: VColors.bg,
-      appBar: AppBar(title: const Text('RATE EVERYTHING')),
+      appBar: AppBar(title: const Text('Rate everything')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -337,7 +337,7 @@ class _RateEverythingScreenState extends State<RateEverythingScreen> {
             ),
             const SizedBox(height: 6),
             PremiumSwitch<bool>(
-              segments: const [ButtonSegment(value: true, label: Text('WHAT I OWN')), ButtonSegment(value: false, label: Text('EVERYTHING'))],
+              segments: const [ButtonSegment(value: true, label: Text('What I own')), ButtonSegment(value: false, label: Text('Everything'))],
               selected: {owned},
               onSelectionChanged: (v) => setState(() {
                 owned = v.first;

@@ -130,7 +130,7 @@ class _MarketDiscoverState extends State<MarketDiscover> {
       for (final x in r) {
         for (final y in x) {
           final id = '${y['card']}';
-          if (id.startsWith('tcg:') && tcgGame(tcgGameOf(id)) != null) TcgBook.instance.ensure(tcgGameOf(id));
+          TcgBook.instance.ensureCards([id]);
         }
       }
       fresh = [for (final x in r[2]) if (x['mine'] != true) x];
@@ -211,9 +211,9 @@ class _MarketDiscoverState extends State<MarketDiscover> {
             _row([
               for (final d in deals!) listingCard(context, s, d, _changed),
             ], h: 176 / 0.72 + kListingExtra),
-          _header('JUST LISTED', 'The newest cards on the market', Icons.fiber_new, _blue, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'new'), child: const Text('SEE ALL'))),
+          _header('JUST LISTED', 'The newest cards on the market', Icons.fiber_new, _blue, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'new'), child: const Text('See all'))),
           if (fresh == null) loading() else if (fresh!.isEmpty) empty('Nobody else is selling right now.') else _row([for (final l in fresh!) listingCard(context, s, l, _changed)], h: 176 / 0.72 + kListingExtra),
-          _header('TOP OF THE MARKET', 'The priciest cards for sale', Icons.diamond_outlined, VColors.gold, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'expensive'), child: const Text('SEE ALL'))),
+          _header('TOP OF THE MARKET', 'The priciest cards for sale', Icons.diamond_outlined, VColors.gold, trailing: TextButton(onPressed: () => widget.onBrowse(const {}, 'expensive'), child: const Text('See all'))),
           if (top == null) loading() else if (top!.isEmpty) empty('Nothing for sale yet.') else _row([for (final l in top!) listingCard(context, s, l, _changed)], h: 176 / 0.72 + kListingExtra),
           const SizedBox(height: 10),
         ]);
@@ -255,7 +255,7 @@ class _MarketTopState extends State<MarketTop> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
         PremiumSwitch<String>(
-          segments: const [ButtonSegment(value: 'sold', icon: Icon(Icons.sell_outlined), label: Text('TOP SELLERS')), ButtonSegment(value: 'earned', icon: Icon(Icons.savings_outlined), label: Text('TOP EARNERS'))],
+          segments: const [ButtonSegment(value: 'sold', icon: Icon(Icons.sell_outlined), label: Text('Top sellers')), ButtonSegment(value: 'earned', icon: Icon(Icons.savings_outlined), label: Text('Top earners'))],
           selected: {by},
           onSelectionChanged: (v) {
             by = v.first;
@@ -263,7 +263,7 @@ class _MarketTopState extends State<MarketTop> {
           },
         ),
         PremiumSwitch<String>(
-          segments: const [ButtonSegment(value: 'week', label: Text('THIS WEEK')), ButtonSegment(value: 'all', label: Text('ALL TIME'))],
+          segments: const [ButtonSegment(value: 'week', label: Text('This week')), ButtonSegment(value: 'all', label: Text('All time'))],
           selected: {period},
           onSelectionChanged: (v) {
             period = v.first;
@@ -454,12 +454,12 @@ class _MarketEconomyState extends State<MarketEconomy> {
           ),
           Builder(builder: (context) {
             final (title, note, icon, color, cards, empty) = switch (sub) {
-              'risers' => ('BIGGEST RISERS TODAY', 'Values that went up the most since yesterday', Icons.trending_up, VColors.green, [for (final m in risers) card(m.$1, line: 'UP ${(m.$2 * 100).toStringAsFixed(1)}% TODAY')], 'No card went up today yet.'),
-              'fallers' => ('BIGGEST FALLERS TODAY', 'Values that dropped the most since yesterday', Icons.trending_down, VColors.red, [for (final m in fallers) card(m.$1, line: 'DOWN ${(m.$2.abs() * 100).toStringAsFixed(1)}% TODAY')], 'No card went down today yet.'),
-              'common' => ('MOST COLLECTED', 'The cards almost everyone has', Icons.groups, _blue, [for (final c in common.where((x) => cardItem(s.catalog, '${x['card']}').known)) card('${c['card']}', line: '${c['owners']} COLLECTORS · ${c['copies']} COPIES')], 'Nobody has collected a card yet.'),
+              'risers' => ('BIGGEST RISERS TODAY', 'Values that went up the most since yesterday', Icons.trending_up, VColors.green, [for (final m in risers) card(m.$1, line: 'Up ${(m.$2 * 100).toStringAsFixed(1)}% today')], 'No card went up today yet.'),
+              'fallers' => ('BIGGEST FALLERS TODAY', 'Values that dropped the most since yesterday', Icons.trending_down, VColors.red, [for (final m in fallers) card(m.$1, line: 'Down ${(m.$2.abs() * 100).toStringAsFixed(1)}% today')], 'No card went down today yet.'),
+              'common' => ('MOST COLLECTED', 'The cards almost everyone has', Icons.groups, _blue, [for (final c in common.where((x) => cardItem(s.catalog, '${x['card']}').known)) card('${c['card']}', line: '${c['owners']} collectors · ${c['copies']} copies')], 'Nobody has collected a card yet.'),
               _ => ('RAREST IN THE COMMUNITY', 'Owned by the fewest collectors', Icons.diamond, VColors.gold, [
                   for (final r in rarest.where((x) => cardItem(s.catalog, '${x['card']}').known))
-                    card('${r['card']}', line: (r['owners'] as num) == 1 ? 'ONLY 1 COLLECTOR · ${r['copies']} COP${(r['copies'] as num) == 1 ? 'Y' : 'IES'}' : '${r['owners']} COLLECTORS · ${r['copies']} COPIES'),
+                    card('${r['card']}', line: (r['owners'] as num) == 1 ? 'Only 1 collector · ${r['copies']} cop${(r['copies'] as num) == 1 ? 'y' : 'ies'}' : '${r['owners']} collectors · ${r['copies']} copies'),
                 ], 'Nobody has collected a card yet.'),
             };
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

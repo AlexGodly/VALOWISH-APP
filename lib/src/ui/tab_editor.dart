@@ -10,6 +10,7 @@ import '../data/store_prefs.dart';
 import '../data/tab_layout.dart';
 import 'home_shell.dart' show DockPreview, mainTabIcon;
 import 'shell_tabs.dart' show TabEntry, TabRowLook;
+import 'settings_files.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'premium_tabs.dart';
@@ -54,7 +55,7 @@ Future<(String, String)?> _askTab(BuildContext context, {String name = '', Strin
       }
 
       return AlertDialog(
-        title: Text(name.isEmpty ? 'NEW MAIN TAB' : 'EDIT TAB'),
+        title: Text(name.isEmpty ? 'New main tab' : 'Edit tab'),
         content: SizedBox(
           width: 420,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -76,7 +77,7 @@ Future<(String, String)?> _askTab(BuildContext context, {String name = '', Strin
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('CANCEL')),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
           FilledButton(onPressed: n.isEmpty ? null : () => Navigator.pop(c, (n, pick)), child: Text(ok)),
         ],
       );
@@ -124,8 +125,8 @@ class _AddTabsState extends State<_AddTabs> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
           child: Row(children: [
-            Expanded(child: Text('ADD TO ${_pageLabel(context, page).toUpperCase()}', style: VText.d(24, weight: FontWeight.w900))),
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('DONE')),
+            Expanded(child: Text('Add to ${_pageLabel(context, page).toUpperCase()}', style: VText.d(24, weight: FontWeight.w900))),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
           ]),
         ),
         Padding(
@@ -171,7 +172,7 @@ class _AddTabsState extends State<_AddTabs> {
                   }),
               ]),
             ],
-            if (groups.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Muted('No tab matches.'))),
+            if (groups.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: EmptyPlate('No tab matches.'))),
           ]),
         ),
       ]),
@@ -195,7 +196,7 @@ class _TabEditorState extends State<TabEditor> {
   bool get _preset => widget.preset.isNotEmpty;
 
   Future<void> _leave() async {
-    if (!TabLayout.same(_start, TabLayout.draft) && !await confirm(context, title: 'LEAVE WITHOUT SAVING?', message: 'What you changed in ${widget.preset} is lost.', ok: 'LEAVE')) return;
+    if (!TabLayout.same(_start, TabLayout.draft) && !await confirm(context, title: 'Leave without saving?', message: 'What you changed in ${widget.preset} is lost.', ok: 'Leave')) return;
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -217,7 +218,7 @@ class _TabEditorState extends State<TabEditor> {
       constraints: BoxConstraints(maxWidth: 520, maxHeight: MediaQuery.sizeOf(context).height * 0.8),
       builder: (c) => SafeArea(
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 10), children: [
-          ListTile(title: Text('MOVE ${(t?.label ?? 'TAB').toUpperCase()} TO', style: VText.d(20, weight: FontWeight.w900))),
+          ListTile(title: Text('Move ${(t?.label ?? 'tab').toUpperCase()} to', style: VText.d(20, weight: FontWeight.w900))),
           for (final p in TabLayout.allPages)
             if (p != page && p != 'main')
               ListTile(
@@ -268,26 +269,26 @@ class _TabEditorState extends State<TabEditor> {
 
   Widget _page(BuildContext context, bool wide, bool small, List<(String, bool)> list, void Function(List<(String, bool)>) save, CustomTab? mine, int on) {
     return Scaffold(
-      appBar: AppBar(title: Text(_preset ? widget.preset.toUpperCase() : 'YOUR TABS'), actions: [
+      appBar: AppBar(title: Text(_preset ? widget.preset.toUpperCase() : 'Your tabs'), actions: [
         if (_preset) ...[
           if (small)
             IconButton(tooltip: 'Save and equip', onPressed: () => Navigator.of(context).pop(true), icon: const Icon(Icons.check_circle_outline, color: VColors.gold))
           else
-            TextButton.icon(onPressed: () => Navigator.of(context).pop(true), icon: const Icon(Icons.check_circle_outline, size: 18), label: const Text('SAVE AND EQUIP')),
-          FilledButton.icon(onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.save_outlined, size: 18), label: const Text('SAVE')),
+            TextButton.icon(onPressed: () => Navigator.of(context).pop(true), icon: const Icon(Icons.check_circle_outline, size: 18), label: const Text('Save and equip')),
+          FilledButton.icon(onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.save_outlined, size: 18), label: const Text('Save')),
         ] else FilledButton.icon(
           onPressed: () async {
             await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TabPresets()));
             if (mounted) setState(() {});
           },
           icon: const Icon(Icons.dashboard_customize_outlined, size: 18),
-          label: const Text('PRESETS'),
+          label: const Text('Presets'),
         ),
         const SizedBox(width: 4),
         if (mine == null)
           small
               ? IconButton(tooltip: 'Reset', onPressed: !TabLayout.changed(page) ? null : _reset, icon: const Icon(Icons.restart_alt))
-              : TextButton.icon(onPressed: !TabLayout.changed(page) ? null : _reset, icon: const Icon(Icons.restart_alt, size: 18), label: const Text('RESET')),
+              : TextButton.icon(onPressed: !TabLayout.changed(page) ? null : _reset, icon: const Icon(Icons.restart_alt, size: 18), label: const Text('Reset')),
         const SizedBox(width: 6),
       ]),
       body: _beside(wide, Center(
@@ -299,7 +300,7 @@ class _TabEditorState extends State<TabEditor> {
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(avatar: const Icon(Icons.add, size: 16, color: VColors.gold), label: const Text('NEW TAB'), side: const BorderSide(color: VColors.gold), onPressed: _new),
+                  child: ActionChip(avatar: const Icon(Icons.add, size: 16, color: VColors.gold), label: const Text('New tab'), side: const BorderSide(color: VColors.gold), onPressed: _new),
                 ),
                 for (final p in ['main', for (final c in TabLayout.customs) c.page, ...TabLayout.pages.skip(1)])
                   Padding(
@@ -331,7 +332,7 @@ class _TabEditorState extends State<TabEditor> {
                         if (mounted) setState(() {});
                       }
 
-                      final r = await _askTab(context, name: mine.name, icon: mine.icon, ok: 'SAVE', live: put);
+                      final r = await _askTab(context, name: mine.name, icon: mine.icon, ok: 'Save', live: put);
                       put(r?.$1 ?? mine.name, r?.$2 ?? mine.icon);
                       if (mounted) setState(() {});
                     },
@@ -340,7 +341,7 @@ class _TabEditorState extends State<TabEditor> {
                   IconButton(
                     tooltip: 'Delete this tab',
                     onPressed: () async {
-                      if (!await confirm(context, title: 'DELETE ${mine.name.toUpperCase()}?', message: 'The tabs inside it go back to their own pages.', ok: 'DELETE')) return;
+                      if (!await confirm(context, title: 'Delete ${mine.name.toUpperCase()}?', message: 'The tabs inside it go back to their own pages.', ok: 'Delete')) return;
                       TabLayout.removeCustom(page);
                       if (mounted) setState(() => page = 'main');
                     },
@@ -411,7 +412,7 @@ class _TabEditorState extends State<TabEditor> {
                 footer: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const SizedBox(height: 4),
                   if (page == 'main')
-                    OutlinedButton.icon(onPressed: _new, icon: const Icon(Icons.add), label: const Text('NEW MAIN TAB'))
+                    OutlinedButton.icon(onPressed: _new, icon: const Icon(Icons.add), label: const Text('New main tab'))
                   else
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -419,7 +420,7 @@ class _TabEditorState extends State<TabEditor> {
                         if (mounted) setState(() {});
                       },
                       icon: const Icon(Icons.add),
-                      label: Text('ADD TABS TO ${TabLayout.pageName(page).toUpperCase()}'),
+                      label: Text('Add tabs to ${TabLayout.pageName(page).toUpperCase()}'),
                     ),
                   if (page == 'main') ...[
                     const SizedBox(height: 12),
@@ -628,7 +629,7 @@ class _TabPresetsState extends State<TabPresets> {
       toast(context, 'You can keep 40 presets. Delete one first.');
       return;
     }
-    final n = await askText(context, title: 'NAME THIS PRESET', initial: '');
+    final n = await askText(context, title: 'Name this preset', initial: '');
     final name = (n ?? '').trim();
     if (name.isEmpty || !mounted) return;
     if (name.toLowerCase() == 'valowish') {
@@ -636,7 +637,7 @@ class _TabPresetsState extends State<TabPresets> {
       return;
     }
     final same = l.indexWhere((x) => '${x['name']}'.toLowerCase() == name.toLowerCase());
-    if (same >= 0 && !await confirm(context, title: 'REPLACE $name?', message: 'You already have a preset with this name.', ok: 'REPLACE')) return;
+    if (same >= 0 && !await confirm(context, title: 'Replace $name?', message: 'You already have a preset with this name.', ok: 'Replace')) return;
     final p = <String, dynamic>{'id': same >= 0 ? l[same]['id'] : DateTime.now().microsecondsSinceEpoch.toRadixString(36), 'name': name.length > 30 ? name.substring(0, 30) : name, 'layout': TabLayout.snapshot()};
     _write(s, same >= 0 ? [for (final (i, x) in l.indexed) i == same ? p : x] : [p, ...l]);
   }
@@ -677,13 +678,14 @@ class _TabPresetsState extends State<TabPresets> {
                 icon: const Icon(Icons.more_vert, color: VColors.muted),
                 onSelected: (v) async {
                   if (v == 'edit') return _edit(s, preset);
+                  if (v == 'export') return exportPresets(context, [preset]);
                   final l = _all(s);
                   if (v == 'update') _write(s, [for (final x in l) x['id'] == preset['id'] ? {...x, 'layout': TabLayout.snapshot()} : x]);
                   if (v == 'rename') {
-                    final n = (await askText(context, title: 'RENAME PRESET', initial: name) ?? '').trim();
+                    final n = (await askText(context, title: 'Rename preset', initial: name) ?? '').trim();
                     if (n.isNotEmpty && mounted) _write(s, [for (final x in l) x['id'] == preset['id'] ? {...x, 'name': n.length > 30 ? n.substring(0, 30) : n} : x]);
                   }
-                  if (v == 'delete' && mounted && await confirm(context, title: 'DELETE $name?', message: 'Your tabs stay as they are now.', ok: 'DELETE')) {
+                  if (v == 'delete' && mounted && await confirm(context, title: 'Delete $name?', message: 'Your tabs stay as they are now.', ok: 'Delete')) {
                     _write(s, [for (final x in l) if (x['id'] != preset['id']) x]);
                   }
                 },
@@ -691,6 +693,7 @@ class _TabPresetsState extends State<TabPresets> {
                   PopupMenuItem(value: 'edit', child: Text('Edit its tabs')),
                   PopupMenuItem(value: 'update', child: Text('Save my current tabs into it')),
                   PopupMenuItem(value: 'rename', child: Text('Rename')),
+                  PopupMenuItem(value: 'export', child: Text('Export as a file')),
                   PopupMenuItem(value: 'delete', child: Text('Delete')),
                 ],
               ),
@@ -698,7 +701,7 @@ class _TabPresetsState extends State<TabPresets> {
             on
                 ? Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.check_circle, size: 17, color: VColors.gold), const SizedBox(width: 6), Text('EQUIPPED', style: VText.d(15, weight: FontWeight.w800, color: VColors.gold))]),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.check_circle, size: 17, color: VColors.gold), const SizedBox(width: 6), Text('Equipped', style: VText.d(15, weight: FontWeight.w800, color: VColors.gold))]),
                   )
                 : FilledButton(
                     onPressed: () {
@@ -707,7 +710,7 @@ class _TabPresetsState extends State<TabPresets> {
                       setState(() {});
                       toast(context, '$name equipped');
                     },
-                    child: const Text('EQUIP'),
+                    child: const Text('Equip'),
                   ),
           ]),
           const SizedBox(height: 10),
@@ -722,15 +725,19 @@ class _TabPresetsState extends State<TabPresets> {
         final ql = q.trim().toLowerCase();
         final l = [for (final x in _all(s)) if ('${x['name']}'.toLowerCase().contains(ql)) x];
         return Scaffold(
-          appBar: AppBar(title: const Text('TAB PRESETS')),
+          appBar: AppBar(title: const Text('Tab presets'), actions: [
+            IconButton(tooltip: 'Import a file', onPressed: () => importAnyFile(context), icon: const Icon(Icons.file_download_outlined)),
+            IconButton(tooltip: 'Export them all', onPressed: _all(s).isEmpty ? null : () => exportPresets(context, _all(s)), icon: const Icon(Icons.file_upload_outlined)),
+            const SizedBox(width: 6),
+          ]),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 60), children: [
                 Row(children: [
-                  Expanded(child: FilledButton.icon(onPressed: () => _new(s), icon: const Icon(Icons.add, size: 18), label: const Text('NEW PRESET'))),
+                  Expanded(child: FilledButton.icon(onPressed: () => _new(s), icon: const Icon(Icons.add, size: 18), label: const Text('New preset'))),
                   const SizedBox(width: 8),
-                  Expanded(child: OutlinedButton.icon(onPressed: () => _save(s), icon: const Icon(Icons.save_outlined, size: 18), label: const Text('SAVE MY TABS'))),
+                  Expanded(child: OutlinedButton.icon(onPressed: () => _save(s), icon: const Icon(Icons.save_outlined, size: 18), label: const Text('Save my tabs'))),
                 ]),
                 const SizedBox(height: 10),
                 TextField(onChanged: (v) => setState(() => q = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search your presets', isDense: true)),
@@ -770,7 +777,7 @@ class _NewPresetState extends State<_NewPreset> {
   Widget build(BuildContext context) {
     final n = name.text.trim();
     return AlertDialog(
-      title: const Text('NEW PRESET'),
+      title: const Text('New preset'),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -801,8 +808,8 @@ class _NewPresetState extends State<_NewPreset> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('CANCEL')),
-        FilledButton(onPressed: n.isEmpty ? null : () => Navigator.pop(context, (n, from)), child: const Text('ARRANGE IT')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: n.isEmpty ? null : () => Navigator.pop(context, (n, from)), child: const Text('Arrange it')),
       ],
     );
   }

@@ -45,7 +45,7 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
       final n = AppNotifications.instance;
       final active = s.riot.active?.puuid == widget.puuid && s.data.profileId == widget.puuid;
       return Scaffold(
-        appBar: AppBar(title: const Text('STORE ALERTS')),
+        appBar: AppBar(title: const Text('Store alerts')),
         body: ListenableBuilder(
           listenable: al,
           builder: (context, _) {
@@ -121,16 +121,16 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> {
                               if (mounted) setState(() => checking = false);
                             },
                       icon: checking ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh, size: 18),
-                      label: const Text('CHECK NOW'),
+                      label: const Text('Check now'),
                     ),
-                    OutlinedButton.icon(onPressed: n.test, icon: const Icon(Icons.send_outlined, size: 18), label: const Text('SEND A TEST NOTIFICATION')),
+                    OutlinedButton.icon(onPressed: n.test, icon: const Icon(Icons.send_outlined, size: 18), label: const Text('Send a test notification')),
                     OutlinedButton.icon(
                       onPressed: () async {
                         final ok = await AccountAlerts.openSystemSettings();
                         if (!ok && context.mounted) toast(context, 'Open your device settings and look for VALOWISH under Notifications.');
                       },
                       icon: const Icon(Icons.settings_outlined, size: 18),
-                      label: const Text('SYSTEM NOTIFICATION SETTINGS'),
+                      label: const Text('System notification settings'),
                     ),
                   ]),
                   if (account?.needsSignIn == true)

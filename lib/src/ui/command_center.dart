@@ -28,16 +28,16 @@ class CommandCenter extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(e.$1, style: VText.m(9)),
               Text(fmt(e.$2), style: VText.d(26, weight: FontWeight.w900)),
-              Text('TRACKED ITEMS', style: VText.m(8)),
+              Text('Tracked items', style: VText.m(8)),
             ]),
           );
       final nextPanel = Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Eyebrow('// NEXT OPERATION'),
-          Text('YOUR NEXT ACQUISITION', style: VText.d(18, weight: FontWeight.w900)),
+          const Eyebrow('// Next operation'),
+          Text('Your next acquisition', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 8),
           if (nextItem == null)
-            const Muted('No priority targets yet. Start building your dream arsenal.', size: 12)
+            const EmptyPlate('No priority targets yet. Start building your dream arsenal.')
           else
             InkWell(
               onTap: () => openSkin(context, nextItem.id),
@@ -55,20 +55,20 @@ class CommandCenter extends StatelessWidget {
             OutlinedButton.icon(onPressed: () {
               collectionJump.value = 'priority';
               shellGo.value = 3;
-            }, icon: const Icon(Icons.format_list_numbered, size: 18), label: const Text('OPEN PRIORITY')),
+            }, icon: const Icon(Icons.format_list_numbered, size: 18), label: const Text('Open Priority')),
             OutlinedButton.icon(onPressed: () {
               planJump.value = (tab: 'simulator', need: null);
               shellGo.value = 5;
-            }, icon: const Icon(Icons.science_outlined, size: 18), label: const Text('BUYING SIMULATOR')),
+            }, icon: const Icon(Icons.science_outlined, size: 18), label: const Text('Buying simulator')),
           ]),
         ]),
       );
       final recentPanel = Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Eyebrow('// SYSTEM ACTIVITY'),
-          Text('RECENT OPERATIONS', style: VText.d(18, weight: FontWeight.w900)),
+          const Eyebrow('// System activity'),
+          Text('Recent operations', style: VText.d(18, weight: FontWeight.w900)),
           const SizedBox(height: 6),
-          if (recent.isEmpty) const Muted('Your activity log is empty.', size: 12),
+          if (recent.isEmpty) const EmptyPlate('Your activity log is empty.'),
           for (final h in recent)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
@@ -78,13 +78,13 @@ class CommandCenter extends StatelessWidget {
               ]),
             ),
           const SizedBox(height: 6),
-          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => openActivityHistory(context), icon: const Icon(Icons.history, size: 18), label: const Text('VIEW HISTORY'))),
+          Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => openActivityHistory(context), icon: const Icon(Icons.history, size: 18), label: const Text('View history'))),
         ]),
       );
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Expanded(child: Eyebrow('01 / COLLECTION INTELLIGENCE')),
-          Text('LIVE PERSONAL STATS', style: VText.m(9)),
+          const Expanded(child: Eyebrow('01 / Collection intelligence')),
+          Text('Live personal stats', style: VText.m(9)),
         ]),
         const SizedBox(height: 6),
         if (wide)

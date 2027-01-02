@@ -61,9 +61,10 @@ class VText {
   static TextStyle d(double size, {Color color = VColors.text, FontWeight weight = FontWeight.w800, double spacing = 0.6, double height = 1.0}) =>
       TextStyle(fontFamily: display, fontSize: size, fontWeight: weight, color: color, letterSpacing: spacing, height: height);
   static TextStyle m(double size, {Color color = VColors.muted, double spacing = 1.6}) =>
-      TextStyle(fontFamily: mono, fontSize: size, color: color, letterSpacing: spacing, height: 1.3);
+      // 43.0: small labels are read, not decoded: the text font, 12 and up.
+      TextStyle(fontFamily: body, fontSize: size < 12 ? 12 : size, color: color, fontWeight: FontWeight.w600, letterSpacing: spacing > 1 ? 0.1 : spacing, height: 1.3);
   static TextStyle b(double size, {Color color = VColors.text, FontWeight weight = FontWeight.w500, double height = 1.4}) =>
-      TextStyle(fontFamily: body, fontSize: size, color: color, fontWeight: weight, height: height);
+      TextStyle(fontFamily: body, fontSize: size >= 12 || size < 9.5 ? size : size < 10.5 ? 11.5 : 12, color: color, fontWeight: weight, height: height);
 }
 
 /// The cut-corner shape used across VALORANT's UI.

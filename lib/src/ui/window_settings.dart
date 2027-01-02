@@ -73,10 +73,10 @@ class FullPowerRam extends StatelessWidget {
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final g in usual) PremiumChip(label: Text('$g GB'), selected: ram == g, onSelected: (_) => set(g)),
           PremiumChip(
-            label: Text(usual.contains(ram) ? 'CUSTOM' : 'CUSTOM · $ram GB'),
+            label: Text(usual.contains(ram) ? 'Custom' : 'Custom · $ram GB'),
             selected: !usual.contains(ram),
             onSelected: (_) async {
-              final v = await askText(context, title: 'YOUR RAM IN GB', initial: '$ram', number: true);
+              final v = await askText(context, title: 'Your RAM in GB', initial: '$ram', number: true);
               final n = int.tryParse((v ?? '').trim());
               if (n == null) return;
               if (n < 2 || n > 512) {

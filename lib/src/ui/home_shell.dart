@@ -3,10 +3,15 @@ import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
-import 'admin_screen.dart' show AppBanner, AdminState, AppSettings, openAdmin;
+import 'online_ui.dart' show enterParty;
+import 'minigames_tabs.dart';
+import 'special_drops.dart' show applyCardRules;
+import 'admin_screen.dart' show AppBanner, AdminState, AppSettings;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
+import '../data/online.dart';
 import '../data/rewards.dart';
+import '../data/card_rules.dart';
 import '../data/ratings.dart';
 import '../data/json_util.dart' show asMap;
 import '../data/minigames.dart' show MiniStats;
@@ -58,7 +63,7 @@ import 'friends_screen.dart' show ChatScreen;
 import '../riot/riot_chat.dart';
 import 'shell_tabs.dart';
 import 'special_dock.dart';
-import 'minigames_screen.dart' show MinigamesScreen, kMiniGames, QuestionGame;
+import 'minigames_screen.dart' show kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
 import 'top_plates.dart' show kPlateGap, plateSlant;
@@ -162,6 +167,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     final s = AppScope.of(context);
     Notices.instance.sync(s.data, uid: s.cloud.user?.id ?? '', username: s.cloud.username.toLowerCase(), front: front);
+    Notices.instance.onEnter ??= enterParty;
+    Online.instance
+      ..activeRiot ??= (() => s.riot.active?.puuid ?? '')
+      ..sync(s.data, s.content, uid: s.cloud.user?.id ?? '', front: front);
     _syncMe();
     if (s.cloud.user == null && Mp.instance.inRoom) Mp.instance.leave();
   }
@@ -251,7 +260,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final days = await showModalBottomSheet<int>(
       context: context,
       builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const ListTile(title: Text('HIDE THIS NOTE', style: TextStyle(fontWeight: FontWeight.w800))),
+        const ListTile(title: Text('Hide this note', style: TextStyle(fontWeight: FontWeight.w800))),
         ListTile(leading: const Icon(Icons.today), title: const Text('Remind me in 1 day'), onTap: () => Navigator.pop(c, 1)),
         ListTile(leading: const Icon(Icons.date_range), title: const Text('Remind me in 1 week'), onTap: () => Navigator.pop(c, 7)),
         ListTile(leading: const Icon(Icons.calendar_month), title: const Text('Remind me in 1 month'), onTap: () => Navigator.pop(c, 30)),
@@ -384,12 +393,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       5 => const PlanScreen(),
       6 => RiotScreen(visible: index == 6),
       7 => const ValowishScreen(),
-      8 => minigamesOn() ? const MinigamesScreen(embedded: true) : const SizedBox.shrink(),
+      8 => minigamesOn() ? const MinigamesTabs() : const SizedBox.shrink(),
       _ => i < _fixed.length ? ToolPage(_fixed[i].tool!) : CustomTabPage(_main[i].custom!, key: ValueKey(_main[i].custom)),
     };
   }
 
   List<Widget> get _pages => [for (var i = 0; i < _main.length; i++) _page(i)];
+
+  /// Admins changed something about cards: banned ones are paid back.
+  void _cardRules() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) applyCardRules(context, AppScope.of(context));
+      });
 
   void _prefsChanged() {
     if (!mounted) return;
@@ -453,6 +467,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _watch?.stop();
     shellGo.removeListener(_shellGo);
     AppNotifications.tapped.removeListener(_tapped);
+    CardRules.instance.removeListener(_cardRules);
     StorePrefs.instance.removeListener(_prefsChanged);
     StorePrefs.instance.removeListener(Rewards.instance.setting);
     super.dispose();
@@ -527,6 +542,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     AppNotifications.tapped.addListener(_tapped);
     StorePrefs.instance.addListener(_prefsChanged);
     StorePrefs.instance.addListener(Rewards.instance.setting);
+    CardRules.instance.addListener(_cardRules);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) StreakAlerts.instance.attach(AppScope.of(context).data);
       if (minigamesOn() && !TabLayout.off('minigames')) {
@@ -577,31 +593,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
         child: Row(children: [
-          // 18.0.1: admins open the admin section from the logo.
+          // Whether this account is an admin, for Settings.
           Live(builder: (context, s) {
             AdminState.instance.check(s);
-            // 27.2: on desktop the side rail already has the logo, so just one.
-            if (wide) return const SizedBox.shrink();
-            return ListenableBuilder(
-              listenable: AdminState.instance,
-              builder: (context, _) {
-                final admin = AdminState.instance.shown;
-                return InkWell(
-                  onTap: admin ? () => openAdmin(context) : null,
-                  customBorder: cutShape(cut: 6),
-                  child: Tooltip(
-                    message: admin ? 'Admin' : 'VALOWISH',
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      // 27.1.1: just the logo (no wordmark); admins tap it.
-                      child: const AppMark(place: 'top', size: 26),
-                    ),
-                  ),
-                );
-              },
-            );
+            return const SizedBox.shrink();
           }),
-          if (!wide) const SizedBox(width: 9),
           // 36.0: you, then the Riot account that is open.
           ValowishChip(name: wide),
           // The switcher takes the room that's left and shrinks long names. Its
@@ -615,11 +611,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           const SizedBox(width: 6),
           // Wide screens: the wallet sits in the top bar. Phones: its own row below.
           if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-            icon: const VIcon(VGlyph.settings, size: 22, color: VColors.text),
-          ),
+          const SizedBox(width: 8),
+          // 43.0: what is new, your Riot chats and Settings, drawn alike.
+          const TopActions(),
         ]),
       ),
     );
@@ -676,11 +670,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
             child: Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('UPDATE AVAILABLE', style: VText.m(10, color: VColors.red)),
+                Text('Update available', style: VText.m(10, color: VColors.red)),
                 Text(u.latestName.toUpperCase(), style: VText.d(17, weight: FontWeight.w800)),
               ])),
-              TextButton(onPressed: () => showUpdatePopup(context), child: const Text('UPDATE')),
-              TextButton(onPressed: u.dismiss, child: Text('LATER', style: VText.d(14, color: VColors.muted, weight: FontWeight.w700))),
+              TextButton(onPressed: () => showUpdatePopup(context), child: const Text('Update')),
+              TextButton(onPressed: u.dismiss, child: Text('Later', style: VText.d(14, color: VColors.muted, weight: FontWeight.w700))),
             ]),
           ),
         );
@@ -719,7 +713,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         backgroundColor: Colors.transparent,
         body: VBackground(
           child: Row(children: [
-            if (specialDock) SfxTag('none', child: SpecialRail(tabs: _places(context, _dock(context)), top: const _RailLogo())) else _Rail(index: index, onTap: _go, tabs: _dock(context)),
+            if (specialDock) SfxTag('none', child: SpecialRail(tabs: _places(context, _dock(context)))) else _Rail(index: index, onTap: _go, tabs: _dock(context)),
             Expanded(child: Column(children: [
               header,
               Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
@@ -852,7 +846,7 @@ class DockPreview extends StatelessWidget {
           for (final t in tabs)
             DockEntry(label: t.name, center: t.page == kValowishPage, active: t == lit, icon: (size, color) => SizedBox(width: size + 10, height: size + 8, child: Center(child: _dockIcon(t, size, color, t == lit))), onTap: () => go(t.page)),
         ];
-    if (rail) return specialDock ? SpecialRail(tabs: places(), top: const AppMark(place: 'top', size: 30)) : _Rail(index: lit.page, onTap: go, tabs: tabs);
+    if (rail) return specialDock ? SpecialRail(tabs: places()) : _Rail(index: lit.page, onTap: go, tabs: tabs);
     return LayoutBuilder(builder: (context, box) => specialDock && SpecialDock.fits(box.maxWidth, tabs.length) ? SpecialDock(tabs: places()) : _Dock(index: lit.page, onTap: go, tabs: tabs));
   }
 }
@@ -937,16 +931,63 @@ class _Counted extends StatelessWidget {
   }
 }
 
-/// The mark at the top of the sidebar; opens Admin for admins.
-class _RailLogo extends StatelessWidget {
-  const _RailLogo();
+/// 43.0: the right end of the top bar: notifications, Riot chats, Settings.
+class TopActions extends StatelessWidget {
+  const TopActions({super.key});
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: AdminState.instance,
-        builder: (context, _) => InkWell(
-          onTap: AdminState.instance.shown ? () => openAdmin(context) : null,
-          child: Tooltip(message: AdminState.instance.shown ? 'Admin' : 'VALOWISH', child: const AppMark(place: 'top', size: 30)),
-        ),
+  Widget build(BuildContext context) {
+    final small = MediaQuery.sizeOf(context).width < 420, h = small ? 38.0 : 46.0;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      ListenableBuilder(
+        listenable: Listenable.merge([Notices.instance, VwFriends.instance]),
+        builder: (context, _) {
+          final n = Notices.instance.unread();
+          return _TopAction('Notifications', n > 0 ? Icons.notifications_active : Icons.notifications_none, size: h, count: n, onTap: () => openNotices(context));
+        },
+      ),
+      SizedBox(width: small ? 5 : 7),
+      ListenableBuilder(
+        listenable: RiotChat.instance,
+        builder: (context, _) => _TopAction('Riot messages', Icons.forum_outlined, size: h, count: RiotChat.instance.unreadTotal, onTap: () {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          riotTabGo.value = 'inbox';
+          shellGo.value = 6;
+        }),
+      ),
+      SizedBox(width: small ? 5 : 7),
+      _TopAction('Settings', null, size: h, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+    ]);
+  }
+}
+
+class _TopAction extends StatelessWidget {
+  const _TopAction(this.label, this.icon, {required this.size, required this.onTap, this.count = 0});
+  final String label;
+
+  /// null: the gear VALOWISH draws itself.
+  final IconData? icon;
+  final double size;
+  final int count;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: label,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Material(
+            color: count > 0 ? VColors.red.withValues(alpha: 0.18) : VColors.panel2,
+            shape: cutShape(cut: size * 0.2, side: BorderSide(color: count > 0 ? VColors.red : VColors.lineHi, width: 1.2)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Center(child: icon == null ? VIcon(VGlyph.settings, size: size * 0.48, color: VColors.text) : Icon(icon, size: size * 0.5, color: count > 0 ? VColors.red : VColors.text)),
+              ),
+            ),
+          ),
+          if (count > 0) Positioned(right: -4, top: -4, child: IgnorePointer(child: CountMark(count))),
+        ]),
       );
 }
 
@@ -965,8 +1006,6 @@ class _Rail extends StatelessWidget {
         right: false,
         child: Column(children: [
           const SizedBox(height: 18),
-          const _RailLogo(),
-          const SizedBox(height: 22),
           Expanded(
             child: SingleChildScrollView(
               child: Column(children: [

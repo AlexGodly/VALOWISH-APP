@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide LaunchMode;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/card_book.dart';
+import '../data/card_rules.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/minigames.dart' show MiniStats, eventText;
@@ -30,6 +31,7 @@ import 'wheel_reel.dart' show TokenIcon, tokenName;
 import 'admin_activity.dart';
 import 'admin_badges.dart';
 import 'admin_drops.dart';
+import 'admin_cards.dart';
 import 'admin_limited.dart';
 import 'admin_sets.dart';
 import 'admin_users.dart';
@@ -308,7 +310,7 @@ class _RewardReveal extends StatelessWidget {
               if (badges.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final b in badges) badgeChip(b)])),
               if (cards.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('${cards.length} CARD${cards.length == 1 ? '' : 'S'} ADDED', style: VText.d(16, weight: FontWeight.w800)),
+                Text('${cards.length} card${cards.length == 1 ? '' : 's'} added', style: VText.d(16, weight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 140,
@@ -373,6 +375,9 @@ class _AdminScreenState extends State<AdminScreen> {
     ('users', 'Users', Icons.people_outline, 'Find anyone, their level, coins and badges'),
     ('activity', 'Activity', Icons.history, 'What people do, and what admins changed'),
     ('shop', 'Limited drop', Icons.local_fire_department_outlined, 'The cards every player can buy, day by day'),
+    ('special', 'Special drops', Icons.auto_awesome, 'Your own packs, cases and crates with your own odds'),
+    ('cards', 'Cards', Icons.style_outlined, 'Ban cards, and choose how their pictures show'),
+    ('games', 'Card games', Icons.casino_outlined, 'Card games and cards of your own'),
     ('drops', 'Sent drops', Icons.campaign_outlined, 'Messages, codes and prizes for everyone or a few'),
     ('codes', 'Gift codes', Icons.redeem, 'Codes with WishCoins, XP, tokens, cards and badges'),
     ('sets', 'Code sets', Icons.confirmation_number_outlined, 'Many different codes at once, with the same prize'),
@@ -397,6 +402,9 @@ class _AdminScreenState extends State<AdminScreen> {
       'badges' => const BadgesAdminTab(),
       'users' => UsersAdminTab(key: ValueKey('users $only'), only: only),
       'shop' => const LimitedDropAdmin(),
+      'special' => const SpecialDropsAdmin(),
+      'cards' => const CardRulesAdmin(),
+      'games' => const CardGamesAdmin(),
       'app' => const _AppSettingsTab(),
       _ => _OverviewTab(go: (t, [o = '']) => setState(() {
             tab = t;
@@ -519,7 +527,7 @@ class _CodesTabState extends State<_CodesTab> {
   }
 
   Future<void> _delete(Map c) async {
-    if (!await confirm(context, title: 'DELETE ${c['code']}?', message: 'Nobody can redeem it after this.', ok: 'DELETE', danger: true)) return;
+    if (!await confirm(context, title: 'Delete ${c['code']}?', message: 'Nobody can redeem it after this.', ok: 'DELETE', danger: true)) return;
     try {
       await _db.rpc('vw_admin_delete_code', params: {'k': '${c['code']}'});
     } catch (e) {
@@ -678,7 +686,7 @@ class _RedeemersState extends State<_Redeemers> {
   }
 
   Future<void> _remove(String u) async {
-    if (!await confirm(context, title: 'TAKE BACK @$u?', message: '@$u will be able to redeem ${widget.code} again, and the code gets one use back. What they already got stays theirs.', ok: 'TAKE BACK', danger: true)) return;
+    if (!await confirm(context, title: 'Take back @$u?', message: '@$u will be able to redeem ${widget.code} again, and the code gets one use back. What they already got stays theirs.', ok: 'TAKE BACK', danger: true)) return;
     try {
       await _db.rpc('vw_admin_remove_code_use', params: {'k': widget.code, 'uname': u});
       changed = true;
@@ -705,7 +713,7 @@ class _RedeemersState extends State<_Redeemers> {
   Widget build(BuildContext context) {
     final l = users;
     return AlertDialog(
-      title: Text('${widget.code}, $total REDEEMED'),
+      title: Text('${widget.code}, $total redeemed'),
       content: SizedBox(
         width: 420,
         height: 420,
@@ -889,7 +897,7 @@ class _CodeEditorState extends State<_CodeEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.set ? (widget.isNew ? 'NEW CODE SET' : 'EDIT THE SET') : widget.isNew ? 'NEW GIFT CODE' : 'EDIT ${widget.existing!['code']}'), actions: [
+        appBar: AppBar(title: Text(widget.set ? (widget.isNew ? 'NEW CODE SET' : 'EDIT THE SET') : widget.isNew ? 'NEW GIFT CODE' : 'Edit ${widget.existing!['code']}'), actions: [
           Padding(padding: const EdgeInsets.only(right: 10), child: FilledButton(onPressed: busy ? null : _save, child: Text(widget.set && widget.isNew ? 'MAKE THEM' : 'SAVE'))),
         ]),
         body: ListenableBuilder(
@@ -1005,7 +1013,7 @@ class _CodeEditorState extends State<_CodeEditor> {
                 PremiumChip(label: Text('$d day${d == 1 ? '' : 's'}'), selected: false, onSelected: (_) => setState(() => expires = DateTime.now().add(Duration(days: d)))),
               OutlinedButton.icon(
                 icon: const Icon(Icons.event, size: 18),
-                label: Text(expires == null ? 'PICK AN END DATE' : 'UNTIL ${expires!.toLocal().toString().substring(0, 16)}'),
+                label: Text(expires == null ? 'PICK AN END DATE' : 'Until ${expires!.toLocal().toString().substring(0, 16)}'),
                 onPressed: () async {
                   final d = await showDatePicker(context: context, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 3650)), initialDate: expires ?? DateTime.now().add(const Duration(days: 7)));
                   if (d == null || !context.mounted) return;
@@ -1140,7 +1148,7 @@ class AdminSettings extends StatelessWidget {
                 AdminState.instance.ping();
               },
               title: const Text('Admin section', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Users, codes, badges, the market and app settings. Tap the VALOWISH logo at the top to open it. Off: hidden on this device.', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              subtitle: const Text('Users, drops, cards, codes, badges, the market and app settings. Off: hidden on this device.', style: TextStyle(fontSize: 11, color: VColors.muted)),
             ),
             if (on) FilledButton.icon(onPressed: () => openAdmin(context), icon: const Icon(Icons.admin_panel_settings_outlined), label: const Text('OPEN ADMIN')),
           ]);
@@ -1294,6 +1302,8 @@ class AppSettings extends ChangeNotifier {
       final r = asMap(await _db.rpc('vw_settings'));
       values = {for (final e in r.entries) '${e.key}': '${e.value ?? ''}'};
       _event();
+      // 43.0: cards admins banned, cropped or made: asked only after a change.
+      CardRules.instance.load(values['content'] ?? '');
       notifyListeners();
     } catch (_) {
       _loaded = false;
@@ -1448,7 +1458,7 @@ class EventBanner extends StatelessWidget {
         const SizedBox(width: 13),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${eventText(x).toUpperCase()} WISHCOINS AND XP', style: VText.d(20, weight: FontWeight.w900)),
+            Text('${eventText(x).toUpperCase()} WishCoins and XP', style: VText.d(20, weight: FontWeight.w900)),
             Text('For everything you earn, ${left.inDays > 0 ? '${left.inDays} day${left.inDays == 1 ? '' : 's'} left' : left.inHours > 0 ? '${left.inHours} h left' : '${left.inMinutes + 1} min left'}', style: VText.b(13.5, color: VColors.muted)),
           ]),
         ),

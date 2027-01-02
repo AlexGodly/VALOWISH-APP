@@ -45,7 +45,7 @@ class _PageBarControlState extends State<PageBarControl> {
       Row(children: [
         b(Icons.first_page, 'First page', 0),
         b(Icons.chevron_left, 'Previous page', p - 1),
-        Expanded(child: Text(widget.label?.call(shown) ?? 'PAGE ${shown + 1} OF ${last + 1}', textAlign: TextAlign.center, style: VText.d(17, weight: FontWeight.w900, color: widget.color))),
+        Expanded(child: Text(widget.label?.call(shown) ?? 'Page ${shown + 1} of ${last + 1}', textAlign: TextAlign.center, style: VText.d(17, weight: FontWeight.w900, color: widget.color))),
         b(Icons.chevron_right, 'Next page', p + 1),
         b(Icons.last_page, 'Last page', last),
       ]),
@@ -66,7 +66,7 @@ class _PageBarControlState extends State<PageBarControl> {
   }
 }
 
-String bookLabel(int p, int cards) => p == 0 ? 'COVER' : 'PAGE $p OF ${bookPages(cards) - 1}';
+String bookLabel(int p, int cards) => p == 0 ? 'COVER' : 'Page $p of ${bookPages(cards) - 1}';
 
 /// The book on a page of its own. Answers the page it was left on.
 Future<int> openBookScreen(BuildContext context, {required String title, required String subtitle, required Color color, required int count, required Widget Function(BuildContext context, int index) card, int page = 1}) async {

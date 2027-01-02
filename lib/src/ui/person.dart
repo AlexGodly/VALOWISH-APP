@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/rewards.dart';
 import '../data/multiplayer.dart' show isBot, kMpBots;
 import '../data/people.dart';
-import '../data/tcg_book.dart' show cardItem, TcgBook, tcgGameOf;
+import '../data/tcg_book.dart' show cardItem, TcgBook;
 import 'collectors.dart' show collectorPic, BgImage, bgArt, parseBg;
 import 'profile_page.dart' show openProfile;
 import 'theme.dart';
@@ -43,10 +43,10 @@ class PersonPic extends StatelessWidget {
 Widget bgOf(BuildContext context, String raw) {
   final s = AppScope.of(context), bg = parseBg(raw);
   if (bg.id.isEmpty) return const SizedBox.shrink();
-  if (bg.id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(bg.id));
+  TcgBook.instance.ensureCards([bg.id]);
   if (bg.id.contains(':') && !bg.id.startsWith('tcg:')) s.catalog.ensure(bg.id.split(':').first);
   final it = cardItem(s.catalog, bg.id);
-  return it.known && bgArt(it).isNotEmpty ? BgImage(item: it, url: bgArt(it), bg: bg) : const SizedBox.shrink();
+  return it.known && bgArt(it, raw).isNotEmpty ? BgImage(item: it, url: bgArt(it, raw), bg: bg) : const SizedBox.shrink();
 }
 
 /// Opens someone's profile, on a tab when you came from there.

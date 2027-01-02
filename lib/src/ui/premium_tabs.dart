@@ -217,11 +217,23 @@ class _PremiumTabsState extends State<PremiumTabs> {
           Row(key: _row, mainAxisSize: share ? MainAxisSize.max : MainAxisSize.min, children: [for (final t in tabs) share ? Expanded(child: one(t)) : one(t)]),
         ]);
         if (share) return body;
-        return ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (r) => LinearGradient(colors: [_before ? Colors.transparent : Colors.black, Colors.black, Colors.black, _more ? Colors.transparent : Colors.black], stops: const [0, 0.05, 0.93, 1]).createShader(r),
-          child: SingleChildScrollView(controller: _scroll, scrollDirection: Axis.horizontal, child: body),
-        );
+        // 43.0: a shade over each end instead of a mask: some browsers lost the
+        // whole bar behind the mask.
+        Widget end(bool left) => Positioned(
+              left: left ? 0 : null,
+              right: left ? null : 0,
+              top: 0,
+              bottom: 0,
+              width: 46,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 160),
+                  opacity: (left ? _before : _more) ? 1 : 0,
+                  child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: left ? Alignment.centerLeft : Alignment.centerRight, end: left ? Alignment.centerRight : Alignment.centerLeft, colors: [VColors.panel, VColors.panel.withValues(alpha: 0)]))),
+                ),
+              ),
+            );
+        return Stack(children: [SingleChildScrollView(controller: _scroll, scrollDirection: Axis.horizontal, child: body), end(true), end(false)]);
       }),
     );
   }

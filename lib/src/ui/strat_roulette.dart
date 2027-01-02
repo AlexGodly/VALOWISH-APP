@@ -119,7 +119,7 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
   }
 
   String _text(_Roll r) => [
-        'STRAT ROULETTE · ${r.strat.title.toUpperCase()}',
+        'Strat roulette · ${r.strat.title.toUpperCase()}',
         r.strat.description,
         if (r.modifiers.isNotEmpty) 'Modifiers: ${r.modifiers.map((m) => '${m.title} (${m.description})').join(' · ')}',
         for (var i = 0; i < r.squad.length; i++) 'Player ${i + 1}: ${r.squad[i].$1?.name ?? 'any agent'} with ${r.squad[i].$2?.name ?? 'any weapon'}',
@@ -127,9 +127,9 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
       ].join('\n');
 
   Future<void> _addCustom() async {
-    final title = await askText(context, title: 'YOUR STRAT', hint: 'Name, like "Shotgun Saturday"');
+    final title = await askText(context, title: 'Your strat', hint: 'Name, like "Shotgun Saturday"');
     if (title == null || title.trim().isEmpty || !mounted) return;
-    final desc = await askText(context, title: 'WHAT TO DO', hint: 'One line: what the team does this round');
+    final desc = await askText(context, title: 'What to do', hint: 'One line: what the team does this round');
     if (desc == null || !mounted) return;
     setState(() => custom = [...custom, Strat(title.trim(), desc.trim(), 2, round, const ['Custom'], custom: true)]);
     await _saveCustom();
@@ -143,7 +143,7 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
     return ListenableBuilder(
       listenable: DiscoverData.instance,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('STRAT ROULETTE'), actions: [
+        appBar: AppBar(primary: !widget.embedded, automaticallyImplyLeading: !widget.embedded, title: const Text('Strat roulette'), actions: [
           if (tab == 'strats') IconButton(tooltip: 'Add your own strat', icon: const Icon(Icons.add), onPressed: _addCustom),
         ]),
         body: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, widget.embedded ? 140 : 40), children: [
@@ -157,7 +157,7 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
           else if (tab == 'map') const RandomMapTab()
           else if (tab == 'loadout') const RandomLoadoutTab()
           else ...[
-          Text('PARTY SIZE', style: VText.m(10)),
+          Text('Party size', style: VText.m(10)),
           const SizedBox(height: 6),
           PremiumSwitch<int>(
             segments: [for (var i = 1; i <= 5; i++) ButtonSegment(value: i, label: Text('$i'))],
@@ -190,7 +190,7 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
             child: FilledButton.icon(
               onPressed: DiscoverData.instance.agents.isEmpty ? null : _roll,
               icon: const Icon(Icons.casino, size: 26),
-              label: Text(roll == null ? 'ROLL' : 'ROLL AGAIN', style: VText.d(22, weight: FontWeight.w900)),
+              label: Text(roll == null ? 'Roll' : 'Roll again', style: VText.d(22, weight: FontWeight.w900)),
             ),
           ),
           const SizedBox(height: 14),
@@ -204,13 +204,13 @@ class _StratRoulettePageState extends State<StratRoulettePage> {
                   toast(context, 'Copied. Paste it in party chat');
                 },
                 icon: const Icon(Icons.copy, size: 18),
-                label: const Text('COPY'),
+                label: const Text('Copy'),
               )),
               const SizedBox(width: 10),
               Expanded(child: OutlinedButton.icon(
                 onPressed: () => sharePicture(_shot, name: 'VALOWISH-strat-${roll!.strat.title.replaceAll(' ', '-')}', text: _text(roll!)),
                 icon: const Icon(Icons.ios_share, size: 18),
-                label: const Text('SHARE'),
+                label: const Text('Share'),
               )),
             ]),
           ],
@@ -254,7 +254,7 @@ class _RollCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text('STRAT ROULETTE', style: VText.m(10, color: VColors.red)),
+          Text('Strat roulette', style: VText.m(10, color: VColors.red)),
           const Spacer(),
           Text(kRoundTypes[st.round]?.toUpperCase() ?? '', style: VText.m(10)),
         ]),
@@ -264,7 +264,7 @@ class _RollCard extends StatelessWidget {
         Text(st.description, style: VText.b(15)),
         const SizedBox(height: 10),
         Row(children: [
-          Text('DIFFICULTY', style: VText.m(9)),
+          Text('Difficulty', style: VText.m(9)),
           const SizedBox(width: 8),
           for (var i = 1; i <= 5; i++)
             Container(width: 22, height: 6, margin: const EdgeInsets.only(right: 3), color: i <= st.difficulty ? VColors.red : VColors.raised),
@@ -274,7 +274,7 @@ class _RollCard extends StatelessWidget {
         Wrap(spacing: 6, runSpacing: 6, children: [for (final t in st.tags) _Tag(t)]),
         if (roll.modifiers.isNotEmpty) ...[
           const SizedBox(height: 14),
-          Text('MODIFIERS', style: VText.m(10, color: VColors.gold)),
+          Text('Modifiers', style: VText.m(10, color: VColors.gold)),
           for (final m in roll.modifiers)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -289,13 +289,13 @@ class _RollCard extends StatelessWidget {
             ),
         ],
         const SizedBox(height: 14),
-        Text('SQUAD', style: VText.m(10, color: VColors.red)),
+        Text('Squad', style: VText.m(10, color: VColors.red)),
         const SizedBox(height: 4),
         for (var i = 0; i < roll.squad.length; i++)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(children: [
-              SizedBox(width: 62, child: Text('PLAYER ${i + 1}', style: VText.m(9))),
+              SizedBox(width: 62, child: Text('Player ${i + 1}', style: VText.m(9))),
               Container(
                 width: 40,
                 height: 40,
@@ -303,7 +303,7 @@ class _RollCard extends StatelessWidget {
                 child: roll.squad[i].$1 == null ? null : webImage(roll.squad[i].$1!.icon, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text(roll.squad[i].$1?.name.toUpperCase() ?? 'ANY AGENT', maxLines: 1, overflow: TextOverflow.ellipsis,
+              Expanded(child: Text(roll.squad[i].$1?.name.toUpperCase() ?? 'Any agent', maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: VText.d(17, weight: FontWeight.w800))),
               SizedBox(
                 width: 100,

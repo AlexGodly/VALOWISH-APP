@@ -92,12 +92,8 @@ class _LimitedDropAdminState extends State<LimitedDropAdmin> {
   /// What the day shows now: what was picked, or the usual drop.
   List<DropLine> _now(AppScope s) {
     final p = readDrop(plan[tcg ? 'games' : 'valorant']);
-    if (p == null && tcg) {
-      for (final x in tcgDropPlan(day)) {
-        TcgBook.instance.ensure(x.game);
-      }
-    }
-    return [for (final x in p ?? usualDrop(s.catalog, tcg: tcg, at: day)) DropLine(x.id, x.stock, x.price)];
+    if (p == null && tcg) TcgBook.instance.ensureMix();
+    return [for (final x in p ?? usualDrop(s.catalog, tcg: tcg, at: day, stock: DropPlan.instance.stock)) DropLine(x.id, x.stock, x.price)];
   }
 
   Future<bool> _leave() async => !dirty || await confirm(context, title: 'LEAVE YOUR CHANGES?', message: 'This drop isn\'t saved yet.', ok: 'LEAVE');

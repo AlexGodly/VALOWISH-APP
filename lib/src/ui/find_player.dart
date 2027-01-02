@@ -92,14 +92,14 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(padding: EdgeInsets.fromLTRB(16, widget.embedded ? 12 : 16, 16, widget.embedded ? widget.bottomPad : 16), children: [
-            if (widget.embedded && widget.showTitle) const ScreenTitle('FIND A PLAYER', eyebrow: 'ANY RIOT ID'),
+            if (widget.embedded && widget.showTitle) const ScreenTitle('Find a player', eyebrow: 'ANY RIOT ID'),
             if (s.riot.accounts.isEmpty)
               const RiotNeeded(title: 'Find a player', why: 'Players are looked up through your Riot account.')
             else ...[
               Panel(
                 accent: VColors.red,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('ANY PLAYER, BY RIOT ID', style: VText.d(20, weight: FontWeight.w900)),
+                  Text('Any player, by Riot ID', style: VText.d(20, weight: FontWeight.w900)),
                   const SizedBox(height: 4),
                   const Muted('Their rank, peak, matches and agents, plus their VALOWISH page when they share one. Players on another region show what Riot shares from yours.', size: 12),
                   const SizedBox(height: 12),
@@ -114,21 +114,21 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton(onPressed: busy ? null : _search, child: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('SEARCH')),
+                    FilledButton(onPressed: busy ? null : _search, child: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Search')),
                   ]),
                   if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: VText.b(12, color: VColors.amber))),
                 ]),
               ),
               const SizedBox(height: 16),
               Row(children: [
-                Expanded(child: Text('RECENT', style: VText.m(11, color: VColors.muted, spacing: 2))),
+                Expanded(child: Text('Recent', style: VText.m(11, color: VColors.muted, spacing: 2))),
                 if (recent.isNotEmpty)
                   TextButton(
                     onPressed: () async {
                       setState(() => recent = []);
                       (await SharedPreferences.getInstance()).remove(_key);
                     },
-                    child: const Text('CLEAR'),
+                    child: const Text('Clear'),
                   ),
               ]),
               if (recent.isEmpty) const Muted('Players you look up show here.', size: 12),
@@ -160,7 +160,7 @@ class _FindPlayerScreenState extends State<FindPlayerScreen> {
       );
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: AppBar(title: Text('FIND A PLAYER', style: VText.d(22, weight: FontWeight.w900))),
+      appBar: AppBar(title: Text('Find a player', style: VText.d(22, weight: FontWeight.w900))),
       body: body,
     );
   }

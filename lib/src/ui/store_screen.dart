@@ -76,11 +76,11 @@ class _StoreScreenState extends State<StoreScreen> {
         // Slim header: the offers come first.
         Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('TODAY · ${todayUtc()}${reviewed ? ' · REVIEWED' : ''}', style: VText.m(10)),
-            Text('DAILY STORE', style: VText.d(small ? 24 : 32, weight: FontWeight.w900)),
+            Text('Today · ${todayUtc()}${reviewed ? ' · reviewed' : ''}', style: VText.m(10)),
+            Text('Daily store', style: VText.d(small ? 24 : 32, weight: FontWeight.w900)),
           ])),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('RESETS IN', style: VText.m(9)),
+            Text('Resets in', style: VText.m(9)),
             Text(resetCountdown(), style: VText.d(small ? 18 : 22, color: VColors.red, weight: FontWeight.w800)),
           ]),
           IconButton(
@@ -130,10 +130,10 @@ class _StoreScreenState extends State<StoreScreen> {
         if (_revealScope(s) != null && filled.any((id) => !sp.isRevealed(_revealScope(s)!, id))) const RevealTip(),
         // Offers and their total on their own line, so nothing covers them.
         Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('${filled.length} OFFER${filled.length == 1 ? '' : 'S'}', style: VText.m(11, color: VColors.text)),
+          Text('${filled.length} offer${filled.length == 1 ? '' : 's'}', style: VText.m(11, color: VColors.text)),
           if (sp.on('store.total') && filled.isNotEmpty)
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('TOTAL ', style: VText.m(11)),
+              Text('Total ', style: VText.m(11)),
               CurrencyAmount(Currency.vp, filled.fold<num>(0, (a, id) => a + (priceOf(d, s.catalog.item(id)) ?? 0)), size: 15, color: VColors.gold),
             ]),
         ]),
@@ -147,7 +147,7 @@ class _StoreScreenState extends State<StoreScreen> {
               style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
               onPressed: () => sp.hideAgain(_revealScope(s)!),
               icon: const Icon(Icons.replay, size: 16),
-              label: const Text('HIDE AGAIN'),
+              label: const Text('Hide again'),
             ),
           const Spacer(),
           PremiumSwitch<bool>(
@@ -184,7 +184,7 @@ class _StoreScreenState extends State<StoreScreen> {
         }),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          if (slots.length < 8 && _canEditStore(s)) OutlinedButton.icon(onPressed: () => d.setTodayItems([...slots, '']), icon: const Icon(Icons.add, size: 18), label: const Text('OFFER SLOT')),
+          if (slots.length < 8 && _canEditStore(s)) OutlinedButton.icon(onPressed: () => d.setTodayItems([...slots, '']), icon: const Icon(Icons.add, size: 18), label: const Text('Offer slot')),
           if (filled.isNotEmpty)
             _ReviewButton(reviewed: reviewed, onPressed: () {
               d.markReviewed({for (final r in ev.results) r.id: r.verdict}, d.activePreset['name'] as String);
@@ -192,10 +192,10 @@ class _StoreScreenState extends State<StoreScreen> {
             }),
           if (filled.isNotEmpty && _canEditStore(s))
             OutlinedButton(onPressed: () async {
-              if (await confirm(context, title: 'CLEAR TODAY?', message: 'Removes today\'s offers. Purchases you recorded stay.', ok: 'CLEAR')) {
+              if (await confirm(context, title: 'Clear today?', message: 'Removes today\'s offers. Purchases you recorded stay.', ok: 'Clear')) {
                 d.setTodayItems(['', '', '', '']);
               }
-            }, child: const Text('CLEAR TODAY')),
+            }, child: const Text('Clear today')),
         ]),
         if (filled.isNotEmpty) ...[
           const SizedBox(height: 20),
@@ -218,8 +218,8 @@ class _ReviewButton extends StatelessWidget {
   final VoidCallback onPressed;
   @override
   Widget build(BuildContext context) => reviewed
-      ? OutlinedButton.icon(onPressed: onPressed, icon: const Icon(Icons.task_alt, size: 18), label: const Text('REVIEWED'))
-      : FilledButton.icon(onPressed: onPressed, icon: const Icon(Icons.task_alt, size: 18), label: const Text('MARK REVIEWED'));
+      ? OutlinedButton.icon(onPressed: onPressed, icon: const Icon(Icons.task_alt, size: 18), label: const Text('Reviewed'))
+      : FilledButton.icon(onPressed: onPressed, icon: const Icon(Icons.task_alt, size: 18), label: const Text('Mark reviewed'));
 }
 
 /// Today's offers can be changed by hand on VALOWISH profiles, and on a Riot
@@ -297,7 +297,7 @@ class BalanceAfter extends StatelessWidget {
         child: Row(children: [
           Icon(Icons.circle, size: 7, color: ok ? VColors.muted : VColors.red),
           const SizedBox(width: 6),
-          Expanded(child: Text(ok ? 'BALANCE AFTER' : 'AMOUNT NEEDED', style: VText.m(9))),
+          Expanded(child: Text(ok ? 'Balance after' : 'Amount needed', style: VText.m(9))),
           CurrencyAmount(currency, ok ? left : -left, size: 13, color: ok ? VColors.text : VColors.red),
         ]),
       ),
@@ -314,7 +314,7 @@ class _Slot extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     final s = AppScope.of(context);
-    final picked = await pickSkin(context, title: 'OFFER ${index + 1}');
+    final picked = await pickSkin(context, title: 'Offer ${index + 1}');
     if (picked == null) return;
     final items = s.data.storeSlots;
     final dup = items.indexOf(picked);
@@ -338,7 +338,7 @@ class _Slot extends StatelessWidget {
           else
             const Icon(Icons.hourglass_empty, color: VColors.muted, size: 22),
           const SizedBox(height: 6),
-          Text(s.riot.busy || s.riot.store == null ? 'LOADING OFFER ${index + 1}' : 'NO OFFER', style: VText.m(10)),
+          Text(s.riot.busy || s.riot.store == null ? 'Loading offer ${index + 1}' : 'No offer', style: VText.m(10)),
         ]))),
       );
     }
@@ -352,8 +352,8 @@ class _Slot extends StatelessWidget {
               child: Panel(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.add, color: VColors.red, size: 28),
                 const SizedBox(height: 4),
-                Text('ADD OFFER ${index + 1}', style: VText.d(18, weight: FontWeight.w800, spacing: 1.2)),
-                Text('PICK IT FROM THE CATALOG', style: VText.m(10)),
+                Text('Add offer ${index + 1}', style: VText.d(18, weight: FontWeight.w800, spacing: 1.2)),
+                Text('Pick it from the catalog', style: VText.m(10)),
               ]))),
             ),
           ),
@@ -442,7 +442,7 @@ class _Slot extends StatelessWidget {
        Row(children: [
         EditionChip(it, size: 11),
         const SizedBox(width: 8),
-        Flexible(child: Text([it.weapon, if (rec?.rank != null) 'RANK #${rec!.rank}', if (sp.on('prio.daily') && d.priority.contains(id)) 'PRIORITY #${d.priority.indexOf(id) + 1}'].join(' · ').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10))),
+        Flexible(child: Text([it.weapon, if (rec?.rank != null) 'Rank #${rec!.rank}', if (sp.on('prio.daily') && d.priority.contains(id)) 'PRIORITY #${d.priority.indexOf(id) + 1}'].join(' · ').toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(10))),
        ]),
        // Fixed height so every card keeps the same size, with or without buttons.
        SizedBox(height: 40, child: Row(children: [
@@ -486,9 +486,9 @@ class _SeenLine extends StatelessWidget {
     ShopHistory.instance.load(a.puuid);
     final seen = ShopHistory.instance.seen(a.puuid, id, before: todayUtc());
     final waited = StorePrefs.instance.on('wish.daysWaited') && s.data.wishlist.contains(id) ? wishedDays(s.data, id) : null;
-    final wait = waited == null ? '' : ' · WISHED ${waited == 0 ? 'TODAY' : '$waited DAY${waited == 1 ? '' : 'S'} AGO'}';
-    if (seen.count == 0) return Text('FIRST TIME IN YOUR STORE$wait', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.green));
-    return Text('SEEN ${seen.count}× BEFORE · LAST ${niceDay(seen.last!).toUpperCase()}$wait', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9));
+    final wait = waited == null ? '' : ', wished ${waited == 0 ? 'today' : '$waited day${waited == 1 ? '' : 's'} ago'}';
+    if (seen.count == 0) return Text('First time in your store$wait', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9, color: VColors.green));
+    return Text('Seen ${seen.count}× before · last ${niceDay(seen.last!).toUpperCase()}$wait', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(9));
   }
 }
 
@@ -521,8 +521,8 @@ class RevealTip extends StatelessWidget {
           TextButton(onPressed: () {
             sp.put('tip.reveal', false);
             openStoreExperience(context);
-          }, child: const Text('SETTINGS')),
-          TextButton(onPressed: () => sp.put('tip.reveal', false), child: const Text('GOT IT')),
+          }, child: const Text('Settings')),
+          TextButton(onPressed: () => sp.put('tip.reveal', false), child: const Text('Got it')),
         ]),
       ),
     );
@@ -536,7 +536,7 @@ Future<void> buyFromStore(BuildContext context, String id) async {
   final it = s.catalog.item(id);
   final price = priceOf(d, it) ?? 0;
   if (d.vp < price &&
-      !await confirm(context, title: 'VP BALANCE LOW', message: '${it.name} costs ${vpText(price)} and your tracked balance is ${vpText(d.vp)}. Record the purchase anyway?', ok: 'BUY ANYWAY')) {
+      !await confirm(context, title: 'VP balance low', message: '${it.name} costs ${vpText(price)} and your tracked balance is ${vpText(d.vp)}. Record the purchase anyway?', ok: 'Buy anyway')) {
     return;
   }
   final ev = runEngine(d, s.catalog, d.storeSlots);
@@ -573,7 +573,7 @@ class _Recommendations extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Eyebrow('recommendations · ${ev.preset['name']}')),
-          TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StrategyScreen())), child: const Text('TUNE RULES')),
+          TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StrategyScreen())), child: const Text('Tune rules')),
         ]),
         const SizedBox(height: 4),
         Heading(ev.day.label, size: 34, color: Color(ev.day.color)),
@@ -637,7 +637,7 @@ class _RecRow extends StatelessWidget {
               ]),
             ),
           if (!s.data.owns(r.id))
-            Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => showSimulation(context, r.id), child: const Text('SIMULATE'))),
+            Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => showSimulation(context, r.id), child: const Text('Simulate'))),
         ]),
       ),
     );
@@ -687,7 +687,7 @@ Future<void> showSimulation(BuildContext context, String id) {
           ],
           if (sim.targets.isNotEmpty) ...[
             const SizedBox(height: 14),
-            const Text('YOUR NEXT TARGETS — AFFORDABLE?', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+            const Text('Your next targets — affordable?', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
             const SizedBox(height: 6),
             Table(columnWidths: const {0: FixedColumnWidth(34), 2: FixedColumnWidth(70), 3: FixedColumnWidth(48), 4: FixedColumnWidth(48)}, children: [
               const TableRow(children: [Muted('#', size: 10), Muted('SKIN', size: 10), Muted('VP', size: 10), Muted('NOW', size: 10), Muted('AFTER', size: 10)]),
@@ -703,17 +703,17 @@ Future<void> showSimulation(BuildContext context, String id) {
           ],
           if (sim.others.isNotEmpty) ...[
             const SizedBox(height: 14),
-            const Text('OTHER OFFERS AFTER THIS PURCHASE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+            const Text('Other offers after this purchase', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
             for (final o in sim.others) Muted('${o.name}: ${o.before ?? '—'}${o.changed ? ' → ${o.after}' : ' (no change)'}'),
           ],
           const SizedBox(height: 18),
           Row(children: [
-            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('SKIP IT'))),
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Skip it'))),
             const SizedBox(width: 10),
             Expanded(child: FilledButton(onPressed: owned ? null : () async {
               await buyFromStore(context, id);
               if (context.mounted) Navigator.pop(context);
-            }, child: const Text('CONFIRM PURCHASE'))),
+            }, child: const Text('Confirm purchase'))),
           ]),
         ]);
       }),
@@ -723,4 +723,4 @@ Future<void> showSimulation(BuildContext context, String id) {
 
 Widget _yes(bool? v) => v == null
     ? const Text('?')
-    : Text(v ? 'YES' : 'NO', style: TextStyle(fontWeight: FontWeight.w800, color: v ? const VColor(0xFF6FD27C) : const VColor(0xFFFF7B84)));
+    : Text(v ? 'Yes' : 'No', style: TextStyle(fontWeight: FontWeight.w800, color: v ? const VColor(0xFF6FD27C) : const VColor(0xFFFF7B84)));
