@@ -361,7 +361,8 @@ class Carrom extends ShotGame {
       discs.add(Disc(50 + x, 50 + y, 2.1, i.isEven ? 1 : 2));
     }
     for (var i = 0; i < 12; i++) {
-      final (x1, y1) = _hex(i ~/ 2, 8.6), (x2, y2) = _hex((i ~/ 2 + 1) % 6, 8.6);
+      final (x1, y1) = _hex(i ~/ 2, 8.6);
+      final (x2, y2) = _hex((i ~/ 2 + 1) % 6, 8.6);
       discs.add(i.isEven ? Disc(50 + x1, 50 + y1, 2.1, 1 + (i ~/ 2) % 2) : Disc(50 + (x1 + x2) / 2, 50 + (y1 + y2) / 2, 2.1, 2 - (i ~/ 2) % 2));
     }
     discs.add(striker = Disc(50, 84, 2.9, 0, mass: 1.7)..on = false);
@@ -643,7 +644,7 @@ class TableSoccer extends ShotGame {
         world.run(l, every: 9999, most: 700, onHole: (d, s) {
           if (d.kind == 0) g = s;
         });
-        final ahead = seat == 0 ? l[0].x : 180 - l[0].x, v = g >= 0 ? (g == 1 - seat ? 500.0 : -500) : ahead - (c == discs[seat * 5 + 1] ? 15 : 0);
+        final ahead = seat == 0 ? l[0].x : 180 - l[0].x, v = g >= 0 ? (g == 1 - seat ? 500.0 : -500.0) : ahead - (c == discs[seat * 5 + 1] ? 15.0 : 0.0);
         if (v > top) {
           top = v;
           best = ShotGame.shot(i, x, y);
