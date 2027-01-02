@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../data/catalog.dart';
 import '../data/discover_data.dart';
 import '../data/perf.dart';
+import 'cosmetics.dart' show itemColor;
 import 'minigames_screen.dart' show MiniOpt, MiniQ, confirmLeaveRun;
 import 'minigames_v30.dart' show Shake;
 import 'net_image.dart';
@@ -519,7 +520,7 @@ class GameButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = color.computeLuminance() > 0.35 ? VColors.black : VColors.white;
     return FilledButton(
-      style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: ink, padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 20), shape: cutShape(cut: 11)),
+      style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: ink, padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 20), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topRight: Radius.circular(11), bottomLeft: Radius.circular(11)))),
       onPressed: onTap,
       child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
