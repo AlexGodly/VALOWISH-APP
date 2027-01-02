@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../riot/riot_client.dart' show RiotGameData;
 import '../data/card_book.dart';
 import '../data/card_economy.dart';
+import '../data/card_rules.dart';
 import '../data/catalog.dart';
 import '../data/game_content.dart' show ContractDef;
 import '../data/json_util.dart';
@@ -43,6 +44,7 @@ import 'widgets.dart';
 import 'streak_alert_switches.dart';
 import 'ui_sfx.dart';
 import 'limited_packs.dart' show GameCover, LimitedPacksTab;
+import 'special_drops.dart' show SpecialDrops;
 import 'market_cards.dart' show showCardMenu;
 import 'notices_screen.dart' show NoticeSettings;
 import 'premium_tabs.dart';
@@ -55,14 +57,20 @@ void ensureCardData(AppScope s) {
   // 42.0: once per account, after the frame: it saves.
   final user = s.cloud.user?.id ?? '';
   if (user.isNotEmpty && '${book.raw['seedOf'] ?? ''}' != user) WidgetsBinding.instance.addPostFrameCallback((_) => CardBook(s.data).tieTo(user));
-  final own = {...book.dealGames, for (final id in book.cards.keys) if (id.startsWith('tcg:')) tcgGameOf(id)};
-  for (final g in own) {
-    TcgBook.instance.ensure(g);
+  final tcg = TcgBook.instance, have = book.cards;
+  if (book.tcgOn) tcg.ensureMix();
+  // 43.0: names and pictures of what you own, asked once per change.
+  final known = (have, tcg.mix.length);
+  if (!identical(_ensured?.$1, known.$1) || _ensured?.$2 != known.$2) {
+    _ensured = known;
+    tcg.ensureCards(have.keys);
   }
   for (final k in kCardKinds) {
     s.catalog.ensure(k.$1);
   }
 }
+
+(Map<String, int>, int)? _ensured;
 
 /// Every card of one kind: a VALORANT kind from the catalog, or a card game.
 List<Item> kindItems(AppScope s, String kind) => kind.startsWith('tcg:')
@@ -112,6 +120,12 @@ Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = A
       cacheWidth: (side * dpr * 1.25).round().clamp(64, 2400),
     );
   });
+}
+
+/// 43.0: the part of a card's picture an admin chose to show, for everyone.
+Widget cropped(String id, Widget child, {CardCrop? crop}) {
+  final c = crop ?? CardRules.instance.crop(id);
+  return c == null || c.zoom <= 1.01 ? child : ClipRect(child: Transform.scale(scale: c.zoom, alignment: Alignment(c.x, c.y), child: child));
 }
 
 Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.substring(4))?.color ?? 0xFF888888) : switch (it.kind) {
@@ -356,9 +370,9 @@ class _CollectCardState extends State<CollectCard> {
         color: VColors.panel,
         child: Stack(fit: StackFit.expand, children: [
           if (locked)
-            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: pic0()))
+            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: cropped(item.id, pic0())))
           else
-            pic0(),
+            cropped(item.id, pic0()),
           // Tapping the art opens the card; it sits under the name and the
           // footer, so buttons there (Buy) still get their taps.
           if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
@@ -423,7 +437,7 @@ class _CollectCardState extends State<CollectCard> {
           ]),
         ),
         Expanded(
-          child: locked ? Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: art)) : art,
+          child: cropped(item.id, locked ? Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: art)) : art),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
@@ -571,7 +585,7 @@ ViewerBuy _storeBuy(BuildContext context, AppScope s, Item it, {required bool ni
   final bought = (night ? book.boughtNight : book.boughtToday).contains(it.id);
   return (
     price: price,
-    where: night ? 'NIGHT MARKET PRICE${off > 0 ? ' · −$off%' : ''}' : 'DAILY STORE PRICE',
+    where: night ? 'NIGHT MARKET PRICE${off > 0 ? ', $off% OFF' : ''}' : 'DAILY STORE PRICE',
     done: bought,
     doneLabel: 'BOUGHT',
     label: 'BUY',
@@ -581,8 +595,6 @@ ViewerBuy _storeBuy(BuildContext context, AppScope s, Item it, {required bool ni
 
 Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, List<String> queue, int i, String id, {int off = 0, bool night = false, bool big = false, List<String>? all, List<int>? offs}) {
   final it = cardItem(s.catalog, id);
-  // 27.1: the Daily Store costs ×3 a card's value; the Night Market ×1.6
-  // before its discount.
   final full = (cardPrice(s.data, it) * (night ? kNightMarkup : kStoreMarkup)).round();
   final price = off > 0 ? (full * (100 - off) / 100).round() : full;
   final bought = (night ? book.boughtNight : book.boughtToday).contains(id);
@@ -667,18 +679,20 @@ class _StoreTab extends StatelessWidget {
           PremiumHero(
             icon: Icons.storefront,
             title: 'TODAY\'S STORE',
-            subtitle: 'Yours alone and completely random: cards you have can show up, and some from your last store can come back. New store at 00:00 UTC.',
+            subtitle: 'Yours alone and completely random, from every card game. Cards you have can show up, and some from your last store can come back. New store at 00:00 UTC.',
             color: VColors.red,
             trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.red),
-            stats: [('YOUR WISHCOINS', fmt(book.coins)), ('SKINS', '${st.skins.length}'), ('ACCESSORIES', '${st.accessories.length}')],
+            stats: [('YOUR WISHCOINS', fmt(book.coins)), ('CARDS TODAY', book.tcgOn ? '12' : '8')],
           ),
           const SizedBox(height: 22),
-          group('WEAPON SKINS', 'Three times what they\'re worth today', st.skins, 'coin:$day:skins', VColors.red),
-          const SizedBox(height: 22),
-          group('ACCESSORIES', 'Cheaper than any weapon skin', st.accessories, 'coin:$day:acc', VColors.gold),
           if (book.tcgOn) ...[
-            const SizedBox(height: 22),
             _anyGroup(context, s, book, day),
+            const SizedBox(height: 26),
+            group('VALORANT', 'Two weapon skins and two accessories', [...st.skins.take(2), ...st.accessories.take(2)], 'coin:$day:val', VColors.red),
+          ] else ...[
+            group('WEAPON SKINS', 'One and a half times what they are worth today', st.skins, 'coin:$day:skins', VColors.red),
+            const SizedBox(height: 22),
+            group('ACCESSORIES', 'Cheaper than any weapon skin', st.accessories, 'coin:$day:acc', VColors.gold),
           ],
         ]);
       },
@@ -696,12 +710,13 @@ class _DropsTab extends StatelessWidget {
         PremiumHero(
           icon: Icons.local_fire_department,
           title: 'TODAY\'S DROPS',
-          subtitle: 'The same cards for every player, with only a few of each. One of each card per player, until they are gone. New drops at 00:00 UTC.',
+          subtitle: 'The same cards for every player, with one copy for every 10 players and 2 at least. One of each card per player, until they are gone. New drops at 00:00 UTC.',
           color: VColors.amber,
           trailing: ShopClock(seconds: CardBook.secondsToNextDay, color: VColors.amber),
           stats: [('YOUR WISHCOINS', fmt(book.coins))],
         ),
         const SizedBox(height: 18),
+        const SpecialDrops(),
         const LimitedDrop(),
         if (book.tcgOn) ...[
           const SizedBox(height: 26),
@@ -710,10 +725,9 @@ class _DropsTab extends StatelessWidget {
       ]);
 }
 
-/// The 4 big "any card" slots: any VALORANT cosmetic or a card from your games.
+/// The 8 "any card" slots: a card of any game, VALORANT being one of them.
 Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
   final ids = book.anySlots(s.catalog);
-  final waiting = book.dealGames.where((g) => !TcgBook.instance.loaded(g)).toList();
   final scope = 'coin:$day:any';
   final keys = [for (var i = 0; i < ids.length; i++) '$i'];
   final sp = StorePrefs.instance;
@@ -722,18 +736,18 @@ Widget _anyGroup(BuildContext context, AppScope s, CardBook book, String day) {
     Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('ANY CARD', style: VText.d(22, weight: FontWeight.w900)),
-        Text('4 big slots: VALORANT or your card games', style: VText.b(12, color: VColors.muted)),
+        Text('8 cards from all the card games in the app, at random', style: VText.b(12, color: VColors.muted)),
       ])),
       if (mgRevealOn() && ids.isNotEmpty && shown < keys.length) revealAllButton(() => revealAll(scope, keys)),
     ]),
     const SizedBox(height: 8),
-    if (ids.length < 4)
+    if (ids.length < 8)
       Padding(
         padding: const EdgeInsets.all(16),
         child: Row(children: [
           const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
           const SizedBox(width: 10),
-          Expanded(child: Muted(waiting.isEmpty ? 'Stocking the slots…' : 'Loading ${waiting.length} card game${waiting.length == 1 ? '' : 's'}…')),
+          Expanded(child: Muted(TcgBook.instance.mixFailed ? 'The card games can\'t be reached right now. VALORANT cards are below.' : 'Stocking the slots…')),
         ]),
       )
     else ...[
@@ -973,8 +987,9 @@ Future<void> showCardGames(BuildContext context) {
     );
 }
 
-/// 27.1: store price multipliers on a card's value.
-const kStoreMarkup = 3.0, kNightMarkup = 1.6;
+/// Store prices: 43.0: one and a half times what a card is worth, and the
+/// Night Market the same before its discount.
+const kStoreMarkup = 1.5, kNightMarkup = 1.5;
 
 class _NightTab extends StatelessWidget {
   const _NightTab({required this.book});
@@ -1051,180 +1066,6 @@ Set<String> freshPositions(Map<String, int> before, List<String> got) {
   }
   return out;
 }
-
-/// Opening a package like a crate: the 20 items inside, a highlight that jumps
-/// between them and slows down until it lands on what you won, once per item.
-class PackageSpinScreen extends StatefulWidget {
-  const PackageSpinScreen({super.key, required this.name, required this.items, required this.won, required this.before, required this.paid});
-  final String name;
-  final List<String> items, won;
-  /// The collection before opening, for NEW and DUPLICATE.
-  final Map<String, int> before;
-  final int paid;
-  @override
-  State<PackageSpinScreen> createState() => _PackageSpinScreenState();
-}
-
-class _PackageSpinScreenState extends State<PackageSpinScreen> {
-  final r = math.Random();
-  int cur = -1, round = 0;
-  final List<int> landed = [];
-  bool spinning = true, skip = false, flash = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
-  }
-
-  Future<void> _run() async {
-    final n = widget.items.length;
-    for (round = 0; round < widget.won.length; round++) {
-      final target = widget.items.indexOf(widget.won[round]);
-      if (skip) {
-        landed.add(target);
-        continue;
-      }
-      // A few laps of random jumps, slowing down, then the winning item.
-      final steps = 22 + r.nextInt(10);
-      for (var i = 0; i < steps && !skip; i++) {
-        var next = r.nextInt(n);
-        if (next == cur) next = (next + 1) % n;
-        if (!mounted) return;
-        setState(() => cur = next);
-        // 17.0: a tick for every jump while the package spins.
-        RevealSfx.instance.play('reveal_tap', volume: 0.35);
-        final t = i / steps;
-        await Future<void>.delayed(Duration(milliseconds: (45 + 380 * t * t * t).round()));
-      }
-      if (!mounted) return;
-      setState(() {
-        cur = target;
-        landed.add(target);
-        flash = true;
-      });
-      // A burst that's bigger for rarer items.
-      final won = cardItem(AppScope.of(context).catalog, widget.won[round]);
-      final rank = won.kind.startsWith('tcg:') ? (TcgBook.instance.tier(won.id) - 1).clamp(0, 5) : (won.editionInfo?.rank ?? 0).clamp(0, 5);
-      RevealSfx.instance.play('reveal_burst_$rank');
-      if (!skip) await Future<void>.delayed(const Duration(milliseconds: 900));
-      if (mounted) setState(() => flash = false);
-    }
-    if (mounted) setState(() => spinning = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final cols = gridCols(context, 170, min: 4);
-    final have = widget.before;
-    var value = 0, fresh = 0;
-    final seen = <String>{};
-    for (final id in widget.won) {
-      value += cardPrice(s.data, cardItem(s.catalog, id));
-      if (!have.containsKey(id) && seen.add(id)) fresh++;
-    }
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.name.toUpperCase())),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        // The crate.
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: ShapeDecoration(
-            shape: cutShape(cut: 16, side: const BorderSide(color: VColors.violet, width: 2)),
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [VColors.violet.withValues(alpha: 0.35), VColors.bg]),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              const Icon(Icons.redeem, color: VColors.violet),
-              const SizedBox(width: 8),
-              Expanded(child: Text(spinning ? 'OPENING ${round + 1 > widget.won.length ? widget.won.length : round + 1} OF ${widget.won.length}…' : 'YOU GOT ${widget.won.length} ITEM${widget.won.length == 1 ? '' : 'S'}', style: VText.d(18, weight: FontWeight.w900))),
-              if (spinning) TextButton(onPressed: () => setState(() => skip = true), child: const Text('SKIP')),
-            ]),
-            const SizedBox(height: 10),
-            GridView.count(
-              crossAxisCount: cols,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 6,
-              mainAxisSpacing: 6,
-              childAspectRatio: 0.72,
-              children: [
-                for (var i = 0; i < widget.items.length; i++)
-                  Builder(builder: (context) {
-                    final it = cardItem(s.catalog, widget.items[i]);
-                    final hot = i == cur && spinning;
-                    final won = landed.contains(i);
-                    final c = cardColor(it);
-                    return AnimatedScale(
-                      duration: const Duration(milliseconds: 120),
-                      scale: hot ? (flash ? 1.12 : 1.06) : 1,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 90),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: hot ? VColors.gold : won ? VColors.green : Colors.transparent, width: hot || won ? 3 : 0),
-                          boxShadow: hot ? [BoxShadow(color: (flash ? VColors.gold : c).withValues(alpha: 0.8), blurRadius: flash ? 26 : 14)] : null,
-                        ),
-                        child: Stack(fit: StackFit.expand, children: [
-                          Opacity(opacity: spinning && !hot && !won ? 0.55 : 1, child: CollectCard(item: it, count: have[it.id] ?? 0)),
-                          if (won)
-                            Positioned(
-                              right: 2,
-                              bottom: 2,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                color: VColors.green,
-                                child: Text('×${landed.where((x) => x == i).length}', style: VText.b(10, weight: FontWeight.w900, color: VColors.black)),
-                              ),
-                            ),
-                        ]),
-                      ),
-                    );
-                  }),
-              ],
-            ),
-          ]),
-        ),
-        if (!spinning) ...[
-          const SizedBox(height: 16),
-          Text('YOUR ITEMS', style: VText.d(20, weight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (var i = 0; i < widget.won.length; i++)
-              SizedBox(
-                width: 130,
-                height: 190,
-                child: CollectCard(
-                  item: cardItem(s.catalog, widget.won[i]),
-                  count: CardBook(s.data).count(widget.won[i]),
-                  onTap: () => openCardViewer(context, [for (final id in widget.won) cardItem(s.catalog, id)], i),
-                  tag: Container(
-                    margin: const EdgeInsets.only(left: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    color: !have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? VColors.green : VColors.line,
-                    child: Text(!have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? 'NEW' : 'DUPLICATE', style: VText.b(8, weight: FontWeight.w900, color: !have.containsKey(widget.won[i]) && widget.won.indexOf(widget.won[i]) == i ? VColors.black : VColors.text)),
-                  ),
-                ),
-              ),
-          ]),
-          const SizedBox(height: 12),
-          Text('Worth ${coins(value)} · paid ${coins(widget.paid)} · $fresh new', style: VText.b(14, weight: FontWeight.w800, color: value >= widget.paid ? VColors.green : VColors.muted)),
-          const SizedBox(height: 10),
-          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('DONE')),
-        ],
-      ]),
-    );
-  }
-}
-
-Color editionColor(String e) => switch (e) {
-      'Select' => const VColor(0xff5a9fe2),
-      'Deluxe' => const VColor(0xff009587),
-      'Premium' => const VColor(0xffd1548d),
-      'Exclusive' => const VColor(0xfff5955b),
-      'Ultra' => const VColor(0xfffad663),
-      _ => VColors.muted,
-    };
 
 class PackOpenScreen extends StatefulWidget {
   const PackOpenScreen({super.key, required this.title, required this.paid, required this.ids, required this.fresh});
@@ -1420,7 +1261,7 @@ class _CardCollectionState extends State<CardCollection> {
         if (rarityF.isNotEmpty && !rarityF.contains(x.g!.rarityAt(x.i))) continue;
       }
       if (ql.isNotEmpty && !x.name.toLowerCase().contains(ql)) continue;
-      int price() => it == null ? (kTcgTierCoins[x.rank] ?? 450) : cardPrice(s.data, it);
+      int price() => it == null ? ((kTcgTierCoins[x.rank] ?? 450) * kWorth) : cardPrice(s.data, it);
       if (valueF.isNotEmpty) {
         final v = price();
         if (!_valueBands.any((b) => valueF.contains(b.$1) && v >= b.$3 && v < b.$4)) continue;

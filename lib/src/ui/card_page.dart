@@ -277,7 +277,7 @@ class _CardPageState extends State<CardPage> {
           listenable: CardEconomy.instance,
           builder: (context, _) {
             final base = baseCardPrice(s.data, it);
-            return ValueChart([for (final x in CardEconomy.instance.history(it.id, days: days)) (x * base).round()]);
+            return ValueChart([for (final x in CardEconomy.instance.history(it.id, days: days)) (x * base * kWorth).round()]);
           },
         ),
       ),

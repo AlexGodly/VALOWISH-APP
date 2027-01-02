@@ -83,7 +83,7 @@ class DeckFilter {
       if (show == 'missing' && (mine?[id] ?? 0) > 0) continue;
       if (show == 'both' && (mine?[id] ?? 0) == 0) continue;
       final tcg = id.startsWith('tcg:');
-      if (tcg && !TcgBook.instance.loaded(tcgGameOf(id))) continue;
+      if (tcg && !TcgBook.instance.knows(id)) continue;
       final it = cardItem(s.catalog, id);
       if (!it.known) continue;
       if (ql.isNotEmpty && !it.name.toLowerCase().contains(ql)) continue;
@@ -323,7 +323,7 @@ class DeckBar extends StatelessWidget {
     for (final id in counts.keys) {
       if (!f.inKind(id)) continue;
       final tcg = id.startsWith('tcg:');
-      if (tcg && (!f.kind.startsWith('tcg:') || !TcgBook.instance.loaded(tcgGameOf(id)))) continue;
+      if (tcg && (!f.kind.startsWith('tcg:') || !TcgBook.instance.knows(id))) continue;
       final it = cardItem(s.catalog, id);
       if (!it.known) continue;
       if (tcg) {

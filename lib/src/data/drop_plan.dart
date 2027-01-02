@@ -17,6 +17,10 @@ class DropPlan extends ChangeNotifier {
 
   String day = '';
   Map<String, dynamic> _plan = const {}, sold = const {};
+
+  /// 43.0: how many of each card there are for everyone: one for every 10
+  /// players, 2 at least. The server decides.
+  int stock = 2;
   bool loaded = false;
   DateTime? _at;
   Future<void>? _busy;
@@ -37,6 +41,7 @@ class DropPlan extends ChangeNotifier {
       final r = asMap(ask != null ? await ask!(d) : await Supabase.instance.client.rpc('vw_drop_today', params: {'d': d}));
       _plan = asMap(r['plan']);
       sold = asMap(r['sold']);
+      stock = (r['stock'] as num?)?.toInt() ?? stock;
       _at = DateTime.now();
     } catch (_) {
       if (day != d) {
@@ -57,11 +62,11 @@ class DropPlan extends ChangeNotifier {
     final p = picked(tcg);
     if (p != null) {
       for (final x in p) {
-        if (x.id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(x.id));
+        if (!TcgBook.instance.knows(x.id)) TcgBook.instance.ensureCards([x.id]);
       }
-      return [for (final x in p) if (!x.id.startsWith('tcg:') || TcgBook.instance.loaded(tcgGameOf(x.id))) x];
+      return [for (final x in p) if (TcgBook.instance.knows(x.id)) x];
     }
-    return usualDrop(c, tcg: tcg);
+    return usualDrop(c, tcg: tcg, stock: stock);
   }
 
   int soldOf(String id) => (asMap(sold[id])['n'] as num?)?.toInt() ?? 0;
@@ -78,5 +83,51 @@ List<DropCardInfo>? readDrop(Object? raw) {
 }
 
 /// The drop of a day when no admin changed it.
-List<DropCardInfo> usualDrop(Catalog c, {bool tcg = false, DateTime? at}) =>
-    [for (final x in tcg ? tcgDropItems(at) : dropItems(c, at)) (id: x.id, stock: x.stock, price: null)];
+List<DropCardInfo> usualDrop(Catalog c, {bool tcg = false, DateTime? at, int stock = 2}) =>
+    [for (final id in tcg ? tcgDropItems(at) : dropItems(c, at)) (id: id, stock: stock, price: null)];
+
+/// 43.0: the Vault and the bundles are the same for every player, and so is
+/// how many there are of each.
+class VaultStock extends ChangeNotifier {
+  VaultStock._();
+  static final VaultStock instance = VaultStock._();
+
+  String period = '';
+  int stock = 2;
+  Map<String, dynamic> _sold = const {};
+  bool loaded = false;
+  DateTime? _at;
+  Future<void>? _busy;
+
+  @visibleForTesting
+  Future<Map> Function(String period)? ask;
+
+  Future<void> load({bool force = false}) {
+    final p = vaultPeriod().id;
+    if (!force && loaded && period == p && _at != null && DateTime.now().difference(_at!).inSeconds < 60) return Future.value();
+    return _busy ??= _load(p).whenComplete(() => _busy = null);
+  }
+
+  Future<void> _load(String p) async {
+    try {
+      final r = asMap(ask != null ? await ask!(p) : await Supabase.instance.client.rpc('vw_vault_state', params: {'p': p}));
+      _sold = asMap(r['sold']);
+      stock = (r['stock'] as num?)?.toInt() ?? stock;
+      _at = DateTime.now();
+      loaded = true;
+    } catch (_) {
+      if (period != p) _sold = const {};
+    }
+    period = p;
+    notifyListeners();
+  }
+
+  int left(String id) => (stock - ((asMap(_sold[id])['n'] as num?)?.toInt() ?? 0)).clamp(0, stock);
+  bool mine(String id) => asMap(_sold[id])['me'] == true;
+
+  /// Takes one for you; throws the server's words when it's gone.
+  Future<void> take(String id) async {
+    await Supabase.instance.client.rpc('vw_vault_buy', params: {'p': vaultPeriod().id, 'item': id});
+    await _load(vaultPeriod().id);
+  }
+}

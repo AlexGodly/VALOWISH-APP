@@ -4,7 +4,7 @@
 //    the day, so it drifts up and down and keeps coming back towards its base),
 //  - times market demand: sales in the last 7 days push it up, many copies
 //    listed push it down (read once a day from the market, nothing copied).
-// The index stays between ×0.5 and ×2.5.
+// 43.0: values move more from day to day. The index stays between ×0.4 and ×3.
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -41,7 +41,7 @@ class CardEconomy extends ChangeNotifier {
   static double _walk(String id, int d) {
     var v = 0.0;
     for (var k = d - 30; k <= d; k++) {
-      v = v * 0.88 + _noise(id, k) * 0.07;
+      v = v * 0.9 + _noise(id, k) * 0.13;
     }
     return math.exp(v);
   }
@@ -53,27 +53,27 @@ class CardEconomy extends ChangeNotifier {
     return f.clamp(0.7, 1.9);
   }
 
-  /// Today's index for a card (×0.5 to ×2.5).
+  /// Today's index for a card (×0.4 to ×3).
   double index(String id) {
     final d = _day(DateTime.now());
     if (d != _cacheDay) {
       _cache.clear();
       _cacheDay = d;
     }
-    return _cache.putIfAbsent(id, () => (_walk(id, d) * _demandFactor(id)).clamp(0.5, 2.5));
+    return _cache.putIfAbsent(id, () => (_walk(id, d) * _demandFactor(id)).clamp(0.4, 3.0));
   }
 
   /// How much the value moved since yesterday, as a fraction (+0.04 = +4%).
   double change(String id) {
     final d = _day(DateTime.now());
-    final y = (_walk(id, d - 1) * _demandFactor(id)).clamp(0.5, 2.5);
+    final y = (_walk(id, d - 1) * _demandFactor(id)).clamp(0.4, 3.0);
     return index(id) / y - 1;
   }
 
   /// The last [days] daily values (oldest first), as indexes.
   List<double> history(String id, {int days = 14}) {
     final d = _day(DateTime.now());
-    return [for (var k = d - days + 1; k <= d; k++) (_walk(id, k) * _demandFactor(id)).clamp(0.5, 2.5)];
+    return [for (var k = d - days + 1; k <= d; k++) (_walk(id, k) * _demandFactor(id)).clamp(0.4, 3.0)];
   }
 
   /// Loads market demand once a day (kept on the device).

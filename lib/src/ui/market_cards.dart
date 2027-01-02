@@ -162,9 +162,9 @@ class CardThumb extends StatelessWidget {
         height: width / 0.72,
         clipBehavior: Clip.antiAlias,
         decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 5, side: BorderSide(color: cardColor(it).withValues(alpha: 0.7)))),
-        child: it.kind.startsWith('tcg:')
+        child: cropped(it.id, it.kind.startsWith('tcg:')
             ? (it.icon.isEmpty && it.small.isEmpty ? DrawnCard(it) : cardPic(it.small.isNotEmpty ? it.small : it.icon, fit: BoxFit.cover, missing: DrawnCard(it)))
-            : Padding(padding: EdgeInsets.all(it.kind == 'playercards' ? 0 : 3), child: ItemArt(it)),
+            : Padding(padding: EdgeInsets.all(it.kind == 'playercards' ? 0 : 3), child: ItemArt(it))),
       );
 }
 

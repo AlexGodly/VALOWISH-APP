@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide LaunchMode;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/card_book.dart';
+import '../data/card_rules.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
 import '../data/minigames.dart' show MiniStats, eventText;
@@ -30,6 +31,7 @@ import 'wheel_reel.dart' show TokenIcon, tokenName;
 import 'admin_activity.dart';
 import 'admin_badges.dart';
 import 'admin_drops.dart';
+import 'admin_cards.dart';
 import 'admin_limited.dart';
 import 'admin_sets.dart';
 import 'admin_users.dart';
@@ -373,6 +375,9 @@ class _AdminScreenState extends State<AdminScreen> {
     ('users', 'Users', Icons.people_outline, 'Find anyone, their level, coins and badges'),
     ('activity', 'Activity', Icons.history, 'What people do, and what admins changed'),
     ('shop', 'Limited drop', Icons.local_fire_department_outlined, 'The cards every player can buy, day by day'),
+    ('special', 'Special drops', Icons.auto_awesome, 'Your own packs, cases and crates with your own odds'),
+    ('cards', 'Cards', Icons.style_outlined, 'Ban cards, and choose how their pictures show'),
+    ('games', 'Card games', Icons.casino_outlined, 'Card games and cards of your own'),
     ('drops', 'Sent drops', Icons.campaign_outlined, 'Messages, codes and prizes for everyone or a few'),
     ('codes', 'Gift codes', Icons.redeem, 'Codes with WishCoins, XP, tokens, cards and badges'),
     ('sets', 'Code sets', Icons.confirmation_number_outlined, 'Many different codes at once, with the same prize'),
@@ -397,6 +402,9 @@ class _AdminScreenState extends State<AdminScreen> {
       'badges' => const BadgesAdminTab(),
       'users' => UsersAdminTab(key: ValueKey('users $only'), only: only),
       'shop' => const LimitedDropAdmin(),
+      'special' => const SpecialDropsAdmin(),
+      'cards' => const CardRulesAdmin(),
+      'games' => const CardGamesAdmin(),
       'app' => const _AppSettingsTab(),
       _ => _OverviewTab(go: (t, [o = '']) => setState(() {
             tab = t;
@@ -1140,7 +1148,7 @@ class AdminSettings extends StatelessWidget {
                 AdminState.instance.ping();
               },
               title: const Text('Admin section', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Users, codes, badges, the market and app settings. Tap the VALOWISH logo at the top to open it. Off: hidden on this device.', style: TextStyle(fontSize: 11, color: VColors.muted)),
+              subtitle: const Text('Users, drops, cards, codes, badges, the market and app settings. Off: hidden on this device.', style: TextStyle(fontSize: 11, color: VColors.muted)),
             ),
             if (on) FilledButton.icon(onPressed: () => openAdmin(context), icon: const Icon(Icons.admin_panel_settings_outlined), label: const Text('OPEN ADMIN')),
           ]);
@@ -1294,6 +1302,8 @@ class AppSettings extends ChangeNotifier {
       final r = asMap(await _db.rpc('vw_settings'));
       values = {for (final e in r.entries) '${e.key}': '${e.value ?? ''}'};
       _event();
+      // 43.0: cards admins banned, cropped or made: asked only after a change.
+      CardRules.instance.load(values['content'] ?? '');
       notifyListeners();
     } catch (_) {
       _loaded = false;

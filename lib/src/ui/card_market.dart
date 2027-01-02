@@ -45,12 +45,12 @@ String _err(Object e) {
 
 List<Map<String, dynamic>> _rows(dynamic r) => [for (final x in (r is List ? r : const [])) if (x is Map) Map<String, dynamic>.from(x)];
 
-/// Card games used by these card ids get downloaded (only those).
-void _ensureGames(Iterable<String> ids) {
-  for (final g in {for (final id in ids) if (id.startsWith('tcg:')) tcgGameOf(id)}) {
-    if (tcgGame(g) != null) TcgBook.instance.ensure(g);
-  }
-}
+/// The names and pictures of these cards, when they aren't here yet.
+void _ensureGames(Iterable<String> ids) => TcgBook.instance.ensureCards(ids);
+
+/// The highest price on the market, and what it keeps of each sale.
+const kMarketMax = 100000000, kMarketFee = 5;
+int afterFee(int price) => price - (price * kMarketFee / 100).ceil();
 
 // ---------------------------------------------------------------- market
 
@@ -129,7 +129,7 @@ class _MultiSellState extends State<_MultiSell> {
 
   int _value(AppScope s, String id) => values[id] ?? cardPrice(s.data, cardItem(s.catalog, id));
   int _n(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-  int get _total => ids.fold(0, (a, id) => a + ctl[id]!.fold(0, (b, c) => b + _n(c).clamp(1, 1000000)));
+  int get _total => ids.fold(0, (a, id) => a + ctl[id]!.fold(0, (b, c) => b + _n(c).clamp(1, kMarketMax)));
 
   void _setAll(String id, String v) {
     for (final c in ctl[id]!.skip(1)) {
@@ -142,7 +142,7 @@ class _MultiSellState extends State<_MultiSell> {
     final book = CardBook(s.data);
     final items = [
       for (final id in ids)
-        for (final c in ctl[id]!) {'card': id, 'name': cardItem(s.catalog, id).name, 'price': _n(c).clamp(1, 1000000)},
+        for (final c in ctl[id]!) {'card': id, 'name': cardItem(s.catalog, id).name, 'price': _n(c).clamp(1, kMarketMax)},
     ];
     setState(() => busy = true);
     // 42.1: any number of cards, sent 50 at a time. What didn't get there
@@ -207,6 +207,7 @@ class _MultiSellState extends State<_MultiSell> {
             const SizedBox(height: 12),
             Wrap(spacing: 22, runSpacing: 10, children: [
               _stat('YOU ASK', CoinAmount(_total, size: 20)),
+              _stat('YOU GET ($kMarketFee% FEE)', CoinAmount(afterFee(_total), size: 16, color: VColors.green)),
               _stat('MARKET VALUE', CoinAmount(market, size: 16, color: VColors.muted)),
               _stat('XP FOR LISTING', Text('+${fmt(500 * n)} XP', style: VText.d(16, weight: FontWeight.w900, color: VColors.green))),
             ]),
@@ -379,14 +380,14 @@ Future<bool> listCard(BuildContext context, AppScope s, Item it) async {
   final v = await askText(context, title: 'SELL ${it.name.toUpperCase()}', initial: '${mv ?? cardPrice(s.data, it)}', hint: mv == null ? 'Your price in WishCoins (never sold on the market yet)' : 'Your price · market value ${fmt(mv)}', number: true);
   final price = int.tryParse((v ?? '').replaceAll(RegExp(r'[^0-9]'), ''));
   if (price == null || !context.mounted) return false;
-  if (price < 1 || price > 1000000) {
-    toast(context, 'Pick a price from 1 to 1,000,000 WishCoins.');
+  if (price < 1 || price > kMarketMax) {
+    toast(context, 'Pick a price from 1 to ${fmt(kMarketMax)} WishCoins.');
     return false;
   }
   final last = book.count(it.id) == 1;
   final ok = await confirm(context,
       title: 'PUT IT ON THE MARKET?',
-      message: '${it.name} for ${coins(price)}. It leaves your collection while it\'s listed${last ? ' (it\'s your only copy)' : ''}. Take it back any time before someone buys it.',
+      message: '${it.name} for ${coins(price)}. It leaves your collection while it\'s listed${last ? ' (it\'s your only copy)' : ''}. Take it back any time before someone buys it. When it sells you get ${coins(afterFee(price))}: the market keeps $kMarketFee%.',
       ok: 'LIST IT');
   if (!ok || !context.mounted) return false;
   book.removeCard(it.id);
@@ -414,7 +415,7 @@ Future<bool> buyListing(BuildContext context, AppScope s, Map l) async {
     toast(context, 'You need ${coins(price - book.coins)} more.');
     return false;
   }
-  final ok = await confirm(context, title: 'BUY FROM ${nameOf(l['seller'])}?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left. ${nameOf(l['seller'])} gets the WishCoins.', ok: 'BUY');
+  final ok = await confirm(context, title: 'BUY FROM ${nameOf(l['seller'])}?', message: '${it.name} for ${coins(price)}. You\'ll have ${coins(book.coins - price)} left. ${nameOf(l['seller'])} gets the WishCoins, less the market\'s $kMarketFee%.', ok: 'BUY');
   if (!ok || !context.mounted) return false;
   try {
     await _db.rpc('vw_market_buy', params: {'listing': '${l['id']}'});
@@ -1733,11 +1734,7 @@ class _LimitedDropState extends State<LimitedDrop> {
   Future<void> _load({bool force = true}) async {
     await plan.load(force: force);
     // 40.0: an admin can pick the day's cards; without that it's the usual ones.
-    if (mounted && widget.tcg && plan.picked(true) == null) {
-      for (final p in tcgDropPlan()) {
-        TcgBook.instance.ensure(p.game);
-      }
-    }
+    if (mounted && widget.tcg && plan.picked(true) == null) await TcgBook.instance.ensureMix();
   }
 
   /// The admin's price, or twice what the card is worth.
@@ -1836,49 +1833,64 @@ class _LimitedDropState extends State<LimitedDrop> {
 String _date(DateTime t) => '${t.day}/${t.month}/${t.year}';
 
 /// Store › Vault & Bundles: every 2 months, on sale for the first month.
-class VaultTab extends StatelessWidget {
+class VaultTab extends StatefulWidget {
   const VaultTab({super.key});
+  @override
+  State<VaultTab> createState() => _VaultTabState();
+}
+
+class _VaultTabState extends State<VaultTab> {
+  final stock = VaultStock.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    stock.load();
+    TcgBook.instance.ensureMix();
+  }
 
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
         final p = vaultPeriod();
-        final vault = vaultItems(s.catalog, s.data);
+        final vault = vaultItems(s.catalog);
+        final tv = book.tcgOn ? tcgVaultItems() : const <String>[];
+        final gb = book.tcgOn ? book.gameBundles() : const <CardBundle>[];
         final vb = book.valorantBundles(s.catalog);
-        final cb = book.cardBundles(s.catalog);
+        final cb = book.tcgOn ? book.cardBundles(s.catalog) : const <CardBundle>[];
         int secs() => vaultPeriod().closes.difference(DateTime.now().toUtc()).inSeconds;
         int opensIn() => vaultPeriod().opens.difference(DateTime.now().toUtc()).inSeconds;
         return ListenableBuilder(
-          listenable: TcgBook.instance,
+          listenable: Listenable.merge([TcgBook.instance, stock]),
           builder: (context, _) => ListView(padding: pagePad(context), children: [
             PremiumHero(
               icon: Icons.diamond,
               title: p.open ? 'THE VAULT IS OPEN' : 'THE VAULT IS CLOSED',
               subtitle: p.open
-                  ? 'Every 2 months: 10 rare cards and new bundles, on sale until ${_date(p.closes)}. Very expensive, one of each.'
-                  : 'It opens again on ${_date(p.opens)} with 10 new rare cards and new bundles. Have a look at what was in it.',
+                  ? 'The same for every player, with ${stock.stock} of each card and bundle for everyone together. On sale until ${_date(p.closes)}, one of each per player.'
+                  : 'It opens again on ${_date(p.opens)} with new rare cards and bundles. Have a look at what was in it.',
               color: VColors.gold,
               trailing: ShopClock(seconds: p.open ? secs : opensIn, color: VColors.gold),
-              stats: [('YOUR WISHCOINS', fmt(book.coins)), ('RARE CARDS', '${vault.length}'), ('BUNDLES', '${vb.length + cb.length}')],
+              stats: [('YOUR WISHCOINS', fmt(book.coins)), ('RARE CARDS', '${vault.length + tv.length}'), ('BUNDLES', '${vb.length + cb.length + gb.length}')],
             ),
             const SizedBox(height: 16),
-            _sectionTitle('THE VAULT', '10 rare cards · ${kVaultMultiplier}× their store price'),
+            _sectionTitle('THE VAULT', 'Rare weapon skins for ${kVaultMultiplier} times what they are worth'),
             _vaultGrid(context, s, book, vault, 'vaultBought', p),
             if (book.tcgOn) ...[
               const SizedBox(height: 22),
-              _sectionTitle('CARD GAME VAULT', '10 of the rarest cards from your card games · ${kVaultMultiplier}× their price'),
-              _vaultGrid(context, s, book, book.tcgVaultItems(), 'tcgVaultBought', p),
+              _sectionTitle('CARD GAME VAULT', 'The rarest cards of 10 card games for ${kVaultMultiplier} times what they are worth'),
+              _vaultGrid(context, s, book, tv, 'tcgVaultBought', p),
             ],
             const SizedBox(height: 22),
-            _sectionTitle('VALORANT BUNDLES', 'Whole bundles at once, picked for you · ${kBundleMultiplier}× what is inside'),
+            _sectionTitle('VALORANT BUNDLES', 'Whole bundles for ${kBundleMultiplier} times what is inside'),
             if (vb.isEmpty) const Muted('Loading bundles…') else _bundles(context, [for (final b in vb) _bundle(context, s, book, b, p.open)]),
-            const SizedBox(height: 22),
-            _sectionTitle('CARD BUNDLES', book.dealGames.isEmpty ? '8 VALORANT cards each · turn on other card games in Settings to mix them in' : '8 cards each from VALORANT and your card games'),
-            _bundles(context, [for (final b in cb) _bundle(context, s, book, b, p.open)]),
-            if (book.tcgOn) ...[
+            if (cb.isNotEmpty) ...[
               const SizedBox(height: 22),
-              _sectionTitle('CARD GAME BUNDLES', 'One bundle of 8 cards for each of your card games'),
-              _bundles(context, [for (final b in book.gameBundles()) _bundle(context, s, book, b, p.open)]),
+              _sectionTitle('CARD BUNDLES', '8 cards each, from every card game in the app'),
+              _bundles(context, [for (final b in cb) _bundle(context, s, book, b, p.open)]),
+              const SizedBox(height: 22),
+              _sectionTitle('CARD GAME BUNDLES', '8 cards of a single game, for 3 games picked at random'),
+              _bundles(context, [for (final b in gb) _bundle(context, s, book, b, p.open)]),
             ],
           ]),
         );
@@ -1891,16 +1903,17 @@ class VaultTab extends StatelessWidget {
         () {
           final it = cardItem(s.catalog, id);
           final price = vaultPrice(s.data, it);
-          final got = book.boughtFor(key, id, p.id);
+          final got = stock.mine(id) || book.boughtFor(key, id, p.id), left = stock.left(id);
           return RevealCard(enabled: mgRevealOn(), scope: '$key:${p.id}', cardKey: '${vault.indexOf(id)}', item: it, minHeight: 0, child: CollectCard(
             item: it,
             count: book.count(id),
+            tag: _left(left),
             onTap: () => openCardViewer(context, [for (final x in vault) cardItem(s.catalog, x)], vault.indexOf(id),
                 buyOf: (c) => (
                       price: vaultPrice(s.data, c),
                       where: p.open ? 'VAULT PRICE' : 'THE VAULT IS CLOSED',
-                      done: book.boughtFor(key, c.id, p.id) || !p.open,
-                      doneLabel: p.open ? 'BOUGHT' : 'CLOSED',
+                      done: stock.mine(c.id) || book.boughtFor(key, c.id, p.id) || stock.left(c.id) <= 0 || !p.open,
+                      doneLabel: !p.open ? 'CLOSED' : stock.mine(c.id) || book.boughtFor(key, c.id, p.id) ? 'BOUGHT' : 'SOLD OUT',
                       label: 'BUY',
                       buy: () => _buyVault(context, s, c, key, p.id),
                     )),
@@ -1910,6 +1923,8 @@ class VaultTab extends StatelessWidget {
                 width: double.infinity,
                 child: got
                     ? const Center(child: Badge2('BOUGHT', VColors.green, small: true))
+                    : p.open && left <= 0
+                    ? const Center(child: Badge2('SOLD OUT', VColors.line, small: true))
                     : FilledButton(
                         style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: p.open && book.coins >= price ? VColors.gold : VColors.line),
                         onPressed: !p.open
@@ -1927,29 +1942,55 @@ class VaultTab extends StatelessWidget {
   Future<void> _buyVault(BuildContext context, AppScope s, Item it, String key, String period) async {
     final book = CardBook(s.data);
     final price = vaultPrice(s.data, it);
-    if (!book.canBuyStore(price)) {
-      toast(context, 'You need ${coins(price - book.coins)} more.');
-      return;
-    }
-    final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', token: book.storeToken(price));
-    if (!ok || !context.mounted) return;
-    if (book.buyOther(it.id, price, 'Bought ${it.name} from the Vault', pirate: true)) {
+    if (!_can(context, s, book, price)) return;
+    final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', note: 'One per player while there are some left.');
+    if (!ok || !context.mounted || !await _take(context, it.id)) return;
+    if (book.buyOther(it.id, price, 'Bought ${it.name} from the Vault')) {
       book.markBought(key, it.id, period);
-      await showPurchased(context, [it]);
+      if (context.mounted) await showPurchased(context, [it]);
     }
   }
+
+  bool _can(BuildContext context, AppScope s, CardBook book, int price) {
+    if (!marketReady(s)) {
+      toast(context, 'Log in to your VALOWISH account to buy from the Vault.');
+      return false;
+    }
+    if (book.coins < price) {
+      toast(context, 'You need ${coins(price - book.coins)} more.');
+      return false;
+    }
+    return true;
+  }
+
+  /// Takes one of the shared stock; false (with the reason) when it's gone.
+  Future<bool> _take(BuildContext context, String id) async {
+    try {
+      await stock.take(id);
+      return true;
+    } catch (e) {
+      if (context.mounted) toast(context, _err(e));
+      stock.load(force: true);
+      return false;
+    }
+  }
+
+  /// How many are left for everyone.
+  Widget _left(int n) => Container(
+        margin: const EdgeInsets.only(left: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        color: n <= 0 ? VColors.line : n == 1 ? VColors.red : VColors.gold,
+        child: Text(n <= 0 ? 'SOLD OUT' : '$n OF ${stock.stock} LEFT', style: VText.b(8, weight: FontWeight.w900, color: n <= 0 ? VColors.text : VColors.black)),
+      );
 
   Future<void> _buyBundle(BuildContext context, AppScope s, CardBundle b) async {
     final book = CardBook(s.data);
     final items = [for (final id in b.items) cardItem(s.catalog, id)];
     final price = book.bundlePrice(s.catalog, b);
-    if (!book.canBuyStore(price)) {
-      toast(context, 'You need ${coins(price - book.coins)} more.');
-      return;
-    }
-    final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', token: book.storeToken(price));
-    if (!ok || !context.mounted) return;
-    if (book.buyBundle(s.catalog, b)) await showPurchased(context, items);
+    if (!_can(context, s, book, price)) return;
+    final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', note: 'One per player while there are some left.');
+    if (!ok || !context.mounted || !await _take(context, b.id)) return;
+    if (book.buyBundle(s.catalog, b) && context.mounted) await showPurchased(context, items);
   }
 
   /// 19.0.2: bundles side by side on big screens (2 or 3 a row), one per row on phones.
@@ -1963,7 +2004,7 @@ class VaultTab extends StatelessWidget {
   Widget _bundle(BuildContext context, AppScope s, CardBook book, CardBundle b, bool open) {
     final items = [for (final id in b.items) cardItem(s.catalog, id)];
     final price = book.bundlePrice(s.catalog, b);
-    final got = book.boughtFor('bundlesBought', b.id, vaultPeriod().id);
+    final got = stock.mine(b.id) || book.boughtFor('bundlesBought', b.id, vaultPeriod().id), left = stock.left(b.id);
     final have = items.where((x) => book.has(x.id)).length;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1976,10 +2017,13 @@ class VaultTab extends StatelessWidget {
           Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(b.name.toUpperCase(), style: VText.d(20, weight: FontWeight.w900)),
-              Text('${items.length} cards · you have $have', style: VText.b(12, color: VColors.muted)),
+              Text('${items.length} cards, you have $have', style: VText.b(12, color: VColors.muted)),
+              if (!got) Text(left <= 0 ? 'Sold out' : '$left of ${stock.stock} left for everyone', style: VText.b(12, weight: FontWeight.w800, color: left <= 1 ? VColors.red : VColors.gold)),
             ])),
             got
                 ? const Badge2('BOUGHT', VColors.green, small: true)
+                : open && left <= 0
+                ? const Badge2('SOLD OUT', VColors.line, small: true)
                 : FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: open && book.coins >= price ? VColors.violet : VColors.line),
                     onPressed: !open
@@ -2008,8 +2052,8 @@ class VaultTab extends StatelessWidget {
                         buyOf: (_) => (
                               price: price,
                               where: open ? 'THE WHOLE ${b.name.toUpperCase()} BUNDLE (${items.length} CARDS)' : 'BUNDLES ARE CLOSED',
-                              done: book.boughtFor('bundlesBought', b.id, vaultPeriod().id) || !open,
-                              doneLabel: open ? 'BUNDLE BOUGHT' : 'CLOSED',
+                              done: got || left <= 0 || !open,
+                              doneLabel: !open ? 'CLOSED' : got ? 'BUNDLE BOUGHT' : 'SOLD OUT',
                               label: 'BUY THE BUNDLE',
                               buy: () => _buyBundle(context, s, b),
                             )),

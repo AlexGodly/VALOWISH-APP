@@ -39,23 +39,16 @@ void main() {
     expect(SpecialDock.fits(340, 14), isFalse);
   });
 
-  test('every player gets other card games, the same ones all month', () {
-    final a = CardBook(player(1)).monthGames, b = CardBook(player(2)).monthGames;
-    expect(a, CardBook(player(1)).monthGames);
-    expect(a, isNot(b));
-    expect(a.toSet().length, a.length);
-    expect(a.length, lessThanOrEqualTo(10));
-  });
-
   test('every card game is on until you choose otherwise', () {
     final d = player(3)..root['cardBook']['tcg'] = {'on': false, 'games': ['pokemon']};
     final book = CardBook(d);
     expect(book.tcgOn, isTrue);
     expect(book.tcgGames.length, kTcgGames.length);
-    expect(book.dealGames.length, lessThanOrEqualTo(8));
+    TcgBook.instance.setMix({'games': {for (final g in ['pokemon', 'digimon']) g: {'img': 'https://x/{id}.jpg', 'rarities': [['Common', 1]], 'sets': [], 'cards': [for (var i = 0; i < 20; i++) ['$i', 'Card $i', -1, 0, '']]}}});
+    expect(book.dealGames, ['digimon', 'pokemon']);
     book.setTcg(games: ['pokemon', 'yugioh']);
     expect(book.tcgGames, ['pokemon', 'yugioh']);
-    expect(book.dealGames.toSet().difference({'pokemon', 'yugioh'}), isEmpty);
+    expect(book.dealGames, ['pokemon']);
     book.setTcg(on: false);
     expect(book.tcgOn, isFalse);
     expect(book.dealGames, isEmpty);
@@ -63,12 +56,10 @@ void main() {
     expect(book.tcgAll, isTrue);
   });
 
-  test('the Vault differs between players', () {
-    final c = Skins();
-    final a = vaultItems(c, player(1)), b = vaultItems(c, player(2));
-    expect(a, hasLength(10));
-    expect(a, vaultItems(c, player(1)));
-    expect(a, isNot(b));
+  test('the Vault is the same for everyone', () {
+    final c = Skins(), a = vaultItems(c);
+    expect(a.toSet(), hasLength(10));
+    expect(a, vaultItems(c));
   });
 
   test('a preset is arranged without touching your tabs', () {

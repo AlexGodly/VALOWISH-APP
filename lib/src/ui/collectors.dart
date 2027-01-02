@@ -247,7 +247,7 @@ class _CollectorProfileState extends State<CollectorProfile> {
         mine.containsKey(e.key) ? b++ : t++;
         if (e.value > 1) d++;
         // Card games not downloaded on this device are left out of the worth.
-        if (e.key.startsWith('tcg:') && !TcgBook.instance.loaded(tcgGameOf(e.key))) continue;
+        if (!TcgBook.instance.knows(e.key)) continue;
         v += cardPrice(s.data, cardItem(s.catalog, e.key)) * e.value;
       }
       value = v;

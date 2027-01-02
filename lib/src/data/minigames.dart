@@ -223,7 +223,7 @@ class MiniStats {
       xp = (xp * event).round();
       if (n > 0) why = '$why (${eventText(event)} event)';
     }
-    final mult = boost ? streakMultiplier : 1.0;
+    final mult = boost && !selling ? streakMultiplier : 1.0;
     if (mult > 1) {
       n = (n * mult).round();
       xp = (xp * mult).round();

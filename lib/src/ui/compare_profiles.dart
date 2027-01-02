@@ -124,7 +124,7 @@ class _CompareProfilesState extends State<CompareProfiles> {
   Widget _page(AppScope s, ProfileSum a, ProfileSum b) {
     double price(String x) => PriceBook.instance.price(x)?.toDouble() ?? 0;
     double worth(Set<String> l) => l.fold(0, (t, x) => t + price(x));
-    bool ready(String id) => !id.startsWith('tcg:') || TcgBook.instance.loaded(tcgGameOf(id));
+    bool ready(String id) => TcgBook.instance.knows(id);
     int cardWorth(String id) => ready(id) ? cardPrice(s.data, cardItem(s.catalog, id)) : 0;
     int coins(Map<String, int> l) => l.entries.fold(0, (t, e) => t + cardWorth(e.key) * e.value);
     final wa = worth(a.skins), wb = worth(b.skins), ca = coins(a.cards), cb = coins(b.cards);

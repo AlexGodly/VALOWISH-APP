@@ -3,10 +3,12 @@ import 'playbook_screen.dart' show openPlaybookStartLink;
 import 'minigames_extra.dart' show openTasteFromStartLink;
 import 'skin_cup.dart' show openCupFromStartLink;
 import 'share_links.dart' show openShareFromStartLink;
+import 'special_drops.dart' show applyCardRules;
 import 'admin_screen.dart' show AppBanner, AdminState, AppSettings, openAdmin;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
 import '../data/rewards.dart';
+import '../data/card_rules.dart';
 import '../data/ratings.dart';
 import '../data/json_util.dart' show asMap;
 import '../data/minigames.dart' show MiniStats;
@@ -391,6 +393,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   List<Widget> get _pages => [for (var i = 0; i < _main.length; i++) _page(i)];
 
+  /// Admins changed something about cards: banned ones are paid back.
+  void _cardRules() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) applyCardRules(context, AppScope.of(context));
+      });
+
   void _prefsChanged() {
     if (!mounted) return;
     _syncNotices();
@@ -453,6 +460,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _watch?.stop();
     shellGo.removeListener(_shellGo);
     AppNotifications.tapped.removeListener(_tapped);
+    CardRules.instance.removeListener(_cardRules);
     StorePrefs.instance.removeListener(_prefsChanged);
     StorePrefs.instance.removeListener(Rewards.instance.setting);
     super.dispose();
@@ -527,6 +535,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     AppNotifications.tapped.addListener(_tapped);
     StorePrefs.instance.addListener(_prefsChanged);
     StorePrefs.instance.addListener(Rewards.instance.setting);
+    CardRules.instance.addListener(_cardRules);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) StreakAlerts.instance.attach(AppScope.of(context).data);
       if (minigamesOn() && !TabLayout.off('minigames')) {

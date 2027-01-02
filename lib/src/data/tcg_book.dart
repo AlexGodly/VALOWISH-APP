@@ -246,6 +246,120 @@ class TcgBook extends ChangeNotifier {
   final Set<String> failed = {};
 
   bool loaded(String id) => games.containsKey(id);
+
+  // ---------------------------------------------------------------- 43.0 the mix
+
+  /// A light taste of every card game (some 120 cards of each), so the shop can
+  /// deal from all of them without downloading every list. Another handful
+  /// every 2 months, the same for every player.
+  static const kMixes = 6;
+  static int mixSlot([DateTime? at]) {
+    final t = (at ?? DateTime.now()).toUtc();
+    return ((t.year * 12 + t.month - 1) ~/ 2) % kMixes;
+  }
+
+  final List<Map<String, TcgGame>?> _mixes = List.filled(kMixes, null);
+  final Map<int, Future<void>> _mixBusy = {};
+  final Set<int> _mixFailed = {};
+
+  /// The admins' own card games (43.0), dealt like every other one.
+  Map<String, TcgGame> _custom = const {};
+
+  /// This period's handful of every card game.
+  Map<String, TcgGame> get mix => _mixNow ??= {...?_mixes[mixSlot()], ..._custom};
+  Map<String, TcgGame>? _mixNow;
+
+  /// Known, or not reachable right now (the shop then deals VALORANT only).
+  bool get mixReady => _mixes[mixSlot()] != null;
+  bool get mixFailed => _mixFailed.contains(mixSlot());
+
+  /// Cards of a game to deal from: its whole list when it's here.
+  TcgGame? dealt(String id) => games[id] ?? mix[id];
+
+  void _readMix(int slot, Map j) {
+    _mixes[slot] = {
+      for (final e in (j['games'] as Map? ?? const {}).entries)
+        if (tcgGame('${e.key}') case final info? when e.value is Map) info.id: TcgGame(info, e.value as Map),
+    };
+    _mixNow = null;
+  }
+
+  @visibleForTesting
+  void setMix(Map j, {int? slot}) => _readMix(slot ?? mixSlot(), j);
+
+  Future<void> ensureMix([int? which]) {
+    final slot = which ?? mixSlot();
+    if (_mixes[slot] != null) return Future.value();
+    return _mixBusy[slot] ??= _loadMix(slot).whenComplete(() => _mixBusy.remove(slot));
+  }
+
+  Future<void> _loadMix(int slot) async {
+    if (!indexReady) await loadIndex();
+    final key = 'tcg.mix.$slot', store = BigStore.instance;
+    String? body;
+    try {
+      // The start of the saved text is the day it was downloaded.
+      final saved = store.getString(key);
+      if (saved != null && saved.length > 11) {
+        final at = DateTime.tryParse(saved.substring(0, 10));
+        if (at != null && DateTime.now().difference(at).inDays < 4) body = saved.substring(11);
+      }
+      if (body == null) {
+        final r = await http.get(Uri.parse('$kTcgBase/mix/$slot.json'));
+        if (r.statusCode == 200) {
+          body = utf8.decode(r.bodyBytes);
+          await store.setString(key, '${DateTime.now().toIso8601String().substring(0, 10)}|$body');
+        } else if (saved != null && saved.length > 11) {
+          body = saved.substring(11);
+        }
+      }
+    } catch (_) {
+      final saved = store.getString(key);
+      if (saved != null && saved.length > 11) body = saved.substring(11);
+    }
+    try {
+      if (body != null) _readMix(slot, jsonDecode(body) as Map);
+    } catch (_) {}
+    _mixes[slot] == null ? _mixFailed.add(slot) : _mixFailed.remove(slot);
+    notifyListeners();
+  }
+
+  /// Is this card's name and picture known on this device?
+  bool knows(String id) => !id.startsWith('tcg:') || item(id) != null;
+
+  /// Brings the names and pictures of these cards: the light files first, a
+  /// game's whole list only when none of them has the card.
+  Future<void> ensureCards(Iterable<String> ids) async {
+    bool gap() => ids.any((id) => !knows(id));
+    if (!gap()) return;
+    final now = mixSlot();
+    for (var k = 0; k < kMixes && gap(); k++) {
+      final slot = (now - k + kMixes) % kMixes;
+      if (_mixes[slot] == null && !_mixFailed.contains(slot)) await ensureMix(slot);
+    }
+    for (final g in {for (final id in ids) if (!knows(id)) tcgGameOf(id)}) {
+      if (!loaded(g)) unawaited(ensure(g));
+    }
+  }
+
+  /// The admins' card games: {id: {name, color, rarities, cards}}.
+  void setCustom(Map<String, Map> own) {
+    for (final id in _custom.keys) {
+      games.remove(id);
+    }
+    _extra = [for (final g in _extra) if (!g.id.startsWith('own-')) g];
+    final infos = [for (final e in own.entries) TcgGameInfo(e.key, '${e.value['name'] ?? 'Card game'}', _hex('${e.value['color'] ?? ''}'), cards: (e.value['cards'] as List? ?? const []).length)];
+    _ownInfos = infos;
+    _extra = [..._extra, ...infos];
+    _all = null;
+    _byId = null;
+    _custom = {for (final i in infos) if (i.cards > 0) i.id: TcgGame(i, own[i.id]!)};
+    games.addAll(_custom);
+    _mixNow = null;
+    notifyListeners();
+  }
+
+  List<TcgGameInfo> _ownInfos = const [];
   bool loading(String id) => _loading.contains(id);
 
   // ---------------------------------------------------------------- 24.0 index
@@ -279,7 +393,7 @@ class TcgBook extends ChangeNotifier {
       l.add(TcgGameInfo(id, '${g['name'] ?? id}', _hex('${g['color'] ?? ''}'), cards: n));
     }
     l.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    _extra = l;
+    _extra = [...l, ..._ownInfos];
     _all = null;
     _byId = null;
   }
@@ -398,19 +512,29 @@ class TcgBook extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Where a card is: its game's whole list, or one of the light files.
+  (TcgGame, int)? _where(String id) {
+    final game = tcgGameOf(id), g = games[game];
+    final i = g?.indexOf(id);
+    if (g != null && i != null) return (g, i);
+    final now = mixSlot();
+    for (var k = 0; k < kMixes; k++) {
+      final m = _mixes[(now - k + kMixes) % kMixes]?[game], j = m?.indexOf(id);
+      if (m != null && j != null) return (m, j);
+    }
+    return null;
+  }
+
   Item? item(String id) {
-    final g = games[tcgGameOf(id)];
-    if (g == null) return null;
-    final kept = g._items[id];
+    final kept = games[tcgGameOf(id)]?._items[id];
     if (kept != null) return kept;
-    final i = g.indexOf(id);
-    return i == null ? null : g.itemAt(i);
+    final w = _where(id);
+    return w?.$1.itemAt(w.$2);
   }
 
   int tier(String id) {
-    final g = games[tcgGameOf(id)];
-    final i = g?.indexOf(id);
-    return g == null || i == null ? 3 : g.tierAt(i);
+    final w = _where(id);
+    return w == null ? 3 : w.$1.tierAt(w.$2);
   }
 }
 

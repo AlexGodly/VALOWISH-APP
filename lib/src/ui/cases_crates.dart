@@ -14,7 +14,7 @@ import '../data/tcg_book.dart';
 import 'card_shop.dart' show CoinAmount, pagePad, gridCols, coins, DrawnCard;
 import 'net_image.dart';
 import 'pack_sfx.dart';
-import 'pack_rip.dart' show PackDetailScreen, PackCardFace, TiltCard, showTiltCard;
+import 'pack_rip.dart' show PackCount, PackDetailScreen, PackCardFace, TiltCard, showTiltCard;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -219,7 +219,7 @@ class BoxesTab extends StatelessWidget {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 childAspectRatio: 0.9,
-                children: [for (final p in l) RepaintBoundary(child: _BoxTile(pack: p, affordable: book.coins >= p.price))],
+                children: [for (final p in l) RepaintBoundary(child: _BoxTile(pack: p, all: l, affordable: book.coins >= p.price))],
               );
           return ListView(padding: pagePad(context), children: [
             Container(
@@ -235,8 +235,8 @@ class BoxesTab extends StatelessWidget {
                   Text(isCase ? 'CASES' : 'CRATES', style: VText.d(26, weight: FontWeight.w900)),
                   Text(
                     isCase
-                        ? '10 weapon-skin cases a month and 6 more every week, all dealt only to you, 50 skins in each. Open one and watch the reel land: the top skins are very rare.'
-                        : '10 supply crates a month and 6 more every week, all dealt only to you, 50 items in each. Open 1 or 10 and flip what\'s inside: the top items are very rare.',
+                        ? '10 cases a month and 6 more every week, all dealt only to you, 50 cards in each from every card game. Open one and watch the reel land: the top cards are very rare.'
+                        : '10 supply crates a month and 6 more every week, all dealt only to you, 50 cards in each from every card game. Open 1 or 10 and flip what\'s inside: the top items are very rare.',
                     style: VText.b(12, color: VColors.muted),
                   ),
                 ])),
@@ -249,7 +249,7 @@ class BoxesTab extends StatelessWidget {
               Expanded(child: Text('YOUR ${isCase ? 'CASES' : 'CRATES'} THIS WEEK', style: VText.d(18, weight: FontWeight.w900))),
               Text('NEW IN ${wk.inDays}D ${wk.inHours % 24}H', style: VText.m(9, color: VColors.gold)),
             ]),
-            const Muted('4 VALORANT and 2 mixed with card games. New every Monday.', size: 11),
+            const Muted('Mixed from every card game. New every Monday.', size: 12),
             const SizedBox(height: 8),
             if (mine.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())) else grid(mine),
             const SizedBox(height: 20),
@@ -267,8 +267,9 @@ class BoxesTab extends StatelessWidget {
 Widget boxArt(MonthlyPack p, double w) => p.kind == 'case' ? CaseArt(pack: p, width: w) : p.kind == 'jackpot' ? JackpotArt(pack: p, width: w * 0.75) : CrateArt(pack: p, width: w);
 
 class _BoxTile extends StatelessWidget {
-  const _BoxTile({required this.pack, required this.affordable});
+  const _BoxTile({required this.pack, required this.affordable, this.all = const []});
   final MonthlyPack pack;
+  final List<MonthlyPack> all;
   final bool affordable;
   @override
   Widget build(BuildContext context) => Material(
@@ -276,18 +277,18 @@ class _BoxTile extends StatelessWidget {
         shape: cutShape(cut: 12, side: const BorderSide(color: VColors.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: pack))),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: pack, all: all))),
           child: Container(
             decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(0, -0.1), radius: 0.9, colors: [_c(pack.palette.$2).withValues(alpha: 0.28), Colors.transparent])),
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
             child: Column(children: [
-              Text(pack.index >= 100 ? 'THIS WEEK' : pack.game == 'all' ? 'MIXED' : pack.kind == 'case' ? 'WEAPON CASE' : 'SUPPLY CRATE', style: VText.m(8, color: pack.index >= 100 ? VColors.gold : VColors.muted)),
+              Text(pack.index >= 100 ? 'THIS WEEK' : pack.game == 'all' ? 'EVERY CARD GAME' : pack.game.isEmpty ? 'ONLY VALORANT' : 'ONLY ${(tcgGame(pack.game)?.name ?? 'ONE GAME').toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.m(8, color: pack.index >= 100 ? VColors.gold : VColors.muted)),
               Text(pack.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.d(17, weight: FontWeight.w900)),
               Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: boxArt(pack, math.min(b.maxWidth * 0.86, b.maxHeight * 1.2))))),
               Row(children: [
                 CoinAmount(pack.price, size: 15, color: affordable ? VColors.gold : VColors.muted),
                 const Spacer(),
-                Text('View', style: VText.b(12, color: VColors.muted)),
+                PackCount(pack),
                 const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
               ]),
             ]),
@@ -373,15 +374,16 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
     final book = CardBook(s.data);
     final n = pulls.length;
     if (widget.demo) {
-      final r = math.Random();
-      pulls = [for (var k = 0; k < n; k++) p.roll(r)];
+      pulls = book.demoOf(p, n);
     } else {
-      final cost = book.openingCost(p.kind == 'crate' ? 'crate' : 'case', p.price, n);
+      final no = p.drop == null ? '' : book.dropBlock(p, n);
+      if (no.isNotEmpty) return toast(context, no);
+      final cost = book.costOf(p, n);
       if (book.coins < cost) {
         toast(context, 'You need ${coins(cost - book.coins)} more.');
         return;
       }
-      final got = book.openMonthly(p, n);
+      final got = book.openAny(p, n);
       if (got == null) return;
       pulls = got;
     }
@@ -453,6 +455,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
                                 const SizedBox(height: 4),
                                 Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
                                   _chip(r.name, _c(r.color)),
+                                  if (FreshPull.has(it.id)) _chip('New card', VColors.green),
                                   _chip('Worth ${cardPrice(s.data, it)}', VColors.white70),
                                 ]),
                               ]);
@@ -557,6 +560,7 @@ class _CaseOpenScreenState extends State<CaseOpenScreen> with TickerProviderStat
           boxShadow: won ? [BoxShadow(color: c.withValues(alpha: 0.8), blurRadius: 22, spreadRadius: 2)] : null,
         ),
         child: Column(children: [
+          if (won && FreshPull.has(id)) Container(width: double.infinity, color: VColors.green, child: Text('NEW', textAlign: TextAlign.center, style: VText.b(12, weight: FontWeight.w900, color: VColors.black))),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(6),
@@ -657,15 +661,16 @@ class _CrateOpenScreenState extends State<CrateOpenScreen> with TickerProviderSt
     final s = AppScope.of(context);
     final book = CardBook(s.data);
     if (widget.demo) {
-      final r = math.Random();
-      items = [for (var k = 0; k < n; k++) p.roll(r).first];
+      items = [for (final x in book.demoOf(p, n)) x.first];
     } else {
-      final cost = book.openingCost(p.kind == 'crate' ? 'crate' : 'case', p.price, n);
+      final no = p.drop == null ? '' : book.dropBlock(p, n);
+      if (no.isNotEmpty) return toast(context, no);
+      final cost = book.costOf(p, n);
       if (book.coins < cost) {
         toast(context, 'You need ${coins(cost - book.coins)} more.');
         return;
       }
-      final got = book.openMonthly(p, n);
+      final got = book.openAny(p, n);
       if (got == null) return;
       items = [for (final x in got) x.first];
     }
@@ -856,7 +861,7 @@ class _CrateItemState extends State<_CrateItem> with SingleTickerProviderStateMi
           final lift = widget.open && !opened ? -10 * Curves.easeOut.transform(build) * (1 - after) : 0.0;
           final pop = after > 0 && after < 1 ? 1 + 0.1 * math.sin(after * math.pi) : 1.0;
           final face = front
-              ? (opened ? TiltCard(glow: r.level >= 2 ? col : null, child: PackCardFace(item: widget.item, rarity: r, width: w)) : PackCardFace(item: widget.item, rarity: r, width: w))
+              ? (opened ? TiltCard(glow: r.level >= 2 ? col : null, child: PackCardFace(item: widget.item, rarity: r, width: w, fresh: FreshPull.has(widget.item.id))) : PackCardFace(item: widget.item, rarity: r, width: w, fresh: FreshPull.has(widget.item.id)))
               : Container(
                   width: w,
                   height: w * 1.4,
@@ -1011,7 +1016,7 @@ class JackpotTab extends StatelessWidget {
                       shape: cutShape(cut: 12, side: BorderSide(color: VColors.gold.withValues(alpha: 0.4))),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: p))),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PackDetailScreen(pack: p, all: l))),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Column(children: [
@@ -1020,7 +1025,7 @@ class JackpotTab extends StatelessWidget {
                             Row(children: [
                               CoinAmount(p.price, size: 15, color: book.coins >= p.price ? VColors.gold : VColors.muted),
                               const Spacer(),
-                              Text('${p.cards.where(book.has).length}/20', style: VText.b(12, color: VColors.muted)),
+                              PackCount(p),
                               const Icon(Icons.chevron_right, size: 16, color: VColors.muted),
                             ]),
                           ]),
@@ -1147,7 +1152,7 @@ class _JackpotScreenState extends State<JackpotScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text('${landed.length}/${widget.pulls.length} · Total ', style: VText.b(13, color: VColors.white70)),
+                  Text('${landed.length} of ${widget.pulls.length}, total ', style: VText.b(13, color: VColors.white70)),
                   CoinAmount(total, size: 14),
                 ]),
               ),
@@ -1186,6 +1191,7 @@ class _JackpotScreenState extends State<JackpotScreen> {
                                   Expanded(child: _art(it).isEmpty ? const SizedBox.shrink() : webImage(_art(it), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                                   Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(9, color: VColors.white70)),
                                   Text('${(p.chance(i) * 100).toStringAsFixed(p.chance(i) < 0.01 ? 3 : 1)}%', style: VText.m(8, color: rc)),
+                                  if (won && FreshPull.has(it.id)) Text('NEW', style: VText.b(12, color: VColors.green, weight: FontWeight.w900)),
                                   if (won) Text('×${landed.where((x) => x == i).length}', style: VText.b(10, color: VColors.gold, weight: FontWeight.w900)),
                                 ]),
                               ),
@@ -1239,6 +1245,6 @@ class _Pointer extends CustomPainter {
 /// 27.4: a case or crate opening's cost after keys and Free Tokens.
 Widget _boxCost(BuildContext context, MonthlyPack p, int n, Color color) {
   final book = CardBook(AppScope.of(context).data);
-  final cost = book.openingCost(p.kind == 'crate' ? 'crate' : 'case', p.price, n);
+  final cost = book.costOf(p, n);
   return cost == 0 ? Text('FREE', style: VText.d(14, color: color, weight: FontWeight.w900)) : CoinAmount(cost, size: 13, color: color);
 }

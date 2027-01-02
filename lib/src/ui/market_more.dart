@@ -130,7 +130,7 @@ class _MarketDiscoverState extends State<MarketDiscover> {
       for (final x in r) {
         for (final y in x) {
           final id = '${y['card']}';
-          if (id.startsWith('tcg:') && tcgGame(tcgGameOf(id)) != null) TcgBook.instance.ensure(tcgGameOf(id));
+          TcgBook.instance.ensureCards([id]);
         }
       }
       fresh = [for (final x in r[2]) if (x['mine'] != true) x];

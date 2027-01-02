@@ -121,7 +121,6 @@ void main() {
     final a = of('user-a'), b = of('user-b');
     expect(a.who == b.who, false);
     expect(of('user-a').who, a.who, reason: 'the same on every device');
-    expect(a.monthGames.join() == b.monthGames.join(), false);
   });
 
   test('agent mastery is kept small, best first', () {

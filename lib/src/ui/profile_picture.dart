@@ -56,7 +56,7 @@ String pictureArt(AppScope s, String pfp) {
   if (pfp.contains(':')) {
     final kind = pfp.startsWith('tcg:') ? '' : pfp.split(':').first;
     if (kind.isNotEmpty) s.catalog.ensure(kind);
-    if (pfp.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(pfp));
+    TcgBook.instance.ensureCards([pfp]);
     final it = cardItem(s.catalog, pfp);
     return it.small.isNotEmpty ? it.small : it.icon;
   }

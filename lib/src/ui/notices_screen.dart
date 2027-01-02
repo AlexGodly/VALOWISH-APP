@@ -268,7 +268,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
   List<Widget> _body(BuildContext context, AppScope s, Notices n, {bool wide = false}) {
     for (final x in n.all) {
       for (final id in [...x.cards, '${x.m['card'] ?? ''}']) {
-        if (id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(id));
+        TcgBook.instance.ensureCards([id]);
       }
     }
     // One timeline: history and drops together, newest first.
@@ -453,7 +453,7 @@ class PrizeStrip extends StatelessWidget {
     if (isEmpty) return const SizedBox.shrink();
     final s = AppScope.of(context);
     for (final id in cards) {
-      if (id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(id));
+      TcgBook.instance.ensureCards([id]);
     }
     Widget chip(Widget icon, String t, Color c) => Container(
           padding: const EdgeInsets.fromLTRB(8, 5, 11, 5),

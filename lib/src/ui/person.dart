@@ -43,7 +43,7 @@ class PersonPic extends StatelessWidget {
 Widget bgOf(BuildContext context, String raw) {
   final s = AppScope.of(context), bg = parseBg(raw);
   if (bg.id.isEmpty) return const SizedBox.shrink();
-  if (bg.id.startsWith('tcg:')) TcgBook.instance.ensure(tcgGameOf(bg.id));
+  TcgBook.instance.ensureCards([bg.id]);
   if (bg.id.contains(':') && !bg.id.startsWith('tcg:')) s.catalog.ensure(bg.id.split(':').first);
   final it = cardItem(s.catalog, bg.id);
   return it.known && bgArt(it).isNotEmpty ? BgImage(item: it, url: bgArt(it), bg: bg) : const SizedBox.shrink();

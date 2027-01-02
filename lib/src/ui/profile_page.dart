@@ -794,7 +794,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final have = {for (final e in asMap(cards?['cards']).entries) e.key: (e.value as num?)?.toInt() ?? 0}..removeWhere((k, v) => v <= 0);
     final top = [
       for (final id in have.keys)
-        if (!id.startsWith('tcg:') || TcgBook.instance.loaded(tcgGameOf(id))) (id, cardPrice(s.data, cardItem(s.catalog, id))),
+        if (TcgBook.instance.knows(id)) (id, cardPrice(s.data, cardItem(s.catalog, id))),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
     var cardsWorth = 0;
     for (final x in top) {
