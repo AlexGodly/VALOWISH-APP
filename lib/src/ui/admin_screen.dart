@@ -87,7 +87,7 @@ Map<String, dynamic> applyReward(AppScope s, Map reward, String why) {
   final r = asMap(reward);
   final book = CardBook(s.data);
   int n(String k) => (r[k] as num?)?.toInt() ?? 0;
-  book.addTokens(luck: n('luck'), pirate: n('pirate'), rare: n('rare'), keys: n('keys'), tickets: n('tickets'), free: n('free'));
+  book.addTokens(luck: n('luck'), pirate: n('pirate'), rare: n('rare'), keys: n('keys'), tickets: n('tickets'), free: n('free'), limited: n('limited'));
   if (n('coins') > 0) book.stats.transfer(n('coins'), why);
   if (n('xp') > 0) book.stats.earn(0, why, xp: n('xp'), boost: false);
   book.addCards([for (final x in asList(r['cards'])) '$x']);
@@ -105,7 +105,7 @@ Map<String, dynamic> rewardNotice(Map r) => {
       'cards': asList(r['cards']),
       'pictures': asList(r['pictures']),
       'badges': asList(r['badges']),
-      'tokens': {for (final k in const ['luck', 'pirate', 'rare', 'free', 'keys', 'tickets']) if ((r[k] as num? ?? 0) > 0) k: r[k]},
+      'tokens': {for (final k in const ['luck', 'pirate', 'rare', 'free', 'keys', 'tickets', 'limited']) if ((r[k] as num? ?? 0) > 0) k: r[k]},
     };
 
 Future<void> showReward(BuildContext context, Map r, {required String heading, required String code}) {
@@ -117,7 +117,7 @@ Future<void> showReward(BuildContext context, Map r, {required String heading, r
     barrierColor: VColors.black.withValues(alpha: 0.85),
     builder: (_) => _RewardReveal(
       heading: heading, code: code, coinsN: n('coins'), xp: n('xp'), cards: l('cards'), pics: l('pictures'), badges: l('badges'), luck: n('luck'), pirate: n('pirate'),
-      more: {for (final k in const ['rare', 'keys', 'tickets', 'free']) k: n(k)}, message: '${r['message'] ?? ''}'.trim()),
+      more: {for (final k in const ['rare', 'keys', 'tickets', 'free', 'limited']) k: n(k)}, message: '${r['message'] ?? ''}'.trim()),
   );
 }
 
@@ -767,7 +767,7 @@ String rewardText(Map r) => [
       if ((r['xp'] as num? ?? 0) > 0) '${fmt((r['xp'] as num).toInt())} XP',
       if ((r['luck'] as num? ?? 0) > 0) '${r['luck']} ${tokenName('luck', (r['luck'] as num).toInt())}',
       if ((r['pirate'] as num? ?? 0) > 0) '${r['pirate']} ${tokenName('pirate', (r['pirate'] as num).toInt())}',
-      for (final k in const ['rare', 'free', 'keys', 'tickets'])
+      for (final k in const ['rare', 'free', 'keys', 'tickets', 'limited'])
         if ((r[k] as num? ?? 0) > 0) '${r[k]} ${tokenName(k, (r[k] as num).toInt())}',
       if (asList(r['cards']).isNotEmpty) '${asList(r['cards']).length} cards',
       if (asList(r['pictures']).isNotEmpty) '${asList(r['pictures']).length} pictures',
@@ -804,6 +804,7 @@ class _CodeEditorState extends State<_CodeEditor> {
   late final rareC = TextEditingController(text: '${r['rare'] ?? ''}');
   late final keysC = TextEditingController(text: '${r['keys'] ?? ''}');
   late final ticketsC = TextEditingController(text: '${r['tickets'] ?? ''}');
+  late final limitedC = TextEditingController(text: '${r['limited'] ?? ''}');
   late final freeC = TextEditingController(text: '${r['free'] ?? ''}');
   late final uses = TextEditingController(text: '${widget.existing?['max_uses'] ?? 1}');
   late final note = TextEditingController(text: '${widget.existing?['note'] ?? ''}');
@@ -846,6 +847,7 @@ class _CodeEditorState extends State<_CodeEditor> {
         if (_n(keysC) > 0) 'keys': _n(keysC),
         if (_n(ticketsC) > 0) 'tickets': _n(ticketsC),
         if (_n(freeC) > 0) 'free': _n(freeC),
+        if (_n(limitedC) > 0) 'limited': _n(limitedC),
         if (cards.isNotEmpty) 'cards': cards,
         if (pictures.isNotEmpty) 'pictures': pictures,
         if (badges.isNotEmpty) 'badges': badges.toList(),
@@ -957,6 +959,8 @@ class _CodeEditorState extends State<_CodeEditor> {
               const SizedBox(width: 10),
               Expanded(child: TextField(controller: ticketsC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Tickets (Spin, Jackpot)', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: TokenIcon.of('tickets', size: 20))))),
             ]),
+            const SizedBox(height: 10),
+            TextField(controller: limitedC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Limited Tokens (one more Limited pack each)', prefixIcon: Padding(padding: const EdgeInsets.all(12), child: TokenIcon.of('limited', size: 20)))),
             const SizedBox(height: 10),
             ListTile(
               contentPadding: EdgeInsets.zero,

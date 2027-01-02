@@ -5,6 +5,7 @@
 // every day, and coins for VALORANT matches. Synced as `cardBook`.
 import 'dart:math' as math;
 
+import 'anime_book.dart';
 import 'app_data.dart';
 import 'card_economy.dart';
 import 'card_rules.dart';
@@ -12,8 +13,10 @@ import 'catalog.dart';
 import 'game_content.dart' show ContractDef;
 import 'json_util.dart';
 import 'minigames.dart';
+import 'monthly_packs.dart' show stableHash;
 import 'pass_book.dart';
 import 'prices.dart';
+import 'prints.dart';
 import 'tcg_book.dart';
 
 const kCardKinds = [
@@ -72,7 +75,8 @@ void writeCardWorth(AppData d, Catalog c) {
   for (final e in cards.entries) {
     if (!TcgBook.instance.knows(e.key)) continue;
     known++;
-    n += cardPrice(d, cardItem(c, e.key)) * e.value;
+    final p = cardPrice(d, cardItem(c, e.key));
+    n += p * e.value + book.printExtra(e.key, p);
   }
   // Not while most of the names are still on their way.
   if (known < cards.length * 0.9) return;
@@ -227,11 +231,14 @@ List<String> vaultItems(Catalog c) {
 /// Without the cards an admin banned.
 List<String> _allowed(List<String> l) => [for (final x in l) if (!CardRules.instance.banned(x)) x];
 
+/// The card games 43.1 brought: on for everyone, also with a choice made before.
+const kNew431 = {'wrennymoo', 'tygadu', 'afterskoolhobby', 'openzoo', 'somethingmon', 'disgruntledgames', 'fireemblemcipher', 'vssystem2pcg', 'saintseiyaccg', 'thesimpsonstcg'};
+
 /// Every card game's handful, in a fixed order: what the shop shares between
 /// players is dealt from it, whatever games someone collects.
 List<TcgGame> _sharedGames() {
   final m = TcgBook.instance.mix;
-  return [for (final k in m.keys.toList()..sort()) if (!k.startsWith('own-') && m[k]!.dealt.isNotEmpty) m[k]!];
+  return [for (final k in m.keys.toList()..sort()) if (!k.startsWith('own-') && !isAnime(k) && !TcgBook.instance.isLater(k) && m[k]!.dealt.isNotEmpty) m[k]!];
 }
 
 String _any(TcgGame g, math.Random r) => g.idAt(g.dealt[r.nextInt(g.dealt.length)]);
@@ -380,6 +387,9 @@ class CardBook {
     return Map<String, dynamic>.from(asMap(d.root['cardBook']));
   }
 
+  /// Saves several parts at once.
+  void putAll(Map<String, dynamic> m) => _put(m);
+
   void _put(Map<String, dynamic> m) {
     d.root['cardBook'] = m;
     d.save();
@@ -429,16 +439,22 @@ class CardBook {
   /// 43.0: the card games the shop deals from: every one, or the ones you
   /// picked in Settings (none with card games off).
   List<String> get dealGames {
-    if (!tcgOn) return const [];
-    final m = TcgBook.instance.mix;
-    if (_tcg['all'] == true) return m.keys.toList()..sort();
-    final mine = [for (final g in tcgGames) if (m.containsKey(g)) g]..sort();
-    return mine;
+    // Nothing is dealt until everything is here, so it doesn't change after.
+    final t = TcgBook.instance..wantAnime = animeOn;
+    if (!tcgOn || (!t.mixReady && !t.mixFailed)) return const [];
+    return [for (final g in t.mix.keys) if (gameOn(g)) g]..sort();
   }
+
+  /// Every game the shop could deal from, also the ones switched off: a store
+  /// skips those, so switching a game doesn't deal you another store.
+  List<String> get _allDealt => tcgOn ? (TcgBook.instance.mix.keys.toList()..sort()) : const [];
+
+  /// Changes with the games you have on.
+  String get dealKey => tcgOn ? '${stableHash(dealGames.join(','))}' : 'off';
 
   /// [dealGames], once this period's handful of cards is here; null while it loads.
   List<String>? get dealReady {
-    final t = TcgBook.instance;
+    final t = TcgBook.instance..wantAnime = animeOn;
     if (!tcgOn) return const [];
     if (!t.mixReady && !t.mixFailed) {
       t.ensureMix();
@@ -447,11 +463,14 @@ class CardBook {
     return dealGames;
   }
 
-  /// The Limited packs that hold a single game: 4 a month, picked at random.
-  List<String> get soloGames {
-    final l = dealGames;
-    return ([...l]..shuffle(_rand('solo-${dayKey().substring(0, 7)}'))).take(4).toList();
-  }
+  /// The card games with a Limited pack of their own. 43.1: every one you have
+  /// on (43.0 only showed 4 a month), anime shows last.
+  List<String> get soloGames => tcgOn
+      ? [
+          for (final g in kTcgGames) if (gameOn(g.id) && g.cards > 0) g.id,
+          for (final g in TcgBook.instance.shows) if (gameOn(g.id)) g.id,
+        ]
+      : const [];
 
   static String weekKey([DateTime? at]) {
     final t = (at ?? DateTime.now()).toUtc();
@@ -555,9 +574,9 @@ class CardBook {
     }
     final games = dealReady;
     if (games == null) return (items: const [], off: const []);
-    final key = '43:${games.length}';
+    final all = _allDealt, key = '431:${stableHash(all.join(','))}', mine = '$key:$dealKey';
     // A market made before other card games were turned on is remade if nothing was bought from it.
-    final fresh = saved['week'] == wk && (saved['for'] ?? '') != key && asList(saved['bought']).isEmpty;
+    final fresh = saved['week'] == wk && (saved['for'] ?? '') != mine && asList(saved['bought']).isEmpty;
     if (saved['week'] == wk && asList(saved['items']).length == 6 && !fresh) {
       return (items: [for (final x in asList(saved['items'])) '$x'], off: [for (final x in asList(saved['off'])) (x as num).toInt()]);
     }
@@ -567,17 +586,17 @@ class CardBook {
     if (l.length < 6) return (items: const [], off: const []);
     final items = <String>[];
     final rt = _rand('night-$wk-$key');
-    for (var t = 0; t < 60 && items.length < 6; t++) {
+    for (var t = 0; t < 400 && items.length < 6; t++) {
       // With other card games on, most of the market is their cards.
       final x = games.isNotEmpty && rt.nextDouble() < 0.84
-          ? tcgRepeat(games[rt.nextInt(games.length)], last, rt, not: items.toSet())
+          ? _onOnly(tcgRepeat(all[rt.nextInt(all.length)], last, rt, not: items.toSet()))
           : repeatPick(l.where((x) => !items.contains(x.id)).toList(), last, r);
       if (x != null && !items.contains(x.id)) items.add(x.id);
     }
     if (items.length < 6) return (items: const [], off: const []);
     final off = [for (var i = 0; i < 6; i++) 15 + r.nextInt(40)];
     final m = raw;
-    m['night'] = {'week': wk, 'items': items, 'off': off, 'bought': <String>[], 'seen': <String>[], 'for': key};
+    m['night'] = {'week': wk, 'items': items, 'off': off, 'bought': <String>[], 'seen': <String>[], 'for': mine};
     _put(m);
     return (items: items, off: off);
   }
@@ -590,7 +609,9 @@ class CardBook {
 
   // ------------------------------------------------------------ buying
 
-  void _add(Map<String, dynamic> m, String id) {
+  void _add(Map<String, dynamic> m, String tagged) {
+    final (id, number) = splitPrint(tagged);
+    if (number != null) _number(m, id, add: number);
     final cs = Map<String, dynamic>.from(asMap(m['cards']));
     cs[id] = ((cs[id] as num?) ?? 0) + 1;
     m['cards'] = cs;
@@ -705,9 +726,29 @@ class CardBook {
     return got;
   }
 
-  /// Takes copies out of the collection (selling, market, trades).
-  void removeCard(String id, [int n = 1]) {
+  /// A copy's print number (43.1) coming or going with it.
+  void _number(Map<String, dynamic> m, String id, {int? add, int? out}) {
+    final p = Map<String, dynamic>.from(asMap(m['prints'])), l = [...asList(p[id])];
+    if (out != null) l.remove(out);
+    if (add != null && !l.contains(add)) l.add(add);
+    l.isEmpty ? p.remove(id) : p[id] = l;
+    m['prints'] = p;
+  }
+
+  /// Takes copies out of the collection (selling, market, trades). Answers the
+  /// last one with its print number ("card#3"), to send it on with.
+  String removeCard(String tagged, [int n = 1]) {
     final m = raw;
+    final (id, number) = splitPrint(tagged);
+    var gone = tagged;
+    for (var k = 0; k < n; k++) {
+      // Copies without a number yet go first, then the highest number.
+      final l = [for (final x in asList(asMap(m['prints'])[id])) if (x is num) x.toInt()]..sort();
+      final out = number ?? (k == 0 ? nextOut(id) : l.length < count(id) - k || count(id) <= k ? null : l[count(id) - k - 1]);
+      if (out != null) _number(m, id, out: out);
+      gone = withPrint(id, out);
+    }
+    Prints.picked.remove(id);
     final cs = Map<String, dynamic>.from(asMap(m['cards']));
     final left = ((cs[id] as num?) ?? 0).toInt() - n;
     if (left > 0) {
@@ -721,20 +762,27 @@ class CardBook {
       m['dupeAt'] = ds;
     }
     _put(m);
+    return gone;
   }
 
-  /// 42.1: takes out many cards in one save.
-  void removeCards(Iterable<String> ids) {
-    final m = raw;
+  /// 42.1: takes out many cards in one save. Answers them with their print
+  /// numbers, in the same order.
+  List<String> removeCards(Iterable<String> ids) {
+    final m = raw, gone = <String>[];
     final cs = Map<String, dynamic>.from(asMap(m['cards'])), ds = Map<String, dynamic>.from(asMap(m['dupeAt']));
     for (final id in ids) {
-      final left = ((cs[id] as num?) ?? 0).toInt() - 1;
+      final have = ((cs[id] as num?) ?? 0).toInt(), left = have - 1;
+      final l = [for (final x in asList(asMap(m['prints'])[id])) if (x is num) x.toInt()]..sort();
+      final out = l.length < have || have < 1 ? null : l[have - 1];
+      if (out != null) _number(m, id, out: out);
+      gone.add(withPrint(id, out));
       left > 0 ? cs[id] = left : cs.remove(id);
       if (left < 2) ds.remove(id);
     }
     m['cards'] = cs;
     m['dupeAt'] = ds;
     _put(m);
+    return gone;
   }
 
   /// 43.0: cards an admin banned leave the collection for what they are worth in
@@ -1009,6 +1057,8 @@ class CardBook {
   ///   tickets  a free Spin or Jackpot each
   ///   free     Free Token: a free opening of anything (packs, singles,
   ///            cases, crates, Spin, Jackpot)
+  ///   limited  43.1: one more Limited pack once the month's are used (you
+  ///            still pay for the pack)
   Map<String, dynamic> get _tok => rawMap('tokens');
   int tokenCount(String k) => (_tok[k] as num?)?.toInt() ?? 0;
   bool tokenArmed(String k) => _tok['${k}On'] == true && tokenCount(k) > 0;
@@ -1020,12 +1070,13 @@ class CardBook {
   int get keyTokens => tokenCount('keys');
   int get ticketTokens => tokenCount('tickets');
   int get freeTokens => tokenCount('free');
+  int get limitedTokens => tokenCount('limited');
   bool get luckArmed => tokenArmed('luck');
   bool get pirateArmed => tokenArmed('pirate');
   bool get rareArmed => tokenArmed('rare');
 
-  void addTokens({int luck = 0, int pirate = 0, int rare = 0, int keys = 0, int tickets = 0, int free = 0}) {
-    final add = {'luck': luck, 'pirate': pirate, 'rare': rare, 'keys': keys, 'tickets': tickets, 'free': free};
+  void addTokens({int luck = 0, int pirate = 0, int rare = 0, int keys = 0, int tickets = 0, int free = 0, int limited = 0}) {
+    final add = {'limited': limited, 'luck': luck, 'pirate': pirate, 'rare': rare, 'keys': keys, 'tickets': tickets, 'free': free};
     if (add.values.every((v) => v <= 0)) return;
     final t = _tok;
     for (final e in add.entries) {
@@ -1035,7 +1086,7 @@ class CardBook {
   }
 
   /// 34.0: tokens leaving in a gift, and arriving in one.
-  static const _kinds = {'luck', 'pirate', 'rare', 'keys', 'tickets', 'free'};
+  static const _kinds = {'luck', 'pirate', 'rare', 'keys', 'tickets', 'free', 'limited'};
   void giveTokens(Map<String, int> n) => _moveTokens(n, -1);
   void takeTokens(Map<String, int> n) => _moveTokens(n, 1);
   void _moveTokens(Map<String, int> n, int by) {
@@ -1056,6 +1107,13 @@ class CardBook {
     final t = _tok;
     t[k] = tokenCount(k) - n;
     putRaw('tokens', t);
+    return true;
+  }
+
+  /// 43.1: uses a Limited Token for one more Limited pack.
+  bool takeLimited() {
+    if (limitedTokens < 1) return false;
+    putRaw('tokens', _tok..['limited'] = limitedTokens - 1);
     return true;
   }
 
@@ -1345,15 +1403,35 @@ class CardBook {
   /// Settings (a choice made before 40.0 starts over, once).
   Map get _tcg {
     final t = asMap(raw['tcg']);
-    return t['v'] == 40 ? t : const {'on': true, 'all': true};
+    return t['v'] == 40 || t['v'] == 41 ? t : const {'on': true, 'all': true};
   }
 
+  /// 43.1: what is saved is what you switched off, so every card game added
+  /// later is on. Games someone had left out before stay off.
+  Set<String> get offGames {
+    final t = _tcg;
+    if (t['v'] == 41) return {for (final x in asList(t['off'])) '$x'};
+    final l = t['all'] == true ? const <String>{} : {for (final x in asList(t['games'])) '$x'};
+    return l.isEmpty ? const {} : {for (final g in kTcgGames) if (!l.contains(g.id) && !kNew431.contains(g.id) && !g.id.startsWith('own-')) g.id};
+  }
+
+  /// Anime as a whole; single shows are in [offGames] too.
+  static const kAnimeAll = 'anime';
+  bool get animeOn => tcgOn && !offGames.contains(kAnimeAll);
+  bool gameOn(String g) {
+    if (!tcgOn) return false;
+    final off = offGames;
+    return !off.contains(g) && !(isAnime(g) && off.contains(kAnimeAll));
+  }
+
+  Item? _onOnly(Item? it) => it == null || (it.id.startsWith('tcg:') && !gameOn(tcgGameOf(it.id))) ? null : it;
+
   bool get tcgOn => _tcg['on'] == true;
-  bool get tcgAll => _tcg['all'] == true;
+
+  /// The card games you have on (anime shows aren't in it: see [animeOn]).
   List<String> get tcgGames {
-    final l = _tcg['all'] == true ? const <String>[] : [for (final x in asList(_tcg['games'])) '$x'].where((g) => tcgGame(g) != null).toList();
-    // Nothing picked, or all of them: also the ones added later.
-    return l.isEmpty ? [for (final g in kTcgGames) g.id] : l;
+    final off = offGames;
+    return [for (final g in kTcgGames) if (!off.contains(g.id)) g.id];
   }
 
   /// The games to collect from now (none when turned off).
@@ -1363,18 +1441,55 @@ class CardBook {
 
   void setTcg({bool? on, List<String>? games}) {
     final m = raw;
-    final t = Map<String, dynamic>.from(_tcg)..['v'] = 40;
-    if (on != null) t['on'] = on;
+    final off = {...offGames};
     if (games != null) {
-      t['all'] = games.length >= kTcgGames.length;
-      t['games'] = t['all'] == true ? const <String>[] : games;
+      for (final g in kTcgGames) {
+        games.contains(g.id) ? off.remove(g.id) : off.add(g.id);
+      }
     }
-    m['tcg'] = t;
+    m['tcg'] = {'v': 41, 'on': on ?? tcgOn, 'off': off.toList()..sort()};
     _put(m);
   }
 
+  /// Switches card games, anime shows or all of anime ([kAnimeAll]).
+  void switchGames(Iterable<String> ids, bool on) {
+    final m = raw, off = {...offGames};
+    on ? off.removeAll(ids) : off.addAll(ids);
+    m['tcg'] = {'v': 41, 'on': tcgOn, 'off': off.toList()..sort()};
+    _put(m);
+  }
+
+  /// The anime shows you have a card of.
+  List<String> get ownedShows {
+    _lookOwned();
+    return _ownedShows;
+  }
+
+  /// Every card game you have a card of: switched off, its cards stay in your
+  /// collection.
+  Set<String> get ownedGames {
+    _lookOwned();
+    return _ownedGames;
+  }
+
+  void _lookOwned() {
+    final c = cards;
+    if (!identical(c, _showsOf)) {
+      _showsOf = c;
+      final have = {for (final id in c.keys) if (id.startsWith('tcg:')) tcgGameOf(id)};
+      _ownedGames = have;
+      _ownedShows = [for (final s in TcgBook.instance.shows) if (have.contains(s.id)) s.id];
+      if (TcgBook.instance.shows.isEmpty) _showsOf = null;
+    }
+  }
+
+  static Set<String> _ownedGames = const {};
+
+  static Object? _showsOf;
+  static List<String> _ownedShows = const [];
+
   /// Every kind of card the collection shows: VALORANT's, then each game turned on.
-  List<(String, String)> get kinds => [...kCardKinds, for (final g in activeGames) ('tcg:$g', tcgGame(g)!.name)];
+  List<(String, String)> get kinds => [...kCardKinds, if (tcgOn) for (final g in kTcgGames) if (gameOn(g.id) || ownedGames.contains(g.id)) ('tcg:${g.id}', g.name), if (tcgOn) for (final g in ownedShows) ('tcg:$g', tcgGame(g)!.name)];
 
   /// Today's 8 "any card" slots (card games on): a card of any game, VALORANT
   /// being one of them.
@@ -1383,15 +1498,15 @@ class CardBook {
     if (games.isEmpty) return const [];
     final day = dayKey();
     final saved = asMap(raw['store']);
-    final key = '43:${games.length}';
-    if (saved['day'] == day && saved['anyFor'] == key && asList(saved['any']).length == 8) return [for (final x in asList(saved['any'])) '$x'];
+    final all = _allDealt, key = '431:${stableHash(all.join(','))}', mine = '$key:$dealKey';
+    if (saved['day'] == day && saved['anyFor'] == mine && asList(saved['any']).length == 8) return [for (final x in asList(saved['any'])) '$x'];
     final r = _rand('any-$day-$key');
     final last = lastShown;
     final out = <String>[];
-    for (var t = 0; t < 80 && out.length < 8; t++) {
+    for (var t = 0; t < 600 && out.length < 8; t++) {
       Item? x;
       if (r.nextInt(10) > 0) {
-        x = tcgRepeat(games[r.nextInt(games.length)], last, r, not: out.toSet());
+        x = _onOnly(tcgRepeat(all[r.nextInt(all.length)], last, r, not: out.toSet()));
       } else {
         final k = ['skins', 'skins', ...kAccessoryKinds][r.nextInt(2 + kAccessoryKinds.length)];
         x = repeatPick(c.kind(k).where((i) => collectible(i) && !CardRules.instance.banned(i.id) && !out.contains(i.id)).toList()..sort((a, b) => a.id.compareTo(b.id)), last, r);
@@ -1400,7 +1515,7 @@ class CardBook {
     }
     if (out.length < 8 || saved['day'] != day) return out;
     final m = raw;
-    m['store'] = {...saved, 'any': out, 'anyFor': key};
+    m['store'] = {...saved, 'any': out, 'anyFor': mine};
     _put(m);
     return out;
   }

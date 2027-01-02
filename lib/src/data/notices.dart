@@ -15,6 +15,7 @@ import '../platform/notifications.dart';
 import 'app_data.dart';
 import 'card_book.dart';
 import 'json_util.dart';
+import 'prints.dart';
 import 'online.dart';
 import 'people.dart';
 import 'perf.dart';
@@ -452,7 +453,7 @@ class Notices extends ChangeNotifier {
         if (tk != null) tokens = {for (final y in tk.split(',')) if (y.contains(':')) y.split(':').first: int.tryParse(y.split(':').last) ?? 0};
         if (tokens.isNotEmpty) book.takeTokens(tokens);
       }
-      book.addCards(ids);
+      book.addCards(taggedCards(ids, info['prints']));
       if (note.startsWith('Sold')) {
         final name = '${info['name'] ?? RegExp(r'^Sold (.+) to @').firstMatch(note)?.group(1) ?? 'your card'}';
         add('sold', {'from': from, 'name': name, 'card': info['card'], 'coins': n}, at: at);

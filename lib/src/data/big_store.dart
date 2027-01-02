@@ -23,9 +23,9 @@ class BigStore {
 
   static const _exact = {
     'valowish_app_data_v1', 'valowish_old_lists_v1', 'valowish_riot_owned_snap_v1', 'valowish_riot_detected_v1', 'friend_cards_v1', 'skin_lines_v1',
-    'valowish_crash_log_v1', 'ingame.backups.v2', 'tcg.index', 'eco.demand', 'valowish_patch_cache', 'card.rules',
+    'valowish_crash_log_v1', 'ingame.backups.v2', 'tcg.index', 'tcg.anime', 'eco.demand', 'valowish_patch_cache', 'card.rules',
   };
-  static const _start = ['valowish_app_data_v1_unreadable_', 'valowish_app_sync_v1_', 'valowish_app_account_v1_', 'chat_log_v1_', 'stats.lines2.', 'tracker.profiles.', 'riot.link.copy.', 'tcg.mix.'];
+  static const _start = ['valowish_app_data_v1_unreadable_', 'valowish_app_sync_v1_', 'valowish_app_account_v1_', 'chat_log_v1_', 'stats.lines2.', 'tracker.profiles.', 'riot.link.copy.', 'tcg.mix.', 'tcg.ani.'];
 
   static bool isBig(String key) => _exact.contains(key) || _start.any(key.startsWith);
 

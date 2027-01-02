@@ -73,7 +73,7 @@ class SourcesFound {
   final List<CardSource> list;
 
   static final Map<String, SourcesFound> _known = {};
-  static String _key(AppScope s, String id) => '$id|${CardBook.dayKey()}|${TcgBook.instance.games.length}|${s.catalog.kind('skins').length}|${CardBook(s.data).dealGames.length}';
+  static String _key(AppScope s, String id) => '$id|${CardBook.dayKey()}|${TcgBook.instance.games.length}|${s.catalog.kind('skins').length}|${CardBook(s.data).dealKey}';
   static SourcesFound? known(AppScope s, String id) => _known[_key(s, id)];
 
   /// One shop after the other, with a breath in between, so nothing stutters.
@@ -155,7 +155,7 @@ class SourcesFound {
       final game = tcgGameOf(id);
       if (!tcg) {
         out.add(CardSource('packs', 'Limited packs', it.kind == 'skins' ? 'Can hold any weapon skin, good ones are very rare' : 'Can hold any accessory', price: [for (final p in kPacks) if (it.kind == 'skins' ? p.skins > 0 : p.accessories > 0) p.price].reduce((a, b) => a < b ? a : b)));
-      } else if (book.soloGames.contains(game)) {
+      } else if (book.gameOn(game)) {
         out.add(CardSource('packs', '${tcgGame(game)?.name ?? 'Card game'} Limited pack', '3 cards of this game, can hold any of them', price: tcgLimitedPack(game).price));
       } else if (TcgBook.instance.mix[game]?.indexOf(id) != null) {
         out.add(CardSource('packs', 'Limited packs', 'Can hold cards of every card game, good ones are very rare', price: kPacks.firstWhere((p) => p.id == 'cards').price));

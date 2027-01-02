@@ -18,7 +18,7 @@ class ShopNews {
 
   /// What a section has now. The same text as last time: nothing new.
   static String stamp(CardBook book, String tab) {
-    final games = '${book.activeGames.length}';
+    final games = '${book.activeGames.length}${book.animeOn ? 'a' : ''}';
     final now = switch (tab) {
       'store' || 'drops' => CardBook.dayKey(),
       'night' => CardBook.nightKey(),

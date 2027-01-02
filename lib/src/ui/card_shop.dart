@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../riot/riot_client.dart' show RiotGameData;
+import '../data/anime_book.dart';
 import '../data/card_book.dart';
 import '../data/card_economy.dart';
 import '../data/card_rules.dart';
@@ -18,6 +19,7 @@ import '../data/json_util.dart';
 import '../data/minigames.dart';
 import '../data/slice_sort.dart';
 import '../data/store_prefs.dart';
+import '../data/prints.dart';
 import '../data/tcg_book.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
@@ -32,6 +34,8 @@ import 'market_tab.dart' show MarketTab;
 import 'card_page.dart' show CardPage;
 import 'collection_book.dart';
 import 'cosmetics.dart' show itemColor;
+import 'card_shape.dart';
+import 'made_card.dart';
 import 'net_image.dart';
 import 'minigames_extra.dart' show kWeeklyReward;
 import 'pack_sfx.dart';
@@ -45,7 +49,7 @@ import 'streak_alert_switches.dart';
 import 'ui_sfx.dart';
 import 'limited_packs.dart' show GameCover, LimitedPacksTab;
 import 'special_drops.dart' show SpecialDrops;
-import 'market_cards.dart' show showCardMenu;
+import 'market_cards.dart' show CardThumb, showCardMenu;
 import 'notices_screen.dart' show NoticeSettings;
 import 'premium_tabs.dart';
 
@@ -58,6 +62,9 @@ void ensureCardData(AppScope s) {
   final user = s.cloud.user?.id ?? '';
   if (user.isNotEmpty && '${book.raw['seedOf'] ?? ''}' != user) WidgetsBinding.instance.addPostFrameCallback((_) => CardBook(s.data).tieTo(user));
   final tcg = TcgBook.instance, have = book.cards;
+  // 43.1: numbers for new cards.
+  if (marketReady(s)) Prints.instance.look(s.data, () => s.cloud.user != null && s.cloud.status == 'synced', () => s.cloud.user != null && s.cloud.status != 'conflict' && s.cloud.status != 'checking');
+  tcg.wantAnime = book.animeOn;
   if (book.tcgOn) tcg.ensureMix();
   // 43.0: names and pictures of what you own, asked once per change.
   final known = (have, tcg.mix.length);
@@ -99,7 +106,7 @@ class CardRef {
 /// A card picture from the web. On the website, Riot's Data Dragon pictures go
 /// through the free wsrv.nl image service, because Riot's server doesn't let
 /// other sites load them (the apps load them directly).
-Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const [], Widget? missing}) {
+Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const [], Widget? missing, ImageFrameBuilder? frame}) {
   String web(String u) => kIsWeb && u.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(u)}' : u;
   // 16.2: decoded for the card's real size (a little over, for crisp scaling),
   // not the whole screen: sharp, and light on memory with many cards.
@@ -118,14 +125,19 @@ Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = A
       filterQuality: FilterQuality.high,
       errorBuilder: missing == null ? null : (_, __, ___) => missing,
       cacheWidth: (side * dpr * 1.25).round().clamp(64, 2400),
+      frameBuilder: frame,
     );
   });
 }
 
 /// 43.0: the part of a card's picture an admin chose to show, for everyone.
-Widget cropped(String id, Widget child, {CardCrop? crop}) {
-  final c = crop ?? CardRules.instance.crop(id);
-  return c == null || c.zoom <= 1.01 ? child : ClipRect(child: Transform.scale(scale: c.zoom, alignment: Alignment(c.x, c.y), child: child));
+/// 43.1: also turned. [picture]: the card's picture when it has one of its own,
+/// so it can move through all of it; otherwise [child] moves as it is.
+Widget cropped(Item it, Widget child, {CardCrop? crop, Widget Function(ImageFrameBuilder frame)? picture}) {
+  final c = crop ?? CardRules.instance.crop(it.id);
+  if (c == null || c.untouched) return child;
+  if (!c.free) return c.zoom <= 1.01 ? child : ClipRect(child: Transform.scale(scale: c.zoom, alignment: Alignment(c.x, c.y), child: child));
+  return picture == null ? placed(c, child) : picture(learnShape(it, (shape, p) => placed(c, p, shape: shape)));
 }
 
 Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.substring(4))?.color ?? 0xFF888888) : switch (it.kind) {
@@ -242,7 +254,10 @@ class CoinAmount extends StatelessWidget {
 
 /// A collectible card: rarity frame, art, name, how many you have.
 class CollectCard extends StatefulWidget {
-  const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag, this.big = false, this.menu, this.seller = ''});
+  const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag, this.big = false, this.menu, this.seller = '', this.crop});
+
+  /// Shown instead of the saved one while an admin picks it.
+  final CardCrop? crop;
   /// Shown big (store slots, details): card games use their full-size picture.
   final bool big;
   final Item item;
@@ -299,7 +314,10 @@ class _CollectCardState extends State<CollectCard> {
 
   @override
   Widget build(BuildContext context) {
-    final card = _face(context);
+    // 43.1: a card lying on its side gets a sideways frame.
+    final card = item.kind.startsWith('tcg:') || CardRules.instance.crop(item.id) != null || widget.crop != null
+        ? ListenableBuilder(listenable: CardSides.instance, builder: (context, _) => CardSides.instance.sideways(item, widget.crop) ? _side(context) : _face(context))
+        : _face(context);
     if (!(widget.menu ?? onTap != null)) return card;
     return GestureDetector(
       onLongPress: () => showCardMenu(context, item, seller: widget.seller, open: () => openCardViewer(context, [item], 0)),
@@ -308,10 +326,10 @@ class _CollectCardState extends State<CollectCard> {
     );
   }
 
-  Widget _face(BuildContext context) {
-    final c = cardColor(item);
+  /// The art of a VALORANT cosmetic.
+  Widget _art(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final art = item.kind == 'playertitles'
+    return item.kind == 'playertitles'
         ? Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -337,10 +355,19 @@ class _CollectCardState extends State<CollectCard> {
                           return webImage(hdArt(item) ?? sharpUrl(item.icon, px), fallbacks: [sharpUrl(item.icon, px), item.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: (side * 1.25).round().clamp(64, 1024));
                         }),
                       );
+  }
+
+  /// Player cards and card games: their picture is the whole card.
+  bool get _whole => item.kind.startsWith('tcg:') || (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty));
+
+  Widget _grey0(Widget child) => locked ? Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: child)) : child;
+
+  Widget _picture() {
+    final tcg = item.kind.startsWith('tcg:');
+    final made = madeBody(item);
+    if (made != null) return _grey0(cropped(item, MadeCard.of(item, made), crop: widget.crop));
     // Player cards fill the whole card with their tall art, sharp, with the
     // rarity and name over it.
-    final tcg = item.kind.startsWith('tcg:');
-    if (tcg || (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty))) {
       // Card games: the light picture in small cards, the full one when the
       // card is shown big or wide (desktop, high GUI scale).
       // 16.2: card games always use the full picture (decoded at the card's
@@ -350,7 +377,8 @@ class _CollectCardState extends State<CollectCard> {
       // 31.0: CS2 skins and Fortnite items sit centred on a background in
       // their rarity's colour; cut-off outfits and sidekicks sit on the bottom.
       final cos = tcg ? cosmeticGame(item) : '';
-      Widget pic0() => tcg && item.icon.isEmpty
+      final fall = [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small];
+      final art = tcg && item.icon.isEmpty
           ? DrawnCard(item)
           : cos.isNotEmpty
           ? cosmeticArt(item, cos)
@@ -363,16 +391,20 @@ class _CollectCardState extends State<CollectCard> {
                 child: AspectRatio(aspectRatio: 0.75, child: cardPic(orig, fallbacks: [item.small], missing: DrawnCard(item))),
               ),
             ])
-          : cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter, missing: tcg ? DrawnCard(item) : null);
+          : cardPic(hd ?? orig, fallbacks: fall, fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: tcg && CardSides.instance.sideways(item, widget.crop) ? Alignment.center : Alignment.topCenter, missing: tcg ? DrawnCard(item) : null, frame: learnShape(item));
+      final own = item.kind != 'tcg:marvelsnap' && cos.isEmpty && !(tcg && item.icon.isEmpty);
+      return _grey0(cropped(item, art, crop: widget.crop, picture: own ? (f) => cardPic(hd ?? orig, fallbacks: fall, fit: BoxFit.fill, missing: tcg ? DrawnCard(item) : null, frame: f) : null));
+  }
+
+  Widget _face(BuildContext context) {
+    final c = cardColor(item);
+    if (_whole) {
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
         clipBehavior: Clip.antiAlias,
         color: VColors.panel,
         child: Stack(fit: StackFit.expand, children: [
-          if (locked)
-            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: cropped(item.id, pic0())))
-          else
-            cropped(item.id, pic0()),
+          _picture(),
           // Tapping the art opens the card; it sits under the name and the
           // footer, so buttons there (Buy) still get their taps.
           if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
@@ -437,7 +469,7 @@ class _CollectCardState extends State<CollectCard> {
           ]),
         ),
         Expanded(
-          child: cropped(item.id, locked ? Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: art)) : art),
+          child: cropped(item, _grey0(_art(context)), crop: widget.crop),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
@@ -448,6 +480,34 @@ class _CollectCardState extends State<CollectCard> {
     );
     if (onTap != null) body = Material(type: MaterialType.transparency, child: InkWell(customBorder: cutShape(cut: 10), onTap: onTap, child: body));
     return widget.locked ? Stack(children: [Positioned.fill(child: body), _lockButton()]) : body;
+  }
+
+  /// 43.1: a card lying on its side: its frame, with the name under it, in the
+  /// middle of the same place an upright card takes.
+  Widget _side(BuildContext context) {
+    final c = cardColor(item);
+    final frame = Material(
+      shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
+      clipBehavior: Clip.antiAlias,
+      color: Color.alphaBlend(c.withValues(alpha: 0.16), VColors.panel),
+      child: Stack(fit: StackFit.expand, children: [
+        _whole ? _picture() : cropped(item, _grey0(_art(context)), crop: widget.crop),
+        if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
+        _lockButton(),
+      ]),
+    );
+    return Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        Expanded(child: Text(cardRarity(item), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700, color: locked ? VColors.muted : c))),
+        if (count > 1) Text('×$count', style: VText.b(12, weight: FontWeight.w900, color: c)),
+        if (tag != null) tag!,
+      ]),
+      const SizedBox(height: 4),
+      Flexible(child: AspectRatio(aspectRatio: 1 / 0.72, child: frame)),
+      const SizedBox(height: 5),
+      Text(item.name, maxLines: big ? 2 : 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.b(12, weight: FontWeight.w800, color: locked ? VColors.muted : VColors.text)),
+      if (footer != null) footer!,
+    ]);
   }
 
   static const _grey = <double>[0.2126, 0.7152, 0.0722, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0, 0, 0, 0, 1, 0];
@@ -845,10 +905,12 @@ class _CardZoomState extends State<_CardZoom> with SingleTickerProviderStateMixi
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   // Decoded at full size here (no smaller copy), so text stays sharp when zoomed.
-                  child: url.isEmpty
+                  child: madeBody(it) != null
+                      ? AspectRatio(aspectRatio: 0.72, child: MadeCard.of(it, madeBody(it)!))
+                      : url.isEmpty
                       ? AspectRatio(aspectRatio: 0.72, child: DrawnCard(it))
-                      : webImage(shown, fallbacks: [if (it.small.isNotEmpty && it.small != url) it.small], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2400,
-                          errorBuilder: it.kind.startsWith('tcg:') ? (_, __, ___) => AspectRatio(aspectRatio: 0.72, child: DrawnCard(it)) : null),
+                      : RotatedBox(quarterTurns: CardRules.instance.crop(it.id)?.turn ?? 0, child: webImage(shown, fallbacks: [if (it.small.isNotEmpty && it.small != url) it.small], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2400,
+                          errorBuilder: it.kind.startsWith('tcg:') ? (_, __, ___) => AspectRatio(aspectRatio: 0.72, child: DrawnCard(it)) : null)),
                 ),
               ),
             ),
@@ -911,7 +973,7 @@ class MinigameSettings extends StatelessWidget {
             enabled: book.tcgOn,
             leading: const Icon(Icons.style_outlined, color: VColors.red),
             title: const Text('Card games', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(book.tcgOn ? '${book.tcgGames.length} of ${kTcgGames.length} games' : 'Turn on to pick games', style: const TextStyle(fontSize: 11, color: VColors.muted)),
+            subtitle: Text(book.tcgOn ? '${book.tcgGames.length} of ${kTcgGames.length} on${book.animeOn ? ', and anime' : ', anime off'}' : 'Turn on to pick games', style: const TextStyle(fontSize: 11, color: VColors.muted)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showCardGames(context),
           ),
@@ -919,76 +981,106 @@ class MinigameSettings extends StatelessWidget {
       });
 }
 
-/// Turn other card games on or off, and pick which ones.
+/// Turn other card games on or off, one by one. 43.1: all of them are on until
+/// you switch one off, and the anime shows have their own heading.
 Future<void> showCardGames(BuildContext context) {
-  var q = '';
+  var q = '', tab = 'games';
+  TcgBook.instance.loadIndexOnce();
   return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: VColors.bg,
-      builder: (c) => FractionallySizedBox(
-        heightFactor: 0.88,
-        child: StatefulBuilder(builder: (c, setQ) => Live(builder: (c, s) {
-          final book = CardBook(s.data);
-          final picked = book.tcgGames.toSet();
-          final ql = q.toLowerCase();
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: VColors.bg,
+    builder: (c) => FractionallySizedBox(
+      heightFactor: 0.9,
+      child: StatefulBuilder(
+        builder: (c, setQ) => Live(builder: (c, s) {
+          final book = CardBook(s.data), ql = q.trim().toLowerCase();
           return ListenableBuilder(
             listenable: TcgBook.instance,
-            builder: (c, _) => ListView(padding: const EdgeInsets.all(16), children: [
-              Text('Other card games', style: VText.d(24, weight: FontWeight.w900)),
-              const Muted('Off: you collect VALORANT cosmetics only, like before. On: the store\'s 4 big slots, the Night Market, packs and packages also bring cards from the games you pick, and your collection tracks them too.', size: 12),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: book.tcgOn,
-                onChanged: (v) {
-                  book.setTcg(on: v);
-                },
-                title: Text('Collect cards from other card games', style: VText.b(15, weight: FontWeight.w800)),
-              ),
-              if (book.tcgOn) ...[
-                Row(children: [
-                  Text('Games · ${picked.length} of ${kTcgGames.length}', style: VText.m(10)),
-                  const Spacer(),
-                  TextButton(onPressed: () => book.setTcg(games: [for (final g in kBaseTcgGames) g.id]), child: const Text('Popular 17')),
-                  TextButton(onPressed: () => book.setTcg(games: [for (final g in kTcgGames) g.id]), child: const Text('All')),
-                  TextButton(onPressed: () => book.setTcg(games: [kTcgGames.first.id]), child: const Text('Only one')),
-                ]),
-                const Muted('Each game\'s card list downloads only when you pick it, one at a time.', size: 11),
-                const SizedBox(height: 6),
-                TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search card games'), onChanged: (v) => setQ(() => q = v)),
-                for (final g in kTcgGames)
-                  if (ql.isEmpty || g.name.toLowerCase().contains(ql))
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: picked.contains(g.id),
-                    onChanged: (v) {
-                      final next = {...picked};
-                      v == true ? next.add(g.id) : next.remove(g.id);
-                      if (next.isEmpty) return;
-                      book.setTcg(games: [for (final x in kTcgGames) if (next.contains(x.id)) x.id]);
-                      if (v == true) TcgBook.instance.ensure(g.id);
-                    },
-                    secondary: Container(width: 14, height: 14, decoration: BoxDecoration(color: Color(g.color), shape: BoxShape.circle)),
-                    title: Text(g.name),
-                    subtitle: Text(
-                      TcgBook.instance.loading(g.id)
-                          ? 'Loading…'
-                          : TcgBook.instance.failed.contains(g.id)
-                              ? 'Couldn\'t load right now'
-                              : TcgBook.instance.loaded(g.id)
-                                  ? '${fmt(TcgBook.instance.games[g.id]!.length)} cards · ${TcgBook.instance.games[g.id]!.sets.length} sets'
-                                  : 'Loads when picked',
-                      style: VText.m(9),
+            builder: (c, _) {
+              final shows = TcgBook.instance.shows, anime = tab == 'anime';
+              final all = anime ? shows : kTcgGames, off = book.offGames;
+              final list = [for (final g in all) if (ql.isEmpty || g.name.toLowerCase().contains(ql)) g];
+              final on = all.where((g) => !off.contains(g.id)).length;
+              // The ones shown are switched together: search first to do a part.
+              void every(bool v) => book.switchGames([for (final g in list) g.id, if (anime && v) CardBook.kAnimeAll], v);
+              return CustomScrollView(slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('Card games', style: VText.d(24, weight: FontWeight.w900)),
+                      const SizedBox(height: 4),
+                      const Muted('Switch a game off and your store, packs, cases, crates and spins stop dealing its cards. The cards you own stay yours. The Vault, its bundles and the daily drops are the same for every player, so they don\'t change.', size: 12),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: book.tcgOn,
+                        onChanged: (v) => book.setTcg(on: v),
+                        title: Text('Collect cards from other card games', style: VText.b(15, weight: FontWeight.w800)),
+                        subtitle: const Muted('Off: VALORANT cards only', size: 12),
+                      ),
+                      if (book.tcgOn) ...[
+                        PremiumTabs(
+                          const [PTab('games', 'Card games', Icons.style), PTab('anime', 'Anime', Icons.animation)],
+                          value: tab,
+                          onChanged: (v) => setQ(() => tab = v),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), isDense: true, hintText: anime ? 'Search ${shows.length} anime shows' : 'Search ${kTcgGames.length} card games'),
+                          onChanged: (v) => setQ(() => q = v),
+                        ),
+                        if (anime)
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: book.animeOn,
+                            onChanged: (v) => book.switchGames([CardBook.kAnimeAll], v),
+                            title: Text('Anime cards', style: VText.b(15, weight: FontWeight.w800)),
+                            subtitle: const Muted('All the shows at once', size: 12),
+                          ),
+                        Row(children: [
+                          Expanded(child: Text('$on of ${all.length} on', style: VText.b(13, color: VColors.muted))),
+                          TextButton(onPressed: list.isEmpty ? null : () => every(true), child: Text(ql.isEmpty ? 'All on' : 'These on')),
+                          TextButton(onPressed: list.isEmpty ? null : () => every(false), child: Text(ql.isEmpty ? 'All off' : 'These off')),
+                        ]),
+                      ],
+                    ]),
+                  ),
+                ),
+                if (book.tcgOn && list.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(20), child: EmptyPlate('Nothing has that name.'))),
+                if (book.tcgOn)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    sliver: SliverList.builder(
+                      itemCount: list.length,
+                      itemBuilder: (c, i) {
+                        final g = list[i], n = TcgBook.instance.count(g.id);
+                        return SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          value: book.gameOn(g.id),
+                          onChanged: anime && !book.animeOn ? null : (v) => book.switchGames([g.id], v),
+                          secondary: Container(width: 14, height: 14, decoration: BoxDecoration(color: Color(g.color), shape: BoxShape.circle)),
+                          title: Text(g.name, style: VText.b(14, weight: FontWeight.w700)),
+                          subtitle: n == 0 ? null : Text(anime ? '$n most loved characters' : '${fmt(n)} cards', style: VText.b(12, color: VColors.muted)),
+                        );
+                      },
                     ),
                   ),
-                const SizedBox(height: 8),
-                const Muted('Card lists come from public card databases (TCGplayer\'s catalog through tcgcsv.com, and Riot\'s Data Dragon for Legends of Runeterra), updated every week. Card art belongs to its publishers. Like everything in Minigames, cards are just for fun and have no value.', size: 11),
-              ],
-            ]),
+                if (book.tcgOn)
+                  const SliverPadding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, 28),
+                    sliver: SliverToBoxAdapter(
+                      child: Muted('Card lists come from public card databases (TCGplayer\'s catalog through tcgcsv.com, Riot\'s Data Dragon, fan databases), and anime characters from AniList. Card art belongs to its makers. Like everything in Minigames, cards are just for fun and have no value.', size: 12),
+                    ),
+                  ),
+              ]);
+            },
           );
-        })),
+        }),
       ),
-    );
+    ),
+  );
 }
 
 /// Store prices: 43.0: one and a half times what a card is worth, and the
@@ -2523,7 +2615,7 @@ class CardGamePack extends StatelessWidget {
                   alignment: const Alignment(0, -0.15),
                   child: FractionallySizedBox(
                     widthFactor: 0.62,
-                    child: Transform.rotate(angle: -0.06, child: AspectRatio(aspectRatio: 0.72, child: IgnorePointer(child: CollectCard(item: front)))),
+                    child: Transform.rotate(angle: -0.06, child: AspectRatio(aspectRatio: 0.72, child: IgnorePointer(child: CardSides.instance.sideways(front) ? LayoutBuilder(builder: (context, b) => CardThumb(front!, width: b.maxWidth)) : CollectCard(item: front)))),
                   ),
                 )
               else if (kindKey.startsWith('tcg:'))
@@ -2604,16 +2696,29 @@ class CardGamesPage extends StatefulWidget {
 }
 
 class _CardGamesPageState extends State<CardGamesPage> {
-  String q = '';
+  String q = '', tab = 'games';
+  @override
+  void initState() {
+    super.initState();
+    TcgBook.instance.loadIndexOnce();
+  }
+
   @override
   Widget build(BuildContext context) {
     final body = Live(builder: (context, s) {
       final book = CardBook(s.data);
       final ql = q.trim().toLowerCase();
-      final list = cardGameEntries(book).where((g) => ql.isEmpty || g.$2.toLowerCase().contains(ql)).toList();
       return ListenableBuilder(
         listenable: TcgBook.instance,
-        builder: (context, _) => CustomScrollView(slivers: [
+        builder: (context, _) {
+          // 43.1: every anime show under one heading, the ones you have first.
+          final shows = [for (final g in TcgBook.instance.shows) if (book.gameOn(g.id) || book.ownedShows.contains(g.id)) ('tcg:${g.id}', g.name)];
+          final anime = tab == 'anime' && shows.isNotEmpty;
+          final games = [for (final g in cardGameEntries(book)) if (!isAnime(g.$1.replaceFirst('tcg:', ''))) g];
+          final mine = book.ownedShows.toSet();
+          final l = anime ? [for (final g in shows) if (mine.contains(g.$1.substring(4))) g, for (final g in shows) if (!mine.contains(g.$1.substring(4))) g] : games;
+          final list = [for (final g in l) if (ql.isEmpty || g.$2.toLowerCase().contains(ql)) g];
+          return CustomScrollView(slivers: [
           SliverPadding(
             padding: pagePad(context, top: 12, bottom: 0),
             sliver: SliverToBoxAdapter(
@@ -2621,17 +2726,21 @@ class _CardGamesPageState extends State<CardGamesPage> {
                 PremiumHero(
                   icon: Icons.style,
                   title: 'Card games',
-                  subtitle: '${cardGameEntries(book).length - 1} card games and VALORANT kinds · tap one for its cards, progress and filters',
+                  subtitle: anime ? '${shows.length} anime shows, each with its 25 most loved characters. The more loved, the rarer the card.' : '${games.length - 1} card games and VALORANT kinds. Tap one for its cards, progress and filters.',
                   color: VColors.violet,
                 ),
                 const SizedBox(height: 12),
-                TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search card games'), onChanged: (v) => setState(() => q = v)),
+                if (shows.isNotEmpty) ...[
+                  PremiumTabs(const [PTab('games', 'Card games', Icons.style), PTab('anime', 'Anime', Icons.animation)], value: tab, onChanged: (v) => setState(() => tab = v)),
+                  const SizedBox(height: 10),
+                ],
+                TextField(decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: anime ? 'Search anime' : 'Search card games'), onChanged: (v) => setState(() => q = v)),
                 const SizedBox(height: 12),
               ]),
             ),
           ),
           if (list.isEmpty)
-            const SliverFillRemaining(hasScrollBody: false, child: Center(child: EmptyPlate('No card game matches.')))
+            const SliverFillRemaining(hasScrollBody: false, child: Center(child: EmptyPlate('Nothing has that name.')))
           else
             SliverPadding(
               padding: pagePad(context, top: 0),
@@ -2640,7 +2749,8 @@ class _CardGamesPageState extends State<CardGamesPage> {
                 delegate: SliverChildBuilderDelegate((c, i) => CardGamePack(kindKey: list[i].$1, name: list[i].$2), childCount: list.length),
               ),
             ),
-        ]),
+          ]);
+        },
       );
     });
     if (widget.embedded) return body;

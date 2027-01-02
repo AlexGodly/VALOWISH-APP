@@ -12,10 +12,12 @@ import '../data/card_book.dart';
 import '../data/card_economy.dart';
 import '../data/catalog.dart' show Item;
 import '../data/perf.dart' show liteEffects, smallPhone;
+import '../data/prints.dart';
 import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_deck.dart' show DeckTitle;
 import 'card_market.dart';
+import 'card_shape.dart';
 import 'card_shop.dart';
 import 'card_sources.dart';
 import 'friends_selling.dart';
@@ -60,11 +62,19 @@ class _CardPageState extends State<CardPage> {
   void initState() {
     super.initState();
     CardEconomy.instance.load();
+    Prints.instance.addListener(_numbers);
     WidgetsBinding.instance.addPostFrameCallback((_) => _ask());
+  }
+
+  void _numbers() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    Prints.instance.removeListener(_numbers);
+    Prints.picked.clear();
+    Prints.open = '';
     _soon?.cancel();
     pc.dispose();
     super.dispose();
@@ -73,7 +83,12 @@ class _CardPageState extends State<CardPage> {
   /// Only the card you stay on is asked for, not every one you swipe past.
   void _ask({bool fresh = false}) {
     if (!mounted || !marketReady(AppScope.of(context))) return;
-    final id = widget.items[page].id;
+    final id = widget.items[page].id, mine = CardBook(AppScope.of(context).data).has(id);
+    if (mine && !theirs) {
+      Prints.open = id;
+      ensureCardData(AppScope.of(context));
+      Prints.instance.ask(AppScope.of(context).data, id);
+    }
     if (!fresh && market[id] != null) return;
     CardMarket.of(id, fresh: fresh).then((m) {
       if (mounted) {
@@ -181,8 +196,9 @@ class _CardPageState extends State<CardPage> {
 
   Widget _card(Item it, int count, double w, CardBook book) {
     final tcg = it.kind.startsWith('tcg:');
-    return CardTilt(
-      color: cardColor(it),
+    return ListenableBuilder(
+      listenable: CardSides.instance,
+      builder: (context, child) => CardTilt(color: cardColor(it), gap: CardSides.instance.sideways(it) ? w * (1 / 0.72 - 0.72) / 2 : 0, child: child!),
       child: SizedBox(
         width: w,
         height: w / 0.72,
@@ -247,6 +263,7 @@ class _CardPageState extends State<CardPage> {
         const SizedBox(height: 4),
         Text('${heldText(book.dupeSince(it.id)).isEmpty ? 'Your duplicates are new' : 'Your duplicates are ${heldText(book.dupeSince(it.id))} old'} and sell for ${heldBonus(book.dupeSince(it.id)).toStringAsFixed(2)} times ${fmt(sellPrice(s.data, it))}. That grows to 3 times after 8 weeks.', style: VText.b(13.5, color: VColors.gold)),
       ],
+      if (!theirs && count > 0 && marketReady(s)) ..._copies(s, it, count, today),
       if (buy != null || seller.isNotEmpty) ...[
         const SizedBox(height: 18),
         if (seller.isNotEmpty) SellerPlate(seller, mine: widget.listing?['mine'] == true, big: true, label: widget.listing?['mine'] == true ? 'Your listing' : 'Sold by'),
@@ -282,6 +299,50 @@ class _CardPageState extends State<CardPage> {
         ),
       ),
       if (m != null && m.sales.isNotEmpty) ...[gap, ..._sales(m)],
+    ];
+  }
+
+  /// 43.1: your copies with their print numbers. With more than one, pick the
+  /// copy that is sold, traded or given next.
+  List<Widget> _copies(AppScope s, Item it, int count, int today) {
+    final book = CardBook(s.data), l = book.prints(it.id), total = Prints.instance.total(it.id) ?? book.printTotal(it.id);
+    final next = book.nextOut(it.id), many = count > 1 && l.isNotEmpty;
+    Widget copy(int n) {
+      final b = printBonus(n, total), on = many && next == n;
+      final c = n == 1 ? VColors.gold : n <= 10 ? VColors.violet : n <= 100 ? kMarketBlue : VColors.muted;
+      return Material(
+        color: on ? c.withValues(alpha: 0.24) : VColors.panel,
+        shape: cutShape(cut: 9, side: BorderSide(color: on ? c : VColors.line, width: on ? 1.8 : 1)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: many ? () => setState(() => Prints.picked[it.id] = n) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text.rich(TextSpan(children: [
+                TextSpan(text: '#${fmt(n)}', style: VText.d(22, weight: FontWeight.w900, color: c == VColors.muted ? VColors.text : c)),
+                if (total >= n) TextSpan(text: '  of ${fmt(total)}', style: VText.b(13, weight: FontWeight.w700, color: VColors.muted)),
+              ])),
+              if (b > 1) ...[
+                const SizedBox(height: 3),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  CoinAmount((today * b).round(), size: 14),
+                  const SizedBox(width: 6),
+                  Text('${b.toStringAsFixed(2)} times', style: VText.b(12, weight: FontWeight.w700, color: VColors.green)),
+                ]),
+              ],
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return [
+      const SizedBox(height: 18),
+      DeckTitle(count > 1 ? 'YOUR COPIES' : 'YOUR COPY', icon: Icons.tag, color: VColors.violet, sub: many ? 'Pick the one to sell, trade or give' : 'Its number stays with it, whoever owns it'),
+      if (l.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: [for (final n in l.take(60)) copy(n)]),
+      if (l.length < count) Padding(padding: EdgeInsets.only(top: l.isEmpty ? 0 : 8), child: Muted(count - l.length == 1 ? '${l.isEmpty ? 'Its' : 'One copy\'s'} number comes in a moment.' : '${fmt(count - l.length)} copies get their numbers in a moment.', size: 13)),
+      if (l.any((n) => n <= 100) && total < 10) Padding(padding: const EdgeInsets.only(top: 8), child: const Muted('Low numbers are worth more once 10 copies exist.', size: 13)),
     ];
   }
 
@@ -439,7 +500,10 @@ class _CardPageState extends State<CardPage> {
 /// A card that leans towards the mouse or your finger, with a light that moves
 /// across it. Still in the lightest performance mode.
 class CardTilt extends StatefulWidget {
-  const CardTilt({super.key, required this.child, required this.color});
+  const CardTilt({super.key, required this.child, required this.color, this.gap = 0});
+
+  /// Empty over and under the card: it lies on its side (43.1).
+  final double gap;
   final Widget child;
   final Color color;
   @override
@@ -480,7 +544,11 @@ class _CardTiltState extends State<CardTilt> {
                   ..setEntry(3, 2, 0.0011)
                   ..rotateX(-o.dy * 0.13)
                   ..rotateY(o.dx * 0.17),
-                child: DecoratedBox(
+                child: Stack(children: [
+                  Positioned.fill(
+                    top: widget.gap,
+                    bottom: widget.gap,
+                    child: DecoratedBox(
                   // 39.1: shadows of a plain box: the phone's graphics chip draws
                   // those directly, instead of blurring a shape again every frame.
                   decoration: BoxDecoration(
@@ -490,10 +558,13 @@ class _CardTiltState extends State<CardTilt> {
                       if (!liteEffects && !smallPhone) BoxShadow(color: widget.color.withValues(alpha: 0.42), blurRadius: 46),
                     ],
                   ),
-                  child: Stack(children: [
+                    ),
+                  ),
                     child!,
                     if (at != null)
                       Positioned.fill(
+                        top: widget.gap,
+                        bottom: widget.gap,
                         child: IgnorePointer(
                           child: ClipPath(
                             clipper: ShapeBorderClipper(shape: cutShape(cut: 10)),
@@ -502,7 +573,6 @@ class _CardTiltState extends State<CardTilt> {
                         ),
                       ),
                   ]),
-                ),
               ),
               child: widget.child,
             ),

@@ -17,6 +17,8 @@ import '../data/monthly_packs.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import 'card_deck.dart' show deckKindName;
+import 'card_shape.dart';
+import 'made_card.dart';
 import 'card_shop.dart' show CoinAmount, coins, cropped, pagePad, gridCols, DrawnCard;
 import 'net_image.dart';
 import 'pack_sfx.dart';
@@ -354,8 +356,21 @@ class PackCardFace extends StatelessWidget {
         ])
       : _face(context);
 
-  Widget _face(BuildContext context) {
-    final h = width * 1.4;
+  /// How much is empty over and under a card lying on its side, in the place of
+  /// an upright one.
+  static double gap(Widget w) {
+    final f = w is GestureDetector ? w.child : w;
+    return f is PackCardFace && CardSides.instance.sideways(f.item, f.crop) ? f.width * (1.4 - 1 / 1.4) / 2 : 0;
+  }
+
+  Widget _face(BuildContext context) => item.kind.startsWith('tcg:') || crop != null || CardRules.instance.crop(item.id) != null
+      ? ListenableBuilder(
+          listenable: CardSides.instance,
+          builder: (context, _) => CardSides.instance.sideways(item, crop) ? SizedBox(width: width, height: width * 1.4, child: Center(child: _framed(context, width / 1.4))) : _framed(context, width * 1.4),
+        )
+      : _framed(context, width * 1.4);
+
+  Widget _framed(BuildContext context, double h) {
     final col = _c(rarity.color);
     final art = _faceArt(item);
     final tall = _tallArt(item);
@@ -371,7 +386,15 @@ class PackCardFace extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: tall && art.isNotEmpty
           ? Stack(fit: StackFit.expand, children: [
-              cropped(item.id, crop: crop, webImage(art, fit: BoxFit.cover, errorBuilder: (_, __, ___) => item.kind.startsWith('tcg:') ? DrawnCard(item) : const SizedBox.shrink())),
+              if (madeBody(item) case final made?)
+                cropped(item, crop: crop, MadeCard.of(item, made))
+              else
+                cropped(
+                item,
+                crop: crop,
+                webImage(art, fit: BoxFit.cover, frameBuilder: learnShape(item), errorBuilder: (_, __, ___) => item.kind.startsWith('tcg:') ? DrawnCard(item) : const SizedBox.shrink()),
+                picture: (f) => webImage(art, fit: BoxFit.fill, frameBuilder: f, errorBuilder: (_, __, ___) => item.kind.startsWith('tcg:') ? DrawnCard(item) : const SizedBox.shrink()),
+              ),
               if (item.kind == 'playercards') Positioned(left: 0, right: 0, bottom: 0, child: _nameBar(col)),
             ])
           : Column(children: [
@@ -387,7 +410,7 @@ class PackCardFace extends StatelessWidget {
                   padding: EdgeInsets.all(width * 0.07),
                   child: item.kind == 'playertitles' || art.isEmpty
                       ? Center(child: Text('"${item.name}"', textAlign: TextAlign.center, style: VText.d(width * 0.11, weight: FontWeight.w900)))
-                      : cropped(item.id, crop: crop, Center(child: webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
+                      : cropped(item, crop: crop, Center(child: webImage(art, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()))),
                 ),
               ),
               _nameBar(col),
@@ -456,6 +479,8 @@ class _TiltCardState extends State<TiltCard> with SingleTickerProviderStateMixin
               child: Stack(clipBehavior: Clip.none, children: [
                 if (widget.glow != null)
                   Positioned.fill(
+                    top: PackCardFace.gap(widget.child),
+                    bottom: PackCardFace.gap(widget.child),
                     child: DecoratedBox(
                       decoration: BoxDecoration(boxShadow: [BoxShadow(color: widget.glow!.withValues(alpha: 0.75), blurRadius: 40, spreadRadius: 6)]),
                     ),
@@ -463,6 +488,8 @@ class _TiltCardState extends State<TiltCard> with SingleTickerProviderStateMixin
                 widget.child,
                 if (widget.holo)
                   Positioned.fill(
+                    top: PackCardFace.gap(widget.child),
+                    bottom: PackCardFace.gap(widget.child),
                     child: IgnorePointer(
                       child: Opacity(
                         opacity: (tilt.distance * 0.55).clamp(0.0, 0.55),
@@ -2301,6 +2328,7 @@ class _Card3DState extends State<_Card3D> with SingleTickerProviderStateMixin {
     final r = widget.rarity;
     final facing = math.cos(ry) * math.cos(rx) >= 0;
     final glow = r.level >= 2 ? _c(r.color) : null;
+    final side = PackCardFace.gap(PackCardFace(item: widget.item, rarity: r, width: w));
     return GestureDetector(
       onTap: () => Navigator.pop(context),
       child: Material(
@@ -2329,13 +2357,15 @@ class _Card3DState extends State<_Card3D> with SingleTickerProviderStateMixin {
                     ..rotateY(ry),
                   child: Stack(clipBehavior: Clip.none, children: [
                     if (glow != null && facing)
-                      Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.7), blurRadius: 40, spreadRadius: 6)]))),
+                      Positioned.fill(top: side, bottom: side, child: DecoratedBox(decoration: BoxDecoration(boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.7), blurRadius: 40, spreadRadius: 6)]))),
                     facing
                         ? PackCardFace(item: widget.item, rarity: r, width: w)
-                        : Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: PackCardBack(width: w)),
+                        : Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: side > 0 ? SizedBox(width: w, height: w * 1.4, child: Center(child: RotatedBox(quarterTurns: 1, child: PackCardBack(width: w / 1.4)))) : PackCardBack(width: w)),
                     // A holo sheen that moves as the card turns.
                     if (facing)
                       Positioned.fill(
+                        top: side,
+                        bottom: side,
                         child: IgnorePointer(
                           child: Opacity(
                             opacity: (math.sin(ry).abs() * 0.6 + rx.abs() * 0.5).clamp(0.0, 0.55),
