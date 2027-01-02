@@ -11,7 +11,7 @@ import '../games/discs.dart';
 import '../games/game_files.dart';
 import '../games/party.dart' show letterWorth;
 import 'board_page.dart' show HowLines;
-import 'boards_grid.dart' show Fitted, boardFrame;
+import 'boards_grid.dart' show Fitted;
 import 'minigames_screen.dart' show MiniGameDef, confirmLeaveRun, miniDef, showRunResult;
 import 'pack_rip.dart' show sfxPlay;
 import 'puzzle_page.dart' show PuzzleLoad;
@@ -792,6 +792,7 @@ class Archery extends Skill {
 
 class Darts extends Skill {
   Darts(super.r) {
+    _off = -r.nextDouble() * 5;
     _say();
   }
   @override
@@ -837,7 +838,7 @@ class Darts extends Skill {
       sfxPlay(v == 0 ? 'lose' : 'hit_2', volume: 0.35);
       step = 0;
       n++;
-      _off = time;
+      _off = time - r.nextDouble() * 3;
       if (n == 15) over = true;
       if (n % 3 == 0 && !over) _clear = time + 0.9;
     }
