@@ -2,6 +2,7 @@
 // which way a line runs and smooths along it, never across, so lines stay lines
 // instead of turning into steps or blur. uSharp > 0 then brings contrast back,
 // less where there already is some, and never past the pixels around it.
+// uSharp < 0 evens out specks.
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 precision highp float;
@@ -42,6 +43,25 @@ vec3 edge(float w, float u, float l, float c, float r, float d) {
 
 void main() {
   vec2 p = uSrc.xy + FlutterFragCoord().xy / uSize * uSrc.zw - 0.5;
+  if (uSharp < 0.0) {
+    // The specks a small saved picture has around its lines: evened out with
+    // the pixels of nearly the same colour, so the lines aren't touched.
+    vec2 q = floor(p + 0.5);
+    vec3 here = px(q);
+    vec3 mix0 = vec3(0.0);
+    float all0 = 0.0;
+    for (int y = -2; y <= 2; y++) {
+      for (int x = -2; x <= 2; x++) {
+        vec3 o0 = px(q + vec2(float(x), float(y)));
+        vec3 d0 = o0 - here;
+        float w0 = exp(-dot(d0, d0) / (uSharp * uSharp) - float(x * x + y * y) * 0.18);
+        mix0 += o0 * w0;
+        all0 += w0;
+      }
+    }
+    fragColor = vec4(mix0 / all0, 1.0);
+    return;
+  }
   if (uSharp > 0.0) {
     vec2 q = floor(p + 0.5);
     vec3 e = px(q);
@@ -54,7 +74,10 @@ void main() {
     vec3 hitMin = lo / max(4.0 * hi, vec3(1e-4));
     vec3 hitMax = (1.0 - hi) / min(4.0 * lo - 4.0, vec3(-1e-4));
     vec3 k = max(-hitMin, hitMax);
-    float lobe = max(-0.1875, min(max(k.r, max(k.g, k.b)), 0.0)) * uSharp;
+    // Flat colour stays flat: only real edges get crisper.
+    vec3 span = hi - lo;
+    float real = smoothstep(0.05, 0.22, max(span.r, max(span.g, span.b)));
+    float lobe = real * max(-0.1875, min(max(k.r, max(k.g, k.b)), 0.0)) * uSharp;
     fragColor = vec4(clamp((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 0.0, 1.0), 1.0);
     return;
   }
