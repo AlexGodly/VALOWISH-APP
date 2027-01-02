@@ -9,6 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:valowish/src/games/board_list.dart';
 import 'package:valowish/src/games/board_match.dart';
 import 'package:valowish/src/games/game_files.dart';
+import 'package:valowish/src/data/app_data.dart';
+import 'package:valowish/src/data/catalog.dart';
+import 'package:valowish/src/data/cloud.dart';
+import 'package:valowish/src/data/game_content.dart';
+import 'package:valowish/src/platform/updater.dart';
+import 'package:valowish/src/riot/riot_accounts.dart';
+import 'package:valowish/src/ui/widgets.dart';
 import 'package:valowish/src/ui/board_page.dart';
 import 'package:valowish/src/ui/theme.dart';
 
@@ -35,12 +42,13 @@ void main() {
         addTearDown(tester.view.reset);
         final n = info.seats.last, r = math.Random(4), t = BoardTable(info: info, names: ['you', for (var i = 1; i < n; i++) 'bot:b$i'], me: 0, seed: 11, level: 1, stuff: _stuff);
         await tester.pump();
-        await tester.pumpWidget(MaterialApp(
+        final d = AppData();
+        await tester.pumpWidget(AppScope(data: d, catalog: Catalog(), cloud: CloudSync(d), cloudAvailable: false, riot: RiotAccounts(), updater: Updater(), content: GameContent(), child: MaterialApp(
           theme: buildTheme(),
           home: Scaffold(
             body: ListenableBuilder(listenable: t, builder: (_, __) => t.g == null ? const SizedBox() : Column(children: [const SizedBox(height: 56), SeatBar(t, goal: info.goal), Expanded(child: boardView(info.id, t))])),
           ),
-        ));
+        )));
         await tester.pump(const Duration(milliseconds: 100));
         final g = t.g!;
         var k = 0, seen = 0;

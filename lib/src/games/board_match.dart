@@ -43,6 +43,11 @@ class BoardTable extends ChangeNotifier {
   bool failed = false;
   final List<(int, String)> log = [];
   final Map<int, (int, String)> _early = {};
+
+  /// A number for the moves so far, one for each length: the same number, the
+  /// same moves.
+  final List<int> _marks = [7];
+  bool _again = false;
   Timer? _tick, _bot;
 
   /// When the turn began, and how often someone let their time run out.
@@ -80,10 +85,14 @@ class BoardTable extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _stuff = x;
     g = info.make(names.length, seed, x);
     since = math.max(_now, startIn);
     final l = [...log];
     log.clear();
+    _marks
+      ..clear()
+      ..add(7);
     for (final (s, m) in l) {
       _do(s, m);
     }
@@ -93,6 +102,7 @@ class BoardTable extends ChangeNotifier {
     notifyListeners();
   }
 
+  BoardStuff? _stuff;
   void retry() => failed ? _begin() : null;
   bool _gone = false;
   @override
@@ -146,6 +156,7 @@ class BoardTable extends ChangeNotifier {
     final t = g!, was = t.turns, about = _about(t);
     if (!t.play(s, m)) return false;
     log.add((s, m));
+    _marks.add(m.codeUnits.fold(_marks.last * 31 + s, (a, c) => (a * 31 + c) & 0x3FFFFFFF));
     if (waiting != null && (waiting!.$1 == s || !t.turns.contains(me))) waiting = null;
     // What everyone does at the same time has one clock; everything else starts
     // it over.
@@ -211,13 +222,33 @@ class BoardTable extends ChangeNotifier {
         }
       case 'hb':
         final n = (j['n'] as num?)?.toInt() ?? 0;
+        if (g == null) break;
         if (n > log.length) _need();
+        if (n <= log.length && j['h'] != _marks[n]) {
+          // Not the same game any more (you led, and lost the connection).
+          if (!leading) _from0();
+          break;
+        }
         // A new leader who missed something gets it from the others.
         if (n < log.length) _tell(n);
       case 'need':
         if (leading) _tell(math.max(0, i));
       case 'log':
         final l = j['l'] as List? ?? const [];
+        if (g == null) break;
+        if (_again && i == 0) {
+          _again = false;
+          _early.clear();
+          log.clear();
+          _marks
+            ..clear()
+            ..add(7);
+          g = info.make(names.length, seed, _stuff!);
+          waiting = null;
+        } else if (i <= log.length && j['h'] != _marks[i]) {
+          if (!leading) _from0();
+          break;
+        }
         for (final (k, x) in l.indexed) {
           if (x is List && x.length == 2) _early[i + k] = ((x[0] as num).toInt(), '${x[1]}');
         }
@@ -230,8 +261,8 @@ class BoardTable extends ChangeNotifier {
   }
 
   void _tell(int from) {
-    for (var a = from; a < log.length; a += 60) {
-      send?.call({'k': 'log', 'i': a, 'l': [for (final (s, m) in log.skip(a).take(60)) [s, m]]});
+    for (var a = math.min(from, log.length); a < log.length; a += 60) {
+      send?.call({'k': 'log', 'i': a, 'h': _marks[a], 'l': [for (final (s, m) in log.skip(a).take(60)) [s, m]]});
     }
   }
 
@@ -241,8 +272,22 @@ class BoardTable extends ChangeNotifier {
     send?.call({'k': 'need', 'i': log.length});
   }
 
+  void _from0() {
+    _again = true;
+    if (_now - _asked < 1500) return;
+    _asked = _now;
+    send?.call({'k': 'need', 'i': 0});
+  }
+
+  void _heart() {
+    if (solo || _now - _beat < (over ? 1200 : 5000)) return;
+    _beat = _now;
+    send!({'k': 'hb', 'n': log.length, 'h': _marks[log.length]});
+  }
+
   void _step() {
     final t = g;
+    if (t != null && leading) _heart();
     if (t == null || over) return notifyListeners();
     final now = _now;
     if (now < startIn) return notifyListeners();
@@ -251,10 +296,6 @@ class BoardTable extends ChangeNotifier {
       waiting = null;
     }
     if (leading) {
-      if (!solo && now - _beat > 5000) {
-        _beat = now;
-        send!({'k': 'hb', 'n': log.length});
-      }
       if ((!solo || timed) && now - since > _limit + 400) _timeOut(t);
       if (_bot == null) _plan();
     }

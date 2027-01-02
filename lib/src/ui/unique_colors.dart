@@ -112,7 +112,7 @@ Color uniqueColor(String key) => _memo[key] ??= () {
       if (_hub.containsKey(key)) {
         // The home's cards and sections share one deck, so none repeat.
         final i = _hub.keys.toList().indexOf(key);
-        return Color(_deck('hub')[i % kDistinct.length]);
+        return _tone(_deck('hub'), i);
       }
       final prefix = key.split(':').first;
       final l = _group(prefix);
