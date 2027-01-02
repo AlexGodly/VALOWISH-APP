@@ -19,7 +19,7 @@ class CardSides extends ChangeNotifier {
   /// Width through height of the pictures seen since the app started.
   final Map<String, double> _shape = {};
   Set<String>? _side;
-  Set<String> get _sides => _side ??= {for (final x in StorePrefs.instance.get<List>(_key)) '$x'};
+  Set<String> get _sides => _side ??= {for (final x in StorePrefs.instance.get<String>(_key).split('|')) if (x.isNotEmpty) x};
 
   /// Only whole cards are turned: not items (CS2, Fortnite), anime portraits or
   /// VALOWISH's own cards, which have a frame of their own.
@@ -42,7 +42,7 @@ class CardSides extends ChangeNotifier {
       return;
     }
     side ? _sides.add(it.id) : _sides.remove(it.id);
-    StorePrefs.instance.put(_key, _sides.take(3000).toList());
+    StorePrefs.instance.put(_key, _sides.take(3000).join('|'));
     WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
   }
 

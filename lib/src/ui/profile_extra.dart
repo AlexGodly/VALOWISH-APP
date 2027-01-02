@@ -22,25 +22,6 @@ int valorantStreak(Object? saved, [DateTime? now]) {
   return live ? (m['n'] as num?)?.toInt() ?? 0 : 0;
 }
 
-/// The streak as a small plate: a flame and how many days.
-class StreakPlate extends StatelessWidget {
-  const StreakPlate(this.days, {super.key});
-  final int days;
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: 'A VALORANT match every day for $days day${days == 1 ? '' : 's'}',
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(6, 3, 9, 3),
-          decoration: ShapeDecoration(color: const Color(0xB3000000), shape: cutShape(cut: 5, side: const BorderSide(color: Color(0xCCFF8A3D)))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.local_fire_department, size: 16, color: Color(0xFFFF8A3D)),
-            const SizedBox(width: 4),
-            Text('$days day${days == 1 ? '' : 's'}', style: VText.b(13, weight: FontWeight.w800, color: Colors.white)),
-          ]),
-        ),
-      );
-}
-
 /// Every badge someone shows, with a search and a sort.
 class ProfileBadges extends StatefulWidget {
   const ProfileBadges({super.key, required this.badges, required this.name, this.me = false, this.hidden = 0, this.onEdit});

@@ -122,7 +122,7 @@ const kProfileTabs = [
 /// sections you hide).
 const kHeadParts = [
   ('head.level', 'Level', 'Your VALOWISH level next to your name'),
-  ('head.streak', 'VALORANT streak', 'How many days in a row you played a match'),
+  ('head.streak', 'VALORANT streak', 'A tile in your Overview: how many days in a row you played a match'),
   ('head.badges', 'Badge', 'The badge under your name'),
   ('head.status', 'Status', 'Online, idle or busy, and what you play, for your friends'),
 ];

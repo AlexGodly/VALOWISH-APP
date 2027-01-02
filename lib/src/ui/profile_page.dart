@@ -340,7 +340,6 @@ class _ProfilePageState extends State<ProfilePage> {
     final u = '${d['username'] ?? ''}', name = _name(s, d);
     bool has(String k) => !layout.blocksOff.contains(k);
     final lvl = has('head.level') && cards['xp'] is num ? MiniStats.levelFor((cards['xp'] as num).toInt()) : 0;
-    final streak = has('head.streak') ? valorantStreak(cards['playStreak']) : 0;
     final (all, badges) = _badgesOf(s, d);
     final bg = me ? myBackground(s) : '${d['bg'] ?? ''}';
     // 43.0: folded to a strip, as it was, or opened to see the whole picture.
@@ -406,11 +405,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ]),
                 if (u.isNotEmpty && u != name && !(strip && narrow)) Text('@$u', style: VText.b(12.5, weight: FontWeight.w600, color: Colors.white70)),
-                if (streak > 0 || has('head.badges') && (badges.isNotEmpty || d['joined'] != null))
+                if (has('head.badges') && (badges.isNotEmpty || d['joined'] != null))
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Wrap(spacing: 7, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      if (streak > 0) StreakPlate(streak),
                       if (has('head.badges') && (badges.isNotEmpty || d['joined'] != null))
                         VwBadgeRow(
                           data: {'badges': badges, if (!strip) 'joined': d['joined']},
@@ -842,6 +840,8 @@ class _ProfilePageState extends State<ProfilePage> {
           onTap: () => m.length > 1 ? _split(label, m, who, unit: unit, icon: icon, image: image, color: c) : _view(m.keys.first),
         );
     final streak = asMap(cards?['checkIn'])['n'];
+    // 43.1: the VALORANT streak is here now, next to the check-in one.
+    final played = layout.blocksOff.contains('head.streak') ? 0 : valorantStreak(cards?['playStreak']);
     final tiles = <Widget>[
       if (vp.isNotEmpty) sum('VP', vp, VColors.red, image: kVpIcon),
       if (rad.isNotEmpty) sum('Radianite', rad, const VColor(0xFF7FE0D0), image: kRadIcon),
@@ -852,6 +852,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (cardsWorth > 0) ProfileTile('Cards worth', CoinAmount(cardsWorth, size: 19), icon: Icons.savings_outlined, color: VColors.green, onTap: () => to('cards')),
       if (cards?['coins'] is num) ProfileTile('WishCoins', CoinAmount((cards!['coins'] as num).toInt(), size: 19), icon: Icons.toll, color: VColors.gold, onTap: () => to('cards')),
       if (streak is num) ProfileTile('Check-in streak', ProfileTile.number('$streak day${streak == 1 ? '' : 's'}'), icon: Icons.local_fire_department, color: VColors.amber, onTap: () => to('cards')),
+      if (played > 0) ProfileTile('VALORANT streak', ProfileTile.number('$played day${played == 1 ? '' : 's'}'), icon: Icons.local_fire_department, color: const VColor(0xFFFF6B3D), sub: 'a match every day'),
     ];
     if (tiles.isEmpty && riots.isEmpty && favs.isEmpty) {
       return [_Message(icon: Icons.auto_awesome_outlined, title: 'Nothing here yet', text: _isMe(s) ? 'Add a Riot account or open a pack in Minigames, and your profile fills up.' : 'They haven\'t added anything yet, or keep it hidden.')];

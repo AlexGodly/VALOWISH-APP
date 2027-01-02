@@ -16,6 +16,7 @@ import '../data/app_data.dart';
 import '../data/bridge.dart';
 import '../data/catalog.dart';
 import '../data/json_util.dart';
+import '../data/pass_book.dart';
 import '../data/prices.dart';
 import '../engine/engine.dart' show fmt, uid;
 import 'collection_actions.dart';
@@ -33,7 +34,7 @@ import 'skin_lines.dart';
 import 'net_image.dart';
 import 'theme.dart';
 import 'widgets.dart';
-import 'profile_screen.dart' show PurchasesView;
+import 'profile_screen.dart' show PurchasesView, loadPasses, passArtOf, purchaseName;
 import 'premium_tabs.dart';
 
 const _tabs = [
@@ -447,10 +448,93 @@ class _PriorityPlanTab extends StatefulWidget {
 }
 
 class _PriorityPlanTabState extends State<_PriorityPlanTab> {
+  /// 43.1: drag to reorder, move to the top or bottom, take out or add skins.
+  Widget _edit(AppScope s, AppData d) {
+    final l = [for (final i in d.priority) if (!i.contains(':') && !d.owns(i)) i];
+    void put(List<String> to, String moved) => d.orderPriority(to, moved);
+    void move(String id, int to) => put([...l]..remove(id)..insert(to, id), id);
+    Future<void> add() async {
+      final id = await pickSkin(context, title: 'ADD TO PRIORITY');
+      if (id == null || !mounted) return;
+      if (d.priority.contains(id)) return toast(context, 'That skin is in your Priority list already.');
+      if (d.owns(id)) return toast(context, 'You own that skin already.');
+      d.toggle('priority', id);
+      // New skins start at the bottom: move them up from there.
+      put([...l, id], id);
+    }
+
+    final narrow = MediaQuery.sizeOf(context).width < 620;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+        child: Row(children: [
+          Expanded(child: Muted(l.isEmpty ? 'Nothing in it yet.' : narrow ? 'Hold a skin by its handle to move it.' : 'Drag a skin by its handle to move it. The order is saved as you go.', size: 13)),
+          OutlinedButton.icon(onPressed: add, icon: const Icon(Icons.add, size: 18), label: const Text('Add')),
+          const SizedBox(width: 8),
+          FilledButton(onPressed: () => setState(() => editing = false), child: const Text('Done')),
+        ]),
+      ),
+      if (l.isEmpty)
+        const Padding(padding: EdgeInsets.all(16), child: EmptyPlate('Your Priority list is empty. Add the skins you want most.'))
+      else
+        Expanded(
+          child: ReorderableListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 160),
+            buildDefaultDragHandles: false,
+            itemCount: l.length,
+            onReorder: (from, to) => put([...l]..removeAt(from)..insert(to > from ? to - 1 : to, l[from]), l[from]),
+            itemBuilder: (context, i) {
+              final it = s.catalog.item(l[i]), p = priceOf(d, it);
+              return Padding(
+                key: ValueKey(l[i]),
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Material(
+                  color: VColors.panel,
+                  shape: cutShape(cut: 9, side: const BorderSide(color: VColors.line)),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                    child: Row(children: [
+                      ReorderableDragStartListener(index: i, child: const MouseRegion(cursor: SystemMouseCursors.grab, child: Padding(padding: EdgeInsets.all(9), child: Icon(Icons.drag_indicator, color: VColors.muted)))),
+                      SizedBox(width: 34, child: Text('${i + 1}', textAlign: TextAlign.center, style: VText.d(18, weight: FontWeight.w900, color: i < 3 ? VColors.gold : VColors.text))),
+                      SizedBox(width: narrow ? 74 : 110, child: Art(it, height: 38)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(14, weight: FontWeight.w800)),
+                          Text(p == null ? 'Price unknown' : '${fmt(p)} VP', style: VText.b(12.5, color: VColors.muted)),
+                        ]),
+                      ),
+                      if (!narrow) ...[
+                        _editButton('To the top', Icons.vertical_align_top, i == 0 ? null : () => move(l[i], 0)),
+                        _editButton('To the bottom', Icons.vertical_align_bottom, i == l.length - 1 ? null : () => move(l[i], l.length - 1)),
+                        _editButton('Take out', Icons.close, () => d.toggle('priority', l[i])),
+                      ] else
+                        PopupMenuButton<String>(
+                          tooltip: 'More',
+                          onSelected: (v) => v == 'top' ? move(l[i], 0) : v == 'end' ? move(l[i], l.length - 1) : d.toggle('priority', l[i]),
+                          itemBuilder: (_) => [
+                            if (i > 0) const PopupMenuItem(value: 'top', child: Text('To the top')),
+                            if (i < l.length - 1) const PopupMenuItem(value: 'end', child: Text('To the bottom')),
+                            const PopupMenuItem(value: 'out', child: Text('Take out')),
+                          ],
+                        ),
+                    ]),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+    ]);
+  }
+
   /// Simulation only: what your VP would cover. Never saved.
   num? simVp;
   bool all = false;
   bool coveredOnly = true;
+  /// 43.1: changing the order of your Priority list right here.
+  bool editing = false;
+
   /// Off: only your Priority list. On: the rest of your Wishlist after it.
   bool withWishlist = false;
   // 18.0: filters (several weapons and editions at once); ranks stay the
@@ -461,6 +545,7 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
   Widget build(BuildContext context) {
     return Live(builder: (context, s) {
       final d = s.data;
+      if (editing) return _edit(s, d);
       final real = _balance(s);
       final vp = simVp ?? real;
       final targets = [...d.priority, if (withWishlist) ...d.wishlist.where((i) => !d.priority.contains(i))].where((i) => !i.contains(':') && !d.owns(i)).toList();
@@ -539,7 +624,8 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
         ]),
         const SizedBox(height: 4),
         Row(children: [
-          Expanded(child: Muted(withWishlist ? 'Your Priority list, then the rest of your Wishlist. Tap a skin to open it.' : 'Your Priority list, in order. Tap a skin to open it.', size: 11)),
+          Expanded(child: Muted(withWishlist ? 'Your Priority list, then the rest of your Wishlist. Tap a skin to open it.' : 'Your Priority list, in order. Tap a skin to open it.', size: 12)),
+          TextButton.icon(onPressed: () => setState(() => editing = true), icon: const Icon(Icons.edit_outlined, size: 17), label: const Text('Edit')),
           TextButton.icon(
             onPressed: total - vp > 0 ? () => planJump.value = (tab: 'calc', need: total - vp) : null,
             icon: const Icon(Icons.calculate_outlined, size: 16),
@@ -654,6 +740,9 @@ class _PriorityPlanTabState extends State<_PriorityPlanTab> {
     });
   }
 }
+
+/// A small button of the Priority plan's edit mode.
+Widget _editButton(String tip, IconData icon, VoidCallback? f) => IconButton(tooltip: tip, visualDensity: VisualDensity.compact, onPressed: f, icon: Icon(icon, size: 20));
 
 /// One ranked skin: full rank, full name, full edition and price, covered tick. Tap opens the skin.
 class _PlanRow extends StatelessWidget {
@@ -2239,6 +2328,20 @@ mixin _SpentExtras on State<_MoneySpentTab> {
     ]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
     if (list.isEmpty) return const [];
     final total = list.fold<num>(0, (a, p) => a + (p['price'] as num));
+    // 43.1: Battle Passes with their own name and one of their skins, and
+    // every other item once its list is here.
+    bool pass(Map p) => '${p['itemId']}'.startsWith('battlepass:');
+    if (list.any(pass) && !PassBook.instance.loaded) loadPasses(s);
+    for (final p in list) {
+      final it = s.catalog.item('${p['itemId']}');
+      if (!pass(p) && !it.known && it.kind.isNotEmpty) s.catalog.ensure(it.kind);
+    }
+    Widget picture(Map p) {
+      if (!pass(p)) return Art(s.catalog.item('${p['itemId']}'), height: 24);
+      final art = passArtOf(s, '${p['itemId']}');
+      return art.isEmpty ? const Icon(Icons.military_tech, color: VColor(0xFF6FD27C)) : webImage(art, height: 24, fit: BoxFit.contain);
+    }
+
     return [
       const SizedBox(height: 10),
       Eyebrow('Your purchases in money · ${_money(total * perVp, target)}'),
@@ -2246,8 +2349,8 @@ mixin _SpentExtras on State<_MoneySpentTab> {
         ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          leading: SizedBox(width: 60, child: Art(s.catalog.item('${p['itemId']}'), height: 24)),
-          title: Text(s.catalog.item('${p['itemId']}').name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          leading: SizedBox(width: 60, child: picture(p)),
+          title: Text(purchaseName(s, p), maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text('${fmt(p['price'] as num)} VP · ${'${p['date'] ?? ''}'.split('T').first}', style: VText.m(10)),
           trailing: Text('≈ ${_money((p['price'] as num) * perVp, target)}', style: VText.m(12, color: VColors.text)),
         ),

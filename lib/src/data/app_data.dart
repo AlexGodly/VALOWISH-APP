@@ -659,6 +659,15 @@ class AppData extends ChangeNotifier {
     save();
   }
 
+  /// 43.1: the whole order at once, from the Priority plan's edit mode. What
+  /// isn't in [ids] (owned or hidden there) stays, after them.
+  void orderPriority(List<String> ids, String moved) {
+    final all = priority, l = [for (final x in ids) if (all.contains(x)) x];
+    db['priority'] = [...l, for (final x in all) if (!l.contains(x)) x];
+    _history('Priority reordered', 'priority', moved);
+    save();
+  }
+
   /// Moves several Priority items together (keeping their order) so the first
   /// one lands at [to] (0-based, counted in the list without them).
   void movePriorityGroup(List<String> group, int to) {
