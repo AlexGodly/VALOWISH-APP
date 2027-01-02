@@ -10,6 +10,7 @@ import '../data/store_prefs.dart';
 import '../data/tab_layout.dart';
 import 'home_shell.dart' show DockPreview, mainTabIcon;
 import 'shell_tabs.dart' show TabEntry, TabRowLook;
+import 'settings_files.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'premium_tabs.dart';
@@ -677,6 +678,7 @@ class _TabPresetsState extends State<TabPresets> {
                 icon: const Icon(Icons.more_vert, color: VColors.muted),
                 onSelected: (v) async {
                   if (v == 'edit') return _edit(s, preset);
+                  if (v == 'export') return exportPresets(context, [preset]);
                   final l = _all(s);
                   if (v == 'update') _write(s, [for (final x in l) x['id'] == preset['id'] ? {...x, 'layout': TabLayout.snapshot()} : x]);
                   if (v == 'rename') {
@@ -691,6 +693,7 @@ class _TabPresetsState extends State<TabPresets> {
                   PopupMenuItem(value: 'edit', child: Text('Edit its tabs')),
                   PopupMenuItem(value: 'update', child: Text('Save my current tabs into it')),
                   PopupMenuItem(value: 'rename', child: Text('Rename')),
+                  PopupMenuItem(value: 'export', child: Text('Export as a file')),
                   PopupMenuItem(value: 'delete', child: Text('Delete')),
                 ],
               ),
@@ -722,7 +725,11 @@ class _TabPresetsState extends State<TabPresets> {
         final ql = q.trim().toLowerCase();
         final l = [for (final x in _all(s)) if ('${x['name']}'.toLowerCase().contains(ql)) x];
         return Scaffold(
-          appBar: AppBar(title: const Text('TAB PRESETS')),
+          appBar: AppBar(title: const Text('TAB PRESETS'), actions: [
+            IconButton(tooltip: 'Import a file', onPressed: () => importAnyFile(context), icon: const Icon(Icons.file_download_outlined)),
+            IconButton(tooltip: 'Export them all', onPressed: _all(s).isEmpty ? null : () => exportPresets(context, _all(s)), icon: const Icon(Icons.file_upload_outlined)),
+            const SizedBox(width: 6),
+          ]),
           body: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),

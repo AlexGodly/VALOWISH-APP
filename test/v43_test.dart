@@ -7,6 +7,9 @@ import 'package:valowish/src/data/catalog.dart';
 import 'package:valowish/src/data/drop_plan.dart';
 import 'package:valowish/src/data/monthly_packs.dart';
 import 'package:valowish/src/data/online.dart';
+import 'package:valowish/src/data/settings_file.dart';
+import 'package:valowish/src/data/store_prefs.dart';
+import 'package:valowish/src/data/tab_layout.dart';
 import 'package:valowish/src/data/tcg_book.dart';
 import 'package:valowish/src/ui/collectors.dart' show bgArt, cardShape, encodeBg, parseBg, shapedArt;
 import 'package:valowish/src/ui/profile_extra.dart' show valorantStreak;
@@ -186,5 +189,31 @@ void main() {
     final raw = encodeBg('x', 0, 0, 1, 't');
     expect([cardShape(raw), parseBg(raw).id, shapedArt(it, raw), bgArt(it, raw)], ['t', 'x', 'tall', 'tall']);
     expect(encodeBg('x', 0, 0, 1), 'x');
+  });
+
+  test('a section goes into a file and comes back, and nothing else with it', () async {
+    final p = StorePrefs.instance;
+    await p.put('sound.click', false);
+    final f = readFile(await sectionFile('sounds', 'SOUNDS'));
+    expect([f.kind, f.section, f.title], ['settings', 'sounds', 'SOUNDS']);
+    await p.put('sound.click', true);
+    await p.put('live.score', true);
+    (f.body['settings'] as Map)
+      ..['live.score'] = false
+      ..['sound.dock'] = 'no';
+    await applySection(f);
+    expect([p.on('sound.click'), p.on('live.score'), p.on('sound.dock')], [false, true, true]);
+    await p.put('sound.click', true);
+    expect(readFile('{"app":"other"}').ok, isFalse);
+    expect(readFile('hello').ok, isFalse);
+  });
+
+  test('tab presets travel as a file and never take a name twice', () {
+    final f = readFile(presetsFile([{'name': 'Mine', 'layout': TabLayout.bare}]));
+    expect([f.kind, f.count], ['tab-presets', 1]);
+    final l = presetsFrom(f, [{'name': 'mine'}]);
+    expect(l.single['name'], 'Mine 2');
+    expect(TabLayout.same(l.single['layout'] as Map, TabLayout.bare), isTrue);
+    expect(presetsFrom(f, const [], room: 0), isEmpty);
   });
 }

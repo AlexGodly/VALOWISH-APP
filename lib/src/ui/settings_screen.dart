@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/perf.dart';
 import 'admin_screen.dart' show AdminState, AdminSettings, AppSettings;
+import 'settings_files.dart';
 import 'settings_index.dart';
 import 'window_settings.dart';
 import '../platform/app_window.dart' show AppWindow, GraphicsCard;
@@ -154,6 +155,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 )
               : const Text('SETTINGS'),
           actions: [
+            if (!searching)
+              IconButton(tooltip: 'Import a settings file', icon: const Icon(Icons.file_download_outlined), onPressed: () => importAnyFile(context)),
             IconButton(
               tooltip: searching ? 'Close search' : 'Search settings',
               icon: Icon(searching ? Icons.close : Icons.search),
@@ -1047,7 +1050,7 @@ class _SettingsSectionState extends State<SettingsSection> {
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: open
-                ? Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children))
+                ? Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...widget.children, SectionExport(id: widget.id, title: widget.title)]))
                 : const SizedBox(width: double.infinity),
           ),
         ]),

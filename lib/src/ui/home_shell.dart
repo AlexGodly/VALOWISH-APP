@@ -6,7 +6,7 @@ import 'share_links.dart' show openShareFromStartLink;
 import 'online_ui.dart' show enterParty;
 import 'minigames_tabs.dart';
 import 'special_drops.dart' show applyCardRules;
-import 'admin_screen.dart' show AppBanner, AdminState, AppSettings, openAdmin;
+import 'admin_screen.dart' show AppBanner, AdminState, AppSettings;
 import 'card_shop.dart' show CardCollection, autoClaimMatches;
 import 'dart:async' show Timer;
 import '../data/online.dart';
@@ -593,31 +593,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
         child: Row(children: [
-          // 18.0.1: admins open the admin section from the logo.
+          // Whether this account is an admin, for Settings.
           Live(builder: (context, s) {
             AdminState.instance.check(s);
-            // 27.2: on desktop the side rail already has the logo, so just one.
-            if (wide) return const SizedBox.shrink();
-            return ListenableBuilder(
-              listenable: AdminState.instance,
-              builder: (context, _) {
-                final admin = AdminState.instance.shown;
-                return InkWell(
-                  onTap: admin ? () => openAdmin(context) : null,
-                  customBorder: cutShape(cut: 6),
-                  child: Tooltip(
-                    message: admin ? 'Admin' : 'VALOWISH',
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      // 27.1.1: just the logo (no wordmark); admins tap it.
-                      child: const AppMark(place: 'top', size: 26),
-                    ),
-                  ),
-                );
-              },
-            );
+            return const SizedBox.shrink();
           }),
-          if (!wide) const SizedBox(width: 9),
           // 36.0: you, then the Riot account that is open.
           ValowishChip(name: wide),
           // The switcher takes the room that's left and shrinks long names. Its
@@ -631,11 +611,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           const SizedBox(width: 6),
           // Wide screens: the wallet sits in the top bar. Phones: its own row below.
           if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-            icon: const VIcon(VGlyph.settings, size: 22, color: VColors.text),
-          ),
+          // 43.0: what is new, your Riot chats and Settings, drawn alike.
+          const TopActions(),
         ]),
       ),
     );
@@ -735,7 +712,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         backgroundColor: Colors.transparent,
         body: VBackground(
           child: Row(children: [
-            if (specialDock) SfxTag('none', child: SpecialRail(tabs: _places(context, _dock(context)), top: const _RailLogo())) else _Rail(index: index, onTap: _go, tabs: _dock(context)),
+            if (specialDock) SfxTag('none', child: SpecialRail(tabs: _places(context, _dock(context)))) else _Rail(index: index, onTap: _go, tabs: _dock(context)),
             Expanded(child: Column(children: [
               header,
               Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1720), child: pages))),
@@ -868,7 +845,7 @@ class DockPreview extends StatelessWidget {
           for (final t in tabs)
             DockEntry(label: t.name, center: t.page == kValowishPage, active: t == lit, icon: (size, color) => SizedBox(width: size + 10, height: size + 8, child: Center(child: _dockIcon(t, size, color, t == lit))), onTap: () => go(t.page)),
         ];
-    if (rail) return specialDock ? SpecialRail(tabs: places(), top: const AppMark(place: 'top', size: 30)) : _Rail(index: lit.page, onTap: go, tabs: tabs);
+    if (rail) return specialDock ? SpecialRail(tabs: places()) : _Rail(index: lit.page, onTap: go, tabs: tabs);
     return LayoutBuilder(builder: (context, box) => specialDock && SpecialDock.fits(box.maxWidth, tabs.length) ? SpecialDock(tabs: places()) : _Dock(index: lit.page, onTap: go, tabs: tabs));
   }
 }
@@ -953,16 +930,63 @@ class _Counted extends StatelessWidget {
   }
 }
 
-/// The mark at the top of the sidebar; opens Admin for admins.
-class _RailLogo extends StatelessWidget {
-  const _RailLogo();
+/// 43.0: the right end of the top bar: notifications, Riot chats, Settings.
+class TopActions extends StatelessWidget {
+  const TopActions({super.key});
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: AdminState.instance,
-        builder: (context, _) => InkWell(
-          onTap: AdminState.instance.shown ? () => openAdmin(context) : null,
-          child: Tooltip(message: AdminState.instance.shown ? 'Admin' : 'VALOWISH', child: const AppMark(place: 'top', size: 30)),
-        ),
+  Widget build(BuildContext context) {
+    final small = MediaQuery.sizeOf(context).width < 420, h = small ? 38.0 : 46.0;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      ListenableBuilder(
+        listenable: Listenable.merge([Notices.instance, VwFriends.instance]),
+        builder: (context, _) {
+          final n = Notices.instance.unread();
+          return _TopAction('Notifications', n > 0 ? Icons.notifications_active : Icons.notifications_none, size: h, count: n, onTap: () => openNotices(context));
+        },
+      ),
+      SizedBox(width: small ? 5 : 7),
+      ListenableBuilder(
+        listenable: RiotChat.instance,
+        builder: (context, _) => _TopAction('Riot messages', Icons.forum_outlined, size: h, count: RiotChat.instance.unreadTotal, onTap: () {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          riotTabGo.value = 'inbox';
+          shellGo.value = 6;
+        }),
+      ),
+      SizedBox(width: small ? 5 : 7),
+      _TopAction('Settings', null, size: h, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+    ]);
+  }
+}
+
+class _TopAction extends StatelessWidget {
+  const _TopAction(this.label, this.icon, {required this.size, required this.onTap, this.count = 0});
+  final String label;
+
+  /// null: the gear VALOWISH draws itself.
+  final IconData? icon;
+  final double size;
+  final int count;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: label,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Material(
+            color: count > 0 ? VColors.red.withValues(alpha: 0.18) : VColors.panel2,
+            shape: cutShape(cut: size * 0.2, side: BorderSide(color: count > 0 ? VColors.red : VColors.lineHi, width: 1.2)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Center(child: icon == null ? VIcon(VGlyph.settings, size: size * 0.48, color: VColors.text) : Icon(icon, size: size * 0.5, color: count > 0 ? VColors.red : VColors.text)),
+              ),
+            ),
+          ),
+          if (count > 0) Positioned(right: -4, top: -4, child: IgnorePointer(child: CountMark(count))),
+        ]),
       );
 }
 
@@ -981,8 +1005,6 @@ class _Rail extends StatelessWidget {
         right: false,
         child: Column(children: [
           const SizedBox(height: 18),
-          const _RailLogo(),
-          const SizedBox(height: 22),
           Expanded(
             child: SingleChildScrollView(
               child: Column(children: [
