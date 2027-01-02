@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:valowish/src/data/app_data.dart';
 import 'package:valowish/src/data/anime_book.dart';
@@ -6,6 +8,7 @@ import 'package:valowish/src/data/multiplayer.dart';
 import 'package:valowish/src/data/share_profile.dart';
 import 'package:valowish/src/data/together.dart';
 import 'package:valowish/src/ui/profile_stats.dart';
+import 'package:valowish/src/ui/wheel_reel.dart';
 
 // VALOWISH 45: playing in the same round, the Stats tab, whole anime casts.
 void main() {
@@ -127,6 +130,26 @@ void main() {
     expect(b.storeToken(1000000, vault: true), 'rare');
     expect(b.payStore(1000000, 'x', vault: true), true);
     expect(b.rareTokens, 1);
+  });
+
+  test('free spins you don\'t use wait for you, and many spins go at once', () {
+    String day(int back) => CardBook.dayKey(DateTime.now().toUtc().subtract(Duration(days: back)));
+    CardBook book(Map w) => CardBook(AppData()..root = {'cardBook': <String, dynamic>{'seed': 5, 'wheel': w}});
+    // Nothing used 3 days ago: that day's, the 2 after it, and today's.
+    expect(book({'day': day(3), 'free': <String>[]}).dailySpins('wheel'), 4);
+    expect(book({'day': day(3), 'free': <String>['wheel']}).dailySpins('wheel'), 3);
+    expect(book({'day': day(900), 'free': <String>[]}).dailySpins('reel'), kFreeSpinsKept + 1);
+    expect(book({}).dailySpins('wheel'), 1);
+    final b = book({'day': day(1), 'free': <String>[], 'extra': 3});
+    expect(b.freeSpins('wheel'), 5);
+    expect(b.spinsCost('wheel', 7), 2 * kWheelSpinCost);
+    expect(b.spinMany('wheel', 7, math.Random(1)), isNull);
+    expect(b.freeSpins('wheel'), 5);
+    final got = b.spinMany('wheel', 5, math.Random(1))!;
+    expect(got.length, 5);
+    expect(b.dailySpins('wheel'), 0);
+    expect(b.extraSpins, got.fold<int>(0, (a, i) => a + kSpinPrizes[i].spins));
+    expect(b.dailySpins('reel'), 2);
   });
 
   test('a show\'s first characters keep their rarity when the rest comes', () {

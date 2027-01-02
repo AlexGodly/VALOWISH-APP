@@ -94,7 +94,8 @@ class _Seats extends StatelessWidget {
   final Set<String> glow;
   @override
   Widget build(BuildContext context) {
-    final mp = Mp.instance, l = mp.ranking;
+    // Everyone keeps their seat.
+    final mp = Mp.instance, l = mp.starters;
     return SizedBox(
       height: 92,
       child: Center(
@@ -264,7 +265,7 @@ class _TableState extends State<_Table> with SingleTickerProviderStateMixin, _Cl
                   Text('In the pot: ${fmt((open ? 0 : l.values.fold<int>(0, (a, m) => a + m.amount)) + t.carry)}', style: VText.b(14, weight: FontWeight.w800, color: VColors.gold)),
                 ]),
               ),
-            Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: FittedBox(fit: BoxFit.scaleDown, child: _stage(r, ph, ms, tint, math.min(b.maxWidth, 560), b.maxHeight))))),
+            Expanded(child: LayoutBuilder(builder: (context, b) => Center(child: SizedBox(width: math.min(b.maxWidth, 620), height: math.min(b.maxHeight, t.game == 'crash' ? 900 : 430), child: FittedBox(fit: BoxFit.contain, child: _stage(r, ph, ms, tint, math.min(b.maxWidth, 560), b.maxHeight)))))),
             if (open && res?[mp.me] != null && !small) ResultLine(text: res![mp.me]! > 0 ? '+${fmt(res[mp.me]!)}' : res[mp.me] == 0 ? 'Even' : 'Lost ${fmt(-res[mp.me]!)}', win: res[mp.me]! > 0),
             _Seats(
               tint: tint,

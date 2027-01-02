@@ -179,6 +179,8 @@ class StorePrefs extends ChangeNotifier {
     'window.mode': 'windowed',
     'window.bar': true,
     'tabs.hide': true,
+    // 45.0: the Wheel and Reel show what you won right away.
+    'wheel.skip': false,
     'riotLink.on': true,
     // 27.3: the Cards to sell picker remembers its filters, and keeps one of
     // each card by default.

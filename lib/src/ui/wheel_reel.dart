@@ -1,6 +1,7 @@
 // 21.0: Wheel and Reel. One free spin a day on each, extra free spins from
 // prizes, then WishCoins. Prizes: WishCoins, free spins, Luck tokens and the
 // very rare Pirate token.
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/card_book.dart';
 import '../data/monthly_packs.dart' show kLimitedOpensPerMonth;
+import '../data/store_prefs.dart';
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart' show CoinAmount, pagePad, coins;
 import 'pack_rip.dart' show sfxPlay;
@@ -18,6 +20,9 @@ import 'premium_tabs.dart';
 
 /// What a paid spin costs once the free ones are used.
 const kWheelSpinCost = 2500;
+
+/// 45.0: the most daily free spins that wait for you, on each of the two.
+const kFreeSpinsKept = 30;
 
 class SpinPrize {
   const SpinPrize(this.id, this.label, this.sub, this.color, this.weight, this.icon,
@@ -34,7 +39,7 @@ class SpinPrize {
       : rare > 0
       ? 'A Rare Pirate token: turn it on and your next purchase in the Store, Night Market, Vault, bundles or the limited drop is free, even if you don\'t have the WishCoins for it. Extremely rare.'
       : pirate > 0
-          ? 'A Pirate token: turn it on and your next purchase in the Store, Night Market, Vault, bundles or the limited drop is free. You need to have the WishCoins for the item, but they aren\'t taken.'
+          ? 'A Pirate token: turn it on and your next purchase in the Store, Night Market or the limited drop is free. You need to have the WishCoins for the item, but they aren\'t taken.'
           : free > 0
               ? '$free Free Token${free == 1 ? '' : 's'}: turn it on and your next opening of anything is free: packs, singles, cases, crates, Spin and Jackpot.'
               : keys > 0
@@ -110,13 +115,46 @@ extension WheelBook on CardBook {
   Map<String, dynamic> get _w {
     final m = rawMap('wheel');
     if (m['day'] != CardBook.dayKey()) {
+      // 45.0: a free spin you didn't use waits for you.
+      final was = DateTime.tryParse('${m['day'] ?? ''}'), now = DateTime.parse(CardBook.dayKey());
+      final days = was == null ? 0 : now.difference(was).inDays;
+      if (days > 0) {
+        m['bank'] = {for (final k in const ['wheel', 'reel']) k: math.min(kFreeSpinsKept, _banked(m, k) + days - ((m['free'] as List? ?? const []).contains(k) ? 1 : 0))};
+      }
       m['day'] = CardBook.dayKey();
       m['free'] = <String>[];
     }
     return m;
   }
 
-  bool freeLeft(String kind) => !(_w['free'] as List? ?? const []).contains(kind);
+  static int _banked(Map m, String kind) => ((m['bank'] as Map?)?[kind] as num?)?.toInt() ?? 0;
+
+  /// Today's free spin and the ones left from the days before.
+  int dailySpins(String kind) {
+    final m = _w;
+    return _banked(m, kind) + ((m['free'] as List? ?? const []).contains(kind) ? 0 : 1);
+  }
+
+  /// Everything you can spin for nothing now.
+  int freeSpins(String kind) => dailySpins(kind) + extraSpins;
+  bool freeLeft(String kind) => dailySpins(kind) > 0;
+
+  /// What [n] spins cost: the free ones go first.
+  int spinsCost(String kind, int n) => math.max(0, n - freeSpins(kind)) * kWheelSpinCost;
+
+  /// 45.0: several spins at once: pays for all of them, then every prize is
+  /// yours. Null when you can't afford them.
+  List<int>? spinMany(String kind, int n, math.Random r) {
+    if (n < 1 || coins < spinsCost(kind, n)) return null;
+    for (var k = 0; k < n; k++) {
+      if (paySpin(kind) == null) return null;
+    }
+    final out = [for (var k = 0; k < n; k++) pickPrize(r)];
+    for (final i in out) {
+      givePrize(kSpinPrizes[i], kind);
+    }
+    return out;
+  }
   int get extraSpins => (_w['extra'] as num?)?.toInt() ?? 0;
   int get wheelSpins => (_w['spun'] as num?)?.toInt() ?? 0;
 
@@ -124,7 +162,9 @@ extension WheelBook on CardBook {
   /// WishCoins. Returns how it was paid, or null when you can't afford it.
   String? paySpin(String kind) {
     final m = _w;
-    if (freeLeft(kind)) {
+    if (_banked(m, kind) > 0) {
+      m['bank'] = {...?(m['bank'] as Map?)?.cast<String, dynamic>(), kind: _banked(m, kind) - 1};
+    } else if (freeLeft(kind)) {
       m['free'] = [...(m['free'] as List? ?? const []), kind];
     } else if (extraSpins > 0) {
       m['extra'] = extraSpins - 1;
@@ -341,6 +381,10 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
   bool busy = false;
   int? won;
 
+  /// How many spins at once.
+  int times = 1;
+  Completer<void>? _landed;
+
   // Wheel: angle in turns. Reel: offset in tiles.
   double from = 0, to = 0;
   List<int> strip = [];
@@ -354,6 +398,9 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
     super.initState();
     strip = [for (var k = 0; k < 70; k++) pickPrize(_r)];
     ctl.addListener(_tick);
+    ctl.addStatusListener((s) {
+      if (s == AnimationStatus.completed && !(_landed?.isCompleted ?? true)) _landed!.complete();
+    });
     PackSfx.instance.preload(PackSfx.kSpin);
     PackSfx.instance.preloadTicks();
   }
@@ -383,13 +430,15 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
     if (busy) return;
     final s = AppScope.of(context);
     final book = CardBook(s.data);
-    if (book.paySpin(widget.kind) == null) {
-      toast(context, 'A spin costs ${coins(kWheelSpinCost)}. You need ${coins(kWheelSpinCost - book.coins)} more.');
+    final cost = book.spinsCost(widget.kind, times);
+    // The prizes are yours as soon as the spin starts, even if you leave.
+    final all = book.spinMany(widget.kind, times, _r);
+    if (all == null) {
+      toast(context, '${times == 1 ? 'A spin costs' : '$times spins cost'} ${coins(cost)}. You need ${coins(cost - book.coins)} more.');
       return;
     }
-    final i = pickPrize(_r);
-    // The prize is yours as soon as the spin starts, even if you leave.
-    book.givePrize(kSpinPrizes[i], widget.kind);
+    // It lands on the rarest one (they are listed rarest first).
+    final i = all.reduce(math.min);
     setState(() {
       busy = true;
       won = null;
@@ -413,7 +462,14 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
     lastTick = wheel ? (from * n).floor() : from.floor();
     // 27.1: the start sound; then every tile or segment ticks as it passes.
     PackSfx.instance.play(wheel ? 'click-confirm' : 'case-unlock', wheel ? 1 : 0.07);
-    await ctl.forward(from: 0);
+    final landed = _landed = Completer<void>();
+    if (StorePrefs.instance.on('wheel.skip')) {
+      ctl.value = 0;
+      ctl.value = 1;
+    } else {
+      unawaited(ctl.forward(from: 0).orCancel.catchError((_) {}));
+    }
+    await landed.future;
     if (!mounted) return;
     final p = kSpinPrizes[i];
     final sfx = PackSfx.instance;
@@ -431,23 +487,28 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
       busy = false;
       won = i;
     });
-    await showDialog<void>(context: context, barrierColor: VColors.black.withValues(alpha: 0.8), builder: (_) => _PrizeReveal(prize: p));
+    await showDialog<void>(context: context, barrierColor: VColors.black.withValues(alpha: 0.8), builder: (_) => all.length == 1 ? _PrizeReveal(prize: p) : _PrizesReveal(all));
+  }
+
+  /// While it turns: straight to where it lands.
+  void _skip() {
+    if (busy && ctl.isAnimating) ctl.value = 1;
   }
 
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
-        final free = book.freeLeft(widget.kind);
+        final free = book.dailySpins(widget.kind), left = book.freeSpins(widget.kind), cost = book.spinsCost(widget.kind, times), skip = StorePrefs.instance.on('wheel.skip');
         final secs = CardBook.secondsToNextDay();
         final width = MediaQuery.sizeOf(context).width;
         return ListView(padding: pagePad(context), children: [
           PremiumHero(
             icon: wheel ? Icons.album : Icons.view_carousel,
             title: wheel ? 'WHEEL' : 'REEL',
-            subtitle: 'One free spin every day. Win WishCoins, free spins, Luck tokens or the very rare Pirate token. About a third of the spins win nothing, and a few cost you 1,500.',
+            subtitle: 'One free spin every day, and the ones you don\'t use add up, to $kFreeSpinsKept. Win WishCoins, free spins, Luck tokens or the very rare Pirate token. About a third of the spins win nothing, and a few cost you 1,500.',
             color: accent,
             stats: [
-              ('FREE SPIN', free ? 'READY' : 'IN ${secs ~/ 3600}H ${(secs % 3600) ~/ 60}M'),
+              (free == 1 ? 'FREE SPIN' : 'FREE SPINS', free > 0 ? '$free' : 'IN ${secs ~/ 3600}H ${(secs % 3600) ~/ 60}M'),
               ('EXTRA SPINS', '${book.extraSpins}'),
               ('LUCK', '${book.luckTokens}'),
               ('PIRATE', '${book.pirateTokens}'),
@@ -455,7 +516,7 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
           ),
           const SizedBox(height: 18),
           Center(
-            child: wheel
+            child: GestureDetector(onTap: _skip, child: wheel
                 ? SizedBox(
                     width: math.min(440.0, width - 40),
                     height: math.min(440.0, width - 40) + 26,
@@ -464,23 +525,50 @@ class _WheelReelTabState extends State<WheelReelTab> with TickerProviderStateMix
                       builder: (context, _) => CustomPaint(painter: _WheelPainter(angle: pos, lights: lights.value, winner: busy ? null : won)),
                     ),
                   )
-                : _reel(width),
+                : _reel(width)),
           ),
           const SizedBox(height: 18),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: free || book.extraSpins > 0 ? VColors.green : accent, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 18), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10)))),
-                  onPressed: busy ? null : _spin,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // 45.0: several spins in one go.
+                Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7, children: [
+                  for (final n in {1, 5, 10, 25, 50, if (left > 1 && left <= 200) left}.toList()..sort())
+                    PremiumChip(label: Text(n == left && left > 1 ? 'All $n free' : '$n×'), selected: times == n, onSelected: busy ? null : (_) => setState(() => times = n)),
+                ]),
+                const SizedBox(height: 12),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: cost == 0 ? VColors.green : accent, foregroundColor: VColors.black, padding: const EdgeInsets.symmetric(vertical: 18), shape: const BeveledRectangleBorder(borderRadius: BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10)))),
+                  onPressed: busy ? _skip : _spin,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(free ? 'Free daily spin' : book.extraSpins > 0 ? 'Use a free spin (${book.extraSpins} left)' : 'Spin  ', style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
-                    if (!free && book.extraSpins == 0) const CoinAmount(kWheelSpinCost, size: 16, color: VColors.black),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                            busy
+                                ? 'Skip'
+                                : cost == 0
+                                    ? (times == 1 ? 'Use a free spin ($left left)' : 'Use $times free spins ($left left)')
+                                    : left > 0
+                                        ? 'Spin $times times, $left free  '
+                                        : times == 1
+                                            ? 'Spin  '
+                                            : 'Spin $times times  ',
+                            style: VText.d(18, weight: FontWeight.w900, color: VColors.black)),
+                      ),
+                    ),
+                    if (!busy && cost > 0) CoinAmount(cost, size: 16, color: VColors.black),
                   ]),
                 ),
-              ),
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.only(top: 4),
+                  value: skip,
+                  onChanged: (v) => setState(() => StorePrefs.instance.put('wheel.skip', v)),
+                  title: Text('Skip the animation', style: VText.b(15, weight: FontWeight.w800)),
+                  subtitle: Text('Shows what you won right away', style: VText.b(12.5, color: VColors.muted)),
+                ),
+              ]),
             ),
           ),
           const SizedBox(height: 22),
@@ -657,7 +745,7 @@ class _PrizeReveal extends StatelessWidget {
               const SizedBox(height: 14),
               Text(prize.coins > 0 ? '+${fmt(prize.coins)}' : prize.label, style: VText.d(40, weight: FontWeight.w900)),
               Text(prize.sub, style: VText.b(14, color: VColors.white70)),
-              if (prize.pirate > 0) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Turn it on in the shop and your next Store, Night Market, Vault, bundle or limited drop purchase is free.', size: 11)),
+              if (prize.pirate > 0) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Turn it on in the shop and your next Store, Night Market or limited drop purchase is free.', size: 11)),
               if (prize.luck > 0) const Padding(padding: EdgeInsets.only(top: 8), child: Muted('Turn one on before an opening and every card is rolled twice, keeping the rarer one.', size: 11)),
               const SizedBox(height: 18),
               SizedBox(
@@ -670,6 +758,58 @@ class _PrizeReveal extends StatelessWidget {
               ),
             ]),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 45.0: what several spins won, the rarest first.
+class _PrizesReveal extends StatelessWidget {
+  const _PrizesReveal(this.all);
+  final List<int> all;
+  @override
+  Widget build(BuildContext context) {
+    final n = <int, int>{};
+    for (final i in all) {
+      n[i] = (n[i] ?? 0) + 1;
+    }
+    final l = n.keys.toList()..sort(), coins = all.fold<int>(0, (a, i) => a + kSpinPrizes[i].coins), spins = all.fold<int>(0, (a, i) => a + kSpinPrizes[i].spins);
+    final c = Color(kSpinPrizes[l.first].color);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 520, maxHeight: MediaQuery.sizeOf(context).height * 0.84),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: ShapeDecoration(
+            shape: cutShape(cut: 18, side: BorderSide(color: c, width: 1.6)),
+            gradient: RadialGradient(center: const Alignment(0, -0.8), radius: 1.3, colors: [Color.alphaBlend(c.withValues(alpha: 0.3), VColors.panel), VColors.panel]),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('${all.length} spins', textAlign: TextAlign.center, style: VText.d(28, weight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text([if (coins != 0) '${coins > 0 ? '+' : '-'}${fmt(coins.abs())} WishCoins', if (spins > 0) '$spins more free spins'].join(' and '), textAlign: TextAlign.center, style: VText.b(15, weight: FontWeight.w800, color: coins < 0 ? VColors.red : VColors.gold)),
+            const SizedBox(height: 14),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                  for (final i in l)
+                    SizedBox(
+                      width: 112,
+                      height: 128,
+                      child: Stack(children: [
+                        Positioned.fill(child: _PrizeTile(prize: kSpinPrizes[i])),
+                        Positioned(top: 6, right: 6, child: Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: ShapeDecoration(color: Color(kSpinPrizes[i].color), shape: cutShape(cut: 5)), child: Text('×${n[i]}', style: VText.d(15, weight: FontWeight.w900, color: Colors.white)))),
+                      ]),
+                    ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)), onPressed: () => Navigator.pop(context), child: const Text('Collect')),
+          ]),
         ),
       ),
     );
