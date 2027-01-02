@@ -37,7 +37,7 @@ const kSeatColors = [Color(0xFFFF4655), Color(0xFF3FA9F5), Color(0xFF3FD18B), Co
 Color seatColor(int s) => s < 0 ? VColors.muted : kSeatColors[s % kSeatColors.length];
 
 /// Puts someone's name in a sentence.
-String seatName(BoardTable t, int s) => s < 0 || s >= t.names.length ? '' : s == t.me ? 'You' : nameOf(t.names[s]);
+String seatName(BoardTable t, int s) => s < 0 || s >= t.names.length ? '' : s == t.me ? 'You' : nameOf(t.names[s]).replaceAll(' (bot)', '');
 
 /// A line of a game with names in place of "{2}".
 String tableText(BoardTable t, String x) => x.replaceAllMapped(RegExp(r'\{(\d+)\}'), (m) => seatName(t, int.parse(m[1]!)));
@@ -437,44 +437,40 @@ class SeatBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = t.g!, turns = g.turns, s = g.scores, left = t.left, now = DateTime.now().millisecondsSinceEpoch;
     final width = MediaQuery.sizeOf(context).width, n = t.names.length, wide = width > 900;
-    final w = wide ? 190.0 : math.max(112.0, math.min(190.0, (width - 20 - (n - 1) * 7) / n));
-    return SizedBox(
-      height: 62,
-      child: Center(
-        child: ListView.separated(
-          shrinkWrap: true,
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          itemCount: n,
-          separatorBuilder: (_, __) => const SizedBox(width: 7),
-          itemBuilder: (_, i) {
+    final rows = !wide && n > 4 ? 2 : 1, per = (n / rows).ceil();
+    final w = wide ? 190.0 : math.min(190.0, (width - 20 - (per - 1) * 6) / per), small = w < 130;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 5, children: [
+        for (var i = 0; i < n; i++)
+          () {
             final on = turns.contains(i), c = seatColor(i), said = t.said.where((x) => x.$1 == i && now - x.$3 < 6000).lastOrNull;
             return AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: w,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              height: rows > 1 ? 46 : 54,
+              padding: EdgeInsets.symmetric(horizontal: small ? 6 : 8),
               decoration: ShapeDecoration(
                 color: Color.alphaBlend(c.withValues(alpha: on ? 0.3 : 0.08), VColors.panel),
                 shape: cutShape(cut: 9, side: BorderSide(color: on ? c : VColors.line, width: on ? 1.8 : 1)),
               ),
               child: Row(children: [
-                PersonPic(t.names[i], pfp: Mp.instance.players[t.names[i]]?.pfp ?? '', size: 34, border: c),
-                const SizedBox(width: 8),
+                PersonPic(t.names[i], pfp: Mp.instance.players[t.names[i]]?.pfp ?? '', size: small ? 26 : 34, border: c),
+                SizedBox(width: small ? 5 : 8),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(seatName(t, i), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(13.5, weight: FontWeight.w800)),
                     if (said != null)
                       Text(said.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.gold, weight: FontWeight.w700))
                     else if (goal.isNotEmpty)
-                      Text('${fmt(s[i])} $goal', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.white70)),
+                      Text(small ? fmt(s[i]) : '${fmt(s[i])} $goal', maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12.5, color: VColors.white70)),
                   ]),
                 ),
-                if (on && left > 0) Text('$left', style: VText.d(20, weight: FontWeight.w900, color: left <= 5 ? VColors.red : VColors.white)) else if (on) Icon(Icons.more_horiz, size: 20, color: c),
+                if (on && left > 0) Text('$left', style: VText.d(20, weight: FontWeight.w900, color: left <= 5 ? VColors.red : VColors.white)) else if (on && !small) Icon(Icons.more_horiz, size: 20, color: c),
               ]),
             );
-          },
-        ),
-      ),
+          }(),
+      ]),
     );
   }
 }
