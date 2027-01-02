@@ -83,6 +83,8 @@ class MarketTab extends StatefulWidget {
 }
 
 class _MarketTabState extends State<MarketTab> {
+  /// The anime shows looked for in the filters.
+  String _show = '';
   late final f = MarketFilter(q: widget.search ?? '');
   late final ctl = TextEditingController(text: f.q);
   final focus = FocusNode();
@@ -456,6 +458,18 @@ class _MarketTabState extends State<MarketTab> {
                     for (final g in kTcgGames) pick(g.name, f.kinds.contains('tcg:${g.id}'), () => kind('tcg:${g.id}'), color: cardGameColor('tcg:${g.id}')),
                   ]),
                 ]),
+                if (TcgBook.instance.shows.isNotEmpty)
+                  block('Anime', Icons.animation, [
+                    TextField(decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 19), hintText: 'Search anime shows'), onChanged: (v) => up(() => _show = v.trim().toLowerCase())),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final g in [
+                        for (final g in TcgBook.instance.shows) if (f.kinds.contains('tcg:${g.id}')) g,
+                        ...TcgBook.instance.shows.where((g) => !f.kinds.contains('tcg:${g.id}') && g.name.toLowerCase().contains(_show)).take(18),
+                      ])
+                        pick(g.name, f.kinds.contains('tcg:${g.id}'), () => kind('tcg:${g.id}'), color: cardGameColor('tcg:${g.id}')),
+                    ]),
+                  ]),
                 if (rare.isNotEmpty)
                   block('Rarity', Icons.auto_awesome, [
                     Wrap(spacing: 8, runSpacing: 8, children: [

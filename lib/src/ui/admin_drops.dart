@@ -162,7 +162,7 @@ class _DropEditor extends StatefulWidget {
 
 class _DropEditorState extends State<_DropEditor> {
   final title = TextEditingController(), body = TextEditingController(), code = TextEditingController(), user = TextEditingController();
-  final n = {for (final k in const ['coins', 'xp', 'luck', 'pirate', 'rare', 'free', 'keys', 'tickets']) k: TextEditingController()};
+  final n = {for (final k in const ['coins', 'xp', 'luck', 'pirate', 'rare', 'free', 'keys', 'tickets', 'limited']) k: TextEditingController()};
   String kind = 'all';
   final List<String> users = [];
   final Set<String> badges = {}, giveBadges = {};

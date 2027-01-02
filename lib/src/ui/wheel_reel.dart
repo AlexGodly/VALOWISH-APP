@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../data/card_book.dart';
+import '../data/monthly_packs.dart' show kLimitedOpensPerMonth;
 import '../engine/engine.dart' show fmt;
 import 'card_shop.dart' show CoinAmount, pagePad, coins;
 import 'pack_rip.dart' show sfxPlay;
@@ -20,15 +21,17 @@ const kWheelSpinCost = 2500;
 
 class SpinPrize {
   const SpinPrize(this.id, this.label, this.sub, this.color, this.weight, this.icon,
-      {this.coins = 0, this.spins = 0, this.luck = 0, this.pirate = 0, this.rare = 0, this.keys = 0, this.tickets = 0, this.free = 0});
+      {this.coins = 0, this.spins = 0, this.luck = 0, this.pirate = 0, this.rare = 0, this.keys = 0, this.tickets = 0, this.free = 0, this.limited = 0});
   final String id, label, sub;
   final int color;
   final double weight;
   final IconData icon;
-  final int coins, spins, luck, pirate, rare, keys, tickets, free;
+  final int coins, spins, luck, pirate, rare, keys, tickets, free, limited;
 
   /// 27.4: what the prize is, for its ? button.
-  String get info => rare > 0
+  String get info => limited > 0
+      ? 'A Limited Token: when you have opened your $kLimitedOpensPerMonth Limited packs of the month, it lets you open one more. You still pay the WishCoins for the pack. It never runs out.'
+      : rare > 0
       ? 'A Rare Pirate token: turn it on and your next purchase in the Store, Night Market, Vault, bundles or the limited drop is free, even if you don\'t have the WishCoins for it. Extremely rare.'
       : pirate > 0
           ? 'A Pirate token: turn it on and your next purchase in the Store, Night Market, Vault, bundles or the limited drop is free. You need to have the WishCoins for the item, but they aren\'t taken.'
@@ -71,6 +74,8 @@ const kSpinPrizes = [
   SpinPrize('k10', '10', '10 keys', 0xFFB8801C, 0.2, Icons.vpn_key, keys: 10),
   SpinPrize('t10', '10', '10 tickets', 0xFF14907F, 0.2, Icons.confirmation_number, tickets: 10),
   SpinPrize('s20', '+20', '20 free spins', 0xFFB04CFF, 0.3255, Icons.autorenew, spins: 20),
+  // 43.1: about 1 spin in 200.
+  SpinPrize('lt', 'LIMITED', 'Limited Token', 0xFFE8912A, 0.74, Icons.inventory_2, limited: 1),
   SpinPrize('k5', '5', '5 keys', 0xFFD09A2A, 0.8, Icons.vpn_key, keys: 5),
   SpinPrize('t5', '5', '5 tickets', 0xFF1FAE9A, 0.8, Icons.confirmation_number, tickets: 5),
   SpinPrize('s10', '+10', '10 free spins', 0xFF7041E6, 0.9765, Icons.autorenew, spins: 10),
@@ -139,19 +144,20 @@ extension WheelBook on CardBook {
       if (take > 0) stats.spend(take, '$why: lost ${-p.coins} WishCoins');
     }
     if (p.spins > 0) putRaw('wheel', _w..['extra'] = extraSpins + p.spins);
-    addTokens(luck: p.luck, pirate: p.pirate, rare: p.rare, keys: p.keys, tickets: p.tickets, free: p.free);
+    addTokens(luck: p.luck, pirate: p.pirate, rare: p.rare, keys: p.keys, tickets: p.tickets, free: p.free, limited: p.limited);
   }
 }
 
 // ---------------------------------------------------------------- tokens
 
 /// 27.4: every token kind: 'luck', 'pirate', 'rare', 'keys', 'tickets', 'free'.
-const kTokenKinds = ['luck', 'pirate', 'rare', 'free', 'keys', 'tickets'];
+const kTokenKinds = ['luck', 'pirate', 'rare', 'free', 'keys', 'tickets', 'limited'];
 
 String tokenName(String k, [int n = 1]) => switch (k) {
       'pirate' => 'Pirate token${n == 1 ? '' : 's'}',
       'rare' => 'Rare Pirate token${n == 1 ? '' : 's'}',
       'free' => 'Free Token${n == 1 ? '' : 's'}',
+      'limited' => 'Limited Token${n == 1 ? '' : 's'}',
       'keys' => n == 1 ? 'key' : 'keys',
       'tickets' => n == 1 ? 'ticket' : 'tickets',
       _ => 'Luck token${n == 1 ? '' : 's'}',
@@ -161,6 +167,7 @@ String tokenHelp(String k) => switch (k) {
       'pirate' => 'Pirate token: while on, purchases in the Store, Night Market, Vault, bundles or the limited drop are free (one token each). You need the WishCoins for the item, but they aren\'t taken.',
       'rare' => 'Rare Pirate token: while on, purchases in the Store, Night Market, Vault, bundles or the limited drop are free (one token each), even without the WishCoins.',
       'free' => 'Free Token: while on, each one pays for an opening of anything: packs, singles, cases, crates, Spin and Jackpot.',
+      'limited' => 'Limited Token: when your Limited packs of the month are used, each one lets you open one more. You still pay for the pack.',
       'keys' => 'Keys: while on, each key opens a case or crate for free.',
       'tickets' => 'Tickets: while on, each ticket gives a free Spin or Jackpot.',
       _ => 'Luck token: while on, every card of each opening rolls twice and keeps the rarer one (one token per opening).',
@@ -178,6 +185,7 @@ class TokenIcon extends StatelessWidget {
       'pirate' => (const [VColor(0xFF3A0B12), VColor(0xFF14060A)], VColors.gold, Icons.sailing, VColors.gold),
       'rare' => (const [VColor(0xFF8E2DE2), VColor(0xFF2A0845)], const VColor(0xFFFFE08A), Icons.diamond, const VColor(0xFFFFE08A)),
       'free' => (const [VColor(0xFFFF6FB5), VColor(0xFFB0105E)], const VColor(0xFFFFD1E8), Icons.redeem, VColors.white),
+      'limited' => (const [VColor(0xFFFFB45C), VColor(0xFF8A3B05)], const VColor(0xFFFFE3BD), Icons.inventory_2, VColors.white),
       'keys' => (const [VColor(0xFFFFD36B), VColor(0xFF9C6B12)], const VColor(0xFFFFF0C2), Icons.vpn_key, const VColor(0xFF3A2500)),
       'tickets' => (const [VColor(0xFF5EEAD4), VColor(0xFF0F766E)], const VColor(0xFFCCFBF1), Icons.confirmation_number, VColors.white),
       _ => (const [VColor(0xFF5BF0AE), VColor(0xFF0B7F4F)], const VColor(0xFFB8FFD9), Icons.eco, VColors.white),
@@ -205,7 +213,7 @@ class TokenBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Live(builder: (context, s) {
         final book = CardBook(s.data);
-        final kinds = [for (final k in kTokenKinds) if ((only.isEmpty || only.contains(k)) && book.tokenCount(k) > 0) k];
+        final kinds = [for (final k in kTokenKinds) if (k != 'limited' && (only.isEmpty || only.contains(k)) && book.tokenCount(k) > 0) k];
         if (kinds.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),

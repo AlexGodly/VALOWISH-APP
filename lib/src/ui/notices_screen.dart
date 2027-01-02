@@ -441,7 +441,7 @@ class PrizeStrip extends StatelessWidget {
   factory PrizeStrip.of(Map r) => PrizeStrip(
         coins: (r['coins'] as num?)?.toInt() ?? 0,
         xp: (r['xp'] as num?)?.toInt() ?? 0,
-        tokens: {for (final k in const ['luck', 'pirate', 'rare', 'free', 'keys', 'tickets']) if ((r[k] as num? ?? asMap(r['tokens'])[k] as num? ?? 0) > 0) k: ((r[k] ?? asMap(r['tokens'])[k]) as num).toInt()},
+        tokens: {for (final k in const ['luck', 'pirate', 'rare', 'free', 'keys', 'tickets', 'limited']) if ((r[k] as num? ?? asMap(r['tokens'])[k] as num? ?? 0) > 0) k: ((r[k] ?? asMap(r['tokens'])[k]) as num).toInt()},
         cards: [for (final x in asList(r['cards'])) '$x'],
         pictures: [for (final x in asList(r['pictures'])) '$x'],
         badges: [for (final x in asList(r['badges'])) '$x'],

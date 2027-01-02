@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../data/anime_book.dart';
 import '../data/card_book.dart';
 import '../data/catalog.dart';
 import '../data/monthly_packs.dart';
@@ -49,7 +50,7 @@ class _GameCoverState extends State<GameCover> {
 
   @override
   Widget build(BuildContext context) {
-    final url = _covers[widget.game] ?? '';
+    final url = _covers[widget.game] ?? TcgBook.instance.animeCover(widget.game);
     const none = Center(child: Icon(Icons.style, size: 40, color: VColors.white70));
     return url.isEmpty ? none : webImage(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => none);
   }
@@ -66,11 +67,11 @@ const _own = {'skin': Color(0xFFFF4655), 'mixed': Color(0xFFE6A817), 'accessory'
 PackLook limitedLook(Catalog c, CardPack p) {
   if (p.game.isNotEmpty) {
     final g = tcgGame(p.game);
-    var art = _covers[p.game] ?? '';
+    var art = _covers[p.game] ?? TcgBook.instance.animeCover(p.game);
     // A game added after this version: one of its own cards.
     final cards = TcgBook.instance.games[p.game];
     if (art.isEmpty && cards != null && cards.length > 0) art = cards.itemAt(stableHash(p.game) % cards.length).icon;
-    return PackLook(palette: _palette(Color(g?.color ?? 0xFF888888)), name: g?.name ?? 'Card game', kind: 'LIMITED', line: 'Only this game', count: p.tcg, art: art, seed: stableHash(p.id));
+    return PackLook(palette: _palette(Color(g?.color ?? 0xFF888888)), name: g?.name ?? 'Card game', kind: 'LIMITED', line: g?.anime ?? false ? 'Only this show' : 'Only this game', count: p.tcg, art: art, seed: stableHash(p.id));
   }
   final skins = p.id == 'accessory' ? c.kind('playercards') : c.kind('skins').where((x) => x.edition == (p.id == 'vault' ? 'Ultra' : 'Exclusive')).toList();
   final it = skins.isEmpty ? null : skins[stableHash('lp-${p.id}') % skins.length];
@@ -98,6 +99,9 @@ class LimitedPacksTab extends StatefulWidget {
 class _LimitedPacksTabState extends State<LimitedPacksTab> {
   String q = '', show = 'all';
 
+  /// 43.1: with anime there are hundreds of packs: the shows come last.
+  static bool _in(String show, CardPack p) => switch (show) { 'mixed' => p.game.isEmpty, 'games' => p.game.isNotEmpty && !isAnime(p.game), 'anime' => isAnime(p.game), _ => true };
+
   @override
   void initState() {
     super.initState();
@@ -109,13 +113,13 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context), book = widget.book;
-    final left = untilNextMonth(), opens = book.limitedLeft('');
+    final left = untilNextMonth(), opens = book.limitedLeft(''), extra = book.limitedTokens;
     final words = q.toLowerCase().split(' ').where((w) => w.isNotEmpty).toList();
     // The mixed packs, then one for every card game you have on.
     final all = [...kPacks.where((p) => p.tcg == 0 || book.tcgOn), if (book.tcgOn) for (final g in book.soloGames) tcgLimitedPack(g)];
     final packs = [
       for (final p in all)
-        if (show == 'all' || (show == 'games') == p.game.isNotEmpty)
+        if (_in(show, p))
           if (words.every('${p.title} ${p.sub}'.toLowerCase().contains)) p,
     ];
     final pad = pagePad(context);
@@ -130,14 +134,15 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
           title: 'Limited packs',
           subtitle: 'Open $kLimitedOpensPerMonth a month, across every Limited pack. Good cards are extremely rare, and packs can hold cards you already have.',
           color: VColors.amber,
-          stats: [('YOUR WISHCOINS', fmt(book.coins)), ('LEFT THIS MONTH', '$opens OF $kLimitedOpensPerMonth'), ('RESETS IN', '${left.inDays}D ${left.inHours % 24}H')],
+          stats: [('YOUR WISHCOINS', fmt(book.coins)), ('LEFT THIS MONTH', '$opens OF $kLimitedOpensPerMonth'), if (extra > 0) ('LIMITED TOKENS', fmt(extra)), ('RESETS IN', '${left.inDays}D ${left.inHours % 24}H')],
         ),
       ),
       box(top: 12, TextField(onChanged: (v) => setState(() => q = v), decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: 'Search ${all.length} packs', isDense: true))),
       box(
         top: 10,
         Wrap(spacing: 8, runSpacing: 6, children: [
-          for (final (id, t) in const [('all', 'ALL'), ('mixed', 'MIXED PACKS'), ('games', 'CARD GAMES')])
+          for (final (id, t) in const [('all', 'ALL'), ('mixed', 'MIXED PACKS'), ('games', 'CARD GAMES'), ('anime', 'ANIME')])
+            if (id != 'anime' || (book.animeOn && TcgBook.instance.shows.isNotEmpty))
             PremiumChip(label: Text(t), showCheckmark: false, selected: show == id, onSelected: (_) => setState(() => show = id)),
         ]),
       ),
@@ -147,7 +152,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
         sliver: SliverGrid(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 14, childAspectRatio: 0.53),
           delegate: SliverChildBuilderDelegate(childCount: packs.length, (context, i) {
-            final p = packs[i], can = book.coins >= p.price && opens > 0;
+            final p = packs[i], can = book.coins >= p.price && opens + extra > 0;
             return Semantics(
               button: true,
               label: p.title,
@@ -246,12 +251,14 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
 
   Future<void> _open(BuildContext context, AppScope s, CardPack p) async {
     final book = CardBook(s.data);
-    if (book.limitedLeft(p.id) <= 0) {
+    // 43.1: the month's packs are used: a Limited Token opens one more.
+    final token = book.limitedLeft(p.id) <= 0;
+    if (token && book.limitedTokens < 1) {
       final d = untilNextMonth();
-      return toast(context, 'You opened $kLimitedOpensPerMonth Limited packs this month. More in ${d.inDays}d ${d.inHours % 24}h.');
+      return toast(context, 'You opened $kLimitedOpensPerMonth Limited packs this month. More in ${d.inDays}d ${d.inHours % 24}h, or with a Limited Token from the Wheel and Reel.');
     }
     if (book.coins < p.price) return toast(context, 'You need ${coins(p.price - book.coins)} more for the ${p.title}.');
-    final ok = await confirm(context, title: 'Open ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.', ok: 'Open');
+    final ok = await confirm(context, title: 'Open ${p.title.toUpperCase()}?', message: '${p.sub} for ${coins(p.price)}.${token ? ' Your $kLimitedOpensPerMonth packs of the month are used, so this also takes 1 Limited Token (you have ${fmt(book.limitedTokens)}).' : ''}', ok: 'Open');
     if (!ok || !context.mounted) return;
     // 40.0: the card game's list comes when you open its pack.
     if (p.tcg > 0 && !await _bring(context, book, p)) return;
@@ -259,7 +266,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
     final before = book.cards;
     final luck = book.luckArmed;
     final got = book.openPack(s.catalog, p, luck: luck);
-    if (got != null) book.countLimited(p.id);
+    if (got != null) token ? book.takeLimited() : book.countLimited(p.id);
     if (got != null && luck) book.takeLuck();
     if (got == null) return toast(context, p.tcg > 0 && !TcgBook.instance.mixReady ? 'Your card games are still loading, try again in a moment' : 'Still loading the cards, try again in a moment');
     final fresh = <String>{};

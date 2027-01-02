@@ -6,6 +6,7 @@
 // `tcg:<game>`, so the shop, packs and collection treat them like any card.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io' show File;
 import 'dart:typed_data';
 
+import 'anime_book.dart';
 import 'big_store.dart';
 import 'catalog.dart';
 
@@ -24,6 +26,9 @@ class TcgGameInfo {
   final int color;
   /// How many cards it has (from the website's index; the first 17 are big).
   final int cards;
+
+  /// 43.1: an anime show, under the one Anime heading.
+  bool get anime => isAnime(id);
 }
 
 /// 24.0: every card game: the first 17, then the collections the website's
@@ -172,7 +177,9 @@ class TcgGame {
       final big = none ? '' : snap ? snapPicture(own) : own.isNotEmpty ? own : _c.img.replaceAll('{id}', code);
       // Cards with their own picture (Legends of Runeterra) are big files: grids
       // use a 400px copy from the free wsrv.nl image service.
-      final small = none ? '' : snap ? snapPicture(own, width: 400) : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (_c.thumb.isEmpty ? big : _c.thumb.replaceAll('{id}', code));
+      // AniList's pictures are small already.
+      final light = own.contains('anilist.co/');
+      final small = none ? '' : light ? big : snap ? snapPicture(own, width: 400) : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (_c.thumb.isEmpty ? big : _c.thumb.replaceAll('{id}', code));
       return Item(
         id: id,
         kind: 'tcg:${info.id}',
@@ -267,11 +274,155 @@ class TcgBook extends ChangeNotifier {
   Map<String, TcgGame> _custom = const {};
 
   /// This period's handful of every card game.
-  Map<String, TcgGame> get mix => _mixNow ??= {...?_mixes[mixSlot()], ..._custom};
+  Map<String, TcgGame> get mix => _mixNow ??= {
+        ...?_mixes[mixSlot()],
+        ..._custom,
+        for (final g in animeNow) if (games[g] case final x? when x.dealt.isNotEmpty) g: x,
+      };
   Map<String, TcgGame>? _mixNow;
 
+  // ---------------------------------------------------------------- 43.1 anime
+
+  List<TcgGameInfo> _shows = const [];
+  Map<String, String> _animeCovers = const {};
+  bool _animeFailed = false, _animeRead = false;
+  Future<void>? _animeBusy;
+
+  /// Every anime show, the best known first.
+  List<TcgGameInfo> get shows => _shows;
+
+  /// A show's poster, for its packs.
+  String animeCover(String game) => _animeCovers[game] ?? '';
+
+  /// The shows the shop deals from these 2 months: 20 of them, so about one
+  /// card game card in five is an anime character.
+  static const kAnimeDealt = 20;
+  List<String> get animeNow {
+    if (_shows.isEmpty) return const [];
+    if (_animeNow != null && _animeNow!.$1 == mixSlot()) return _animeNow!.$2;
+    final t = DateTime.now().toUtc(), l = [for (final s in _shows) s.id]..sort();
+    l.shuffle(math.Random((t.year * 12 + t.month - 1) ~/ 2 * 7919 + 43));
+    _animeNow = (mixSlot(), l.take(kAnimeDealt).toList());
+    return _animeNow!.$2;
+  }
+
+  (int, List<String>)? _animeNow;
+
+  /// The shop waits for these, so what it deals doesn't change a moment later.
+  bool get animeReady => _animeFailed || (_animeRead && animeNow.every(games.containsKey));
+
+  void _readShows(Map j) {
+    final cover = '${j['cover'] ?? ''}';
+    final l = (j['shows'] as List? ?? const []).whereType<List>().where((r) => r.length > 3 && r[0] is num).toList();
+    if (l.isEmpty) return;
+    _shows = [for (final r in l) TcgGameInfo('$kAnimeStart${r[0]}', '${r[1]}', _hex('${r[2]}'), cards: AnimeApi.perShow)];
+    _animeCovers = {for (final r in l) '$kAnimeStart${r[0]}': '$cover${r[3]}'};
+    _animeNow = null;
+    _byId = null;
+    _mixNow = null;
+    _animeRead = true;
+  }
+
+  @visibleForTesting
+  void setShows(Map j) => _readShows(j);
+
+  /// The list of shows (saved for 4 days), then the characters of the ones in
+  /// the shop now.
+  Future<void> ensureAnime() => _animeBusy ??= _loadAnime().whenComplete(() {
+        _animeBusy = null;
+        notifyListeners();
+      });
+
+  Future<void> _loadShows() async {
+    if (_animeRead) return;
+    final store = BigStore.instance, was = store.getString('tcg.anime');
+    final at = was == null || was.length < 12 ? null : DateTime.tryParse(was.substring(0, 10));
+    String? body = at != null && DateTime.now().difference(at).inDays < 4 ? was!.substring(11) : null;
+    if (body == null) {
+      try {
+        final r = await http.get(Uri.parse('$kTcgBase/anime.json')).timeout(const Duration(seconds: 12));
+        if (r.statusCode == 200) {
+          body = utf8.decode(r.bodyBytes);
+          await store.setString('tcg.anime', '${DateTime.now().toIso8601String().substring(0, 10)}|$body');
+        }
+      } catch (_) {}
+      body ??= was != null && was.length > 12 ? was.substring(11) : null;
+    }
+    try {
+      if (body != null) _readShows(jsonDecode(body) as Map);
+    } catch (_) {}
+  }
+
+  Future<void> _loadAnime() async {
+    await _loadShows();
+    if (!_animeRead) {
+      _animeFailed = true;
+      return;
+    }
+    await _loadAnimeGames(animeNow);
+    _animeFailed = !animeNow.every(games.containsKey);
+  }
+
+  /// Saved shows at once, the others a few per request.
+  Future<void> _loadAnimeGames(List<String> ids) async {
+    final ask = <String>[];
+    var known = false;
+    void put(String g, List<AnimeCharacter> l) {
+      final i = tcgGame(g);
+      if (i == null || l.isEmpty) return;
+      games[g] = TcgGame(i, AnimeApi.asGame(i.name, l));
+      failed.remove(g);
+      _mixNow = null;
+    }
+
+    for (final g in ids) {
+      if (games.containsKey(g)) continue;
+      final s = AnimeApi.instance.saved(g);
+      if (s != null) {
+        put(g, s.$1);
+        known = true;
+      }
+      if (s == null || !s.$2) ask.add(g);
+    }
+    if (known) notifyListeners();
+    for (var i = 0; i < ask.length; i += AnimeApi.perRequest) {
+      final part = ask.skip(i).take(AnimeApi.perRequest).toList(), got = await AnimeApi.instance.shows(part);
+      // A list that was only getting old is used from the next start, so the
+      // shop doesn't change while someone looks at it.
+      got.forEach((g, l) {
+        if (!games.containsKey(g)) put(g, l);
+      });
+      for (final g in part) {
+        if (!games.containsKey(g)) failed.add(g);
+      }
+      if (got.isEmpty) break;
+    }
+  }
+
+  /// Owned characters that left their show's list are asked for by themselves.
+  final Set<String> _askedMore = {};
+  Future<void> _moreAnime(Iterable<String> ids) async {
+    final by = <String, List<int>>{};
+    for (final id in ids) {
+      final g = tcgGameOf(id);
+      if (!isAnime(g) || !loaded(g) || knows(id) || !_askedMore.add(id)) continue;
+      final n = int.tryParse(id.split(':').last);
+      if (n != null) (by[g] ??= []).add(n);
+    }
+    for (final e in by.entries) {
+      final l = await AnimeApi.instance.more(e.key, e.value), i = tcgGame(e.key);
+      if (l == null || i == null) continue;
+      games[e.key] = TcgGame(i, AnimeApi.asGame(i.name, l));
+      _mixNow = null;
+      notifyListeners();
+    }
+  }
+
   /// Known, or not reachable right now (the shop then deals VALORANT only).
-  bool get mixReady => _mixes[mixSlot()] != null;
+  bool get mixReady => _mixes[mixSlot()] != null && (!wantAnime || animeReady);
+
+  /// 43.1: whether the shop needs the anime shows too (off in Settings: no).
+  bool wantAnime = true;
   bool get mixFailed => _mixFailed.contains(mixSlot());
 
   /// Cards of a game to deal from: its whole list when it's here.
@@ -286,12 +437,17 @@ class TcgBook extends ChangeNotifier {
   }
 
   @visibleForTesting
-  void setMix(Map j, {int? slot}) => _readMix(slot ?? mixSlot(), j);
+  void setMix(Map j, {int? slot}) {
+    _animeFailed = !_animeRead;
+    _readMix(slot ?? mixSlot(), j);
+  }
 
   Future<void> ensureMix([int? which]) {
     final slot = which ?? mixSlot();
-    if (_mixes[slot] != null) return Future.value();
-    return _mixBusy[slot] ??= _loadMix(slot).whenComplete(() => _mixBusy.remove(slot));
+    final anime = slot == mixSlot() && wantAnime && !animeReady;
+    if (_mixes[slot] != null) return anime ? ensureAnime() : Future.value();
+    final cards = _mixBusy[slot] ??= _loadMix(slot).whenComplete(() => _mixBusy.remove(slot));
+    return anime ? Future.wait([cards, ensureAnime()]) : cards;
   }
 
   Future<void> _loadMix(int slot) async {
@@ -338,9 +494,12 @@ class TcgBook extends ChangeNotifier {
       final slot = (now - k + kMixes) % kMixes;
       if (_mixes[slot] == null && !_mixFailed.contains(slot)) await ensureMix(slot);
     }
-    for (final g in {for (final id in ids) if (!knows(id)) tcgGameOf(id)}) {
+    final need = {for (final id in ids) if (!knows(id)) tcgGameOf(id)};
+    if (need.any(isAnime)) await _loadShows();
+    for (final g in need) {
       if (!loaded(g)) unawaited(ensure(g));
     }
+    if (need.any((g) => isAnime(g) && loaded(g))) unawaited(_moreAnime(ids.toList()));
   }
 
   /// The admins' card games: {id: {name, color, rarities, cards}}.
@@ -371,7 +530,7 @@ class TcgBook extends ChangeNotifier {
   bool indexReady = false;
 
   List<TcgGameInfo> get allGames => _all ??= [...kBaseTcgGames, ..._extra];
-  TcgGameInfo? info(String id) => (_byId ??= {for (final g in allGames) g.id: g})[id];
+  TcgGameInfo? info(String id) => (_byId ??= {for (final g in allGames) g.id: g, for (final g in _shows) g.id: g})[id];
 
   static int _hex(String h) {
     final v = int.tryParse(h.replaceFirst('#', ''), radix: 16) ?? 0x888888;
@@ -404,6 +563,7 @@ class TcgBook extends ChangeNotifier {
     if (_indexStarted) return;
     _indexStarted = true;
     loadIndex();
+    unawaited(_loadShows().then((_) => notifyListeners()));
   }
 
   /// Reads the list of card games: the saved copy first, then the website's.
@@ -465,7 +625,18 @@ class TcgBook extends ChangeNotifier {
     if (_busy) return;
     _busy = true;
     while (_queue.isNotEmpty) {
-      await _load(_queue.removeAt(0));
+      final id = _queue.removeAt(0);
+      if (!isAnime(id)) {
+        await _load(id);
+        continue;
+      }
+      // Several shows with one question.
+      final l = [id, ..._queue.where(isAnime).take(AnimeApi.perRequest - 1)];
+      _queue.removeWhere(l.contains);
+      await _loadAnimeGames(l);
+      _loading.removeAll(l);
+      failed.addAll([for (final g in l) if (!loaded(g)) g]);
+      notifyListeners();
     }
     _busy = false;
   }

@@ -583,17 +583,17 @@ List<MonthlyPack> _cached(String key, Catalog c, List<MonthlyPack> Function() ma
 }
 
 List<MonthlyPack> monthlyPacks(AppData d, Catalog c, {required bool singles, String? month}) =>
-    _cached('mp|${CardBook(d).who}:${CardBook(d).dealGames.length}|$singles|${month ?? monthKey()}', c, () => _monthlyPacks(d, c, singles: singles, month: month));
+    _cached('mp|${CardBook(d).who}:${CardBook(d).dealKey}|$singles|${month ?? monthKey()}', c, () => _monthlyPacks(d, c, singles: singles, month: month));
 
-List<MonthlyPack> spinCollections(AppData d, Catalog c, {String? week}) => _cached('spin|${CardBook(d).who}:${CardBook(d).dealGames.length}|${week ?? weekKey()}', c, () => _spinCollections(d, c, week: week));
+List<MonthlyPack> spinCollections(AppData d, Catalog c, {String? week}) => _cached('spin|${CardBook(d).who}:${CardBook(d).dealKey}|${week ?? weekKey()}', c, () => _spinCollections(d, c, week: week));
 
 List<MonthlyPack> personalPacks(AppData d, Catalog c, {required bool singles, required String who, String? week}) =>
-    _cached('pp|${CardBook(d).who}:${CardBook(d).dealGames.length}|$singles|$who|${week ?? weekKey()}', c, () => _personalPacks(d, c, singles: singles, who: who, week: week));
+    _cached('pp|${CardBook(d).who}:${CardBook(d).dealKey}|$singles|$who|${week ?? weekKey()}', c, () => _personalPacks(d, c, singles: singles, who: who, week: week));
 
-List<MonthlyPack> monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) => _cached('mb|${CardBook(d).who}:${CardBook(d).dealGames.length}|$kind|${month ?? monthKey()}', c, () => _monthlyBoxes(d, c, kind, month: month));
+List<MonthlyPack> monthlyBoxes(AppData d, Catalog c, String kind, {String? month}) => _cached('mb|${CardBook(d).who}:${CardBook(d).dealKey}|$kind|${month ?? monthKey()}', c, () => _monthlyBoxes(d, c, kind, month: month));
 
 List<MonthlyPack> personalBoxes(AppData d, Catalog c, String kind, {required String who, String? week}) =>
-    _cached('pb|${CardBook(d).who}:${CardBook(d).dealGames.length}|$kind|$who|${week ?? weekKey()}', c, () => _personalBoxes(d, c, kind, who: who, week: week));
+    _cached('pb|${CardBook(d).who}:${CardBook(d).dealKey}|$kind|$who|${week ?? weekKey()}', c, () => _personalBoxes(d, c, kind, who: who, week: week));
 
 // ---------------------------------------------------------------- 19.1.1: jackpot
 
@@ -623,6 +623,6 @@ List<MonthlyPack> _personalJackpots(AppData d, Catalog c, {required String who, 
   ];
 }
 
-List<MonthlyPack> jackpots(AppData d, Catalog c, {String? week}) => _cached('jp6|${CardBook(d).who}:${CardBook(d).dealGames.length}|${week ?? weekKey()}', c, () => _jackpots(d, c, week: week));
+List<MonthlyPack> jackpots(AppData d, Catalog c, {String? week}) => _cached('jp6|${CardBook(d).who}:${CardBook(d).dealKey}|${week ?? weekKey()}', c, () => _jackpots(d, c, week: week));
 List<MonthlyPack> personalJackpots(AppData d, Catalog c, {required String who, String? week}) =>
-    _cached('pjp|${CardBook(d).who}:${CardBook(d).dealGames.length}|$who|${week ?? weekKey()}', c, () => _personalJackpots(d, c, who: who, week: week));
+    _cached('pjp|${CardBook(d).who}:${CardBook(d).dealKey}|$who|${week ?? weekKey()}', c, () => _personalJackpots(d, c, who: who, week: week));
