@@ -231,16 +231,14 @@ List<String> vaultItems(Catalog c) {
 /// Without the cards an admin banned.
 List<String> _allowed(List<String> l) => [for (final x in l) if (!CardRules.instance.banned(x)) x];
 
-/// 43.1's new card games join the Vault and the other shared places in March,
-/// so what is on sale there now stays the same.
+/// The card games 43.1 brought: on for everyone, also with a choice made before.
 const kNew431 = {'wrennymoo', 'tygadu', 'afterskoolhobby', 'openzoo', 'somethingmon', 'disgruntledgames', 'fireemblemcipher', 'vssystem2pcg', 'saintseiyaccg', 'thesimpsonstcg'};
-bool _afterMarch(String game) => kNew431.contains(game) && DateTime.now().toUtc().isBefore(DateTime.utc(2027, 3));
 
 /// Every card game's handful, in a fixed order: what the shop shares between
 /// players is dealt from it, whatever games someone collects.
 List<TcgGame> _sharedGames() {
   final m = TcgBook.instance.mix;
-  return [for (final k in m.keys.toList()..sort()) if (!k.startsWith('own-') && !isAnime(k) && !_afterMarch(k) && m[k]!.dealt.isNotEmpty) m[k]!];
+  return [for (final k in m.keys.toList()..sort()) if (!k.startsWith('own-') && !isAnime(k) && !TcgBook.instance.isLater(k) && m[k]!.dealt.isNotEmpty) m[k]!];
 }
 
 String _any(TcgGame g, math.Random r) => g.idAt(g.dealt[r.nextInt(g.dealt.length)]);

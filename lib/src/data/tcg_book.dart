@@ -179,7 +179,7 @@ class TcgGame {
       // use a 400px copy from the free wsrv.nl image service.
       // AniList's pictures are small already.
       final light = own.contains('anilist.co/');
-      final small = none ? '' : light ? big : snap ? snapPicture(own, width: 400) : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (_c.thumb.isEmpty ? big : _c.thumb.replaceAll('{id}', code));
+      final small = none ? '' : light ? big : own.startsWith('https://wsrv.nl/') ? own.replaceFirst('&w=800', '&w=400') : snap ? snapPicture(own, width: 400) : own.isNotEmpty ? 'https://wsrv.nl/?url=${Uri.encodeComponent(own.split('#').first)}&w=400&output=webp' : (_c.thumb.isEmpty ? big : _c.thumb.replaceAll('{id}', code));
       return Item(
         id: id,
         kind: 'tcg:${info.id}',
@@ -428,9 +428,16 @@ class TcgBook extends ChangeNotifier {
   /// Cards of a game to deal from: its whole list when it's here.
   TcgGame? dealt(String id) => games[id] ?? mix[id];
 
+  /// 43.1: card games added in the middle of these 2 months: in your own shop
+  /// already, and in the places every player shares from the next months.
+  final Map<int, Set<String>> _later = {};
+  bool isLater(String game) => _later[mixSlot()]?.contains(game) ?? false;
+
   void _readMix(int slot, Map j) {
+    final later = j['later'] as Map? ?? const {};
+    _later[slot] = {for (final k in later.keys) '$k'};
     _mixes[slot] = {
-      for (final e in (j['games'] as Map? ?? const {}).entries)
+      for (final e in {...(j['games'] as Map? ?? const {}), ...later}.entries)
         if (tcgGame('${e.key}') case final info? when e.value is Map) info.id: TcgGame(info, e.value as Map),
     };
     _mixNow = null;
@@ -549,7 +556,7 @@ class TcgBook extends ChangeNotifier {
       final id = '${g['id'] ?? ''}';
       final n = (g['cards'] as num?)?.toInt() ?? 0;
       if (base.contains(id)) _count[id] = n;
-      if (id.isEmpty || base.contains(id) || n < 20) continue;
+      if (id.isEmpty || base.contains(id) || n < 5) continue;
       l.add(TcgGameInfo(id, '${g['name'] ?? id}', _hex('${g['color'] ?? ''}'), cards: n));
     }
     l.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
