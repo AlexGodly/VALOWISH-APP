@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/card_rules.dart';
 import '../data/card_book.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
@@ -12,6 +13,8 @@ import '../data/people.dart';
 import '../data/store_prefs.dart';
 import '../data/tcg_book.dart';
 import '../data/vw_friends.dart';
+import 'card_shape.dart';
+import 'made_card.dart';
 import 'card_market.dart';
 import 'market_tab.dart' show MarketTab;
 import 'card_shop.dart';
@@ -157,15 +160,28 @@ class CardThumb extends StatelessWidget {
   final Item it;
   final double width;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => it.kind.startsWith('tcg:') || CardRules.instance.crop(it.id) != null
+      ? ListenableBuilder(listenable: CardSides.instance, builder: (context, _) => _thumb(CardSides.instance.sideways(it)))
+      : _thumb(false);
+
+  Widget _thumb(bool side) {
+    final t = Container(
         width: width,
-        height: width / 0.72,
+        height: side ? width * 0.72 : width / 0.72,
         clipBehavior: Clip.antiAlias,
         decoration: ShapeDecoration(color: VColors.panel2, shape: cutShape(cut: 5, side: BorderSide(color: cardColor(it).withValues(alpha: 0.7)))),
-        child: cropped(it.id, it.kind.startsWith('tcg:')
-            ? (it.icon.isEmpty && it.small.isEmpty ? DrawnCard(it) : cardPic(it.small.isNotEmpty ? it.small : it.icon, fit: BoxFit.cover, missing: DrawnCard(it)))
-            : Padding(padding: EdgeInsets.all(it.kind == 'playercards' ? 0 : 3), child: ItemArt(it))),
+        child: cropped(
+          it,
+          madeBody(it) != null
+              ? MadeCard.of(it, madeBody(it)!)
+              : it.kind.startsWith('tcg:')
+              ? (it.icon.isEmpty && it.small.isEmpty ? DrawnCard(it) : cardPic(it.small.isNotEmpty ? it.small : it.icon, fit: BoxFit.cover, missing: DrawnCard(it), frame: learnShape(it)))
+              : Padding(padding: EdgeInsets.all(it.kind == 'playercards' ? 0 : 3), child: ItemArt(it)),
+          picture: CardSides.whole(it) && it.icon.isNotEmpty ? (f) => cardPic(it.small.isNotEmpty ? it.small : it.icon, fit: BoxFit.fill, missing: DrawnCard(it), frame: f) : null,
+        ),
       );
+    return side ? SizedBox(width: width, height: width / 0.72, child: Center(child: t)) : t;
+  }
 }
 
 /// Cards in columns of about [card] wide, each with [extra] pixels under it.

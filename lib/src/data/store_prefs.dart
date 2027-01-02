@@ -26,6 +26,8 @@ class StorePrefs extends ChangeNotifier {
 
   /// Every Store Experience switch and its default.
   static const Map<String, Object> defaults = {
+    // 43.1: cards whose picture lies on its side, seen on this device.
+    'cards.sideways': <String>[],
     // 42.0: gear on a profile: 'game' (the in-game board) or 'cards'.
     'profile.gear': 'game',
     // The message on top of the app you closed.

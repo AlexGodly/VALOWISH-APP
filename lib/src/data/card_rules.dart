@@ -12,7 +12,34 @@ import 'tcg_book.dart';
 
 /// The part of a card's picture that is shown: [x], [y] (-1 to 1, where it is
 /// looked at) and [zoom] (1 to 4).
-typedef CardCrop = ({double x, double y, double zoom});
+///
+/// 43.1: [turn] is how many quarter turns it makes, [side] an upright (false) or
+/// sideways (true) frame, or null for the picture's own. [free]: saved since
+/// 43.1, where x and y move the picture also without a zoom.
+class CardCrop {
+  const CardCrop({this.x = 0, this.y = 0, this.zoom = 1, this.turn = 0, this.side, this.free = true});
+  factory CardCrop.of(Map b) => CardCrop(
+        x: ((b['x'] as num?) ?? 0).toDouble(),
+        y: ((b['y'] as num?) ?? 0).toDouble(),
+        zoom: ((b['zoom'] as num?) ?? 1).toDouble().clamp(0.5, 5).toDouble(),
+        turn: ((b['turn'] as num?) ?? 0).toInt() % 4,
+        side: b['side'] is bool ? b['side'] as bool : null,
+        free: b['v'] == 2,
+      );
+  final double x, y, zoom;
+  final int turn;
+  final bool? side;
+  final bool free;
+
+  CardCrop copy({double? x, double? y, double? zoom, int? turn}) => CardCrop(x: x ?? this.x, y: y ?? this.y, zoom: zoom ?? this.zoom, turn: turn ?? this.turn, side: side, free: free);
+  CardCrop frame(bool? s) => CardCrop(x: x, y: y, zoom: zoom, turn: turn, side: s, free: free);
+
+  /// The picture itself is as it was (only the frame can differ).
+  bool get untouched => turn == 0 && (zoom - 1).abs() < 0.01 && x.abs() < 0.005 && y.abs() < 0.005;
+  bool get plain => untouched && side == null;
+
+  Map<String, dynamic> get body => {'v': 2, 'x': x, 'y': y, 'zoom': zoom, if (turn != 0) 'turn': turn, if (side != null) 'side': side};
+}
 
 /// One line of a special drop: a card and how likely it is.
 typedef DropCard = ({String id, double weight, int tier});
@@ -85,7 +112,7 @@ class CardRules extends ChangeNotifier {
         case 'ban':
           ban.add(id);
         case 'crop':
-          crop[id] = (x: ((body['x'] as num?) ?? 0).toDouble(), y: ((body['y'] as num?) ?? 0).toDouble(), zoom: ((body['zoom'] as num?) ?? 1).toDouble().clamp(1, 4).toDouble());
+          crop[id] = CardCrop.of(body);
         case 'drop':
           drop.add(SpecialDrop(id, body));
         case 'game':

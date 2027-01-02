@@ -34,6 +34,8 @@ import 'market_tab.dart' show MarketTab;
 import 'card_page.dart' show CardPage;
 import 'collection_book.dart';
 import 'cosmetics.dart' show itemColor;
+import 'card_shape.dart';
+import 'made_card.dart';
 import 'net_image.dart';
 import 'minigames_extra.dart' show kWeeklyReward;
 import 'pack_sfx.dart';
@@ -104,7 +106,7 @@ class CardRef {
 /// A card picture from the web. On the website, Riot's Data Dragon pictures go
 /// through the free wsrv.nl image service, because Riot's server doesn't let
 /// other sites load them (the apps load them directly).
-Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const [], Widget? missing}) {
+Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const [], Widget? missing, ImageFrameBuilder? frame}) {
   String web(String u) => kIsWeb && u.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(u)}' : u;
   // 16.2: decoded for the card's real size (a little over, for crisp scaling),
   // not the whole screen: sharp, and light on memory with many cards.
@@ -123,14 +125,19 @@ Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = A
       filterQuality: FilterQuality.high,
       errorBuilder: missing == null ? null : (_, __, ___) => missing,
       cacheWidth: (side * dpr * 1.25).round().clamp(64, 2400),
+      frameBuilder: frame,
     );
   });
 }
 
 /// 43.0: the part of a card's picture an admin chose to show, for everyone.
-Widget cropped(String id, Widget child, {CardCrop? crop}) {
-  final c = crop ?? CardRules.instance.crop(id);
-  return c == null || c.zoom <= 1.01 ? child : ClipRect(child: Transform.scale(scale: c.zoom, alignment: Alignment(c.x, c.y), child: child));
+/// 43.1: also turned. [picture]: the card's picture when it has one of its own,
+/// so it can move through all of it; otherwise [child] moves as it is.
+Widget cropped(Item it, Widget child, {CardCrop? crop, Widget Function(ImageFrameBuilder frame)? picture}) {
+  final c = crop ?? CardRules.instance.crop(it.id);
+  if (c == null || c.untouched) return child;
+  if (!c.free) return c.zoom <= 1.01 ? child : ClipRect(child: Transform.scale(scale: c.zoom, alignment: Alignment(c.x, c.y), child: child));
+  return picture == null ? placed(c, child) : picture(learnShape(it, (shape, p) => placed(c, p, shape: shape)));
 }
 
 Color cardColor(Item it) => it.kind.startsWith('tcg:') ? Color(tcgGame(it.kind.substring(4))?.color ?? 0xFF888888) : switch (it.kind) {
@@ -247,7 +254,10 @@ class CoinAmount extends StatelessWidget {
 
 /// A collectible card: rarity frame, art, name, how many you have.
 class CollectCard extends StatefulWidget {
-  const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag, this.big = false, this.menu, this.seller = ''});
+  const CollectCard({super.key, required this.item, this.count = 0, this.locked = false, this.onTap, this.footer, this.tag, this.big = false, this.menu, this.seller = '', this.crop});
+
+  /// Shown instead of the saved one while an admin picks it.
+  final CardCrop? crop;
   /// Shown big (store slots, details): card games use their full-size picture.
   final bool big;
   final Item item;
@@ -304,7 +314,10 @@ class _CollectCardState extends State<CollectCard> {
 
   @override
   Widget build(BuildContext context) {
-    final card = _face(context);
+    // 43.1: a card lying on its side gets a sideways frame.
+    final card = item.kind.startsWith('tcg:') || CardRules.instance.crop(item.id) != null || widget.crop != null
+        ? ListenableBuilder(listenable: CardSides.instance, builder: (context, _) => CardSides.instance.sideways(item, widget.crop) ? _side(context) : _face(context))
+        : _face(context);
     if (!(widget.menu ?? onTap != null)) return card;
     return GestureDetector(
       onLongPress: () => showCardMenu(context, item, seller: widget.seller, open: () => openCardViewer(context, [item], 0)),
@@ -313,10 +326,10 @@ class _CollectCardState extends State<CollectCard> {
     );
   }
 
-  Widget _face(BuildContext context) {
-    final c = cardColor(item);
+  /// The art of a VALORANT cosmetic.
+  Widget _art(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final art = item.kind == 'playertitles'
+    return item.kind == 'playertitles'
         ? Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -342,10 +355,19 @@ class _CollectCardState extends State<CollectCard> {
                           return webImage(hdArt(item) ?? sharpUrl(item.icon, px), fallbacks: [sharpUrl(item.icon, px), item.icon], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: (side * 1.25).round().clamp(64, 1024));
                         }),
                       );
+  }
+
+  /// Player cards and card games: their picture is the whole card.
+  bool get _whole => item.kind.startsWith('tcg:') || (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty));
+
+  Widget _grey0(Widget child) => locked ? Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: child)) : child;
+
+  Widget _picture() {
+    final tcg = item.kind.startsWith('tcg:');
+    final made = madeBody(item);
+    if (made != null) return _grey0(cropped(item, MadeCard.of(item, made), crop: widget.crop));
     // Player cards fill the whole card with their tall art, sharp, with the
     // rarity and name over it.
-    final tcg = item.kind.startsWith('tcg:');
-    if (tcg || (item.kind == 'playercards' && (item.icon.isNotEmpty || item.small.isNotEmpty))) {
       // Card games: the light picture in small cards, the full one when the
       // card is shown big or wide (desktop, high GUI scale).
       // 16.2: card games always use the full picture (decoded at the card's
@@ -355,7 +377,8 @@ class _CollectCardState extends State<CollectCard> {
       // 31.0: CS2 skins and Fortnite items sit centred on a background in
       // their rarity's colour; cut-off outfits and sidekicks sit on the bottom.
       final cos = tcg ? cosmeticGame(item) : '';
-      Widget pic0() => tcg && item.icon.isEmpty
+      final fall = [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small];
+      final art = tcg && item.icon.isEmpty
           ? DrawnCard(item)
           : cos.isNotEmpty
           ? cosmeticArt(item, cos)
@@ -368,16 +391,20 @@ class _CollectCardState extends State<CollectCard> {
                 child: AspectRatio(aspectRatio: 0.75, child: cardPic(orig, fallbacks: [item.small], missing: DrawnCard(item))),
               ),
             ])
-          : cardPic(hd ?? orig, fallbacks: [if (hd != null) orig, if (tcg && item.small.isNotEmpty && item.small != orig) item.small], fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: Alignment.topCenter, missing: tcg ? DrawnCard(item) : null);
+          : cardPic(hd ?? orig, fallbacks: fall, fit: tcg ? BoxFit.contain : BoxFit.cover, alignment: tcg && CardSides.instance.sideways(item, widget.crop) ? Alignment.center : Alignment.topCenter, missing: tcg ? DrawnCard(item) : null, frame: learnShape(item));
+      final own = item.kind != 'tcg:marvelsnap' && cos.isEmpty && !(tcg && item.icon.isEmpty);
+      return _grey0(cropped(item, art, crop: widget.crop, picture: own ? (f) => cardPic(hd ?? orig, fallbacks: fall, fit: BoxFit.fill, missing: tcg ? DrawnCard(item) : null, frame: f) : null));
+  }
+
+  Widget _face(BuildContext context) {
+    final c = cardColor(item);
+    if (_whole) {
       Widget full = Material(
         shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
         clipBehavior: Clip.antiAlias,
         color: VColors.panel,
         child: Stack(fit: StackFit.expand, children: [
-          if (locked)
-            Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: cropped(item.id, pic0())))
-          else
-            cropped(item.id, pic0()),
+          _picture(),
           // Tapping the art opens the card; it sits under the name and the
           // footer, so buttons there (Buy) still get their taps.
           if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
@@ -442,7 +469,7 @@ class _CollectCardState extends State<CollectCard> {
           ]),
         ),
         Expanded(
-          child: cropped(item.id, locked ? Opacity(opacity: 0.22, child: ColorFiltered(colorFilter: const ColorFilter.matrix(_grey), child: art)) : art),
+          child: cropped(item, _grey0(_art(context)), crop: widget.crop),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
@@ -453,6 +480,34 @@ class _CollectCardState extends State<CollectCard> {
     );
     if (onTap != null) body = Material(type: MaterialType.transparency, child: InkWell(customBorder: cutShape(cut: 10), onTap: onTap, child: body));
     return widget.locked ? Stack(children: [Positioned.fill(child: body), _lockButton()]) : body;
+  }
+
+  /// 43.1: a card lying on its side: its frame, with the name under it, in the
+  /// middle of the same place an upright card takes.
+  Widget _side(BuildContext context) {
+    final c = cardColor(item);
+    final frame = Material(
+      shape: cutShape(cut: 10, side: BorderSide(color: locked ? VColors.line : c, width: locked ? 1 : 1.6)),
+      clipBehavior: Clip.antiAlias,
+      color: Color.alphaBlend(c.withValues(alpha: 0.16), VColors.panel),
+      child: Stack(fit: StackFit.expand, children: [
+        _whole ? _picture() : cropped(item, _grey0(_art(context)), crop: widget.crop),
+        if (onTap != null) Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: onTap))),
+        _lockButton(),
+      ]),
+    );
+    return Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        Expanded(child: Text(cardRarity(item), maxLines: 1, overflow: TextOverflow.ellipsis, style: VText.b(12, weight: FontWeight.w700, color: locked ? VColors.muted : c))),
+        if (count > 1) Text('×$count', style: VText.b(12, weight: FontWeight.w900, color: c)),
+        if (tag != null) tag!,
+      ]),
+      const SizedBox(height: 4),
+      Flexible(child: AspectRatio(aspectRatio: 1 / 0.72, child: frame)),
+      const SizedBox(height: 5),
+      Text(item.name, maxLines: big ? 2 : 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VText.b(12, weight: FontWeight.w800, color: locked ? VColors.muted : VColors.text)),
+      if (footer != null) footer!,
+    ]);
   }
 
   static const _grey = <double>[0.2126, 0.7152, 0.0722, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0, 0, 0, 0, 1, 0];
@@ -850,10 +905,12 @@ class _CardZoomState extends State<_CardZoom> with SingleTickerProviderStateMixi
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   // Decoded at full size here (no smaller copy), so text stays sharp when zoomed.
-                  child: url.isEmpty
+                  child: madeBody(it) != null
+                      ? AspectRatio(aspectRatio: 0.72, child: MadeCard.of(it, madeBody(it)!))
+                      : url.isEmpty
                       ? AspectRatio(aspectRatio: 0.72, child: DrawnCard(it))
-                      : webImage(shown, fallbacks: [if (it.small.isNotEmpty && it.small != url) it.small], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2400,
-                          errorBuilder: it.kind.startsWith('tcg:') ? (_, __, ___) => AspectRatio(aspectRatio: 0.72, child: DrawnCard(it)) : null),
+                      : RotatedBox(quarterTurns: CardRules.instance.crop(it.id)?.turn ?? 0, child: webImage(shown, fallbacks: [if (it.small.isNotEmpty && it.small != url) it.small], fit: BoxFit.contain, filterQuality: FilterQuality.high, cacheWidth: 2400,
+                          errorBuilder: it.kind.startsWith('tcg:') ? (_, __, ___) => AspectRatio(aspectRatio: 0.72, child: DrawnCard(it)) : null)),
                 ),
               ),
             ),

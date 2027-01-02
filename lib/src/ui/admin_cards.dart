@@ -3,6 +3,7 @@
 // are links, nothing is uploaded.
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,7 +17,9 @@ import '../data/tcg_book.dart';
 import '../engine/engine.dart' show fmt, uid;
 import 'admin_screen.dart' show AppSettings, pickPrizeItems;
 import 'card_deck.dart' show DeckTitle;
-import 'card_shop.dart' show CoinAmount;
+import 'card_shape.dart';
+import 'card_shop.dart' show CoinAmount, CollectCard;
+import 'made_card.dart';
 import 'market_cards.dart' show CardThumb;
 import 'net_image.dart';
 import 'pack_rip.dart' show PackDetailScreen, PackCardFace;
@@ -48,7 +51,7 @@ Widget _pad(List<Widget> children) => ListView(padding: const EdgeInsets.fromLTR
 
 /// A text or number field that keeps its own words.
 class _Field extends StatefulWidget {
-  const _Field({required this.label, required this.value, required this.onChanged, this.hint = '', this.digits = false, this.lines = 1, this.max = 200});
+  const _Field({super.key, required this.label, required this.value, required this.onChanged, this.hint = '', this.digits = false, this.lines = 1, this.max = 200});
   final String label, value, hint;
   final bool digits;
   final int lines, max;
@@ -436,6 +439,8 @@ class _CardRulesAdminState extends State<CardRulesAdmin> {
   void _crop(Item it) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _CropEditor(it)));
 }
 
+/// 43.1: the card as it will look, moved with a finger or the mouse, zoomed with
+/// two fingers or the wheel, turned in quarters, in an upright or sideways frame.
 class _CropEditor extends StatefulWidget {
   const _CropEditor(this.it);
   final Item it;
@@ -444,59 +449,118 @@ class _CropEditor extends StatefulWidget {
 }
 
 class _CropEditorState extends State<_CropEditor> {
-  late CardCrop c = CardRules.instance.crop(widget.it.id) ?? (x: 0, y: 0, zoom: 1);
+  late CardCrop c = _start();
+  double _from = 1;
   bool busy = false;
 
-  void _move(Offset d, double size) {
-    // Dragging moves the picture under your finger.
-    final k = c.zoom <= 1.01 ? 0.0 : 2 / (size * (c.zoom - 1));
-    setState(() => c = (x: (c.x - d.dx * k).clamp(-1.0, 1.0), y: (c.y - d.dy * k).clamp(-1.0, 1.0), zoom: c.zoom));
+  /// One saved before 43.1 keeps its zoom and starts from the middle.
+  CardCrop _start() {
+    final o = CardRules.instance.crop(widget.it.id);
+    return o == null ? const CardCrop() : o.free ? o : CardCrop(zoom: o.zoom, side: o.side);
   }
 
   @override
+  void initState() {
+    super.initState();
+    CardSides.instance
+      ..listening = true
+      ..addListener(_seen);
+  }
+
+  void _seen() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    CardSides.instance
+      ..listening = false
+      ..removeListener(_seen);
+    super.dispose();
+  }
+
+  void _move(Offset d, Size box) {
+    final r = cropReach(box, CardSides.instance.shape(widget.it.id), c);
+    c = c.copy(x: (c.x - d.dx / r.dx).clamp(-1.0, 1.0), y: (c.y - d.dy / r.dy).clamp(-1.0, 1.0));
+  }
+
+  void _zoom(double z) => c = c.copy(zoom: z.clamp(0.5, 5.0));
+
+  @override
   Widget build(BuildContext context) {
-    final it = widget.it, w = math.min(300.0, MediaQuery.sizeOf(context).width * 0.66);
-    Widget line(String t, double v, double lo, double hi, CardCrop Function(double v) f) => Row(children: [
-          SizedBox(width: 92, child: Text(t, style: VText.b(14, weight: FontWeight.w800))),
-          Expanded(child: Slider(value: v.clamp(lo, hi), min: lo, max: hi, onChanged: (x) => setState(() => c = f(x)))),
-        ]);
+    final it = widget.it, wide = MediaQuery.sizeOf(context).width >= 760;
+    final w = math.min(320.0, MediaQuery.sizeOf(context).width * 0.7), side = CardSides.instance.sideways(it, c);
+    final box = side ? Size(w, w * 0.72) : Size(w, w / 0.72);
+    final big = Listener(
+      onPointerSignal: (e) {
+        // The wheel zooms the picture, not the page.
+        if (e is PointerScrollEvent) GestureBinding.instance.pointerSignalResolver.register(e, (_) => setState(() => _zoom(c.zoom * (e.scrollDelta.dy > 0 ? 0.92 : 1.08))));
+      },
+      child: GestureDetector(
+        onScaleStart: (_) => _from = c.zoom,
+        onScaleUpdate: (d) => setState(() {
+          if (d.pointerCount > 1) _zoom(_from * d.scale);
+          _move(d.focalPointDelta, box);
+        }),
+        child: MouseRegion(cursor: SystemMouseCursors.move, child: SizedBox(width: w, height: w / 0.72, child: AbsorbPointer(child: CollectCard(item: it, count: 1, big: true, menu: false, crop: c)))),
+      ),
+    );
+    final others = Column(mainAxisSize: MainAxisSize.min, children: [
+      Text('In packs', style: VText.b(13, color: VColors.muted)),
+      const SizedBox(height: 6),
+      PackCardFace(item: it, rarity: rarityForTier(6), width: 118, crop: c),
+    ]);
+    Widget b(IconData i, String t, VoidCallback f) => OutlinedButton.icon(onPressed: () => setState(f), icon: Icon(i, size: 19), label: Text(t));
+    final tools = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        IconButton(tooltip: 'Smaller', onPressed: () => setState(() => _zoom(c.zoom - 0.1)), icon: const Icon(Icons.zoom_out)),
+        Expanded(child: Slider(value: c.zoom.clamp(0.5, 5.0), min: 0.5, max: 5, onChanged: (z) => setState(() => _zoom(z)))),
+        IconButton(tooltip: 'Bigger', onPressed: () => setState(() => _zoom(c.zoom + 0.1)), icon: const Icon(Icons.zoom_in)),
+        SizedBox(width: 52, child: Text('${(c.zoom * 100).round()}%', textAlign: TextAlign.right, style: VText.b(14, weight: FontWeight.w800))),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        b(Icons.rotate_left, 'Turn left', () => c = c.copy(turn: (c.turn + 3) % 4)),
+        b(Icons.rotate_right, 'Turn right', () => c = c.copy(turn: (c.turn + 1) % 4)),
+        b(Icons.filter_center_focus, 'Centre', () => c = c.copy(x: 0, y: 0)),
+      ]),
+      const SizedBox(height: 18),
+      Text('Frame', style: VText.b(14, weight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (v, t) in const [(null, 'By its picture'), (false, 'Upright'), (true, 'Sideways')]) PremiumChip(showCheckmark: false, label: Text(t), selected: c.side == v, onSelected: (_) => setState(() => c = c.frame(v))),
+      ]),
+      const SizedBox(height: 22),
+      Row(children: [
+        Expanded(child: OutlinedButton(onPressed: c.plain ? null : () => setState(() => c = const CardCrop()), child: const Text('START OVER'))),
+        const SizedBox(width: 10),
+        Expanded(
+          child: FilledButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    setState(() => busy = true);
+                    final ok = await _put(context, 'crop', it.id, c.plain ? null : c.body);
+                    if (!mounted) return;
+                    setState(() => busy = false);
+                    if (ok && context.mounted) Navigator.of(context).pop();
+                  },
+            child: const Text('SAVE FOR EVERYONE'),
+          ),
+        ),
+      ]),
+    ]);
     return Scaffold(
       appBar: AppBar(title: Text(it.name.toUpperCase())),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: const BoxConstraints(maxWidth: 940),
           child: _pad([
-            const Muted('Zoom in, then drag the picture to the part that should show.', size: 14),
+            Muted(wide ? 'Drag the picture to move it, and use the mouse wheel to zoom.' : 'Drag the picture to move it, and pinch to zoom.', size: 14),
             const SizedBox(height: 16),
-            Center(
-              child: GestureDetector(
-                onPanUpdate: (d) => _move(d.delta, w),
-                child: PackCardFace(item: it, rarity: rarityForTier(6), width: w, crop: c),
-              ),
-            ),
-            const SizedBox(height: 18),
-            line('Zoom', c.zoom, 1, 4, (v) => (x: c.x, y: c.y, zoom: v)),
-            line('Left, right', c.x, -1, 1, (v) => (x: v, y: c.y, zoom: c.zoom)),
-            line('Up, down', c.y, -1, 1, (v) => (x: c.x, y: v, zoom: c.zoom)),
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(child: OutlinedButton(onPressed: () => setState(() => c = (x: 0, y: 0, zoom: 1)), child: const Text('WHOLE PICTURE'))),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          setState(() => busy = true);
-                          final ok = await _put(context, 'crop', it.id, c.zoom <= 1.01 ? null : {'x': c.x, 'y': c.y, 'zoom': c.zoom});
-                          if (!mounted) return;
-                          setState(() => busy = false);
-                          if (ok && context.mounted) Navigator.of(context).pop();
-                        },
-                  child: const Text('SAVE FOR EVERYONE'),
-                ),
-              ),
-            ]),
+            if (wide)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [big, const SizedBox(width: 26), others, const SizedBox(width: 30), Expanded(child: tools)])
+            else ...[Center(child: big), const SizedBox(height: 18), tools, const SizedBox(height: 22), Center(child: others)],
           ]),
         ),
       ),
@@ -522,7 +586,7 @@ class CardGamesAdmin extends StatelessWidget {
                 color: VColors.gold,
                 sub: 'Card games and cards of your own. They are in packs, the market and collections like any other',
                 trailing: FilledButton.icon(onPressed: () => _game(context, null), icon: const Icon(Icons.add, size: 19), label: const Text('NEW GAME'))),
-            if (rules.games.isEmpty) const ProfileEmpty(Icons.style_outlined, 'No card games of your own yet', 'Make one, then add its cards with a name, a rarity and a link to their picture.'),
+            if (rules.games.isEmpty) const ProfileEmpty(Icons.style_outlined, 'No card games of your own yet', 'Make one, then make its cards: a frame, colours, a picture and words.'),
             for (final g in rules.games.entries)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -602,7 +666,7 @@ class _OwnCards extends StatelessWidget {
             appBar: AppBar(title: Text('${rules.games[game]?['name'] ?? ''}'.toUpperCase())),
             floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(context, null), icon: const Icon(Icons.add), label: const Text('NEW CARD')),
             body: l.isEmpty
-                ? const Center(child: ProfileEmpty(Icons.style_outlined, 'No cards yet', 'Add one with a name, a rarity and a link to its picture.'))
+                ? const Center(child: ProfileEmpty(Icons.style_outlined, 'No cards yet', 'Make one: a frame, colours, a picture and words.'))
                 : GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, childAspectRatio: 0.6, mainAxisSpacing: 12, crossAxisSpacing: 12),
@@ -623,46 +687,128 @@ class _OwnCards extends StatelessWidget {
         },
       );
 
-  Future<void> _edit(BuildContext context, String? id) async {
-    final old = asMap(CardRules.instance.cards[id]);
-    var name = '${old['name'] ?? ''}', pic = '${old['pic'] ?? ''}', tier = (old['tier'] as num?)?.toInt() ?? 1;
-    final r = await showDialog<String>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: Text(id == null ? 'NEW CARD' : 'CARD'),
-          content: SizedBox(
-            width: 400,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _Field(label: 'Name', value: name, max: 60, onChanged: (v) => name = v),
-                const SizedBox(height: 14),
-                _Field(label: 'Picture (a direct link)', value: pic, hint: 'https://…', max: 500, onChanged: (v) => set(() => pic = v.trim())),
-                const SizedBox(height: 10),
-                if (pic.startsWith('http')) Center(child: SizedBox(height: 190, child: webImage(pic, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Muted('This link doesn\'t open as a picture.')))),
-                const SizedBox(height: 12),
-                Text('Rarity', style: VText.b(14, weight: FontWeight.w800)),
-                const SizedBox(height: 7),
-                Wrap(spacing: 7, runSpacing: 7, children: [
-                  for (final (i, x) in CardRules.kOwnRarities.indexed) PremiumChip(showCheckmark: false, label: Text('${x[0]}, ${fmt((kTcgTierCoins[i + 1] ?? 0) * kWorth)}'), selected: tier == i + 1, onSelected: (_) => set(() => tier = i + 1)),
-                ]),
-              ]),
+  Future<void> _edit(BuildContext context, String? id) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _CardMaker(game, id)));
+}
+
+/// 43.1: makes a card: its frame, colours, picture and words, as it will look.
+class _CardMaker extends StatefulWidget {
+  const _CardMaker(this.game, this.id);
+  final String game;
+  final String? id;
+  @override
+  State<_CardMaker> createState() => _CardMakerState();
+}
+
+class _CardMakerState extends State<_CardMaker> {
+  static const _inks = ['#ff4655', '#ff8a3d', '#e6a817', '#f4e04d', '#2fbf8a', '#12b5a6', '#3fa9ff', '#5b6cff', '#8a5cf6', '#e4508f', '#f2efe6', '#c0c6cc', '#5d6670', '#1d2530', '#12161d', '#3a1020', '#10233f', '#0f2f26'];
+  late final Map<String, dynamic> b = {'name': '', 'tier': 1, 'pic': '', 'frame': widget.id == null ? 'classic' : 'plain', 'c1': '${CardRules.instance.games[widget.game]?['color'] ?? _colors.first}', 'c2': '#12161d', ...asMap(CardRules.instance.cards[widget.id])};
+  int _look = 0;
+  bool busy = false;
+
+  void _set(String k, Object v) => setState(() => b[k] = v);
+
+  /// The picture of a card that exists, for a new one.
+  Future<void> _borrow() async {
+    final s = AppScope.of(context), r = await pickPrizeItems(context, 'PICTURE OF A CARD', _everyKind(), const []);
+    if (r == null || r.isEmpty || !mounted) return;
+    final it = cardItem(s.catalog, r.last), url = it.icon.isNotEmpty ? it.icon : it.small;
+    if (!url.startsWith('https://')) return toast(context, 'That card has no picture to use.');
+    setState(() {
+      b['pic'] = url;
+      _look++;
+    });
+  }
+
+  Future<void> _save() async {
+    if ('${b['name']}'.trim().isEmpty || !'${b['pic']}'.startsWith('https://')) return toast(context, 'A card needs a name and a picture link that starts with https.');
+    setState(() => busy = true);
+    final ok = await _put(context, 'card', widget.id ?? uid().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), ''), {
+      for (final k in const ['tier', 'frame', 'c1', 'c2']) k: b[k],
+      for (final k in const ['name', 'pic', 'line', 'text', 'corner']) if ('${b[k] ?? ''}'.trim().isNotEmpty) k: '${b[k]}'.trim(),
+      'game': widget.game,
+    });
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ok) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context), wide = size.width >= 860, w = wide ? 340.0 : math.min(270.0, size.width * 0.66);
+    final tier = (b['tier'] as num?)?.toInt() ?? 1, frame = '${b['frame']}', words = frame != 'plain';
+    final card = Container(
+      width: w,
+      height: w / 0.72,
+      clipBehavior: Clip.antiAlias,
+      decoration: ShapeDecoration(shape: cutShape(cut: 12), shadows: const [BoxShadow(color: Color(0x66000000), blurRadius: 26, offset: Offset(0, 10))]),
+      child: MadeCard(Map.of(b), rarity: '${CardRules.kOwnRarities[tier - 1][0]}'),
+    );
+    Widget head(String t) => Padding(padding: const EdgeInsets.only(top: 20, bottom: 8), child: Text(t, style: VText.b(14, weight: FontWeight.w800)));
+    Widget inks(String k) => Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final x in _inks)
+            Semantics(
+              button: true,
+              selected: b[k] == x,
+              label: 'Colour $x',
+              child: InkWell(
+                onTap: () => _set(k, x),
+                child: Container(width: 34, height: 34, decoration: ShapeDecoration(color: _hex(x), shape: cutShape(cut: 7, side: BorderSide(color: b[k] == x ? VColors.text : VColors.lineHi, width: b[k] == x ? 2.5 : 1))), child: b[k] == x ? Icon(Icons.check, color: _hex(x).computeLuminance() > 0.5 ? Colors.black : Colors.white, size: 19) : null),
+              ),
             ),
+        ]);
+    final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Field(label: 'Name', value: '${b['name'] ?? ''}', max: 60, onChanged: (v) => _set('name', v)),
+      const SizedBox(height: 14),
+      _Field(key: ValueKey('pic$_look'), label: 'Picture (a direct link)', value: '${b['pic'] ?? ''}', hint: 'https://…', max: 500, onChanged: (v) => _set('pic', v.trim())),
+      const SizedBox(height: 8),
+      Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: _borrow, icon: const Icon(Icons.style_outlined, size: 19), label: const Text('Use a card\'s picture'))),
+      head('Frame'),
+      Wrap(spacing: 8, runSpacing: 8, children: [for (final (k, t) in kMadeFrames) PremiumChip(showCheckmark: false, label: Text(t), selected: frame == k, onSelected: (_) => _set('frame', k))]),
+      if (words) ...[
+        head('Main colour'),
+        inks('c1'),
+        head('Second colour'),
+        inks('c2'),
+        const SizedBox(height: 20),
+        _Field(label: 'Line under the name', value: '${b['line'] ?? ''}', hint: 'Duelist, legendary', max: 40, onChanged: (v) => _set('line', v)),
+        const SizedBox(height: 14),
+        _Field(label: 'Text', value: '${b['text'] ?? ''}', lines: 3, max: 220, onChanged: (v) => _set('text', v)),
+        const SizedBox(height: 14),
+        _Field(label: 'Corner value', value: '${b['corner'] ?? ''}', hint: '99', max: 5, onChanged: (v) => _set('corner', v)),
+      ],
+      head('Rarity, and what it is worth'),
+      Wrap(spacing: 7, runSpacing: 7, children: [
+        for (final (i, x) in CardRules.kOwnRarities.indexed) PremiumChip(showCheckmark: false, label: Text('${x[0]}, ${fmt((kTcgTierCoins[i + 1] ?? 0) * kWorth)}'), selected: tier == i + 1, onSelected: (_) => _set('tier', i + 1)),
+      ]),
+      const SizedBox(height: 24),
+      FilledButton(onPressed: busy ? null : _save, child: const Text('SAVE FOR EVERYONE')),
+      if (widget.id != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: TextButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    if (!await confirm(context, title: 'Delete this card?', message: 'It also leaves every collection, and nobody is paid for it. To pay its owners, ban it first.', ok: 'DELETE', danger: true) || !context.mounted) return;
+                    if (await _put(context, 'card', widget.id!, null, done: 'Deleted') && context.mounted) Navigator.of(context).pop();
+                  },
+            child: const Text('DELETE'),
           ),
-          actions: [
-            if (id != null) TextButton(onPressed: () => Navigator.pop(c, 'delete'), child: const Text('DELETE')),
-            TextButton(onPressed: () => Navigator.pop(c), child: const Text('CANCEL')),
-            FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: const Text('SAVE')),
-          ],
+        ),
+    ]);
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.id == null ? 'NEW CARD' : 'CARD')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: wide
+              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(padding: const EdgeInsets.all(24), child: card),
+                  Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(8, 24, 24, 60), children: [form])),
+                ])
+              : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 60), children: [Center(child: card), const SizedBox(height: 20), form]),
         ),
       ),
     );
-    if (r == null || !context.mounted) return;
-    if (r == 'delete') {
-      await _put(context, 'card', id!, null, done: 'Deleted');
-      return;
-    }
-    if (name.trim().isEmpty || !pic.startsWith('https://')) return toast(context, 'A card needs a name and a picture link that starts with https.');
-    await _put(context, 'card', id ?? uid().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), ''), {'game': game, 'name': name.trim(), 'pic': pic, 'tier': tier});
   }
 }
