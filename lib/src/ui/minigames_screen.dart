@@ -351,7 +351,7 @@ class MinigamesScreen extends StatelessWidget {
 
       Widget section(String name, String sub, Color c) {
         final games = kMiniGames.where((g) => g.section == name).toList();
-        return ValueListenableBuilder(valueListenable: _section, builder: (_, on, child) => on.isEmpty || on == name ? child! : const SizedBox.shrink(), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return ValueListenableBuilder(valueListenable: _section, builder: (_, on, __) => on.isNotEmpty && on != name ? const SizedBox.shrink() : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // 30.0: a premium header for each section, with its plays and games.
           Padding(
             padding: const EdgeInsets.only(top: 22, bottom: 10),
@@ -375,9 +375,9 @@ class MinigamesScreen extends StatelessWidget {
             ]),
           ),
           // 43.0: a big window shows them all at once.
-          if (wide)
+          if (wide || _section.value == name)
             LayoutBuilder(builder: (context, box) {
-              final n = (box.maxWidth / 236).floor().clamp(3, 6), tw = (box.maxWidth - 12 * (n - 1)) / n - 0.01;
+              final n = (box.maxWidth / 236).floor().clamp(wide ? 3 : 2, 6), tw = (box.maxWidth - 12 * (n - 1)) / n - 0.01;
               return Wrap(spacing: 12, runSpacing: 12, children: [
                 for (final (i, g) in games.indexed) SizedBox(width: tw, height: 214, child: _GameTile(def: g, stats: st.game(g.id), index: i)),
               ]);
