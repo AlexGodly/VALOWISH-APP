@@ -186,9 +186,9 @@ class _LobbyStage extends StatelessWidget {
       // 45.0: the same round for everyone, where the game allows it.
       LobbyRow(
         label: 'How you play',
-        value: !canTogether(mp.game) && !(mp.mode == 'players' && mp.anyGame) ? 'Each your own round' : !mp.together ? 'Each your own round' : mp.game.startsWith('gamble:') ? 'Together, ${mp.bank == 'pot' ? 'for the pot' : 'against the house'}' : 'Together, same round',
+        value: Mp.boardOf(mp.game) != null && !(mp.mode == 'players' && mp.anyGame) ? 'At one table' : !canTogether(mp.game) && !(mp.mode == 'players' && mp.anyGame) ? 'Each your own round' : !mp.together ? 'Each your own round' : mp.game.startsWith('gamble:') ? 'Together, ${mp.bank == 'pot' ? 'for the pot' : 'against the house'}' : 'Together, same round',
         icon: Icons.table_restaurant_outlined,
-        onTap: edit
+        onTap: edit && (Mp.boardOf(mp.game) == null || (mp.mode == 'players' && mp.anyGame))
             ? () async {
                 final can = canTogether(mp.game) || (mp.mode == 'players' && mp.anyGame), gamble = mp.game.startsWith('gamble:') || (mp.mode == 'players' && mp.anyGame);
                 final v = await showPlayMenu<String>(context, [
@@ -385,7 +385,7 @@ class _HowTo extends StatelessWidget {
         const SizedBox(height: 4),
         Text(any ? 'Whatever the others are waiting for. If nobody is, you get ${mp.gameName}.' : c!.sub, style: VText.b(13, color: Colors.white70)),
         line('How to win', switch (mp.format) { 'teams' => 'Two teams. The team with the better average wins.', 'coop' => 'Your party plays together. Beat the bots\' average.', _ => any ? 'The best score wins.' : _rule(mp.game) }),
-        line('Time', !any && mp.game.startsWith('gamble:') ? '3 minutes' : 'Up to 5 minutes'),
+        line('Time', !any && mp.game.startsWith('gamble:') ? '3 minutes' : !any && Mp.boardOf(mp.game) != null ? 'Until someone wins, 45 minutes at most' : 'Up to 5 minutes'),
         line('For the winner', mp.bots.isNotEmpty ? '${fmt(mp.potOf(n))} WishCoins. ${kMpBotLevels[mp.botLevel.clamp(0, 2)]} bots add ${fmt(mpBotPot(mp.entry, mp.botLevel))} of them.' : mp.fee == 0 ? 'Just for fun' : '${fmt(mp.fee * math.max(2, n))} WishCoins so far'),
         line('XP', 'Every match, more the better you play, and more again when you win'),
       ]),
