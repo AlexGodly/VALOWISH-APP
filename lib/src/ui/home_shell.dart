@@ -611,6 +611,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           const SizedBox(width: 6),
           // Wide screens: the wallet sits in the top bar. Phones: its own row below.
           if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
+          const SizedBox(width: 8),
           // 43.0: what is new, your Riot chats and Settings, drawn alike.
           const TopActions(),
         ]),

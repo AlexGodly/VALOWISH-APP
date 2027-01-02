@@ -195,7 +195,8 @@ class TcgGame {
 
   String rarityAt(int i) {
     final r = _c.rarity[i];
-    return r >= 0 && r < rarities.length ? rarities[r].$1 : '';
+    final t = r >= 0 && r < rarities.length ? rarities[r].$1 : '';
+    return t == 'None' ? 'Common' : t;
   }
 
   /// Where a card is, by its id. 24.0.1: pictures are saved in lower case and
