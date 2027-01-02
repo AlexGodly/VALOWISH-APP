@@ -13,7 +13,10 @@ const kPlateShadow = [Shadow(color: Color(0xCC000000), blurRadius: 6, offset: Of
 
 /// A plate: straight on one side with a cut corner, slanted on the other.
 class PlateShape extends ShapeBorder {
-  const PlateShape({required this.left, this.cut = 11});
+  const PlateShape({required this.left, this.cut = 11, this.both = false});
+
+  /// 45.0: slanted on both sides, with another plate on its right.
+  final bool both;
 
   /// The left one of the pair: cut at the top left, slanted on its right.
   final bool left;
@@ -25,6 +28,14 @@ class PlateShape extends ShapeBorder {
   @override
   Path getOuterPath(Rect r, {TextDirection? textDirection}) {
     final k = plateSlant(r.height);
+    if (both) {
+      return Path()
+        ..moveTo(r.left + k, r.top)
+        ..lineTo(r.right, r.top)
+        ..lineTo(r.right - k, r.bottom)
+        ..lineTo(r.left, r.bottom)
+        ..close();
+    }
     return left
         ? (Path()
           ..moveTo(r.left + cut, r.top)
@@ -45,13 +56,14 @@ class PlateShape extends ShapeBorder {
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
   @override
-  ShapeBorder scale(double t) => PlateShape(left: left, cut: cut * t);
+  ShapeBorder scale(double t) => PlateShape(left: left, cut: cut * t, both: both);
 }
 
 /// Two thin slanted lines, and the edge.
 class _PlateInk extends CustomPainter {
-  _PlateInk(this.shape, this.accent, this.edge, this.dark);
+  _PlateInk(this.shape, this.plain, this.accent, this.edge, this.dark);
   final PlateShape shape;
+  final bool plain;
   final Color accent;
   final List<Color> edge;
   final bool dark;
@@ -60,7 +72,7 @@ class _PlateInk extends CustomPainter {
     final r = Offset.zero & size, path = shape.getOuterPath(r), k = plateSlant(size.height) * 1.9;
     canvas.save();
     canvas.clipPath(path);
-    for (final (x, a) in [(size.width * 0.54, 0.34), (size.width * 0.54 + size.height * 0.38, 0.22)]) {
+    for (final (x, a) in plain ? const <(double, double)>[] : [(size.width * 0.54, 0.34), (size.width * 0.54 + size.height * 0.38, 0.22)]) {
       canvas.drawLine(Offset(x, 0), Offset(x - k, size.height), Paint()
         ..color = accent.withValues(alpha: a)
         ..strokeWidth = 1.6);
@@ -76,12 +88,44 @@ class _PlateInk extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PlateInk old) => old.accent != accent || old.shape.left != shape.left || old.dark != dark || old.edge.first != edge.first;
+  bool shouldRepaint(_PlateInk old) => old.accent != accent || old.shape.left != shape.left || old.shape.both != shape.both || old.shape.cut != shape.cut || old.dark != dark || old.edge.first != edge.first;
+}
+
+/// 45.0: plates in a row, leaning on each other: each one's slanted side slides
+/// under the one before it.
+class PlateStrip extends StatelessWidget {
+  const PlateStrip({super.key, required this.height, required this.width, required this.children});
+  final double height, width;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final lean = plateSlant(height) - kPlateGap;
+    Widget at(int i, Widget c) => Transform.translate(offset: Offset(-lean * i, 0), child: c);
+    return SizedBox(
+      width: width,
+      height: height,
+      child: OverflowBox(
+        alignment: Alignment.centerLeft,
+        minWidth: 0,
+        maxWidth: width + lean * (children.length - 1),
+        child: Row(children: [
+          for (final (i, c) in children.indexed)
+            c is Flexible ? Flexible(flex: c.flex, fit: c.fit, child: at(i, c.child)) : at(i, c),
+        ]),
+      ),
+    );
+  }
 }
 
 class TopPlate extends StatelessWidget {
-  const TopPlate({super.key, required this.left, required this.height, required this.accent, required this.tint, required this.child, this.art, this.onTap});
-  final bool left;
+  const TopPlate({super.key, required this.left, required this.height, required this.accent, required this.tint, required this.child, this.art, this.onTap, this.both = false, this.plain = false, this.edge});
+  final bool left, both;
+
+  /// Without the two thin lines, for a small one.
+  final bool plain;
+
+  /// The edge, when it isn't [accent].
+  final List<Color>? edge;
   final double height;
 
   /// The colour of the edge and the lines, and of the plate's far end.
@@ -94,7 +138,7 @@ class TopPlate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = PlateShape(left: left, cut: height * 0.2);
+    final shape = PlateShape(left: left, both: both, cut: height * 0.2);
     // The words sit on a picture: dark on every theme.
     return SizedBox(
       height: height,
@@ -103,7 +147,7 @@ class TopPlate extends StatelessWidget {
         child: ClipPath(
           clipper: ShapeBorderClipper(shape: shape),
           child: CustomPaint(
-            foregroundPainter: _PlateInk(shape, accent, [accent.withValues(alpha: 0.65), accent], Look.light),
+            foregroundPainter: _PlateInk(shape, plain, accent, edge ?? [accent.withValues(alpha: 0.65), accent], Look.light),
             child: Stack(fit: StackFit.passthrough, children: [
               Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [const Color(0xFF0B0E14), Color.lerp(const Color(0xFF0B0E14), tint, 0.62)!])))),
               if (art != null)

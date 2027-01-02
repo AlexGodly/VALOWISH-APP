@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/card_book.dart';
 import '../data/catalog.dart' show Item;
 import '../data/json_util.dart';
+import '../data/share_profile.dart' show kProfileStats;
 import '../data/minigames.dart';
 import '../data/people.dart' show nameOf;
 import '../data/perf.dart' show potatoMode;
@@ -997,6 +998,8 @@ Future<void> showCollectorStats(BuildContext context, AppScope s, Map d, String 
   int c(String k) => (counts[k] as num?)?.toInt() ?? 0;
   final lvl = MiniStats.levelFor(xp);
   final next = MiniStats.xpFor(lvl + 1), cur = MiniStats.xpFor(lvl);
+  // 45.0: what they hide on their Stats tab stays out of here too.
+  final off = {if (!isMe) for (final k in asList(d['statsOff'])) for (final x in kProfileStats) if (x.$1 == '$k') x.$1 == 'plays' ? 'Minigame plays' : x.$2};
   final groups = <(String, Color, List<(IconData, String, String)>)>[
     ('PROGRESS', VColors.gold, [
       (Icons.military_tech, 'Level', '$lvl'),
@@ -1054,7 +1057,7 @@ Future<void> showCollectorStats(BuildContext context, AppScope s, Map d, String 
             ),
           ]),
         ),
-        for (final g in groups) ...[
+        for (final g in groups) if (g.$3.any((x) => !off.contains(x.$2))) ...[
           const SizedBox(height: 16),
           Row(children: [
             Container(width: 4, height: 16, decoration: BoxDecoration(color: g.$2, borderRadius: BorderRadius.circular(2))),
@@ -1066,7 +1069,7 @@ Future<void> showCollectorStats(BuildContext context, AppScope s, Map d, String 
             final per = box.maxWidth >= 640 ? 3 : 2;
             final w = (box.maxWidth - 8 * (per - 1)) / per;
             return Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final x in g.$3)
+              for (final x in g.$3.where((x) => !off.contains(x.$2)))
                 Container(
                   width: w,
                   padding: const EdgeInsets.all(12),

@@ -650,6 +650,15 @@ class _LuckyNumberGameState extends State<LuckyNumberGame> {
       );
 }
 
+/// 45.0: a drawn ball (0: not drawn yet).
+class LottoBall extends StatelessWidget {
+  const LottoBall({super.key, required this.n, required this.size});
+  final int n;
+  final double size;
+  @override
+  Widget build(BuildContext context) => _LottoBall(n: n, size: size);
+}
+
 class _LottoBall extends StatelessWidget {
   const _LottoBall({super.key, required this.n, required this.size});
   final int n;

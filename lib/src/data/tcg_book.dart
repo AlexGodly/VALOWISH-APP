@@ -277,7 +277,7 @@ class TcgBook extends ChangeNotifier {
   Map<String, TcgGame> get mix => _mixNow ??= {
         ...?_mixes[mixSlot()],
         ..._custom,
-        for (final g in animeNow) if (games[g] case final x? when x.dealt.isNotEmpty) g: x,
+        for (final g in animeNow) if (_animeHeads[g] ?? games[g] case final x? when x.dealt.isNotEmpty) g: x,
       };
   Map<String, TcgGame>? _mixNow;
 
@@ -287,6 +287,10 @@ class TcgBook extends ChangeNotifier {
   Map<String, String> _animeCovers = const {};
   Map<String, int> _animeSince = const {};
   bool _animeFailed = false, _animeRead = false;
+
+  /// 45.0: the first characters of the shows that have more than AniList gives
+  /// at once, so what the shop deals doesn't change when the rest comes.
+  final Map<String, TcgGame> _animeHeads = {};
   Future<void>? _animeBusy;
 
   /// Every anime show, the best known first.
@@ -319,7 +323,7 @@ class TcgBook extends ChangeNotifier {
     final cover = '${j['cover'] ?? ''}';
     final l = (j['shows'] as List? ?? const []).whereType<List>().where((r) => r.length > 3 && r[0] is num).toList();
     if (l.isEmpty) return;
-    _shows = [for (final r in l) TcgGameInfo('$kAnimeStart${r[0]}', '${r[1]}', _hex('${r[2]}'), cards: AnimeApi.perShow)];
+    _shows = [for (final r in l) TcgGameInfo('$kAnimeStart${r[0]}', '${r[1]}', _hex('${r[2]}'), cards: 0)];
     _animeCovers = {for (final r in l) '$kAnimeStart${r[0]}': '$cover${r[3]}'};
     _animeSince = {for (final r in l) if (r.length > 4 && r[4] is num) '$kAnimeStart${r[0]}': (r[4] as num).toInt()};
     _animeNow = null;
@@ -375,7 +379,7 @@ class TcgBook extends ChangeNotifier {
     void put(String g, List<AnimeCharacter> l) {
       final i = tcgGame(g);
       if (i == null || l.isEmpty) return;
-      games[g] = TcgGame(i, AnimeApi.asGame(i.name, l));
+      _putShow(i, l);
       failed.remove(g);
       _mixNow = null;
     }
@@ -417,10 +421,53 @@ class TcgBook extends ChangeNotifier {
     for (final e in by.entries) {
       final l = await AnimeApi.instance.more(e.key, e.value), i = tcgGame(e.key);
       if (l == null || i == null) continue;
-      games[e.key] = TcgGame(i, AnimeApi.asGame(i.name, l));
-      _mixNow = null;
+      _putShow(i, l);
       notifyListeners();
     }
+  }
+
+  void _putShow(TcgGameInfo i, List<AnimeCharacter> l) {
+    final head = AnimeApi.instance.head(i.id);
+    games[i.id] = TcgGame(i, AnimeApi.asGame(i.name, l));
+    if (l.length > head) _animeHeads[i.id] ??= TcgGame(i, AnimeApi.asGame(i.name, l.take(head).toList()));
+    _mixNow = null;
+  }
+
+  /// 45.0: every character of a show. Nearly all shows are whole at once; the
+  /// biggest ones take a few questions more, a couple of seconds each.
+  final Map<String, Future<void>> _wholeBusy = {};
+  Future<void> whole(String id) => _wholeBusy[id] ??= _whole(id).whenComplete(() => _wholeBusy.remove(id));
+  Future<void> _whole(String id) async {
+    if (!isAnime(id) || !await bring(id)) return;
+    final i = tcgGame(id);
+    for (var k = 0; k < 12 && i != null && AnimeApi.instance.hasMore(id); k++) {
+      final l = await AnimeApi.instance.next(id);
+      if (l == null) break;
+      _putShow(i, l);
+      notifyListeners();
+    }
+  }
+
+  /// More characters of a show are on their way.
+  bool growing(String id) => _wholeBusy.containsKey(id) && loaded(id);
+
+  /// Characters with this name in every show of the list, also the ones that
+  /// aren't here yet.
+  Future<List<String>> findAnime(String name) async {
+    await _loadShows();
+    final out = <String>[];
+    final by = <String, List<int>>{};
+    for (final (g, c) in await AnimeApi.instance.find(name)) {
+      if (tcgGame(g) == null) continue;
+      out.add('tcg:$g:${c.id}');
+      (by[g] ??= []).add(c.id);
+    }
+    for (final g in by.keys.take(10)) {
+      await bring(g);
+    }
+    await _moreAnime(out);
+    notifyListeners();
+    return [for (final id in out) if (knows(id)) id];
   }
 
   /// Known, or not reachable right now (the shop then deals VALORANT only).

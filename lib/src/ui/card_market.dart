@@ -1798,7 +1798,7 @@ class _LimitedDropState extends State<LimitedDrop> {
                   if (y == null) return null;
                   final lf = y.stock - plan.soldOf(y.id);
                   final g = plan.mine(y.id) || book.boughtFor(_key, y.id, day);
-                  return (price: price(s, c), where: 'LIMITED DROP PRICE', done: g || lf <= 0, doneLabel: g ? 'YOU GOT ONE' : 'SOLD OUT', label: 'Buy', buy: () => _buy(s, book, c, y.stock));
+                  return (price: price(s, c), where: 'LIMITED DROP PRICE', done: g || lf <= 0, doneLabel: g ? 'YOU GOT ONE' : 'SOLD OUT', label: book.storeToken(price(s, c)).isEmpty ? 'Buy' : 'Free with a token', buy: () => _buy(s, book, c, y.stock));
                 }),
                 tag: Container(
                   margin: const EdgeInsets.only(left: 4),
@@ -1815,9 +1815,9 @@ class _LimitedDropState extends State<LimitedDrop> {
                         : left <= 0
                             ? const Center(child: Badge2('Sold out', VColors.line, small: true))
                             : FilledButton(
-                                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= p ? VColors.amber : VColors.line),
+                                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.canBuyStore(p) ? VColors.amber : VColors.line),
                                 onPressed: () => _buy(s, book, it, x.stock),
-                                child: CoinAmount(p, size: 13, color: VColors.black),
+                                child: PayLabel(book.storeToken(p), p, size: 13, color: VColors.black),
                               ),
                   ),
                 ),
@@ -1914,7 +1914,7 @@ class _VaultTabState extends State<VaultTab> {
                       where: p.open ? 'VAULT PRICE' : 'THE VAULT IS CLOSED',
                       done: stock.mine(c.id) || book.boughtFor(key, c.id, p.id) || stock.left(c.id) <= 0 || !p.open,
                       doneLabel: !p.open ? 'CLOSED' : stock.mine(c.id) || book.boughtFor(key, c.id, p.id) ? 'BOUGHT' : 'SOLD OUT',
-                      label: 'Buy',
+                      label: book.storeToken(vaultPrice(s.data, c), vault: true).isEmpty ? 'Buy' : 'Free with a token',
                       buy: () => _buyVault(context, s, c, key, p.id),
                     )),
             footer: Padding(
@@ -1926,11 +1926,11 @@ class _VaultTabState extends State<VaultTab> {
                     : p.open && left <= 0
                     ? const Center(child: Badge2('Sold out', VColors.line, small: true))
                     : FilledButton(
-                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: p.open && book.coins >= price ? VColors.gold : VColors.line),
+                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: p.open && book.canBuyStore(price) ? VColors.gold : VColors.line),
                         onPressed: !p.open
                             ? null
                             : () => _buyVault(context, s, it, key, p.id),
-                        child: CoinAmount(price, size: 12, color: p.open ? VColors.black : VColors.muted),
+                        child: PayLabel(p.open ? book.storeToken(price, vault: true) : '', price, size: 12, color: p.open ? VColors.black : VColors.muted),
                       ),
               ),
             ),
@@ -1943,9 +1943,9 @@ class _VaultTabState extends State<VaultTab> {
     final book = CardBook(s.data);
     final price = vaultPrice(s.data, it);
     if (!_can(context, s, book, price)) return;
-    final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', note: 'One per player while there are some left.');
+    final ok = await confirmPurchase(context, items: [it], price: price, balance: book.coins, where: 'The Vault', token: book.storeToken(price, vault: true), note: 'One per player while there are some left.');
     if (!ok || !context.mounted || !await _take(context, it.id)) return;
-    if (book.buyOther(it.id, price, 'Bought ${it.name} from the Vault')) {
+    if (book.buyOther(it.id, price, 'Bought ${it.name} from the Vault', vault: true)) {
       book.markBought(key, it.id, period);
       if (context.mounted) await showPurchased(context, [it]);
     }
@@ -1956,7 +1956,7 @@ class _VaultTabState extends State<VaultTab> {
       toast(context, 'Log in to your VALOWISH account to buy from the Vault.');
       return false;
     }
-    if (book.coins < price) {
+    if (!book.canBuyStore(price)) {
       toast(context, 'You need ${coins(price - book.coins)} more.');
       return false;
     }
@@ -1988,7 +1988,7 @@ class _VaultTabState extends State<VaultTab> {
     final items = [for (final id in b.items) cardItem(s.catalog, id)];
     final price = book.bundlePrice(s.catalog, b);
     if (!_can(context, s, book, price)) return;
-    final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', note: 'One per player while there are some left.');
+    final ok = await confirmPurchase(context, items: items, price: price, balance: book.coins, where: '${b.name} bundle', token: book.storeToken(price, vault: true), note: 'One per player while there are some left.');
     if (!ok || !context.mounted || !await _take(context, b.id)) return;
     if (book.buyBundle(s.catalog, b) && context.mounted) await showPurchased(context, items);
   }
@@ -2025,11 +2025,11 @@ class _VaultTabState extends State<VaultTab> {
                 : open && left <= 0
                 ? const Badge2('Sold out', VColors.line, small: true)
                 : FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: open && book.coins >= price ? VColors.violet : VColors.line),
+                    style: FilledButton.styleFrom(backgroundColor: open && book.canBuyStore(price) ? VColors.violet : VColors.line),
                     onPressed: !open
                         ? null
                         : () => _buyBundle(context, s, b),
-                    child: CoinAmount(price, size: 13, color: VColors.white),
+                    child: PayLabel(open ? book.storeToken(price, vault: true) : '', price, size: 13),
                   ),
           ]),
           const SizedBox(height: 10),
@@ -2054,7 +2054,7 @@ class _VaultTabState extends State<VaultTab> {
                               where: open ? 'The whole ${b.name.toUpperCase()} bundle (${items.length} cards)' : 'BUNDLES ARE CLOSED',
                               done: got || left <= 0 || !open,
                               doneLabel: !open ? 'CLOSED' : got ? 'BUNDLE BOUGHT' : 'SOLD OUT',
-                              label: 'Buy the bundle',
+                              label: book.storeToken(price, vault: true).isEmpty ? 'Buy the bundle' : 'Free with a token',
                               buy: () => _buyBundle(context, s, b),
                             )),
                   ),

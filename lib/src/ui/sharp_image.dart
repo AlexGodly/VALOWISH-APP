@@ -1,6 +1,7 @@
 // VALOWISH 34.0.1: a picture made sharp at the size it is shown, on this
 // device: enlarged with a clean filter and its edges brought back. Drawn once,
 // then it is an ordinary picture, so scrolling costs nothing.
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -17,7 +18,13 @@ Rect coverRect(Size image, Size box, double x, double y, double z) {
 }
 
 class SharpCover extends StatefulWidget {
-  const SharpCover({super.key, required this.url, this.x = 0, this.y = 0, this.z = 1, this.soft = false, this.live = false, this.hd = ''});
+  const SharpCover({super.key, required this.url, this.x = 0, this.y = 0, this.z = 1, this.soft = false, this.live = false, this.hd = '', this.drawn = false, this.missing});
+
+  /// 45.0: a small drawn picture: its lines are followed when it is enlarged.
+  final bool drawn;
+
+  /// Shown when the picture can't be loaded.
+  final Widget? missing;
   final String url;
 
   /// A larger copy to try first ('' = none).
@@ -34,7 +41,66 @@ class SharpCover extends StatefulWidget {
 }
 
 class _SharpCoverState extends State<SharpCover> {
-  static Future<ui.FragmentProgram>? _program;
+  static Future<ui.FragmentProgram>? _program, _lines;
+
+  /// Pictures are made one after the other, so a page full of them stays smooth.
+  static Future<void> _queue = Future.value();
+
+  static Future<ui.Image> _pass(ui.Image from, Rect src, Size to, double sharp) async {
+    final sh = (await (_lines ??= ui.FragmentProgram.fromAsset('shaders/line.frag'))).fragmentShader();
+    for (final (i, v) in [to.width, to.height, src.left, src.top, src.width, src.height, from.width.toDouble(), from.height.toDouble(), sharp].indexed) {
+      sh.setFloat(i, v);
+    }
+    sh.setImageSampler(0, from);
+    final rec = ui.PictureRecorder();
+    Canvas(rec).drawRect(Offset.zero & to, Paint()..shader = sh);
+    final pic = rec.endRecording();
+    try {
+      return await pic.toImage(to.width.round(), to.height.round());
+    } finally {
+      pic.dispose();
+      sh.dispose();
+    }
+  }
+
+  /// Twice as large along its lines, as often as needed, then crisp again.
+  Future<ui.Image?> _drawn(ui.Image img, Rect src, Size px) async {
+    final before = _queue, done = Completer<void>();
+    _queue = done.future;
+    await before;
+    final steps = <ui.Image>[];
+    try {
+      if (!mounted) return null;
+      Rect all(ui.Image i) => Offset.zero & _sizeOf(i);
+      Future<ui.Image> next(ui.Image from, Rect part, Size to, double sharp) async {
+        final i = await _pass(from, part, to, sharp);
+        steps.add(i);
+        return i;
+      }
+
+      // Without its specks first, or they would grow with it.
+      var from = await next(img, all(img), _sizeOf(img), -0.07), part = src;
+      while (part.width * 2 < px.width * 0.95) {
+        from = await next(from, part, Size((part.width * 2).roundToDouble(), (part.height * 2).roundToDouble()), 0);
+        from = await next(from, all(from), _sizeOf(from), -0.055);
+        from = await next(from, all(from), _sizeOf(from), 0.8);
+        part = all(from);
+      }
+      from = await next(from, part, px, 0);
+      return await _pass(from, all(from), px, 1);
+    } catch (_) {
+      _noLines = true;
+      return null;
+    } finally {
+      for (final s in steps) {
+        s.dispose();
+      }
+      done.complete();
+    }
+  }
+
+  static bool _noLines = false;
+  static Size _sizeOf(ui.Image i) => Size(i.width.toDouble(), i.height.toDouble());
 
   /// Large copies that aren't made yet: not asked for again this session.
   static final Set<String> _missing = {};
@@ -110,6 +176,11 @@ class _SharpCoverState extends State<SharpCover> {
     ui.Image? out;
     try {
       final src = coverRect(Size(img.width.toDouble(), img.height.toDouble()), px, widget.x, widget.y, widget.z);
+      if (widget.drawn && !_noLines && px.width > src.width * 1.05) {
+        out = await _drawn(img, src, px);
+        if (out != null) return _take(out, key);
+        if (!mounted) return;
+      }
       final rec = ui.PictureRecorder();
       final c = Canvas(rec);
       var size = px;
@@ -140,7 +211,11 @@ class _SharpCoverState extends State<SharpCover> {
       img.dispose();
     }
     if (_making == key) _making = '';
-    if (!mounted || out == null) return out?.dispose();
+    if (out != null) _take(out, key);
+  }
+
+  void _take(ui.Image out, String key) {
+    if (!mounted || _madeFor == key) return out.dispose();
     setState(() {
       _made?.dispose();
       _made = out;
@@ -151,7 +226,7 @@ class _SharpCoverState extends State<SharpCover> {
   @override
   Widget build(BuildContext context) {
     // Offline: the copy kept on this device.
-    if (_failed) return webImage(widget.url, fit: BoxFit.cover, alignment: Alignment(widget.x, widget.y), errorBuilder: (_, __, ___) => const SizedBox.expand());
+    if (_failed) return webImage(widget.url, fit: BoxFit.cover, alignment: Alignment(widget.x, widget.y), errorBuilder: (_, __, ___) => widget.missing ?? const SizedBox.expand());
     final info = _image;
     if (info == null) return const SizedBox.expand();
     final dpr = MediaQuery.devicePixelRatioOf(context);

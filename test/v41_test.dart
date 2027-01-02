@@ -69,8 +69,8 @@ void main() {
     mp.setGame('mini:wordle', 'Agent Wordle');
     mp.onPlayers({'alex': MpPlayer('alex', host: true, ready: true, joined: 1)});
     mp.setMode('bots');
-    expect(mp.bots.length, 3);
-    expect(mp.players.length, 4);
+    expect(mp.bots.length, 4);
+    expect(mp.players.length, 5);
     expect(mp.entry, 5000);
     mp.setFormat('coop');
     expect(mp.hostStart(), isNull);
@@ -100,7 +100,7 @@ void main() {
     mp.setMode('bots');
     mp.onPlayers({for (final (i, n) in ['alex', 'sam', 'kim'].indexed) n: MpPlayer(n, host: i == 0, ready: true, joined: i)});
     expect(mp.people.length, 3);
-    expect(mp.bots.length, 1);
+    expect(mp.bots.length, 2);
     mp.setMode('friends');
     expect(mp.bots, isEmpty);
     mp.leave();

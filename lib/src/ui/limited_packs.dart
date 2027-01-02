@@ -222,7 +222,7 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
 
   /// Downloads the lists this pack needs, with a note while it does.
   Future<bool> _bring(BuildContext context, CardBook book, CardPack p) async {
-    if (p.game.isEmpty ? TcgBook.instance.mixReady : TcgBook.instance.loaded(p.game)) return true;
+    if (p.game.isEmpty ? TcgBook.instance.mixReady : TcgBook.instance.loaded(p.game) && !(isAnime(p.game) && AnimeApi.instance.hasMore(p.game))) return true;
     final nav = Navigator.of(context, rootNavigator: true);
     unawaited(showDialog<void>(
       context: context,
@@ -242,6 +242,8 @@ class _LimitedPacksTabState extends State<LimitedPacksTab> {
       await TcgBook.instance.ensureMix();
     } else {
       await TcgBook.instance.bring(p.game);
+      // 45.0: a show's pack can hold any of its characters.
+      if (isAnime(p.game)) await TcgBook.instance.whole(p.game).timeout(const Duration(seconds: 20), onTimeout: () {});
     }
     nav.pop();
     final ok = p.game.isEmpty ? TcgBook.instance.mixReady : TcgBook.instance.dealt(p.game) != null;

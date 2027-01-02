@@ -13,9 +13,13 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'people.dart' show nameOf;
+import 'together.dart';
 
 class MpPlayer {
-  MpPlayer(this.name, {this.ready = false, this.host = false, this.joined = 0, this.pfp = ''});
+  MpPlayer(this.name, {this.ready = false, this.host = false, this.joined = 0, this.pfp = '', this.v = 45});
+
+  /// Their VALOWISH: playing together needs 45 or newer.
+  final int v;
   final String name, pfp;
   final bool ready, host;
   final int joined;
@@ -202,12 +206,24 @@ class Mp extends ChangeNotifier {
 
   /// What the party plays: 'mini:<id>' or 'gamble:<id>', its name, the fee and the size.
   String game = '', gameName = '';
-  int fee = 1000, maxPlayers = 4;
+  int fee = 1000, maxPlayers = 5;
 
   final Map<String, MpPlayer> players = {};
 
   // 41.0: who the party plays with, and the bots in it.
   String mode = 'friends', format = 'ffa';
+
+  /// 45.0: everyone in the same round, and who pays (kTgBanks).
+  bool together = false;
+  String bank = 'house';
+
+  /// Whether the game picked is played that way.
+  bool get asOne => together && canTogether(game);
+
+  /// The match everyone is in together.
+  TgTable? table;
+  TgRange? range;
+  bool get sharing => table != null || range != null;
   int botLevel = 1;
   List<String> bots = [];
 
@@ -282,7 +298,7 @@ class Mp extends ChangeNotifier {
   bool get allReady => players.length >= 2 && readyAll;
   bool get readyAll => players.values.every((p) => p.ready || p.host);
   int get secondsLeft {
-    final total = game.startsWith('gamble:') ? kMpGambleSeconds : kMpMiniSeconds;
+    final total = range != null ? TgRange.length ~/ 1000 + 2 : table != null ? table!.length ~/ 1000 + 2 : game.startsWith('gamble:') ? kMpGambleSeconds : kMpMiniSeconds;
     final left = startAt + total * 1000 - DateTime.now().millisecondsSinceEpoch;
     return math.max(0, left ~/ 1000);
   }
@@ -310,7 +326,7 @@ class Mp extends ChangeNotifier {
       game = gameKey ?? '';
       gameName = title ?? '';
       fee = entry ?? 1000;
-      maxPlayers = size ?? 4;
+      maxPlayers = size ?? 5;
     } else {
       game = '';
       gameName = '';
@@ -329,6 +345,7 @@ class Mp extends ChangeNotifier {
       ..onBroadcast(event: 'hello', callback: (_) => _sendCfg())
       ..onBroadcast(event: 'start', callback: (m) => onStart(_body(m)))
       ..onBroadcast(event: 'score', callback: (m) => onScore(_body(m)))
+      ..onBroadcast(event: 'tg', callback: (m) => onTogether(_body(m)))
       ..onBroadcast(event: 'crown', callback: (m) => onCrown(_body(m)))
       ..onBroadcast(event: 'move', callback: (m) {
         // The leader found a match: the whole party goes there.
@@ -376,7 +393,7 @@ class Mp extends ChangeNotifier {
   Future<void> _track([int? joined]) async {
     if (joined != null && _joined == 0) _joined = joined;
     try {
-      await _ch?.track({'u': me, 'ready': ready, 'host': isHost, 't': _joined, 'p': pfp});
+      await _ch?.track({'u': me, 'ready': ready, 'host': isHost, 't': _joined, 'p': pfp, 'v': 45});
     } catch (_) {}
   }
 
@@ -399,7 +416,7 @@ class Mp extends ChangeNotifier {
           // One account on two devices counts once: host or ready on either.
           final prev = next[n];
           final t = (j['t'] as num?)?.toInt() ?? 0;
-          next[n] = MpPlayer(n, ready: j['ready'] == true || (prev?.ready ?? false), host: j['host'] == true || (prev?.host ?? false), joined: prev == null ? t : math.min(t, prev.joined), pfp: '${j['p'] ?? prev?.pfp ?? ''}');
+          next[n] = MpPlayer(n, ready: j['ready'] == true || (prev?.ready ?? false), host: j['host'] == true || (prev?.host ?? false), joined: prev == null ? t : math.min(t, prev.joined), pfp: '${j['p'] ?? prev?.pfp ?? ''}', v: (j['v'] as num?)?.toInt() ?? 0);
         }
       }
     } catch (_) {}
@@ -507,6 +524,16 @@ class Mp extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Leader: the same round for everyone ('house' or 'pot' pays), or each your
+  /// own ('').
+  void setTogether(String b) {
+    if ((inRoom && !isHost) || playing || searching) return;
+    together = b.isNotEmpty;
+    if (b.isNotEmpty) bank = b;
+    _sendCfg();
+    notifyListeners();
+  }
+
   void setBotLevel(int l) {
     if ((inRoom && !isHost) || playing) return;
     botLevel = l;
@@ -523,7 +550,7 @@ class Mp extends ChangeNotifier {
     if (!readyAll) return 'Wait until everyone in your party is ready.';
     if (people.length >= maxPlayers) return 'Your party is full: start the game, or make it bigger.';
     if (anyGame) {
-      final l = allGames?.call() ?? const [];
+      final l = [for (final g in allGames?.call() ?? const <(String, String)>[]) if (!together || canTogether(g.$1)) g];
       if (l.isNotEmpty) {
         final g = l[math.Random().nextInt(l.length)];
         game = g.$1;
@@ -551,7 +578,7 @@ class Mp extends ChangeNotifier {
 
   Future<void> _trackQueue() async {
     try {
-      await _queue?.track(MpTicket(user: me, code: code, game: game, any: anyGame, fee: fee, size: maxPlayers, n: people.length, at: searchSince, format: format, upTo: anyFee).toJson());
+      await _queue?.track(MpTicket(user: me, code: code, game: game, any: anyGame, fee: fee, size: maxPlayers, n: people.length, at: searchSince, format: asOne ? '$format+$bank' : format, upTo: anyFee).toJson());
     } catch (_) {}
   }
 
@@ -647,7 +674,7 @@ class Mp extends ChangeNotifier {
 
   void _sendCfg() {
     if (!isHost) return;
-    _send('cfg', {'game': game, 'name': gameName, 'fee': fee, 'max': maxPlayers, 'state': state, 'by': me, 'mode': mode, 'bots': bots, 'lv': botLevel, 'fmt': format, 'look': searching});
+    _send('cfg', {'game': game, 'name': gameName, 'fee': fee, 'max': maxPlayers, 'state': state, 'by': me, 'mode': mode, 'bots': bots, 'lv': botLevel, 'fmt': format, 'look': searching, if (together) 'tg': bank});
   }
 
   void setGame(String key, String name) {
@@ -695,6 +722,8 @@ class Mp extends ChangeNotifier {
     fee = f;
     mode = '${j['mode'] ?? 'friends'}';
     format = '${j['fmt'] ?? 'ffa'}';
+    together = j['tg'] != null;
+    if (together) bank = '${j['tg']}';
     botLevel = (j['lv'] as num?)?.toInt() ?? 1;
     searching = j['look'] == true;
     bots = [for (final b in (j['bots'] as List? ?? const [])) if (isBot('$b')) '$b'];
@@ -737,7 +766,7 @@ class Mp extends ChangeNotifier {
   Future<void> setReady(bool v) async {
     ready = v;
     final p = players[me];
-    if (p != null) players[me] = MpPlayer(me, ready: v, host: p.host, joined: p.joined, pfp: p.pfp);
+    if (p != null) players[me] = MpPlayer(me, ready: v, host: p.host, joined: p.joined, pfp: p.pfp, v: p.v);
     if (v) news = null;
     notifyListeners();
     await _track();
@@ -750,10 +779,12 @@ class Mp extends ChangeNotifier {
     final list = byJoin;
     if (list.length < 2) return 'You need at least 2 players.';
     if (!allReady) return 'Wait until everyone is ready.';
+    final old = asOne ? people.where((p) => p.v < 45).firstOrNull : null;
+    if (old != null) return '${nameOf(old.name)} needs the newest VALOWISH to play in the same round. Or switch to each your own.';
     final names = [for (final p in list.take(maxPlayers)) p.name];
     final m = {
       'seed': math.Random().nextInt(1 << 31), 'game': game, 'name': gameName, 'fee': entry, 'players': names, //
-      'teams': mpTeams(names, format), 'base': math.max(1, botBase?.call(game) ?? 7), 'lv': botLevel,
+      'teams': mpTeams(names, format), 'base': math.max(1, botBase?.call(game) ?? 7), 'lv': botLevel, if (asOne) 'tg': bank,
     };
     stopSearch();
     _send('start', m);
@@ -793,6 +824,16 @@ class Mp extends ChangeNotifier {
       ..addEntries([for (final p in starters) MapEntry(p, game.startsWith('gamble:') ? kMpChips : 0)]);
     finished.clear();
     _gone.clear();
+    table = null;
+    range = null;
+    final tg = '${j['tg'] ?? ''}', id = game.substring(game.indexOf(':') + 1);
+    if (tg.isNotEmpty && canTogether(game)) {
+      if (id == 'range') {
+        range = TgRange(seed: seed, players: starters, me: me, level: botLevel);
+      } else {
+        table = TgTable(game: id, seed: seed, players: starters, me: me, start: game.startsWith('gamble:') ? kMpChips : 0, bank: tg, level: botLevel);
+      }
+    }
     chips = kMpChips;
     state = 'playing';
     news = null;
@@ -801,6 +842,7 @@ class Mp extends ChangeNotifier {
     _sendCfg();
     _clock?.cancel();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      stepTogether();
       _playBots();
       if (secondsLeft <= 0) {
         if (!finished.contains(me)) submit(game.startsWith('gamble:') ? chips : scores[me] ?? 0, final_: true);
@@ -816,6 +858,13 @@ class Mp extends ChangeNotifier {
   void _playBots({bool end = false}) {
     if (!playing) return;
     final sec = (DateTime.now().millisecondsSinceEpoch - startAt) / 1000;
+    if (sharing) {
+      for (final b in starters.where(isBot)) {
+        scores[b] = range?.score(b) ?? table!.botChips[b] ?? 0;
+        if (end) finished.add(b);
+      }
+      return;
+    }
     for (final b in starters.where(isBot)) {
       if (finished.contains(b)) continue;
       final gamble = game.startsWith('gamble:');
@@ -823,6 +872,87 @@ class Mp extends ChangeNotifier {
       scores[b] = at(last: end);
       if (end || (!gamble && sec > 0 && scores[b] == at(last: true))) finished.add(b);
     }
+  }
+
+  // ---------------------------------------------------------------- 45.0 the same round
+
+  /// Milliseconds into the match.
+  int get matchMs => DateTime.now().millisecondsSinceEpoch - startAt;
+
+  void onTogether(Map j) {
+    if (!playing || j['m'] != seed || '${j['u']}' == me) return;
+    final r = range;
+    if (r != null) {
+      r.claim((j['i'] as num?)?.toInt() ?? -1, (j['t'] as num?)?.toInt() ?? -1, '${j['u']}', j['h'] == true);
+      _myHits();
+    } else {
+      table?.on(j, matchMs);
+    }
+    notifyListeners();
+  }
+
+  void _tg(Map<String, dynamic> m) => _send('tg', {...m, 'u': me, 'm': seed});
+
+  /// Goes on with the round: pays what is over, and ends the match after the last.
+  void stepTogether() {
+    if (!playing || !sharing || intro) return;
+    final t = table, ms = matchMs, r = range;
+    if (r != null) {
+      r.step(ms);
+      if (ms > TgRange.length + 700 && !finished.contains(me)) submit(r.score(me), final_: true);
+      return;
+    }
+    final got = t!.step(ms);
+    if (got > 0 && !finished.contains(me)) t.quiz ? submit((scores[me] ?? 0) + got) : addChips(got);
+    if (ms >= t.length - 200 && !finished.contains(me)) submit(t.quiz ? scores[me] ?? 0 : chips, final_: true);
+  }
+
+  /// Your bet, or your answer ('+' or '-' and what it said).
+  bool tgBet(String pick, int amount) {
+    final t = table, ms = matchMs, r = t?.at(ms);
+    if (t == null || r == null || finished.contains(me) || t.phase(ms) != TgPhase.bet || t.move(r.i) != null) return false;
+    if (amount > 0 && !takeChips(amount)) return false;
+    (t.moves[r.i] ??= {})[me] = TgMove(pick, amount, ms - r.start);
+    _tg({'r': r.i, 'p': pick, 'a': amount, 't': ms - r.start});
+    notifyListeners();
+    return true;
+  }
+
+  /// Crash: out now. Answers the multiplier, 0 when it is too late.
+  double tgOut() {
+    final t = table, ms = matchMs, r = t?.at(ms), m = r == null ? null : t!.move(r.i);
+    if (t == null || r == null || m == null || m.out > 0 || t.phase(ms) != TgPhase.play) return 0;
+    final x = (TgTable.climb(ms - r.shown) * 100).floor() / 100;
+    if (x > t.crashAt(r.i) || x <= 1) return 0;
+    m.out = x;
+    _tg({'r': r.i, 'o': x});
+    notifyListeners();
+    return x;
+  }
+
+  /// Blackjack: one more card, or enough.
+  void tgCard({required bool hit}) {
+    final t = table, ms = matchMs, r = t?.at(ms), m = r == null ? null : t!.move(r.i);
+    if (t == null || r == null || m == null || m.stand || t.phase(ms) != TgPhase.play || ms > r.done - 700) return;
+    hit ? m.hits++ : m.stand = true;
+    if (tgTotal(t.hand(r.i, me, 2 + m.hits)) >= 21) m.stand = true;
+    _tg({'r': r.i, 'h': m.hits, if (m.stand) 's': true});
+    notifyListeners();
+  }
+
+  /// Shooting Range: you hit target [i].
+  void tgHit(int i, {required bool head}) {
+    final r = range, ms = matchMs;
+    if (r == null || finished.contains(me)) return;
+    r.claim(i, ms, me, head);
+    _tg({'i': i, 't': ms, if (head) 'h': true});
+    _myHits();
+  }
+
+  /// Someone was faster after all: the target is theirs.
+  void _myHits() {
+    final n = range?.score(me) ?? 0;
+    if (!finished.contains(me) && n != scores[me]) submit(n);
   }
 
   /// 42.1: out of the match with the score you have; the party stays.
@@ -916,6 +1046,8 @@ class Mp extends ChangeNotifier {
       wins[p] = (wins[p] ?? 0) + 1;
     }
     state = 'lobby';
+    table = null;
+    range = null;
     roomBusy = false;
     ready = isHost;
     _track();
@@ -977,6 +1109,8 @@ class Mp extends ChangeNotifier {
     _offline = false;
     connected = isHost = ready = roomBusy = _seenHost = false;
     code = '';
+    table = null;
+    range = null;
     state = 'lobby';
     news = null;
     last = null;

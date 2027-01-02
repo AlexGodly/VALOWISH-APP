@@ -381,7 +381,7 @@ class _CardPageState extends State<CardPage> {
               const Icon(Icons.shopping_bag_outlined),
               const SizedBox(width: 9),
               Text('${b.label}  ', style: VText.d(19, weight: FontWeight.w900, color: Colors.black)),
-              CoinAmount(b.price, size: 18, color: Colors.black),
+              if (!b.label.startsWith('Free')) CoinAmount(b.price, size: 18, color: Colors.black),
             ]),
           ),
         if (b.where.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(b.where, textAlign: TextAlign.center, style: VText.b(13, color: VColors.muted))),

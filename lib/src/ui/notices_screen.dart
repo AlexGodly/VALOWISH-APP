@@ -692,6 +692,9 @@ void _closeBanner() {
   _banner = null;
 }
 
+/// An invite that was answered somewhere else has nothing left to ask.
+void closeInviteBanner() => _closeBanner();
+
 Future<void> _friend(String u, bool yes) async {
   try {
     await VwFriends.instance.answer(u, yes);

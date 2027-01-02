@@ -1027,6 +1027,9 @@ class _QuestionGameState extends State<QuestionGame> {
   }
 }
 
+/// 45.0: what a question shows, for a round everyone is in.
+Widget questionScene(MiniQ q, {required bool open, required Color tint}) => q.pixel.isNotEmpty ? _Pixelated(url: q.pixel, revealed: open, color: tint) : q.prompt;
+
 /// Agent Guess: the picture as a coarse mosaic of big blocks that gets finer
 /// in steps (6 → 8 → 10 → 13 → 17 → 22 blocks across), every 2.5 seconds. The
 /// mosaic is painted block by block from the picture's pixels, so it is never

@@ -66,7 +66,7 @@ import 'special_dock.dart';
 import 'minigames_screen.dart' show kMiniGames, QuestionGame;
 import 'store_tabs.dart';
 import 'theme.dart';
-import 'top_plates.dart' show kPlateGap, plateSlant;
+import 'top_plates.dart' show PlateStrip, TopPlate, plateSlant;
 import 'app_icon.dart' show AppMark;
 import 'look.dart' show Look;
 import 'tab_editor.dart' show openTabEditor;
@@ -591,29 +591,27 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final headerBar = SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
         child: Row(children: [
           // Whether this account is an admin, for Settings.
           Live(builder: (context, s) {
             AdminState.instance.check(s);
             return const SizedBox.shrink();
           }),
-          // 36.0: you, then the Riot account that is open.
-          ValowishChip(name: wide),
-          // The switcher takes the room that's left and shrinks long names. Its
-          // slanted side slides under the one of your plate.
+          // 36.0: you, then the Riot account that is open. 45.0: all one strip:
+          // on computers the currencies come next, and everywhere it ends with what
+          // is new, your Riot chats and Settings. Phones have a currency row below.
           Expanded(
-            child: LayoutBuilder(builder: (context, _) {
+            child: LayoutBuilder(builder: (context, box) {
               final h = MediaQuery.sizeOf(context).width < 420 ? 44.0 : 56.0;
-              return Transform.translate(offset: Offset(kPlateGap - plateSlant(h), 0), child: const Align(alignment: Alignment.centerLeft, child: ProfileChip()));
+              return PlateStrip(height: h, width: box.maxWidth, children: [
+                ValowishChip(name: wide),
+                phoneWallet ? const Expanded(child: ProfileChip(fill: true)) : const Flexible(child: ProfileChip()),
+                if (!phoneWallet) Live(builder: (context, s) => WalletBar(size: box.maxWidth < 820 ? 16 : 19, height: h)),
+                ...topActions(context, h),
+              ]);
             }),
           ),
-          const SizedBox(width: 6),
-          // Wide screens: the wallet sits in the top bar. Phones: its own row below.
-          if (!phoneWallet) Live(builder: (context, s) => const WalletBar(size: 17)),
-          const SizedBox(width: 8),
-          // 43.0: what is new, your Riot chats and Settings, drawn alike.
-          const TopActions(),
         ]),
       ),
     );
@@ -931,13 +929,9 @@ class _Counted extends StatelessWidget {
   }
 }
 
-/// 43.0: the right end of the top bar: notifications, Riot chats, Settings.
-class TopActions extends StatelessWidget {
-  const TopActions({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final small = MediaQuery.sizeOf(context).width < 420, h = small ? 38.0 : 46.0;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+/// 43.0: the end of the top bar: notifications, Riot chats, Settings.
+/// 45.0: plates like the others, [h] high.
+List<Widget> topActions(BuildContext context, double h) => [
       ListenableBuilder(
         listenable: Listenable.merge([Notices.instance, VwFriends.instance]),
         builder: (context, _) {
@@ -945,7 +939,6 @@ class TopActions extends StatelessWidget {
           return _TopAction('Notifications', n > 0 ? Icons.notifications_active : Icons.notifications_none, size: h, count: n, onTap: () => openNotices(context));
         },
       ),
-      SizedBox(width: small ? 5 : 7),
       ListenableBuilder(
         listenable: RiotChat.instance,
         builder: (context, _) => _TopAction('Riot messages', Icons.forum_outlined, size: h, count: RiotChat.instance.unreadTotal, onTap: () {
@@ -954,41 +947,47 @@ class TopActions extends StatelessWidget {
           shellGo.value = 6;
         }),
       ),
-      SizedBox(width: small ? 5 : 7),
-      _TopAction('Settings', null, size: h, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-    ]);
-  }
-}
+      _TopAction('Settings', null, size: h, last: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+    ];
 
 class _TopAction extends StatelessWidget {
-  const _TopAction(this.label, this.icon, {required this.size, required this.onTap, this.count = 0});
+  const _TopAction(this.label, this.icon, {required this.size, required this.onTap, this.count = 0, this.last = false});
   final String label;
 
   /// null: the gear VALOWISH draws itself.
   final IconData? icon;
   final double size;
   final int count;
+
+  /// The end of the strip: straight, with its corner cut.
+  final bool last;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Tooltip(
-        message: label,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Material(
-            color: count > 0 ? VColors.red.withValues(alpha: 0.18) : VColors.panel2,
-            shape: cutShape(cut: size * 0.2, side: BorderSide(color: count > 0 ? VColors.red : VColors.lineHi, width: 1.2)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: SizedBox(
-                width: size,
-                height: size,
-                child: Center(child: icon == null ? VIcon(VGlyph.settings, size: size * 0.48, color: VColors.text) : Icon(icon, size: size * 0.5, color: count > 0 ? VColors.red : VColors.text)),
-              ),
+  Widget build(BuildContext context) {
+    final on = count > 0, k = plateSlant(size);
+    return Tooltip(
+      message: label,
+      child: Stack(clipBehavior: Clip.none, children: [
+        TopPlate(
+          left: false,
+          both: !last,
+          plain: true,
+          height: size,
+          accent: on ? VColors.red : const Color(0xFF52616F),
+          tint: on ? const Color(0xFF7A2323) : const Color(0xFF2A3038),
+          onTap: onTap,
+          child: SizedBox(
+            width: size * 0.86 + k,
+            child: Padding(
+              padding: EdgeInsets.only(left: last ? k * 0.7 : 0),
+              child: Center(child: icon == null ? VIcon(VGlyph.settings, size: size * 0.42, color: Colors.white) : Icon(icon, size: size * 0.44, color: on ? VColors.red : Colors.white)),
             ),
           ),
-          if (count > 0) Positioned(right: -4, top: -4, child: IgnorePointer(child: CountMark(count))),
-        ]),
-      );
+        ),
+        if (on) Positioned(right: last ? -4 : 0, top: -4, child: IgnorePointer(child: CountMark(count))),
+      ]),
+    );
+  }
 }
 
 /// Desktop: the same icons down the left edge.

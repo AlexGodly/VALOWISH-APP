@@ -25,7 +25,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'pack_rip.dart' show MonthlyPacksTab, SpinTab;
 import 'cases_crates.dart' show BoxesTab, JackpotTab;
 import 'shop_news.dart';
-import 'wheel_reel.dart' show TokenBar, WheelReelTab;
+import 'wheel_reel.dart' show TokenBar, TokenIcon, WheelReelTab;
+import 'sharp_image.dart';
 import 'unique_colors.dart';
 import '../engine/engine.dart' show fmt, uid;
 import '../data/perf.dart';
@@ -108,6 +109,12 @@ class CardRef {
 /// other sites load them (the apps load them directly).
 Widget cardPic(String url, {BoxFit fit = BoxFit.contain, Alignment alignment = Alignment.center, List<String> fallbacks = const [], Widget? missing, ImageFrameBuilder? frame}) {
   String web(String u) => kIsWeb && u.contains('dd.b.pvp.net') ? 'https://wsrv.nl/?url=${Uri.encodeComponent(u)}' : u;
+  // 45.0: AniList's characters are 230 pixels wide. They are enlarged along
+  // their lines, on this device.
+  if (url.contains('anilist.co/') && fit != BoxFit.fill && !potatoMode) {
+    final art = SharpCover(url: url, drawn: true, y: -1, missing: missing);
+    return fit == BoxFit.cover ? art : Align(alignment: alignment, child: AspectRatio(aspectRatio: 230 / 345, child: art));
+  }
   // 16.2: decoded for the card's real size (a little over, for crisp scaling),
   // not the whole screen: sharp, and light on memory with many cards.
   return LayoutBuilder(builder: (context, box) {
@@ -619,6 +626,26 @@ class _CardShopScreenState extends State<CardShopScreen> {
   }
 }
 
+/// 45.0: what a buy button says: the price, or that your token pays.
+class PayLabel extends StatelessWidget {
+  const PayLabel(this.token, this.price, {super.key, this.size = 13, this.color = VColors.white});
+  final String token;
+  final int price;
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => token.isEmpty
+      ? CoinAmount(price, size: size, color: color)
+      : FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            TokenIcon.of(token, size: size + 7),
+            const SizedBox(width: 6),
+            Text('Free', style: VText.d(size + 3, weight: FontWeight.w900, color: color)),
+          ]),
+        );
+}
+
 Future<void> _buy(BuildContext context, CardBook book, Item it, int price, {String from = 'store'}) async {
   // 27.4: Pirate tokens need the WishCoins, Rare Pirate tokens don't.
   if (!book.canBuyStore(price)) {
@@ -652,7 +679,7 @@ ViewerBuy _storeBuy(BuildContext context, AppScope s, Item it, {required bool ni
     where: night ? 'Night market price${off > 0 ? ', $off% OFF' : ''}' : 'DAILY STORE PRICE',
     done: bought,
     doneLabel: 'BOUGHT',
-    label: 'Buy',
+    label: book.storeToken(price).isEmpty ? 'Buy' : 'Free with a token',
     buy: () => _buy(context, book, it, price, from: night ? 'night' : 'store'),
   );
 }
@@ -691,9 +718,9 @@ Widget _offer(BuildContext context, AppScope s, CardBook book, String scope, Lis
           child: bought
               ? const Center(child: Badge2('Bought', VColors.green, small: true))
               : FilledButton(
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.coins >= price ? (night ? VColors.violet : VColors.red) : VColors.line),
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8), backgroundColor: book.canBuyStore(price) ? (night ? VColors.violet : VColors.red) : VColors.line),
                   onPressed: () => _buy(context, book, it, price, from: night ? 'night' : 'store'),
-                  child: CoinAmount(price, size: 13, color: VColors.white),
+                  child: PayLabel(book.storeToken(price), price, size: 13),
                 ),
         ),
       ]),
@@ -1062,7 +1089,7 @@ Future<void> showCardGames(BuildContext context) {
                           onChanged: anime && !book.animeOn ? null : (v) => book.switchGames([g.id], v),
                           secondary: Container(width: 14, height: 14, decoration: BoxDecoration(color: Color(g.color), shape: BoxShape.circle)),
                           title: Text(g.name, style: VText.b(14, weight: FontWeight.w700)),
-                          subtitle: n == 0 ? null : Text(anime ? '$n most loved characters' : '${fmt(n)} cards', style: VText.b(12, color: VColors.muted)),
+                          subtitle: n == 0 ? null : Text(anime ? '$n characters' : '${fmt(n)} cards', style: VText.b(12, color: VColors.muted)),
                         );
                       },
                     ),
@@ -1306,7 +1333,7 @@ class _CardCollectionState extends State<CardCollection> {
   // The filtered, sorted list, kept until a filter or the collection changes
   // (big card games have tens of thousands of cards).
   String _memoKey = '';
-  String _statsKey = '';
+  String _statsKey = '', _grown = '';
   Map<String, (int, int)> _perKind = {};
   List<CardRef> _memoRefs = const [];
   int _dupValue = 0;
@@ -1484,6 +1511,11 @@ class _CardCollectionState extends State<CardCollection> {
     return Live(builder: (context, s) {
       if (widget.fixedKind != null && widget.fixedKind!.startsWith('tcg:')) {
         TcgBook.instance.ensure(tcgGameOf(widget.fixedKind!));
+        // 45.0: a show you open gets all of its characters.
+        if (isAnime(tcgGameOf(widget.fixedKind!)) && _grown != widget.fixedKind) {
+          _grown = widget.fixedKind!;
+          unawaited(TcgBook.instance.whole(tcgGameOf(_grown)));
+        }
       } else {
         ensureCardData(s);
       }
@@ -1789,7 +1821,7 @@ class _CardCollectionState extends State<CardCollection> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(cardGameName(book, kind).toUpperCase(), style: VText.d(24, weight: FontWeight.w900)),
-            Text(total == 0 ? 'Loading the cards…' : '$owned of ${fmt(total)} · ${(owned * 1000 / math.max(1, total)).round() / 10}% complete', style: VText.b(12, color: VColors.muted)),
+            Text(total == 0 ? 'Loading the cards…' : '$owned of ${fmt(total)} · ${(owned * 1000 / math.max(1, total)).round() / 10}% complete${kind.startsWith('tcg:') && TcgBook.instance.growing(tcgGameOf(kind)) ? '. More characters are on their way' : ''}', style: VText.b(12, color: VColors.muted)),
             const SizedBox(height: 8),
             ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: total == 0 ? 0 : owned / total, minHeight: 7, backgroundColor: VColors.line, color: c)),
             const SizedBox(height: 10),
@@ -2726,7 +2758,7 @@ class _CardGamesPageState extends State<CardGamesPage> {
                 PremiumHero(
                   icon: Icons.style,
                   title: 'Card games',
-                  subtitle: anime ? '${shows.length} anime shows, each with its 25 most loved characters. The more loved, the rarer the card.' : '${games.length - 1} card games and VALORANT kinds. Tap one for its cards, progress and filters.',
+                  subtitle: anime ? '${shows.length} anime shows, each with all of its characters. The more loved, the rarer the card.' : '${games.length - 1} card games and VALORANT kinds. Tap one for its cards, progress and filters.',
                   color: VColors.violet,
                 ),
                 const SizedBox(height: 12),

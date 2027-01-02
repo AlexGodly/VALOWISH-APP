@@ -17,6 +17,7 @@ import 'friends_list.dart' show FriendRow;
 import 'person.dart' show bgOf;
 import 'profile_page.dart' show ProfilePage, kTabIcons;
 import 'profile_parts.dart';
+import 'profile_stats.dart' show kStatLook;
 import 'profile_picture.dart';
 import 'profiles.dart' show orderedRiotProfiles, saveAccountOrder, valowishName;
 import 'share_profile_screen.dart' show askOldLists, saveMyName, shareProfileLink;
@@ -313,6 +314,12 @@ class _EditProfileState extends State<EditProfile> {
         final b = kOverviewBlocks.firstWhere((x) => x.$1 == k);
         return _Line(lead: _handle(i), icon: kBlockIcons[k]!, color: _blockColors[k]!, title: b.$2, sub: b.$3, on: !l.blocksOff.contains(k), onChanged: !inOne ? null : (v) => setLayout(d, block: (k, v)));
       }, (x) => setLayout(d, blocks: x)),
+      const SizedBox(height: 22),
+      DeckTitle('STATS', icon: Icons.query_stats, color: VColors.violet, sub: l.tabsOff.contains('stats') ? 'Your Stats tab is hidden right now' : l.tabsOff.contains('cards') ? 'Nobody else sees them while your Cards tab is hidden' : 'The numbers of your Stats tab, in your order'),
+      _order(l.stats, (i, k) {
+        final x = kProfileStats.firstWhere((x) => x.$1 == k), look = kStatLook[k]!;
+        return _Line(lead: _handle(i), icon: look.$1, color: look.$2, title: x.$2, sub: x.$3, on: !l.statsOff.contains(k), onChanged: !inOne ? null : (v) => setLayout(d, stat: (k, v)));
+      }, (x) => setLayout(d, stats: x)),
       const SizedBox(height: 22),
       const DeckTitle('TOP OF YOUR PROFILE', icon: Icons.view_day_outlined, color: VColors.violet, sub: 'What stands next to your name'),
       for (final (k, t, what) in kHeadParts)

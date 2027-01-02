@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/people.dart' show nameOf, People;
 import '../data/card_book.dart';
 import '../data/multiplayer.dart';
+import '../data/together.dart';
 import '../data/notices.dart';
 import '../data/perf.dart';
 import '../data/vw_friends.dart';
@@ -25,8 +26,10 @@ import 'online_ui.dart' show enterParty;
 import 'person.dart';
 import 'profile_picture.dart' show PicArt, myPicture, pictureId;
 import 'theme.dart';
+import 'together_ui.dart';
 import 'unique_colors.dart';
 import 'lobby_look.dart';
+import 'notices_screen.dart';
 import 'widgets.dart';
 import 'wishcoin.dart' show WishCoin;
 
@@ -51,7 +54,15 @@ List<_Choice> _choices() => _all ??= [
 _Choice? _choice(String key) => _choices().where((c) => c.key == key).firstOrNull;
 Color _tint(String key) => vivid(_choice(key)?.color ?? uniqueColor('hub:multi'));
 
-String _rule(String key) => key.startsWith('gamble:')
+String _rule(String key) => Mp.instance.together && canTogether(key)
+    ? key == 'mini:range'
+        ? 'Everyone sees the same targets. The first shot takes it. One minute.'
+        : !key.startsWith('gamble:')
+            ? 'Everyone has the same question. The faster you are right, the more points.'
+            : Mp.instance.bank == 'pot'
+                ? 'One table, ${fmt(kMpChips)} chips each. Everyone puts in the same, the best pick takes the pot.'
+                : 'One table, ${fmt(kMpChips)} chips each. The house pays, the biggest stack at the end wins.'
+    : key.startsWith('gamble:')
     ? 'Everyone starts with ${fmt(kMpChips)} chips. The biggest stack after 3 minutes wins.'
     : 'Everyone gets the same questions. The best score wins.';
 
@@ -108,6 +119,7 @@ Future<bool> _mayLeave(BuildContext context) async {
 }
 
 void _openLobby(BuildContext context) {
+  closeInviteBanner();
   if (_lobbyUp > 0) {
     Navigator.of(context, rootNavigator: true).popUntil((r) => r.settings.name == 'mp-lobby' || r.isFirst);
     return;
@@ -728,7 +740,10 @@ class _MatchGameState extends State<_MatchGame> {
       final n = _nav.currentState;
       if (n == null) return;
       final key = widget.game;
-      if (key.startsWith('mini:')) {
+      if (Mp.instance.sharing) {
+        // 45.0: everyone in the same round.
+        n.push(MaterialPageRoute<void>(builder: (_) => const TogetherGame()));
+      } else if (key.startsWith('mini:')) {
         final def = miniDef(key.substring(5));
         def.open != null ? def.open!(_depth.inside ?? n.context) : n.push(MaterialPageRoute<void>(builder: (_) => QuestionGame(def: def)));
       } else {
@@ -1162,7 +1177,7 @@ class _PartyPillState extends State<PartyPill> {
   /// 42.1: open from the start where there is room (not on a phone), until you
   /// choose yourself.
   bool? _wide;
-  bool get wide => _wide ?? (MediaQuery.sizeOf(context).width >= 900 && MediaQuery.sizeOf(context).height >= 560);
+  bool get wide => _wide ?? (!Mp.instance.sharing && MediaQuery.sizeOf(context).width >= 900 && MediaQuery.sizeOf(context).height >= 560);
   Timer? t;
 
   @override
