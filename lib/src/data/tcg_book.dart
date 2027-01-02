@@ -285,6 +285,7 @@ class TcgBook extends ChangeNotifier {
 
   List<TcgGameInfo> _shows = const [];
   Map<String, String> _animeCovers = const {};
+  Map<String, int> _animeSince = const {};
   bool _animeFailed = false, _animeRead = false;
   Future<void>? _animeBusy;
 
@@ -300,8 +301,11 @@ class TcgBook extends ChangeNotifier {
   List<String> get animeNow {
     if (_shows.isEmpty) return const [];
     if (_animeNow != null && _animeNow!.$1 == mixSlot()) return _animeNow!.$2;
-    final t = DateTime.now().toUtc(), l = [for (final s in _shows) s.id]..sort();
-    l.shuffle(math.Random((t.year * 12 + t.month - 1) ~/ 2 * 7919 + 43));
+    // Shows added during these 2 months are dealt from the next ones, so the
+    // shop doesn't change when the list grows.
+    final t = DateTime.now().toUtc(), now = (t.year * 12 + t.month - 1) ~/ 2;
+    final l = [for (final s in _shows) if (_animeSince[s.id] != now) s.id]..sort();
+    l.shuffle(math.Random(now * 7919 + 43));
     _animeNow = (mixSlot(), l.take(kAnimeDealt).toList());
     return _animeNow!.$2;
   }
@@ -317,6 +321,7 @@ class TcgBook extends ChangeNotifier {
     if (l.isEmpty) return;
     _shows = [for (final r in l) TcgGameInfo('$kAnimeStart${r[0]}', '${r[1]}', _hex('${r[2]}'), cards: AnimeApi.perShow)];
     _animeCovers = {for (final r in l) '$kAnimeStart${r[0]}': '$cover${r[3]}'};
+    _animeSince = {for (final r in l) if (r.length > 4 && r[4] is num) '$kAnimeStart${r[0]}': (r[4] as num).toInt()};
     _animeNow = null;
     _byId = null;
     _mixNow = null;

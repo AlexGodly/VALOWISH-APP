@@ -1,9 +1,10 @@
-# VALOWISH 43.1.0.158 (website v158)
+# VALOWISH 44.0.0.158 (website v158)
 
 ## New cards
-- **200 anime shows.** Each is a card game of its own with its 25 most loved characters, and the more loved a character is, the rarer the card. They have their own Anime heading with a search, and about one card in five in your shop is anime. Characters come from AniList.
+- **400 anime shows.** Each is a card game of its own with its 25 most loved characters, and the more loved a character is, the rarer the card. They have their own Anime heading with a search, and about one card in five in your shop is anime. Characters come from AniList.
 - **Fan-made card games:** WrennyMoo, Tygadu, After Skool Hobby, OpenZoo, Somethingmon and Disgruntled Games, with the artist's name on each card.
 - **Four more card games:** Fire Emblem Cipher, Vs. System 2PCG, Saint Seiya and The Simpsons.
+- **Dice Masters cards are sharp now.** Their pictures only existed 200 pixels wide; every one was made three times larger.
 - **Switch any card game on or off** in Settings, Minigames, also single anime shows. All of them are on. Off, your own shop stops dealing it, and the cards you own stay.
 
 ## Print numbers
