@@ -395,7 +395,7 @@ class _SudokuGameState extends State<SudokuGame> with PuzzleClock {
                                   ? VColors.raised
                                   : VColors.panel,
                       child: now[i] != 0
-                          ? Center(child: Text('${now[i]}', style: VText.d(s * 0.66, weight: made.$1[i] != 0 ? FontWeight.w900 : FontWeight.w700, color: now[i] != made.$2[i] ? const VColor(0xFFFF7B84) : i == a ? Colors.white : made.$1[i] != 0 ? VColors.white : Color.lerp(run.color, VColors.white, 0.35))))
+                          ? Center(child: Text('${now[i]}', style: VText.d(s * 0.66, weight: made.$1[i] != 0 ? FontWeight.w900 : FontWeight.w700, color: now[i] != made.$2[i] ? const VColor(0xFFFF7B84) : i == a ? Colors.white : made.$1[i] != 0 ? VColors.white : Color.lerp(run.color, VColors.white, 0.35)!)))
                           : notes[i] == null
                               ? null
                               : Padding(
@@ -575,7 +575,8 @@ class _DominoLogicState extends State<DominoLogic> with PuzzleClock {
   }
 
   Widget _tile(int t, double s, {bool lifted = false}) {
-    final (a, b) = p.tiles[t], k = (turned[t] ?? 0) % 4, l = k == 0 || k == 1 ? [a, b] : [b, a];
+    final (a, b) = p.tiles[t];
+    final k = (turned[t] ?? 0) % 4, l = k == 0 || k == 1 ? [a, b] : [b, a];
     final kids = [for (final v in l) CustomPaint(size: Size(s, s), painter: _Pips(v))];
     return Container(
       decoration: BoxDecoration(color: const Color(0xFFF2EDE3), borderRadius: BorderRadius.circular(s * 0.16), border: Border.all(color: lifted ? run.color : const Color(0xFF3A3F47), width: lifted ? 2.5 : 1), boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 5, offset: Offset(0, 2))]),
