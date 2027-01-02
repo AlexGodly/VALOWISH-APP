@@ -106,6 +106,14 @@ class Felt extends StatelessWidget {
       );
 }
 
+/// Smaller when there isn't enough height.
+class Shrink extends StatelessWidget {
+  const Shrink({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, b) => FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: b.maxWidth, child: child)));
+}
+
 /// How many cards the others still hold.
 class OtherHands extends StatelessWidget {
   const OtherHands(this.t, this.n, {super.key, this.extra, this.color = const Color(0xFFB3323E), this.onTap, this.lit = const {}});
@@ -324,9 +332,9 @@ class _HoldemViewState extends State<HoldemView> {
       TableNote(t, mine: owe > 0 ? 'Your turn: ${fmt(owe)} to call' : 'Your turn'),
       Expanded(
         child: Felt(
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          child: Shrink(child: Column(mainAxisSize: MainAxisSize.min, children: [
             const SizedBox(height: 6),
-            Flexible(child: SingleChildScrollView(child: Wrap(alignment: WrapAlignment.center, children: [for (var k = 1; k < n; k++) seat((me + k) % n)]))),
+            Wrap(alignment: WrapAlignment.center, children: [for (var k = 1; k < n; k++) seat((me + k) % n)]),
             const SizedBox(height: 10),
             Text('Pot ${fmt(g.pot)}', style: VText.d(28, weight: FontWeight.w900, color: VColors.gold)),
             Text('Hand ${g.hand} of 40, blinds ${g.small} and ${g.small * 2}', style: VText.b(12.5, color: Colors.white70)),
@@ -347,7 +355,7 @@ class _HoldemViewState extends State<HoldemView> {
                   ? Text(g.result.map((r) => '${seatName(t, r.$1)} ${r.$1 == me ? 'get' : 'gets'} ${fmt(r.$2)}${r.$3.isEmpty ? '' : ' with ${r.$3.toLowerCase()}'}').join('. '), textAlign: TextAlign.center, maxLines: 2, style: VText.b(14.5, weight: FontWeight.w800, color: VColors.gold))
                   : null,
             ),
-          ]),
+          ])),
         ),
       ),
       SizedBox(
@@ -460,7 +468,7 @@ class _GoFishViewState extends State<GoFishView> {
       Expanded(
         child: Felt(
           color: const Color(0xFF14486B),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          child: Shrink(child: Column(mainAxisSize: MainAxisSize.min, children: [
             CardBack(w, onTap: can.contains('draw') ? () => t.play('draw') : null, color: const Color(0xFF2F7FE8)),
             const SizedBox(height: 6),
             Text('${g.deck.length} in the pond', style: VText.b(13.5, color: Colors.white70)),
@@ -471,7 +479,7 @@ class _GoFishViewState extends State<GoFishView> {
                   padding: const EdgeInsets.only(bottom: 5),
                   child: Text('${seatName(t, s)}: ${g.books[s].map((k) => kCardRanks[k]).join('  ')}', style: VText.d(20, weight: FontWeight.w900, color: seatColor(s))),
                 ),
-          ]),
+          ])),
         ),
       ),
       TableActions([if (can.contains('draw')) tableButton('Draw', () => t.play('draw'), icon: Icons.add)], height: 10),
@@ -609,10 +617,10 @@ class _CribbageViewState extends State<CribbageView> {
                   Flexible(
                     child: g.line.isEmpty && g.counted.isNotEmpty
                         ? SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [for (final c in g.counted.map((c) => c.split(':'))) Text('${seatName(t, int.parse(c[0]))}, ${c[1]}: ${c[2]}', style: VText.b(14.5, weight: FontWeight.w700, color: seatColor(int.parse(c[0]))))]))
-                        : Column(mainAxisSize: MainAxisSize.min, children: [
+                        : Shrink(child: Column(mainAxisSize: MainAxisSize.min, children: [
                             Fan(g.line.length, (i, w) => playCard(g.line[i], w), w: w * 0.9, most: 0.5),
                             if (!laying) Text('${g.count}', style: VText.d(34, weight: FontWeight.w900, color: VColors.gold)),
-                          ]),
+                          ])),
                   ),
                 ]),
               ),
@@ -872,7 +880,7 @@ class _BluffViewState extends State<BluffView> {
       Expanded(
         child: Felt(
           color: const Color(0xFF3B1F4D),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          child: Shrink(child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (called != null) ...[
               Text('${seatName(t, called.$1)} called ${seatName(t, called.$2)}: ${called.$3.map((c) => '${kCardRanks[cardRank(c)]}${kCardSuits[cardSuit(c)]}').join(' ')}', textAlign: TextAlign.center, style: VText.b(15, weight: FontWeight.w800, color: VColors.gold)),
               const SizedBox(height: 10),
@@ -884,7 +892,7 @@ class _BluffViewState extends State<BluffView> {
             ),
             Text('${g.pile.length} in the pile', style: VText.b(13.5, color: Colors.white70)),
             if (g.asking) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${seatName(t, g.by)} ${g.by == me ? 'say' : 'says'}: ${g.lastCards.length} × $rank', style: VText.d(28, weight: FontWeight.w900))),
-          ]),
+          ])),
         ),
       ),
       TableActions([
@@ -919,7 +927,7 @@ class ZombieView extends StatelessWidget {
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              child: Shrink(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 if (o >= 0) ...[
                   Text(o == me ? '${seatName(t, g.turn)} draws from you' : '${seatName(t, o)}\'s cards', style: VText.b(15, weight: FontWeight.w800, color: seatColor(o))),
                   const SizedBox(height: 6),
@@ -930,7 +938,7 @@ class ZombieView extends StatelessWidget {
                   height: w * 1.1,
                   child: g.lastPair.isEmpty ? null : PopIn(key: ValueKey('${g.lastPair}'), child: Row(mainAxisSize: MainAxisSize.min, children: [for (final c in g.lastPair) playCard(c, w * 0.72)])),
                 ),
-              ]),
+              ])),
             ),
           ),
         ),

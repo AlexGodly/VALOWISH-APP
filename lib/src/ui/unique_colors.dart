@@ -104,7 +104,7 @@ Color _tone(List<int> deck, int i) {
   if (round == 0) return base;
   final hsl = HSLColor.fromColor(base);
   // 46.0: each round also leans a bit further round the wheel, so none repeat.
-  return hsl.withHue((hsl.hue + (round - 1) * 9) % 360).withLightness((round.isOdd ? hsl.lightness - 0.18 : hsl.lightness + 0.14).clamp(0.25, 0.85)).toColor();
+  return hsl.withHue((hsl.hue + (round - 1) * 9) % 360).withSaturation((hsl.saturation + (hsl.saturation < 0.2 ? 0.16 : 0) * round).clamp(0.0, 1.0)).withLightness((hsl.lightness + const [0.0, -0.18, 0.14, -0.1, 0.08, -0.24, 0.2][round % 7]).clamp(0.25, 0.85)).toColor();
 }
 
 /// The colour of a Minigames section, card, game, shop tab or gambling game.

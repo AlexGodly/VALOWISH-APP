@@ -269,7 +269,7 @@ class BoardTable extends ChangeNotifier {
   void _need() {
     if (_now - _asked < 1500) return;
     _asked = _now;
-    send?.call({'k': 'need', 'i': log.length});
+    send?.call({'k': 'need', 'i': _again ? 0 : log.length});
   }
 
   void _from0() {
